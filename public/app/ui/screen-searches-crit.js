@@ -47,7 +47,7 @@
   function rows(K, X, S, o) {
     const E = K.esc, C = order(S), g = gs(S), R = o.R;
     const x = (id, v) => `<button class="o01sr-v-x" data-cl-del="${E(id)}" data-v="${E(v)}" aria-label="Remove ${E(v)}" data-tip="Remove">${K.ic("x")}</button>`;
-    const add = (id, l) => R.clAdd === id ? `<input class="o01sr-v in" data-cl-in="${E(id)}"${id === "loc" ? ` data-o01pk autocomplete="off" placeholder="Type a place, then Enter"` : ` placeholder="Type, then Enter"`} aria-label="Add a value">` : /* place-pick L2: the Location field offers LinkedIn's places (place-pick.js) */ `<button class="o01sr-v add" data-cl-add="${E(id)}">${K.ic("plus")}${l || "Add"}</button>`;
+    const add = (id, l) => R.clAdd === id ? `<input class="o01sr-v in" data-cl-in="${E(id)}"${id === "loc" ? ` data-o01pk autocomplete="off" placeholder="Type a place, then Enter"` : ` placeholder="Type, then Enter"`} aria-label="Add a value">` : /* place-pick L2: the Location field offers the places of the people search (place-pick.js) */ `<button class="o01sr-v add" data-cl-add="${E(id)}">${K.ic("plus")}${l || "Add"}</button>`;
     const val = (id, v, ex) => `<span class="o01sr-v ${ex ? "x" : ""}">${ex ? K.ic("ban") : ""}${E(v)}${o.tag ? o.tag(id, v) : ""}${x(id, v)}</span>`;
     const row = (id, body, extra) => { const [ic, l] = labOf(X, id, C.find(c => c.id === id)); return `<div class="o01sr-cr2" data-cl-row="${E(id)}"><span class="lab">${K.ic(ic)}${E(l)}${extra || ""}</span><span class="vals">${body}</span></div>`; };
     const vals = c => [...c.inc.map(v => val(c.id, v)), ...c.exc.map(v => val(c.id, v, true))].join("");

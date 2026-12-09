@@ -1,0 +1,102 @@
+{
+ "note": "Invented text of journey J29 (journeys/specs/J29.spec.mjs, the planted request Mobile developer of Quessmoor Labs): a place, two languages with no level, a mobile developer writing Kotlin",
+ "input": {
+  "title": null,
+  "text": "Mobile developer at Quessmoor Labs, based in Ghent. You write Kotlin for our apps. You speak Dutch and English.",
+  "languageList": [
+   "English",
+   "Arabic",
+   "Chinese - Simplified",
+   "Chinese - Traditional",
+   "Czech",
+   "Danish",
+   "Indonesian",
+   "Malaysian",
+   "Dutch",
+   "French",
+   "Finnish",
+   "German",
+   "Italian",
+   "Japanese",
+   "Korean",
+   "Norwegian",
+   "Polish",
+   "Portuguese",
+   "Romanian",
+   "Russian",
+   "Spanish",
+   "Swedish",
+   "Thai",
+   "Filipino",
+   "Turkish"
+  ]
+ },
+ "expected": {
+  "plan": {
+   "reading": "Mobile developer in Ghent. Dutch and English, no level given. Kotlin for apps. No years, companies or studies.",
+   "mainFunction": {
+    "fr": "développement mobile",
+    "nl": "mobiele ontwikkeling",
+    "en": "mobile development",
+    "from": "Mobile developer"
+   },
+   "objectOfWork": null
+  },
+  "noSearch": false,
+  "location": [
+   {
+    "value": "Ghent",
+    "from": "based in Ghent"
+   }
+  ],
+  "languages": [
+   {
+    "value": "Dutch",
+    "level": null,
+    "from": "speak Dutch"
+   },
+   {
+    "value": "English",
+    "level": null,
+    "from": "and English"
+   }
+  ],
+  "keywords": [
+   {
+    "concept": "Mobile development",
+    "fr": [
+     "développeur mobile",
+     "développement mobile"
+    ],
+    "nl": [
+     "mobiele ontwikkelaar",
+     "app-ontwikkelaar"
+    ],
+    "en": [
+     "mobile developer",
+     "app developer"
+    ],
+    "from": "Mobile developer"
+   },
+   {
+    "concept": "Kotlin",
+    "fr": [
+     "Kotlin"
+    ],
+    "nl": [
+     "Kotlin"
+    ],
+    "en": [
+     "Kotlin"
+    ],
+    "from": "write Kotlin"
+   }
+  ],
+  "pastCompanies": [],
+  "currentCompanies": [],
+  "schools": [],
+  "fieldsOfStudy": [],
+  "years": null,
+  "notes": []
+ }
+}

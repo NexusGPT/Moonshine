@@ -1,7 +1,7 @@
 /* Moonshine version: the searches of one need, and one search with its own chat. Then on top there is a specific chat
    for the search itself (then the other side chat is disabled basically)". 3 Dec 21:06: a search has a schedule, "every day, every week,
    every hour, every month ... every 3 months, every 4 months, every 2 weeks, every 3 days", the days and the hour, and the new people are
-   highlighted. 4 Dec 00:55: the sources are LinkedIn and CRM ("People Data Labs and LinkedIn is the same").
+   highlighted. 4 Dec 00:55: the sources are the people search and the CRM.
    A record opens "first with a side panel then expanded if needed".
    REAL: the two searches of data.js (name, source, schedule, found, new), the ten people, the criteria of the need and the readings.
    SAMPLE: the run history, the chat texts, the new search with no result and its "what to loosen" counts, every date and hour. */
@@ -59,7 +59,7 @@
     const crit = X.groups.filter(g => g.inc.length || g.exc.length).map(g => ({ id: g.id, l: g.l, ic: g.ic, inc: [...g.inc], exc: [...g.exc] }));
     /* Real mode (REAL-MODE.md): no seed search; a = b = a stand-in that is never shown (the seed searches A, B, E are left out of the list). */
     const a = RL ? { found: 0, fresh: 0 } : X.searches[0], b = RL ? { found: 0, fresh: 0 } : X.searches[1], base = RL ? 0 : 2;
-    /* SAMPLE: when each person of the LinkedIn search was found. The runs add up to the 10 people found. */
+    /* SAMPLE: when each person of the people search was found. The runs add up to the 10 people found. */
     const when = p => { const i = li.indexOf(p); return i > -1 && i < a.fresh ? 0 : i > -1 && i < a.fresh + 2 ? 1 : 2; };
     const T0 = "Today " + window.O01CLOCK.todayAt(240), WHEN = [T0, "Yesterday 07:00", "Monday 07:00"];
     const A = { k: "a", name: a.name, src: a.src, ic: a.ic, found: a.found, fresh: a.fresh, state: a.state, last: T0, sched0: a.sched,
@@ -77,7 +77,7 @@
       loosen: [["loc", "map-pin", "Locations", "Ghent", "Ghent and 80 km around", 6], ["skills", "wrench", "Skills", "NEC contracts, required", "NEC contracts, as an assessment criterion", 9], ["years", "clock", "Years of experience", "12 to 15 years", "8 to 15 years", 4], ["lang", "languages", "Spoken languages", "French, Dutch and German", "French and Dutch", 3]] };
     A.at = 0; B.at = 1;
     /* The searches added to the need (New search, Duplicate): every item of X.searches after the first two. */
-    const XS = X.searches.slice(base).map((it, j) => ({ k: "x" + (j + base), cls: it.src === "CRM" ? "b" : "a", at: j + base, name: it.name || "Search", src: it.src || "LinkedIn", ic: it.ic || (it.src === "CRM" ? "database" : it.src === "Moonshine" ? "users" : "linkedin"),
+    const XS = X.searches.slice(base).map((it, j) => ({ k: "x" + (j + base), cls: it.src === "CRM" ? "b" : "a", at: j + base, name: it.name || "Search", src: it.src || "LinkedIn", ic: (it.ic === "linkedin" ? "search" : it.ic) || (it.src === "CRM" ? "database" : it.src === "Moonshine" ? "users" : "search"),
       found: it.found || 0, fresh: it.fresh || 0, state: it.state || "Scheduled", last: it.last || "Not run yet", sched0: it.sched, f: it.f || { rep: "week", n: 1, days: [0], at: "07:00" },
       said: !it.crit && !it.fields && (it.way === "sentence" || it.way === "file") && !!str(it.text),
       crit: !it.crit && !it.fields && (it.way === "sentence" || it.way === "file") && str(it.text) ? readSentence(X, it.text) : Array.isArray(it.fieldsFound) && !it.crit ? X.groups.filter(g => it.fieldsFound.some(l => String(l).toLowerCase() === g.l.toLowerCase() || g.l.toLowerCase().startsWith(String(l).toLowerCase()))).filter(g => g.inc.length || g.exc.length).map(g => ({ id: g.id, l: g.l, ic: g.ic, inc: [...g.inc], exc: [...g.exc] })) : Array.isArray(it.crit) ? it.crit.filter(c => c && c.id && Array.isArray(c.inc)).map(c => ({ id: c.id, l: c.l && c.l !== c.id ? c.l : "", ic: c.ic || "list-checks", inc: [...c.inc], exc: [...(c.exc || [])] })) : [], people: [], mine: true, isNew: () => false, foundAt: () => it.last || "Not run yet", runs: it.runs || [], pool: 0 })); 
@@ -421,7 +421,7 @@
   const simOf = (K, S) => { const it = itemOf(K, S); return it && it.sim && Array.isArray(it.sim.seeds) ? it.sim : null; };
   const SIM_MAX = 500, SIM_POLL = 1500, SIM_COUNTRIES = new Set(["belgium", "france", "netherlands", "luxembourg", "germany", "united kingdom", "spain", "italy", "switzerland", "ireland", "portugal", "poland"]);
   const simHandle = u => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
-  /* the seeds the route takes: a LinkedIn address, pasted or the person's own; a resume or a person with no address cannot start it */
+  /* the seeds the route takes: a profile address of the people search, pasted or the person's own; a resume or a person with no address cannot start it */
   const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && simHandle(p.linkedin) ? { address: p.linkedin } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
@@ -589,7 +589,7 @@
 
   /*
      One click runs ONE request (people-search with widen and exclude, size 5); nothing runs without a click. The answer joins the one list
-     of the search, without doubles (same service id, or same LinkedIn link). S.wd = { acts, runs: [{ kind, value, label, found, fresh, at }],
+     of the search, without doubles (same service id, or same profile link). S.wd = { acts, runs: [{ kind, value, label, found, fresh, at }],
      by: { <person id>: [labels] } } is kept in the search's own document and, small, in its item of the shared document. */
   const WK = { company: ["building-2", "Company", "Companies"], school: ["graduation-cap", "School", "Schools"], industry: ["factory", "Industry", "Industries"], place: ["map-pin", "Place", "Places"], title: ["briefcase", "Job title", "Job titles"], similar: ["users-round", "Similar", "Similar"] };
   const svcId = p => str(p && p.id).replace(/^pdl-/, "");
@@ -696,7 +696,7 @@
   const itemOf = (K, S) => S && S.at != null ? data(K).searches[S.at] : null;
   const okOf = (K, S) => { const it = itemOf(K, S); return !it || !!data(K).searchOK(it); };
   const MY = () => ST().get("ui.searches", { added: [] }, 1);
-  /* The fields kept in a search: { <field id>: { inc: [], exc: [], range: [lo, hi] } }. Criteria of the drawing that are no LinkedIn field (for example "In the CRM") stay. */
+  /* The fields kept in a search: { <field id>: { inc: [], exc: [], range: [lo, hi] } }. Criteria of the drawing that are no field of the people search (for example "In the CRM") stay. */
   function critFrom(X, fields, old) {
     const ids = new Set(X.groups.map(g => g.id));
     return [...X.groups.filter(g => fields[g.id] && (fields[g.id].inc.length || fields[g.id].exc.length)).map(g => ({ id: g.id, l: g.l, ic: g.ic, inc: [...fields[g.id].inc], exc: [...fields[g.id].exc], range: fields[g.id].range || null })),
@@ -747,7 +747,7 @@
     const txt = [wait, ...parts.map(([l, v]) => `${l}: ${K.esc(v.join(", "))}`)].filter(Boolean);
     return txt.length ? `<p class="muted o01sr-fx o01sr-ail" data-ai-line="aside">${txt.join(". ")}</p>` : ""; };
   function fieldsOf(X, crit) { const o = {}; crit.forEach(c => { if (X.groups.some(g => g.id === c.id)) o[c.id] = { inc: [...c.inc], exc: [...c.exc], range: c.range || null }; }); return o; }
-  /* The fields Moonshine can read on a profile of a person already in Moonshine. The other fields need LinkedIn Recruiter. */
+  /* The fields Moonshine can read on a profile of a person already in Moonshine. The other fields need the people search. */
   const low = s => String(s == null ? "" : s).toLowerCase();
   const has = (s, v) => low(s).includes(low(v).replace(/"/g, "").trim());
   const pos = p => p.positions || [];
@@ -967,12 +967,12 @@
         <span class="o01sr-ac"><button class="btn icon sm" data-sr-runnow="${i}" data-tip="Run now" ${R.busy.has(i) ? "disabled" : ""}>${K.ic("play")}</button>${S.f.rep === "once" ? `<button class="btn icon sm" disabled data-tip="A search run once has nothing to pause">${K.ic("pause")}</button>` : `<button class="btn icon sm" data-sr-pause="${i}" data-tip="${S.paused ? "Resume" : "Pause"}">${K.ic(S.paused ? "rotate-cw" : "pause")}</button>`}<button class="btn icon sm" data-sr-sched="${i}" data-tip="Edit the schedule">${K.ic("calendar-clock")}</button><span class="o01sr-go">${K.ic("chevron-right")}</span></span></div>`;
     const head = n ? `${window.O01LOGO(K, n, "lg")}<div class="tt"><h1>Searches</h1><small>${K.esc(n.need || "Need")}${n.client ? " · " + K.esc(n.client) : ""}${n.clientTeam ? " · " + K.esc(n.clientTeam) : ""}</small></div>` : `<div class="tt"><h1>Searches</h1><small>No need open</small></div>`;
     return `<div class="o01 o01sr ${R.quiet ? "o01sr-q" : ""}" data-real>
-      <header class="o01nh">${head}<span class="sp"></span><span class="o01sr-leg"><span>${K.ic("linkedin")}${window.APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span></span></header>
+      <header class="o01nh">${head}<span class="sp"></span><span class="o01sr-leg"><span>${K.ic("search")}${window.APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span></span></header>
       <section class="o01k">${kp.map(([l, v, icn, s2], i) => `<div class="card o01kp o01sr-kp ${typeof v === "string" ? "tx2" : ""} ${l === "Next run" ? "o01sr-nr" : ""}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt"><em data-tip="${s2}">${s2}</em></span></div>`).join("")}</section>
       <section class="card o01sr-lst"><div class="mh"><h3 data-sr-lsttitle>${lstTitle(X, M)}</h3><span class="cntb">${LS.length}</span><span class="sp"></span>${narc ? `<a class="lnk" data-sr-unarch>${K.ic("archive-restore")}Restore ${narc} archived</a>` : ""}</div>
         ${LS.length ? `<div class="o01sr-hd"><span></span><span>Search</span><span>Schedule</span><span>Last run</span><span>People</span><span>New</span><span>State</span><span></span></div>${byNew(LS).map(([S, i]) => row(S, i)).join("")}`
           : `<div class="o01sr-empty" data-empty>${K.ic("search")}<span><b>${n ? "No search yet." : "No need yet."}</b><small>${n ? `Start one from New search: a sentence, the ${window.APPSERVICE.searchName} fields or CRM.` : "Create a need from a CRM request, then start a search."}</small></span></div>`}
-        ${others(K, X, M)}${n ? `<a class="o01sr-addr" data-go="o01-search">${K.ic("plus")}<span><b>New search</b><small>A sentence, a job description, Boolean or the full ${window.APPSERVICE.searchName} fields</small></span><span class="sp"></span>${K.ic("linkedin")}${K.ic("database")}</a>` : `<a class="o01sr-addr" data-go="o01-newneed">${K.ic("plus")}<span><b>New need</b><small>From a CRM request</small></span></a>`}</section>
+        ${others(K, X, M)}${n ? `<a class="o01sr-addr" data-go="o01-search">${K.ic("plus")}<span><b>New search</b><small>A sentence, a job description, Boolean or the full ${window.APPSERVICE.searchName} fields</small></span><span class="sp"></span>${K.ic("search")}${K.ic("database")}</a>` : `<a class="o01sr-addr" data-go="o01-newneed">${K.ic("plus")}<span><b>New need</b><small>From a CRM request</small></span></a>`}</section>
       ${R.sched != null && M.L[R.sched] ? schedSheet(K, M.L[R.sched]) : ""}</div>`;
   }
   /* part G (G2): the list holds every search the store keeps (drive-empty-view L2 lists them all), so its title says what it holds: "Searches
@@ -1022,12 +1022,12 @@
     runs.sort((x, y) => ord2.indexOf(x[1][0]) - ord2.indexOf(y[1][0]));
     return `<div class="o01 o01sr ${R.quiet ? "o01sr-q" : ""}">
       <header class="o01nh">${window.O01LOGO(K, n, "lg")}<div class="tt"><h1>Searches</h1><small>${K.esc(n.need)} · ${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></div><span class="sp"></span>
-        <span class="o01sr-leg"><span>${K.ic("linkedin")}${window.APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span><span class="muted">Earlier searches always count</span></span></header>
+        <span class="o01sr-leg"><span>${K.ic("search")}${window.APPSERVICE.searchHead}</span><span>${K.ic("database")}CRM</span><span class="muted">Earlier searches always count</span></span></header>
       <section class="o01k">${kp.map(([l, v, icn, s2], i) => `<div class="card o01kp o01sr-kp ${typeof v === "string" ? "tx2" : ""} ${l === "Next run" ? "o01sr-nr" : ""}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt"><em data-tip="${s2}">${s2}</em></span></div>`).join("")}</section>
       <section class="card o01sr-lst"><div class="mh"><h3 data-sr-lsttitle>${lstTitle(X, M)}</h3><span class="cntb">${LS.length}</span><span class="sp"></span>${narc ? `<a class="lnk" data-sr-unarch>${K.ic("archive-restore")}Restore ${narc} archived</a>` : `<span class="muted">${K.ic("info")}A search with a schedule runs by itself and marks the new people</span>`}</div>
         <div class="o01sr-hd"><span></span><span>Search</span><span>Schedule</span><span>Last run</span><span>People</span><span>New</span><span>State</span><span></span></div>
         ${byNew(LS).map(([S, i]) => row(S, i)).join("")}
-        ${others(K, X, M)}<a class="o01sr-addr" data-go="o01-search">${K.ic("plus")}<span><b>New search</b><small>A sentence, a job description, Boolean or the full ${window.APPSERVICE.searchName} fields</small></span><span class="sp"></span>${K.ic("linkedin")}${K.ic("database")}</a></section>
+        ${others(K, X, M)}<a class="o01sr-addr" data-go="o01-search">${K.ic("plus")}<span><b>New search</b><small>A sentence, a job description, Boolean or the full ${window.APPSERVICE.searchName} fields</small></span><span class="sp"></span>${K.ic("search")}${K.ic("database")}</a></section>
       <div class="o01sr-two">
         <section class="card o01sr-runs"><div class="mh"><h3>Last runs</h3><span class="sp"></span><span class="muted">Both searches</span></div>
           ${runs.map(([S, r]) => `<div class="li" data-sr-open="${M.L.indexOf(S)}"><span class="o01sr-rd ${r[1] ? "" : "z"}">${K.ic(r[1] ? "circle-check" : "circle-minus")}</span><span class="t"><b>${K.esc(r[0])}</b><small>${K.ic(S.ic)}${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</small></span><span class="o01sr-rb"><i style="width:${Math.round(r[1] / 5 * 100)}%"></i></span><b class="num o01sr-rn ${r[1] ? "" : "z"}">${r[1] ? "+" + r[1] : "0"}</b></div>`).join("")}</section>
@@ -1058,7 +1058,7 @@
       <footer><span class="muted">${K.ic("rotate-ccw")}Now: ${K.esc(S.sched)}</span><span class="sp"></span><button class="btn" data-sr-shut>Cancel</button><button class="btn pri" data-sr-save ${nx.length ? "" : "disabled"}>${K.ic("check")}Save the schedule</button></footer></div></div>`;
   }
 
-  /* ---------------- the LinkedIn Recruiter fields of a search (X.groups), kept in the search ---------------- */
+  /* ---------------- the people-search fields of a search (X.groups), kept in the search ---------------- */
   function fieldSheet(K, X, S) {
     const D = R.fd, crit = critFrom(X, D.f, []), hits = matchApp(K, X, crit).length, nsel = crit.length;
     const chip = (g, v) => { const c = D.f[g.id] || { inc: [], exc: [] }, st = c.inc.includes(v) ? "on" : c.exc.includes(v) ? "x" : "";
@@ -1123,7 +1123,7 @@
     const sorth = (k, inner) => `<button class="o01sh ${R.sort.k === k ? "on" : ""}" data-sr-sort="${k}" data-tip="Sort the table by this column">${inner}${arrow(k)}</button>`;
     const row = p => { const i = pid(K, p), tk = R.tick.has(i), q = qOf(K, p), out = isOut(K, p);
       return `<div class="o01tr ${sel === p ? "on" : ""} ${tk ? "tk" : ""} ${out ? "o01sr-out" : ""}" data-sr-person="${i}" tabindex="0" data-q="${K.esc(q)}" ${out ? "data-out" : ""} ${(R.find && !q.includes(R.find)) || (out && !R.outOpen) ? "hidden" : ""}><span class="bc bs0"><label class="o01ck"><input type="checkbox" data-sr-tick="${i}" ${tk ? "checked" : ""}></label></span>
-        <span class="bc bs1 who">${K.av(p, 34)}<span class="t"><b class="nm"><span class="e">${K.esc(p.short || p.name || "Name not stated")}</span>${p.linkedin ? `<a class="o01sr-li" href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("linkedin")}</a>` : ""}${M.inB(p) ? `<i class="o01sr-bo" data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}${S.isNew(p) ? `<i class="o01new" data-tip="New since the last run"></i>` : ""}${dnc(K, p) ? `<span class="pill t-bad o01sr-dnc" data-dnc>Do not contact</span>` : ""}${reading(p) ? `<span class="pill t-mute o01sr-rdg" data-reading>reading</span>` : ""}</b><small><span class="e">${wd && p.pdl ? fbLabel(K, S, p) + " · " : ""}${K.esc(K.city(p))}${p.years_total != null && !(wd && p.pdl) ? ` · ${p.years_total} years` : ""}</span></small></span><span class="pf">${wd && p.pdl ? simIcon(K, p, i) : ""}</span></span>
+        <span class="bc bs1 who">${K.av(p, 34)}<span class="t"><b class="nm"><span class="e">${K.esc(p.short || p.name || "Name not stated")}</span>${p.linkedin ? `<a class="o01sr-li" href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("search")}</a>` : ""}${M.inB(p) ? `<i class="o01sr-bo" data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}${S.isNew(p) ? `<i class="o01new" data-tip="New since the last run"></i>` : ""}${dnc(K, p) ? `<span class="pill t-bad o01sr-dnc" data-dnc>Do not contact</span>` : ""}${reading(p) ? `<span class="pill t-mute o01sr-rdg" data-reading>reading</span>` : ""}</b><small><span class="e">${wd && p.pdl ? fbLabel(K, S, p) + " · " : ""}${K.esc(K.city(p))}${p.years_total != null && !(wd && p.pdl) ? ` · ${p.years_total} years` : ""}</span></small></span><span class="pf">${wd && p.pdl ? simIcon(K, p, i) : ""}</span></span>
         ${all.map(c => `<span class="bc ${c.cl || ""} c-${c.id}">${c.td(p)}</span>`).join("")}</div>`; };
     const sk = Array.from({ length: skel || 0 }, (_, j) => `<div class="o01tr o01sr-sk" style="--j:${j}"><span class="bc bs0"></span><span class="bc bs1 who"><i class="o01sr-skc"></i><span class="t"><i class="o01sr-skl"></i><i class="o01sr-skl s"></i></span></span>${all.map((c, k) => `<span class="bc"><i class="o01sr-skl" style="width:${40 + (j * 17 + k * 23) % 45}%"></i></span>`).join("")}</div>`).join("");
     return `<div class="o01bw o01sr-bw" data-cols="${all.map(c => c.id).join(" ")}"><div class="o01tb ppl big o01sr-tb" style="--gt:${gt}">
@@ -1172,7 +1172,7 @@
     const mails = [...new Set([c.workEmail, ...(c.personalEmails || []), c.recommendedPersonalEmail, ...(c.emails || []).map(e => e.address)].map(str).filter(Boolean))];
     const kind = a => a === str(c.workEmail) ? "Work" : (c.personalEmails || []).includes(a) || a === str(c.recommendedPersonalEmail) ? (a === str(c.recommendedPersonalEmail) ? "Personal, recommended" : "Personal") : (((c.emails || []).find(e => e.address === a) || {}).type || "Email");
     const phones = [...new Set([c.mobilePhone, ...(c.phones || [])].map(str).filter(Boolean))];
-    /* the side panel keeps one link: the LinkedIn address; the full profile keeps every profile link */
+    /* the side panel keeps one link: the address of the people search; the full profile keeps every profile link */
     const li0 = /^https:\/\/([\w-]+\.)?linkedin\.com\//i, links0 = (c.profiles || []).filter(q => q && /^https:\/\//i.test(q.url || ""));
     const links = !liOnly ? links0 : [...links0.filter(q => li0.test(q.url)), ...(!links0.some(q => li0.test(q.url)) && li0.test(str(p.linkedin)) ? [{ network: "linkedin", url: str(p.linkedin) }] : [])].slice(0, 1);
     const row = (ic, label, html) => `<div class="o01sr-fr"><small>${K.ic(ic)}${E(label)}</small><b>${html}</b></div>`;
@@ -1558,7 +1558,7 @@
           else if (c.exc.includes(v)) c.exc = c.exc.filter(x => x !== v);
           else { c.inc = one ? [v] : [...c.inc, v]; }
           c.range = g.kind === "range" && c.inc.length ? (c.inc[0].match(/\d+/g) || []).map(Number) : null; return again(K); }
-        if (t.hasAttribute("data-sr-fsave")) { const S = M.L[R.sel]; S.crit = critFrom(X, R.fd.f, S.crit); S.fields = fieldsOf(X, S.crit); S.src = R.fd.src; S.ic = S.src === "CRM" ? "database" : S.src === "Moonshine" ? "users" : "linkedin"; S.cls = S.src === "CRM" ? "b" : "a";
+        if (t.hasAttribute("data-sr-fsave")) { const S = M.L[R.sel]; S.crit = critFrom(X, R.fd.f, S.crit); S.fields = fieldsOf(X, S.crit); S.src = R.fd.src; S.ic = S.src === "CRM" ? "database" : S.src === "Moonshine" ? "users" : "search"; S.cls = S.src === "CRM" ? "b" : "a";
           put(K, S, ["fields", "src", "ic"]); R.fd = null; K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.crit.length} search criteria saved${S.src === "Moonshine" ? ". Run it to read the people in Moonshine" : ""}`); return again(K); }
         if (t.hasAttribute("data-sr-ren")) { R.ren = true; again(K); const inp = document.querySelector("[data-sr-name]"); if (inp) { inp.focus(); inp.select(); } return; }
         if (t.hasAttribute("data-sr-dup")) { const S = M.L[R.sel], it = X.searches[S.at]; if (!it) return;
@@ -1588,7 +1588,7 @@
         if (d.srDom) { R.draft.dom = +d.srDom; return again(K); }
         if (d.srAt) { R.draft.at = d.srAt; return again(K); }
         if (d.srDate) { R.draft.date = d.srDate; return again(K); }
-        if (t.hasAttribute("data-sr-save")) { const S = M.L[R.sched]; S.f = { ...R.draft, days: [...R.draft.days] }; S.sched = schedText(S.f); if (S.f.rep !== "once" && S.state === "Done") S.state = "Scheduled"; put(K, S, ["f", "sched", "state"]); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.sched.charAt(0).toLowerCase() + S.sched.slice(1)}`); R.sched = null; return again(K); }
+        if (t.hasAttribute("data-sr-save")) { const S = M.L[R.sched]; S.f = { ...R.draft, days: [...R.draft.days] }; S.sched = schedText(S.f); if (S.f.rep !== "once" && S.state === "Done") S.state = "Scheduled"; put(K, S, ["f", "sched", "state"]); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* a saved schedule is kept at once */ K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.sched.charAt(0).toLowerCase() + S.sched.slice(1)}`); R.sched = null; return again(K); }
         if (d.srSort) { R.sort = { k: d.srSort, d: R.sort.k === d.srSort ? -R.sort.d : d.srSort === "name" ? 1 : -1 }; return again(K); }
         if (d.srAddYes != null) { e.stopPropagation(); const i = +d.srAddYes; return askYes(K, [i], () => { R.askAdd = null; R.added.add(i); const pr = keepAdded(K, [i]); pr.then(ka => { K.toast(M.real ? addMsg(K, ka, per(K, i).short, 1, ", though a must-have fails") : `${per(K, i).short} added to the need, though a must-have fails`); again(K); }); again(K); return pr; }); }
         if (t.hasAttribute("data-sr-add-no")) { e.stopPropagation(); R.askAdd = null; R.askSel = false; return again(K); }

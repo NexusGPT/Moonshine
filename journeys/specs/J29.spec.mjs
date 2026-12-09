@@ -76,7 +76,8 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     for (const [field, value, words] of [["location", "Ghent", "based in Ghent"], ["languages", "Dutch", "speak Dutch"], ["languages", "English", "and English"], ["keywords", "Kotlin", "write Kotlin"]]) {
       await expect(chipOf(field, value), m + " (" + value + ")").toHaveCount(1);
       await chipOf(field, value).hover();
-      await expect(page.locator("[data-s-doc] mark, .o01nn-hl mark").filter({ hasText: words }).first(), m + " (the words of the job text behind " + value + ")").toBeVisible();
+      // the Criteria step shows the words behind a value as its quote in the field's row (screen-newneed.js .o01nn-q); the job text with its marks is the step before
+      await expect(page.locator(`[data-s-row="${field}"] .o01nn-q, [data-s-doc] mark, .o01nn-hl mark`).filter({ hasText: words }).first(), m + " (the words of the job text behind " + value + ")").toBeVisible();
     }
     await expect(page.locator(sel("rules")), m).toContainText("Always left out");
     await expect(page.locator(sel("rules")), m).toContainText("A person at a client we have ruled out");

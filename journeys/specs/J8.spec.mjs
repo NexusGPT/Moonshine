@@ -102,7 +102,11 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("colsButton")), m, "click");
     for (const c of ["Person", "Profile", "Pipeline", "Match", "Background", "Follow-up"]) await expect(page.locator(sel("colsGroup")).filter({ hasText: c }), m + " (category " + c + ")").toHaveCount(1);
     const total = Number((await page.locator(sel("colsCount")).innerText()).match(/of (\d+)/)[1]);
-    expect(total, m + ' ("N of 21", signed J8.1)').toBe(21); // screen-table.js:224
+    // "N of 21" (signed J8.1) is the count of the sample need: the 14 columns signed in J7.4 (job title, company, status, score, experience, education,
+    // languages, skills, sequence, in the CRM, owner, source, added, last activity) plus one per criterion, and the sample need has 7. The need
+    // planted here has no criterion, so its table holds the 14: the count is the signed columns plus the need's criteria.
+    const SIGNED = 14, CRITERIA = 0;
+    expect(total, m + ' ("N of 21" for the sample need: the 14 signed columns plus one per criterion, signed J7.4 and J8.1)').toBe(SIGNED + CRITERIA);
     await expect(page.locator(sel("colsCount")), m).toHaveText(`${total} of ${total}`);
     await hit(page.locator(sel("colSkills")), m, "click");
     await expect(page.locator(sel("colsCount")), m + " (one column less)").toHaveText(`${total - 1} of ${total}`);

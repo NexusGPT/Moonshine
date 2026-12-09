@@ -48,7 +48,9 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
   // N1 holds P01 to P10, each with the step stored with the add (screen-need.js:410-412, a.s: 0 Sourced, 1 Selected, 2 Contacted):
   // P03, P04 and P06 at Contacted, P02 and P05 at Selected, the five others at Sourced
   const STEP_OF = [0, 1, 2, 2, 1, 2, 0, 0, 0, 0];
-  await plant.doc("x.needs", [need(n1, "Data engineer", "Brivane Group", "Data platform", 10, { added: people.slice(0, 10).map((p, i) => ({ id: p.id, s: STEP_OF[i] })) }), need(n2, "Backend developer", "Brivane Group", "Platform", 3), need(n3, "Product analyst", "Ibervane NV", "Analytics", 4)]);
+  // the need's criterion, kept as the page's writer keeps it (plant.criteria): the table draws one column per criterion (signed J7.4)
+  const crit = [{ id: "c1", name: "Python in production", must: true, def: "Python in production (invented definition)", assess: ["Read Python in production (invented rule)"], keys: [] }];
+  await plant.doc("x.needs", await plant.criteria([need(n1, "Data engineer", "Brivane Group", "Data platform", 10, { added: people.slice(0, 10).map((p, i) => ({ id: p.id, s: STEP_OF[i] })), crit }), need(n2, "Backend developer", "Brivane Group", "Platform", 3), need(n3, "Product analyst", "Ibervane NV", "Analytics", 4)]));
   await plant.data({ invented: true, people: people.slice(0, 10).map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
   await plant.doc("x.searches", [{ need: `need-${n1}`, sentence: "Data engineer in Ghent", schedule: "Weekly, Monday 09:00" }]);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry

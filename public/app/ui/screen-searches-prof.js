@@ -10,7 +10,7 @@
   const linkKey = u => str(u).toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
   const netName = (n, u) => { const v = str(n).toLowerCase() || (str(u).match(/^https?:\/\/(?:www\.)?([^./]+)\./i) || [])[1] || ""; const M = { linkedin: window.APPSERVICE.searchHead, github: "GitHub", stackoverflow: "Stack Overflow", twitter: "Twitter", x: "X", facebook: "Facebook", wordpress: "WordPress", gitlab: "GitLab", medium: "Medium" };
     return M[v.replace(/[\s_-]/g, "")] || (v ? v[0].toUpperCase() + v.slice(1) : "Profile"); };
-  /* each email and phone once, with its kind; each link once (the LinkedIn address of the person counts) */
+  /* each email and phone once, with its kind; each link once (the person's address in the people search counts) */
   function contact(K, p) {
     const c = p.contact || {}, E = K.esc;
     const mails = [...new Set([c.recommendedPersonalEmail, ...(c.personalEmails || []), c.workEmail, ...(c.emails || []).map(e => e && e.address), p.email].map(str).filter(Boolean))];
@@ -19,7 +19,7 @@
     const seen = new Set(), links = [...(p.linkedin ? [{ network: "linkedin", url: p.linkedin }] : []), ...(c.profiles || [])].filter(q => q && /^https?:\/\//i.test(str(q.url))).filter(q => { const k = linkKey(q.url); if (seen.has(k)) return false; seen.add(k); return true; });
     const line = (ic, v, l, href) => `<div class="o01sr-ct" data-ct="${ic}">${K.ic(ic)}<a class="e" href="${E(href)}" data-tip="${E(v)}">${E(v)}</a><small>${E(l)}</small><button class="btn icon xs" data-sr-copy="${E(v)}" aria-label="Copy ${E(v)}" data-tip="Copy">${K.ic("copy")}</button></div>`;
     const body = [...mails.map(a => line("mail", a, kind(a), "mailto:" + a)), ...tels.map(t => line("phone", t, t === str(c.mobilePhone) ? "Mobile" : "Phone", "tel:" + t.replace(/[^\d+]/g, "")))].join("");
-    const ch = links.map(q => { const nm = netName(q.network, q.url); return `<a class="chip sm" href="${E(q.url)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(q.url.replace(/^https?:\/\//i, ""))}">${K.ic(nm === window.APPSERVICE.searchHead ? "linkedin" : "link")}${E(nm)}</a>`; }).join("");
+    const ch = links.map(q => { const nm = netName(q.network, q.url); return `<a class="chip sm" href="${E(q.url)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(q.url.replace(/^https?:\/\//i, ""))}">${K.ic(nm === window.APPSERVICE.searchHead ? "search" : "link")}${E(nm)}</a>`; }).join("");
     return (body || `<p class="o01na" data-ct-none>No email or phone found for this person.</p>`) + (ch ? `<div class="o01sr-cl">${ch}</div>` : "");
   }
   const born = v => { if (!v) return ""; const d = str(v.birthDate), m = d.match(/^(\d{4})/); return m ? m[1] : v.birthYear ? String(v.birthYear) : ""; };
@@ -47,7 +47,7 @@
     return `<div class="o01sr-full o01sr-pf2" data-sr-fullbox role="dialog" aria-label="Full profile of ${E(p.name || p.short || "")}">
       <header class="o01sr-fh">${K.av(p, 64)}<div class="tt"><h2>${E(p.name || p.short || "Name not stated")}${marks}</h2><small>${E(role || "Role not stated")}</small><span class="o01sr-facts">${facts}</span></div><span class="sp"></span>
         <button class="btn" data-sr-skip="${h.i}">${K.ic("minus")}Skip</button>${h.inNeed ? `<span class="pill t-ink">${K.ic("check")}In the need</span>` : `<button class="btn pri" data-sr-add="${h.i}">${K.ic("bookmark")}Add to the need</button>`}<button class="btn" data-sr-full data-tip="Back to the list  Esc">${K.ic("minimize-2")}Back to the list</button></header>
-      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("linkedin")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", contact(K, p))}</div></div></div>`;
+      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("search")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", contact(K, p))}</div></div></div>`;
   }
   /* A person whose source is renidly (vendor "renidly") gets, in its Contact box, ONE button
      "Get full info": the email and the phones are asked only on its click (POST people-search/person { runId, id, contact: true }), never by a

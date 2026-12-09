@@ -36,7 +36,7 @@
   const crmNo = p => { const id = p && (p.crmId || (p.bo && p.bo.id)); return id == null ? "" : String(id).split(":").pop(); };
   /* The copy marks each link: linkedinFrom "crm" (CRM's own
      field) or "file" (read from a CV), null when it has none. The link goes to CRM only when it came from CRM; a person with no
-     linkedinFrom at all is not a person of the copy (a LinkedIn search found them: the link is LinkedIn's own) and keeps it. */
+     linkedinFrom at all is not a person of the copy (the people search found them: the link is that service's own) and keeps it. */
   const linkOf = p => { const l = str(p && p.linkedin); if (!l) return ""; return p && Object.prototype.hasOwnProperty.call(p, "linkedinFrom") ? (p.linkedinFrom === "crm" ? l : "") : l; };
   const crmState = p => str(p && p.bo && p.bo.state && (p.bo.state.label || p.bo.state)) || str(p && p.crmState);
 
@@ -87,7 +87,7 @@
   function vhtml(f) {
     if (!has(f.v)) return `<span class="e bwp-ns">${NS}</span>`;
     if (f.chips) return `<span class="bwp-chips">${f.v.map(x => Array.isArray(x) ? `<span class="bwp-c">${esc(x[0])}${x[1] ? ` <small>${esc(x[1])}</small>` : ""}</span>` : `<span class="bwp-c">${esc(x)}</span>`).join("")}</span>`;
-    if (f.was !== undefined) return `<span class="bwp-chg"><span class="pill t-mute">${esc(f.was)}</span>${ic("arrow-right", "to")}<b>${esc(f.k === "state" ? lab(f.v) : f.k === "source" ? srcLab(f.v) : f.v)}</b></span>`;
+    if (f.was !== undefined) return `<span class="bwp-chg"><span class="pill t-mute">${esc(f.k === "source" ? srcLab(f.was) : f.was)}</span>${ic("arrow-right", "to")}<b>${esc(f.k === "state" ? lab(f.v) : f.k === "source" ? srcLab(f.v) : f.v)}</b></span>`;
     return f.wrap ? esc(f.v) : `<span class="e">${esc(f.k === "state" ? lab(f.v) : f.k === "source" ? srcLab(f.v) : f.v)}</span>`;
   }
   const tick = f => `<span class="bwp-tk ${f.on ? "on" : ""}" role="checkbox" tabindex="-1" aria-checked="${f.on}" data-bw-tick="${f.k}" title="${f.on ? "Leave this field out" : "Send this field"}">${f.on ? ic("check") : ""}</span>`;

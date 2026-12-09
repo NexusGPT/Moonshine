@@ -128,7 +128,8 @@
 
   const clients = X => { const m = new Map(); X.needs.forEach(n => { if (!m.has(n.client)) m.set(n.client, { name: n.client, domain: n.domain, tone: n.tone, needs: [], teams: [] }); const c = m.get(n.client); c.needs.push(n); if (!c.teams.includes(n.clientTeam)) c.teams.push(n.clientTeam); }); return [...m.values()]; };
   const cOf = (X, name) => clients(X).find(c => c.name === name);
-  const teamsOf = (X, name) => { const c = cOf(X, name); return [...(c ? c.teams : []), ...(S.teams[name] || [])]; };
+  /* the teams of a client: those of its needs in the app, the ones typed on this page, and the team of the picked CRM request (its contact's department) */
+  const teamsOf = (X, name) => { const c = cOf(X, name), rt = S.reqObj && S.reqObj.c === name && S.reqObj.team ? [S.reqObj.team] : []; return [...new Set([...(c ? c.teams : []), ...(S.teams[name] || []), ...rt])]; };
   const logo = (K, X, name, size) => { const bc = XR && name ? RC.list.find(x => x.name === name && x.picture) : null; if (bc && /^(https?:|data:image\/)/.test(String(bc.picture))) return `<span class="o01lgo ${size}"><img src="${K.esc(bc.picture)}" alt=""></span>`; const c = cOf(X, name); return window.O01LOGO(K, { client: name || "?", domain: c ? c.domain : "", tone: c ? c.tone : "soft" }, size); };
   const sdate = d => String(d || "").replace(/^Received /, "").replace(/\b(January|February|March|April|May|June|July|August|September|October|November|December)\b/, m => m.slice(0, 3)); /* "24 Nov": fits the narrow request list */
   const reqText = (K, i) => i === 0 ? String((K.D.need || {}).text || "") : REQTXT[i] || "";
@@ -186,7 +187,7 @@
     if (q !== RB.q) return loadReqs(K, X, false);
     if (!r || r.available === false || !Array.isArray(r.requests)) { RB.err = (r && r.reason) || "The copy did not answer"; RB.empty = !!(r && r.empty === true); if (RB.empty) RB.err = null; return redraw(K); }
     const rows = r.requests.map(reqLine);
-    RB.list = more ? RB.list.concat(rows) : rows; RB.page = Math.floor(RB.list.length / 20) + 1; RB.total = Number(r.total) || RB.list.length; redraw(K);
+    RB.list = more ? RB.list.concat(rows) : rows; RB.page = Math.floor(RB.list.length / 20) + 1; RB.total = Number(r.total) || RB.list.length; if (!(document.querySelector("#view .o01nn") && pickFirst(K, X))) redraw(K);
   }
   const logoOf = v => typeof v === "string" ? v : v && typeof v === "object" ? (Object.values(v).find(x => typeof x === "string" && /^(https?:|data:image\/)/.test(x)) || null) : null;
   async function loadClients(K, X) {
@@ -196,6 +197,16 @@
     if (q !== S.q.trim()) return loadClients(K, X);
     if (!r || r.available === false || !Array.isArray(r.clients)) { RC.empty = !!(r && r.empty === true); RC.err = RC.empty ? null : (r && r.reason) || "The copy did not answer"; return redraw(K); }
     RC.list = r.clients.filter(c => c && c.name).slice(0, 50).map((c, i) => ({ ...c, o: i, isClient: (+c.needs || 0) > 0 || (+c.openNeeds || 0) > 0, picture: logoOf(c.logo) })).sort((a, b) => (b.isClient === true) - (a.isClient === true) || a.o - b.o); redraw(K);
+  }
+  /* the client's first open CRM request is picked, as a click on it does, when the client is picked or when the list arrives after it;
+     its team (the contact's department) becomes the team. true when a request was picked (the page is drawn again). */
+  function pickFirst(K, X) {
+    if (!XR || S.req != null || S.pool || !S.client || S.picked1 === S.client) return false;
+    const held = new Set(X.needs.map(n => n.boId).filter(Boolean)), fi = RB.list.findIndex(b => b && b.c === S.client && !held.has(b.id));
+    if (fi < 0) return false;
+    const b = RB.list[fi]; S.picked1 = S.client; /* once per client: a request the person cleared is not picked again */
+    Object.assign(S, { req: fi, reqObj: { ...b }, boId: b.id || null, place: b.place || null, tab: "crm", title: b.t || "", titled: false, tpl: null, file: false, jd: "", reqNoText: false, ac: [], w: {}, drafted: false });
+    if (b.team) S.team = b.team; loadWeights(X); again(K); readReq(K, X, b.id); return true;
   }
   async function readReq(K, X, id) {
     S.reqBusy = true; S.reqErr = null; redraw(K);
@@ -299,7 +310,7 @@
   const mirror = (K, X, s) => { let o = "", a = 0; for (const x of spans(X, s)) { o += K.esc(s.slice(a, x.a)) + `<mark data-f="${x.f}">${K.esc(s.slice(x.a, x.b))}</mark>`; a = x.b; } return o + K.esc(s.slice(a)) + "​"; };
   const guessTitle = (X, s) => { const f = found(X, s).find(d => d.id === "title"); return f && f.vals[0] ? f.vals[0] : ""; };
 
-  /* the search criteria drafted from the text: the fields of LinkedIn Recruiter */
+  /* the search criteria drafted from the text: the fields of the people search */
   const SCIDS = ["titles", "loc", "years", "ind", "key", "lang", "skills", "rules"];
   function draftSearch(K, X) {
     if (S.sc && S.scFor === S.jd) return;
@@ -356,7 +367,7 @@
     if (st === "done") return "";
     const i = at(st), nx = STEPS[i + 1], named = st !== "jd" || jdOk(X), ok = !!(S.client || S.pool) && named, last = st === "schedule";
     return `<footer class="o01nn-ft"><button class="btn" data-s-back ${i ? "" : "disabled"}>${K.ic("arrow-left")}Back</button><span class="sp"></span>
-      ${st === "jd" ? `<span class="o01nn-why muted" data-s-why ${named ? "hidden" : ""}>${K.ic("info")}Give the need a title, or pick a CRM request</span>` : ""}${last ? `<span class="o01nn-fn">${K.ic(S.src.has("LinkedIn") ? "linkedin" : "database")}${K.esc(sentence())}</span>` : ""}<button class="btn pri" data-s-next ${ok ? "" : "disabled"}>${last ? `${K.ic("play")}Create the need and run the search` : `Next: ${nx[1].toLowerCase()}${K.ic("arrow-right")}`}</button></footer>`;
+      ${st === "jd" ? `<span class="o01nn-why muted" data-s-why ${named ? "hidden" : ""}>${K.ic("info")}Give the need a title, or pick a CRM request</span>` : ""}${last ? `<span class="o01nn-fn">${K.ic(S.src.has("LinkedIn") ? "search" : "database")}${K.esc(sentence())}</span>` : ""}<button class="btn pri" data-s-next ${ok ? "" : "disabled"}>${last ? `${K.ic("play")}Create the need and run the search` : `Next: ${nx[1].toLowerCase()}${K.ic("arrow-right")}`}</button></footer>`;
   }
 
   /* step 1: the client and its team, or an open request of CRM */
@@ -396,7 +407,7 @@
       <div class="o01nn-rd2"><button class="btn sm" data-s-read disabled data-tip="Paste or upload the job description first: there is no text to read">${K.ic("sparkles")}Read the job description</button></div>`;
     /* found or missing only, never a value read from the text; a reading of the AI route decides the fields it covers */
     const f = found(X, S.jd).map(d => S.fpres && d.id in S.fpres ? { ...d, vals: S.fpres[d.id] ? (d.vals.length ? d.vals : ["found"]) : [] } : d), miss = f.filter(d => !d.vals.length && d.add), missRows = XR ? [] : miss;
-    const row = d => d.vals.length ? `<div class="o01nn-fr" data-hf="${d.id}"><span class="o01nn-fk">${K.ic(d.id === "deg" ? "shield-check" : "check")}</span><span class="t"><b>${d.l}</b><span class="o01nn-fv"><span class="chip sm">${K.ic("check")}Found</span></span></span><small class="o01nn-to">${K.ic(d.id === "client" ? "database" : d.id === "deg" ? "shield-check" : "linkedin")}${d.to}</small></div>`
+    const row = d => d.vals.length ? `<div class="o01nn-fr" data-hf="${d.id}"><span class="o01nn-fk">${K.ic(d.id === "deg" ? "shield-check" : "check")}</span><span class="t"><b>${d.l}</b><span class="o01nn-fv"><span class="chip sm">${K.ic("check")}Found</span></span></span><small class="o01nn-to">${K.ic(d.id === "client" ? "database" : d.id === "deg" ? "shield-check" : "search")}${d.to}</small></div>`
       : d.add && !XR ? `<div class="o01nn-fr miss"><span class="o01nn-fk">${K.ic(d.ic)}</span><span class="t"><b>${d.l}</b><span class="o01nn-fv"><em>Not found</em>${d.add.map(v => `<button class="chip sm" data-s-fadd="${K.esc(d.id)}|${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</span></span></div>` : "";
     return `<div class="mh"><h3>Found in the text</h3><span class="cntb">${f.filter(d => d.vals.length).length} of ${f.length}</span></div>
       <div class="o01nn-loc" data-tip="A small decision model on this computer finds the fields at each key press. No language model is called.">${K.ic("cpu")}Read on this computer as you type</div>
@@ -511,7 +522,7 @@
     const txt = !!S.jd.trim(), s = S.srch || (txt ? sNorm({}) : null), E = K.esc, an = S.sanim ? " o01nn-fi" : "", q = list => [...new Set(list.filter(Boolean))].map(t => `<small class="o01nn-q">“${E(t)}”</small>`).join("");
     const row = (i, l, v, k, la = "") => `<div class="o01nn-sr o01nn-sr2"${k ? ` data-s-row="${k}"` : ""}><span class="l">${K.ic(i)}${l}${la}</span><div class="v">${v}</div></div>`;
     const chip = (k, j, t, extra = "") => `<span class="chip sm${an}">${E(t)}${extra}<button data-s-xdel="${k}|${j}" data-tip="Remove">${K.ic("x")}</button></span>`;
-    const add = (k, ph) => `<label class="o01nn-ai o01nn-ai2">${K.ic("plus")}<input data-s-xadd="${k}"${k === "location" ? " data-o01pk autocomplete=\"off\"" : ""} placeholder="${ph}"></label>`; /* place-pick L2: Location offers LinkedIn's places */
+    const add = (k, ph) => `<label class="o01nn-ai o01nn-ai2">${K.ic("plus")}<input data-s-xadd="${k}"${k === "location" ? " data-o01pk autocomplete=\"off\"" : ""} placeholder="${ph}"></label>`; /* place-pick L2: Location offers the places of the people search */
     const none = (k, ph) => `<span class="o01nn-nonejd">Not in the job description</span>${add(k, ph)}`;
     const vals = (k, ph) => s[k].length ? s[k].map((x, j) => chip(k, j, x.value)).join("") + q(s[k].map(x => x.from)) + add(k, ph) : none(k, ph);
     const rules = (X.groups.find(g => g.id === "rules") || { exc: [] }).exc;
@@ -662,7 +673,7 @@
     box.addEventListener("paste", e => { const t = e.target; if (!t.matches("[data-kin]")) return; const x = (e.clipboardData || window.clipboardData).getData("text"); if (!/[,;\n]/.test(x)) return; e.preventDefault(); addAll(t.dataset.kin, t.value + "," + x); });
   }
 
-  /* step 3: the search criteria (LinkedIn Recruiter fields, no weight) and the assessment criteria (with weights) */
+  /* step 3: the search criteria (the fields of the people search, no weight) and the assessment criteria (with weights) */
   /* crit-add F1: a criterion added by hand: the focus in its name with the placeholder selected, so what the recruiter types replaces it */
   const selName = f => { if (!f) return; f.focus(); const r = document.createRange(); r.selectNodeContents(f); const g = window.getSelection(); g.removeAllRanges(); g.addRange(r); };
   /* crit-add r2 (b): the line shows when the text differs from the one last read, nothing is being read, the list holds criteria, and Moonshine will not read
@@ -916,10 +927,10 @@
       <div class="o01nn-body">
         <div class="o01nn-col">
           <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(s => s === "CRM" ? "CRM" : s).join(" and ")}</span></div>
-            ${!top.length ? bmsg(K, "search", S.first === "now" ? "The search has not run on this need yet. Press Run the search now: its people show here, and under People on the need, as they are found." : "The search has not run on this need yet. Its people show here, and under People on the need, once it runs.") : `<div class="o01nn-pr">${S.src.has("LinkedIn") ? `<div><span class="tile sm t-soft">${K.ic("linkedin")}</span><span class="t"><b>${window.APPSERVICE.searchHead}</b><small class="num">312 of ${fmt(li)} profiles read</small></span><i class="o01nn-pg"><u style="--w:${Math.round(312 / li * 100)}%"></u></i><b class="num">${top.length - 1} found</b></div>` : ""}
+            ${!top.length ? bmsg(K, "search", S.first === "now" ? "The search has not run on this need yet. Press Run the search now: its people show here, and under People on the need, as they are found." : "The search has not run on this need yet. Its people show here, and under People on the need, once it runs.") : `<div class="o01nn-pr">${S.src.has("LinkedIn") ? `<div><span class="tile sm t-soft">${K.ic("search")}</span><span class="t"><b>${window.APPSERVICE.searchHead}</b><small class="num">312 of ${fmt(li)} profiles read</small></span><i class="o01nn-pg"><u style="--w:${Math.round(312 / li * 100)}%"></u></i><b class="num">${top.length - 1} found</b></div>` : ""}
               ${S.src.has("CRM") ? `<div><span class="tile sm t-soft">${K.ic("database")}</span><span class="t"><b>CRM</b><small class="num">${fmt(bo)} of ${fmt(bo)} read</small></span><i class="o01nn-pg done"><u style="--w:100%"></u></i><b class="num">1 found</b></div>` : ""}</div>
             <div class="o01lab">Found so far, best score first</div>
-            <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short)}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic(i === 1 ? "database" : "linkedin")}</span>${K.ring(p, 30)}</div>`).join("")}</div>`}</section>
+            <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short)}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic(i === 1 ? "database" : "search")}</span>${K.ring(p, 30)}</div>`).join("")}</div>`}</section>
         </div>
         <aside class="o01nn-col">
           ${S.cal === "now" ? (top.length ? `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-ink">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Two profiles at a time, from the people of this first search</small></span><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button></section>`
@@ -1038,7 +1049,9 @@
         if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X); K.toast(`${n.need} created and saved`); } return go(STEPS[i + 1][0]); }
         if (t.hasAttribute("data-s-back")) return go(STEPS[Math.max(0, i - 1)][0]);
         if (d.sStep) return go(d.sStep);
-        if (d.sClient != null) { if (S.client !== d.sClient || S.pool) { S.client = d.sClient; S.pool = false; if (S.carry) { S.carry = null; S.boId = null; S.place = null; } const ts = teamsOf(X, S.client); S.team = ts[0] || null; if (curReq(X) && curReq(X).c !== S.client) { S.req = null; S.reqObj = null; S.boId = null; S.place = null; S.reqNoText = false; S.reqErr = null; } if (S.req == null && S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X); } return again(K); }
+        if (d.sClient != null) { if (S.client !== d.sClient || S.pool) { S.client = d.sClient; S.pool = false; if (S.carry) { S.carry = null; S.boId = null; S.place = null; } const ts = teamsOf(X, S.client); S.team = ts[0] || null; if (curReq(X) && curReq(X).c !== S.client) { S.req = null; S.reqObj = null; S.boId = null; S.place = null; S.reqNoText = false; S.reqErr = null; } if (S.req == null && S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X);
+            if (pickFirst(K, X)) return; }
+          return again(K); }
         if (t.hasAttribute("data-s-pool")) { S.pool = true; S.client = null; S.team = null; S.req = null; if (S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X); return again(K); }
         if (d.sTeam != null) { S.team = d.sTeam || null; S.wby = null; loadWeights(X); const s = wsrc(X); K.toast(s.k === "none" ? "No weights to take over: set them in Calibration" : `${s.t} taken over`); return again(K); }
         if (t.hasAttribute("data-s-nt")) { S.nt = true; S.ntv = ""; again(K); const f = document.querySelector("#view [data-s-ntv]"); if (f) f.focus(); return; }

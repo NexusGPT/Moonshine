@@ -66,10 +66,11 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   // the job text holds 6 of the 8 fields: no place, no languages
   const jobText = "Platform engineer at Sorrelune Systems. Team: Payments. Python in production, 5 years of experience, a degree in engineering. Start in April, contract for one year, 4 days a week.";
   // an open request: state 5 "Open" (0 and 5 are the open states of the CRM connector's codes; 1 is not open)
+  // the newest request comes first in the list (the copy sorts by the date the CRM received it): Platform engineer is the newer one
   await plant.rows("crm_opportunity", [
     // state 5: an open request of the CRM (OPEN_OPPORTUNITY_STATES, 0 and 5, of src/contracts/crm-connector.mjs)
-    { crm_id: String(oppA), title: "Platform engineer", state: 5, company_id: String(co), contact_id: String(ct), description: jobText },
-    { crm_id: String(oppB), title: "Support engineer", state: 5, company_id: String(co), contact_id: String(ct), description: "Support engineer at Sorrelune Systems." },
+    { crm_id: String(oppA), title: "Platform engineer", state: 5, crm_created_at: "2026-12-08T09:00:00Z", company_id: String(co), contact_id: String(ct), description: jobText },
+    { crm_id: String(oppB), title: "Support engineer", state: 5, crm_created_at: "2026-12-01T09:00:00Z", company_id: String(co), contact_id: String(ct), description: "Support engineer at Sorrelune Systems." },
   ]);
   const needsStored = async () => (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
   const listLen = (d) => (Array.isArray(d) ? d : Array.isArray(d?.d) ? d.d : []).length;

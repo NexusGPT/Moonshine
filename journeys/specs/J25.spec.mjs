@@ -49,6 +49,8 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
   const names = { a: "Brivane Group", b: "Ibervane NV", c: "Kadenwyck Foods SA" }; // sample/invented-names.json
   const manager = `invented-manager-${n}`;
   const stamp = "2026-11-20T09:00:00Z";
+  // the database holds other rows of these client names (another plant, or the seeded state): they go first, so one row shows per client
+  await plant.clearClients([names.a, names.b, names.c]);
   // plant at the head: the CRM copy (tables of server/app/migrations/sql/0007_documents_crm_copy.up.sql); the integers of a state are the connector's own
   await plant.rows("crm_company", [
     { crm_id: `${n}1`, name: names.a, state: 1, town: "Ghent", expertise_area: "Software", main_manager_id: manager, name_search: names.a.toLowerCase() },
