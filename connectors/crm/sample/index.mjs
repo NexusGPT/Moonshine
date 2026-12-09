@@ -1,7 +1,6 @@
-/* The sample CRM connector (kind crm, docs/connectors/crm.md): the five functions of the contract and the optional
-   views(), over invented files (files.mjs). It needs no key and makes no outside call.
+/* The sample CRM connector (kind crm, docs/connectors/crm.md): the five functions of the contract, the optional
+   views() and viewPeople({ id, after? }) (views.mjs), over invented files (files.mjs). It needs no key and makes no outside call.
    Beyond the contract:
-     viewPeople({ id, after? })                     the people of one view of views(), a page at a time (views.mjs)
      writeInterviewRecord({ personId, needId, notes }) -> { recordId, recordedAt, sample: true }
                                                     an interview record kept in this process's memory only: getPerson
                                                     shows it first in the history (kind "interview"); nothing is written
@@ -151,11 +150,11 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
     },
 
     async viewPeople(args) {
-      const id = typeof args?.id === "string" ? args.id : "";
+      const { id, after } = input("viewPeople", args);
       const view = VIEWS.find((v) => v.id === id);
       if (!view) throw new ConnectorError("not-found", `no view ${id} in the sample CRM`);
       const day = today();
-      return pageOf(data().people.filter((e) => view.test(e, day)).map(personOf), args.after, pageSize);
+      return pageOf(data().people.filter((e) => view.test(e, day)).map(personOf), after, pageSize);
     },
 
     async writeInterviewRecord(args) {

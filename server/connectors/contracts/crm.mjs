@@ -1,5 +1,7 @@
-/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and two optional
-   functions, views() and writeCandidate(). Guide: docs/connectors/crm.md.
+/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and three optional
+   functions, views() with viewPeople(), and writeCandidate(). Guide: docs/connectors/crm.md.
+   views() is the CRM's saved views of its people ({ id, label }); viewPeople({ id, after? }) a page of the people of one
+   view, in the person shape of listPeople. A connector without them offers no view: the People page shows its own only.
    writeCandidate is the CRM's write: a connector that has it can write; a connector without it only reads. */
 
 import { z } from "zod";
@@ -26,7 +28,9 @@ export const person = z.object({
   history: z.array(z.object({ at: isoTime, kind: z.string(), text: z.string() }).strict()),
 }).strict();
 
-export const client = z.object({ id, name: z.string().min(1), site: maybeText, own: z.boolean() }).strict();
+export const view = z.object({ id, label: z.string().min(1) }).strict();
+
+export const client =z.object({ id, name: z.string().min(1), site: maybeText, own: z.boolean() }).strict();
 
 export default {
   kind: "crm",
@@ -73,9 +77,23 @@ export default {
     views: {
       required: false,
       input: z.object({}).strict(),
-      output: z.array(z.object({ id, label: z.string().min(1) }).strict()),
+      output: z.array(view),
       example: {},
-      words: "optional: the saved views of the CRM the People page may offer",
+      words: "optional: the saved views of the CRM the People page offers as tabs; a connector without views() offers none",
+    },
+    viewPeople: {
+      required: false,
+      input: z.object({ id, after: z.string().optional() }).strict(),
+      output: page(person),
+      from: "views",
+      example: async (c) => {
+        if (typeof c.views !== "function") throw new Error("viewPeople() comes with views(), which is missing");
+        const list = await c.views({});
+        if (!Array.isArray(list) || !list.length) throw new Error("views() answered no view to ask viewPeople() for");
+        return { id: list[0].id };
+      },
+      missing: { id: "no-such-view" },
+      words: "optional, with views(): the people of one view, a page at a time (after: the next of the page before); an unknown view id throws ConnectorError not-found",
     },
     writeCandidate: {
       required: false,

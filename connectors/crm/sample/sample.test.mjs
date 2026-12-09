@@ -25,7 +25,7 @@ const rejectsCode = (p, code) => assert.rejects(p, (e) => { assert.equal(e.code,
 test("the kind's contract tests all pass, the Connect window included", async () => {
   const results = await runContract("crm", "sample");
   assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  for (const t of ["loads", "listNeeds", "getNeed", "listPeople", "getPerson", "listClients", "views", "not-found", "private-part", "connect-test", "connect-window", "window-calls"]) {
+  for (const t of ["loads", "listNeeds", "getNeed", "listPeople", "getPerson", "listClients", "views", "viewPeople", "not-found", "private-part", "connect-test", "connect-window", "window-calls"]) {
     assert.ok(results.some((r) => r.test === t), `test ${t} ran`);
   }
 });

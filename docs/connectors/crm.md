@@ -2,7 +2,7 @@
 
 A CRM connector is the folder `connectors/crm/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`crm: <name>`). Its contract is `server/connectors/contracts/crm.mjs` (zod shapes); this guide is written from it.
 
-The core reaches the CRM only through this contract. A CRM that offers saved views answers views(); the People page then offers them. Every record a CRM connector answers is the shape below: a field the contract does not name is a wrong shape.
+The core reaches the CRM only through this contract. A CRM that offers saved views answers views() and viewPeople(); the People page then offers them (the optional views, below). Every record a CRM connector answers is the shape below: a field the contract does not name is a wrong shape.
 
 ## The folder
 
@@ -57,10 +57,28 @@ the clients of the CRM; own: the client is the agency's own.
 
 ### views() (optional)
 
-optional: the saved views of the CRM the People page may offer.
+optional: the saved views of the CRM the People page offers as tabs; a connector without views() offers none.
 
 - input: `{  }`
 - answer: `array of { id: text, label: text }`
+
+### viewPeople() (optional, with views())
+
+optional, with views(): the people of one view, a page at a time (after: the next of the page before); an unknown view id throws ConnectorError not-found.
+
+- input: `{ id: text, after: text (optional) }`
+- answer: `{ items: array of { id: text, name: text, headline: text or null, email: text or null, location: text or null, skills: array of text, positions: array of { title: text, company: text or null, from: day or null, to: day or null }, history: array of { at: time, kind: text, text: text } }, next: cursor or null }`
+
+## The optional views
+
+A CRM may keep saved views of its people ("Consultants", "On the bench"). A connector that offers them has both functions: `views()` answers each view's `id` and `label`, and `viewPeople({ id, after? })` answers the people of one view in the person shape of `listPeople()`, a page at a time. The People page shows the labels as tabs beside its own views; a click asks the people of that view. A connector that offers no view has neither function and is a valid CRM connector: the People page then shows its own views only.
+
+The app reads them, for a signed-in person, at two addresses (reads only):
+
+- `GET /api/v3/crm/views` answers `{ views: [{ id, label }] }`: the views of the installation's CRM connector, `[]` when it offers none.
+- `GET /api/v3/crm/view?id=<view id>[&after=<cursor>]` answers `{ view: { id, label }, people: [{ id, name, headline, location, skills, positions }], next: cursor or null }`: one page of the people of that view (a list line holds no mail and no history); pass `next` back as `after` for the next page. An id the connector does not offer is a 404.
+
+The contract test runs `viewPeople()` on the first view `views()` answers, then on the id `no-such-view` (it must throw `not-found`). Examples: the sample connector `connectors/crm/sample/` (five views, `views.mjs`) and the fixture `server/connectors/fixtures/crm/` (two invented views); `connectors/crm/folio/` offers none.
 
 ## Errors
 

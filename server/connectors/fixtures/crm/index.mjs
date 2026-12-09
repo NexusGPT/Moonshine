@@ -15,6 +15,11 @@ const CLIENTS = [
   { id: "client-1", name: "Brivane", site: null, own: true },
   { id: "client-2", name: "Lumenhal", site: null, own: false },
 ];
+/* Two invented saved views: views() answers their id and label, viewPeople({ id }) the people each holds. */
+const VIEWS = [
+  { id: "all-people", label: "All people", test: () => true },
+  { id: "my-people", label: "My people", test: (p) => p.history.length > 0 },
+];
 const page = (items) => ({ items, next: null });
 const one = (list, id) => { const r = list.find((x) => x.id === id); if (!r) throw new ConnectorError("not-found"); return r; };
 
@@ -26,5 +31,6 @@ export default {
   listPeople: async ({ query } = {}) => page(PEOPLE.filter((p) => !query || p.name.toLowerCase().includes(query.toLowerCase()))),
   getPerson: async ({ id }) => one(PEOPLE, id),
   listClients: async () => page(CLIENTS),
-  views: async () => [{ id: "all-people", label: "All people" }, { id: "my-people", label: "My people" }],
+  views: async () => VIEWS.map(({ id, label }) => ({ id, label })),
+  viewPeople: async ({ id } = {}) => page(PEOPLE.filter(one(VIEWS, id).test)),
 };
