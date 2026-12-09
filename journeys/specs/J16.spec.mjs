@@ -64,7 +64,7 @@ function plantedData(roster, applicant) {
     return { ...p, id: r.id, name: r.name, short: r.name, headline: r.headline, current: `${r.headline} at ${r.company}`, initials: r.firstName[0] + r.lastName[0],
       positions: [{ ...p.positions[0], title: r.headline, company: r.company, to: "now" }], score: SCORES[i], rank: i + 1, stage: i === 2 ? "Sourced" : "Contacted", kept: i !== 2, source: "Invented sample profile" };
   });
-  return { v: win.DATA_VERSION || 1, d: D };
+  return D;
 }
 const need1 = (me) => ({ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 6, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 2, tone: "ink", col: "#0078d7" });
 
@@ -74,7 +74,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   const petra = { id: `applicant-${n}`, name: "Petra Quillane", firstName: "Petra", lastName: "Quillane", headline: "Data engineer", company: "Brivane" }; // P30, invented
   const P04 = roster[3], P06 = roster[5]; // P04 and P06 of the plan: the people of the sample threads "dragos" and "esra" (screen-inbox.js:33, places 3 and 5)
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
-  await plant.state("data", plantedData(roster, petra));
+  await plant.doc("data", plantedData(roster, petra));
   // the open need with its criteria where the page's writer stores them (plant.criteria, as J13 and J25): the fit of an application
   // asks the AI step with the open needs and their criteria (screen-inbox.js fitAsk)
   const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
@@ -88,10 +88,10 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     { by: 0, at: ago(30), t: `Hello ${P04.firstName}, Brivane Group is looking for a Data engineer. Open to a short call?` }, { by: "them", at: ago(5), t: "Is it a fixed role, and how many days in the office?" }];
   const esraMsgs = [{ by: 0, at: ago(28), t: `Hello ${P06.firstName}, Brivane Group is looking for a Data engineer. Open to a call?` }, { by: "them", at: ago(3), t: "Happy to talk. Thursday or Friday morning works for me." }];
   const fahdMsgs = [{ by: "them", at: ago(2), t: "Hello, I apply for data roles. My CV is attached." }];
-  await plant.state("x.inbox", { v: 1, d: { c: {
+  await plant.doc("x.inbox", { c: {
     dragos: { ...waiting(3), msgs: dragosMsgs }, esra: { ...waiting(5), msgs: esraMsgs },
     fahd: { ...waiting(2), own: null, need: null, msgs: fahdMsgs, application: { via: "Website form", at: ago(2), file: ["petra-quillane-cv.pdf, 2 pages", "180 KB"] } }, amelie: { ...answered, person: 8 }, bernard: { ...answered, person: 1 }, steven: { ...answered, person: 9 },
-    kevin: { ...answered, person: 4 }, ronny: { ...answered, person: 6 }, reginald: { ...answered, person: 0 }, rietje: { ...answered, person: 7, own: 1 } } } });
+    kevin: { ...answered, person: 4 }, ronny: { ...answered, person: 6 }, reginald: { ...answered, person: 0 }, rietje: { ...answered, person: 7, own: 1 } } });
 
   const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
   await step("J16#1", async () => {

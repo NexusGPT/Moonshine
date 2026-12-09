@@ -230,9 +230,11 @@ export function plantFor(databaseUrl) {
       for (const [k, v] of Object.entries(parts)) whole[k] = k === "people" && Array.isArray(v) ? v.map(asStored) : v;
       return api.doc("data", whole, updatedBy);
     },
-    /** A page document in the envelope the page reads for that key: { v: <the page's version>, d: value }. */
-    async doc(key, value, updatedBy = "journey-plant") {
+    /** A page document in the envelope the page reads for that key: { v: <the page's version>, d: value }. A person's own
+        document "own/<user id>/<key>" (server/app/routes/v3/state.mjs PERSONAL) takes the version and shape of <key>. */
+    async doc(rowKey, value, updatedBy = "journey-plant") {
       const pv = versionsNow();
+      const key = rowKey.replace(/^own\/[^/]+\//, "");
       if (pv.problem(key)) throw new Error(`plant.doc: the page reads "${key}" at more than one version (${pv.problem(key)}): not planted`);
       if (!pv.has(key)) throw new Error(`plant.doc: the page reads no document "${key}" (it reads: ${pv.keys().join(", ")})`);
       if (isEnvelope(value)) throw new Error(`plant.doc: "${key}" was given an envelope { v, d }: pass the document's value; plant.doc writes the envelope { v: ${JSON.stringify(pv.get(key))}, d }`);
@@ -258,8 +260,8 @@ export function plantFor(databaseUrl) {
         completed = Object.keys(sh.shape).filter((k) => !(k in value));
         if (completed.length) value = { ...value, ...Object.fromEntries(completed.map((k) => [k, emptyLike(sh.shape[k])])) };
       }
-      await api.state(key, { v: pv.get(key), d: value }, updatedBy);
-      return { key, version: pv.get(key), kind: sh.kind, completed };
+      await api.state(rowKey, { v: pv.get(key), d: value }, updatedBy);
+      return { key: rowKey, version: pv.get(key), kind: sh.kind, completed };
     },
     /* The criteria of needs, as the page's own writer stores them: each criterion whole in x.spec._add (screen-criteria.js:84,
        the flag isNew it keeps, :108), its rule in x.rules by id (data.js:237, :715), and on the need its state n.cr = { ids, so,

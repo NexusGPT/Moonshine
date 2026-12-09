@@ -243,7 +243,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const text = JSON.stringify(keys ?? {});
     expect(text.includes("talmerei") && !text.includes(KEY), msg).toBe(true);
     expect(/noor/i.test(text) && /20\d\d/.test(text), msg).toBe(true);
-    const conns = (await st.db.sql("select value from app_state where key = 'x.connections'"))[0]?.value;
+    // x.connections is the person's own document, one row per person: "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
+    const conns = (await st.db.sql("select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"))[0]?.value;
     expect(JSON.stringify(conns ?? {}), msg).toMatch(/talmerei/);
     expect(JSON.stringify(conns ?? {}), msg).toMatch(/connected/);
   });

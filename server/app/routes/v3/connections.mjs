@@ -192,7 +192,8 @@ export const routes = [
       const from = ctx.req.headers[WINDOW_HEADER];
       try {
         await ensureState(ctx.db);
-        const r = await windowCall({ db: ctx.db, connectors, kind, name, fn, body, by: who, from: typeof from === "string" ? from : null });
+        /* the entry of a kept key names who typed it by the e-mail of the session when there is one; the log line keeps the id */
+        const r = await windowCall({ db: ctx.db, connectors, kind, name, fn, body, by: c.email || who, from: typeof from === "string" ? from : null });
         logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : fn);
         return r;
       } catch (e) {

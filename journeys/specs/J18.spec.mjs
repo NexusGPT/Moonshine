@@ -65,7 +65,7 @@ function plantedData(roster, ruledOutNames) {
     return { ...p, id: r.id, name, short: name, headline: r.headline, current: `${r.headline} at ${company}`, initials: f[0] + l[0],
       positions: [{ ...p.positions[0], title: r.headline, company, to: "now" }], score: SCORES[i], rank: i + 1, stage: "Contacted", kept: true, source: "Invented sample profile" };
   });
-  return { v: win.DATA_VERSION || 1, d: D };
+  return D;
 }
 const need1 = (me) => ({ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 6, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 2, tone: "ink", col: "#0078d7" });
 // "14 December" or "14 Dec" to a day number of the current year, to compare two dates of "What it will stop"
@@ -78,18 +78,18 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
   const members = [["m0", "Noor Example", "NE", "Team lead"], ["m1", "Ilse Marvent", "IM", "Member"], ["m2", "Jodie Varn", "JV", "Member"], ["m3", "Bram Tollen", "BT", "Team lead"]]
     .map(([id, nm, i, role], k) => ({ id, n: nm, i, role, team: "Data platform", active: true, target: role === "Team lead" ? 0 : 5, ind: [], kit: k, ...(role === "Team lead" ? { partner: true } : {}) }));
   const me = { n: "Bram Tollen", i: "BT", me: true, ind: [], rev: 0, rep: 0, int: 0 };
-  await plant.state("data", plantedData(roster, names));
-  await plant.state("x.needs", { v: "1.2", d: [need1(me)] });
-  await plant.state("x.team", { v: 1, d: { teams: ["Data platform"], members, invites: [], seq: n,
-    rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} } } });
+  await plant.doc("data", plantedData(roster, names));
+  await plant.doc("x.needs", [need1(me)]);
+  await plant.doc("x.team", { teams: ["Data platform"], members, invites: [], seq: n,
+    rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} } });
   const seqId = `seq-${n}`;
-  await plant.state("x.sequences", { v: 1, d: { list: [{ id: seqId, name: "Data engineer first contact", need: 0, own: [0], state: "active", people: 10, sent: 14, replied: 1, steps: [
+  await plant.doc("x.sequences", { list: [{ id: seqId, name: "Data engineer first contact", need: 0, own: [0], state: "active", people: 10, sent: 14, replied: 1, steps: [
     { ch: "inv", d: 0, b: "Hello {first}" }, { ch: "msg", d: 7, b: "A second message for {first}", cond: "Once the invitation is accepted" }] }],
-    enrolled: { [seqId]: roster.slice(0, 2).map((p) => p.id) }, runs: {}, tests: [] } }); // second messages due for P01 and P02
+    enrolled: { [seqId]: roster.slice(0, 2).map((p) => p.id) }, runs: {}, tests: [] }); // second messages due for P01 and P02
   const acc = (kind, state) => ({ kind, state, real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } });
   // x.connections is a person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL): L1's own, under the
   // test identity L1 signs in with (journeys/lib/signin.mjs CAST.L1.fixture); R2 has none, so R2's accounts read not connected
-  await plant.state("own/partner-helene/x.connections", { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "ok") }, log: [], range: "7 days", team: "Data platform" } }); // R2's messaging account not connected
+  await plant.doc("own/partner-helene/x.connections", { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "ok") }, log: [], range: "7 days", team: "Data platform" }); // R2's messaging account not connected
   const team = async () => (await plant.sql("select value from app_state where key = 'x.team'"))[0].value.d;
 
   await step("J18#1", async () => {

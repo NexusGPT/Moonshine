@@ -49,10 +49,13 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
   // P03, P04 and P06 at Contacted, P02 and P05 at Selected, the five others at Sourced
   const STEP_OF = [0, 1, 2, 2, 1, 2, 0, 0, 0, 0];
   // the need's criterion, kept as the page's writer keeps it (plant.criteria): the table draws one column per criterion (signed J7.4)
-  const crit = [{ id: "c1", name: "Python in production", must: true, def: "Python in production (invented definition)", assess: ["Read Python in production (invented rule)"], keys: [] }];
+  // its must-have and its three scored criteria with their weights (the sheet of J7#6 shows them)
+  const crit = [{ id: "c1", name: "Python in production", must: true, def: "Python in production (invented definition)", assess: ["Read Python in production (invented rule)"], keys: [] },
+    ...[["c2", "Data pipelines", 50], ["c3", "Cloud platforms", 30], ["c4", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }))];
   await plant.doc("x.needs", await plant.criteria([need(n1, "Data engineer", "Brivane Group", "Data platform", 10, { added: people.slice(0, 10).map((p, i) => ({ id: p.id, s: STEP_OF[i] })), crit }), need(n2, "Backend developer", "Brivane Group", "Platform", 3), need(n3, "Product analyst", "Ibervane NV", "Analytics", 4)]));
   await plant.data({ invented: true, people: people.slice(0, 10).map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
-  await plant.doc("x.searches", [{ need: `need-${n1}`, sentence: "Data engineer in Ghent", schedule: "Weekly, Monday 09:00" }]);
+  // the search as the page's writer stores it: need is the place of the need in x.needs, sched the schedule's words, way and text its sentence
+  await plant.doc("x.searches", [{ name: "Data engineer in Ghent", way: "sentence", text: "Data engineer in Ghent", need: 0, sched: "Weekly, Monday 09:00", src: "people search", ic: "search", found: 0, fresh: 0, state: "Running" }]);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async (p) => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
@@ -158,9 +161,11 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     await expect(page.locator(sel("stepContacted")).locator(".num").first(), m + " (Contacted 3 before)").toHaveText("3");
     await hit(first.locator(".o01stt"), m, "click");
     await hit(page.locator(sel("statusEdit")), m, "click");
+    // each step counts the people who reached it (as the card of J7#2): P01 moved to Contacted gives Contacted 4 and Selected 6
+    const after = STEP_OF.map((v, i) => (i === 0 ? 2 : v)), reachedAfter = (k) => String(after.filter((v) => v >= k).length);
     const counts = async () => {
-      await expect(page.locator(sel("stepContacted")).locator(".num").first(), m).toHaveText("4");
-      await expect(page.locator('.o01fc[data-s-step="1"] .num').first(), m).toHaveText("1"); // Selected
+      await expect(page.locator(sel("stepContacted")).locator(".num").first(), m).toHaveText(reachedAfter(2));
+      await expect(page.locator('.o01fc[data-s-step="1"] .num').first(), m).toHaveText(reachedAfter(1)); // Selected
     };
     await counts();
     await page.reload();
@@ -168,7 +173,7 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     // compare: N1's card on the Needs list shows the same counts
     await hit(page.locator('.side .nav a[data-go="o01-needs"]'), m, "click");
     await expect(card(), m).toContainText(/Contacted\D{0,12}4|4\D{0,12}Contacted/);
-    await expect(card(), m).toContainText(new RegExp(`${STAGES[1]}\\D{0,12}1|1\\D{0,12}${STAGES[1]}`));
+    await expect(card(), m).toContainText(new RegExp(`${STAGES[1]}\\D{0,12}${reachedAfter(1)}(?!\\d)|(?<!\\d)${reachedAfter(1)}\\D{0,12}${STAGES[1]}`));
     expect(await stepHome(people[0]), m + " (status home: the people document holds P01 at Contacted, step 2)").toContain(2);
   });
 });

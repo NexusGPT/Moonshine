@@ -42,6 +42,7 @@ import { REPO } from "./repo-copy.mjs";
 import { githubCopy } from "./github.mjs";
 import { signInPart } from "./signin.mjs";
 import { createServer } from "node:net";
+import { ensureEnv } from "../../scripts/up.mjs";
 
 /** A free port on 127.0.0.1 that no browser refuses. */
 export async function safePort() {
@@ -125,8 +126,10 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     const port = await safePort();
     // The copy's .env, as npm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
     // Connections, a connector's key or address): the start's own database and port win, the caller's env wins over it.
+    // As npm run up on a first start, the secrets missing from it are made into it first (scripts/up.mjs ensureEnv).
     const dotEnvFile = path.join(root, ".env");
-    const dotEnv = existsSync(dotEnvFile) ? parseEnv(readFileSync(dotEnvFile, "utf8")) : {};
+    ensureEnv(dotEnvFile);
+    const dotEnv = parseEnv(readFileSync(dotEnvFile, "utf8"));
     for (const k of ["DATABASE_URL", "PORT", "MOONSHINE_LISTEN"]) delete dotEnv[k];
     const childEnv = { ...dotEnv, ...extraEnv, MOONSHINE_TEST_HOOKS: "1" };
     if (settings) childEnv.MOONSHINE_SETTINGS = path.resolve(settings);

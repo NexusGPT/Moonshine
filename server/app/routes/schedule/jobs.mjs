@@ -1,4 +1,4 @@
-/* The outside caller's address: POST /api/schedule/<job>, job one of crm-copy, searches, sequences (the job registry,
+/* The outside caller's address: POST /api/schedule/<job>, job one of crm-copy, searches, sequences, connections-hourly-check (the job registry,
    server/app/schedule/index.mjs). It runs the same job function as the timer and answers { job, ok, note? }.
 
    Accepted only when the header x-app-tick-secret equals the environment variable APP_TICK_SECRET, compared in

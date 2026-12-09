@@ -65,8 +65,11 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
   const ghentPeople = Array.from({ length: FOUND.ghent }, (_, i) => (i < rosterIds.length ? line(rosterIds[i], roster[i]) : line(`j11-g${i + 1}`, `Invented person G${i + 1}`)));
   const crmLines = Array.from({ length: FOUND.crm }, (_, i) => ({ id: `j11-c${i + 1}`, name: `Invented contact C${i + 1}`, title: "Data engineer" }));
   const DISTINCT = new Set([...ghentPeople.map((p) => p.id), ...crmLines.map((l) => l.id)]).size; // the people found, each counted once (M17, ruling of 9 December 2026)
+  // the Ghent search as the page's writer stores a search with a sentence (screen.js addRead): way and text, at (the time it was made, from
+  // which "every n months" counts) and its fields; the searches job (server/app/schedule/searches.mjs) searches with these fields
+  const sentence = { way: "sentence", text: GHENT, at: "2026-12-01T09:00:00.000Z", fields: { titles: { inc: ["Data engineer"], exc: [], range: null } } };
   await plant.doc("x.searches", [
-    { id: sGhent, name: GHENT, src: "people search", need: 0, state: "Running", sched: "Weekly Monday 09:00", critOK: { at: "1 December 2026" }, found: ghentPeople.length, pdlPeople: ghentPeople, runs: [["1 December 09:00", 8, 8], ["2 December 09:00", 8, 16], ["3 December 09:00", 8, 24]], fresh: 4, invented: true },
+    { id: sGhent, name: GHENT, src: "people search", ...sentence, need: 0, state: "Running", sched: "Weekly Monday 09:00", critOK: { at: "1 December 2026" }, found: ghentPeople.length, pdlPeople: ghentPeople, runs: [["1 December 09:00", 8, 8], ["2 December 09:00", 8, 16], ["3 December 09:00", 8, 24]], fresh: 4, invented: true },
     { id: sCrm, name: CRMS, src: "CRM", need: 0, state: "Running", sched: "Once", found: crmLines.length, blines: crmLines, btotal: crmLines.length, bpage: 1, runs: [["1 December 09:00", 6, 6]], fresh: 0, invented: true },
     { id: sRust, name: RUST, src: "people search", need: 0, state: "Running", critOK: { at: "1 December 2026" }, found: 0, pdlPeople: [], runs: [], fresh: 0, invented: true },
   ]);

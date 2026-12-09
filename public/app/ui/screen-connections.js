@@ -281,8 +281,8 @@
   function events(cards) {
     const out = [];
     cards.forEach(c => {
-      /* the dry-run messaging sends nothing, its test neither: the line says so */
-      const dry = c.kind === "messaging" && c.name === "dry-run" ? ". A dry run: Nothing was sent" : "";
+      /* the test of a messaging connector asks its account only, it sends no message: the line says so */
+      const dry = c.kind === "messaging" ? ". A dry run: Nothing was sent" : "";
       if (c.testedAt) out.push({ at: c.testedAt, c, t: c.state === "failed" ? `${cap1(c.kindWords || c.kind)} tested: failed` : `${cap1(c.kindWords || c.kind)} tested: connected${dry}`, d: c.state === "failed" ? safeMsg(c.reason, "no reason was given") : (c.last4 ? `The key that ends in ${c.last4} works.` : "The connector answered.") });
       if (c.typedAt) out.push({ at: c.typedAt, c, t: `${cap1(c.kindWords || c.kind)}: a key was kept`, d: `Typed on this page. It ends in ${c.last4 || "····"}.` });
     });
@@ -292,14 +292,18 @@
       out.push({ at: l.at, c, t: l.ev === "stop" ? `Stopped: ${c.kindWords || c.kind}` : `Repaired: ${c.kindWords || c.kind}`, d: l.ev === "stop" ? safeMsg(l.reason, "the hourly check could not reach the account") : "Connected again; the test passed." }); });
     return out.filter(e => !isNaN(new Date(e.at))).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 40);
   }
-  /* the hourly checks of 7 days, one row per own account that has any: one cell per hour, passed, stopped or not checked */
+  /* the hourly checks of 7 days of one own account at a time (one cell per hour: passed, stopped or not checked): the account
+     picked with its button, else the one that stopped last, else the first checked */
   function heat(K, cards) {
-    const log = doc().log || [], now = Date.now(), H = 36e5;
-    return cards.filter(c => OWN[c.kind] && log.some(l => l && l.id === OWN[c.kind] && (l.ev === "check" || l.ev === "stop"))).map(c => {
-      const cell = Array(168).fill("");
-      log.forEach(l => { if (!l || l.id !== OWN[c.kind] || !(l.ev === "check" || l.ev === "stop")) return; const i = 167 - Math.floor((now - new Date(l.at)) / H); if (i >= 0 && i < 168) cell[i] = l.ev === "stop" || l.ok === false ? "bad" : cell[i] || "good"; });
-      return `<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(c.kindWords || c.kind)}"><small>${K.esc(cap1(c.kindWords || c.kind))}</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
-    }).join("");
+    const log = doc().log || [], now = Date.now(), H = 36e5, checked = l => l && (l.ev === "check" || l.ev === "stop");
+    const list = cards.filter(c => OWN[c.kind] && log.some(l => checked(l) && l.id === OWN[c.kind]));
+    if (!list.length) return "";
+    const lastStop = log.find(l => l && l.ev === "stop" && list.some(c => OWN[c.kind] === l.id));
+    const c = list.find(x => keyOf(x) === N.heatOf) || (lastStop && list.find(x => OWN[x.kind] === lastStop.id)) || list[0];
+    const cell = Array(168).fill("");
+    log.forEach(l => { if (!checked(l) || l.id !== OWN[c.kind]) return; const i = 167 - Math.floor((now - new Date(l.at)) / H); if (i >= 0 && i < 168) cell[i] = l.ev === "stop" || l.ok === false ? "bad" : cell[i] || "good"; });
+    const pick = list.length > 1 ? `<div class="o01cx-head">${list.map(x => `<button class="o01cx-btn ${x === c ? "pri" : ""}" data-cx-heat-of="${K.esc(keyOf(x))}" aria-pressed="${x === c}">${K.esc(shortOf(x))}</button>`).join("")}</div>` : "";
+    return `${pick}<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(c.kindWords || c.kind)}"><small>${K.esc(cap1(c.kindWords || c.kind))}: the hourly checks of 7 days</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
   }
   function right(K, cards) {
     const by = k => cards.find(c => c.kind === k);
@@ -311,17 +315,18 @@
       <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${heat(K, cards)}${ev.length ? ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("") : `<p class="o01cx-none">No test yet. Test all runs one test per connector.</p>`}
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.kindWords || sel.c.kind)} · ${K.esc(sel.c.name)}</small></aside>` : ""}</section></div>`;
   }
-  /* the banner of an own account the hourly check found stopped: what waits, and Repair */
+  /* the banner of an own account the hourly check found stopped: what waits, and Repair (the same as the red card's) */
   function banner(K, cards) {
-    return cards.filter(c => c.state === "stopped").map(c => `<div class="o01cx-ban" role="alert">${K.ic("triangle-alert")}<span><b>${K.esc(cap1(c.kindWords || c.kind))} stopped${c.downAt ? " at " + K.esc(when(c.downAt)) : ""}.</b> Waits until it is repaired: ${K.esc((WAITS[c.kind] || []).join(", ").toLowerCase())}.</span><span class="o01cx-sp"></span><button class="o01cx-btn pri" data-cx-repair="${K.esc(keyOf(c))}">Repair</button></div>`).join("");
+    return cards.filter(c => c.state === "stopped").map(c => `<div class="o01cx-ban" role="alert">${K.ic("triangle-alert")}<span><b>${K.esc(cap1(c.kindWords || c.kind))} stopped${c.downAt ? " at " + K.esc(when(c.downAt)) : ""}.</b> Waits until it is repaired: ${K.esc((WAITS[c.kind] || []).join(", ").toLowerCase())}.</span><span class="o01cx-sp"></span><button class="o01cx-btn pri" data-cx-repair-ban="${K.esc(keyOf(c))}">Repair</button></div>`).join("");
   }
-  /* Repair, three steps in a pop-up: 1 connect again (the connector's own window), 2 the test runs by itself, 3 what waited runs now */
+  /* Repair, three steps in a pop-up: 1 connect again (the server's test of the account; when it fails, the connector's own
+     window), 2 the test runs by itself, 3 what waited runs now */
   function repairBox(K) {
     const R = N.rep, c = R && cardsNow().find(x => keyOf(x) === R.k);
     if (!c) return "";
     const steps = ["Connect again", "The test runs by itself", "What waited runs now"];
-    const body = R.step === 1 ? `<p data-cx-repair-why>${K.esc(cap1(c.kindWords || c.kind))} stopped: ${K.esc(safeMsg(c.reason, "the hourly check could not reach the account"))}. Connect it again in its own window.</p><button class="o01cx-btn pri" data-cx-repair-next>Connect again</button>`
-      : R.step === 2 ? `<p>${R.res ? "" : `<i class="o01cx-spin"></i> `}The test of ${K.esc(c.kindWords || c.kind)} runs by itself.</p>${R.res ? `<p class="o01cx-msg ${R.res.ok ? "ok" : "no"}" data-cx-repair-res role="status">${K.esc(R.res.t)}</p>${R.res.ok ? `<button class="o01cx-btn pri" data-cx-repair-next>Next</button>` : `<button class="o01cx-btn" data-cx-repair-again>Connect again</button>`}` : ""}`
+    const body = R.step === 1 ? `<p data-cx-repair-why>${K.esc(cap1(c.kindWords || c.kind))} stopped: ${K.esc(safeMsg(c.reason, "the hourly check could not reach the account"))}. Connect it again: its test runs at once.</p><button class="o01cx-btn pri" data-cx-repair-next>Connect again</button>`
+      : R.step === 2 ? `<p>${R.res ? "" : `<i class="o01cx-spin"></i> `}The test of ${K.esc(c.kindWords || c.kind)} runs by itself.</p>${R.res ? `<p class="o01cx-msg ${R.res.ok ? "ok" : "no"}" data-cx-repair-res role="status">${K.esc(R.res.t)}</p>${R.res.ok ? `<button class="o01cx-btn pri" data-cx-repair-next>Next</button>` : `<button class="o01cx-btn" data-cx-repair-again>Open its Connect window</button>`}` : ""}`
       : `<p>These work again from now:</p><div class="o01cx-stops">${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Runs now</i></span>`).join("")}</div><button class="o01cx-btn pri" data-cx-repair-done>Done</button>`;
     return `<div class="o01cx-veil" data-cx-veil><div class="o01cx-card o01cx-rep" role="dialog" aria-modal="true" aria-label="Repair ${K.esc(c.kindWords || c.kind)}"><header><b>Repair ${K.esc(c.kindWords || c.kind)}</b><button class="o01cx-x" data-cx-repair-x aria-label="Close">${K.ic("x")}</button></header>
       <ol class="o01cx-steps">${steps.map((t, i) => `<li class="${i + 1 === R.step ? "on" : i + 1 < R.step ? "done" : ""}">${K.esc(t)}</li>`).join("")}</ol>${body}</div></div>`;
@@ -329,9 +334,15 @@
   function repairNext() {
     const R = N.rep, c = R && cardsNow().find(x => keyOf(x) === R.k);
     if (!c) return;
-    if (R.step === 1) return connect(c, a => { if (!a || a.result !== "connected") return; R.step = 2; R.res = null; redraw();
-      return test(c, "").then(() => { const v = cardsNow().find(x => keyOf(x) === R.k); R.res = v && v.state === "connected" ? { ok: true, t: "Connected: the test passed." } : { ok: false, t: (N.msg[R.k] && N.msg[R.k].t) || "The test did not pass." }; redraw(); }); });
-    if (R.step === 2) { R.step = 3; return redraw(); }
+    const run = () => { R.step = 2; R.res = null; redraw();
+      return test(c, "").then(() => { const v = cardsNow().find(x => keyOf(x) === R.k); R.res = v && v.state === "connected" ? { ok: true, t: "Connected: the test passed." } : { ok: false, t: (N.msg[R.k] && N.msg[R.k].t) || "The test did not pass." }; redraw(); }); };
+    if (R.step === 1) return run();
+    if (R.step === 2 && R.res && R.res.ok) { R.step = 3; return redraw(); }
+  }
+  /* the connector's own window, when the test of Connect again failed: connected there, the test runs again */
+  function repairWindow() {
+    const R = N.rep, c = R && cardsNow().find(x => keyOf(x) === R.k);
+    if (c) connect(c, a => { if (a && a.result === "connected") { R.step = 1; repairNext(); } });
   }
   function page(K) {
     if (!N.cards) return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
@@ -365,7 +376,7 @@
           if (d.cnTf) { TM.f = d.cnTf === "need" ? "need" : "all"; return redraw(); }
           if (d.cnRow) { TM.open = TM.open === d.cnRow ? null : d.cnRow; return redraw(); }
           if (d.cnRemind) return remind(K, d.cnRemind); }
-        const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-done],[data-cx-repair-x]");
+        const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
         const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);
         if (d.cxTest) { const f = root.querySelector(`[data-cx-key="${CSS.escape(d.cxTest)}"]`), v = f ? f.value.trim() : ""; if (f) f.value = ""; const c = find(d.cxTest); if (c) test(c, v); return; }
@@ -379,7 +390,9 @@
         if (t.hasAttribute("data-cx-copy")) return copyNow();
         if (d.cxRepair) { N.rep = { k: d.cxRepair, step: 1, res: null }; return redraw(); }
         if (t.hasAttribute("data-cx-repair-next")) return repairNext();
-        if (t.hasAttribute("data-cx-repair-again")) { N.rep.step = 1; return repairNext(); }
+        if (t.hasAttribute("data-cx-repair-again")) return repairWindow();
+        if (d.cxRepairBan) { N.rep = { k: d.cxRepairBan, step: 1, res: null }; return redraw(); }
+        if (d.cxHeatOf) { N.heatOf = d.cxHeatOf; return redraw(); }
         if (t.hasAttribute("data-cx-repair-x") || t.hasAttribute("data-cx-repair-done")) { N.rep = null; return redraw(); }
       });
       /* a member line opens with Enter or Space too */

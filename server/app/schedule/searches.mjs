@@ -3,15 +3,35 @@
 
    A run is one search() of the connector with the values of the search (sections of "Select manually" and the
    keywords) and writes on the item: ranAt (the time of the schedule it ran for: the next tick finds nothing due
-   until the schedule's next time), last, found, fresh (the people not found by the run before), ids, state.
+   until the schedule's next time), last, found, fresh (the people not found by the run before), ids, state, and
+   lastRun: the id of the run document it wrote, RUN_PREFIX + id, in the shape of the run route
+   (routes/v3/people-run.mjs: { v: 3, source, userId: null, by: "schedule", search, startedAt, at, criteria, status: "done",
+   taken, total, found, pages, docs, ids }, its people in RUN_PREFIX + id + ".p0").
+   x.searches is read and written as the page stores it, { v, d: [...] }, or as a bare list.
    Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
 
+import { randomUUID } from "node:crypto";
 import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
+import { personOf } from "../found/people-connector.mjs";
 import { searchDue } from "./when.mjs";
-import { readDoc, updateDoc } from "./docs.mjs";
+import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
 
 export const KEY = "x.searches";
+export const RUN_PREFIX = "@server/people-run.";
+/** The list of searches of the stored value: the page's envelope { v, d } or a bare list. */
+const listOf = (v) => (Array.isArray(v) ? v : v && typeof v === "object" && Array.isArray(v.d) ? v.d : null);
+const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
+/** Writes the run document of one scheduled run and its people; answers the run's id. */
+async function saveRun(db, { source, item, input, got, now }) {
+  const id = randomUUID(), people = got.people.map((p) => personOf(p, source)), at = now.toISOString();
+  if (people.length) await db.query(PUT, [`${RUN_PREFIX}${id}.p0`, JSON.stringify({ people }), JOB_WRITER]);
+  const run = { v: 3, source, userId: null, by: JOB_WRITER, search: item.id ?? item.name ?? null, startedAt: at, at, criteria: input, status: "done",
+    taken: people.length, total: got.total ?? people.length, found: got.total ?? people.length, pages: 1, docs: people.length ? [{ k: 0, n: people.length }] : [], ids: people.map((p) => p.id) };
+  await db.query(PUT, [`${RUN_PREFIX}${id}`, JSON.stringify(run), JOB_WRITER]);
+  return id;
+}
 const KEYWORD_FIELDS = ["titles", "skills", "key", "comp", "pastco"];
 const CRITERIA_WORDS = ["titles", "skills", "keywords", "companies"];
 
@@ -42,7 +62,7 @@ export function dueOf(item, now, periodMinutes) {
 
 export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
   const doc = await readDoc(db, KEY);
-  const list = doc && Array.isArray(doc.value) ? doc.value : [];
+  const list = (doc && listOf(doc.value)) || [];
   const results = new Map(), failed = [];
   let none = 0;
   for (const [i, item] of list.entries()) {
@@ -52,24 +72,26 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
     if (!input) { none++; continue; }
     try {
       const got = await peopleSearch.search(input);
-      results.set(i, { name: item.name, due, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length });
+      const run = await saveRun(db, { source: peopleSearch.name ?? "people-search", item, input, got, now });
+      results.set(i, { name: item.name, due, run, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length });
     } catch (e) {
       failed.push(`search ${i + 1}: ${String(e?.message ?? e).split("\n")[0]}`);
     }
   }
   if (results.size) {
-    await updateDoc(db, KEY, (L) => {
-      if (!Array.isArray(L)) return null;
+    await updateDoc(db, KEY, (V) => {
+      const L = listOf(V);
+      if (!L) return null;
       let changed = false;
       for (const [i, r] of results) {
         const it = L[i];
         if (!it || it.name !== r.name || (valid(new Date(it.ranAt)) && new Date(it.ranAt) >= r.due)) continue; /* moved, renamed, or run by another writer */
         const before = new Set(Array.isArray(it.ids) ? it.ids : []);
-        Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), found: r.found, fresh: r.ids.filter((x) => !before.has(x)).length, ids: r.ids,
+        Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), found: r.found, fresh: r.ids.filter((x) => !before.has(x)).length, ids: r.ids, lastRun: r.run,
           state: r.found === 0 ? "No result" : it.f.rep === "once" ? "Done" : "Scheduled" });
         changed = true;
       }
-      return changed ? L : null;
+      return changed ? V : null;
     });
   }
   const note = `${results.size} search${results.size === 1 ? "" : "es"} run` + (none ? `, ${none} with nothing to search` : "") + (failed.length ? `; failed: ${failed.join("; ")}` : "");

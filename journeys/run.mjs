@@ -23,7 +23,7 @@
         (it runs itself once more through "bash $JOURNEYS_SLOT_SCRIPT", SLOTS default 4);
      3. copies the repository to a temporary folder; then, for EACH journey file on its own (so no journey meets the
         records another planted): makes a scratch database and applies the app's own migrations to it;
-     4. with JOURNEYS_MESSAGING=fixture: starts a messaging stand-in on 127.0.0.1 (journeys/lib/stand-ins.mjs) whose
+     4. unless JOURNEYS_MESSAGING=settings: starts a messaging stand-in on 127.0.0.1 (journeys/lib/stand-ins.mjs) whose
         account a test can stop and start through the control address, and names the fixture messaging connector in
         the app copy's settings, which asks that stand-in (MOONSHINE_FIXTURE_MESSAGING_STATUS) whether the account is
         connected; then starts the app from the copy on that database, in the pages' sample mode (no test person), with
@@ -40,8 +40,8 @@
    Settings (environment): JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine, used only to
    create and drop scratch databases), JOURNEYS_DB_PREFIX (default ms_journeys_), JOURNEYS_PORT (default:
    a free port), JOURNEYS_OUT (folder of the runs; default the system temporary folder), JOURNEYS_KEEP=1
-   (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT, JOURNEYS_MESSAGING=fixture
-   (the messaging account a test can stop, step 4). */
+   (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT, JOURNEYS_MESSAGING=settings
+   (the settings' own messaging connector instead of the one a test can stop, step 4). */
 
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -287,9 +287,9 @@ async function main() {
     const settingsText = readFileSync(settingsFile, "utf8");
     const localSignIn = settingsText.replace(/^(\s*sign-in:\s*)fixture\b/m, "$1local");
     if (localSignIn !== settingsText) { writeFileSync(settingsFile, localSignIn); say("journeys: the app copy's settings name the local sign-in (sign-in: local)"); }
-    // The messaging account a test can stop (J17), only with JOURNEYS_MESSAGING=fixture: its Connect window asks for a
-    // key, which only an admin may type, so the other journeys keep the settings' own messaging connector (dry-run).
-    const withStandIn = process.env.JOURNEYS_MESSAGING === "fixture";
+    // The messaging account a test can stop: every journey runs with the fixture messaging connector (its Connect window
+    // needs no key), named in the app copy's settings; JOURNEYS_MESSAGING=settings keeps the settings' own connector.
+    const withStandIn = process.env.JOURNEYS_MESSAGING !== "settings";
     if (withStandIn) {
       writeFileSync(settingsFile, readFileSync(settingsFile, "utf8").replace(/^(\s*messaging:\s*)[a-z0-9_-]+/m, "$1fixture"));
       say("journeys: the app copy's settings name the fixture messaging connector (messaging: fixture)");

@@ -21,21 +21,21 @@ const LOC = {
   testBanner: { sel: "[data-cx-all][disabled]", src: "public/app/ui/screen-connections.js:211 (\"Testing N of M\" while Test all runs)", screen: "o01-connections", pre: ["key:t"] },
   testLines: { sel: "[data-cx-test][disabled], [data-cx-all][disabled]", src: "public/app/ui/screen-connections.js:167, :211 (the checks running per card)", screen: "o01-connections", pre: ["key:t"] },
   toast: { sel: "#toast", src: "public/app/_kit/app.js:374", screen: "o01-connections", pre: [] },
-  todayEvent: { sel: ".o01cx-hist .o01cx-ev", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
-  banBad: { sel: ".o01cx-st.bad", src: "public/app/ui/screen-connections.js:179 (a failed connector's tile; no banner of what waits on today's screen)", screen: "o01-connections", pre: [] },
-  cardDown: { sel: ".o01cx-attn .o01cx-chip.bad", src: "public/app/ui/screen-connections.js:161 (the failed card)", screen: "o01-connections", pre: [] },
-  waits: { sel: "not built: abilities marked \"Waits\" (What works now says the kind's state only)", src: "public/app/ui/screen-connections.js:198", screen: "o01-connections", pre: [] },
-  repair: { sel: "[data-cx-repair]", src: "not built: no Repair on today's screen (screen-connections.js)", screen: "o01-connections", pre: [] },
-  repairNext: { sel: "[data-cx-repair-next]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
-  repairWhy: { sel: "[data-cx-repair-why]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
-  repairResults: { sel: "[data-cx-repair-res]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
-  cardFixed: { sel: "[data-cx-repair-done]", src: "not built: the card repaired", screen: "o01-connections", pre: [] },
-  done: { sel: "[data-cx-repair-done]", src: "not built: Done of the repair steps", screen: "o01-connections", pre: [] },
-  histLi: { sel: "[data-cx-history]", src: "public/app/ui/screen-connections.js:211", screen: "o01-connections", pre: [] },
-  heatRows: { sel: "[data-cx-heat]", src: "not built: the hourly checks of 7 days per account", screen: "o01-connections", pre: [] },
-  events: { sel: "[data-cx-ev]", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
-  eventStopped: { sel: "[data-cx-ev]:has-text(\"Stopped\")", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
-  eventPanel: { sel: "aside.o01cx-evp", src: "public/app/ui/screen-connections.js:201", screen: "o01-connections", pre: [] },
+  todayEvent: { sel: ".o01cx-hist .o01cx-ev", src: "public/app/ui/screen-connections.js:315", screen: "o01-connections", pre: [] },
+  banBad: { sel: ".o01cx-ban", src: "public/app/ui/screen-connections.js:320 (the banner of a stopped account: what waits, and Repair)", screen: "o01-connections", pre: [] },
+  cardDown: { sel: ".o01cx-attn .o01cx-chip.bad", src: "public/app/ui/screen-connections.js:255 (the red card of the stopped account)", screen: "o01-connections", pre: [] },
+  waits: { sel: "[data-cx-waits]", src: "public/app/ui/screen-connections.js:313 (What works now: an ability of a stopped account says Waits)", screen: "o01-connections", pre: [] },
+  repair: { sel: "[data-cx-repair]", src: "public/app/ui/screen-connections.js:258 (Repair on the red card \"What stops working\")", screen: "o01-connections", pre: [] },
+  repairNext: { sel: "[data-cx-repair-next]", src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)", screen: "o01-connections", pre: [] },
+  repairWhy: { sel: "[data-cx-repair-why]", src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)", screen: "o01-connections", pre: [] },
+  repairResults: { sel: "[data-cx-repair-res]", src: "public/app/ui/screen-connections.js:328-330 (the three repair steps)", screen: "o01-connections", pre: [] },
+  cardFixed: { sel: "[data-cx-tile^=\"messaging/\"][aria-label$=\": Connected\"]", src: "public/app/ui/screen-connections.js:273 (the repaired account says connected)", screen: "o01-connections", pre: [] },
+  done: { sel: "[data-cx-repair-done]", src: "public/app/ui/screen-connections.js:330 (Done of the repair steps)", screen: "o01-connections", pre: [] },
+  histLi: { sel: "[data-cx-history]", src: "public/app/ui/screen-connections.js:354", screen: "o01-connections", pre: [] },
+  heatRows: { sel: "[data-cx-heat]", src: "public/app/ui/screen-connections.js:306 (the hourly checks of 7 days of one account)", screen: "o01-connections", pre: [] },
+  events: { sel: "[data-cx-ev]", src: "public/app/ui/screen-connections.js:315", screen: "o01-connections", pre: [] },
+  eventStopped: { sel: "[data-cx-ev]:has-text(\"Stopped\")", src: "public/app/ui/screen-connections.js:315", screen: "o01-connections", pre: [] },
+  eventPanel: { sel: "aside.o01cx-evp", src: "public/app/ui/screen-connections.js:316", screen: "o01-connections", pre: [] },
 };
 // LOC-END
 const at = (page, k, arg) => page.locator(typeof LOC[k].sel === "function" ? LOC[k].sel(arg) : LOC[k].sel);
@@ -55,7 +55,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     const u = (await plant.sql("select id from \"user\" where lower(email) = $1", [email]))[0];
     expect(u, `J17: expected: the cards say connected (the account of ${email} exists after the sign-in)`).toBeTruthy();
     KEY = `own/${encodeURIComponent(u.id)}/x.connections`;
-    await plant.state(KEY, { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: `invented-${n}` } });
+    await plant.doc(KEY, { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: `invented-${n}` });
   };
   const stored = async () => (await plant.sql("select value from app_state where key = $1", [KEY]))[0].value.d;
 

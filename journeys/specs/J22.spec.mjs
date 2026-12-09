@@ -213,7 +213,8 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     const m = "J22: expected: the change in the criteria (only on Accept)";
     expect((await choices()).length, m + " (the choices of J22#1 to J22#5: 6)").toBe(6);
     await page.keyboard.press("Escape");
-    await hit(page.locator('a:not(.ni)[data-go="o01-need"]:visible').first(), m, "click"); // back to the Need page
+    await expect(page.locator(".o01pf-who h1"), m + " (Escape leaves the person)").toHaveCount(0);
+    await expect(page.locator(".o01nh h1"), m + " (Escape is back on the Need page)").toContainText("Data engineer");
     await hit(page.locator(sel("briefTab")), m, "click"); // signed J22.6: the Brief tab shows "From your choices" once five choices exist (need-doc.js:698)
     await expect(page.locator(sel("suggestions")), m).toContainText("From your choices");
     const changes = page.locator(".ned-sug-l");
