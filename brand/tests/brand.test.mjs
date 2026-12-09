@@ -66,6 +66,8 @@ test("brand.js draws the same two forms as the files", () => {
   const { w } = render("06");
   assert.equal(w.APPMARK.svg(24), read("brand/mark-24.svg").trim());
   assert.equal(w.APPMARK.svg(16), read("brand/mark-16.svg").trim());
+  const shapes = (t) => (t.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || []);
+  assert.deepEqual(shapes(w.APPMARK.lockup()), shapes(read("brand/lockup.svg")), "the whole logo of the page is the file's");
 });
 
 test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", () => {
@@ -102,11 +104,12 @@ test("a logo in the boot answer: the kit shows it, no mark is drawn, and it is t
   assert.equal(doc.documentElement.style.getPropertyValue("--brand-accent"), "#224466");
 });
 
-test("with no boot answer and no server: the product's own name and the Jar", async () => {
+test("with no boot answer and no server: the product's own name and its whole logo, the word in its own lettering", async () => {
   const { w, doc } = render("06", null);
   await settle(w);
   assert.equal(doc.title, "Moonshine");
-  assert.ok(doc.querySelector(".side [data-brand-mark] svg"));
+  assert.ok(doc.querySelector(".side [data-brand-lockup] svg"), "the whole logo in the side bar");
+  assert.equal(doc.querySelectorAll(".side [data-brand-name]").length, 0, "no typed name beside it");
 });
 
 test("brand/README.md tells a builder where the logo goes and to restart to apply", () => {

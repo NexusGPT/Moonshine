@@ -113,8 +113,11 @@ const okAcc = H.accounts.filter(a => a.state === "connected").length;
 /* The brand comes from the settings through the boot read (ui/words.js: window.APPBRAND): its logo when the settings name one, else
    the product's mark (drawn by the brand's own file into [data-brand-mark]); the product's name beside it. */
 const BR = () => window.APPBRAND || { name: "", logo: null };
-const logo = () => BR().logo ? `<img class="logo" src="${esc(BR().logo)}" alt="${esc(BR().name)}">` : `<span class="logo mark" data-brand-mark aria-hidden="true"></span>`;
-const prodName = () => `<span class="prod" data-brand-name>${esc(BR().name)}</span>`;
+/* The product's own name with no logo of the settings: the whole logo, the mark and the word in its own lettering
+   ([data-brand-lockup]), and no typed name beside it. Another name: the mark and that name, typed. */
+const ownBrand = () => !BR().logo && BR().name === "Moonshine";
+const logo = () => BR().logo ? `<img class="logo" src="${esc(BR().logo)}" alt="${esc(BR().name)}">` : ownBrand() ? `<span class="lockup" data-brand-lockup role="img" aria-label="${esc(BR().name)}"></span>` : `<span class="logo mark" data-brand-mark aria-hidden="true"></span>`;
+const prodName = () => ownBrand() ? "" : `<span class="prod" data-brand-name>${esc(BR().name)}</span>`;
 const navItem = ([id, label, icon, keys, n]) => { if (n === "!") { const live = (S.view === "connections" && /^(mine|limits|disconnect)$/.test(S.state)) || (/^home/.test(S.view) && S.state === "stopped") || H.accounts.some(a => a.state !== "connected"); if (!live) n = 0; } if (/^(home-x|home)$/.test(S.view) && S.state === "firstday") n = 0; return navItem0([id, label, icon, keys, n]); };
 const navItem0 = ([id, label, icon, keys, n]) => `<a class="ni ${navOn() === id ? "on" : ""}" data-go="${id}" data-tip-r="${esc(label)}">${ic(icon)}<span class="t">${label}</span>${n ? `<span class="cnt ${n === "!" ? "alert" : ""}">${n}</span>` : ""}${keys ? kbd(keys) : ""}</a>`;
 /* Real mode (app/ui/data.js, window.O01ME): the signed-in person from the server, and "No team yet" when no team is known. data.js rewrites
@@ -137,7 +140,7 @@ function navHTML() {
       ${A.nav === "dock" ? `<nav class="ndock">${items.map(navItem).join("")}</nav>` : ""}`;
   }
   return `<aside class="side ${A.nav === "rail" ? "rail" : ""}">
-    <div class="brand">${A.nav === "rail" ? `<span class="mark" data-brand-initial>${esc(String(BR().name || "").slice(0, 1))}</span>` : `${logo()}${prodName()}<button class="ib" data-act="collapse" data-tip="Collapse  [">${ic("panel-left")}</button>`}</div>
+    <div class="brand">${A.nav === "rail" ? (ownBrand() ? `<span class="logo mark" data-brand-mark aria-hidden="true"></span>` : `<span class="mark" data-brand-initial>${esc(String(BR().name || "").slice(0, 1))}</span>`) : `${logo()}${prodName()}<button class="ib" data-act="collapse" data-tip="Collapse  [">${ic("panel-left")}</button>`}</div>
     ${o.search === false ? "" : `<button class="sfield" data-act="cmd">${ic("search")}<span>Search or run…</span>${kbd("mod K")}</button>`}
     <nav class="nav">${NAV.map(g => `${g.g ? `<div class="glabel">${g.g}</div>` : ""}${g.items.map(navItem).join("")}`).join("")}
       ${o.needs === false ? "" : `<div class="glabel">Open needs<button class="ib sm" data-act="new" data-tip="New need  C">${ic("plus")}</button></div>${H.campaigns.map(c => `<a class="ni nneed" data-go="people"><span class="dot ${c.state}"></span><span class="t">${esc(c.need)}</span><span class="cnt">${c.found}</span></a>`).join("")}`}

@@ -28,7 +28,7 @@ let P;
 before(async () => { P = await startProviders(); process.env.APP_RENIDLY_BASE = P.renidlyBase; process.env.APP_PDL_BASE = P.pdlBase; });
 after(async () => { await P.stop(); guard.restore(); });
 beforeEach(() => { P.calls.length = 0; delete process.env.APP_KEYS_SECRET; delete process.env.APP_PEOPLE_VENDOR; delete process.env.APP_UNIPILE_DSN;
-  process.env.APP_RENIDLY_API_KEY = INVENTED.renidlySetting; process.env.APP_PDL_KEY = INVENTED.pdlSetting; process.env.APP_PDL_LIVE = "1"; });
+  process.env.APP_RENIDLY_API_KEY = INVENTED.renidlySetting; process.env.APP_PDL_KEY = INVENTED.pdlSetting; process.env.APP_PDL_LIVE = "1"; process.env.APP_RENIDLY_LIVE = "1"; /* the paid switches on: these tests follow a key to the provider */ });
 
 const ctxOf = (db, body) => ({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-inv-1" } }, res: {}, requestId: "t", twin: false, params: {},
   query: new URLSearchParams(), db, readJson: async () => body, json: () => {}, fail: (c, m, f = null) => { throw new ApiError(c, m, f); } });
