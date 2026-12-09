@@ -1,0 +1,10 @@
+{
+  "note": "A judgement only: the match shows the judged act in the roles, there is no near miss.",
+  "input": { "text": "Able to lead a tender alone, from the first call to the signed offer", "kind": "must", "name": "Leads a tender alone", "today": "2026-12-09" },
+  "expected": {
+    "must_match": [
+      { "label": "Bid manager who led tenders alone from first call to signed offer", "profile": { "positions": [{ "title": "Bid manager", "company": "Kadenwyck Foods SA", "from": 2019, "to": 2024, "description": "Led public tenders alone, from the first call to the signed offer.", "industry": "Retail" }], "skills": [], "languages": ["English"], "education": [], "location": "Gent", "headline": null, "summary": null } }
+    ],
+    "must_not_match": []
+  }
+}

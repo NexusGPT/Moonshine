@@ -1,0 +1,100 @@
+{
+  "note": "A line that states a certificate expired is the contrary: not met, mark 0; a stated end before the asked start; no criterion without a factor marks a factor",
+  "input": {
+    "asOf": "2026-12-09",
+    "needTitle": "Quality Analyst",
+    "criteria": [
+      {
+        "id": "a1",
+        "text": "ISO 9001 internal auditor certificate",
+        "priority": "must-have",
+        "factor": "certifications"
+      },
+      {
+        "id": "a2",
+        "text": "Based in Brussels",
+        "priority": "nice-to-have",
+        "factor": "location"
+      },
+      {
+        "id": "a3",
+        "text": "Available from January 2027",
+        "priority": "nice-to-have",
+        "factor": "availability"
+      }
+    ],
+    "profileLines": [
+      "location: Brussels, Belgium",
+      "experience: Quality Analyst, Sorrelune Systems, 2023-03 to 2026-08: audits of supplier files",
+      "certification: ISO 9001 internal auditor, expired 2025"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "a1",
+        "status": "not met",
+        "profileLine": "certification: ISO 9001 internal auditor, expired 2025"
+      },
+      {
+        "criterionId": "a2",
+        "status": "met",
+        "profileLine": "location: Brussels, Belgium"
+      },
+      {
+        "criterionId": "a3",
+        "status": "not stated",
+        "profileLine": null
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Audits supplier files",
+        "basisLine": "experience: Quality Analyst, Sorrelune Systems, 2023-03 to 2026-08: audits of supplier files"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: Quality Analyst, Sorrelune Systems, 2023-03 to 2026-08: audits of supplier files"
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": 4,
+        "basisLine": "location: Brussels, Belgium"
+      },
+      {
+        "factor": "certifications",
+        "mark": 0,
+        "basisLine": "certification: ISO 9001 internal auditor, expired 2025"
+      },
+      {
+        "factor": "sector",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "seniority",
+        "mark": 4,
+        "basisLine": "experience: Quality Analyst, Sorrelune Systems, 2023-03 to 2026-08: audits of supplier files"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "ISO 9001 auditor certificate stated expired in 2025; Brussels; quality analyst 2023 to 2026."
+  }
+}

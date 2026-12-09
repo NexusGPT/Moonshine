@@ -1,0 +1,324 @@
+/* J21: Work one need on its page, design 6A (docs/JOURNEYS.md; rows in docs/test-plan/tests-needs.md).
+   Written before the parts it needs exist: today it is red at J21#1 ("J21: expected: the need's document starts").
+   Invented data only: the client and need are from the plan's cast and sample/invented-names.json; the files are made by the test.
+   Sign-in (runner part L3) does not exist yet: as rule T4 says, the test opens the app as it is today.
+   J21#2 needs runner part L8 (a tab with older page code) and begins with the assertion that says so.
+   Locators come from the real Need page (screen-need.js, need-doc.js) and journeys/seed-drives/drive-need-6a.mjs, drive-need-doc.mjs, drive-file-viewer.mjs. */
+
+import { test, expect, step } from "../lib/journey.mjs";
+
+/* L:start  locator table: name: [selector, view, source, flag, act]  (the probe reads it; "after: an empty need" = only the planted N4 is empty, the sample needs are not) */
+const STAGES = ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]; // the six steps of the need's funnel, as the screens draw them (public/app/ui/screen-need.js line 76)
+const V = "o01-need&tab=brief";
+const EMPTY = "after: an empty need (only the planted N4 is empty; the sample's needs are not)";
+const L = {
+  needsList:    ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  needCard:     [".o01nc", "o01-needs", "drive-need.mjs:36"],
+  title:        [".o01nh h1", V, "drive-need.mjs:79"],
+  tabBrief:     ['role=tab[name=/^Brief/]', V, "drive-need-6a.mjs; the tab a person sees"],
+  tabPeople:    ['role=tab[name=/^People/]', V, "drive-need-6a.mjs; the tab a person sees"],
+  tabSearches:  ['role=tab[name=/^Searches/]', V, "drive-need-6a.mjs; the tab a person sees"],
+  tabNotes:     ['role=tab[name=/^Notes/]', V, "drive-need-6a.mjs; the tab a person sees"],
+  startCrm:     ['[data-s-start="crm"]', V, "screen-need.js:993", EMPTY],
+  startPaste:   ['[data-s-start="paste"]', V, "screen-need.js:993", EMPTY],
+  startWrite:   ['[data-s-start="write"]', V, "screen-need.js:993", EMPTY],
+  editor:       ["#view .ned-t[contenteditable]", V, "drive-need-6a.mjs", "after: the document is started (typing)"],
+  critRow:      [".ned-cr", V, "drive-need-doc.mjs:ned-cr"],
+  critStep:     [".ned-cr [data-ned-stp]", V, "drive-need-doc.mjs:ned-stp"],
+  critAdd:      ["[data-ned-first]", V, "need-doc.js:746", EMPTY],
+  critNew:      ["[data-ned-newc]", V, "need-doc.js:742", "after: Add a criterion is clicked", "[data-ned-first]"],
+  newClient:    ['[data-tp="brief"] [data-s-newclient]', V, "drive-need-6a.mjs", EMPTY],
+  clientName:   ["[data-s-ncl-name]", V, "screen-need.js:1070", "after: New client is clicked", ['[data-tp="brief"] [data-s-newclient]']],
+  clientTeam:   ["[data-s-ncl-team]", V, "screen-need.js:1070", "after: New client is clicked", ['[data-tp="brief"] [data-s-newclient]']],
+  clientOk:     ["[data-s-ncl-ok]", V, "screen-need.js:1071", "after: New client is clicked", ['[data-tp="brief"] [data-s-newclient]']],
+  clientPop:    ["[data-s-clpop]", V, "screen-need.js:1106", "after: New client is clicked", ['[data-tp="brief"] [data-s-newclient]']],
+  searchBox:    ['[data-tp="searches"] [data-s-run] textarea', V, "drive-need-6a.mjs:109", "after: the Searches tab is open", '[data-s-tab="searches"]'],
+  runSearch:    ['[data-tp="searches"] [data-s-runsearch]', V, "drive-need-6a.mjs:108", "after: the Searches tab is open", '[data-s-tab="searches"]'],
+  readBox:      ["[data-s-read]", V, "drive-need-6a.mjs:116", "after: Run search is clicked with a sentence"],
+  funnelFold:   ["[data-s-fold]", V, "drive-need-6a.mjs"],
+  funnelStep:   [".o01flow.need .o01fc", V, "drive-need.mjs:42"],
+  calibrate:    ["[data-ned-cal]", V, "drive-need-doc.mjs:116", "after: the criteria part is drawn (needs people: off for an empty need)"],
+  pick:         ["[data-ned-pick]", V, "drive-need-doc.mjs:166", "after: Calibrate is clicked", "[data-ned-cal]"],
+  row:          [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
+  statusCell:   [".o01tb.ppl [data-t-row] .o01stt", "o01-need&tab=people", "drive-need.mjs:21"],
+  viewBest:     ['[data-t-view="best"]', "o01-need&tab=people", "drive-need.mjs:111"],
+  noteIn:       ["[data-s-notein]", "o01-need&tab=notes", "screen-need.js:1063"],
+  noteAdd:      ["[data-s-noteadd]", "o01-need&tab=notes", "screen-need.js:1171"],
+  note:         ["[data-s-note]", "o01-need&tab=notes", "screen-need.js:848"],
+  fileBlock:    [".ned-file", V, "drive-need-doc.mjs:93", "after: a file is added"],
+  viewer:       [".ned-v", V, "drive-need-doc.mjs:91", "after: a file is clicked"],
+  viewerPage:   [".ned-page[data-rendered]", V, "drive-need-doc.mjs:94", "after: a PDF is open in the viewer"],
+  viewerFull:   ["[data-vd]", V, "drive-file-viewer.mjs", "after: a file is clicked"],
+  viewerClose:  ["[data-vx]", V, "drive-file-viewer.mjs", "after: a file is clicked"],
+  recBlock:     [".ned-rec", V, "need-doc.js:599", "after: /Recording is chosen"],
+  recLink:      ["[data-ned-link]", V, "need-doc.js:599", "after: /Recording is chosen"],
+  filled:       ["[data-s-done]", V, "screen-need.js:974", "after: the sixth stage is set on a person"],
+  reopen:       ["[data-s-reopen]", V, "screen-need.js:1183", "after: the sixth stage is set on a person"],
+};
+/* L:end */
+const sel = (k) => L[k][0];
+
+// T14: an action waits inside an expect with the step's message, so a missing part shows that message, never a bare time-out.
+const hit = async (loc, m, method, ...args) => { await (method === "setInputFiles" ? expect(loc, m).toBeAttached() : expect(loc, m).toBeVisible()); await loc[method](...args); };
+
+/** A small valid PDF of two pages, made here (invented content). */
+function twoPagePdf() {
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 5 0 R >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Contents 6 0 R >>",
+    "<< /Length 0 >>\nstream\n\nendstream",
+    "<< /Length 0 >>\nstream\n\nendstream",
+  ];
+  let out = "%PDF-1.4\n% invented brief for journey J21\n";
+  const at = [];
+  objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out);
+}
+
+test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant }) => {
+  const people = plant.roster().people;
+  const n4 = ids.next();
+  const needUid = `need-${n4}`;
+  // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search
+  await plant.doc("x.needs", [{ uid: needUid, need: "Field sales lead", client: "Kadenwyck Foods SA", clientTeam: "", own: ["Ilse Marvent"], closes: "", state: "searching", mine: true, found: 0, mustHaves: ["Drives"], criteria: [{ name: "Retail sales", weight: 50 }, { name: "Negotiation", weight: 50 }], note: "invented record for journey J21" }]);
+  const brief = { name: "kadenwyck-brief.pdf", mimeType: "application/pdf", buffer: twoPagePdf() };
+  const big = { name: "kadenwyck-big.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(6 * 1024 * 1024, 7) };
+  const doc = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  const needsDoc = async () => { const v = await doc("x.needs"); return (Array.isArray(v) ? v : v?.d ?? []).find((n) => n.uid === needUid); };
+  const needdoc = async () => JSON.stringify(await doc(`needdoc.${n4}`) ?? null);
+  const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
+  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
+  const stepHome = async (p) => {
+    const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
+    const find = (o) => { if (o && typeof o === "object") { if (o.id === p.id) return o; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } } return null; };
+    const person = find(d);
+    return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
+  };
+  const SIXTH = STAGES[5]; // the sixth step of the funnel ("Submitted"); the plan says "Placed"
+  const hasFilter = async (loc) => loc.evaluate((e) => { const c = getComputedStyle(e); return `${c.backdropFilter} ${c.webkitBackdropFilter} ${c.filter}`; });
+
+  // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
+  // the assertion that asks for the part is the first line of step 2.
+  if (typeof app.signIn === "function") await app.signIn(page, "R1");
+
+  await step("J21#1", async () => {
+    const m = "J21: expected: the need's document starts";
+    await page.goto("/app/ui/index.html");
+    await hit(page.locator(sel("needsList")), m, "click");
+    await expect(card(), m).toBeVisible(); // the planted need N4
+    await hit(card(), m, "click");
+    await expect(page.locator(sel("title")), m).toContainText("Field sales lead");
+    for (const t of ["tabBrief", "tabPeople", "tabSearches", "tabNotes"]) await expect(page.locator(sel(t)), m + " (four tabs)").toBeVisible();
+    await expect(page.locator(".o01flow.need .o01fc"), m + " (the funnel)").toHaveCount(6);
+    for (const w of ["crm", "paste", "write"]) await expect(page.locator(sel("start" + w[0].toUpperCase() + w.slice(1))), m + " (three ways to start)").toBeVisible();
+    expect(await needdoc(), m + " (no needdoc before the pick)").toBe("null");
+    await hit(page.locator(sel("startWrite")), m, "click"); // "typing"
+    await expect(page.locator(sel("editor")).first(), m + " (the document opens ready to write)").toBeVisible();
+    await expect.poll(needdoc, { message: m + " (needdoc.<N4> exists)" }).not.toBe("null");
+  });
+
+  await step("J21#2", async () => {
+    expect(typeof app.signIn, "J21#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))").toBe("function");
+    // runner part L8: a second tab that keeps older page code while the app serves newer code
+    expect(typeof app.olderTab, "J21#2: needs the runner part L8: a second tab that keeps older page code while the app serves newer code (app.olderTab)").toBe("function");
+    const m = "J21: expected: the document and the criteria saved";
+    const paragraph = "Field sales lead for the north: calls on retail chains, owns the pipeline, reports to the sales director.";
+    const older = await app.olderTab("older"); // opened before the save; its page keeps the older page code
+    await older.page.goto(page.url());
+    await hit(page.locator(sel("editor")).first(), m, "click");
+    await page.keyboard.type(paragraph);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("/");
+    await expect(page.locator(".ned-sm"), m + " (the block menu opens on /)").toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByText("Has sold to retail chains"), m + " (the criterion is absent before)").toHaveCount(0);
+    await hit(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }).locator('[data-ned-stp="6"]'), m, "click"); // weight 60
+    await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m).toContainText("60");
+    await expect(page.locator("[data-ned-chead]"), m).toContainText("100");
+    await hit(page.locator(sel("critAdd")), m, "click");
+    await hit(page.locator(sel("critNew")), m, "fill", "Has sold to retail chains");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(sel("critRow")).filter({ hasText: "Has sold to retail chains" }), m).toHaveCount(1);
+    await expect(page.locator(sel("editor")).first(), m).toContainText(paragraph);
+    await page.reload();
+    await expect(page.locator(sel("editor")).first(), m + " (reload: the text)").toContainText(paragraph);
+    await expect(page.locator(sel("critRow")).filter({ hasText: "Has sold to retail chains" }), m + " (reload: the criterion)").toHaveCount(1);
+    await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m + " (reload: the weight)").toContainText("60");
+    await older.page.locator(sel("editor")).first().click(); // the older tab saves its stale document after the newer save
+    await older.page.keyboard.type(" stale");
+    await page.reload();
+    await expect(page.locator(sel("editor")).first(), m + " (the older tab did not overwrite the newer text)").toContainText(paragraph);
+    await expect(older.page.getByText(/your copy is old|older copy|out of date/i).first(), m + " (the older tab is told)").toBeVisible();
+    expect(await needdoc(), m).toContain("calls on retail chains");
+    const n = await needsDoc();
+    expect(JSON.stringify(n.criteria), m + " (x.needs holds the new criterion)").toContain("Has sold to retail chains");
+    expect(n.criteria.reduce((a, c) => a + Number(c.weight), 0), m + " (the weights total 100)").toBe(100);
+  });
+
+  await step("J21#3", async () => {
+    const m = "J21: expected: the client card shows the new client";
+    await expect(page.locator("[data-s-client]"), m + " (the card said Kadenwyck Foods SA before)").toContainText("Kadenwyck Foods SA");
+    await expect(page.locator("[data-s-client]"), m).not.toContainText("Ostrelle SA");
+    await hit(page.locator(sel("newClient")), m, "click");
+    await expect(page.locator(sel("clientPop")), m).toBeVisible();
+    expect(await hasFilter(page.locator(".o01ov, [data-s-clpop]").first()), m + " (the page behind is darkened and blurred)").toMatch(/blur/);
+    await hit(page.locator(sel("clientName")), m, "fill", "Ostrelle SA");
+    await hit(page.locator(sel("clientTeam")), m, "fill", "Retail");
+    await hit(page.locator(sel("clientOk")), m, "click");
+    await expect(page.locator(sel("clientPop")), m + " (the pop-up is gone)").toHaveCount(0);
+    await expect(page.locator("[data-s-client]"), m).toContainText("Ostrelle SA");
+    const n = await needsDoc();
+    expect(n.client, m + " (x.needs holds the new client)").toBe("Ostrelle SA");
+    expect(n.clientTeam, m).toBe("Retail");
+  });
+
+  await step("J21#4", async () => {
+    const m = "J21: expected: the search runs";
+    expect(JSON.stringify(await doc("x.searches") ?? null), m + " (no search for N4 before)").not.toContain("Field sales lead in Antwerp");
+    await hit(page.locator(sel("tabSearches")), m, "click");
+    await hit(page.locator(sel("searchBox")), m, "fill", "Field sales lead in Antwerp, speaks Dutch");
+    const before = (await plant.sql("select key from app_state where key like '@server/people-run.%'")).length;
+    await hit(page.locator(sel("runSearch")), m, "click"); // real entry: Run search opens the read box with the sentence; the run is the next click
+    await expect(page.locator(sel("readBox")), m).toContainText("Antwerp");
+    await hit(page.locator("[data-s-read] [data-s-go]"), m, "click"); // "Run the search" (drive-need-6a.mjs:116)
+    await expect(page.getByText(/running/i).first(), m).toBeVisible();
+    await expect(page.locator(sel("row")).first(), m + " (people arrive)").toBeVisible();
+    expect(JSON.stringify(await doc("x.searches")), m + " (x.searches holds the sentence and the schedule)").toContain("Antwerp, speaks Dutch");
+    const after = (await plant.sql("select key from app_state where key like '@server/people-run.%'")).length;
+    expect(after - before, m + " (one run for the one click)").toBe(1);
+  });
+
+  await step("J21#5", async () => {
+    const m = "J21: expected: the fold is kept for the person";
+    await expect(page.locator(sel("funnelStep")), m + " (the funnel is open before)").toHaveCount(6);
+    await page.keyboard.press("f"); // the plan says key F; the chevron is [data-s-fold]
+    await expect(page.locator(sel("funnelStep")), m + " (the funnel is one line)").toHaveCount(0);
+    await page.reload();
+    await expect(page.locator(sel("funnelStep")), m + " (still folded after a reload)").toHaveCount(0);
+    expect(JSON.stringify(await doc("ui.needpage")), m + " (ui.needpage holds the fold)").toMatch(/fold|collaps/i);
+    await hit(page.locator(sel("funnelFold")), m, "click"); // open it again for the next steps
+  });
+
+  await step("J21#6", async () => {
+    const m = "J21: expected: the weights move";
+    await hit(page.locator(sel("tabBrief")), m, "click");
+    const before = JSON.stringify((await needsDoc()).criteria);
+    await hit(page.locator(sel("calibrate")), m, "click");
+    for (let i = 0; i < 10; i++) {
+      await expect(page.locator(sel("pick")), m + " (two real profiles, turn " + (i + 1) + ")").toHaveCount(2);
+      await hit(page.locator(sel("pick")).nth(i % 2), m, "click"); // left then right in turn
+    }
+    const after = await needsDoc();
+    expect(JSON.stringify(after.criteria), m + " (the weights differ from 60 and 40)").not.toBe(before);
+    expect(after.criteria.reduce((a, c) => a + Number(c.weight), 0), m + " (and still total 100)").toBe(100);
+    for (const c of after.criteria) await expect(page.locator(sel("critRow")).filter({ hasText: c.name }), m + " (the weights shown equal the stored ones)").toContainText(String(c.weight));
+  });
+
+  await step("J21#7", async () => {
+    const m = "J21: expected: the status and the view kept";
+    await hit(page.locator(sel("tabPeople")), m, "click");
+    const first = page.locator(sel("row")).filter({ hasText: people[0].name }).first();
+    await expect(first, m).toBeVisible();
+    await expect(first.locator(".o01stt"), m + " (not at " + SIXTH + " before)").not.toHaveText(SIXTH);
+    await hit(first.locator(".o01stt"), m, "click");
+    await hit(page.locator(`[data-t-cedit="status"][data-v="${SIXTH}"]`), m, "click");
+    await hit(page.locator(sel("viewBest")), m, "click");
+    const check = async () => {
+      await expect(page.locator(sel("row")).filter({ hasText: people[0].name }).locator(".o01stt"), m).toHaveText(SIXTH);
+      await expect(page.locator(`.o01fc[data-s-step="5"] .num`).first(), m + " (compare: the funnel's count equals the rows at " + SIXTH + ")").toHaveText("1");
+      await expect(page.locator(sel("viewBest")), m + " (the picked view)").toHaveClass(/on/);
+    };
+    await check();
+    await page.reload();
+    await check();
+    expect(await stepHome(people[0]), m + " (status home: the people document holds the person at the sixth step, 5)").toContain(5);
+    expect(JSON.stringify(await doc("ui.table")), m + " (ui.table holds the picked view)").toContain("best");
+  });
+
+  await step("J21#8", async () => {
+    const m = "J21: expected: the note signed with who and when";
+    await hit(page.locator(sel("tabNotes")), m, "click");
+    await expect(page.getByText("Client prefers a start in March"), m + " (no note before)").toHaveCount(0);
+    await hit(page.locator(sel("noteIn")), m, "fill", "Client prefers a start in March");
+    await hit(page.locator("[data-ned-ctag]").first(), m, "click"); // marked "Client"
+    await hit(page.locator(sel("noteAdd")), m, "click");
+    const note = page.locator(sel("note")).filter({ hasText: "Client prefers a start in March" }).first();
+    await expect(note, m).toBeVisible();
+    await expect(note, m).toContainText("Ilse Marvent");
+    await expect(note, m + " (with the time)").toContainText(/\d{1,2}:\d{2}|ago|today/i);
+    await expect(note, m).toContainText("Client");
+    await page.reload();
+    await expect(note, m + " (the reload check)").toBeVisible();
+    const d = await needdoc();
+    expect(d, m + " (needdoc.<N4> holds the note, its author, time and mark)").toContain("Client prefers a start in March");
+    expect(d, m).toContain("Ilse Marvent");
+  });
+
+  await step("J21#9", async () => {
+    const m = "J21: expected: the file in the document";
+    await hit(page.locator(sel("tabBrief")), m, "click");
+    await expect(page.getByText("kadenwyck-brief.pdf"), m + " (no file before)").toHaveCount(0);
+    await hit(page.locator(sel("editor")).first(), m, "click");
+    await page.keyboard.type("/file"); // "/File" is the real entry (drive-need-doc.mjs:87)
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10_000 }).catch(() => null), page.keyboard.press("Enter")]);
+    expect(chooser, m + " (the file chooser opens)").not.toBeNull();
+    await chooser.setFiles(brief);
+    await expect(page.locator(sel("fileBlock")).filter({ hasText: "kadenwyck-brief.pdf" }), m).toHaveCount(1);
+    await hit(page.locator(sel("fileBlock")).filter({ hasText: "kadenwyck-brief.pdf" }), m, "click");
+    await expect(page.locator(sel("viewer")), m + " (opened beside the document)").toBeVisible();
+    await expect(page.locator(sel("viewerPage")), m + " (2 pages)").toHaveCount(2);
+    await hit(page.locator(sel("viewerFull")), m, "click");
+    await expect(page.locator(".ned-v.ned-vfull"), m + " (the full window)").toBeVisible();
+    await expect(page.locator(sel("viewerPage")), m + " (the full window shows 2 pages too)").toHaveCount(2);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(sel("viewer")), m + " (Escape closes the viewer)").toHaveCount(0);
+    await page.keyboard.type("/file");
+    const [chooser2] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10_000 }).catch(() => null), page.keyboard.press("Enter")]);
+    expect(chooser2, m).not.toBeNull();
+    await chooser2.setFiles(big);
+    await expect(page.getByText(/5 MB at most/).first(), m + " (the 6 MB file is refused)").toBeVisible();
+    const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [`needdoc-f.${n4}.%`]);
+    expect(pieces.length, m + " (the pieces of the file are stored)").toBeGreaterThan(0);
+    const joined = pieces.map((p) => (typeof p.value === "string" ? p.value : p.value?.d ?? "")).join("");
+    expect(Buffer.from(joined, "base64").length, m + " (their joined length equals the file's size)").toBe(brief.buffer.length);
+    expect(await needdoc(), m + " (needdoc.<N4> lists the file)").toContain("kadenwyck-brief.pdf");
+  });
+
+  await step("J21#10", async () => {
+    const m = "J21: expected: the recording block in the document";
+    await expect(page.getByText("recordings.example.com/kadenwyck-call"), m + " (no recording block before)").toHaveCount(0);
+    await hit(page.locator(sel("editor")).first(), m, "click");
+    await page.keyboard.type("/Recording");
+    await page.keyboard.press("Enter");
+    await hit(page.locator(sel("recLink")), m, "fill", "https://recordings.example.com/kadenwyck-call");
+    await page.keyboard.press("Enter");
+    await hit(page.locator('[data-ned-f="summary"]'), m, "fill", "The client wants a first lead before summer.");
+    await hit(page.locator(sel("recBlock")).locator(".ned-td .ned-ck").first(), m, "click"); // the to-dos of the block
+    const block = page.locator(sel("recBlock")).first();
+    await expect(block, m).toContainText("recordings.example.com/kadenwyck-call");
+    await expect(block, m).toContainText("The client wants a first lead before summer.");
+    await expect(block.locator(".ned-td"), m + " (two to-dos)").toHaveCount(2);
+    await page.reload();
+    await expect(page.locator(sel("recBlock")).first(), m + " (the reload check)").toBeVisible();
+    const d = await needdoc();
+    expect(d, m + " (needdoc.<N4> holds the block and its to-dos)").toContain("kadenwyck-call");
+  });
+
+  await step("J21#11", async () => {
+    const m = "J21: expected: the need is filled";
+    // the event is the sixth stage set on a person at J21#7, read on the same screen
+    await expect(page.locator(sel("filled")), m).toContainText(/Filled/);
+    await expect(page.locator(sel("filled")), m).toContainText("Reopen"); // signed J21.11: the banner "Filled." with "Reopen" and "New need" (screen-need.js:974)
+    await expect(page.locator(sel("filled")), m).toContainText("New need");
+    await hit(page.locator(sel("tabSearches")), m, "click");
+    await expect(page.getByText(/stopped/i).first(), m + " (the search is stopped)").toBeVisible();
+    const n = await needsDoc();
+    expect(JSON.stringify(n), m + " (x.needs holds N4 as filled)").toMatch(/filled/i);
+    expect(JSON.stringify(await doc("x.searches")), m + " (N4's search is not running)").not.toMatch(/"running"/);
+  });
+});

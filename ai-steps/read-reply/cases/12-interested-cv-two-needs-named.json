@@ -1,0 +1,42 @@
+{
+  "note": "A CV attached and the reply names one of two needs: review_cv, need named by title.",
+  "input": {
+    "reply": "Hier mijn CV voor de Site Planner. Ik ben vrij vanaf februari.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Zou u uw CV kunnen delen?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      },
+      {
+        "id": "n2",
+        "title": "Site Planner",
+        "client": "Ostrelle",
+        "place": null
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": [
+      "CV, 1 page"
+    ]
+  },
+  "expected": {
+    "kind": "interested",
+    "need_id": "n2",
+    "next_step": {
+      "action": "review_cv",
+      "text": "Read the CV against the Site Planner need; the person is free from February",
+      "date": null
+    },
+    "language": "nl"
+  }
+}

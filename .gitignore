@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.*
+!.env.example
+*.log
+# the lead's lists of the seed app and the tracker's ids: never part of this repository
+dossier-*.md
+mn-*.md
+tracker-*.txt
+live-prompts.md
+docs/PROCESS-LOG.jsonl
+tracker-*.tsv

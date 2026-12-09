@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check-keywords output",
+  "description": "One verdict per given term, in the given order, the term copied exactly. keep is true exactly when reason is ok.",
+  "type": "object",
+  "properties": {
+    "verdicts": {
+      "type": "array",
+      "maxItems": 39,
+      "items": {
+        "type": "object",
+        "properties": {
+          "keep": { "type": "boolean" },
+          "term": { "type": "string", "minLength": 1 },
+          "reason": {
+            "type": "string",
+            "enum": ["ok", "protected", "not_written", "other_specialty", "ambiguous", "unnamed_tool", "sector_wide", "generic"]
+          }
+        },
+        "required": ["keep", "term", "reason"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["verdicts"],
+  "additionalProperties": false
+}

@@ -1,0 +1,11 @@
+{
+  "_format": "Invented data: the positionings of the sample CRM, a person put forward on a client's request. state: proposed, interview, placed or refused. A person is in a need while a positioning of theirs is proposed or interview on an open request.",
+  "positionings": [
+    { "id": "pos-1", "personId": "roster-1", "needId": "need-brivane-1", "state": "proposed", "at": "2026-11-26T10:00" },
+    { "id": "pos-2", "personId": "roster-3", "needId": "need-lumenhal-1", "state": "interview", "at": "2026-12-03T14:00" },
+    { "id": "pos-3", "personId": "roster-7", "needId": "need-ostrelle-1", "state": "interview", "at": "2026-12-01T09:30" },
+    { "id": "pos-4", "personId": "roster-8", "needId": "need-brivane-2", "state": "placed", "at": "2026-07-15T11:00" },
+    { "id": "pos-5", "personId": "roster-9", "needId": "need-kadenwyck-1", "state": "refused", "at": "2026-11-18T16:00" },
+    { "id": "pos-6", "personId": "roster-2", "needId": "need-ostrelle-2", "state": "proposed", "at": "2026-09-20T10:00" }
+  ]
+}

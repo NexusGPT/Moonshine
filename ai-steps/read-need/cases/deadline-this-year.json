@@ -1,0 +1,19 @@
+{
+  "note": "invented: a deadline whose day and month are still ahead keeps the year of today; a duty list gives one nice-to-have at most; a must-have work permit",
+  "input": {
+    "needText": "Talmerei Systems, request for one profile: Cloud Architect.\nMust hold a valid work permit for Belgium.\nWhat you will do: design the cloud platform of the client.\nOffers to be sent by 18 December.",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": false,
+    "title": "Cloud Architect",
+    "criteria": [
+      { "text": "Cloud architecture", "what": "Past roles designing cloud platforms.", "priority": "nice-to-have", "factor": "experience", "origin": "stated", "quote": "design the cloud platform of the client" },
+      { "text": "Work permit for Belgium", "what": "A valid right to work in Belgium shown on the CV or stated by the person.", "priority": "must-have", "factor": "location", "origin": "stated", "quote": "Must hold a valid work permit for Belgium." }
+    ],
+    "conditions": [
+      { "text": "Send offers by 18 December", "kind": "deadline", "date": "2026-12-18", "quote": "Offers to be sent by 18 December." }
+    ],
+    "questions": ["Is the start date fixed?", "Is remote work allowed?"]
+  }
+}

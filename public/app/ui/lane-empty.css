@@ -1,0 +1,126 @@
+/* One shape for every empty
+   screen: an icon, a title of three or four words, one sentence, its actions. Motion: the app's own list motion (screen.css, .view.fresh [--i]). */
+/* Needs, with no need: the three-card picture with the black tile, centred in the view */
+.e29{min-height:calc(100vh - 54px);display:grid;place-items:center;padding:28px;box-sizing:border-box}
+.e29-box{width:min(720px,100%);display:flex;flex-direction:column;align-items:center;text-align:center}
+.e29-art{position:relative;width:150px;height:112px;margin-bottom:14px}
+.e29-art i{position:absolute;left:50%;top:8px;width:98px;height:66px;border-radius:14px;background:var(--canvas,#fff);border:1px solid var(--line);box-shadow:var(--sh);box-sizing:border-box}
+.e29-art i:nth-child(1){transform:translateX(-50%) translateX(-26px) rotate(-9deg);opacity:.75}
+.e29-art i:nth-child(2){transform:translateX(-50%) translateX(26px) rotate(9deg);opacity:.75}
+.e29-art i:nth-child(3){transform:translateX(-50%);top:0;width:108px;height:74px;padding:12px 12px 0}
+.e29-art i:nth-child(3)::before,.e29-art i:nth-child(3)::after{content:"";display:block;height:6px;border-radius:3px;background:var(--inset)}
+.e29-art i:nth-child(3)::before{width:62%;margin-bottom:7px}.e29-art i:nth-child(3)::after{width:38%}
+.e29-art .tile{position:absolute;left:50%;top:50px;transform:translateX(-50%);width:54px;height:54px;border-radius:16px;background:var(--ink);color:#fff;box-shadow:var(--sh-lg);display:grid;place-items:center}
+.e29-art .tile svg{width:24px;height:24px}
+.e29 h2{font:600 21px/1.25 var(--font);letter-spacing:-.015em;margin:0;color:var(--ink)}
+.e29 p{color:var(--sub);max-width:470px;margin:6px auto 18px;font-size:13.5px;line-height:1.5}
+.e29-acts{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+.e29-acts .btn{height:36px;padding:0 14px;font-size:13px}
+.e29-acts .lnk{color:var(--sub);padding:0 8px;font-size:13px;cursor:pointer;background:none;border:0;font-family:inherit}
+.e29-acts .lnk:hover{color:var(--ink)}
+/* the newest open requests of the copy of CRM, under the buttons */
+.e29-list{width:100%;margin-top:26px;text-align:left;background:var(--canvas,#fff);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-xs);overflow:hidden}
+.e29-list .hd{display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:600;color:var(--ink)}.e29-list .hd svg{color:var(--sub);width:15px;height:15px}
+.e29-list .hd .sp{flex:1}.e29-list .hd .lnk{color:var(--blue-ink,#0b62c4);font-weight:500;cursor:pointer;background:none;border:0;font:inherit;font-weight:500;padding:0}
+.e29-ln{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line-2,var(--line));transition:background .15s var(--ease,ease)}.e29-ln:hover{background:var(--hover)}
+.e29-lg{width:28px;height:28px;border-radius:8px;background:var(--inset);border:1px solid var(--line);display:inline-grid;place-items:center;font:600 12px var(--font);color:var(--sub);flex:none;box-sizing:border-box}
+.e29-2{display:flex;flex-direction:column;min-width:0;gap:1px;flex:1}
+.e29-2 b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;color:var(--ink)}
+.e29-2 span{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.e29-ln .btn svg{width:13px;height:13px}
+.o01.e29-one{padding:28px;display:flex;justify-content:center;align-items:center;width:100%;min-height:calc(100vh - 54px);box-sizing:border-box;max-width:none;margin:0}
+.e29-one>.card{width:min(584px,100%);margin:0}
+.e29-one .e29-s p,[data-e29-empty] .e29-s p{max-width:360px;margin:5px auto 14px}
+.e29-s{display:grid;place-items:center;text-align:center;padding:30px 22px;min-height:300px;box-sizing:border-box;white-space:normal}
+.e29-s .tile{width:46px;height:46px;border-radius:14px;background:var(--inset);color:var(--text,var(--ink));border:1px solid var(--line);margin:0 auto 12px;display:grid;place-items:center;box-sizing:border-box}
+.e29-s .tile svg{width:21px;height:21px}
+.e29-s h3{font:600 15.5px/1.25 var(--font);margin:0;color:var(--ink)}.e29-s p{color:var(--sub);max-width:360px;margin:5px auto 14px;font-size:13px;line-height:1.5}
+.e29-tpl{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.e29-tpl .chip{cursor:pointer;font-family:inherit}.e29-tpl .chip svg{width:12px;height:12px}
+.e29-tpl .chip:hover{border-color:var(--line-strong,var(--sub));color:var(--ink)}
+/* a tab of Needs that holds nothing while another tab holds needs: one small line */
+.e29-tab{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;padding:18px 4px}.e29-tab svg{width:15px;height:15px}
+/* the side bar of a first day: no client with a need yet */
+/* empty-spacing r1: the sentence starts on the left edge of the "Clients" label and of the side bar's links (the kit's .glabel and .ni: 8px) */
+.e29-nocl{color:var(--faint);font-size:12px;padding:4px 8px 8px 8px;line-height:1.45}
+.app.collapsed .e29-nocl{display:none}
+/* motion: the app's own list motion (screen.css @keyframes o01in, 35 ms between items). Given here too, not only under .view.fresh, because a
+   screen drawn again by a late answer (the accounts, the copy) loses .fresh before its first frame is seen */
+.e29 .e29-box>[style*="--i"],.e29-one>.card,.e29-list.e29-in{animation:o01in .42s var(--ease,cubic-bezier(.2,.7,.2,1)) both;animation-delay:calc(var(--i,0)*35ms)}
+@media (prefers-reduced-motion:reduce){.e29-ln{transition:none}.e29 .e29-box>[style*="--i"],.e29-one>.card,.e29-list.e29-in{animation:none!important}}
+/* The layer is an .o01ov: shell.js lifts it into the top layer and screen.css gives its ::backdrop the dark blur over the WHOLE
+   window. The box rises with the app's popup motion (o01pop); reduced motion: none (the kit's global rule, and below). ---- */
+.e29-ov .e29-pop{background:var(--canvas,#fff);border-radius:18px;box-shadow:var(--sh-lg);border:1px solid var(--line);display:flex;flex-direction:column;max-height:86vh;overflow:hidden;text-align:left;animation:o01pop .24s var(--ease,cubic-bezier(.2,.7,.2,1)) both}
+.e29-ph{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px}.e29-ph .t{flex:1;min-width:0}
+.e29-ph .tile{width:38px;height:38px;border-radius:11px;background:var(--ink);color:#fff;display:grid;place-items:center;flex:none}.e29-ph .tile svg{width:18px;height:18px}
+.e29-ph h3{font:600 16px/1.25 var(--font);letter-spacing:-.01em;margin:0;color:var(--ink)}.e29-ph p{color:var(--sub);font-size:12.5px;margin:2px 0 0}
+.e29-pb{padding:0 20px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto;min-height:0}
+.e29-pf{display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid var(--line);background:#fcfcfd}.e29-pf small{color:var(--sub);font-size:12.5px;flex:1}
+.e29-pf .btn{height:34px;padding:0 13px}.e29-pf .btn.pri:disabled{opacity:.4;cursor:not-allowed}.e29-pf .btn svg{width:14px;height:14px}
+.e29-bar{display:flex;gap:8px;align-items:center}
+.e29-fld>.e29-in,.e29-combo .e29-in{flex:none}
+.e29-in{display:flex;align-items:center;gap:8px;height:36px;padding:0 11px;border:1px solid var(--line);border-radius:10px;color:var(--faint);background:#fff;flex:1;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}
+.e29-in svg{width:15px;height:15px;flex:none}.e29-in input{border:0;outline:0;background:none;flex:1;min-width:0;font:inherit;color:var(--text,var(--ink));height:100%}
+.e29-in:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.e29-sel{position:relative;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--text,var(--ink));font-size:12.5px}
+.e29-sel svg{width:13px;height:13px;color:var(--sub);flex:none}.e29-sel select{appearance:none;border:0;background:none;font:inherit;color:inherit;max-width:170px;outline:0;cursor:pointer}
+.e29-sel select{position:absolute;inset:0;opacity:0;max-width:none}.e29-sel:focus-within{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.e29-chip{height:30px;font-size:12.5px}.e29-chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.e29-rows{border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:58px}
+.e29-rq{display:flex;align-items:center;gap:10px;padding:10px 12px;border-top:1px solid var(--line-2,var(--line));cursor:pointer;transition:background .12s;outline:0}.e29-rq:first-child{border-top:0}
+.e29-rq:hover{background:var(--hover)}.e29-rq.on{background:#eef6fe}.e29-rq:focus-visible{box-shadow:inset 0 0 0 2px var(--blue)}
+.e29-rd{width:16px;height:16px;border-radius:50%;border:1.5px solid #c5cad3;flex:none;display:grid;place-items:center;box-sizing:border-box}.e29-rq.on .e29-rd{border-color:var(--blue);background:var(--blue)}.e29-rq.on .e29-rd::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.e29-more{font-size:12.5px;color:var(--sub);min-height:1em}
+/* empty-spacing r1: in the rows box the line starts where a row's content starts (.e29-rq: 12px) */
+.e29-wait{display:flex;align-items:center;gap:8px;color:var(--sub);font-size:13px;margin:0;padding:18px 12px}.e29-wait svg{width:15px;height:15px}
+.e29-fld{display:flex;flex-direction:column}.e29-lab{font:500 12px/1 var(--font);color:var(--sub);margin-bottom:6px;display:block}
+.e29-combo{position:relative}.e29-list2{position:absolute;left:0;right:0;top:40px;z-index:2;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh-lg);max-height:240px;overflow:auto;padding:4px}
+.e29-opt{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer}.e29-opt.on,.e29-opt:hover{background:var(--hover)}.e29-opt .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}.e29-opt small{color:var(--sub);font-size:12px}
+.e29-opt .e29-lg{width:20px;height:20px;border-radius:5px;font-size:10px}
+.e29-ta{border:1px solid var(--line);border-radius:12px;padding:12px;min-height:150px;line-height:1.5;font:inherit;color:var(--text,var(--ink));resize:vertical;outline:0;box-sizing:border-box;width:100%;transition:border-color .15s,box-shadow .15s}
+.e29-ta::placeholder{color:var(--faint)}.e29-ta:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+.e29-drop{border:1.5px dashed #c9ced6;border-radius:12px;padding:14px;display:flex;align-items:center;gap:10px;color:var(--sub);background:var(--hover);transition:border-color .15s,background .15s}
+.e29-drop>svg{width:18px;height:18px;flex:none}.e29-drop .t{display:flex;flex-direction:column;gap:2px;min-width:0}.e29-drop .t b{color:var(--text,var(--ink));font-weight:500}.e29-drop .t small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e29-drop.over{border-color:var(--blue);background:#eef6fe}.e29-drop.on{border-style:solid;border-color:var(--line)}.e29-drop.bad .t small{color:var(--bad,#b42318)}
+.e29-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.e29-card{border:1px solid var(--line);border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:3px;text-align:left;background:#fff;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.e29-card:hover{border-color:#c9ced6}.e29-card.on{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}.e29-card:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.e29-card b{font-weight:500;color:var(--ink)}.e29-card small{color:var(--sub);font-size:12px}
+@media (max-width:720px){.e29-bar{flex-wrap:wrap}.e29-cards{grid-template-columns:minmax(0,1fr)}}
+@media (prefers-reduced-motion:reduce){.e29-ov .e29-pop{animation:none!important}.e29-rq,.e29-card,.e29-in,.e29-ta,.e29-drop{transition:none}}
+/*
+   An empty line lives INSIDE its card's own insets (the card head .mh of the kit: 12px 14px 9px). On Home's four lower cards the line is one row
+   as tall as a small button (28px), its icon on the title's left edge (14px), its button ending on the head link's right edge (14px), 3px under the
+   head (the same in the four cards) and 12px over the card's inner bottom (the card's top inset). The words, icons, buttons and colours stay. ---- */
+.o01h .o01card .o01sl-empty{padding:0;margin:3px 14px 12px;min-height:28px;flex-wrap:nowrap}
+.o01h .o01card .o01sl-empty>span{min-width:0}
+.o01h .o01card .o01sl-empty>.btn{flex:none}
+/* two cards side by side are as tall as the taller one: a line placed straight in its card (People selected per week, Outreach funnel) fills the
+   card's free height and keeps its content centred in it, so its bottom stays 12px over the card's inner bottom when the other card's sentence wraps */
+.o01h .o01card>.o01sl-empty{flex:1 1 auto}
+/* empty-spacing: in the client picker's list (.e29-list2, padding 4px) the line starts where an option's content starts (.e29-opt:
+   8px inside the list's 4px), not at the rows box's 12px of the CRM list */
+.e29-list2 .e29-wait{padding-left:8px;padding-right:8px}
+/*
+   Every value below is the drawing's (icons keep the kit's sizes, as in the drawing); o01hf- is this lane's prefix. Its card sentence is balanced so no word
+   stands alone on its last line. The column: 1040 px at most, centred, 26 px 28 px 60 px of padding. */
+.o01.o01hf{padding:26px 28px 60px;max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-height:0;box-sizing:border-box;width:100%}
+.o01hf h1{font:600 24px/1.2 var(--font);letter-spacing:-.02em;margin:0;color:var(--ink)}
+.o01hf-sub{color:var(--sub);margin-top:3px}
+.o01hf-start{display:flex;align-items:center;gap:16px;padding:18px 20px}
+.o01hf-start>.tile{width:48px;height:48px;border-radius:14px;background:var(--ink);color:#fff}
+.o01hf-st{flex:1;min-width:0}
+.o01hf-st b{font:600 15px/1.3 var(--font);display:block}
+.o01hf-st span.t{display:block;color:var(--sub);font-size:13px;text-wrap:balance}
+.o01hf-start>.btn{height:36px}
+.o01hf-tiles{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:12px}
+.o01hf-tile{padding:14px 16px;display:flex;align-items:center;gap:12px;min-width:0}
+.o01hf-tile>.tile{background:var(--inset);border:1px solid var(--line)}
+.o01hf-tile b{font:600 19px/1.1 var(--num);display:block}
+.o01hf-tile span.t{color:var(--sub);font-size:12.5px}
+.o01hf-zero{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.o01hf-cap{font:500 11.5px/1 var(--font);color:var(--faint);text-transform:uppercase;letter-spacing:.04em;padding:10px 14px;border-bottom:1px solid var(--line-2);display:flex;align-items:center;gap:7px}
+.o01hf-s{display:grid;place-items:center;text-align:center;padding:30px 22px;min-height:300px;box-sizing:border-box}
+.o01hf-s .tile{width:46px;height:46px;border-radius:14px;background:var(--inset);color:var(--text);border:1px solid var(--line);margin:0 auto 12px}
+.o01hf-s h3{font:600 15.5px/1.25 var(--font);margin:0}
+.o01hf-s p{color:var(--sub);max-width:360px;margin:5px auto 14px;font-size:13px;line-height:1.5;text-wrap:balance}

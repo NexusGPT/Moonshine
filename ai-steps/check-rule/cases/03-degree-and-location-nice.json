@@ -1,0 +1,12 @@
+{
+  "note": "Kind nice, a degree and a city: the degree sits in education, the city in location; a near miss holds neither.",
+  "input": { "text": "A master's degree in electrical engineering, ideally living near Antwerp", "kind": "nice", "name": "Master in electrical engineering; Based near Antwerp", "today": "2026-12-09" },
+  "expected": {
+    "must_match": [
+      { "label": "Master of Science in Electrical Engineering, located in Antwerpen: both met", "profile": { "positions": [{ "title": "Electrical engineer", "company": "Sorrelune Systems", "from": 2018, "to": 2024, "description": "Designs power systems.", "industry": "Engineering" }], "skills": [], "languages": ["Nederlands", "English"], "education": [{ "degree": "Master of Science", "field": "Electrical Engineering", "school": null }], "location": "Antwerpen", "headline": null, "summary": null } }
+    ],
+    "must_not_match": [
+      { "label": "Bachelor in mechanical engineering, located in Hasselt: neighbouring degree and a far city", "profile": { "positions": [{ "title": "Mechanical engineer", "company": "Ibervane NV", "from": 2017, "to": 2024, "description": "Designs machine parts.", "industry": "Engineering" }], "skills": [], "languages": ["Nederlands"], "education": [{ "degree": "Bachelor", "field": "Mechanical Engineering", "school": null }], "location": "Hasselt", "headline": null, "summary": null } }
+    ]
+  }
+}

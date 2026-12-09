@@ -1,0 +1,25 @@
+{
+  "description": "fit-application output: the chosen need's id (or null), one mark per criterion of that need in input order, and one English reason line. No score: the app applies the need's weights.",
+  "type": "object",
+  "properties": {
+    "need_id": { "type": ["string", "null"] },
+    "marks": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "properties": {
+          "criterion_id": { "type": "string" },
+          "answer": { "type": "boolean" },
+          "level": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "line": { "description": "The number of the line that shows the criterion or states its contrary, else null.", "type": ["integer", "null"], "minimum": 1 }
+        },
+        "required": ["criterion_id", "answer", "level", "line"],
+        "additionalProperties": false
+      }
+    },
+    "reason": { "type": "string", "minLength": 1, "maxLength": 200 }
+  },
+  "required": ["need_id", "marks", "reason"],
+  "additionalProperties": false
+}

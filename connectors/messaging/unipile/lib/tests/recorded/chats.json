@@ -1,0 +1,8 @@
+{
+  "object": "ChatList",
+  "items": [
+    { "object": "Chat", "id": "chat-001", "account_id": "acc-li-ok", "account_type": "LINKEDIN", "provider_id": "2-invented-001", "attendee_provider_id": "ACoAAinventedNeliah", "name": "Neliah Brustor", "type": 0, "timestamp": "2026-12-02T14:05:11.000Z", "unread_count": 1, "archived": 0, "muted_until": null, "read_only": 0, "pinned": 0 },
+    { "object": "Chat", "id": "chat-002", "account_id": "acc-li-ok", "account_type": "LINKEDIN", "provider_id": "2-invented-002", "attendee_provider_id": "ACoAAinventedBram", "name": "Bram Tolvaneer", "type": 0, "timestamp": "2026-12-01T08:00:00.000Z", "unread_count": 0, "archived": 0, "muted_until": null, "read_only": 0, "pinned": 0, "content_type": "inmail" }
+  ],
+  "cursor": "cursor-chats-2"
+}

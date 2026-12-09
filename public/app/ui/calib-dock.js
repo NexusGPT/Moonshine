@@ -1,0 +1,289 @@
+/* calib-dock: the calibration screen, ONE component for the New need wizard's Calibration step and a need's own "Calibrate".
+   The design: board 38 (kit NOTES-A the profile, NOTES-B the thin bar) and banner-lab DOCK2.md (the dock).
+   The thin bar (quality, round, "Names hidden", Undo), two compact blind profiles side by side (calib-profile.js), and the dock: one white card of
+   640 px over the bottom of the two profiles, three states: choose, say why, what changed. Every number comes from the engine (calib-engine.js,
+   a verbatim copy of board 36's engine.js): nextSet(2, { hold: true }), answer, undo, state. No AI, no network, no random but the engine's seed.
+     O01CALDOCK.create(cfg) -> ctl   cfg: { people: [profile person, with scores and musts], criteria: [{ id, name, w0 }], musts: [{ id, name }],
+                                            saved: [{ a, b, k: "A"|"B"|"same"|"cannot", reasons, other, noReason }], onSave(list, weights), onLater }
+     ctl.mount(host)   draws into host (call again after the page redraws: the session and the state are kept)
+     ctl.weights(), ctl.list(), ctl.state(), ctl.session (read only), ctl.destroy() */
+(function () {
+  "use strict";
+  const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
+  const kbd = k => '<kbd class="cd-k">' + k + "</kbd>";
+  const TICK = '<svg class="cd-tick" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.3l2.3 2.3 4.7-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const WARN = '<svg class="cd-warn" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1.6l4.6 8.2H1.4z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><path d="M6 5v2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><circle cx="6" cy="8.4" r=".6" fill="currentColor"/></svg>';
+  const UP = '<svg class="cd-mv" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 8.5v-7M2 4.3L5 1.5l3 2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const DOWN = '<svg class="cd-mv" viewBox="0 0 10 10" aria-hidden="true"><path d="M5 1.5v7M2 5.7L5 8.5l3-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const UNDO = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 3.5L2.5 6.5l3 3M3 6.5h6.5a4 4 0 010 8H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const LEARN = '<svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 13.5h11M4.5 11V8M8 11V4.5M11.5 11V6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'; 
+  const EMPTY_MSG = "Pick a reason, or No particular reason.";
+  const MIN = 2;
+  let ACTIVE = null;
+
+  function create(cfg) {
+    const E = window.CalibEngine, crit = cfg.criteria || [], musts = cfg.musts || [];
+    const ready = cfg.people.slice();
+    const unread = crit.filter(c => ready.every(p => !(p.scores[c.id] > 0))).map(c => c.id);
+    const by = new Map(ready.map(p => [p.id, p]));
+    const S = { st: "choose", picked: null, ticks: [], noReason: false, other: "", editing: false, msg: "", result: null, before: null, named: [], skipChanged: false, blind: true, set: null, end: false, endOpen: false, acc: {}, used: null };
+    let list = [], session = null, host = null, pr = null, msgT = null, lastRoom = -1;
+    const toA = e => e.k === "cannot" ? { ids: [e.a, e.b], cannotTell: true } : e.k === "same" ? { ids: [e.a, e.b], equal: true, reasons: e.reasons || [], other: e.other || "", noReason: !!e.noReason }
+      : { ids: [e.a, e.b], best: e.k === "A" ? e.a : e.b, reasons: e.reasons || [], other: e.other || "", noReason: !!e.noReason };
+    if (ready.length >= MIN && E) {
+      session = E.create({ criteria: crit.map(c => ({ id: c.id, name: c.name, w0: c.w0 })), musts: musts.map(m => ({ id: m.id, name: m.name })), people: ready.map(p => ({ id: p.id, scores: { ...p.scores }, musts: { ...p.musts } })), options: { seed: 1 } });
+      /* replay: an answer the engine refuses (calib-engine.js CalibError, e.g. the same pair twice) is skipped and counted in session.replayRefused;
+         the calibration opens with the accepted answers and shows nothing about it */
+      const refused = [];
+      (cfg.saved || []).forEach(e => { if (by.has(e.a) && by.has(e.b)) { try { session.answer(toA(e)); list.push({ ...e }); } catch (err) { refused.push({ a: e.a, b: e.b, code: (err && err.code) || "error" }); } } });
+      session.replayRefused = refused;
+    }
+    const differs = ids => crit.filter(c => { const v = ids.map(id => by.get(id).scores[c.id] || 0); return Math.max(...v) - Math.min(...v) >= 2; }).map(c => c.id);
+    function draw() {
+      if (!session || S.set) return;
+      const x = session.nextSet(2, { hold: true });
+      if (x) { S.set = { ids: x.ids, differs: x.differs }; return; }
+      /* the engine offers no pair (no two people left trade one criterion against another, or they score under its floor): the two people
+         not shown yet with the best current assessment are compared, as the screen of before did. The engine's answer and its weights are unchanged. */
+      const shown = new Set(session.state().shown), w = W();
+      const open = ready.filter(p => !shown.has(p.id)).sort((a, b) => E.score(b, w) - E.score(a, w) || (a.id > b.id ? 1 : a.id < b.id ? -1 : 0));
+      let left = open.filter(p => musts.every(m => !p.musts || p.musts[m.id] !== false));
+      if (left.length < 2) left = open; 
+      if (left.length < 2) { S.end = true; return; }
+      S.set = { ids: [left[0].id, left[1].id], differs: differs([left[0].id, left[1].id]), plain: true };
+    }
+    const leftN = () => { const sh = new Set((session && session.state().shown) || []); return ready.filter(p => !sh.has(p.id)).length; }; /* lead: the people of the need not shown yet, must-haves or not */
+    function barNote() {
+      if (!S.set || S.end) return "";
+      const miss = S.set.ids.map(id => musts.some(m => by.get(id).musts && by.get(id).musts[m.id] === false)), L = labels();
+      const t = miss[0] && miss[1] ? "Neither meets every must-have" : miss[0] ? `${cap(L.a)} misses a must-have` : miss[1] ? `${cap(L.b)} misses a must-have` : "";
+      const sh = miss[0] && miss[1] ? "Both miss a must-have" : miss[0] ? `${S.blind ? "A" : cap(L.a)} misses a must-have` : miss[1] ? `${S.blind ? "B" : cap(L.b)} misses a must-have` : "Differ little";
+      const two = (full, attr) => `<span class="cd-plain" title="${esc(full)}" data-cd-note><span class="cd-nf" ${attr}>${esc(full)}</span><span class="cd-ns">${esc(sh)}</span></span>`;
+      if (t) return two(t, "data-cd-mustnote");
+      return S.set.plain ? two("These two differ little on your criteria", "data-cd-plain") : "";
+    }
+    const W = () => session ? session.state().weights : Object.fromEntries(crit.map(c => [c.id, c.w0]));
+    const labels = () => { if (S.blind || !S.set) return { a: "Candidate A", b: "Candidate B" }; const f = id => String(by.get(id).name || "").split(/\s+/)[0] || ""; return { a: f(S.set.ids[0]) || "Candidate A", b: f(S.set.ids[1]) || "Candidate B" }; };
+    const save = () => { if (cfg.onSave) cfg.onSave(list.map(e => ({ ...e })), W()); };
+
+    /* ---- the thin bar ---- */
+    function barHtml() {
+      const st = session.state(), q = st.quality || { value: 0, word: "just started", gainOfLast: 0 }, n = list.filter(e => e.k !== "cannot").length;
+      const g = list.length && q.gainOfLast ? `<span class="cd-gain ${q.gainOfLast > 0 ? "up" : "dn"}" data-cd-gain="${q.gainOfLast}">${q.gainOfLast > 0 ? "+" : ""}${q.gainOfLast}</span>` : "";
+      return `<div class="cd-bar" data-cd-bar data-cal-nav><b class="cd-ttl">Calibration</b>
+        <span class="cd-q" title="How good the calibration is: it rises as your answers agree"><span class="cd-ql">Quality</span><span class="cd-track"><i style="width:${q.value}%"></i><u title="Good enough to search"></u></span><b class="num" data-cd-quality="${q.value}">${q.value}%</b><span class="cd-qw" data-cd-qword>${esc(q.word)}</span>${g}</span>
+        <span class="cd-round" data-cd-round>Round ${n + 1} · ${leftN()} ${leftN() === 1 ? "person" : "people"} left</span>${barNote()}<span class="cd-sp"></span>
+        <button type="button" class="cd-sw" role="switch" aria-checked="${S.blind}" data-cd-blind title="Key N"><i></i>Names hidden</button>
+        ${S.end ? "" : `<button type="button" class="cd-tb cd-ico cd-learn${S.endOpen ? " on" : ""}" data-cd-learned aria-pressed="${S.endOpen}" aria-label="What Moonshine learned" title="What Moonshine learned">${LEARN}<span class="cd-lbl">What Moonshine learned</span><span class="cd-lbs">Learned</span></button>`}
+        <button type="button" class="cd-tb cd-ico" data-cd-undo ${list.length ? "" : "disabled"} title="Undo (key Z)" aria-label="Undo">${UNDO}<span class="cd-lbl">Undo</span></button>
+        ${cfg.onLater ? `<button type="button" class="cd-tb cd-later" data-cal-later>Calibrate later</button>` : ""}</div>`;
+    }
+    /* ---- the dock (DOCK2.md) ---- */
+    function chooseHtml(L) {
+      return `<div class="cd-row"><button type="button" class="cd-call" data-cd-choose="a" title="Call ${esc(cap(L.a))} first">${kbd("A")}<span class="cd-cl">${esc(cap(L.a))}</span><span class="cd-ksp"></span></button>
+        <div class="cd-mid"><div class="cd-ask">Who would you call first?</div><div class="cd-qs"><button type="button" class="cd-qb" data-cd-choose="equal">About equal${kbd("E")}</button><button type="button" class="cd-qb" data-cd-cannot>Cannot tell${kbd("S")}</button></div></div>
+        <button type="button" class="cd-call" data-cd-choose="b" title="Call ${esc(cap(L.b))} first"><span class="cd-ksp"></span><span class="cd-cl">${esc(cap(L.b))}</span>${kbd("B")}</button></div>`;
+    }
+    function reasons() {
+      if (S.picked === "equal") return [];
+      const d = S.set.differs || [];
+      return crit.slice().sort((x, y) => (d.indexOf(x.id) < 0) - (d.indexOf(y.id) < 0)).map(c => ({ id: c.id, label: c.name }));
+    }
+    function whyHtml(L) {
+      const rs = reasons(), q = S.picked === "a" || S.picked === "b" ? "Why " + esc(cap(L[S.picked])) + "?" : "Why about equal?";
+      const tiles = rs.map((r, i) => `<button type="button" class="cd-tile${S.ticks.includes(r.id) ? " on" : ""}" data-cd-reason="${esc(r.id)}" aria-pressed="${S.ticks.includes(r.id)}">${i < 9 ? kbd(i + 1) : '<span class="cd-k cd-knone"></span>'}<span class="cd-tl">${esc(cap(r.label))}</span>${TICK}</button>`).join("");
+      const kept = !S.editing && !!S.other.trim();
+      const oth = `<label class="cd-tile cd-oth${S.editing ? " cd-wide" : ""}${!rs.length ? " cd-alone" : ""}${kept ? " on" : ""}"><span class="cd-k cd-plus" aria-hidden="true">+</span><input data-cd-other maxlength="80" placeholder="${S.editing ? "Type the reason" : "Another reason"}" aria-label="Another reason" value="${esc(S.other)}">${S.editing ? kbd("↵") : TICK}</label>`;
+      return `<div class="cd-head"><b class="cd-qn">${q}</b><span class="cd-msg" role="alert" data-cd-msg>${S.msg ? WARN + esc(S.msg) : ""}</span><button type="button" class="cd-qb cd-back" data-cd-back>Back${kbd("Esc")}</button></div>
+        <div class="cd-grid">${tiles}${oth}</div>
+        <div class="cd-foot"><button type="button" class="cd-qb cd-none${S.noReason ? " on" : ""}" data-cd-noreason aria-pressed="${S.noReason}">${S.noReason ? TICK : ""}No particular reason${kbd("0")}</button><button type="button" class="cd-btn cd-pri cd-go" data-cd-confirm>Confirm${kbd("↵")}</button></div>`;
+    }
+    function changedHtml() {
+      const r = S.result, w = r.weights, b = S.before || {};
+      const cells = crit.map(c => { const d = (w[c.id] || 0) - (b[c.id] || 0), nm = c.name, t = S.named.includes(c.id);
+        const mv = d > 0 ? `<span class="cd-up" data-cd-move="${d}">${UP}${d}</span>` : d < 0 ? `<span class="cd-down" data-cd-move="${d}">${DOWN}${-d}</span>` : `<span class="cd-same" data-cd-move="0">same</span>`;
+        return `<div class="cd-cell" data-cd-crit="${esc(c.id)}"><div class="cd-cn">${esc(nm)}${t ? TICK : ""}</div><div class="cd-cw"><b data-cd-weight="${w[c.id]}">${w[c.id]}%</b>${mv}</div></div>`; }).join("");
+      const flags = (r.flags || []).slice(0, 2);
+      const line = flags.length ? flags.map(f => `<div class="cd-flagl" data-cd-flag>${WARN}<span><b>Check:</b> ${esc(f.words)}</span></div>`).join("") : ""; /* DOCK2.md: the dock prints no number that is not a weight, so the agreement count is not here */
+      return `<div class="cd-cells" style="--n:${Math.max(1, crit.length)}">${cells}</div>
+        <div class="cd-foot cd-dfoot"><div class="cd-say">${line}</div><button type="button" class="cd-skip" data-cd-skip role="checkbox" aria-checked="${S.skipChanged}"><i>${TICK}</i>Skip this step</button><button type="button" class="cd-btn cd-pri cd-go cd-next" data-cd-next>Next pair${kbd("↵")}</button></div>`;
+    }
+    function dockHtml() { const L = labels(); return S.st === "choose" ? chooseHtml(L) : S.st === "why" ? whyHtml(L) : changedHtml(); }
+
+    /* ---- drawing ---- */
+    function emptyHtml() {
+      const n = ready.length;
+      return `<div class="cd-empty" data-cd-empty><b>Calibration needs ${MIN} people.</b><span>${n === 0 ? "This need has none yet." : `This need has ${n}.`} Run a search for this need, or set the weights by hand.</span></div>`;
+    }
+    /* Every number and every sentence about
+       the answers is the formula's own summary(); the card computes nothing. "Use these weights" saves exactly what apply(accepted ids) returns. */
+    const agreeText = h => h && h.of >= 2 ? `Moonshine agrees with ${h.agree} of your ${h.of} choices` : ""; /* the lab's agreeText (banner-lab/lab.js:163), fed by summary().hitRate */
+    const DOES = { weight: "Accept: the search uses the learned weight. Refuse: it keeps the start weight.", must: "Accept: this must-have becomes a weighted criterion. Refuse: it stays a must-have.",
+      reading: "Accept: the criterion is marked to check its wording. Refuse: it stays as it is.", unused: "Set to 0: it stays in the list and no longer counts. Keep: it stays with its weight.",
+      new: "Accept: your reason becomes a new criterion. Refuse: it is not added." }; /* the kit's one line per kind (frame.js renderLearned) */
+    const props = sm => sm.proposals.filter(p => p.kind !== "said-done");
+    const chance = sm => (sm.checks || []).some(c => c.kind === "random");
+    const isAcc = (p, sm) => p.id in S.acc ? S.acc[p.id] : p.kind === "weight" && !chance(sm);
+    const LBL = { unused: ["Set to 0", "Keep its weight"] }; /* "unused": the criterion is never deleted, it can only count for 0 */
+    const ptext = p => p.kind === "unused" ? `${(crit.find(c => c.id === p.detail.criterion) || {}).name || p.detail.criterion} did not explain any of your choices.` : p.text;
+    const NOTE = { must: p => `You chose against this must-have ${p.detail.times} times. Change it in Criteria.`, new: p => `You gave this reason ${p.detail.times} times: ${p.detail.reason}. Add it as a criterion in Criteria.` };
+    const accIds = sm => props(sm).filter(p => !NOTE[p.kind] && isAcc(p, sm)).map(p => p.id);
+    const canGoOn = () => !S.end; /* a pair can still be drawn: people are left */
+    function endHtml() {
+      const sm = session.summary(), n = list.filter(e => e.k !== "cannot").length, cr = criteria(), ps = props(sm);
+      const checks = sm.proposals.filter(p => p.kind === "said-done").concat(sm.checks || []);
+      const mv = c => sm.after[c.id] > sm.before[c.id] ? `<span class="cd-up ce-mv" data-ce-move="up">${UP}up</span>` : sm.after[c.id] < sm.before[c.id] ? `<span class="cd-down ce-mv" data-ce-move="down">${DOWN}down</span>` : `<span class="cd-same ce-mv" data-ce-move="same">same</span>`;
+      const rows = cr.map(c => `<div class="ce-row" data-ce-crit="${esc(c.id)}"><span class="ce-cn">${esc(c.name)}</span><span class="ce-w num"><span data-ce-before="${sm.before[c.id]}">${sm.before[c.id]}%</span><span class="ce-arr" aria-hidden="true">→</span><b data-ce-after="${sm.after[c.id]}">${sm.after[c.id]}%</b></span>${mv(c)}<span class="ce-sure" data-ce-sure>${esc(sm.sure[c.id])}</span></div>`).join("");
+      const pl = ps.map(p => { const on = isAcc(p, sm), lb = LBL[p.kind] || ["Accept", "Refuse"]; if (NOTE[p.kind]) return `<div class="ce-prop ce-note" data-ce-prop="${esc(p.id)}" data-ce-kind="${esc(p.kind)}"><div class="ce-pt"><div class="ce-ptx" data-ce-ptext>${esc(p.text)}</div><div class="ce-pd" data-ce-note>${esc(NOTE[p.kind](p))}</div></div></div>`; return `<div class="ce-prop" data-ce-prop="${esc(p.id)}" data-ce-kind="${esc(p.kind)}"><div class="ce-pt"><div class="ce-ptx" data-ce-ptext>${esc(ptext(p))}</div><div class="ce-pd">${esc(DOES[p.kind] || "")}</div></div><span class="ce-seg" role="group" aria-label="${esc(lb.join(" or "))}"><button type="button" class="ce-sb${on ? " on" : ""}" data-ce-acc="${esc(p.id)}" aria-pressed="${on}">${esc(lb[0])}</button><button type="button" class="ce-sb${on ? "" : " on"}" data-ce-ref="${esc(p.id)}" aria-pressed="${!on}">${esc(lb[1])}</button></span></div>`; }).join("");
+      const ck = checks.map(c => `<div class="ce-check" data-ce-check>${WARN}<span>${esc(c.text)}</span></div>`).join("");
+      const ag = agreeText(sm.hitRate);
+      const head = leftN() === 1 && S.end ? "No new pair: one person is left, and a pair needs two." : `You have seen all ${ready.length} people of this need.`;
+      /* the card's height is at most the stage's minus 32 px: its body scrolls, the foot stays; a soft shadow over the foot while content is under it */
+      return `<div class="ce-wrap" data-cd-end><div class="ce-card" role="region" aria-label="What Moonshine learned"><div class="ce-body">
+        <div class="ce-head"><b class="ce-h1" data-ce-head>${esc(head)}</b><span class="ce-h2" data-ce-taught>${n} answer${n === 1 ? "" : "s"} taught the weights.</span></div>
+        <div class="ce-sec"><h3 class="ce-st">What Moonshine learned</h3><div class="ce-rows">${rows}</div></div>
+        ${ps.length ? `<div class="ce-sec" data-ce-props><h3 class="ce-st">Proposals</h3>${chance(sm) ? `<div class="ce-kept" data-ce-kept>Start weights kept: your answers do not yet tell the weights.</div>` : ""}${pl}</div>` : ""}
+        ${ck ? `<div class="ce-sec ce-checks" data-ce-checks>${ck}</div>` : ""}
+        ${ag ? `<div class="ce-agree" data-ce-agree>${esc(ag)}</div>` : ""}</div>
+        <div class="ce-foot"><span class="ce-said" data-ce-said>${S.used ? `${TICK}Saved with the need` : ""}</span>${canGoOn() ? `<button type="button" class="ce-qb" data-ce-goon>Go on calibrating</button>` : ""}<button type="button" class="cd-btn cd-pri ce-use" data-ce-use>${accIds(sm).length ? "Use these weights" : "Keep the start weights"}</button></div>
+      </div></div>`;
+    }
+    const criteria = () => crit;
+    function useWeights() {
+      const sm = session.summary(), ids = accIds(sm), res = session.apply(ids);
+      S.used = { accepted: ids.slice(), weights: { ...res.weights } };
+      if (cfg.onSave) cfg.onSave(list.map(e => ({ ...e })), res.weights, res); 
+      mount(host);
+    }
+    function mount(el) {
+      host = el; ACTIVE = ctl;
+      if (!session) { el.innerHTML = `<div class="cd" data-cd>${emptyHtml()}</div>`; return; }
+      draw();
+      el.innerHTML = `<div class="cd" data-cd>${barHtml()}<div class="cd-stage" data-cd-stage>${S.end || S.endOpen ? endHtml() : `<div class="cd-pair"><div data-cd-col="a" data-cal-card="A"></div><div data-cd-col="b" data-cal-card="B"></div></div><div class="cd-dock" data-cd-dock data-state="${S.st}"><div class="cd-card" role="group" aria-label="Decision"><div class="cd-in">${dockHtml()}</div></div></div>`}</div></div>`;
+      size(); shade();
+      if (!S.end && !S.endOpen) {
+        const [ca, cb] = el.querySelectorAll("[data-cd-col]");
+        pr = window.O01CALPROF.pair(ca, cb, by.get(S.set.ids[0]), by.get(S.set.ids[1]), { blind: S.blind, criteria: crit, musts, weights: W(), unread, labels: ["Candidate A", "Candidate B"] });
+        focusSide(); fit(); room();
+      }
+      wire();
+    }
+    /* the end card's shadow over its foot shows while content of its body lies under the foot */
+    function shade() {
+      const b = host && host.querySelector(".ce-body"), c = b && b.closest(".ce-card"); if (!b) return;
+      const set = () => c.classList.toggle("ce-scr", b.scrollHeight > b.clientHeight + b.scrollTop + 1); set(); b.onscroll = set;
+    }
+    function size() {
+      const st = host.querySelector("[data-cd-stage]"); if (!st) return;
+      const ft = document.querySelector("#view .o01nn-ft"), top = st.getBoundingClientRect().top, bot = ft ? ft.getBoundingClientRect().top : window.innerHeight;
+      st.style.height = Math.max(360, Math.round(bot - top - 12)) + "px";
+    }
+    function room() { const c = host && host.querySelector(".cd-card"); if (!c) return; const v = c.offsetHeight + 32; if (v === lastRoom && pr) { } lastRoom = v; host.querySelectorAll("[data-cd-col] .pk-profile").forEach(p => { p.style.paddingBottom = v + "px"; }); }
+    function focusSide() { host.querySelectorAll("[data-cd-col]").forEach(c => c.classList.toggle("cd-dim", S.st === "why" && (S.picked === "a" || S.picked === "b") && c.dataset.cdCol !== S.picked)); }
+    function fit() {
+      if (S.st !== "why") return; const card = host.querySelector(".cd-card"), grid = host.querySelector(".cd-grid"), head = host.querySelector(".cd-head"), foot = host.querySelector(".cd-foot"); if (!grid) return;
+      grid.style.maxHeight = "none"; const max = window.innerHeight <= 820 ? 260 : 300, avail = max - 2 - 16 - head.offsetHeight - foot.offsetHeight - 16, scr = grid.scrollHeight > avail;
+      grid.style.maxHeight = (scr ? Math.max(1, Math.floor((avail - 22) / 52)) * 52 + 22 : avail) + "px"; card.classList.toggle("cd-scr", scr);
+    }
+    function redock(animate) {
+      const card = host.querySelector(".cd-card"), inner = host.querySelector(".cd-in"), dock = host.querySelector("[data-cd-dock]"); if (!card) return mount(host);
+      const from = card.offsetHeight; dock.dataset.state = S.st; inner.innerHTML = dockHtml(); fit(); const to = card.offsetHeight;
+      if (animate && from !== to && card.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) { card.animate([{ height: from + "px" }, { height: to + "px" }], { duration: 180, easing: "cubic-bezier(.2,.8,.2,1)" }); inner.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); }
+      focusSide(); room(); wireInput();
+      if (document.activeElement && card.contains(document.activeElement) && !S.editing) document.activeElement.blur();
+    }
+    function rebar() { const b = host.querySelector("[data-cd-bar]"); if (b) { const t = document.createElement("div"); t.innerHTML = barHtml(); b.replaceWith(t.firstElementChild); } }
+    function say(m) { S.msg = m; clearTimeout(msgT); const s = host.querySelector("[data-cd-msg]"); if (s) s.innerHTML = WARN + esc(m); msgT = setTimeout(() => { S.msg = ""; const s2 = host && host.querySelector("[data-cd-msg]"); if (s2) s2.innerHTML = ""; }, 4000); }
+    function wireInput() {
+      const inp = host.querySelector("[data-cd-other]"); if (!inp) return;
+      inp.oninput = () => { S.other = inp.value; if (S.other.trim() && S.noReason) { S.noReason = false; const n = host.querySelector("[data-cd-noreason]"); if (n) { n.classList.remove("on"); const t = n.querySelector(".cd-tick"); if (t) t.remove(); } } };
+      inp.onfocus = () => { if (!S.editing) { S.editing = true; const pos = inp.value.length; redock(false); const i2 = host.querySelector("[data-cd-other]"); i2.focus(); i2.setSelectionRange(pos, pos); } };
+      inp.onblur = () => { if (!S.editing) return; setTimeout(() => { if (host && document.activeElement !== host.querySelector("[data-cd-other]")) { S.editing = false; S.other = S.other.trim(); if (S.st === "why") redock(false); } }, 0); };
+    }
+    function wire() {
+      if (host.__cd === ctl) return wireInput(); host.__cd = ctl;
+      host.addEventListener("click", e => { const t = e.target.closest("button"); if (t && host.contains(t) && !t.disabled && host.__cd === ctl) act(t); });
+      wireInput();
+    }
+
+    /* ---- actions ---- */
+    function choose(k) { if (S.st !== "choose") return; S.picked = k; S.ticks = []; S.noReason = false; S.other = ""; S.editing = false; S.msg = ""; S.st = "why"; redock(true); }
+    function cannot() { if (S.st !== "choose") return; const ids = S.set.ids; session.answer({ ids, cannotTell: true }); list.push({ a: ids[0], b: ids[1], k: "cannot" }); save(); next(); }
+    function confirm() {
+      if (!S.ticks.length && !S.other.trim() && !S.noReason) { say(EMPTY_MSG); return; }
+      const ids = S.set.ids, k = S.picked === "a" ? "A" : S.picked === "b" ? "B" : "same", e = { a: ids[0], b: ids[1], k, reasons: S.ticks.slice(), other: S.other.trim(), noReason: S.noReason };
+      S.before = W(); S.named = S.ticks.slice(); S.result = session.answer(toA(e)); list.push(e); save();
+      if (S.skipChanged) return next();
+      S.st = "changed"; rebar(); redock(true); if (pr) pr.setAssessment(S.result.weights);
+    }
+    function next() { S.set = null; S.st = "choose"; S.picked = null; S.result = null; S.msg = ""; mount(host); }
+    function undo() {
+      if (!list.length) return;
+      if (S.st === "changed") { session.undo(); list.pop(); save(); S.st = "choose"; S.picked = null; S.result = null; rebar(); redock(true); if (pr) pr.setAssessment(W()); return; }
+      const last = list.pop(); session.release(); session.undo(); save();
+      S.set = { ids: [last.a, last.b], differs: differs([last.a, last.b]) }; S.end = false; S.endOpen = false; S.used = null; S.st = "choose"; S.picked = null; S.result = null; mount(host);
+    }
+    function blind(v) { S.blind = v; rebar(); if (pr) pr.setBlind(v); if (host.querySelector(".cd-card")) redock(false); }
+    function act(t) {
+      const d = t.dataset;
+      if (d.cdChoose) choose(d.cdChoose);
+      else if (t.hasAttribute("data-cd-cannot")) cannot();
+      else if (d.cdReason) { const k = d.cdReason, i = S.ticks.indexOf(k); if (i >= 0) S.ticks.splice(i, 1); else S.ticks.push(k); t.classList.toggle("on", i < 0); t.setAttribute("aria-pressed", i < 0); if (S.noReason) { S.noReason = false; redock(false); } }
+      else if (t.hasAttribute("data-cd-noreason")) { S.noReason = !S.noReason; if (S.noReason) { S.ticks = []; S.other = ""; S.editing = false; } redock(false); }
+      else if (t.hasAttribute("data-cd-back")) { S.st = "choose"; S.picked = null; redock(true); }
+      else if (t.hasAttribute("data-cd-confirm")) confirm();
+      else if (t.hasAttribute("data-cd-next")) next();
+      else if (t.hasAttribute("data-cd-skip")) { S.skipChanged = !S.skipChanged; t.setAttribute("aria-checked", S.skipChanged); }
+      else if (t.hasAttribute("data-cd-undo")) undo();
+      else if (t.hasAttribute("data-cd-blind")) blind(!S.blind);
+      else if (t.hasAttribute("data-cal-later")) { if (cfg.onLater) cfg.onLater(); }
+      else if (d.ceAcc || d.ceRef) { S.acc[d.ceAcc || d.ceRef] = !!d.ceAcc; S.used = null; mount(host); }
+      else if (t.hasAttribute("data-ce-use")) useWeights();
+      else if (t.hasAttribute("data-ce-goon")) { S.endOpen = false; mount(host); }
+      else if (t.hasAttribute("data-cd-learned")) { S.endOpen = !S.endOpen; mount(host); }
+    }
+    function key(e) {
+      if (!host || !host.isConnected || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return false;
+      if (document.querySelector(".pop-back, [aria-modal='true']:not([data-cd])") && !host.closest("[aria-modal='true']")) return false;
+      const t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, q = s => host.querySelector(s);
+      if (typing) {
+        if (S.st !== "why" || t !== q("[data-cd-other]")) return false;
+        if (k === "Enter") { e.preventDefault(); S.other = t.value.trim(); S.editing = false; if (S.other) S.noReason = false; confirm(); return true; }
+        if (k === "Escape") { e.preventDefault(); S.other = t.value; t.blur(); return true; }
+        return false;
+      }
+      if (k === "Enter" && t && t.tagName === "BUTTON" && host.contains(t)) return false;
+      if (t && t.closest && t.closest("button, a, [role='button'], [tabindex]") && !host.contains(t)) return false;
+      if (S.endOpen && !S.end && k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); S.endOpen = false; mount(host); return true; }
+      if (!session || S.end || S.endOpen) { if (k === "z" && list.length) { e.preventDefault(); undo(); return true; } return false; }
+      let b = null;
+      if (k === "n") b = q("[data-cd-blind]"); else if (k === "z") b = q("[data-cd-undo]");
+      else if (S.st === "choose") b = q({ a: '[data-cd-choose="a"]', b: '[data-cd-choose="b"]', e: '[data-cd-choose="equal"]', s: "[data-cd-cannot]" }[k] || "x-none");
+      else if (S.st === "why") b = /^[1-9]$/.test(k) ? host.querySelectorAll("[data-cd-reason]")[+k - 1] : k === "0" ? q("[data-cd-noreason]") : k === "Enter" ? q("[data-cd-confirm]") : k === "Escape" ? q("[data-cd-back]") : null;
+      else if (k === "Enter") b = q("[data-cd-next]");
+      if (b && !b.disabled) { e.preventDefault(); e.stopImmediatePropagation(); act(b); return true; }
+      return false;
+    }
+    const ctl = { mount, key, session, weights: W, people: () => ready.slice(), list: () => list.map(e => ({ ...e })), ready: () => ready.length,
+      state: () => ({ plain: !!(S.set && S.set.plain), step: session ? (S.end || S.endOpen ? "end" : S.st) : "empty", ids: S.set ? S.set.ids.slice() : null, blind: S.blind, result: S.result, before: S.before, weights: W(), answers: list.length }),
+      /* the result in the shape a need keeps (n.calib) and the weights by criterion id: what a need's own Calibrate saves */
+      openEnd: () => { if (session && host) { S.endOpen = true; mount(host); } }, /* the end card while pairs are left (a later "What Moonshine learned" button, and the click test) */
+      saved: () => S.used ? { accepted: S.used.accepted.slice(), weights: { ...S.used.weights } } : null,
+      calib: () => ({ picks: list.filter(e => e.k !== "cannot").map(e => ({ a: e.a, b: e.b, k: e.k })), w0: Object.fromEntries(crit.map(c => [c.name, c.w0])), at: new Date().toISOString() }),
+      resize: () => { if (host) { size(); fit(); room(); shade(); } },
+      destroy() { clearTimeout(msgT); if (ACTIVE === ctl) ACTIVE = null; if (host) host.__cd = null; host = null; } };
+    return ctl;
+  }
+  if (!window.O01CALDOCKKEYS) { window.O01CALDOCKKEYS = 1;
+    document.addEventListener("keydown", e => { if (ACTIVE) ACTIVE.key(e); }, true);
+    window.addEventListener("resize", () => { if (ACTIVE) ACTIVE.resize(); }); }
+  function mountNeed(el, o) {
+    let ctl = null;
+    ctl = create({ people: o.people || [], criteria: (o.criteria || []).map(c => ({ id: c.id, name: c.name, w0: +c.w || 0 })), musts: o.musts || [], saved: o.saved || [],
+      onSave: (l, w) => { if (o.onSave && ctl) o.onSave(ctl.calib(), w); } });
+    ctl.mount(el); return ctl;
+  }
+  window.O01CALDOCK = { create, mountNeed, MIN, version: "1", active: () => ACTIVE }; /* active(): the controller on screen, read by the click test */
+})();

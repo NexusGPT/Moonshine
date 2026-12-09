@@ -1,0 +1,106 @@
+{
+  "note": "invented: counted and judged, a calc years part then a read part on the counted roles",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "At least 4 years in IT project management, in which they ran a project budget on their own"
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "4 years in IT project management with own budget",
+        "source": "At least 4 years in IT project management, in which they ran a project budget on their own",
+        "formula": {
+          "type": "must",
+          "gate": "all",
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "years",
+              "key": null,
+              "secs": null,
+              "groups": [
+                {
+                  "words": [
+                    "it project management",
+                    "it project manag*",
+                    "ict project manag*",
+                    "gestion de projet it",
+                    "chef de projet it",
+                    "it projectleid*"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": null,
+              "min": 4,
+              "only": null,
+              "ask": null,
+              "levels": null
+            },
+            {
+              "kind": "read",
+              "measure": null,
+              "key": "own-project-budget",
+              "secs": [
+                "exp"
+              ],
+              "groups": null,
+              "join": null,
+              "steps": null,
+              "min": null,
+              "only": true,
+              "ask": "In the roles counted for IT project management, did this person run a project budget on their own?",
+              "levels": [
+                {
+                  "s": 1,
+                  "t": "The roles say nothing about a project budget."
+                },
+                {
+                  "s": 2,
+                  "t": "The roles name budgets, but no budget work by the person."
+                },
+                {
+                  "s": 3,
+                  "t": "A role shows the person tracked project costs."
+                },
+                {
+                  "s": 4,
+                  "t": "Several roles show the person tracked project costs."
+                },
+                {
+                  "s": 5,
+                  "t": "A role shows the person helped prepare a project budget someone else ran."
+                },
+                {
+                  "s": 6,
+                  "t": "Several roles show the person helped with budgets someone else ran."
+                },
+                {
+                  "s": 7,
+                  "t": "A role shows the person ran a project budget with a manager approving spend."
+                },
+                {
+                  "s": 8,
+                  "t": "Several roles show the person ran budgets with a manager approving spend."
+                },
+                {
+                  "s": 9,
+                  "t": "A role shows the person ran the budget of one small work package on their own."
+                },
+                {
+                  "s": 10,
+                  "t": "A role states the person ran a project budget on their own."
+                }
+              ]
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

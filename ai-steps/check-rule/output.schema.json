@@ -1,0 +1,63 @@
+{
+  "description": "Check a rule: invented test profiles that a correct rule must pass (must_match) or must reject (must_not_match).",
+  "type": "object",
+  "properties": {
+    "must_match": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/case" } },
+    "must_not_match": { "type": "array", "maxItems": 12, "items": { "$ref": "#/$defs/case" } }
+  },
+  "required": ["must_match", "must_not_match"],
+  "additionalProperties": false,
+  "$defs": {
+    "case": {
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "profile": { "$ref": "#/$defs/profile" }
+      },
+      "required": ["label", "profile"],
+      "additionalProperties": false
+    },
+    "profile": {
+      "description": "An invented profile. The current role is the first position. No name, age, birth year, gender, origin, religion, health or family key.",
+      "type": "object",
+      "properties": {
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": { "type": "string" },
+              "company": { "type": "string" },
+              "from": { "type": "integer" },
+              "to": { "type": "integer" },
+              "description": { "type": "string" },
+              "industry": { "type": "string" }
+            },
+            "required": ["title", "company", "from", "to", "description", "industry"],
+            "additionalProperties": false
+          }
+        },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "languages": { "type": "array", "items": { "type": "string" } },
+        "education": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "degree": { "type": "string" },
+              "field": { "type": ["string", "null"] },
+              "school": { "type": "null" }
+            },
+            "required": ["degree", "field", "school"],
+            "additionalProperties": false
+          }
+        },
+        "location": { "type": ["string", "null"] },
+        "headline": { "type": ["string", "null"] },
+        "summary": { "type": ["string", "null"] }
+      },
+      "required": ["positions", "skills", "languages", "education", "location", "headline", "summary"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "_format": "Invented data: the clients of the sample CRM, each with its contacts (role mailboxes on example.test) and its requests (the needs). Company names come from sample/invented-names.json; owners are the agency's own invented recruiters. Nothing here names a real company or a real person.",
+  "clients": [
+    {
+      "id": "client-brivane",
+      "name": "Brivane",
+      "site": "https://brivane.example.test",
+      "own": true,
+      "contacts": [
+        { "id": "contact-brivane-1", "role": "Head of projects", "email": "projects.brivane@example.test" }
+      ],
+      "requests": [
+        { "id": "need-brivane-1", "title": "Planner for a rail depot", "state": "open", "openedOn": "2026-11-02", "owner": "Ines Vandaal", "description": "Invented need: a planner for the works of a rail depot, from January, for nine months." },
+        { "id": "need-brivane-2", "title": "Design engineer, bridges", "state": "won", "openedOn": "2026-06-10", "owner": "Ines Vandaal", "description": "Invented need, filled in July." }
+      ]
+    },
+    {
+      "id": "client-lumenhal",
+      "name": "Lumenhal",
+      "site": "https://lumenhal.example.test",
+      "own": true,
+      "contacts": [
+        { "id": "contact-lumenhal-1", "role": "Works director", "email": "works.lumenhal@example.test" },
+        { "id": "contact-lumenhal-2", "role": "Buyer", "email": "buying.lumenhal@example.test" }
+      ],
+      "requests": [
+        { "id": "need-lumenhal-1", "title": "Cost engineer for a hospital wing", "state": "open", "openedOn": "2026-11-20", "owner": "Quillon Varga", "description": "Invented need: cost control of a hospital wing under construction." }
+      ]
+    },
+    {
+      "id": "client-ostrelle",
+      "name": "Ostrelle",
+      "site": null,
+      "own": false,
+      "contacts": [
+        { "id": "contact-ostrelle-1", "role": "Hiring desk", "email": "hiring.ostrelle@example.test" }
+      ],
+      "requests": [
+        { "id": "need-ostrelle-1", "title": "Quantity surveyor", "state": "open", "openedOn": "2026-11-15", "owner": "Quillon Varga", "description": "Invented need: a quantity surveyor for two office buildings." },
+        { "id": "need-ostrelle-2", "title": "Site engineer, tunnels", "state": "lost", "openedOn": "2026-09-01", "owner": "Quillon Varga", "description": null }
+      ]
+    },
+    {
+      "id": "client-talmerei",
+      "name": "Talmerei",
+      "site": "https://talmerei.example.test",
+      "own": false,
+      "contacts": [],
+      "requests": [
+        { "id": "need-talmerei-1", "title": "Project manager, water works", "state": "closed", "openedOn": "2026-04-03", "owner": null, "description": "Invented need, closed by the client." }
+      ]
+    },
+    {
+      "id": "client-kadenwyck",
+      "name": "Kadenwyck",
+      "site": null,
+      "own": false,
+      "contacts": [
+        { "id": "contact-kadenwyck-1", "role": "Plant manager", "email": "plant.kadenwyck@example.test" }
+      ],
+      "requests": [
+        { "id": "need-kadenwyck-1", "title": "Safety engineer for a food plant", "state": "open", "openedOn": "2026-10-28", "owner": "Ines Vandaal", "description": "Invented need: safety of a food plant during its extension." }
+      ]
+    }
+  ]
+}

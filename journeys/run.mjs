@@ -1,0 +1,223 @@
+#!/usr/bin/env node
+/* The journey runner.
+
+     node journeys/run.mjs                              every journeys/specs/*.spec.mjs and journeys/seams/*.spec.mjs
+     node journeys/run.mjs J7                           one journey: journeys/specs/J7.spec.mjs
+     node journeys/run.mjs journeys/lib/self-test       every *.spec.mjs of a folder
+     node journeys/run.mjs path/to/one.spec.mjs         one file
+     (npm run journeys -- <the same arguments>)
+
+   What it does, in order:
+     1. finds the spec files (the two folders above, or the paths given);
+     2. takes a place in the browser queue when JOURNEYS_SLOT_SCRIPT names the queue script
+        (it runs itself once more through "bash $JOURNEYS_SLOT_SCRIPT", SLOTS default 4);
+     3. copies the repository to a temporary folder, makes a scratch database and applies the
+        app's own migrations to it;
+     4. starts the app from the copy on that database, in the pages' sample mode (no test person), with
+        MOONSHINE_TEST_HOOKS=1 (the server's test opening, when the server has it), and opens the control
+        address the tests use to restart it (journeys/lib/control.mjs; the parts a test gets:
+        journeys/lib/parts.mjs);
+     5. runs the specs on the public Playwright test runner, one worker, and prints for a failing
+        journey: FAIL <journey>#<step> <the step's words>, then its assertion;
+     6. stops the app by its pid, prints the SQL errors of the run by table, checks the record numbers
+        handed out, drops the scratch database and shows that none is left.
+   Exit code: Playwright's (0 all passed, 1 a test failed), 2 a runner problem, 75 no place in the queue.
+
+   Settings (environment): JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine, used only to
+   create and drop scratch databases), JOURNEYS_DB_PREFIX (default ms_journeys_), JOURNEYS_PORT (default:
+   a free port), JOURNEYS_OUT (folder of the runs; default the system temporary folder), JOURNEYS_KEEP=1
+   (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT. */
+
+import { spawn } from "node:child_process";
+import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { makeRepoCopy, REPO } from "./lib/repo-copy.mjs";
+import { createScratchDb, listScratch, dropScratch } from "./lib/scratch-db.mjs";
+import { startApp } from "./lib/app-server.mjs";
+import { safePort } from "./lib/parts.mjs";
+import { startControl } from "./lib/control.mjs";
+import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.mjs";
+
+const SELF = fileURLToPath(import.meta.url);
+const say = (line) => console.log(line);
+
+/** The spec files for the arguments (absolute paths, sorted), or throws a message. */
+export function findSpecs(args, repo = REPO) {
+  const inDir = (dir) => (existsSync(dir) && statSync(dir).isDirectory()
+    ? readdirSync(dir).filter((f) => f.endsWith(".spec.mjs")).sort().map((f) => path.join(dir, f))
+    : []);
+  if (!args.length) return [...inDir(path.join(repo, "journeys", "specs")), ...inDir(path.join(repo, "journeys", "seams"))];
+  const out = [];
+  for (const a of args) {
+    const asJourney = /^J\d+$/.test(a) ? path.join(repo, "journeys", "specs", `${a}.spec.mjs`) : null;
+    const abs = asJourney ?? path.resolve(a);
+    if (!existsSync(abs)) throw new Error(`no such journey, file or folder: ${a}`);
+    if (statSync(abs).isDirectory()) {
+      const found = inDir(abs);
+      if (!found.length) throw new Error(`no *.spec.mjs in ${a}`);
+      out.push(...found);
+    } else {
+      if (!abs.endsWith(".spec.mjs")) throw new Error(`${a} is not a *.spec.mjs file`);
+      out.push(abs);
+    }
+  }
+  return [...new Set(out)];
+}
+
+function runChild(cmd, args, { env, cwd, logFile }) {
+  return new Promise((resolve) => {
+    const log = createWriteStream(logFile, { flags: "a" });
+    const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    const tee = (chunk) => { process.stdout.write(chunk); log.write(chunk); };
+    child.stdout.on("data", tee);
+    child.stderr.on("data", tee);
+    child.once("exit", (code, signal) => { log.end(); resolve(code ?? (signal ? 1 : 0)); });
+    process.once("SIGINT", () => child.kill("SIGINT"));
+    process.once("SIGTERM", () => child.kill("SIGTERM"));
+  });
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes("--help") || args.includes("-h")) {
+    say("usage: node journeys/run.mjs [J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
+    return 0;
+  }
+  let files;
+  try {
+    files = findSpecs(args.filter((a) => !a.startsWith("--")));
+  } catch (e) {
+    say(`journeys: ${e.message}`);
+    return 2;
+  }
+  if (args.includes("--list")) {
+    say(`journeys: ${files.length} spec file(s) found in journeys/specs and journeys/seams (or the paths given):`);
+    for (const f of files) say(`  ${path.relative(REPO, f)}`);
+    return 0;
+  }
+  if (!files.length) {
+    say("journeys: 0 spec files in journeys/specs and journeys/seams: nothing to run");
+    return 0;
+  }
+
+  // The browser queue: run this same command once more inside the queue's place.
+  if (process.env.JOURNEYS_QUEUED !== "1") {
+    const queue = process.env.JOURNEYS_SLOT_SCRIPT;
+    if (queue) {
+      if (!existsSync(queue)) { say(`journeys: JOURNEYS_SLOT_SCRIPT names a file that does not exist`); return 2; }
+      say("journeys: taking a place in the browser queue");
+      const code = await new Promise((resolve) => {
+        const c = spawn("bash", [queue, process.execPath, SELF, ...args], {
+          stdio: "inherit", env: { ...process.env, JOURNEYS_QUEUED: "1", SLOTS: process.env.SLOTS || "4" },
+        });
+        c.once("exit", (code2) => resolve(code2 ?? 1));
+        process.once("SIGINT", () => c.kill("SIGINT"));
+        process.once("SIGTERM", () => c.kill("SIGTERM"));
+      });
+      return code;
+    }
+    say("journeys: no browser queue (JOURNEYS_SLOT_SCRIPT is not set): running at once");
+  }
+
+  const stamp = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
+  const outRoot = process.env.JOURNEYS_OUT || path.join(os.tmpdir(), "moonshine-journeys");
+  const runDir = path.join(outRoot, `run-${stamp}-${process.pid}`);
+  mkdirSync(path.join(runDir, "ids-state"), { recursive: true });
+  const prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_";
+  say(`journeys: ${files.length} spec file(s); run folder ${runDir}`);
+
+  let db = null;
+  let app = null;
+  let control = null;
+  let code = 2;
+  const copyRoot = path.join(runDir, "app-copy");
+  const serverLog = path.join(runDir, "server.log");
+  try {
+    const copy = makeRepoCopy(copyRoot);
+    say(`journeys: temporary copy of the repository made (${copy.files} files)`);
+    db = await createScratchDb({ repoRoot: copy.root, prefix });
+    say(`journeys: scratch database ${db.name} made; ${db.applied.at(-1)}`);
+    const port = process.env.JOURNEYS_PORT ? Number(process.env.JOURNEYS_PORT) : await safePort();
+    // MOONSHINE_TEST_HOOKS=1: the server's test opening (clock, jobs, journal), when the server has it; a normal start never sets it.
+    // Runner part L3: the run's app signs people in through the local sign-in (the library's own addresses), so the
+    // app copy's settings name it (the repository's file still names the fixture until the sign-in lane changes it);
+    // APP_TWIN=1 adds the test identity for the cast persons the real sign-in cannot make (journeys/lib/signin.mjs).
+    const settingsFile = path.join(copy.root, "moonshine.settings.yaml");
+    const settingsText = readFileSync(settingsFile, "utf8");
+    const localSignIn = settingsText.replace(/^(\s*sign-in:\s*)fixture\b/m, "$1local");
+    if (localSignIn !== settingsText) { writeFileSync(settingsFile, localSignIn); say("journeys: the app copy's settings name the local sign-in (sign-in: local)"); }
+    const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
+    app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
+    say(`journeys: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)`);
+    // Runner part L1: the tests ask this address to restart the app on the same port and scratch database.
+    control = await startControl({
+      restart: async () => {
+        const old = app.pid;
+        await app.stop();
+        app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
+        say(`journeys: app restarted on ${app.url} (pid ${old} -> ${app.pid})`);
+        return { url: app.url, pid: app.pid };
+      },
+    });
+
+    const env = {
+      ...process.env,
+      JOURNEYS_CONTROL_URL: control.url,
+      JOURNEYS_RUNNER_PID: String(process.pid),
+      JOURNEYS_QUEUED: "1",
+      JOURNEYS_FILES: JSON.stringify(files),
+      JOURNEYS_BASE_URL: app.url,
+      JOURNEYS_DATABASE_URL: db.url,
+      JOURNEYS_RUN_DIR: runDir,
+      JOURNEYS_IDS_STATE: path.join(runDir, "ids-state"),
+      JOURNEYS_IDS_USED: path.join(runDir, "ids-used.jsonl"),
+    };
+    const cli = path.join(REPO, "node_modules", "@playwright", "test", "cli.js");
+    code = await runChild(process.execPath, [cli, "test", "--config", path.join(REPO, "playwright.config.mjs")], {
+      env, cwd: REPO, logFile: path.join(runDir, "playwright.log"),
+    });
+  } catch (e) {
+    say(`journeys: runner problem: ${e.message}`);
+    code = 2;
+  } finally {
+    if (control) await control.close();
+    if (app) {
+      const stopped = await app.stop();
+      say(`journeys: app stopped (pid ${app.pid}, exit ${stopped})`);
+    }
+    if (existsSync(serverLog)) {
+      const summary = summarizeSqlErrors(readFileSync(serverLog, "utf8"));
+      writeFileSync(path.join(runDir, "sql-errors.json"), `${JSON.stringify(summary, null, 2)}\n`);
+      for (const l of sqlErrorLines(summary)) say(`journeys: ${l}`);
+    }
+    if (db) {
+      try { await db.drop(); say(`journeys: scratch database ${db.name} dropped`); } catch (e) { say(`journeys: DROP FAILED for ${db.name}: ${e.message}`); }
+    }
+    if (db) {
+      // the databases the tests made (runner part L2) are dropped by each test's end; one left by a killed worker goes here
+      try {
+        const mine = (await listScratch({ prefix })).filter((n) => n.includes(`_${process.pid}_`));
+        for (const n of mine) { await dropScratch(n); say(`journeys: scratch database ${n} of a test was left: dropped`); }
+      } catch (e) { say(`journeys: could not drop the tests' scratch databases: ${e.message}`); }
+      let left = "unknown";
+      try { left = (await listScratch({ prefix })).filter((n) => n.endsWith(`_${process.pid}`) || n.includes(`_${process.pid}_`)).length; } catch (e) { say(`journeys: could not list scratch databases: ${e.message}`); }
+      say(`journeys: scratch databases of this run left: ${left}`);
+    } else {
+      say("journeys: no scratch database was made: left: 0");
+    }
+    if (process.env.JOURNEYS_KEEP !== "1") rmSync(copyRoot, { recursive: true, force: true });
+    const used = path.join(runDir, "ids-used.jsonl");
+    if (existsSync(used)) {
+      const idsCheck = path.join(REPO, "journeys", "lib", "ids-check.mjs");
+      await runChild(process.execPath, [idsCheck, "--used", used], { env: process.env, cwd: REPO, logFile: path.join(runDir, "ids-check.log") });
+    }
+  }
+  say(`journeys: exit code ${code}`);
+  return code;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+  main().then((c) => process.exit(c), (e) => { console.error(`journeys: ${e.stack}`); process.exit(2); });
+}

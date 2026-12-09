@@ -1,0 +1,60 @@
+/* The job registry: the three jobs both the timer and the outside caller run.
+
+     crm-copy   the CRM copy's tick (crm-copy.mjs)
+     searches   the scheduled searches of x.searches start their runs (searches.mjs)
+     sequences  the due steps of x.sequences write dry-run sends (sequences.mjs)
+
+   createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of
+     docs/CONTRACT.md "Job function". It never throws: a failure is { ok: false, note }.
+   startSchedule(deps) starts the scheduled-jobs connector of the settings with the three jobs, each every
+     settings.timer.every_minutes; stopSchedule() stops it. The outside caller's address is
+     routes/schedule/jobs.mjs (POST /api/schedule/<job>). */
+
+import { runCrmCopy } from "./crm-copy.mjs";
+import { runSearches } from "./searches.mjs";
+import { runSequences } from "./sequences.mjs";
+
+export const JOB_NAMES = Object.freeze(["crm-copy", "searches", "sequences"]);
+const LOG = "[app:schedule]";
+
+const connectorOf = (connectors, kind) => {
+  const c = connectors?.[kind]?.connector;
+  if (!c) throw new Error(`no ${kind} connector is loaded`);
+  return c;
+};
+
+export function createRunner({ db, connectors, settings, now = () => new Date(), crm, log = (l) => console.log(l) }) {
+  const periodMinutes = settings?.timer?.every_minutes ?? 5;
+  const JOBS = {
+    "crm-copy": () => runCrmCopy({ db, crm }),
+    searches: () => runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
+    sequences: () => runSequences({ db, messaging: connectorOf(connectors, "messaging"), now: now() }),
+  };
+  return async function run(name) {
+    if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
+    try {
+      const out = await JOBS[name]();
+      log(`${LOG} ${name} ok=${out.ok}`);
+      return out.note ? { ok: out.ok, note: out.note } : { ok: out.ok };
+    } catch (e) {
+      log(`${LOG} ${name} failed`);
+      return { ok: false, note: String(e?.message ?? e).split("\n")[0] };
+    }
+  };
+}
+
+let started = null;
+export async function startSchedule(deps) {
+  await stopSchedule();
+  const timer = connectorOf(deps.connectors, "scheduled-jobs");
+  const everyMinutes = deps.settings?.timer?.every_minutes ?? 5;
+  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes })), run: createRunner(deps) });
+  started = timer;
+  return out;
+}
+
+export async function stopSchedule() {
+  if (!started) return;
+  const t = started; started = null;
+  await t.stop({});
+}

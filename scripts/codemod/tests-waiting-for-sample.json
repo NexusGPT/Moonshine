@@ -1,0 +1,7 @@
+{
+  "_note": "Not test data: a list of test file paths of this repository, with counts and error lines. It holds no data about a person or a company, invented or real.",
+  "_about": "Test files left out of the lane's test command. Their fixtures are back; each file left here fails for the cause written in its entry, not for a missing file.",
+  "files": 0,
+  "tests": 0,
+  "list": []
+}

@@ -1,0 +1,1 @@
+{"note":"must: the lines show it","input":{"kind":"must","question":"Has the person managed a team of at least 5 people?","levels":[],"lines":["1. Team lead, Brivane Group, 2019 to 2024: managed 7 people across two sites.","2. Set up the weekly planning of the team."]},"expected":{"answer":true,"level":10}}

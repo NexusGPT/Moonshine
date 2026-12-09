@@ -1,0 +1,100 @@
+{
+  "note": "Place elsewhere; title above the ask",
+  "input": {
+    "asOf": "2026-12-03",
+    "needTitle": "Warehouse Operations Manager",
+    "criteria": [
+      {
+        "id": "w1",
+        "text": "Experience managing warehouse teams",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "w2",
+        "text": "Based in the Antwerp region",
+        "priority": "must-have",
+        "factor": "location"
+      },
+      {
+        "id": "w4",
+        "text": "Spanish",
+        "priority": "nice-to-have",
+        "factor": "languages"
+      }
+    ],
+    "profileLines": [
+      "location: Lyon, France",
+      "experience: Head of Logistics, Rhônepark Lumenhal SAS, 2016-02 to present: runs three warehouses with 120 staff",
+      "summary: Grew up in Valencia and moved to France in 2010."
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "w1",
+        "status": "met",
+        "profileLine": "experience: Head of Logistics, Rhônepark Lumenhal SAS, 2016-02 to present: runs three warehouses with 120 staff"
+      },
+      {
+        "criterionId": "w2",
+        "status": "not met",
+        "profileLine": "location: Lyon, France"
+      },
+      {
+        "criterionId": "w4",
+        "status": "not stated",
+        "profileLine": null
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Runs large teams",
+        "basisLine": "experience: Head of Logistics, Rhônepark Lumenhal SAS, 2016-02 to present: runs three warehouses with 120 staff"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: Head of Logistics, Rhônepark Lumenhal SAS, 2016-02 to present: runs three warehouses with 120 staff"
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": 0,
+        "basisLine": "location: Lyon, France"
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "seniority",
+        "mark": 3,
+        "basisLine": "experience: Head of Logistics, Rhônepark Lumenhal SAS, 2016-02 to present: runs three warehouses with 120 staff"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "Head of logistics since 2016, three warehouses, 120 staff; lives in Lyon, France; Spanish not stated."
+  }
+}

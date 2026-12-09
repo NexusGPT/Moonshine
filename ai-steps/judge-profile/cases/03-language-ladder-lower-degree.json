@@ -1,0 +1,113 @@
+{
+  "note": "Language ladder; lower degree; contract end",
+  "input": {
+    "asOf": "2026-11-20",
+    "needTitle": "Food Safety Quality Lead",
+    "criteria": [
+      {
+        "id": "q1",
+        "text": "Master in food science or chemistry",
+        "priority": "must-have",
+        "factor": "studies"
+      },
+      {
+        "id": "q2",
+        "text": "German, fluent",
+        "priority": "must-have",
+        "factor": "languages"
+      },
+      {
+        "id": "q3",
+        "text": "English",
+        "priority": "must-have",
+        "factor": "languages"
+      },
+      {
+        "id": "q4",
+        "text": "Available from March 2027",
+        "priority": "nice-to-have",
+        "factor": "availability"
+      }
+    ],
+    "profileLines": [
+      "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01",
+      "education: Bachelor in Food Technology, Haute École Charlemagne, 2014 to 2017",
+      "language: German (limited working proficiency)",
+      "language: English (professional working proficiency)",
+      "summary: Volunteer first-aid instructor, Red Cross, since 2019."
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "q1",
+        "status": "not stated",
+        "profileLine": null
+      },
+      {
+        "criterionId": "q2",
+        "status": "not met",
+        "profileLine": "language: German (limited working proficiency)"
+      },
+      {
+        "criterionId": "q3",
+        "status": "met",
+        "profileLine": "language: English (professional working proficiency)"
+      },
+      {
+        "criterionId": "q4",
+        "status": "likely",
+        "profileLine": "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01"
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Trains other people",
+        "basisLine": "summary: Volunteer first-aid instructor, Red Cross, since 2019."
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01"
+      },
+      {
+        "factor": "studies",
+        "mark": 2,
+        "basisLine": "education: Bachelor in Food Technology, Haute École Charlemagne, 2014 to 2017"
+      },
+      {
+        "factor": "languages",
+        "mark": 1,
+        "basisLine": "language: German (limited working proficiency)"
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": 4,
+        "basisLine": "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01"
+      },
+      {
+        "factor": "seniority",
+        "mark": 2,
+        "basisLine": "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01"
+      },
+      {
+        "factor": "availability",
+        "mark": 3,
+        "basisLine": "experience: QA Specialist, Kadenwyck Foods SA, 2020-01 to present: HACCP plans, supplier audits; contract ends 2027-01"
+      }
+    ],
+    "reasonLine": "6 years food QA; food technology bachelor; German limited, fluent asked; contract ends January 2027."
+  }
+}

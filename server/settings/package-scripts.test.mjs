@@ -1,0 +1,25 @@
+/* The script lines of package.json: `npm run up` is the one-command start (scripts/up.mjs); `npm test` runs the tests of
+   the brand, the sample data and the root scripts too; every file a script line names exists. */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const { scripts } = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
+
+test("npm run up runs the one-command start", () => {
+  assert.equal(scripts.up, "node scripts/up.mjs");
+});
+
+test("npm test runs the brand's, the sample data's and the root scripts' tests", () => {
+  for (const glob of ["'brand/**/*.test.mjs'", "'sample/**/*.test.mjs'", "'scripts/*.test.mjs'"]) assert.ok(scripts.test.includes(glob), glob);
+});
+
+test("every file a script line names exists", () => {
+  for (const [name, line] of Object.entries(scripts)) {
+    for (const f of line.split(/\s+/).filter((w) => /^[\w./-]+\.(mjs|js)$/.test(w))) assert.ok(existsSync(path.join(ROOT, f)), `${name}: ${f}`);
+  }
+});

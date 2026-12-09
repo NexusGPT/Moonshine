@@ -1,0 +1,1 @@
+{ "_recorded": "Invented reply written by hand in the provider's shape: a search that finds nobody (the key test). Nothing here comes from a live call.", "success": true, "statusCode": 200, "message": "OK", "errors": null, "data": [], "pagination": { "limit": 1, "has_more": false, "next_cursor": "" } }

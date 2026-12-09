@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "judge-profile output",
+  "description": "A status per criterion, up to 5 traits, 8 factor marks in the fixed order and a reason line. Every criterion id of the input is marked exactly once (the app checks it).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "marks",
+    "traits",
+    "factorMarks",
+    "reasonLine"
+  ],
+  "properties": {
+    "marks": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "criterionId",
+              "status",
+              "profileLine"
+            ],
+            "properties": {
+              "criterionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "enum": [
+                  "met",
+                  "likely",
+                  "not met"
+                ]
+              },
+              "profileLine": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A whole input profile line, copied character for character"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "criterionId",
+              "status",
+              "profileLine"
+            ],
+            "properties": {
+              "criterionId": {
+                "type": "string",
+                "minLength": 1
+              },
+              "status": {
+                "const": "not stated"
+              },
+              "profileLine": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "traits": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trait",
+          "basisLine"
+        ],
+        "properties": {
+          "trait": {
+            "type": "string",
+            "minLength": 1,
+            "description": "English, at most 4 words"
+          },
+          "basisLine": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A whole input profile line, copied character for character"
+          }
+        }
+      }
+    },
+    "factorMarks": {
+      "type": "array",
+      "minItems": 8,
+      "maxItems": 8,
+      "description": "One per factor in this order: experience, studies, languages, location, certifications, sector, seniority, availability",
+      "prefixItems": [
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "experience"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "experience"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "studies"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "studies"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "languages"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "languages"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "location"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "location"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "certifications"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "certifications"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "sector"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "sector"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "seniority"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "seniority"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "availability"
+                },
+                "mark": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 4
+                },
+                "basisLine": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "A whole input profile line, copied character for character"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "factor",
+                "mark",
+                "basisLine"
+              ],
+              "properties": {
+                "factor": {
+                  "const": "availability"
+                },
+                "mark": {
+                  "type": "null"
+                },
+                "basisLine": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "items": false
+    },
+    "reasonLine": {
+      "type": "string",
+      "minLength": 1,
+      "description": "English, facts only, at most 20 words"
+    }
+  }
+}

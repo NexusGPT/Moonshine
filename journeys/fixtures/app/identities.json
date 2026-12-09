@@ -1,0 +1,54 @@
+{
+  "group": "Agency members",
+  "sample": true,
+  "people": [
+    {
+      "id": "member-lena",
+      "name": "Lena Marivaux",
+      "role": "member",
+      "team": "Team Harbour",
+      "inGroup": true,
+      "email": "lena.marivaux@app-test.invalid"
+    },
+    {
+      "id": "member-ruben",
+      "name": "Ruben Oostkamp",
+      "role": "member",
+      "team": "Team Harbour",
+      "inGroup": true,
+      "email": "ruben.oostkamp@app-test.invalid"
+    },
+    {
+      "id": "member-joris",
+      "name": "Joris Vellacourt",
+      "role": "member",
+      "team": "Team Delta",
+      "inGroup": true,
+      "email": "joris.vellacourt@app-test.invalid"
+    },
+    {
+      "id": "member-saskia",
+      "name": "Saskia Delmotte",
+      "role": "member",
+      "team": "Team Harbour",
+      "inGroup": true,
+      "email": "saskia.delmotte@app-test.invalid"
+    },
+    {
+      "id": "partner-helene",
+      "name": "Hélène Ter Borcht",
+      "role": "partner",
+      "team": "Team Harbour",
+      "inGroup": true,
+      "email": "helene.terborcht@app-test.invalid"
+    },
+    {
+      "id": "outsider-kasper",
+      "name": "Kasper Nimmo",
+      "role": null,
+      "team": null,
+      "inGroup": false,
+      "email": "kasper.nimmo@app-test.invalid"
+    }
+  ]
+}

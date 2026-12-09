@@ -1,0 +1,5 @@
+{
+  "note": "Nothing a profile can show (a start date and a salary): both lists stay empty.",
+  "input": { "text": "Start on the first of March. Salary around 4500 a month. Thank you!", "kind": "nice", "name": "", "today": "2026-12-09" },
+  "expected": { "must_match": [], "must_not_match": [] }
+}

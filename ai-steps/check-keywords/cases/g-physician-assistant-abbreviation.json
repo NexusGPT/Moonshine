@@ -1,0 +1,73 @@
+{
+  "note": "invented; an abbreviation a larger profession owns stays theirs even when the text writes it",
+  "input": {
+    "text": "Physician assistant (PA) for a surgical ward; PA experience with wound care is a plus.",
+    "specialty": {
+      "fr": "",
+      "nl": "",
+      "en": "physician assistant",
+      "from": "Physician assistant"
+    },
+    "terms": [
+      {
+        "term": "physician assistant",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "PA",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "chirurgie",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "wondzorg",
+        "langs": [
+          "nl"
+        ]
+      },
+      {
+        "term": "nurse",
+        "langs": [
+          "en"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "verdicts": [
+      {
+        "keep": true,
+        "term": "physician assistant",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "PA",
+        "reason": "other_specialty"
+      },
+      {
+        "keep": false,
+        "term": "chirurgie",
+        "reason": "other_specialty"
+      },
+      {
+        "keep": false,
+        "term": "wondzorg",
+        "reason": "generic"
+      },
+      {
+        "keep": false,
+        "term": "nurse",
+        "reason": "other_specialty"
+      }
+    ]
+  }
+}

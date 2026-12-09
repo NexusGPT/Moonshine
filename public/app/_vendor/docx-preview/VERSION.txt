@@ -1,0 +1,2 @@
+docx-preview 0.4.1 (Apache-2.0; the LICENSE file here, read in the package's LICENSE and package.json), bundled with JSZip 3.10.1 (MIT, chosen of its MIT or GPLv3 dual licence: JSZIP-LICENSE.txt) by esbuild 0.24.2 (--bundle --format=esm --minify --legal-comments=eof, entry: export * from "docx-preview") into docx-preview.min.mjs, from the npm packages installed on 7 Dec 2026.
+Loaded only when a Word file (.docx) is opened in the file viewer (public/app/ui/need-doc.js). Draws in the page: no server, no other site.

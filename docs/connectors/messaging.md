@@ -1,0 +1,49 @@
+# The Messaging connector (kind `messaging`)
+
+A Messaging connector is the folder `connectors/messaging/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`messaging: <name>`). Its contract is `server/connectors/contracts/messaging.mjs` (zod shapes); this guide is written from it.
+
+A messaging connector sends nothing for real until the person turns real sending on: by default send() answers state "dry-run". channels() lists the channels the connector sends on.
+
+## The folder
+
+- `index.mjs`: its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
+- A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
+
+## The functions
+
+### send()
+
+send one message; answers dry-run when real sending is off.
+
+- input: `{ channel: text, to: text, text: text }`
+- answer: `{ id: text, state: "sent" or "dry-run" }`
+
+### listThreads()
+
+the conversations, newest first.
+
+- input: `{ since: text (optional) }`
+- answer: `{ threads: array of { id: text, with: text, channel: text, last: { … } } }`
+
+### channels() (optional)
+
+optional: the channels this connector sends on (email, a network's messages).
+
+- input: `{  }`
+- answer: `array of { id: text, label: text }`
+
+## Errors
+
+A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
+
+- `not-connected`: the connector has no key or no sign-in yet: open Connections
+- `refused`: the outside service refused the key or the request
+- `unavailable`: the outside service did not answer in time
+- `rate-limited`: the outside service asks to wait before the next call
+- `not-found`: no record with this id
+- `invalid`: the input does not have the contract's shape
+
+## Prove it
+
+`npm run test:connector -- messaging <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/messaging/` is the smallest connector that passes: copy it to start.

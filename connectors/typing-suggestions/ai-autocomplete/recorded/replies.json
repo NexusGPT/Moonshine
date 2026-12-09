@@ -1,0 +1,26 @@
+{
+  "about": "Recorded replies of the sentence service, invented for the tests: every sentence, place and answer here is invented test data. Used by the stand-in of the tests (127.0.0.1) and by APP_AUTOCOMPLETE_RECORDED (the connector answers from this file and calls nothing).",
+  "token": { "access_token": "at_v1_recorded", "expires_at": 4102444800, "token_type": "Bearer" },
+  "suggest": [
+    {
+      "raw_query": "Claims managers in Antwerp with 8 years in rail, FIDIC, Dutch",
+      "answer": { "data": { "raw_query": "Claims managers in Antwerp with 8 years in rail, FIDIC, Dutch", "input": [
+        { "type": "intent", "text": "Claims managers in Antwerp with 8 years in rail, FIDIC, Dutch", "state": "in_progress" },
+        { "type": "location", "text": "Antwerp", "state": "completed", "source": "identified" },
+        { "type": "job_title", "text": "Claims managers", "state": "completed", "source": "identified" },
+        { "type": "years_of_experience", "value": "8 years", "text": "8 years", "state": "completed", "source": "identified" },
+        { "type": "language", "text": "Dutch", "state": "completed", "source": "identified" },
+        { "type": "location", "text": "Belgium", "state": "need_confirmation", "source": "identified" },
+        { "type": "type", "text": "{{TYPE_1}}", "state": "completed" },
+        { "type": "contract_type", "text": "FIDIC", "state": "completed", "source": "identified" }
+      ], "suggestions": ["Claims managers in Antwerp", "Claims manager", "Contract manager"], "is_ready": true }, "meta": {} }
+    },
+    {
+      "raw_query": "plan",
+      "answer": { "data": { "raw_query": "plan", "input": [
+        { "type": "intent", "text": "plan", "state": "in_progress" }
+      ], "suggestions": ["Planner", { "text": "Planning engineer", "type": "job_title" }, "Project planner", { "text": "Lisbon", "type": "location" }], "is_ready": false }, "meta": {} }
+    }
+  ],
+  "otherwise": { "data": { "input": [], "suggestions": [], "is_ready": false }, "meta": {} }
+}

@@ -1,0 +1,28 @@
+{
+  "note": "A machine reply that is the first of the thread: auto_reply beats first_contact.",
+  "input": {
+    "reply": "Automatische melding: dit e-mailadres is niet meer in gebruik.",
+    "thread": [],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "auto_reply",
+    "need_id": "n1",
+    "next_step": {
+      "action": "fix_record",
+      "text": "Check the person's record in the CRM: the address is no longer in use",
+      "date": null
+    },
+    "language": "nl"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "note": "Young-graduate template by email in Dutch, already in the asked language: its own words stay; the current role fills the experience sentence with 'als'; the subject comes from the text.",
+  "input": {
+    "language": "nl", "step": 1, "channel": "email",
+    "template": { "case": "young graduate", "text": "Dag {firstName},\n\nIk ben Business Manager en ik help pas afgestudeerden aan een eerste opdracht bij een klant in {sector}. Je ervaring bij {lastExperience} viel me op. Stuur je me je cv?\n\n{signature}" },
+    "person": { "firstName": "Amaya", "lastName": "Corvellin", "headline": "Junior analyst", "currentRole": "Junior Analyst", "currentCompany": null },
+    "role": null, "sector": "logistiek", "criteria": ["Bachelor in toegepaste informatica"],
+    "signature": "Bram Tolvaneer\nBusiness Manager", "today": "2026-12-01"
+  },
+  "expected": { "language": "nl", "subject": "Een eerste opdracht in de logistiek", "text": "Dag Amaya,\n\nIk ben Business Manager en ik help pas afgestudeerden aan een eerste opdracht bij een klant in logistiek. Je ervaring als Junior Analyst viel me op. Stuur je me je cv?" }
+}

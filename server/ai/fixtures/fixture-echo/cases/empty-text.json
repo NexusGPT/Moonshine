@@ -1,0 +1,9 @@
+{
+  "note": "invented test data",
+  "input": {
+    "text": ""
+  },
+  "expected": {
+    "echo": ""
+  }
+}

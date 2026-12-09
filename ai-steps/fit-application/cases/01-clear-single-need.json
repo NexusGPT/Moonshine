@@ -1,0 +1,5 @@
+{
+  "note": "One need kept; 'French and Dutch' is proven on lines 2 and 3, so its line is 3; 2018-03 to 2026-12 is 105 months.",
+  "input": {"lines":["1. experience: Contract Manager, Brivane Group, 2018-03 to present: FIDIC contracts on rail projects","2. langue: français (natif)","3. taal: Nederlands (C1)"],"needs":[{"id":"n1","title":"Contract manager, infrastructure","criteria":[{"id":"c1","kind":"must","question":"At least 5 years of contract management","levels":[]},{"id":"c2","kind":"must","question":"French and Dutch","levels":[]},{"id":"c3","kind":"nice","question":"Rail sector","levels":[{"s":1,"t":"no rail"},{"s":10,"t":"rail projects now"}]}]},{"id":"n2","title":"Payroll officer","criteria":[{"id":"c4","kind":"must","question":"Payroll experience","levels":[]}]}],"today":"2026-12-09"},
+  "expected": {"need_id":"n1","marks":[{"criterion_id":"c1","answer":true,"level":10,"line":1},{"criterion_id":"c2","answer":true,"level":10,"line":3},{"criterion_id":"c3","answer":true,"level":10,"line":1}],"reason":"8+ years contract management on rail projects; French native, Dutch C1."}
+}

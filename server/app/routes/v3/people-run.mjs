@@ -1,0 +1,387 @@
+/* A search run: every page of the people-search connector of the settings (server/app/found/people-connector.mjs) for one search,
+   up to the run's maximum. One request reads at most RUN_PAGES pages of search() and answers the people of these pages; the next request
+   (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
+
+   POST /api/v3/people-search/run    { criteria, exclude?, runId?, max? }  start a run (no runId) or go on with it (a higher max raises it)
+        200 { runId, progress: { taken, total, done, pages, found, max }, status, people: [people of THIS request], from, source, ranked, error? }
+   GET  /api/v3/people-search/run/:id?from=N&count=M   the run's progress and its people from place N (a screen that comes back)
+   GET  /api/v3/people-search/runs/:id   the earlier runs of the same search, newest first
+   POST /api/v3/people-search/run/stop { runId }   the next page is dropped; the people that arrived stay
+   POST /api/v3/people-search/count   { criteria } -> { total, ranked }: the connector's total of the first page
+   POST /api/v3/people-search/tick    goes on with the caller's running runs, RUN_PAGES pages each, at most TICK_RUNS runs
+   POST /api/v3/people-search/person  { runId, id | ids } -> { people, cost }: the connector's getProfile() of people of the run
+   GET  /api/v3/people-search/person/cost -> { action: "profile", amount, unit, label }: the connector's cost() of one profile, in its own
+        unit word (amount and unit null when the connector has no cost()). No call of search() or getProfile().
+
+   The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.mjs), value
+   { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
+   pages, docs, ids, error, idle, budgetStop?, reason? }. A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run
+   ends (budget { calls, used }, budgetStop and reason in each answer). The people are in documents RUN_PREFIX + runId + ".p<k>" of at most DOC_MAX characters each.
+   A page that fails keeps what arrived: status "failed" with the plain sentence of its error word (failOf); never the connector's message.
+   No route of this file reads a setting of an outside service. Who may call: a signed-in person of the app's group; a run is its owner's. */
+
+import { randomUUID } from "node:crypto";
+import { resolveCaller } from "../../identity/caller.mjs";
+import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
+import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS } from "../../found/people-connector.mjs";
+import { afterPage, afterFull, missOf, budgetOf } from "../../found/hooks.mjs"; /* found-store: the permanent store, after each write of today */
+
+export const RUN_PREFIX = "@server/people-run.";
+export const RUN_PAGES = 5;
+export const TICK_RUNS = 5;
+/** The most people one run takes when the request names no max, and the highest max a request may name (docs/CONSTANTS.md row 18). */
+export const RUN_MAX_DEFAULT = 100;
+export const RUN_MAX_LIMIT = 10000; /* The screens read the same number: window.O01RUNMAX in public/app/ui/screen-search-read.js */
+/** The max of a request body: { max: null } when absent, the whole number of 1 to RUN_MAX_LIMIT, else { error }. */
+export function maxOf(b) {
+  const m = b ? b.max : undefined;
+  if (m === undefined || m === null) return { max: null };
+  if (typeof m !== "number" || !Number.isInteger(m) || m < 1 || m > RUN_MAX_LIMIT) return { error: `max is the most people this run takes: a whole number from 1 to ${RUN_MAX_LIMIT}` };
+  return { max: m };
+}
+export { OUT_OF_CREDITS };
+export const COUNT_UNKNOWN = "The count is not asked: on this people search a count would be a paid search.";
+/** The person route's answer to contact: true. The people-search contract reads no e-mail and no phone, whatever the connector. */
+export const NO_CONTACT = "This people search reads no e-mail and no phone: only the full profile is read.";
+export const PLACE_ONLY = "No job title, skill, keyword or company: these people are not ranked.";
+/** The largest people document, in characters of JSON (under the 1 MB limit of a state document, with room to spare). */
+export const DOC_MAX = 900000;
+/** The most people of one full-record request (docs/CONSTANTS.md row 21). */
+export const PERSON_IDS_MAX = 50;
+const ID_RE = /^[a-z0-9-]{8,64}$/;
+const LOG = "[app:v3-people-run]";
+
+/* The full-record store of person-full.mjs (it imports these names from here). */
+export const ASK_WAIT_MS = 20000;
+export const CLAIM_STALE_SECONDS = 180;
+export const ASK_PREFIX = "@server/people.ask.";
+export const STORE_PREFIX = "@server/people-full.";
+const RECORD_FIELDS = ["id", "handle", "url", "first_name", "last_name", "headline", "summary", "full_positions", "education", "skills", "languages", "geo"];
+export const isRecord = (r) => !!r && typeof r === "object" && !Array.isArray(r) && RECORD_FIELDS.some((k) => r[k] !== undefined && r[k] !== null && r[k] !== "" && !(Array.isArray(r[k]) && !r[k].length));
+
+/* ---- the claim: one holder at a time for a paid read or a click, across requests and server processes (one row of app_state) ---- */
+export const CLAIM_SQL = "insert into app_state (key, value) values ($1, jsonb_build_object('holder', $2::text, 'at', now())) on conflict (key) do nothing returning 1";
+export const TAKE_SQL = `update app_state set value = jsonb_build_object('holder', $2::text, 'at', now()) where key = $1 and (value->>'at')::timestamptz < now() - interval '${CLAIM_STALE_SECONDS} seconds' returning 1`;
+export const UNCLAIM_SQL = "delete from app_state where key = $1 and value->>'holder' = $2";
+const gotRow = (r) => !!(r && Array.isArray(r.rows) && r.rows.length);
+export async function claim(db, key, holder) { if (gotRow(await db.query(CLAIM_SQL, [key, holder]))) return true; return gotRow(await db.query(TAKE_SQL, [key, holder])); }
+export const unclaim = (db, key, holder) => db.query(UNCLAIM_SQL, [key, holder]);
+/** The waits of a busy claim (tests shorten them). */
+export const WAIT = { askMs: ASK_WAIT_MS, pollMs: 200 };
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+
+/* ---- pay once: a full profile read through the door is kept, by connector and person id, and never paid again ---- */
+/** The kept profile of one person of one connector: STORE_PREFIX + "<connector>:<id>" (person-full.mjs keeps renidly's own records under
+    STORE_PREFIX + the vendor id, with no colon: the two never meet). */
+export const fullKey = (name, id) => `${STORE_PREFIX}${name}:${id}`;
+const askKey = (name, id) => `${ASK_PREFIX}${name}:${id}.record`;
+async function readFull(db, name, id) {
+  const { rows } = await db.query("select value from app_state where key = $1", [fullKey(name, id)]);
+  const v = rows[0] && rows[0].value;
+  return v && v.person && typeof v.person === "object" ? v : null;
+}
+/** One person's full profile: { person, paid: false } from the store, { person, paid: true } after ONE getProfile() under the claim,
+    { busy: true } when another request holds the claim past WAIT.askMs. A connector failure is thrown (the claim is let go). */
+export async function profileOnce(db, pc, id) {
+  const holder = randomUUID(), ck = askKey(pc.name, id), t0 = Date.now();
+  let held = false;
+  try {
+    for (;;) {
+      const s = await readFull(db, pc.name, id);
+      if (s) return { person: s.person, readAt: s.readAt || null, paid: false };
+      if (held) break;
+      if (await claim(db, ck, holder)) { held = true; continue; } /* read once more: kept between the read and the claim means no call */
+      if (Date.now() - t0 >= WAIT.askMs) return { busy: true };
+      await sleep(WAIT.pollMs);
+    }
+    const person = personOf(await pc.connector.getProfile({ id }), pc.name), readAt = new Date().toISOString();
+    await put(db, fullKey(pc.name, id), { person, readAt });
+    return { person, readAt, paid: true };
+  } finally {
+    if (held) { try { await unclaim(db, ck, holder); } catch { /* the claim ages out after CLAIM_STALE_SECONDS */ } }
+  }
+}
+
+/* ---- one run per click: the screen sends one click key per press of Search; a second start with the same key answers the same run ---- */
+export const CLICK_PREFIX = "@server/people-click.";
+const CLICK_RE = /^[A-Za-z0-9_-]{8,80}$/;
+const CLICK_SQL = "insert into app_state (key, value) values ($1, jsonb_build_object('runId', $2::text, 'at', now())) on conflict (key) do nothing returning 1";
+
+async function caller(ctx) {
+  const c = await resolveCaller(ctx);
+  if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to search people");
+  if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
+  return c;
+}
+
+/* ---- the run documents ---- */
+const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
+const put = (db, key, value) => db.query(PUT, [key, JSON.stringify(value), "people-run"]);
+async function loadRun(db, id) {
+  if (!db || typeof db.query !== "function") throw new Error("no database on this server");
+  const { rows } = await db.query("select value from app_state where key = $1", [RUN_PREFIX + id]);
+  return rows[0] ? rows[0].value : null;
+}
+const saveRun = (db, id, run) => put(db, RUN_PREFIX + id, run);
+/** A caller with no person owns no run. An unknown run and a run of someone else get ONE answer, not-found, before any call or write. */
+export const ownsRun = (who, run) => !!(who && who.userId && run && run.userId === who.userId);
+async function ownRun(ctx, who, id) {
+  if (typeof id !== "string" || !ID_RE.test(id)) ctx.fail("invalid", "runId is not a run of this server", "runId");
+  const run = await loadRun(ctx.db, id);
+  if (!run || !ownsRun(who, run)) ctx.fail("not-found", "this run is not known on this server");
+  return run;
+}
+/** Whether the criteria name anything that ranks people (a title, a skill, a keyword or a company); a place alone does not. */
+export function ranks(c) {
+  const F = c.fields || {}, has = (id) => !!(F[id] && F[id].inc && F[id].inc.length);
+  return !!(c.titles.length || c.skills.length || c.keywords.length || c.companies.length || has("titles") || has("skills") || has("key") || has("comp") || has("pastco"));
+}
+/** People in documents of at most DOC_MAX characters: [[people], ...]. */
+export function chunks(people) {
+  const out = []; let cur = [], size = 2;
+  for (const p of people) { const n = JSON.stringify(p).length + 1; if (cur.length && size + n > DOC_MAX) { out.push(cur); cur = []; size = 2; } cur.push(p); size += n; }
+  if (cur.length) out.push(cur);
+  return out;
+}
+async function savePeople(db, id, run, people) {
+  run.docs = run.docs || [];
+  for (const part of chunks(people)) { const k = run.docs.length; await put(db, `${RUN_PREFIX}${id}.p${k}`, { people: part }); run.docs.push({ k, n: part.length }); }
+}
+/** The people of a run from place `from`, at most `count`, read from the documents that hold them. */
+export async function readPeople(db, id, run, from, count) {
+  const out = []; let at = 0;
+  for (const d of run.docs || []) {
+    if (out.length >= count) break;
+    const end = at + d.n;
+    if (end > from) {
+      const { rows } = await db.query("select value from app_state where key = $1", [`${RUN_PREFIX}${id}.p${d.k}`]);
+      const ps = rows[0] && rows[0].value && Array.isArray(rows[0].value.people) ? rows[0].value.people : [];
+      out.push(...ps.slice(Math.max(0, from - at), Math.max(0, from - at) + (count - out.length)));
+    }
+    at = end;
+  }
+  return out;
+}
+/** A run document holds no search id; this is the only link: the caller's earlier runs of the same criteria. */
+export const EARLIER_MAX = 20;
+export const EARLIER_SQL = `select key from app_state where key ~ $1 and key <> $2 and value->'criteria' = $3::jsonb
+  and coalesce(value->>'userId', '') = $4 and coalesce(value->>'startedAt', '') <= $5
+  order by value->>'startedAt' desc limit ${EARLIER_MAX}`;
+export const RUN_KEY_RE = "^@server/people-run\\.[a-z0-9-]+$";
+export async function earlierRuns(db, id, run) {
+  const { rows } = await db.query(EARLIER_SQL, [RUN_KEY_RE, RUN_PREFIX + id, JSON.stringify(run.criteria ?? null), run.userId ?? "", run.startedAt || ""]);
+  return rows.map((r) => r.key.slice(RUN_PREFIX.length));
+}
+
+/* ---- the call budget: a run whose pages keep nobody (every person left out or taken before) stops, whatever the connector ---- */
+export const CALLS_PER_50 = 3;
+export const CALLS_MIN = 6;
+/** The search calls a run may make that keep nobody: CALLS_PER_50 x ceil(max / 50), at least CALLS_MIN. At the budget the run ends
+    done with budgetStop and budgetReason; nothing more is asked, a raised max included. */
+export const callBudget = (max) => Math.max(CALLS_MIN, CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
+export const budgetReason = (n) => `Moonshine stopped after ${n} calls that found nobody new: every person read was left out or taken before.`;
+
+/* ---- a run goes on: pages of the connector's search() ---- */
+/** Reads up to `pages` pages; answers the new people (not in exclude, not taken before). Writes nothing but the people documents. */
+async function advance(ctx, pc, run, pages, id) {
+  const got = [], seen = new Set([...(run.ids || []), ...(run.exclude || [])]);
+  for (let i = 0; i < pages && run.status === "running"; i++) {
+    const t0 = Date.now();
+    let r;
+    try { r = await pc.connector.search({ ...run.query, page: run.next }); } catch (err) {
+      const f = failOf(err);
+      console.error(`${LOG} run=${id} page ${run.next} answered ${f.code}`);
+      run.status = "failed"; run.error = f.message; if (f.outOfCredits) run.outOfCredits = true; break;
+    }
+    try { await recordUsage(ctx.db, { at: new Date(t0).toISOString(), userId: run.userId, vendor: pc.name, size: r.people.length, profiles: r.people.length, total: r.total, status: 200, ms: Date.now() - t0 }); }
+    catch (err) { console.error(`${LOG} run=${id} usage record not written: ${logSafe(err?.message ?? err)}`); }
+    run.pages = (run.pages || 0) + 1;
+    if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
+    const room = run.max - run.taken, fresh = [];
+    for (const p of r.people) { if (fresh.length >= room) break; if (!p || seen.has(p.id)) continue; seen.add(p.id); fresh.push(personOf(p, pc.name)); }
+    got.push(...fresh); run.taken += fresh.length;
+    if (!fresh.length) run.idle = (run.idle || 0) + 1;
+    run.next = Number.isInteger(r.next) ? r.next : null;
+    if (run.next == null || !r.people.length) { run.status = "done"; run.next = null; }
+    else if (run.taken >= run.max) run.status = "done";
+    else if ((run.idle || 0) >= callBudget(run.max)) { run.status = "done"; run.next = null; run.budgetStop = true; run.reason = budgetReason(run.idle); }
+  }
+  run.total = run.status === "running" ? (run.found != null ? Math.min(run.found, run.max) : null) : run.taken;
+  run.ids = [...(run.ids || []), ...got.map((p) => p.id)];
+  if (got.length) {
+    await savePeople(ctx.db, id, run, got);
+    missOf(run, await afterPage(ctx.db, { runId: id, vendor: pc.name, userId: run.userId ?? null, people: got, budget: budgetOf(ctx) }));
+  }
+  run.at = new Date().toISOString();
+  return got;
+}
+const progressOf = (run) => ({ taken: run.taken || 0, total: run.total, done: run.status !== "running", pages: run.pages || 0, found: run.found ?? null, max: run.max });
+const answerOf = (id, run, people, from) => ({ runId: id, status: run.status, progress: progressOf(run), people, from, source: run.source, ranked: run.ranked !== false,
+  ...(run.ranked === false ? { line: PLACE_ONLY } : {}), ...(run.error ? { error: run.error } : {}), ...(run.outOfCredits ? { outOfCredits: true } : {}), ...(run.keywordsCut ? { keywordsCut: run.keywordsCut } : {}),
+  ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}), budget: { calls: callBudget(run.max), used: run.idle || 0 },
+  ...(run.budgetStop ? { budgetStop: true, reason: run.reason } : {}) });
+
+export const routes = [
+  {
+    method: "POST",
+    path: "/api/v3/people-search/run",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const b = (await ctx.readJson()) || {};
+      const mx = maxOf(b); if (mx.error) ctx.fail("invalid", mx.error, "max");
+      const pc = await connectorOf(ctx);
+      if (b.runId !== undefined) {
+        const run = await ownRun(ctx, who, b.runId);
+        if (mx.max != null && mx.max > run.max) { run.max = mx.max; if (run.status === "done" && run.next != null) run.status = "running"; }
+        const from = run.taken || 0;
+        const got = run.status === "running" ? await advance(ctx, pc, run, RUN_PAGES, b.runId) : [];
+        await saveRun(ctx.db, b.runId, run);
+        return answerOf(b.runId, run, got, from);
+      }
+      const { c } = criteriaOf(b);
+      const query = queryOf(c);
+      if (isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
+      if (b.exclude != null && (!Array.isArray(b.exclude) || b.exclude.some((x) => typeof x !== "string"))) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
+      const ck = b.key ?? b.clickKey;
+      if (ck != null && (typeof ck !== "string" || !CLICK_RE.test(ck))) ctx.fail("invalid", "key is the click key of one press: 8 to 80 letters, digits, - or _", "key");
+      const id = randomUUID(), kCut = keywordsCutOf(b.criteria || {});
+      if (ck != null) {
+        const k = `${CLICK_PREFIX}${who.userId ?? ""}.${ck}`;
+        if (!gotRow(await ctx.db.query(CLICK_SQL, [k, id]))) {
+          /* the same press again (a second request or a second server process): the run that press started, once it is written */
+          for (const t0 = Date.now(); ;) {
+            const { rows } = await ctx.db.query("select value from app_state where key = $1", [k]);
+            const rid = rows[0] && rows[0].value && rows[0].value.runId;
+            const run = rid ? await loadRun(ctx.db, rid) : null;
+            if (run && ownsRun(who, run)) return answerOf(rid, run, await readPeople(ctx.db, rid, run, 0, 1000), 0);
+            if (Date.now() - t0 >= WAIT.askMs) ctx.fail("conflict", "This search is being started by another request: try again in a moment.");
+            await sleep(WAIT.pollMs);
+          }
+        }
+      }
+      const run = { v: 3, source: pc.name, userId: who.userId ?? null, startedAt: new Date().toISOString(), at: null, criteria: c, query, exclude: [...new Set(b.exclude || [])].slice(0, 10000),
+        next: 1, status: "running", taken: 0, total: null, found: null, max: mx.max ?? RUN_MAX_DEFAULT, pages: 0, docs: [], ids: [], error: null, ranked: ranks(c), ...(kCut ? { keywordsCut: kCut } : {}) };
+      const got = await advance(ctx, pc, run, RUN_PAGES, id);
+      await saveRun(ctx.db, id, run);
+      console.log(`${LOG} run=${id} started source=${pc.name} taken=${run.taken} status=${run.status}`);
+      return answerOf(id, run, got, 0);
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v3/people-search/run/:id",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const id = String(ctx.params?.id || "");
+      const run = await ownRun(ctx, who, id);
+      const from = Math.max(0, Math.min(run.taken || 0, Number(ctx.query?.get?.("from")) || 0)), cq = Number(ctx.query?.get?.("count"));
+      const count = Number.isInteger(cq) && cq > 0 ? Math.min(cq, 1000) : 1000; /* at most 1,000 people an answer; the screen asks again from the next place */
+      return answerOf(id, run, await readPeople(ctx.db, id, run, from, count), from);
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v3/people-search/runs/:id",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const id = String(ctx.params?.id || "");
+      const run = await ownRun(ctx, who, id);
+      return { runId: id, runs: await earlierRuns(ctx.db, id, run) };
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/v3/people-search/run/stop",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const b = (await ctx.readJson()) || {};
+      const run = await ownRun(ctx, who, b.runId);
+      if (run.status === "running") { run.status = "stopped"; run.next = null; run.at = new Date().toISOString(); await saveRun(ctx.db, b.runId, run); }
+      return answerOf(b.runId, run, await readPeople(ctx.db, b.runId, run, 0, 1000), 0);
+    },
+  },
+  {
+    method: "POST",
+    path: "/api/v3/people-search/count",
+    handler: async (ctx) => {
+      await caller(ctx);
+      const { c } = criteriaOf((await ctx.readJson()) || {});
+      const query = queryOf(c);
+      if (isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
+      const pc = await connectorOf(ctx);
+      const rk = { ranked: ranks(c), ...(ranks(c) ? {} : { line: PLACE_ONLY }) };
+      /* A count costs nothing: the contract has no count, so it is the total of a first search() page, asked only of a connector whose
+         cost() says a search costs 0. A paying connector, or one that names no cost: no call, total unknown. */
+      const price = await ask(ctx, () => costOf(pc, "search"));
+      if (price.amount !== 0) return { total: null, unknown: true, why: COUNT_UNKNOWN, ...rk };
+      const r = await ask(ctx, () => pc.connector.search({ ...query, page: 1 }));
+      return { total: r.total, ...rk };
+    },
+  },
+  {
+    /* The cost line of the full-record button: the connector's cost() of one profile. No search, no profile read. */
+    method: "GET",
+    path: "/api/v3/people-search/person/cost",
+    handler: async (ctx) => {
+      await caller(ctx);
+      const pc = await connectorOf(ctx);
+      /* the contract reads no e-mail and no phone: their prices are null and contact is false (the screen shows no contact price) */
+      return { ...(await ask(ctx, () => costOf(pc, "profile"))), contact: false, email: null, phone: null };
+    },
+  },
+  {
+    /* The full record of people of a run: the connector's getProfile() for each id the run holds. */
+    method: "POST",
+    path: "/api/v3/people-search/person",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const b = (await ctx.readJson()) || {};
+      const ids = typeof b.id === "string" ? [b.id] : Array.isArray(b.ids) ? b.ids : null;
+      if (!ids || !ids.length || ids.length > PERSON_IDS_MAX || ids.some((x) => typeof x !== "string" || !x)) ctx.fail("invalid", `give id, or ids: 1 to ${PERSON_IDS_MAX} ids of people of the run`, "ids");
+      const run = await ownRun(ctx, who, b.runId);
+      const held = new Set(run.ids || []);
+      if (ids.some((x) => !held.has(x))) ctx.fail("not-found", "this person is not in this run");
+      const pc = await connectorOf(ctx), sb = budgetOf(ctx), people = [], busy = [];
+      let paid = 0, fail = null;
+      /* Pay once: each person is read from the kept profile, else ONE getProfile() under the claim (two presses, two processes: one call).
+         A failure keeps the people already read and answers its sentence; out of credits says its own. */
+      for (const pid of [...new Set(ids)]) {
+        let r;
+        try { r = await profileOnce(ctx.db, pc, pid); } catch (err) {
+          if (!(err && (err.name === "ConnectorError" || err.name === "KeyFault"))) throw err;
+          fail = failOf(err); console.error(`${LOG} run=${b.runId} profile read answered ${fail.code}${fail.outOfCredits ? " (no credits left)" : ""}`); break;
+        }
+        if (r.busy) { busy.push(pid); continue; }
+        if (r.paid) { paid += 1; missOf(run, await afterFull(ctx.db, { vendor: pc.name, personId: pid, record: r.person, budget: sb })); }
+        people.push({ ...r.person, readAt: r.readAt, credits: r.paid ? "paid" : 0 });
+      }
+      if (fail && !people.length && !busy.length) ctx.fail(fail.code, fail.message);
+      if (ids.length === 1 && busy.length) ctx.fail("conflict", "This person is being read by another request: try again in a moment.");
+      const c = await ask(ctx, () => costOf(pc, "profile"));
+      for (const p of people) p.credits = p.credits === 0 ? 0 : c.amount;
+      return { people, paid, cost: { amount: c.amount == null ? null : c.amount * paid, unit: c.unit }, ...(busy.length ? { busy } : {}),
+        ...(fail ? { error: fail.message, ...(fail.outOfCredits ? { outOfCredits: true } : {}) } : {}),
+        ...(b.contact === true ? { contact: { read: false, line: NO_CONTACT } } : {}), ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}) };
+    },
+  },
+  {
+    /* The scheduler's call: the caller's running runs go on, RUN_PAGES pages each, at most TICK_RUNS runs. */
+    method: "POST",
+    path: "/api/v3/people-search/tick",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const { rows } = await ctx.db.query("select key, value from app_state where left(key, length($1)) = $1", [RUN_PREFIX]);
+      const ids = rows.filter((r) => new RegExp(RUN_KEY_RE).test(r.key) && r.value && r.value.status === "running" && ownsRun(who, r.value)).map((r) => r.key.slice(RUN_PREFIX.length));
+      const out = [];
+      if (!ids.length) return { runs: out };
+      const pc = await connectorOf(ctx);
+      for (const id of ids.slice(0, TICK_RUNS)) {
+        const run = await loadRun(ctx.db, id);
+        const got = await advance(ctx, pc, run, RUN_PAGES, id); await saveRun(ctx.db, id, run);
+        out.push({ runId: id, status: run.status, progress: progressOf(run), added: got.length });
+      }
+      return { runs: out };
+    },
+  },
+];

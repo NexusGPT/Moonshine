@@ -1,0 +1,5 @@
+{
+  "note": "No CV text: the fixed reason, even when a need is open.",
+  "input": {"lines":[],"needs":[{"id":"n1","title":"Payroll officer","criteria":[{"id":"c1","kind":"must","question":"Payroll experience","levels":[]}]}],"today":"2026-12-09"},
+  "expected": {"need_id":null,"marks":[],"reason":"The application holds no CV text."}
+}

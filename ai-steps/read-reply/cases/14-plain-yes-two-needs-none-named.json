@@ -1,0 +1,40 @@
+{
+  "note": "A plain yes after an offer of details, two open needs, none named: need_id null, send_details.",
+  "input": {
+    "reply": "Yes please.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "I have two roles that could fit. May I send you the details?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      },
+      {
+        "id": "n2",
+        "title": "Site Planner",
+        "client": "Ostrelle",
+        "place": null
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "interested",
+    "need_id": null,
+    "next_step": {
+      "action": "send_details",
+      "text": "Send the role details the person asked for",
+      "date": null
+    },
+    "language": "en"
+  }
+}

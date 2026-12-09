@@ -1,0 +1,12 @@
+{
+  "note": "Step 3, a follow-up text typed in English asked in Dutch: translated sentence for sentence, nothing added.",
+  "input": {
+    "language": "nl", "step": 3, "channel": "LinkedIn",
+    "template": { "case": "specific mission", "text": "Hello {firstName}, I am bringing my earlier note back to the top of your inbox. Is the {sector} mission something you would like to hear more about?" },
+    "person": { "firstName": "Tobiah", "lastName": "Quellmar", "headline": "Process engineer, drinking water", "currentRole": "Process Engineer", "currentCompany": "Talmerei Systems" },
+    "role": null, "sector": "water treatment",
+    "criteria": ["Process engineering degree", "3 years in water treatment plants"],
+    "signature": "Bram Tolvaneer\nBusiness Manager", "today": "2026-11-26"
+  },
+  "expected": { "language": "nl", "subject": null, "text": "Dag Tobiah, ik breng mijn eerdere bericht nog even onder je aandacht. Wil je graag meer horen over de opdracht in waterzuivering?" }
+}

@@ -1,0 +1,1 @@
+{"note":"must: the lines say nothing on the question","input":{"kind":"must","question":"Speaks Dutch at work level?","levels":[],"lines":["1. Accountant, Lumenhal SAS, 2018 to 2023."]},"expected":{"answer":false,"level":1}}

@@ -1,0 +1,17 @@
+{
+  "note": "invented test data: every reason is different, nothing recurs three times, so two empty lists",
+  "input": {
+    "needTitle": "Site safety coordinator",
+    "criteria": [
+      { "id": "hse", "name": "Health and safety", "kind": "must", "text": "Has coordinated safety on a building site.", "levels": [] },
+      { "id": "eng", "name": "English", "kind": "nice", "text": "Works in English.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["hse"], "weak": [], "new": [], "text": "scaffolding audits" },
+      { "kind": "yes", "good": ["hse", "eng"], "weak": [], "new": [], "text": "lives near the site" },
+      { "kind": "no", "good": [], "weak": ["eng"], "new": [], "text": "asks for a higher day rate" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": { "texts": [], "added": [] }
+}

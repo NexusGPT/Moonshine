@@ -1,0 +1,136 @@
+{
+  "note": "a procurement block in Dutch: work site, two languages with levels, years, a field of study",
+  "input": {
+    "title": "Onderhoudsplanner",
+    "text": "Opdracht: Onderhoudsplanner (m/v/x)\nWerkplek: Gent, 2 dagen thuiswerk\nTaal: Nederlands: moedertaal, Frans: basiskennis\nProfiel: 5 tot 8 jaar ervaring in onderhoudsplanning op SAP PM. Bachelor elektromechanica of gelijkwaardig.\nSector: voedingsindustrie.",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "Work in Ghent. Dutch native, French basic. Maintenance planning on SAP PM, 5 to 8 years. Electromechanics bachelor. Food industry.",
+      "mainFunction": {
+        "fr": "planification de maintenance",
+        "nl": "onderhoudsplanning",
+        "en": "maintenance planning",
+        "from": "onderhoudsplanning op SAP PM"
+      },
+      "objectOfWork": null
+    },
+    "noSearch": false,
+    "location": [
+      {
+        "value": "Ghent",
+        "from": "Werkplek: Gent"
+      }
+    ],
+    "languages": [
+      {
+        "value": "Dutch",
+        "level": "Native or bilingual proficiency",
+        "from": "Nederlands: moedertaal"
+      },
+      {
+        "value": "French",
+        "level": "Elementary proficiency",
+        "from": "Frans: basiskennis"
+      }
+    ],
+    "keywords": [
+      {
+        "concept": "Maintenance planning",
+        "fr": [
+          "planification de maintenance",
+          "planification maintenance",
+          "planificateur maintenance"
+        ],
+        "nl": [
+          "onderhoudsplanning",
+          "onderhoudsplanner",
+          "maintenance planner"
+        ],
+        "en": [
+          "maintenance planning",
+          "maintenance planner",
+          "maintenance scheduling"
+        ],
+        "from": "onderhoudsplanning op SAP PM"
+      },
+      {
+        "concept": "SAP PM",
+        "fr": [
+          "SAP PM"
+        ],
+        "nl": [
+          "SAP PM"
+        ],
+        "en": [
+          "SAP PM"
+        ],
+        "from": "SAP PM"
+      },
+      {
+        "concept": "Sector: food industry",
+        "fr": [
+          "industrie alimentaire",
+          "agroalimentaire",
+          "alimentation"
+        ],
+        "nl": [
+          "voedingsindustrie",
+          "voeding",
+          "food"
+        ],
+        "en": [
+          "food industry",
+          "food production",
+          "food manufacturing",
+          "food"
+        ],
+        "from": "voedingsindustrie"
+      }
+    ],
+    "pastCompanies": [],
+    "currentCompanies": [],
+    "schools": [],
+    "fieldsOfStudy": [
+      {
+        "value": "Electromechanical Engineering",
+        "from": "elektromechanica"
+      }
+    ],
+    "years": {
+      "min": 5,
+      "max": 8,
+      "from": "5 tot 8 jaar ervaring"
+    },
+    "notes": [
+      "The text accepts an equivalent degree by experience."
+    ]
+  }
+}

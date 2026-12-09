@@ -1,0 +1,185 @@
+{
+  "_format": "Whole files allowed in named classes, each with its reason. No pattern of scan/public-patterns.json is weakened by an entry here.",
+  "files": [
+    {
+      "file": "public/app/ui/lists.js",
+      "classes": [
+        "hosting names",
+        "outside company names (legal-suffix shapes; firm's real company names)",
+        "firm role words"
+      ],
+      "reason": "The value lists of the manual search, read from public pages of outside services: they hold outside hosting addresses and outside company names in value lists. They ship unchanged from the line `window.O01LISTS = {` to the end. Its list of seniority levels, the standard levels of a people search from unpaid to owner, holds one level word that the first client also used as a role word.",
+      "owner_word": "Keep the big file",
+      "date": "8 December 2026, 23:47"
+    },
+    {
+      "file": "public/app/_vendor/pdfjs/pdf.worker.min.mjs",
+      "classes": [
+        "phone numbers (outside reserved ranges)"
+      ],
+      "reason": "Vendored pdf.js (its LICENSE beside it): the phone-shaped matches are floating-point constants of colour arithmetic (saved by the cut lane in pdfworker-phone.log)."
+    },
+    {
+      "file": "public/app/_vendor/pptx-renderer/pptx-renderer.min.mjs",
+      "classes": [
+        "ids: UUID, task-id and wave-id shapes",
+        "outside company names (legal-suffix shapes; firm's real company names)"
+      ],
+      "reason": "Vendored pptx renderer (its LICENSE and THIRD_PARTY_NOTICES beside it): the UUIDs are a constant map of the library; the company name is the copyright notice of a library it bundles, which its licence requires to keep."
+    },
+    {
+      "file": "journeys/seed-drives/drive-search-widen.mjs",
+      "classes": [
+        "ids: UUID, task-id and wave-id shapes"
+      ],
+      "reason": "The wave-shaped matches are the drive own check names (the letter W and a number, in an array of check ids printed with OK), not build wave ids."
+    },
+    {
+      "file": "scripts/cut/reword.mjs",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "The cut's reword rules: each pattern names a phrase about the build's owner or lead that the cut removes from the copied files; the product files hold none."
+    },
+    {
+      "file": "scripts/cut/scrub.test.mjs",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "Planted inputs of the reword test (a build note that the test shows is removed)."
+    },
+    {
+      "file": "scripts/cut/mapped.mjs",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "The cut's own tooling: a comment names the rulings it applies. scripts/cut/** is private tooling and is not part of the public export."
+    },
+    {
+      "file": "scripts/cut/names.mjs",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "The cut's own tooling: a comment names the ruling it applies. scripts/cut/** is not part of the public export."
+    },
+    {
+      "file": "scripts/cut/rulings.json",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "The cut's own tooling: the rulings it applies, each with its reason. scripts/cut/** is not part of the public export."
+    },
+    {
+      "file": "server/app/usecases/settings/tests/alert-hold.test.mjs",
+      "classes": [
+        "owner and lead quotes"
+      ],
+      "reason": "The date in a test title is the test's own data (the night the clocks change), not a build note."
+    },
+    {
+      "file": "server/app/routes/v3/people-search.mjs",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "The map of the standard seniority levels of a people search (unpaid to owner) to the search's own codes holds one level word that the first client also used as a role word. One place; any other use of that word in this file is a fault."
+    },
+    {
+      "file": "journeys/seed-drives/check-decide-level.mjs",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "The rule engine's check of seniority words: it writes, as a seniority word of the engine's closed list (public/app/ui/decide.js), the one standard level word that the first client also used as a role word. Three places, each the seniority word itself; any other use of that word in this file is a fault."
+    },
+    {
+      "file": "public/app/ui/data.js",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "The people search's list of seniority levels is a standard list of that search (Entry, Senior, Manager, Director, VP, CXO and two more). One of its levels is a common word that the role-word class also counts. Here it is a value of the search filter, not a role of the app; an earlier rename had replaced it by mistake and the list is restored."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e1-en-acronym-1-reading.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e10-en-company-type.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e11-en-an-experience-searched-as-current-or-pas.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e2-en-years-in-present-position-as-a-range.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e3-en-acronym-2-readings.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e4-fr-fr-title-with-en-equivalent.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e5-fr-upper-bound-only.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e6-fr-current-or-past-companies.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e7-nl-a-level-stated-apart.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e8-nl-years-in-the-current-company-as-an-upper.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "ai-steps/read-search/cases/e9-nl-nothing-to-search-only-traits-and-a-star.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "A test case of the step that reads a typed search. It holds the seniority value list of the people search's own filters, the same public list as public/app/ui/lists.js, in which one value is also a role word."
+    },
+    {
+      "file": "connectors/people-search/pdl/lib/list-map.json",
+      "classes": [
+        "firm role words"
+      ],
+      "reason": "The value lists of this people search's own filters, as its public documentation gives them. The seniority list holds a value that is also a role word."
+    }
+  ]
+}

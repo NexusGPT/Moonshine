@@ -1,0 +1,10 @@
+{
+  "description": "Output of judge-criterion: both fields, always, for both kinds (the route keeps answer for a must-have and level for a nice-to-have).",
+  "type": "object",
+  "properties": {
+    "answer": { "type": "boolean" },
+    "level": { "type": "integer", "minimum": 1, "maximum": 10 }
+  },
+  "required": ["answer", "level"],
+  "additionalProperties": false
+}

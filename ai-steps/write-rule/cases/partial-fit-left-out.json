@@ -1,0 +1,67 @@
+{
+  "note": "invented: place is built, the travel time goes to left_out, a start date and a rate go to left_out",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "Lives within 30 minutes of Antwerp. Available from 1 February. Rate below 650 a day."
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "Based in or near Antwerp",
+        "source": "Lives within 30 minutes of Antwerp",
+        "formula": {
+          "type": "nice",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "flag",
+              "key": null,
+              "secs": [
+                "loc"
+              ],
+              "groups": [
+                {
+                  "words": [
+                    "antwerp",
+                    "antwerpen",
+                    "anvers"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": [
+                {
+                  "at": 1,
+                  "s": 10
+                }
+              ],
+              "min": null,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": [
+      {
+        "source": "within 30 minutes",
+        "reason": "A profile shows no travel time, so the rule only looks for Antwerp in Location."
+      },
+      {
+        "source": "Available from 1 February",
+        "reason": "A profile does not show a start date."
+      },
+      {
+        "source": "Rate below 650 a day",
+        "reason": "A profile does not show a daily rate."
+      }
+    ]
+  }
+}

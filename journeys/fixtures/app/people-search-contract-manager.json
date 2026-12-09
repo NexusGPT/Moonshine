@@ -1,0 +1,648 @@
+{
+  "note": "Invented data: twelve made-up people and companies for tests; no real person, company or address.",
+  "query": {
+    "keywords": "contract manager",
+    "country": "Belgium"
+  },
+  "total": 12,
+  "fetchedAt": "2026-12-02T09:00:00Z",
+  "people": [
+    {
+      "id": "test-person-01",
+      "publicIdentifier": "test-p01-matheo-dhondtsche",
+      "firstName": "Mathéo",
+      "lastName": "D’Hondtsche",
+      "headline": "Contract & Claim Manager, EPC contracts, energy transmission | FIDIC, NEC4 | Claims, variations and delay analysis on large infrastructure projects | Open to new missions",
+      "location": {
+        "city": "Brussels",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p01-matheo-dhondtsche",
+      "profilePicture": "https://example.invalid/photos/p01.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        },
+        {
+          "name": "Dutch",
+          "level": "professional"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Senior Contract & Claim Manager",
+          "company": "Hoogveld Engineering",
+          "location": "Brussels, Belgium",
+          "startDate": "2019-03",
+          "endDate": null,
+          "description": "Claims and variation orders on high-voltage substation and cable projects; FIDIC and NEC4 contracts; delay analysis."
+        },
+        {
+          "title": "Contract Manager",
+          "company": "Valkenwaard Grid Services",
+          "location": "Brussels, Belgium",
+          "startDate": "2015-06",
+          "endDate": "2019-02",
+          "description": "Contract administration of EPC contracts for grid infrastructure."
+        },
+        {
+          "title": "Commercial Project Manager",
+          "company": "Brabantia Civil Works",
+          "location": "Brussels, Belgium",
+          "startDate": "2012-09",
+          "endDate": "2015-05",
+          "description": "Commercial management of road and rail infrastructure projects."
+        },
+        {
+          "title": "Procurement Officer",
+          "company": "Lindenhof Utilities",
+          "location": "Brussels, Belgium",
+          "startDate": "2010-09",
+          "endDate": "2012-08",
+          "description": "Tenders and supplier contracts."
+        },
+        {
+          "title": "Junior Legal Advisor",
+          "company": "Kasteelstraat Advocaten",
+          "location": "Brussels, Belgium",
+          "startDate": "2008-09",
+          "endDate": "2010-08",
+          "description": "Construction law, contract review."
+        },
+        {
+          "title": "Intern",
+          "company": "Merelbeke Construct",
+          "location": "Brussels, Belgium",
+          "startDate": "2008-02",
+          "endDate": "2008-06",
+          "description": "Site administration."
+        }
+      ],
+      "education": [
+        {
+          "school": "Universiteit Zandvoort",
+          "degree": "Master of Laws",
+          "start": "2003",
+          "end": "2008"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-02",
+      "publicIdentifier": "test-p02-zoe-vandermaelen",
+      "firstName": "Zoë",
+      "lastName": "Vandermaelen",
+      "headline": "Contract Manager | Rail and infrastructure | Claims and procurement",
+      "location": {
+        "city": "Namur",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p02-zoe-vandermaelen",
+      "profilePicture": "https://example.invalid/photos/p02.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Contract Manager",
+          "company": "L'Atelier Ferroviaire",
+          "location": "Namur, Belgium",
+          "startDate": "2020-01",
+          "endDate": null,
+          "description": "Contracts and claims for rolling stock maintenance projects."
+        },
+        {
+          "title": "Procurement Specialist",
+          "company": "Rivière & Fils Transport",
+          "location": "Liège, Belgium",
+          "startDate": "2015-09",
+          "endDate": "2019-12",
+          "description": "Supplier contracts and tenders."
+        }
+      ],
+      "education": [
+        {
+          "school": "Université de Sombreval",
+          "degree": "Master in Commercial Engineering",
+          "start": "2010",
+          "end": "2015"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-03",
+      "publicIdentifier": "test-p03-ines-ocallaghan-bekri",
+      "firstName": "Inès",
+      "lastName": "O'Callaghan-Bekri",
+      "headline": "Claims Manager - construction and energy projects",
+      "location": {
+        "city": "Antwerp",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p03-ines-ocallaghan-bekri",
+      "profilePicture": "https://example.invalid/photos/p03.jpg",
+      "languages": [
+        {
+          "name": "English",
+          "level": "native"
+        },
+        {
+          "name": "French",
+          "level": "professional"
+        },
+        {
+          "name": "Dutch",
+          "level": "basic"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Claims Manager",
+          "company": "Nordzee Offshore Contractors",
+          "location": "Antwerp, Belgium",
+          "startDate": "2018-05",
+          "endDate": null,
+          "description": "Claims on offshore wind installation contracts."
+        },
+        {
+          "title": "Contract Engineer",
+          "company": "Scheldeland Marine",
+          "location": "Antwerp, Belgium",
+          "startDate": "2014-02",
+          "endDate": "2018-04",
+          "description": "Contract engineering and variation tracking."
+        }
+      ],
+      "education": [
+        {
+          "school": "Hallamwick University",
+          "degree": "MSc Construction Law",
+          "start": "2011",
+          "end": "2013"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-04",
+      "publicIdentifier": "test-p04-pieter-jan-ruysbroeckx",
+      "firstName": "Pieter-Jan",
+      "lastName": "Ruysbroeckx",
+      "headline": "Commercial Manager infrastructure projects",
+      "location": {
+        "city": "Ghent",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p04-pieter-jan-ruysbroeckx",
+      "profilePicture": "https://example.invalid/photos/p04.jpg",
+      "languages": [
+        {
+          "name": "Dutch",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        },
+        {
+          "name": "French",
+          "level": "professional"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Commercial Manager",
+          "company": "Leieland Bouwgroep",
+          "location": "Ghent, Belgium",
+          "startDate": "2016-04",
+          "endDate": null,
+          "description": "Commercial management of bridge and tunnel projects."
+        },
+        {
+          "title": "Project Controller",
+          "company": "Leieland Bouwgroep",
+          "location": "Ghent, Belgium",
+          "startDate": "2012-10",
+          "endDate": "2016-03",
+          "description": "Cost control and change orders."
+        }
+      ],
+      "education": [
+        {
+          "school": "Hogeschool Westerveld",
+          "degree": "Master in Industrial Engineering",
+          "start": "2007",
+          "end": "2012"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-05",
+      "publicIdentifier": "test-p05-aurelie-nguyen-lefevre",
+      "firstName": "Aurélie",
+      "lastName": "Nguyên-Lefèvre",
+      "headline": "Senior Contract Manager | Energy | FIDIC",
+      "location": {
+        "city": "Liège",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p05-aurelie-nguyen-lefevre",
+      "profilePicture": "https://example.invalid/photos/p05.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Senior Contract Manager",
+          "company": "Meuse Énergie Projets",
+          "location": "Liège, Belgium",
+          "startDate": "2017-09",
+          "endDate": null,
+          "description": "Contract and claim management on wind and solar construction."
+        },
+        {
+          "title": "Contract Manager",
+          "company": "Ardenne Renouvelables",
+          "location": "Liège, Belgium",
+          "startDate": "2013-01",
+          "endDate": "2017-08",
+          "description": "Contracts for renewable energy installations."
+        },
+        {
+          "title": "Legal Counsel",
+          "company": "Cabinet Aubépine",
+          "location": "Liège, Belgium",
+          "startDate": "2010-01",
+          "endDate": "2012-12",
+          "description": "Construction and energy contracts."
+        }
+      ],
+      "education": [
+        {
+          "school": "Université de Sombreval",
+          "degree": "Master in Law",
+          "start": "2005",
+          "end": "2010"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-06",
+      "publicIdentifier": "test-p06-casper-wolvertem",
+      "firstName": "Casper",
+      "lastName": "Wolvertem",
+      "headline": "Contract Admin",
+      "location": {
+        "city": "Leuven",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p06-casper-wolvertem",
+      "profilePicture": "https://example.invalid/photos/p06.jpg",
+      "languages": [
+        {
+          "name": "Dutch",
+          "level": "native"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Contract Admin",
+          "company": "Dijleland",
+          "location": "Brussels, Belgium",
+          "startDate": "2024-01",
+          "endDate": null,
+          "description": ""
+        }
+      ],
+      "education": [],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-07",
+      "publicIdentifier": "test-p07-marthe-eeckhoutte",
+      "firstName": "Marthe",
+      "lastName": "Eeckhoutte",
+      "headline": "Contract & Procurement Manager at Oosterwold Infra (started November 2026)",
+      "location": {
+        "city": "Mechelen",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p07-marthe-eeckhoutte",
+      "profilePicture": "https://example.invalid/photos/p07.jpg",
+      "languages": [
+        {
+          "name": "Dutch",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Contract & Procurement Manager",
+          "company": "Oosterwold Infra",
+          "location": "Mechelen, Belgium",
+          "startDate": "2026-11",
+          "endDate": null,
+          "description": "New role, started last month."
+        },
+        {
+          "title": "Contract Manager",
+          "company": "Dijlestroom Projecten",
+          "location": "Mechelen, Belgium",
+          "startDate": "2018-03",
+          "endDate": "2026-10",
+          "description": "Contracts and claims for water and energy infrastructure."
+        }
+      ],
+      "education": [
+        {
+          "school": "KU Hoogberg",
+          "degree": "Master in Engineering Management",
+          "start": "2012",
+          "end": "2017"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-08",
+      "publicIdentifier": "test-p08-silvan-torfs",
+      "firstName": "Silvan",
+      "lastName": "Torfs",
+      "headline": "Claim Manager | Rail | 8 years",
+      "location": {
+        "city": "Bruges",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p08-silvan-torfs",
+      "profilePicture": "https://example.invalid/photos/p08.jpg",
+      "languages": [
+        {
+          "name": "Dutch",
+          "level": "native"
+        },
+        {
+          "name": "French",
+          "level": "professional"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Claim Manager",
+          "company": "Westhoek Railworks",
+          "location": "Bruges, Belgium",
+          "startDate": "2018-06",
+          "endDate": null,
+          "description": "Claims on rail renewal contracts."
+        },
+        {
+          "title": "Contract Engineer",
+          "company": "Westhoek Railworks",
+          "location": "Bruges, Belgium",
+          "startDate": "2015-02",
+          "endDate": "2018-05",
+          "description": "Contract engineering."
+        }
+      ],
+      "education": [
+        {
+          "school": "Hogeschool Westerveld",
+          "degree": "Bachelor in Construction",
+          "start": "2010",
+          "end": "2013"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-09",
+      "publicIdentifier": "test-p09-delphine-marchewski",
+      "firstName": "Delphine",
+      "lastName": "Marchewski",
+      "headline": "Procurement and Contract Manager, pharma and utilities",
+      "location": {
+        "city": "Brussels",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p09-delphine-marchewski",
+      "profilePicture": "https://example.invalid/photos/p09.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        },
+        {
+          "name": "Polish",
+          "level": "native"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Procurement & Contract Manager",
+          "company": "Vallon Utilities",
+          "location": "Brussels, Belgium",
+          "startDate": "2019-10",
+          "endDate": null,
+          "description": "Supplier contracts, framework agreements, claims."
+        },
+        {
+          "title": "Buyer",
+          "company": "Vallon Utilities",
+          "location": "Brussels, Belgium",
+          "startDate": "2016-09",
+          "endDate": "2019-09",
+          "description": "Purchasing of technical services."
+        }
+      ],
+      "education": [
+        {
+          "school": "Université de Sombreval",
+          "degree": "Master in Business Engineering",
+          "start": "2011",
+          "end": "2016"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-10",
+      "publicIdentifier": "test-p10-tibo-vanderkelen",
+      "firstName": "Tibo",
+      "lastName": "Vanderkelen",
+      "headline": "Project Manager - building and infrastructure",
+      "location": {
+        "city": "Hasselt",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p10-tibo-vanderkelen",
+      "profilePicture": "https://example.invalid/photos/p10.jpg",
+      "languages": [
+        {
+          "name": "Dutch",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "professional"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Project Manager",
+          "company": "Kempen Bouw",
+          "location": "Hasselt, Belgium",
+          "startDate": "2014-05",
+          "endDate": null,
+          "description": "Delivery of building projects, contract follow-up."
+        }
+      ],
+      "education": [
+        {
+          "school": "Hogeschool Westerveld",
+          "degree": "Master in Civil Engineering",
+          "start": "2008",
+          "end": "2013"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-11",
+      "publicIdentifier": "test-p11-noor-benhaddou",
+      "firstName": "Noor",
+      "lastName": "Benhaddou",
+      "headline": "Legal Counsel construction and energy contracts",
+      "location": {
+        "city": "Brussels",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p11-noor-benhaddou",
+      "profilePicture": "https://example.invalid/photos/p11.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        },
+        {
+          "name": "English",
+          "level": "fluent"
+        },
+        {
+          "name": "Arabic",
+          "level": "native"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Legal Counsel",
+          "company": "Cobalt Netbeheer",
+          "location": "Brussels, Belgium",
+          "startDate": "2017-01",
+          "endDate": null,
+          "description": "Legal counsel on grid construction contracts and disputes."
+        },
+        {
+          "title": "Associate",
+          "company": "Cabinet Aubépine",
+          "location": "Brussels, Belgium",
+          "startDate": "2013-09",
+          "endDate": "2016-12",
+          "description": "Construction and energy law."
+        }
+      ],
+      "education": [
+        {
+          "school": "Université de Sombreval",
+          "degree": "Master in Law",
+          "start": "2008",
+          "end": "2013"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    },
+    {
+      "id": "test-person-12",
+      "publicIdentifier": "test-p12-lucien-aerts",
+      "firstName": "Lucien",
+      "lastName": "Aerts",
+      "headline": "Supply Chain Analyst",
+      "location": {
+        "city": "Charleroi",
+        "country": "Belgium"
+      },
+      "profileUrl": "https://linkedin.example/in/test-p12-lucien-aerts",
+      "profilePicture": "https://example.invalid/photos/p12.jpg",
+      "languages": [
+        {
+          "name": "French",
+          "level": "native"
+        }
+      ],
+      "experiences": [
+        {
+          "title": "Supply Chain Analyst",
+          "company": "Sambre Logistique",
+          "location": "Charleroi, Belgium",
+          "startDate": "2021-02",
+          "endDate": null,
+          "description": "Stock analysis and reporting."
+        }
+      ],
+      "education": [
+        {
+          "school": "Haute École de Sombreval",
+          "degree": "Bachelor in Logistics",
+          "start": "2017",
+          "end": "2020"
+        }
+      ],
+      "fetchedAt": "2026-12-02T09:00:00Z",
+      "sample": true
+    }
+  ]
+}

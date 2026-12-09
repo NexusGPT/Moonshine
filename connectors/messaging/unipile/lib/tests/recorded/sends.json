@@ -1,0 +1,6 @@
+{
+  "_about": "Invented answers of the provider's send routes, written by hand in its documented shape (201). Served only when a test turns acceptSends on.",
+  "email": { "object": "EmailSent", "tracking_id": "tr-invented-sent-1", "provider_id": "pv-invented-sent-1" },
+  "chatStarted": { "object": "ChatStarted", "chat_id": "chat-invented-started-1", "message_id": "msg-invented-started-1" },
+  "message": { "object": "MessageSent", "message_id": "msg-invented-sent-1" }
+}

@@ -1,0 +1,69 @@
+# Moonshine settings, in plain words.
+#
+# Restart to apply: the app reads this file when it starts (npm run up).
+# Check it: node server/settings/check.mjs
+# Run the cases of an AI step after you change its runner or model: npm run cases -- <step>
+#
+# No secret goes in this file. A key comes from the environment or from the Connections screen.
+# Another file can be used: MOONSHINE_SETTINGS=<path> npm run up
+
+product:
+  name: Moonshine
+  # logo: a picture file under brand/ or public/ (for example brand/my-logo.svg). Unset: the product's own mark.
+  colour: "#141414"
+  accent: "#F2B33D"
+
+# The two role names of a team. The file gives the first words; the Team screen can change them later
+# and its words win.
+roles:
+  recruiter: Recruiter
+  lead: Team lead
+
+# The six stages of a person in a need, in order: the six steps of a need's funnel. "To review", "Kept" and "Skipped"
+# are the review marks of a search result, not stages.
+stages:
+  - Sourced
+  - Selected
+  - Contacted
+  - Replied
+  - Interviewed
+  - Submitted
+
+# Rules of contact: the first values of a new team. The Team screen keeps the team's own values.
+contact_rules:
+  days_between_contacts: 30
+  max_open_needs_per_person: 2
+  contact_own_clients_people: false
+
+# The connector of each kind: a folder connectors/<kind>/<name>/ with an index.mjs.
+# A new installation starts on the connectors that need no key. Beside each line: the other connectors of that kind.
+# Check one before you choose it: npm run test:connector -- <kind> <name>
+connectors:
+  crm: sample                   # invented people and clients; also: the example CRM connector in connectors/crm/
+  people-search: sample         # invented people; also: pdl, renidly, nexus-similar
+  messaging: dry-run            # writes the message down, sends nothing; also: unipile
+  file-reading: builtin         # reads PDF, Word and text files on this machine; also: address
+  typing-suggestions: off       # no suggestions while typing; also: ai-autocomplete
+  company-logos: site           # the icon of the company's own site; also: people-search-lookup
+  sign-in: local                # the app's own accounts (no key to type: it makes and keeps its signing secret); also: nexus
+  scheduled-jobs: timer         # a timer inside the app; also: caller
+  ai-steps: canned              # replays each step's own cases; also: nexus, direct
+
+# The runner and model of each AI step. "canned" replays the step's own cases; "nexus" and "direct" call a model.
+ai_steps:
+  read-need: { runner: canned }
+  write-keywords: { runner: canned }
+  check-keywords: { runner: canned }
+  judge-profile: { runner: canned }
+  write-message: { runner: canned }
+  judge-criterion: { runner: canned }
+  read-search: { runner: canned }
+  write-reasons: { runner: canned }
+  write-rule: { runner: canned }
+  check-rule: { runner: canned }
+  read-reply: { runner: canned }
+  fit-application: { runner: canned }
+
+# The timer of the scheduled jobs.
+timer:
+  every_minutes: 5

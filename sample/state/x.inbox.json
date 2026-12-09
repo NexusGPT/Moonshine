@@ -1,0 +1,136 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.inbox",
+ "v": 1,
+ "d": {
+  "c": {
+   "t-sample-2-msg": {
+    "who": "id:sample-2",
+    "mode": "sample",
+    "ch": "msg",
+    "need": 0,
+    "own": 0,
+    "unread": true,
+    "status": "waiting",
+    "snooze": null,
+    "archived": false,
+    "added": true,
+    "person": 1,
+    "replies": [],
+    "msgs": [
+     {
+      "by": 0,
+      "day": "3 December",
+      "at": "09:00",
+      "t": "Hello Corwin, Brivane Group is looking for a Data engineer for its plant data team in Ghent. Your work at Lumenhal fits the need. Open to a short call?"
+     },
+     {
+      "by": "them",
+      "day": "8 December",
+      "at": "17:40",
+      "t": "Hello, thanks for writing. Is it a fixed role, and how many days in the office?"
+     }
+    ]
+   },
+   "t-sample-3-msg": {
+    "who": "id:sample-3",
+    "mode": "sample",
+    "ch": "msg",
+    "need": 0,
+    "own": 0,
+    "unread": false,
+    "status": "waiting",
+    "snooze": null,
+    "archived": false,
+    "added": true,
+    "person": 2,
+    "replies": [],
+    "msgs": [
+     {
+      "by": 0,
+      "day": "4 December",
+      "at": "09:00",
+      "t": "Hello Neliah, Brivane Group is looking for a Data engineer. Your cost data work at Ostrelle is close to the need. Open to a call?"
+     },
+     {
+      "by": "them",
+      "day": "8 December",
+      "at": "11:05",
+      "t": "Happy to talk. Thursday or Friday morning works for me."
+     }
+    ]
+   },
+   "t-sample-1-mail": {
+    "who": "id:sample-1",
+    "mode": "sample",
+    "ch": "mail",
+    "need": 0,
+    "own": 0,
+    "unread": false,
+    "status": "answered",
+    "snooze": null,
+    "archived": false,
+    "added": true,
+    "person": 0,
+    "replies": [
+     {
+      "by": 0,
+      "at": "2026-12-01T12:30:00.000Z",
+      "t": "Here it is. Tell me what you think.",
+      "dry": true
+     }
+    ],
+    "msgs": [
+     {
+      "by": 0,
+      "day": "1 December",
+      "at": "09:00",
+      "t": "Hello Ysolde, a client in Ghent looks for a data engineer. May I send you the role?"
+     },
+     {
+      "by": "them",
+      "day": "1 December",
+      "at": "12:10",
+      "t": "Yes, please send it."
+     },
+     {
+      "by": 0,
+      "day": "1 December",
+      "at": "12:30",
+      "t": "Here it is. Tell me what you think."
+     }
+    ]
+   },
+   "t-sample-8-web": {
+    "who": "id:sample-8",
+    "mode": "sample",
+    "ch": "web",
+    "need": null,
+    "own": 0,
+    "unread": true,
+    "status": "waiting",
+    "snooze": null,
+    "archived": false,
+    "added": false,
+    "person": 7,
+    "replies": [],
+    "msgs": [
+     {
+      "by": "them",
+      "day": "8 December",
+      "at": "08:20",
+      "t": "Hello, I apply for data roles on engineering projects. My CV is attached. I am available from February."
+     }
+    ],
+    "application": {
+     "via": "Website form",
+     "at": "2026-12-08T08:20:00.000Z",
+     "file": [
+      "CV, 2 pages",
+      "180 KB"
+     ]
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,564 @@
+{
+ "note": "Invented data only: no person, no company. The key lists of every answer of the read contract of the CRM copy. One source for both sides: the server tests and the browser's sample provider are checked against this file. A key ending with ? may be absent. On a client line and on a client record: lastContactType ({ code, label } or null), sent (proposals whose state is in POSITIONING_SENT), accepted (proposals of class go), placedNow (accepted proposals whose end date is today or later) and relationship (the keys of 'relationship'); the rule is in 'relationshipRule'.",
+ "notAvailable": [
+  "mode?",
+  "available",
+  "reason",
+  "empty?"
+ ],
+ "status": [
+  "mode",
+  "available",
+  "crm",
+  "syncedAt",
+  "run",
+  "lastFailed",
+  "counts",
+  "logos"
+ ],
+ "status.counts": [
+  "candidate",
+  "resource",
+  "company",
+  "contact",
+  "opportunity",
+  "positioning",
+  "action",
+  "removedPeople"
+ ],
+ "status.run": [
+  "id",
+  "kind",
+  "state",
+  "startedAt",
+  "heartbeatAt",
+  "progress"
+ ],
+ "peoplePage": [
+  "mode",
+  "available",
+  "total",
+  "offset",
+  "limit",
+  "tookMs",
+  "people",
+  "facets?",
+  "views?"
+ ],
+ "personLine": [
+  "id",
+  "kind",
+  "name",
+  "short",
+  "title",
+  "city",
+  "country",
+  "experience",
+  "skills",
+  "languages",
+  "state",
+  "doNotContact",
+  "availability",
+  "linkedin",
+  "linkedinFrom?",
+  "since",
+  "owner",
+  "updatedAt",
+  "removedAt",
+  "photo?"
+ ],
+ "personLine.forbidden": [
+  "emails",
+  "phones",
+  "email",
+  "phone",
+  "dateOfBirth",
+  "civility",
+  "thumbnail",
+  "raw",
+  "raw_list",
+  "raw_information",
+  "raw_technical"
+ ],
+ "facets": [
+  "state?",
+  "skill?",
+  "town?",
+  "owner?"
+ ],
+ "views": [
+  "all",
+  "consultants",
+  "bench",
+  "free60",
+  "notcontacted"
+ ],
+ "personAnswer": [
+  "mode",
+  "available",
+  "person",
+  "history",
+  "syncedAt",
+  "detailSyncedAt"
+ ],
+ "person": [
+  "id",
+  "kind",
+  "name",
+  "short",
+  "title",
+  "city",
+  "country",
+  "experience",
+  "skills",
+  "languages",
+  "state",
+  "doNotContact",
+  "availability",
+  "linkedin",
+  "linkedinFrom?",
+  "since",
+  "owner",
+  "updatedAt",
+  "removedAt",
+  "crmNumber",
+  "emails",
+  "phones",
+  "summary",
+  "training",
+  "diplomas",
+  "languageLevels",
+  "positions",
+  "cvs",
+  "sectors",
+  "mobility",
+  "source",
+  "hrManager",
+  "photo"
+ ],
+ "person.forbidden": [
+  "dateOfBirth",
+  "civility",
+  "thumbnail",
+  "raw",
+  "raw_list",
+  "raw_information",
+  "raw_technical"
+ ],
+ "historyItem": [
+  "kind",
+  "at",
+  "type",
+  "text",
+  "by",
+  "need",
+  "outcome",
+  "reason"
+ ],
+ "clientsPage": [
+  "mode",
+  "available",
+  "total",
+  "offset",
+  "limit",
+  "clients"
+ ],
+ "clientLine": [
+  "id",
+  "crmNumber",
+  "name",
+  "state",
+  "town",
+  "sector",
+  "domain",
+  "owner",
+  "contacts",
+  "needs",
+  "openNeeds",
+  "proposals",
+  "lastContact",
+  "removedAt",
+  "lastContactType",
+  "sent",
+  "accepted",
+  "placedNow",
+  "relationship",
+  "logo"
+ ],
+ "clientAnswer": [
+  "mode",
+  "available",
+  "syncedAt",
+  "client",
+  "matches?",
+  "contacts",
+  "teams",
+  "needs",
+  "proposals",
+  "placed",
+  "activity"
+ ],
+ "client": [
+  "id",
+  "crmNumber",
+  "name",
+  "state",
+  "town",
+  "country",
+  "website",
+  "domain",
+  "domainSource",
+  "sector",
+  "phone",
+  "staff",
+  "parent",
+  "owner",
+  "since",
+  "updatedAt",
+  "removedAt",
+  "lastContact",
+  "sent",
+  "accepted",
+  "placedNow",
+  "relationship"
+ ],
+ "contact": [
+  "id",
+  "name",
+  "role",
+  "department",
+  "email",
+  "phone",
+  "town",
+  "state",
+  "lastContact",
+  "removedAt"
+ ],
+ "team": [
+  "name",
+  "contacts",
+  "needs",
+  "openNeeds",
+  "proposals",
+  "byOutcome"
+ ],
+ "clientNeed": [
+  "id",
+  "reference",
+  "title",
+  "state",
+  "open",
+  "team",
+  "contact",
+  "manager",
+  "place",
+  "start",
+  "end",
+  "received",
+  "answerDue",
+  "closed",
+  "proposals",
+  "byOutcome"
+ ],
+ "proposals": [
+  "total",
+  "offset",
+  "limit",
+  "rows"
+ ],
+ "proposal": [
+  "id",
+  "at",
+  "updatedAt",
+  "person",
+  "need",
+  "outcome",
+  "reason",
+  "start",
+  "end",
+  "comment"
+ ],
+ "proposal.person": [
+  "id",
+  "name",
+  "title",
+  "kind",
+  "doNotContact",
+  "removedAt"
+ ],
+ "proposal.outcome": [
+  "code",
+  "label",
+  "class"
+ ],
+ "outcomeClasses": [
+  "idea",
+  "sent",
+  "meeting",
+  "go",
+  "declined-client",
+  "declined-person",
+  "unknown"
+ ],
+ "placed": [
+  "person",
+  "need",
+  "until"
+ ],
+ "activity": [
+  "total",
+  "offset",
+  "limit",
+  "rows"
+ ],
+ "activityRow": [
+  "id",
+  "at",
+  "type",
+  "text",
+  "by",
+  "about"
+ ],
+ "relationship": [
+  "level",
+  "requests12",
+  "filled12",
+  "points",
+  "place",
+  "of"
+ ],
+ "relationshipLevels": [
+  "top",
+  "strong",
+  "average",
+  "low",
+  "none"
+ ],
+ "relationshipRule": {
+  "windowDays": 365,
+  "filledState": 1,
+  "points": "ln(1 + requests12) + ln(1 + filled12)",
+  "curveOver": "clients with requests12 of 1 or more",
+  "levelFromZ": [
+   [
+    "top",
+    1
+   ],
+   [
+    "strong",
+    0.5
+   ],
+   [
+    "average",
+    -0.5
+   ],
+   [
+    "low",
+    null
+   ]
+  ],
+  "none": "requests12 is 0",
+  "source": "the rule of relationship levels: requests and filled count equally"
+ },
+ "status.logos": [
+  "withDomain",
+  "found",
+  "none",
+  "unknown",
+  "noDomain"
+ ],
+ "logosStartAnswer": [
+  "mode",
+  "available",
+  "started",
+  "reason",
+  "running",
+  "total",
+  "asked"
+ ],
+ "doublesCheckAnswer": [
+  "mode",
+  "available",
+  "checked",
+  "linked",
+  "doubtful",
+  "results"
+ ],
+ "doublesResult": [
+  "ref",
+  "links",
+  "doubtful"
+ ],
+ "doublesLink": [
+  "id",
+  "kind",
+  "crmNumber",
+  "via"
+ ],
+ "doublesDoubtful": [
+  "pair",
+  "id",
+  "kind",
+  "crmNumber",
+  "why"
+ ],
+ "doublesPage": [
+  "mode",
+  "available",
+  "total",
+  "offset",
+  "limit",
+  "pairs"
+ ],
+ "doublesPair": [
+  "pair",
+  "ref",
+  "copy",
+  "employer",
+  "why",
+  "at"
+ ],
+ "doublesDecideAnswer": [
+  "mode",
+  "available",
+  "ok",
+  "pair",
+  "decision",
+  "link?",
+  "already?"
+ ],
+ "requestsPage": [
+  "mode",
+  "available",
+  "total",
+  "offset",
+  "limit",
+  "tookMs",
+  "requests"
+ ],
+ "requestLine": [
+  "id",
+  "reference",
+  "title",
+  "client",
+  "state",
+  "open",
+  "team",
+  "contact",
+  "manager",
+  "place",
+  "start",
+  "end",
+  "received",
+  "answerDue",
+  "closed",
+  "proposals",
+  "byOutcome",
+  "hasText"
+ ],
+ "requestLine.client": [
+  "id",
+  "crmNumber",
+  "name"
+ ],
+ "requestAnswer": [
+  "mode",
+  "available",
+  "request"
+ ],
+ "requestDetail": [
+  "id",
+  "reference",
+  "title",
+  "client",
+  "state",
+  "open",
+  "team",
+  "contact",
+  "manager",
+  "place",
+  "start",
+  "end",
+  "received",
+  "answerDue",
+  "closed",
+  "proposals",
+  "byOutcome",
+  "hasText",
+  "text",
+  "expertise",
+  "activities",
+  "tools",
+  "textFrom",
+  "startDate",
+  "endDate",
+  "closingDate"
+ ],
+ "teamAnswer": [
+  "people",
+  "teams",
+  "total",
+  "at"
+ ],
+ "teamPerson": [
+  "id",
+  "firstName",
+  "lastName",
+  "role",
+  "managerId",
+  "team",
+  "me"
+ ],
+ "teamTeam": [
+  "id",
+  "partnerId",
+  "name",
+  "members"
+ ],
+ "cvAnswer": [
+  "records"
+ ],
+ "cvRecord": [
+  "file",
+  "name",
+  "lang",
+  "role",
+  "experiences",
+  "degrees",
+  "certifications",
+  "languages",
+  "tools"
+ ],
+ "cvExperience": [
+  "role",
+  "org",
+  "start",
+  "end",
+  "place",
+  "text"
+ ],
+ "cvDegree": [
+  "title",
+  "school",
+  "year"
+ ],
+ "cvCertification": [
+  "title"
+ ],
+ "cvLanguage": [
+  "language",
+  "level"
+ ],
+ "cvTool": [
+  "tool"
+ ],
+ "fileTextAnswer": [
+  "available",
+  "text",
+  "format",
+  "characters",
+  "ocr",
+  "cut",
+  "at"
+ ]
+}

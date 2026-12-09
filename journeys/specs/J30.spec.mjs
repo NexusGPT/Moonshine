@@ -1,0 +1,196 @@
+/* J30: search from a similar profile or CV (docs/test-plan/tests-search.md, rows J30#1 to J30#5).
+   Invented data only: the people kept on the need are the invented roster of sample/roster.json (P01 to P10);
+   P11 and P12 (ruled out by the rules of contact) are the two further invented people of sample/invented-names.json;
+   the CRM person and the file are made up by the test. The companies are from sample/invented-names.json.
+   Red first: J30#1 "J30: expected: the seed is listed" (the window "Find similar" does not list the planted people today).
+   L3 (sign in as a cast account) is used when the runner has it (app.signIn); until then the app opens as it is today (rule T4).
+   Round 2: every locator of a kept screen comes from the screen's code or from a seed click test (source beside it). */
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test, expect, step } from "../lib/journey.mjs";
+
+/* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
+const LOC = {
+  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
+  "search:wayFind": '[data-s-way="similar"]', // the way "Find similar" (the window of the row): public/app/ui/screen.js:316, drive-similar-pop.mjs:67
+  "similar:window": ".o01sheet.w-similar", // drive-similar-pop.mjs:55
+  "similar:ways": "[data-s-pq], [data-sp-find], [data-s-cv]", // paste an address, find in our people, upload a resume: screen.js:441-448, :1067
+  "similar:find": "[data-sp-find]", // "Find in our people": screen.js:448, drive-similar-pop.mjs:80
+  "similar:findList": "[data-sp-flist]", // the list it opens: screen.js:449, drive-similar-pop.mjs:80
+  "similar:findAdd": "[data-sp-fadd]", // a person of the list: screen.js:441, drive-similar-pop.mjs:80
+  "similar:findQuery": "[data-sp-fq]", // the find box of that list: screen.js:449
+  "similar:kept": "[data-sp-kept]", // the people kept on this need: screen.js:452, drive-similar-pop.mjs:86
+  "similar:seed": "[data-sp-seed]", // a seed in the list: screen.js:437, drive-similar-pop.mjs:91
+  "similar:part": "[data-sp-part]", // one part of "What Moonshine takes from them": screen.js:446, drive-similar-pop.mjs:95
+  "similar:partKeywords": '[data-sp-part="key"]', // the part Keywords: drive-similar-pop.mjs:95
+  "similar:editor": "[data-sp-ed]", // the open part's editor: screen.js:447, drive-similar-pop.mjs:95
+  "similar:value": "[data-sp-ed] [data-sp-v]", // a value of the part: screen.js:447, drive-similar-pop.mjs:96
+  "similar:valueRemove": "[data-sp-ed] [data-sp-vrm]", // its remove button: screen.js:447, drive-similar-pop.mjs:96
+  "similar:depth": "[data-sp-depth]", // the Depth slider: screen.js:457, drive-similar-pop.mjs:104
+  "similar:info": "[data-sp-i]", // the "i": screen.js:456, drive-similar-pop.mjs:106
+  "similar:pyramid": "[data-sp-pyr]", // the pyramid of dots: screen.js:414, drive-similar-pop.mjs:106
+  "similar:levelDot": "[data-sp-pyr] circle.lv.on", // a lit dot of a level (data-k = the level): screen.js:412, drive-similar-pop.mjs:61
+  "similar:max": "[data-sp-max]", // "Profiles at most": screen.js:459, drive-similar-pop.mjs:109
+  "similar:plus": "[data-sp-plus]", // screen.js:459, drive-similar-pop.mjs:110
+  "similar:minus": "[data-sp-minus]", // screen.js:459, drive-similar-pop.mjs:110
+  "similar:cost": "[data-sp-cost]", // the cost line: screen.js:460
+  "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.js:432
+  "similar:use": "footer button.pri", // "Use this search": screen.js:616 (footer of the window)
+  "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.js:246
+  "results:person": ".o01tr[data-sr-person]", // the people of a search: public/app/ui/screen-searches.js:1122
+};
+const WORDS = {
+  "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)
+  "similar:fine": "What Moonshine takes from them", // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
+};
+const sel = (page, key) => page.locator(LOC[key]);
+/** The first value stored under a key name anywhere inside a stored document, or undefined. */
+function findKey(doc, name) {
+  if (doc === null || typeof doc !== "object") return undefined;
+  if (name in doc) return doc[name];
+  for (const v of Object.values(doc)) {
+    const r = findKey(v, name);
+    if (r !== undefined) return r;
+  }
+  return undefined;
+}
+const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
+const TWO = "J30: expected: it runs at the First search step; each level keeps only the people who pass the location, the languages and the rules of contact; it stops at the cap";
+
+test("J30: search from a similar profile or CV", async ({ page, app, ids, plant }) => {
+  // ---- plant at the head: N1 with P01 to P10, the CRM person, the rules of contact, the invented file
+  const all = plant.roster().people.map((p) => p.name);
+  const seedName = all[0]; // P01 is the seed: the first roster person
+  const ruledOut = "Ines Vandaal"; // P11: current employer Brivane Group, ruled out by the client rule
+  const contacted = "Quillon Varga"; // P12: contacted by R2 ten days ago
+  const [n1, crmId] = ids.take(2);
+  await plant.doc("x.needs", [
+    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: all.length, added: plant.roster().people.map((p) => p.id), people: all.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", kept: true, invented: true })), invented: true },
+  ]);
+  await plant.data({ invented: true, people: plant.roster().people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced" })) });
+  await plant.doc("x.ui", { open: 0 });
+  await plant.rows("crm_person", [{ id: `candidate:${crmId}`, kind: "candidate", crm_id: String(crmId), first_name: "Yara", last_name: "Pellinor", title: "Data engineer", town: "Ghent", name_search: "yara pellinor" }]);
+  await plant.doc("x.team", {
+    rules: { contact: [
+      { person: ruledOut, rule: "Works at the client", company: "Brivane Group" },
+      { person: contacted, rule: "Contacted in the last 90 days", by: "R2", daysAgo: 10 },
+    ] },
+    invented: true,
+  });
+  const folder = mkdtempSync(path.join(app.runDir ?? os.tmpdir(), "j30-files-"));
+  const pdf = path.join(folder, "seed-resume.pdf"); // the invented file of the head
+  writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python, Dutch and English.\n%%EOF\n");
+
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  const lastSearch = async () => ((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? []).at(-1);
+  if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
+  let removedValue = "";
+
+  await step("J30#1", async () => {
+    const M = "J30: expected: the seed is listed";
+    await page.goto("/app/ui/index.html");
+    await expect(sel(page, "home:needEntry").first(), M).toBeVisible();
+    await sel(page, "home:needEntry").first().click();
+    await expect(sel(page, "need:newSearch").first(), M).toBeVisible(); // signed J30.1: "New search" on the Need page, then the way "Find similar"
+    await sel(page, "need:newSearch").first().click();
+    await expect(sel(page, "search:wayFind"), M).toBeVisible();
+    await sel(page, "search:wayFind").click();
+    await expect(sel(page, "similar:window"), M).toBeVisible();
+    await expect(sel(page, "similar:ways"), M).toHaveCount(3); // the three ways to give a seed (drive-similar-pop.mjs: address, find, resume)
+    await expect(sel(page, "search:wayFind"), M).toContainText(/up to 5/i); // "From up to 5 profiles or a CV": public/app/ui/screen.js:316
+    await expect(sel(page, "similar:kept").first(), M).toBeVisible(); // the people kept on N1 are offered
+    await expect(sel(page, "similar:window").getByText(all[1]).first(), M).toBeVisible();
+    await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(0); // absent before the act
+    await sel(page, "similar:find").click(); // "Find in our people"
+    await expect(sel(page, "similar:findList"), M).toBeVisible();
+    await sel(page, "similar:findQuery").fill(seedName.split(" ")[0]);
+    await sel(page, "similar:findAdd").filter({ hasText: seedName }).first().click(); // the pick
+    await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(1); // listed as a seed, once
+    const s = await lastSearch();
+    expect(JSON.stringify(s ?? {}), M).toContain(seedName); // x.searches: the seed
+  });
+
+  await step("J30#2", async () => {
+    const M = "J30: expected: the part without that value";
+    await expect(sel(page, "similar:window").getByText(WORDS["similar:fine"]).first(), M).toBeVisible();
+    for (const part of WORDS["similar:parts"]) await expect(sel(page, "similar:part").filter({ hasText: part }).first(), M).toBeVisible();
+    await sel(page, "similar:partKeywords").click(); // the part opens
+    await expect(sel(page, "similar:editor"), M).toBeVisible();
+    const first = sel(page, "similar:value").first();
+    await expect(first, M).toBeVisible();
+    removedValue = (await first.innerText()).replace(/\s+/g, " ").trim();
+    expect(removedValue.length, M).toBeGreaterThan(0);
+    await sel(page, "similar:valueRemove").first().click(); // drive-similar-pop.mjs:96
+    await expect(sel(page, "similar:value").filter({ hasText: removedValue }), M).toHaveCount(0); // gone from the part
+    const kw = findKey(await lastSearch(), "keywords") ?? findKey(await lastSearch(), "key");
+    expect(JSON.stringify(kw ?? []), M).not.toContain(removedValue); // x.searches: the part without it
+  });
+
+  await step("J30#3", async () => {
+    const M = "J30: expected: the depth kept";
+    await expect(sel(page, "similar:depth"), M).toBeVisible(); // "Depth", 1 to 10
+    await expect(sel(page, "similar:pyramid"), M).toHaveCount(0); // absent before
+    await sel(page, "similar:info").click(); // the "i" opens a pyramid of dots, the profile on top
+    await expect(sel(page, "similar:pyramid"), M).toBeVisible();
+    await sel(page, "similar:info").click(); // closed again
+    await sel(page, "similar:depth").fill("4");
+    await sel(page, "similar:info").click();
+    const lit = await sel(page, "similar:levelDot").evaluateAll((els) => new Set(els.map((e) => e.getAttribute("data-k"))).size);
+    expect(lit, M).toBe(4); // 4 levels lit
+    expect(findKey(await lastSearch(), "depth"), M).toBe(4); // x.searches: depth 4
+  });
+
+  await step("J30#4", async () => {
+    const M = "J30: expected: the cap kept";
+    await expect(sel(page, "similar:max"), M).toBeVisible();
+    await expect(sel(page, "similar:plus"), M).toBeVisible();
+    await expect(sel(page, "similar:minus"), M).toBeVisible(); // the two buttons
+    const cap = async () => Number((await sel(page, "similar:max").inputValue()).replace(/\D/g, ""));
+    for (let i = 0; i < 60 && (await cap()) !== 40; i++) await ((await cap()) < 40 ? sel(page, "similar:plus") : sel(page, "similar:minus")).click();
+    expect(await cap(), M).toBe(40);
+    // the cost of each profile in the connector's unit word, what is left, and the shown total (compare)
+    const costLine = (await sel(page, "similar:cost").innerText()).replace(/\s+/g, " ");
+    const cost = Number((/(\d+(?:[.,]\d+)?)/.exec(costLine) ?? [])[1]?.replace(",", "."));
+    expect(cost, M).toBeGreaterThan(0);
+    await expect(sel(page, "similar:window").getByText(/left|remaining/i).first(), M).toBeVisible();
+    const totalLine = (await sel(page, "similar:foot").innerText()).replace(/\s+/g, " ");
+    expect(Number((/(\d+)/.exec(totalLine) ?? [])[1]), M).toBe(40); // the foot shows the cap
+    const shown = Number((/total\D*(\d+(?:[.,]\d+)?)/i.exec(costLine) ?? [])[1]?.replace(",", "."));
+    expect(shown, M).toBeCloseTo(40 * cost, 5); // total = cap times the cost of one profile
+    expect(findKey(await lastSearch(), "max") ?? findKey(await lastSearch(), "cap"), M).toBe(40); // x.searches: cap 40
+  });
+
+  await step("J30#5", async () => {
+    const before = await runDocs();
+    await expect(sel(page, "similar:use").filter({ hasText: /Use this search/i }), TWO).toBeVisible();
+    await sel(page, "similar:use").filter({ hasText: /Use this search/i }).click();
+    await expect(page.locator("#view").getByText(/similar search/i).first(), TWO).toBeVisible(); // the need's search reads as a similar search
+    await expect(page.locator("#view").getByText(seedName).first(), TWO).toBeVisible();
+    await expect(page.locator("#view").getByText(/depth\s*4/i).first(), TWO).toBeVisible();
+    await expect(page.locator("#view").getByText(/40/).first(), TWO).toBeVisible();
+    await expect(page.locator("#view").getByText(/First search/i).first(), TWO).toBeVisible(); // it runs at the First search step
+    await expect.poll(runDocs, { message: TWO, timeout: 30000 }).toBe(before + 1); // one click, one run
+    const rows = sel(page, "results:person");
+    await expect(rows.first(), TWO).toBeVisible({ timeout: 40000 });
+    expect(await rows.count(), TWO).toBeLessThanOrEqual(40); // stops at the cap
+    for (const name of [ruledOut, contacted]) await expect(rows.filter({ hasText: name }), TWO).toHaveCount(0); // rules of contact
+    const s = await lastSearch();
+    const place = [].concat(findKey(s, "location") ?? findKey(s, "locations") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
+    expect(place.length, TWO).toBeGreaterThan(0);
+    for (const t of await rows.allInnerTexts()) expect(place.some((p) => t.includes(p)), TWO).toBe(true); // lives in the search's location
+    const langs = [].concat(findKey(s, "languages") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
+    for (const t of await rows.allInnerTexts()) expect(langs.length === 0 || langs.some((l) => t.includes(l)), TWO).toBe(true); // speaks its languages
+    await page.reload();
+    await expect(page.locator("#view").getByText(/similar search/i).first(), TWO).toBeVisible(); // reload check
+    expect(JSON.stringify(s), TWO).toContain(seedName);
+    expect(findKey(s, "depth"), TWO).toBe(4);
+    expect(findKey(s, "max") ?? findKey(s, "cap"), TWO).toBe(40);
+    const run = (await plant.sql("select value from app_state where key like '@server/people-run.%' order by updated_at desc limit 1"))[0]?.value;
+    expect((run?.docs ?? run?.people ?? []).length, TWO).toBeLessThanOrEqual(40); // @server/people-run: at most 40
+    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
+    expect(JSON.stringify(found ?? {}).length, TWO).toBeGreaterThan(2);
+  });
+});

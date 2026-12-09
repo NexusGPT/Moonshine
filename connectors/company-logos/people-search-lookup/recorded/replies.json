@@ -1,0 +1,51 @@
+{
+  "_format": "Invented test data, written by hand in the people-search tool's reply shape; nothing here was recorded from a live call. Every company is a made-up name of sample/invented-names.json; every picture is an invented one-colour 32x32 PNG; every address ends in .invalid. lookups: query (as asked, lower case) -> the reply of Companies_Lookup { query }; a query not listed answers no companies. details: id -> the reply of Get_Company_Details_V2 { id }. pictures: address -> the picture's bytes in base64.",
+  "lookups": {
+    "brivane": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "companies": [
+        { "id": 4101, "displayName": "Brivane Group" },
+        { "id": 4102, "displayName": "Brivane" }
+      ] }
+    },
+    "lumenhal sas": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "companies": [] }
+    },
+    "lumenhal": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "companies": [ { "id": 4201, "displayName": "Lumenhal" } ] }
+    },
+    "ostrelle sa": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "companies": [ { "id": 4301, "displayName": "Ostrelle Holdings" } ] }
+    },
+    "talmerei systems": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "companies": [ { "id": 4401, "displayName": "Talmerei Systems" } ] }
+    }
+  },
+  "details": {
+    "4101": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "company": { "id": 4101, "name": "Brivane Group", "website": "https://brivane-group.invalid", "images": { "logo": "https://pics.invalid/company/4101.png" } } }
+    },
+    "4102": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "company": { "id": 4102, "name": "Brivane", "website": "https://brivane.invalid", "images": { "logo": "https://pics.invalid/company/4102.png", "cover": null } } }
+    },
+    "4201": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "company": { "id": 4201, "name": "Lumenhal", "website": "https://lumenhal.invalid", "images": {}, "logos": [ { "url": "https://pics.invalid/company/4201-200.png", "width": 32, "height": 32 } ] } }
+    },
+    "4401": {
+      "success": true, "statusCode": 200, "message": "ok", "errors": null,
+      "data": { "company": { "id": 4401, "name": "Talmerei Systems", "website": "https://talmerei.invalid", "images": {}, "logos": [] } }
+    }
+  },
+  "pictures": {
+    "https://pics.invalid/company/4101.png": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGM402FMU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAFvyHFtFKP3SAAAAAElFTkSuQmCC",
+    "https://pics.invalid/company/4102.png": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGMwTptJU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAKbkyD3xKY9xAAAAAElFTkSuQmCC",
+    "https://pics.invalid/company/4201-200.png": "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAKklEQVR4nGNwmZlGU8QwasGoBaMWjFowasGoBaMWjFowasGoBaMWDBULAA8mDExW3I/JAAAAAElFTkSuQmCC"
+  }
+}

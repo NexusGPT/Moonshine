@@ -1,0 +1,5 @@
+{
+  "note": "Both needs are kept; the need with 3 must-haves beats the one with 1, whatever the input order. 2017-06 to 2026-12 is 114 months.",
+  "input": {"lines":["1. experience: Contract Manager, Kadenwyck Foods SA, 2017-06 to present: commercial contracts","2. langue: français (natif)","3. taal: Nederlands (C1)","4. education: Master of Laws"],"needs":[{"id":"n1","title":"Contract lead (light)","criteria":[{"id":"c1","kind":"must","question":"At least 5 years of contract management","levels":[]}]},{"id":"n2","title":"Senior contract counsel","criteria":[{"id":"c2","kind":"must","question":"At least 5 years of contract management","levels":[]},{"id":"c3","kind":"must","question":"French and Dutch","levels":[]},{"id":"c4","kind":"must","question":"Law degree","levels":[]}]}],"today":"2026-12-09"},
+  "expected": {"need_id":"n2","marks":[{"criterion_id":"c2","answer":true,"level":10,"line":1},{"criterion_id":"c3","answer":true,"level":10,"line":3},{"criterion_id":"c4","answer":true,"level":10,"line":4}],"reason":"9+ years contract management; French native, Dutch C1; Master of Laws."}
+}

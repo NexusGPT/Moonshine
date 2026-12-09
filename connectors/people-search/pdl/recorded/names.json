@@ -1,0 +1,25 @@
+{
+  "_format": "Invented data: the people, companies and schools of the recorded replies (records.mjs), so that node scripts/check-invented.mjs reads them against sample/invented-names.json. pdl.test.mjs checks that every record is listed here.",
+  "people": [
+    { "name": "Ysolde Vantreck", "company": "Brivane" },
+    { "name": "Corwin Halbeck", "company": "Talmerei" },
+    { "name": "Neliah Brustor", "company": "Kadenwyck" },
+    { "name": "Tobiah Quellmar", "company": "Ostrelle" },
+    { "name": "Saskia Ondervel", "company": "Sorrelune" },
+    { "name": "Elric Mavendor", "company": "Lumenhal" },
+    { "name": "Liora Penhallow", "company": "Ibervane" },
+    { "name": "Dariusz Feltrane", "company": "Brivane Group" }
+  ],
+  "past": [
+    { "company": "Talmerei" },
+    { "company": "Brivane" }
+  ],
+  "schools": [
+    { "name": "Lumenhal" },
+    { "name": "Ostrelle" },
+    { "name": "Sorrelune" },
+    { "name": "Kadenwyck" },
+    { "name": "Ibervane" },
+    { "name": "Talmerei" }
+  ]
+}

@@ -1,0 +1,98 @@
+{
+  "description": "The output of read-search: per field the values to include, leave out or a range, what is set aside, what to evaluate, the reasons and the terms to look up.",
+  "type": "object",
+  "$defs": {
+    "value": {
+      "type": "object",
+      "properties": {
+        "value": { "type": "string" },
+        "words": { "type": "string" },
+        "origin": { "enum": ["said", "added"] },
+        "sure": { "type": "boolean" },
+        "intended_field": { "type": ["string", "null"] }
+      },
+      "required": ["value", "words", "origin", "sure", "intended_field"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "field": { "enum": ["titles", "loc", "skills", "comp", "years", "ind", "key", "level", "func", "yrsco", "yrspos", "lang", "emp", "work", "zip", "pastco", "csize", "ctype", "school", "degree", "field", "grad"] },
+          "include": { "type": "array", "items": { "$ref": "#/$defs/value" } },
+          "exclude": { "type": "array", "items": { "$ref": "#/$defs/value" } },
+          "range": {
+            "type": ["object", "null"],
+            "properties": {
+              "min": { "type": ["number", "null"] },
+              "max": { "type": ["number", "null"] },
+              "words": { "type": "string" },
+              "origin": { "enum": ["said", "added"] }
+            },
+            "required": ["min", "max", "words", "origin"],
+            "additionalProperties": false
+          },
+          "when": { "enum": ["current", "past", "any", null] }
+        },
+        "required": ["field", "include", "exclude", "range", "when"],
+        "additionalProperties": false
+      }
+    },
+    "set_aside": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "words": { "type": "string" },
+          "kind": { "enum": ["protected_trait", "no_field"] },
+          "label": { "type": "string" }
+        },
+        "required": ["words", "kind", "label"],
+        "additionalProperties": false
+      }
+    },
+    "evaluate": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": { "type": "string" },
+          "words": { "type": "string" },
+          "why": { "type": "string" }
+        },
+        "required": ["label", "words", "why"],
+        "additionalProperties": false
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "words": { "type": "string" },
+          "use": { "enum": ["searched", "widened", "suggested", "evaluate"] },
+          "why": { "type": "string" }
+        },
+        "required": ["words", "use", "why"],
+        "additionalProperties": false
+      }
+    },
+    "research": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": { "type": "string" },
+          "question": { "type": "string" }
+        },
+        "required": ["term", "question"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["criteria", "set_aside", "evaluate", "reasons", "research"],
+  "additionalProperties": false
+}

@@ -1,0 +1,5 @@
+{
+  "note": "A nice-to-have no line speaks to: answer false, level 1 to 3, line null; the reason ends with it as the open point.",
+  "input": {"lines":["1. experience: Contract Manager, Sorrelune Systems, 2014-01 to present","2. langue: français (natif)"],"needs":[{"id":"n1","title":"Contract manager","criteria":[{"id":"c1","kind":"must","question":"At least 5 years of contract management","levels":[]},{"id":"c2","kind":"nice","question":"ERP software experience","levels":[{"s":1,"t":"none"},{"s":10,"t":"daily"}]}]}],"today":"2026-12-09"},
+  "expected": {"need_id":"n1","marks":[{"criterion_id":"c1","answer":true,"level":10,"line":1},{"criterion_id":"c2","answer":false,"level":2,"line":null}],"reason":"12+ years contract management; ERP software not stated."}
+}

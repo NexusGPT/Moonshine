@@ -1,0 +1,80 @@
+.pk-profile{container-type:inline-size;font-family:-apple-system,system-ui,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;color:rgba(0,0,0,.9);font-size:13px;line-height:1.4;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;gap:6px;min-width:0}
+.pk-profile *,.pk-profile *::before,.pk-profile *::after{box-sizing:border-box}
+.pk-card{background:#fff;border-radius:8px;border:1px solid rgba(0,0,0,.08);box-shadow:none;overflow:hidden;flex:none}
+.pk-title{font-size:16px;line-height:1.25;font-weight:600;margin:0;padding:14px 16px 2px}
+.pk-muted{color:rgba(0,0,0,.6)}
+.pk-list{list-style:none;margin:0;padding:0 16px 4px}
+.pk-item{display:flex;gap:8px;padding:10px 0;position:relative}
+.pk-item+.pk-item::before{content:"";position:absolute;top:0;left:48px;right:0;height:1px;background:rgba(0,0,0,.08)}
+.pk-list.pk-nologo .pk-item+.pk-item::before{left:0}
+.pk-body{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.pk-h{font-size:14px;line-height:1.4;font-weight:600;margin:0}
+.pk-line{margin:0;font-size:13px}
+.pk-line.pk-muted{font-size:12.5px}
+.pk-clamp2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:2px}
+.pk-logo{flex:0 0 auto;width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;font-style:normal;letter-spacing:.02em}
+.pk-logo.pk-cert{background:#eef3f8;color:#38434f}
+.pk-logo.pk-s20{width:20px;height:20px;font-size:8px}
+.pk-banner{width:100%;aspect-ratio:8/1}
+.pk-b0{background:linear-gradient(120deg,#c9d6df 0%,#e4ebf0 55%,#d3dde4 100%)}
+.pk-b1{background:linear-gradient(135deg,#d8cfc4 0%,#efe9e1 60%,#e0d6ca 100%)}
+.pk-b2{background:radial-gradient(circle at 20% 30%,#d6e4dc 0,transparent 50%),radial-gradient(circle at 80% 70%,#c7d8cf 0,transparent 45%),#e6efe9}
+.pk-b3{background:repeating-linear-gradient(135deg,#dfe3ea 0 14px,#e8ebf0 14px 28px)}
+.pk-b4{background:linear-gradient(180deg,#a9bccc 0%,#cfdbe5 60%,#e6ecf1 100%)}
+.pk-b5{background:radial-gradient(ellipse at 70% 120%,#e2c9b0 0,transparent 60%),linear-gradient(90deg,#ebe3da,#f3eee8)}
+.pk-b6{background:linear-gradient(160deg,#2f4858 0%,#4a6c7f 50%,#86a3b3 100%)}
+.pk-b7{background:repeating-radial-gradient(circle at 85% 50%,#e4e0f0 0 10px,#ece9f5 10px 20px)}
+.pk-topbody{padding:0 16px 12px}
+.pk-photo{width:72px;height:72px;margin-top:-36px;border-radius:50%;border:3px solid #fff;background:#e7e2dc;overflow:hidden;position:relative}
+.pk-photo svg{width:100%;height:100%;display:block}
+.pk-photo.pk-blur svg{filter:blur(6px);transform:scale(1.1)}
+.pk-who{min-width:0;margin-top:4px}
+.pk-name{font-size:20px;line-height:1.25;font-weight:600;margin:0}
+.pk-headline{font-size:14px;line-height:1.4;margin:2px 0 0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pk-where{margin:4px 0 0;font-size:12.5px}
+.pk-orgs-line{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+.pk-org{display:flex;gap:6px;align-items:center;font-size:13px;font-weight:600;line-height:1.25;min-width:0}
+.pk-org{max-width:100%}
+.pk-org span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-foot{margin:0;border-top:1px solid rgba(0,0,0,.08);padding:8px 16px;font-size:12.5px;overflow-wrap:anywhere}
+.pk-gap{visibility:hidden;flex:none}
+/* the column: scrolls on its own; room under the last card for the dock */
+.pk-col{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.18) transparent;min-width:0}
+.pk-asm{border-top:1px solid rgba(0,0,0,.08);font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;font-size:13px;color:#1f2933}
+.pk-asm-row{display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;cursor:pointer;user-select:none}
+.pk-asm-row:hover{background:#f5f9fd}
+.pk-asm-row:focus{outline:none}
+.pk-asm-row:focus-visible{outline:2px solid #0078d7;outline-offset:-2px}
+.pk-asm-app{display:inline-flex;flex:0 0 auto}
+.pk-asm-word{font-weight:600;white-space:nowrap}
+.pk-asm-match{margin-left:auto;white-space:nowrap;color:#005fb0}
+.pk-asm-num{font-weight:650;font-variant-numeric:tabular-nums}
+.pk-asm-bar{flex:0 0 auto;width:56px;height:4px;border-radius:2px;background:#eaf4fd;overflow:hidden}
+.pk-asm-fill{display:block;height:100%;background:#0078d7;border-radius:2px;transition:width .3s}
+.pk-asm-musts{display:inline-flex;gap:4px}
+.pk-asm-must{width:18px;height:18px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
+.pk-asm-must.is-yes{background:#eaf4fd;color:#005fb0}
+.pk-asm-must.is-no{background:#f3f1ee;color:rgba(0,0,0,.55)}
+.pk-asm-chev{display:inline-flex;color:rgba(0,0,0,.55);transition:transform .15s}
+.pk-asm.is-open .pk-asm-chev{transform:rotate(180deg)}
+.pk-asm-body{padding:2px 16px 12px}
+.pk-asm-body[hidden]{display:none}
+.pk-asm-mline{display:flex;flex-wrap:wrap;gap:2px 8px;padding:3px 0}
+.pk-asm-mname{font-weight:600}
+.pk-asm-crit{padding:7px 8px;margin:2px -8px;border-radius:6px}
+.pk-asm-ctop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.pk-asm-cname{font-weight:600}
+.pk-asm-pct{font-weight:650;color:#005fb0;font-variant-numeric:tabular-nums}
+.pk-asm-counts{margin-left:auto;font-size:12px;color:#005fb0;background:#eaf4fd;border:1px solid #cfe5f8;border-radius:999px;padding:0 8px;white-space:nowrap}
+.pk-asm-proof{color:#1f2933;overflow-wrap:anywhere;margin-top:2px}
+.pk-asm-abs{color:rgba(0,0,0,.55);overflow-wrap:anywhere;margin-top:2px}
+.pk-asm-foot{margin:8px 0 0;font-size:12px;color:rgba(0,0,0,.55)}
+@media (prefers-reduced-motion:reduce){.pk-asm-chev,.pk-asm-fill{transition:none}}
+/* a short window (1280x800): a lower banner, so the "Current assessment" rows stay above the dock when it opens to say why (DOCK2.md) */
+@media (max-height:820px){.pk-banner{aspect-ratio:14/1}.pk-topbody{padding-bottom:8px}.pk-orgs-line{margin-top:4px}}
+.pk-aboutb{padding:2px 16px 14px}
+.pk-clamp3{margin:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.pk-asm-nr{font-size:12px;color:rgba(0,0,0,.55);font-style:italic}
+/* calib-end: the empty About cell beside a profile that has one (one quiet line, top-aligned, the cell keeps the other's height) */
+.pk-profile .pk-gap.pk-noabout{visibility:visible;box-sizing:border-box;display:block}
+.pk-profile .pk-noab{margin:0;padding:14px 16px;font-size:12.5px;line-height:1.4;color:rgba(0,0,0,.6)}

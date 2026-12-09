@@ -1,0 +1,12 @@
+{
+  "note": "French first message, role absent (described from the criteria without the years), company absent (the current role fills the experience sentence with 'en tant que').",
+  "input": {
+    "language": "fr", "step": 1, "channel": "LinkedIn",
+    "template": { "case": "specific mission", "text": "Bonjour {firstName},\n\nJe suis Business Manager et je cherche un profil {role} pour un client du secteur {sector}. Votre expérience chez {lastExperience} a retenu mon attention. Pourriez-vous m'envoyer votre CV et me dire quand vous êtes disponible ? Si le moment ne convient pas, vous connaissez peut-être quelqu'un pour qui il conviendrait.\n\n{signature}" },
+    "person": { "firstName": "Corwin", "lastName": "Halbeck", "headline": "Acheteur industriel | métallurgie", "currentRole": "Acheteur projets" },
+    "sector": "chimie",
+    "criteria": ["5 ans en achats industriels", "Négociation de contrats cadres", "Néerlandais courant"],
+    "signature": "Ines Vandaal\nBusiness Manager", "today": "2026-11-12"
+  },
+  "expected": { "language": "fr", "subject": null, "text": "Bonjour Corwin,\n\nJe suis Business Manager et je cherche un profil en achats industriels pour un client du secteur de la chimie. Votre expérience en tant qu'Acheteur projets a retenu mon attention. Pourriez-vous m'envoyer votre CV et me dire quand vous êtes disponible ? Si le moment ne convient pas, vous connaissez peut-être quelqu'un pour qui il conviendrait." }
+}

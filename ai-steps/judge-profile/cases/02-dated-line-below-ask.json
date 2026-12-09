@@ -1,0 +1,104 @@
+{
+  "note": "Dated line below the ask",
+  "input": {
+    "asOf": "2026-12-03",
+    "needTitle": "Data Protection Officer, hospital group",
+    "criteria": [
+      {
+        "id": "d1",
+        "text": "4+ years in data protection compliance",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "d2",
+        "text": "Law degree, or equivalent experience",
+        "priority": "must-have",
+        "factor": "studies"
+      },
+      {
+        "id": "d4",
+        "text": "Healthcare sector experience",
+        "priority": "nice-to-have",
+        "factor": "sector"
+      }
+    ],
+    "profileLines": [
+      "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests",
+      "experience: Customer Service Team Lead, Ibervane NV, 2019-02 to 2024-08: team of eight",
+      "education: Bachelor in Business Administration, Hogeschool Leuven, 2015 to 2018"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "d1",
+        "status": "not met",
+        "profileLine": "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests"
+      },
+      {
+        "criterionId": "d2",
+        "status": "not stated",
+        "profileLine": null
+      },
+      {
+        "criterionId": "d4",
+        "status": "not stated",
+        "profileLine": null
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Has led a team",
+        "basisLine": "experience: Customer Service Team Lead, Ibervane NV, 2019-02 to 2024-08: team of eight"
+      },
+      {
+        "trait": "Handles regulated processes",
+        "basisLine": "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 2,
+        "basisLine": "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests"
+      },
+      {
+        "factor": "studies",
+        "mark": 2,
+        "basisLine": "education: Bachelor in Business Administration, Hogeschool Leuven, 2015 to 2018"
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": 0,
+        "basisLine": "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests"
+      },
+      {
+        "factor": "seniority",
+        "mark": 4,
+        "basisLine": "experience: Privacy Officer, Ibervane NV, 2024-09 to present: GDPR records, data subject requests"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "2 years as privacy officer in insurance; business bachelor; healthcare experience not stated."
+  }
+}

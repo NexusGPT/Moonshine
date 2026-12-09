@@ -1,0 +1,13 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API). Nothing here was recorded from a live call. Company names from sample/invented-names.json; sites on the reserved example.test domain.",
+  "action": "searchCompanies",
+  "result": {
+    "meta": { "totals": { "rows": 3 } },
+    "data": [
+      { "id": "701", "type": "company", "attributes": { "creationDate": "2026-01-12T09:00:00+0100", "name": "Brivane", "state": 1, "website": "https://brivane.example.test", "town": "Ghent", "expertiseArea": "Invented area" } },
+      { "id": "702", "type": "company", "attributes": { "creationDate": "2025-06-03T09:00:00+0200", "name": "Lumenhal SAS", "state": 1, "website": "", "town": "Lille", "expertiseArea": "" } },
+      { "id": "703", "type": "company", "attributes": { "creationDate": "2025-02-20T09:00:00+0100", "name": "Ostrelle SA", "state": 0, "website": "", "town": "", "expertiseArea": "" } }
+    ],
+    "included": []
+  }
+}

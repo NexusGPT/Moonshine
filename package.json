@@ -1,0 +1,37 @@
+{
+  "name": "moonshine-app",
+  "version": "1.10.0",
+  "description": "Moonshine: an open recruiting app. Every outside service sits behind a connector chosen in moonshine.settings.yaml; every AI step is a folder of files.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server/server.mjs",
+    "up": "node scripts/up.mjs",
+    "test": "node scripts/check-policies.mjs && node --test 'brand/**/*.test.mjs' 'sample/**/*.test.mjs' 'scripts/*.test.mjs' 'server/connectors/**/*.test.mjs' 'server/ai/**/*.test.mjs' 'server/settings/**/*.test.mjs' 'public/**/*.test.mjs'",
+    "test:all": "node --test 'server/**/*.test.mjs' 'connectors/**/*.test.mjs' 'src/**/*.test.mjs' 'brand/**/*.test.mjs' 'sample/**/*.test.mjs' 'scripts/*.test.mjs' 'public/**/*.test.mjs'",
+    "cases": "node scripts/cases.mjs",
+    "test:cases": "node --test scripts/cases.test.mjs scripts/lib/json-schema.test.mjs",
+    "test:connector": "node scripts/test-connector.mjs",
+    "journeys": "node journeys/run.mjs",
+    "scan:markers": "node scripts/scan-markers.mjs",
+    "migrate:seed-db": "node scripts/migrate-seed-db.mjs",
+    "setup:nexus-ai": "node connectors/ai-steps/nexus/setup.mjs"
+  },
+  "dependencies": {
+    "better-auth": "1.7.30",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "6.5.438",
+    "pg": "8.23.1",
+    "yaml": "2.9.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "jsdom": "31.0.1",
+    "typescript": "5.9.3"
+  }
+}

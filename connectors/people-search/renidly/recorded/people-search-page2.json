@@ -1,0 +1,30 @@
+{
+  "_recorded": "Invented reply written by hand in the provider's shape (GET /people/search, the page of cursor c2, the last). Every person is invented (sample/roster.json). Nothing here comes from a live call.",
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "errors": null,
+  "data": [
+    {
+      "id": "rn-inv-4", "entity_id": "ent-inv-4", "url": "https://www.linkedin.com/in/tobiah-quellmar-inv", "handle": "tobiah-quellmar-inv",
+      "first_name": "Tobiah", "last_name": "Quellmar", "is_creator": false, "is_premium": false, "is_influencer": false, "is_open_to_work": false,
+      "is_hiring": true, "follower_count": 63, "connections_count": 501,
+      "profile_pictures": [], "background_image": [],
+      "summary": "Invented summary: project manager, planner of tenders.", "headline": "Project manager",
+      "geo": { "city": "Leuven", "full": "Leuven, Flemish Region, Belgium", "country": "Belgium", "countryCode": "BE" },
+      "languages": [], "updated_at": "2026-11-27T07:00:00Z",
+      "geo_city": "Leuven", "geo_full": "Leuven, Flemish Region, Belgium", "geo_country": "Belgium", "geo_country_code": "be", "primary_language": "nl"
+    },
+    {
+      "id": "rn-inv-5", "entity_id": "ent-inv-5", "url": "https://www.linkedin.com/in/elric-mavendor-inv", "handle": "elric-mavendor-inv",
+      "first_name": "Elric", "last_name": "Mavendor", "is_creator": false, "is_premium": false, "is_influencer": false, "is_open_to_work": true,
+      "is_hiring": false, "follower_count": 12, "connections_count": 150,
+      "profile_pictures": [], "background_image": [],
+      "summary": "Invented summary: planning engineer.", "headline": "Planning engineer at Kadenwyck",
+      "geo": { "city": "Namur", "full": "Namur, Walloon Region, Belgium", "country": "Belgium", "countryCode": "BE" },
+      "languages": [], "updated_at": "2026-11-26T06:00:00Z",
+      "geo_city": "Namur", "geo_full": "Namur, Walloon Region, Belgium", "geo_country": "Belgium", "geo_country_code": "be", "primary_language": "fr"
+    }
+  ],
+  "pagination": { "limit": 50, "has_more": false, "next_cursor": "" }
+}

@@ -1,0 +1,63 @@
+/* Starts the app (server/server.mjs of a repository copy) on a scratch database, in the pages' sample
+   mode: no test person, APP_TWIN off. Waits until /api/healthz answers, stops by the pid it started. */
+
+import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { openSync, closeSync } from "node:fs";
+import path from "node:path";
+
+/** A free port on 127.0.0.1 (the asked one when it is free). */
+export function freePort(wanted = 0) {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.once("error", reject);
+    srv.listen(wanted, "127.0.0.1", () => {
+      const { port } = srv.address();
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+async function health(url) {
+  try {
+    const res = await fetch(`${url}/api/healthz`, { signal: AbortSignal.timeout(1500) });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * @param {{ root: string, databaseUrl: string, port: number, logFile: string, env?: Record<string,string> }} o
+ * @returns {Promise<{ url: string, pid: number, stop: () => Promise<number|null>, health: object }>}
+ */
+export async function startApp({ root, databaseUrl, port, logFile, env = {} }) {
+  const fd = openSync(logFile, "a");
+  const childEnv = { ...process.env, ...env, PORT: String(port), DATABASE_URL: databaseUrl };
+  if (env.APP_TWIN !== "1") delete childEnv.APP_TWIN; // no test identity unless the caller asks for it (runner part L3, the fixture way)
+  delete childEnv.NODE_ENV;
+  const child = spawn(process.execPath, [path.join(root, "server/server.mjs")], {
+    cwd: root, env: childEnv, stdio: ["ignore", fd, fd],
+  });
+  closeSync(fd);
+  let exited = null;
+  child.once("exit", (code, signal) => { exited = { code, signal }; });
+  const url = `http://127.0.0.1:${port}`;
+  const stop = () => new Promise((resolve) => {
+    if (exited) return resolve(exited.code);
+    child.once("exit", (code) => resolve(code));
+    child.kill("SIGTERM");
+    setTimeout(() => { if (!exited) child.kill("SIGKILL"); }, 7000).unref();
+  });
+  const deadline = Date.now() + 45_000;
+  for (;;) {
+    if (exited) throw new Error(`app: the server stopped at start (exit ${exited.code ?? exited.signal}); see ${logFile}`);
+    const h = await health(url);
+    if (h) return { url, pid: child.pid, stop, health: h };
+    if (Date.now() > deadline) {
+      await stop();
+      throw new Error(`app: no answer from ${url}/api/healthz after 45 s; see ${logFile}`);
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+}

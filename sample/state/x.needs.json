@@ -1,0 +1,46 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.needs",
+ "v": "1.2",
+ "d": [
+  {
+   "client": "Brivane Group",
+   "clientTeam": "Team North",
+   "closes": "18 December",
+   "col": "#0078d7",
+   "contacted": 4,
+   "domain": "brivane-group.example",
+   "found": 10,
+   "g": 0,
+   "i": 0,
+   "interview": 1,
+   "kept": 6,
+   "last_run": "today 07:00",
+   "mine": true,
+   "need": "Data engineer",
+   "new": 4,
+   "own": [],
+   "replied": 3,
+   "state": "open",
+   "submitted": 0,
+   "team": "",
+   "tone": "ink",
+   "week": 2,
+   "uid": "smpneed1",
+   "people": ["id:sample-1", "id:sample-2", "id:sample-3", "id:sample-4", "id:sample-5", "id:sample-6", "id:sample-7", "id:sample-8", "id:sample-9", "id:sample-10"],
+   "added": [
+    { "id":"id:sample-1", "s": 4, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-2", "s": 3, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-3", "s": 3, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-4", "s": 2, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-5", "s": 1, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-6", "s": 1, "at": "2026-12-01T07:00:00Z" },
+    { "id":"id:sample-7", "s": 0, "at": "2026-12-08T07:00:00Z" },
+    { "id":"id:sample-8", "s": 0, "at": "2026-12-08T07:00:00Z" },
+    { "id":"id:sample-9", "s": 0, "at": "2026-12-08T07:00:00Z" },
+    { "id":"id:sample-10", "s": 0, "at": "2026-12-08T07:00:00Z" }
+   ],
+   "sample": true
+  }
+ ]
+}

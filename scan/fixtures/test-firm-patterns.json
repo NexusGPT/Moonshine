@@ -1,0 +1,11 @@
+{
+  "_format": "TEST ONLY. Same format as the lead's firm file (outside every repository): class name -> { caseSensitive, patterns }. Every token below is invented for the planted run; none is a word of any real firm, person or company.",
+  "brand word": { "caseSensitive": false, "patterns": ["\\bzorbex\\b"] },
+  "hosting names": { "caseSensitive": false, "patterns": ["\\bvorpalhost\\b"] },
+  "real person names": { "caseSensitive": true, "patterns": ["\\bQuillon Varnet\\b"] },
+  "owner and lead quotes": { "caseSensitive": false, "patterns": ["plimsoll-quote"] },
+  "outside company names": { "caseSensitive": true, "patterns": ["\\bTrundlewick\\b"] },
+  "personal e-mail domains": { "caseSensitive": false, "patterns": ["@mailvex\\.invalid\\b"] },
+  "firm role words": { "caseSensitive": true, "patterns": ["\\bGrabbler\\b"] },
+  "judge name": { "caseSensitive": true, "patterns": ["\\bOzzimund\\b"] }
+}

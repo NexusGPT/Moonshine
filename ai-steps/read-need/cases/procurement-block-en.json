@@ -1,0 +1,23 @@
+{
+  "note": "invented: an English procurement block with headings, a must-have list, a wishes list, a rate and a deadline whose day and month already passed (next year)",
+  "input": {
+    "needText": "Brivane Group is looking for a Data Platform Engineer for its logistics projects.\n\nRequirements\n- Minimum 5 years of experience with Spark\n- French required\n- Master in computer science or equivalent\n\nNice to have\n- Experience in the banking sector\n\nTerms\n- Day rate cap: 650 EUR\n- Please send CVs by 20 January\n- Maximum 2 profiles per supplier",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": false,
+    "title": "Data Platform Engineer",
+    "criteria": [
+      { "text": "5 years with Spark", "what": "Past roles using Spark for 5 years or more.", "priority": "must-have", "factor": "experience", "origin": "stated", "quote": "Minimum 5 years of experience with Spark" },
+      { "text": "French", "what": "Language level in French shown on the CV or a language list.", "priority": "must-have", "factor": "languages", "origin": "stated", "quote": "French required" },
+      { "text": "Master in computer science", "what": "A master's degree in computer science, or equivalent experience.", "priority": "nice-to-have", "factor": "studies", "origin": "stated", "quote": "Master in computer science or equivalent" },
+      { "text": "Banking sector experience", "what": "Past roles in banking or a financial institution.", "priority": "nice-to-have", "factor": "sector", "origin": "stated", "quote": "Experience in the banking sector" }
+    ],
+    "conditions": [
+      { "text": "Day rate at most 650 EUR", "kind": "other", "date": null, "quote": "Day rate cap: 650 EUR" },
+      { "text": "Send CVs by 20 January", "kind": "deadline", "date": "2027-01-20", "quote": "Please send CVs by 20 January" },
+      { "text": "At most 2 profiles per supplier", "kind": "other", "date": null, "quote": "Maximum 2 profiles per supplier" }
+    ],
+    "questions": ["Is the start date fixed?", "Is remote work allowed?"]
+  }
+}

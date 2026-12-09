@@ -1,0 +1,5 @@
+{
+  "note": "No open need: the fixed reason.",
+  "input": {"lines":["1. experience: Payroll Specialist, Ibervane NV, 2020-01 to present: payroll for 400 staff"],"needs":[],"today":"2026-12-09"},
+  "expected": {"need_id":null,"marks":[],"reason":"No open need to fit."}
+}

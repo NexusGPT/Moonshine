@@ -1,0 +1,1 @@
+{"note":"nice: no line speaks of it; level 1 to 3 even though the lowest text is 4","input":{"kind":"nice","question":"How much does the person know of welding?","levels":[{"s":4,"t":"Has watched a welder work"},{"s":7,"t":"Welds simple parts"},{"s":10,"t":"Welds certified parts"}],"lines":["1. Bookkeeper, Ibervane NV, 2016 to 2024."]},"expected":{"answer":false,"level":1}}

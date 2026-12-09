@@ -1,0 +1,95 @@
+{
+  "_format": "Invented data: the parts of a full profile the sample people search adds to the 10 invented people of sample/roster.json (id, name, headline, company and place come from the roster). Every company is in sample/invented-names.json; every school is invented. facets: the values of the seven sections of 'Select manually' (public/app/ui/lists.js) each person holds. speaks: [language, proficiency]. No gender, no birth date, no age, no picture.",
+  "people": {
+    "roster-1": {
+      "country": "Belgium",
+      "since": "2021-03-01",
+      "past": [{ "title": "Junior planner", "company": "Talmerei", "from": "2017-09-01", "to": "2021-02-01" }],
+      "education": [{ "school": "Invented school of engineering, Ghent", "degree": "Master", "field": "Civil engineering" }],
+      "skills": ["planning", "scheduling", "critical path", "site coordination"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"], ["French", "Professional working proficiency"]],
+      "facets": { "ind": ["Construction", "Civil Engineering"], "func": ["Strategy / Planning", "Project Management"], "level": ["Senior"], "csize": ["201-500 employees"], "ctype": ["Privately held business"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-2": {
+      "country": "Belgium",
+      "since": "2019-06-01",
+      "past": [{ "title": "Field engineer", "company": "Kadenwyck", "from": "2015-10-01", "to": "2019-05-01" }],
+      "education": [{ "school": "Invented institute of technology, Antwerp", "degree": "Master", "field": "Construction engineering" }],
+      "skills": ["site supervision", "concrete works", "safety rules", "scheduling"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Professional working proficiency"]],
+      "facets": { "ind": ["Construction", "Building Construction"], "func": ["Engineering"], "level": ["Senior"], "csize": ["1001-5000 employees"], "ctype": ["Public company"], "loc": ["Antwerp Area, Belgium", "Belgium", "Europe"] }
+    },
+    "roster-3": {
+      "country": "Belgium",
+      "since": "2020-01-01",
+      "past": [{ "title": "Estimator", "company": "Ibervane", "from": "2016-02-01", "to": "2019-12-01" }],
+      "education": [{ "school": "Invented business school, Brussels", "degree": "Master", "field": "Economics" }],
+      "skills": ["cost control", "estimating", "budgets", "contracts"],
+      "speaks": [["French", "Native or bilingual proficiency"], ["Dutch", "Full professional proficiency"], ["English", "Full professional proficiency"]],
+      "facets": { "ind": ["Construction", "Engineering Services"], "func": ["Finance", "Engineering"], "level": ["Manager"], "csize": ["501-1000 employees"], "ctype": ["Privately held business"], "loc": ["Brussels Area, Belgium", "Belgium", "Europe"] }
+    },
+    "roster-4": {
+      "country": "Belgium",
+      "since": "2018-04-01",
+      "past": [{ "title": "Site engineer", "company": "Lumenhal", "from": "2012-09-01", "to": "2018-03-01" }],
+      "education": [{ "school": "Invented school of engineering, Leuven", "degree": "Master", "field": "Civil engineering" }],
+      "skills": ["project management", "planning", "contracts", "team leading"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"], ["German", "Limited working proficiency"]],
+      "facets": { "ind": ["Construction", "Civil Engineering"], "func": ["Project Management", "Management"], "level": ["Manager"], "csize": ["51-200 employees"], "ctype": ["Privately held business"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-5": {
+      "country": "Belgium",
+      "since": "2022-02-01",
+      "past": [{ "title": "Legal adviser", "company": "Brivane", "from": "2016-05-01", "to": "2022-01-01" }],
+      "education": [{ "school": "Invented law school, Liege", "degree": "Master", "field": "Law" }],
+      "skills": ["contracts", "claims", "negotiation", "tenders"],
+      "speaks": [["French", "Native or bilingual proficiency"], ["English", "Full professional proficiency"]],
+      "facets": { "ind": ["Engineering Services"], "func": ["Legal", "Purchasing"], "level": ["Manager"], "csize": ["11-50 employees"], "ctype": ["Partnership"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-6": {
+      "country": "Belgium",
+      "since": "2020-09-01",
+      "past": [{ "title": "Planner", "company": "Ostrelle", "from": "2017-01-01", "to": "2020-08-01" }],
+      "education": [{ "school": "Invented polytechnic, Namur", "degree": "Bachelor", "field": "Construction" }],
+      "skills": ["planning", "scheduling", "critical path", "risk"],
+      "speaks": [["French", "Native or bilingual proficiency"], ["Dutch", "Professional working proficiency"], ["English", "Professional working proficiency"]],
+      "facets": { "ind": ["Construction", "Civil Engineering"], "func": ["Strategy / Planning", "Engineering"], "level": ["Entry-level", "Senior"], "csize": ["201-500 employees"], "ctype": ["Government agency"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-7": {
+      "country": "Belgium",
+      "since": "2019-11-01",
+      "past": [{ "title": "Assistant surveyor", "company": "Sorrelune", "from": "2016-09-01", "to": "2019-10-01" }],
+      "education": [{ "school": "Invented polytechnic, Mechelen", "degree": "Bachelor", "field": "Quantity surveying" }],
+      "skills": ["estimating", "measurement", "cost control", "budgets"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"]],
+      "facets": { "ind": ["Construction", "Building Construction"], "func": ["Finance", "Analyst"], "level": ["Senior"], "csize": ["51-200 employees"], "ctype": ["Self-owned business"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-8": {
+      "country": "Belgium",
+      "since": "2021-07-01",
+      "past": [{ "title": "Draughtsman", "company": "Kadenwyck", "from": "2018-09-01", "to": "2021-06-01" }],
+      "education": [{ "school": "Invented school of engineering, Bruges", "degree": "Master", "field": "Structural engineering" }],
+      "skills": ["structural design", "drawings", "calculations", "building information models"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"], ["French", "Limited working proficiency"]],
+      "facets": { "ind": ["Engineering Services", "Civil Engineering"], "func": ["Design", "Engineering"], "level": ["Entry-level"], "csize": ["201-500 employees"], "ctype": ["Privately held business"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-9": {
+      "country": "Belgium",
+      "since": "2017-03-01",
+      "past": [{ "title": "Sales engineer", "company": "Talmerei", "from": "2012-10-01", "to": "2017-02-01" }],
+      "education": [{ "school": "Invented business school, Hasselt", "degree": "Master", "field": "Business engineering" }],
+      "skills": ["tenders", "estimating", "negotiation", "client relations"],
+      "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"], ["German", "Professional working proficiency"]],
+      "facets": { "ind": ["Construction"], "func": ["Sales", "Business Development"], "level": ["Director"], "csize": ["1001-5000 employees"], "ctype": ["Public company"], "loc": ["Belgium", "Europe"] }
+    },
+    "roster-10": {
+      "country": "Belgium",
+      "since": "2020-05-01",
+      "past": [{ "title": "Prevention adviser", "company": "Ibervane", "from": "2015-03-01", "to": "2020-04-01" }],
+      "education": [{ "school": "Invented institute of technology, Mons", "degree": "Bachelor", "field": "Safety engineering" }],
+      "skills": ["safety rules", "site supervision", "risk", "training"],
+      "speaks": [["French", "Native or bilingual proficiency"], ["English", "Professional working proficiency"]],
+      "facets": { "ind": ["Construction", "Building Construction"], "func": ["Quality Assurance", "Training"], "level": ["Senior"], "csize": ["501-1000 employees"], "ctype": ["Public company"], "loc": ["Belgium", "Europe"] }
+    }
+  }
+}

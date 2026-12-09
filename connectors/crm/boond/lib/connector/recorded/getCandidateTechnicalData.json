@@ -1,0 +1,33 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API), one answer per candidate id. Nothing here was recorded from a live call. Company names from sample/invented-names.json.",
+  "action": "getCandidateTechnicalData",
+  "byId": {
+    "801": {
+      "data": {
+        "id": "801", "type": "candidate",
+        "attributes": {
+          "title": "Invented site planner", "experience": 3, "skills": "Planning, Site works; Scheduling", "tools": [{ "tool": "Invented planner tool", "level": 2 }],
+          "languages": [{ "language": "Dutch", "level": "c2native" }, { "language": "French", "level": "courant" }],
+          "summary": "Invented summary: plans building sites for invented clients.",
+          "references": [
+            { "title": "Site planner", "company": "Kadenwyck", "startDate": "2021-03-01", "endDate": "" },
+            { "title": "Junior planner", "company": "Ibervane NV", "startYear": "2017", "startMonth": "9", "endYear": "2021", "endMonth": "2" }
+          ],
+          "diplomas": ["Invented degree in civil works"]
+        }
+      }
+    },
+    "802": {
+      "data": {
+        "id": "802", "type": "candidate",
+        "attributes": { "title": "Invented contract manager", "experience": -1, "skills": "Contracts", "tools": [], "languages": [], "summary": "", "references": [{ "title": "Contract manager", "company": "Sorrelune Systems", "startDate": "2019-01-07", "endDate": "2026-06-30" }], "diplomas": [] }
+      }
+    },
+    "803": {
+      "data": {
+        "id": "803", "type": "candidate",
+        "attributes": { "title": "", "experience": 2, "skills": "", "tools": [], "languages": [], "summary": "", "references": [], "diplomas": [] }
+      }
+    }
+  }
+}

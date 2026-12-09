@@ -1,0 +1,51 @@
+{
+  "note": "no role: a thank-you; everything empty, noSearch true",
+  "input": {
+    "title": null,
+    "text": "Merci pour votre retour, nous reviendrons vers vous la semaine prochaine. Bien cordialement, Corwin Halbeck",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "The text thanks the reader and asks for no person.",
+      "mainFunction": null,
+      "objectOfWork": null
+    },
+    "noSearch": true,
+    "location": [],
+    "languages": [],
+    "keywords": [],
+    "pastCompanies": [],
+    "currentCompanies": [],
+    "schools": [],
+    "fieldsOfStudy": [],
+    "years": null,
+    "notes": []
+  }
+}

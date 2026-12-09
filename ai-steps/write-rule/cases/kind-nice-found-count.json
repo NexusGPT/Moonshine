@@ -1,0 +1,69 @@
+{
+  "note": "invented: kind nice, a count over three named tools, one proposal",
+  "input": {
+    "today": "2026-12-09",
+    "kind": "nice",
+    "text": "Knows two or more of SAP, Coupa and Ariba"
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "Knows 2 of SAP, Coupa, Ariba",
+        "source": "Knows two or more of SAP, Coupa and Ariba",
+        "formula": {
+          "type": "nice",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "found",
+              "key": null,
+              "secs": [
+                "skills",
+                "exp"
+              ],
+              "groups": [
+                {
+                  "words": [
+                    "sap"
+                  ],
+                  "not": null
+                },
+                {
+                  "words": [
+                    "coupa"
+                  ],
+                  "not": null
+                },
+                {
+                  "words": [
+                    "ariba"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": [
+                {
+                  "at": 1,
+                  "s": 5
+                },
+                {
+                  "at": 2,
+                  "s": 10
+                }
+              ],
+              "min": null,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

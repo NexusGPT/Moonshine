@@ -1,0 +1,21 @@
+{
+  "note": "The person wrote first and no need is open: first_contact, add_to_need.",
+  "input": {
+    "reply": "Good morning, I am a procurement specialist and I am free from February. Do you have anything for me?",
+    "thread": [],
+    "needs": [],
+    "channel": "message",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "first_contact",
+    "need_id": null,
+    "next_step": {
+      "action": "add_to_need",
+      "text": "Add the person to a need or decline: procurement specialist free from February",
+      "date": null
+    },
+    "language": "en"
+  }
+}

@@ -1,0 +1,50 @@
+/* One picker for every input marked data-o01pk: the Location field of a search's criteria
+   (screen-searches-crit.js) and of New need's search step (screen-newneed.js). Typing shows at most 8 of LinkedIn's own place names
+   (window.O01PLACES, li-places.js): those with a word that starts with what was typed, compared without case and accents; the country first
+   when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
+   own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no
+   suggestion chosen adds what was typed, as before. The list is drawn under the field in a fixed layer on the body (nothing of the page moves).
+   window.O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name) }. */
+(function () {
+  const MAX = 8;
+  const fold = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const data = () => window.O01PLACES || { country: { code: "BE", name: "Belgium" }, places: [] };
+  const kindOf = name => /Metropolitan Area$/i.test(name) ? "Metropolitan area" : /,/.test(name) ? "Town" : / Region$/i.test(name) ? "Region" : name === data().country.name ? "Country" : "Town";
+  let IDX = null;
+  const index = () => IDX || (IDX = data().places.filter(p => Array.isArray(p) && typeof p[0] === "string").map(p => ({ name: p[0], n: +p[1] || 0, f: fold(p[0]) })).sort((a, b) => b.n - a.n));
+  function suggest(text) {
+    const q = fold(text); if (!q) return [];
+    const re = new RegExp("(^|[^a-z0-9])" + rx(q)), out = [], c = data().country;
+    if (c && re.test(fold(c.name))) out.push({ name: c.name, kind: "Country", n: Infinity });
+    for (const p of index()) { if (out.length >= MAX) break; if (re.test(p.f)) out.push({ name: p.name, kind: kindOf(p.name), n: p.n }); }
+    return out.slice(0, MAX);
+  }
+  /* ---- the list under a field ---- */
+  const st = { el: null, inp: null, items: [], at: -1 };
+  const close = () => { if (st.el) st.el.remove(); st.el = null; st.items = []; st.at = -1; st.inp = null; };
+  const place = () => { if (!st.el || !st.inp || !st.inp.isConnected) return close(); const r = st.inp.getBoundingClientRect();
+    st.el.style.width = "max-content"; st.el.style.minWidth = Math.max(260, r.width) + "px"; st.el.style.maxWidth = "none";
+    const want = st.el.getBoundingClientRect().width, left = Math.max(8, Math.min(r.left, innerWidth - want - 8)), room = innerWidth - left - 8;
+    st.el.style.left = left + "px"; st.el.style.maxWidth = room + "px"; if (want > room) st.el.style.width = room + "px";
+    const h = st.el.offsetHeight, below = r.bottom + 4, top = below + h > innerHeight - 8 ? Math.max(8, r.top - 4 - h) : below; st.el.style.top = top + "px"; };
+  const draw = () => { if (!st.el) return; st.el.innerHTML = st.items.map((s, i) => `<div class="o01pk-i${i === st.at ? " on" : ""}" role="option" aria-selected="${i === st.at}" data-o01pk-i="${i}"><span class="o01pk-n">${esc(s.name)}</span><span class="o01pk-k">${esc(s.kind)}</span></div>`).join(""); };
+  function open(inp) {
+    const items = suggest(inp.value); if (!items.length) return close();
+    if (!st.el) { st.el = document.createElement("div"); st.el.className = "o01pk-list"; st.el.setAttribute("role", "listbox"); st.el.setAttribute("data-o01pk-list", "");
+      st.el.addEventListener("mousedown", e => { const it = e.target.closest("[data-o01pk-i]"); e.preventDefault(); if (it) pick(+it.dataset.o01pkI, true); }); document.body.appendChild(st.el); }
+    st.inp = inp; st.items = items; st.at = -1; draw(); place();
+  }
+  function pick(i, click) { const inp = st.inp, s = st.items[i]; if (!inp || !s) return; inp.value = s.name; inp.setAttribute("data-o01pk-exact", ""); close();
+    if (click) inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); }
+  const isPk = t => !!(t && t.matches && t.matches("input[data-o01pk]"));
+  document.addEventListener("input", e => { if (!isPk(e.target)) return; e.target.removeAttribute("data-o01pk-exact"); open(e.target); }, true);
+  document.addEventListener("keydown", e => { const t = e.target; if (!isPk(t) || !st.el || st.inp !== t) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); const n = st.items.length; st.at = e.key === "ArrowDown" ? (st.at + 1) % n : (st.at - 1 + n) % n; draw(); return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === "Enter") { if (st.at >= 0) pick(st.at, false); else close(); /* the field's own Enter then adds the value */ } }, true);
+  document.addEventListener("focusout", e => { if (isPk(e.target)) setTimeout(() => { if (st.inp && document.activeElement !== st.inp) close(); }, 0); }, true);
+  addEventListener("resize", () => place()); addEventListener("scroll", () => place(), true);
+  window.O01PK = { suggest, kindOf, MAX };
+})();

@@ -1,0 +1,84 @@
+{
+  "note": "invented; English text, one term per language list",
+  "input": {
+    "text": "HVAC technician for hospital sites, F-gas certificate required",
+    "specialty": {
+      "fr": "technicien HVAC",
+      "nl": "HVAC-technicus",
+      "en": "HVAC technician"
+    },
+    "terms": [
+      {
+        "term": "HVAC technician",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "technicien HVAC",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "koeltechnicus",
+        "langs": [
+          "nl"
+        ]
+      },
+      {
+        "term": "maintenance",
+        "langs": [
+          "fr",
+          "en"
+        ]
+      },
+      {
+        "term": "hospital",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "electrician",
+        "langs": [
+          "en"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "verdicts": [
+      {
+        "keep": true,
+        "term": "HVAC technician",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "technicien HVAC",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "koeltechnicus",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "maintenance",
+        "reason": "generic"
+      },
+      {
+        "keep": false,
+        "term": "hospital",
+        "reason": "sector_wide"
+      },
+      {
+        "keep": false,
+        "term": "electrician",
+        "reason": "other_specialty"
+      }
+    ]
+  }
+}

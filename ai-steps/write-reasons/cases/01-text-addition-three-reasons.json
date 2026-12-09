@@ -1,0 +1,24 @@
+{
+  "note": "invented test data: one idea recurs in three reasons (Select and Skip count the same) and sharpens an existing level",
+  "input": {
+    "needTitle": "Electrical project engineer",
+    "criteria": [
+      { "id": "comm", "name": "Commissioning", "kind": "must", "text": "Has commissioned electrical installations on site.", "levels": [] },
+      { "id": "mv", "name": "Medium voltage", "kind": "nice", "text": "Has worked on medium-voltage installations.", "levels": [{ "s": 4, "t": "Has assisted on a medium-voltage project" }, { "s": 8, "t": "Has led a medium-voltage project" }] },
+      { "id": "fr", "name": "French", "kind": "nice", "text": "Speaks French at work.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["comm", "mv"], "weak": [], "new": [], "text": "led two substation projects, exactly what we need" },
+      { "kind": "no", "good": [], "weak": ["mv"], "new": [], "text": "medium voltage but no substation work" },
+      { "kind": "yes", "good": ["mv"], "weak": [], "new": [], "text": "substation commissioning in his last job" },
+      { "kind": "yes", "good": ["comm"], "weak": [], "new": [], "text": "good fit" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [
+      { "id": "mv", "level": 8, "add": "Has led a medium-voltage project on a substation.", "why": "Three reasons separate people by substation work within medium voltage.", "from": ["substation projects", "no substation work", "substation commissioning"] }
+    ],
+    "added": []
+  }
+}

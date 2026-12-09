@@ -1,0 +1,27 @@
+{
+  "description": "The input of read-search: one sentence a recruiter typed, the day of the call and the app's search fields (the registry), as the server route builds them from the app's lists.",
+  "type": "object",
+  "properties": {
+    "sentence": { "type": "string", "minLength": 1, "maxLength": 1000 },
+    "today": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "kind": { "enum": ["values", "free", "range", "keywords"] },
+          "values": { "type": ["array", "null"], "items": { "type": "string" } },
+          "min": { "type": ["number", "null"] },
+          "max": { "type": ["number", "null"] }
+        },
+        "required": ["id", "label", "kind", "values", "min", "max"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["sentence", "today", "fields"],
+  "additionalProperties": false
+}

@@ -1,0 +1,34 @@
+{
+  "note": "A reason about health is never repeated and never changes the kind: a decline without time word is not_interested.",
+  "input": {
+    "reply": "No thank you, this is not for me. I have been unwell and want to stay where I am.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Open to the Procurement Lead role?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "not_interested",
+    "need_id": "n1",
+    "next_step": {
+      "action": "close",
+      "text": "Close the need: the person declines",
+      "date": null
+    },
+    "language": "en"
+  }
+}

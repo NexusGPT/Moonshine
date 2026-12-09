@@ -1,0 +1,111 @@
+{
+  "note": "a client email in French and Dutch: a past company, a school, a plus, a sector, a place for the client only",
+  "input": {
+    "title": "Consultant paie",
+    "text": "Bonjour,\nNotre client Kadenwyck Foods SA cherche un payroll officer, sur site à Namur. Au moins 4 ans de paie, idéalement chez Ibervane NV. Master en droit social de l'Université de Valmont. Nederlands is een pluspunt.\nMerci, Ysolde",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "Work in Namur. Payroll officer, 4 years or more, past employer Ibervane NV. Social law master at Université de Valmont. Dutch is a plus. Food sector.",
+      "mainFunction": {
+        "fr": "paie",
+        "nl": "loonadministratie",
+        "en": "payroll",
+        "from": "payroll officer"
+      },
+      "objectOfWork": null
+    },
+    "noSearch": false,
+    "location": [
+      {
+        "value": "Namur",
+        "from": "sur site à Namur"
+      }
+    ],
+    "languages": [
+      {
+        "value": "Dutch",
+        "level": null,
+        "from": "Nederlands is een pluspunt"
+      }
+    ],
+    "keywords": [
+      {
+        "concept": "Payroll",
+        "fr": [
+          "paie",
+          "gestionnaire de paie",
+          "calcul des salaires",
+          "payroll officer"
+        ],
+        "nl": [
+          "loonadministratie",
+          "loonberekening",
+          "payroll officer"
+        ],
+        "en": [
+          "payroll",
+          "payroll officer",
+          "payroll specialist",
+          "salary administration"
+        ],
+        "from": "payroll officer"
+      }
+    ],
+    "pastCompanies": [
+      {
+        "value": "Ibervane NV",
+        "from": "Ibervane NV"
+      }
+    ],
+    "currentCompanies": [],
+    "schools": [
+      {
+        "value": "Université de Valmont",
+        "from": "Université de Valmont"
+      }
+    ],
+    "fieldsOfStudy": [
+      {
+        "value": "Social Law",
+        "from": "droit social"
+      }
+    ],
+    "years": {
+      "min": 4,
+      "max": null,
+      "from": "Au moins 4 ans de paie"
+    },
+    "notes": [
+      "Dutch is a plus, not a requirement.",
+      "The text names no tool, method or domain."
+    ]
+  }
+}

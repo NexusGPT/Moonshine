@@ -1,0 +1,18 @@
+{
+  "note": "invented: a one-line chat message with no requirement list, so assumed criteria are allowed; the site is context, not a criterion; no must-have, so the first question asks which are eliminatory",
+  "input": {
+    "needText": "Hi, we need a site manager for a school renovation in Mechelen, start in March.",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": false,
+    "title": "Site Manager",
+    "criteria": [
+      { "text": "Start in March", "what": "Available to start in March.", "priority": "nice-to-have", "factor": "availability", "origin": "stated", "quote": "start in March" },
+      { "text": "Building site management", "what": "Past roles running building or renovation sites.", "priority": "nice-to-have", "factor": "experience", "origin": "assumed", "quote": null },
+      { "text": "Site safety knowledge", "what": "Past responsibility for safety on a building site.", "priority": "nice-to-have", "factor": "experience", "origin": "assumed", "quote": null }
+    ],
+    "conditions": [],
+    "questions": ["Is the start in March eliminatory?", "Which years of experience does the client expect?", "Is the work on site every day of the week?"]
+  }
+}

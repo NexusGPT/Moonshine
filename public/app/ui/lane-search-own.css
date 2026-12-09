@@ -1,0 +1,16 @@
+/* own-match: the own-database search ranked by the measured model (screen-search-own.js). Classes start with o01so-. */
+.o01so-sw{flex:none}
+.o01so-sw button{font-size:12px;padding:3px 10px}
+.o01so-cv{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--sub);cursor:pointer;white-space:nowrap;flex:none}
+.o01so-cv input{margin:0}
+/* the Match cell: the rank in a small round badge, the CV chip beside it, then one reason a line (at most three), never cut */
+.o01so-m{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:6px 0}
+.o01so-mh{display:flex;align-items:center;gap:6px}
+.o01so-rk{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 6px;border-radius:12px;border:1.5px solid var(--line);font-size:11.5px;font-weight:600;color:var(--ink);box-sizing:border-box}
+.o01so-rs{display:flex;flex-direction:column;gap:1px}
+.o01so-rs small{display:block;color:var(--sub);font-size:11.5px;line-height:1.35;white-space:nowrap}
+.o01sr-res .mh label.o01so-fcol{flex:0 0 32px!important;width:32px!important;min-width:32px!important;padding:0!important;justify-content:center;position:relative;cursor:pointer;overflow:visible}
+.o01sr-res .mh label.o01so-fcol input{position:absolute;width:0;opacity:0;pointer-events:none}
+.o01sr-res .mh label.o01so-fcol.o01so-fon input{left:var(--so-x,-1px);top:50%;transform:translateY(-50%);width:var(--so-w,210px);height:32px;opacity:1;pointer-events:auto;z-index:4;background:#fff;border:1px solid var(--line);border-radius:8px;padding:0 10px 0 30px;box-sizing:border-box;box-shadow:0 4px 12px rgba(16,24,40,.08)}
+.o01sr-res .mh label.o01so-fcol.o01so-fon>.ic{position:relative;z-index:5}
+.o01sr-res .mh:has(label.o01so-fcol.o01so-fon) [data-sr-colsout]{visibility:hidden}

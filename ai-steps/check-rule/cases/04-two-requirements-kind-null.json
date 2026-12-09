@@ -1,0 +1,12 @@
+{
+  "note": "Kind not set, two requirements: the match meets both, the near miss holds neither.",
+  "input": { "text": "8 years in tax advisory and a good level of German", "kind": null, "name": "8 years in tax advisory; German", "today": "2026-12-09" },
+  "expected": {
+    "must_match": [
+      { "label": "8 years tax advisory (2016 to 2024) and German: meets both requirements", "profile": { "positions": [{ "title": "Tax advisor", "company": "Ibervane NV", "from": 2016, "to": 2024, "description": "Advises companies on corporate tax.", "industry": "Finance" }], "skills": ["tax advisory"], "languages": ["German", "English"], "education": [], "location": "Brussels", "headline": null, "summary": null } }
+    ],
+    "must_not_match": [
+      { "label": "7 years in accounting, no German: under the number and a neighbouring job", "profile": { "positions": [{ "title": "Accountant", "company": "Lumenhal SAS", "from": 2017, "to": 2024, "description": "Keeps the books of small companies.", "industry": "Finance" }], "skills": ["bookkeeping"], "languages": ["French", "English"], "education": [], "location": "Brussels", "headline": null, "summary": null } }
+    ]
+  }
+}

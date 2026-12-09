@@ -1,0 +1,20 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API), the actions of one candidate per id. Nothing here was recorded from a live call.",
+  "action": "getCandidateActions",
+  "byId": {
+    "801": {
+      "meta": { "totals": { "rows": 2 } },
+      "data": [
+        { "id": "6001", "type": "action", "attributes": { "typeOf": 12, "startDate": "2026-11-20T10:30:00+0100", "creationDate": "2026-11-20T11:00:00+0100", "text": "Invented note of a first interview." } },
+        { "id": "6002", "type": "action", "attributes": { "typeOf": 13, "startDate": "2026-11-16T09:00:00+0100", "creationDate": "2026-11-16T09:05:00+0100", "text": "Invented note: called back." } }
+      ]
+    },
+    "802": {
+      "meta": { "totals": { "rows": 1 } },
+      "data": [
+        { "id": "6003", "type": "action", "attributes": { "typeOf": 99, "startDate": "2026-10-03 14:00:00", "creationDate": "2026-10-03 14:10:00", "text": "Invented action of a type the list does not hold." } }
+      ]
+    },
+    "803": { "meta": { "totals": { "rows": 0 } }, "data": [] }
+  }
+}

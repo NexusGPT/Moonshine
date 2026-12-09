@@ -1,0 +1,41 @@
+{
+  "_recorded": "Invented reply written by hand in the provider's shape (GET /people/search, first page). Every person is invented (sample/roster.json). Nothing here comes from a live call.",
+  "success": true,
+  "statusCode": 200,
+  "message": "OK",
+  "errors": null,
+  "data": [
+    {
+      "id": "rn-inv-1", "entity_id": "ent-inv-1", "url": "https://www.linkedin.com/in/ysolde-vantreck-inv", "handle": "ysolde-vantreck-inv",
+      "first_name": "Ysolde", "last_name": "Vantreck", "is_creator": false, "is_premium": false, "is_influencer": false, "is_open_to_work": false,
+      "is_hiring": false, "follower_count": 41, "connections_count": 212,
+      "profile_pictures": [{ "url": "https://pics.invalid/person-1", "width": 100, "height": 100 }], "background_image": [],
+      "summary": "Invented summary: planner of site work for Brivane.", "headline": "Planner at Brivane",
+      "geo": { "city": "Ghent", "full": "Ghent, Flemish Region, Belgium", "country": "Belgium", "countryCode": "BE" },
+      "languages": [], "updated_at": "2026-11-30T10:00:00Z",
+      "geo_city": "Ghent", "geo_full": "Ghent, Flemish Region, Belgium", "geo_country": "Belgium", "geo_country_code": "be", "primary_language": "nl",
+      "gender": "invented-private-part", "birth_date": "1901-01-01", "age": 99
+    },
+    {
+      "id": "rn-inv-2", "entity_id": "ent-inv-2", "url": "https://www.linkedin.com/in/corwin-halbeck-inv", "handle": "corwin-halbeck-inv",
+      "first_name": "Corwin", "last_name": "Halbeck", "is_creator": false, "is_premium": true, "is_influencer": false, "is_open_to_work": true,
+      "is_hiring": false, "follower_count": 18, "connections_count": 340,
+      "profile_pictures": [], "background_image": [],
+      "summary": "Invented summary: site engineer and planner of works.", "headline": "Site engineer at Lumenhal",
+      "geo": { "city": "Antwerp", "full": "Antwerp, Flemish Region, Belgium", "country": "Belgium", "countryCode": "BE" },
+      "languages": [], "updated_at": "2026-11-29T09:00:00Z",
+      "geo_city": "Antwerp", "geo_full": "Antwerp, Flemish Region, Belgium", "geo_country": "Belgium", "geo_country_code": "be", "primary_language": "nl"
+    },
+    {
+      "id": "rn-inv-3", "entity_id": "ent-inv-3", "url": "https://www.linkedin.com/in/neliah-brustor-inv", "handle": "neliah-brustor-inv",
+      "first_name": "Neliah", "last_name": "Brustor", "is_creator": false, "is_premium": false, "is_influencer": false, "is_open_to_work": false,
+      "is_hiring": false, "follower_count": 7, "connections_count": 95,
+      "profile_pictures": [], "background_image": [],
+      "summary": "Invented summary: cost engineer, planner of budgets.", "headline": "Cost engineer at Ostrelle",
+      "geo": { "city": "Brussels", "full": "Brussels, Brussels Region, Belgium", "country": "Belgium", "countryCode": "BE" },
+      "languages": [], "updated_at": "2026-11-28T08:00:00Z",
+      "geo_city": "Brussels", "geo_full": "Brussels, Brussels Region, Belgium", "geo_country": "Belgium", "geo_country_code": "be", "primary_language": "fr"
+    }
+  ],
+  "pagination": { "limit": 50, "has_more": true, "next_cursor": "c2" }
+}

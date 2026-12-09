@@ -1,0 +1,15 @@
+{
+  "_format": "Pictures allowed in the product, as path globs. At the cut: none (the firm's five logo files, the seven outside-service logos and every other picture stay out). The kit's kept icons are drawn by lucide.min.js, not picture files.",
+  "pictures": [
+    "public/app/_vendor/**",
+    "brand/mark-16.svg",
+    "brand/mark-24.svg",
+    "public/app/welcome/img/jar-stone.jpg",
+    "docs/assets/readme/banner.png",
+    "docs/assets/readme/banner.jpg",
+    "docs/assets/readme/jar-stone.jpg",
+    "docs/assets/readme/welcome.png",
+    "docs/assets/readme/home.png",
+    "docs/assets/readme/people.png"
+  ]
+}

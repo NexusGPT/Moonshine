@@ -1,0 +1,105 @@
+{
+  "_format": "Invented data: the 10 invented people of the sample, drawn from sample/invented-names.json (people and names). No one here is a real person; every e-mail is on the reserved domain example.test.",
+  "people": [
+    {
+      "id": "roster-1",
+      "name": "Ysolde Vantreck",
+      "firstName": "Ysolde",
+      "lastName": "Vantreck",
+      "headline": "Planner",
+      "company": "Brivane",
+      "location": "Ghent",
+      "email": "ysolde.vantreck@example.test"
+    },
+    {
+      "id": "roster-2",
+      "name": "Corwin Halbeck",
+      "firstName": "Corwin",
+      "lastName": "Halbeck",
+      "headline": "Site engineer",
+      "company": "Lumenhal",
+      "location": "Antwerp",
+      "email": "corwin.halbeck@example.test"
+    },
+    {
+      "id": "roster-3",
+      "name": "Neliah Brustor",
+      "firstName": "Neliah",
+      "lastName": "Brustor",
+      "headline": "Cost engineer",
+      "company": "Ostrelle",
+      "location": "Brussels",
+      "email": "neliah.brustor@example.test"
+    },
+    {
+      "id": "roster-4",
+      "name": "Tobiah Quellmar",
+      "firstName": "Tobiah",
+      "lastName": "Quellmar",
+      "headline": "Project manager",
+      "company": "Talmerei",
+      "location": "Leuven",
+      "email": "tobiah.quellmar@example.test"
+    },
+    {
+      "id": "roster-5",
+      "name": "Saskia Ondervel",
+      "firstName": "Saskia",
+      "lastName": "Ondervel",
+      "headline": "Contract manager",
+      "company": "Sorrelune",
+      "location": "Liege",
+      "email": "saskia.ondervel@example.test"
+    },
+    {
+      "id": "roster-6",
+      "name": "Elric Mavendor",
+      "firstName": "Elric",
+      "lastName": "Mavendor",
+      "headline": "Planning engineer",
+      "company": "Kadenwyck",
+      "location": "Namur",
+      "email": "elric.mavendor@example.test"
+    },
+    {
+      "id": "roster-7",
+      "name": "Liora Penhallow",
+      "firstName": "Liora",
+      "lastName": "Penhallow",
+      "headline": "Quantity surveyor",
+      "company": "Ibervane",
+      "location": "Mechelen",
+      "email": "liora.penhallow@example.test"
+    },
+    {
+      "id": "roster-8",
+      "name": "Dariusz Feltrane",
+      "firstName": "Dariusz",
+      "lastName": "Feltrane",
+      "headline": "Design engineer",
+      "company": "Brivane",
+      "location": "Bruges",
+      "email": "dariusz.feltrane@example.test"
+    },
+    {
+      "id": "roster-9",
+      "name": "Amaya Corvellin",
+      "firstName": "Amaya",
+      "lastName": "Corvellin",
+      "headline": "Tender manager",
+      "company": "Lumenhal",
+      "location": "Hasselt",
+      "email": "amaya.corvellin@example.test"
+    },
+    {
+      "id": "roster-10",
+      "name": "Bram Tolvaneer",
+      "firstName": "Bram",
+      "lastName": "Tolvaneer",
+      "headline": "Safety engineer",
+      "company": "Ostrelle",
+      "location": "Mons",
+      "email": "bram.tolvaneer@example.test"
+    }
+  ]
+}

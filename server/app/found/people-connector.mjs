@@ -1,0 +1,127 @@
+/* The one door of the people-search routes (people-search.mjs, people-run.mjs, similar.mjs) to the people-search connector of the
+   settings (moonshine.settings.yaml, connectors.people-search; its contract server/connectors/contracts/people-search.mjs).
+   No route reads a setting of an outside service: the connector holds its own key and its own switch.
+
+   peopleConnector({ settings? }) -> { name, label, connector }   loaded once per connector name (the registry's loadConnector)
+   queryOf(criteria)              -> { sections, keywords? }     the input of search(): the seven sections of "Select manually"
+   isEmpty(query)                 -> true when no section value and no keyword
+   personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none)
+   failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
+   costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none */
+
+import { loadSettings } from "../../settings/load.mjs";
+import { loadConnector } from "../../connectors/registry.mjs";
+import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
+
+/** The paid people searches an admin chooses between, and types a key for, on the Connections screen (adapters/providers/store.mjs PEOPLE).
+    When the settings name one of them, the choice of Connections (its stored default) picks which, and the connector reads the typed key
+    through the database it is given. Any other name (fixture, sample, a test folder) is used as the settings write it. */
+export const MANAGED = Object.freeze(["renidly", "pdl"]);
+/** A typed key that cannot be opened here (another server's APP_KEYS_SECRET): the search answers this fault and makes no call. */
+export class KeyFault extends Error { constructor(m) { super(m); this.name = "KeyFault"; } }
+
+const loaded = new Map(), byDb = new WeakMap();
+const load = (cache, name, deps) => {
+  if (!cache.has(name)) cache.set(name, loadConnector("people-search", name, deps).catch((e) => { cache.delete(name); throw e; }));
+  return cache.get(name);
+};
+/** check false: a typed key that cannot be opened does not throw (the status names the provider; it calls nothing). */
+export async function peopleConnector({ settings, db, check = true } = {}) {
+  const s = settings || loadSettings();
+  let name = s.connectors["people-search"], c;
+  if (MANAGED.includes(name) && db && typeof db.query === "function") {
+    const { peopleDefault, providerKey } = await import("../adapters/providers/store.mjs");
+    const chosen = await peopleDefault(db);
+    if (MANAGED.includes(chosen)) name = chosen;
+    const k = await providerKey(name, async () => "", db);
+    if (k.error && check) throw new KeyFault(k.error);
+    if (!byDb.has(db)) byDb.set(db, new Map());
+    c = await load(byDb.get(db), name, { settings: s, db });
+  } else c = await load(loaded, name, { settings: s });
+  return { name: c.name, label: c.label, connector: counted(c.name, c.connector) };
+}
+/** Tests only. */
+export const forgetPeopleConnector = () => loaded.clear();
+
+/* Every call of a connector function through the door is counted, by connector and function: what was asked (and so paid) is known
+   whatever the connector. The tests read it; nothing else does. */
+const CALLS = new Map(), wrapped = new WeakMap();
+export const connectorCalls = (name, fn) => CALLS.get(`${name}.${fn}`) || 0;
+export const forgetConnectorCalls = () => CALLS.clear();
+/** Tests only: plant a function of a connector (a slow profile read, an answer out of credits); impl null: the connector has no such
+    function; plantForTests() takes every plant out. */
+const PLANTED = new Map();
+export const plantForTests = (name, fn, impl) => { if (!name) PLANTED.clear(); else PLANTED.set(`${name}.${fn}`, impl); };
+function counted(name, conn) {
+  if (!wrapped.has(conn)) {
+    /* the target is an empty object, so a frozen connector's own properties set no rule on what the door answers */
+    wrapped.set(conn, new Proxy({}, {
+      get(_, k) {
+        const key = `${name}.${String(k)}`, v = PLANTED.has(key) ? PLANTED.get(key) : conn[k];
+        if (typeof v !== "function") return v === null ? undefined : v;
+        return (...a) => { CALLS.set(key, (CALLS.get(key) || 0) + 1); return v.apply(conn, a); };
+      },
+      has: (_, k) => (PLANTED.has(`${name}.${String(k)}`) ? PLANTED.get(`${name}.${String(k)}`) !== null : k in conn),
+      ownKeys: () => Reflect.ownKeys(conn),
+      getOwnPropertyDescriptor: (_, k) => (k in conn ? { value: conn[k], enumerable: true, configurable: true, writable: true } : undefined),
+    }));
+  }
+  return wrapped.get(conn);
+}
+
+const texts = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : []);
+const uniq = (xs) => { const seen = new Set(); return xs.filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+/* The criteria lists that fill a section beside the section's own field. */
+const EXTRA = { ind: "industries", loc: "locations", lang: "languages" };
+
+export function queryOf(c) {
+  const crit = c && typeof c === "object" ? c : {}, F = crit.fields && typeof crit.fields === "object" ? crit.fields : {};
+  const inc = (id) => texts(F[id] && F[id].inc);
+  const sections = {};
+  for (const s of SECTIONS) { const v = uniq([...inc(s), ...texts(crit[EXTRA[s]])]); if (v.length) sections[s] = v; }
+  const groups = F.key && Array.isArray(F.key.groups) ? F.key.groups.flatMap(texts) : [];
+  const words = uniq([...texts(crit.titles), ...inc("titles"), ...texts(crit.skills), ...inc("skills"), ...texts(crit.keywords), ...inc("key"), ...groups,
+    ...texts(crit.companies), ...inc("comp")]);
+  return words.length ? { sections, keywords: words.join(" ") } : { sections };
+}
+export const isEmpty = (q) => !q.keywords && !Object.keys(q.sections).length;
+
+export function personOf(raw, source) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const positions = Array.isArray(r.positions) ? r.positions : [];
+  const now = positions.find((p) => p && p.to == null) || null;
+  return {
+    id: r.id, name: r.name, headline: r.headline ?? null, title: now ? now.title : null, company: now ? now.company ?? null : null,
+    location: r.location ?? null, url: r.url ?? null,
+    skills: Array.isArray(r.skills) ? r.skills : [],
+    languages: Array.isArray(r.languages) ? r.languages.map((l) => l.name) : [],
+    languagesLevel: Array.isArray(r.languages) ? r.languages.map((l) => ({ name: l.name, level: l.level ?? null })) : [],
+    experience: positions.map((p) => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null, current: p.to == null })),
+    education: Array.isArray(r.education) ? r.education.map((e) => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null })) : [],
+    source,
+  };
+}
+
+const WORDS = {
+  "not-connected": ["unavailable", "The people search is not connected yet: open Connections."],
+  refused: ["refused", "The people search refused this request."],
+  unavailable: ["unavailable", "The people search did not answer in time. Try again."],
+  "rate-limited": ["unavailable", "The people search asks to wait before the next search. Try again in a minute."],
+  "not-found": ["not-found", "The people search does not know this person."],
+  invalid: ["invalid", "The people search cannot read these criteria."],
+};
+/** Out of credits has its own sentence, for every connector: a refusal whose own words name credits (renidly and pdl say "no credits left").
+    The connector's words are only read for that one word, never shown. */
+export const OUT_OF_CREDITS = "The people search has no credits left. The people already read are kept. Add credits, then press Continue.";
+export function failOf(err) {
+  if (err && err.name === "KeyFault") return { code: "unavailable", message: err.message };
+  if (err && err.name === "ConnectorError" && err.code === "refused" && /credit/i.test(String(err.message || ""))) return { code: "refused", message: OUT_OF_CREDITS, outOfCredits: true };
+  const w = WORDS[err && err.name === "ConnectorError" ? err.code : ""] || ["unavailable", "The people search could not answer. Try again."];
+  return { code: w[0], message: w[1] };
+}
+
+export async function costOf(c, action) {
+  if (typeof c.connector.cost !== "function") return { action, amount: null, unit: null, label: c.label };
+  const { amount, unit } = await c.connector.cost({ action });
+  return { action, amount, unit, label: c.label };
+}

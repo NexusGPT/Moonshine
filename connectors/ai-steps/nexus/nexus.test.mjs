@@ -1,0 +1,282 @@
+/* Tests of the Nexus AI runner (connectors/ai-steps/nexus/), its Connect window and its set-up command, against the
+   task API stand-in of server/ai/fixtures/task-api-stub.mjs and small stand-ins of this file, all on 127.0.0.1 port 0.
+   Every key, task id and answer here is invented test data; no call leaves this machine.
+   Run: node --test connectors/ai-steps/nexus/nexus.test.mjs */
+
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import http from "node:http";
+import { spawn } from "node:child_process";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { JSDOM } from "jsdom";
+import { startTaskApiStub } from "../../../server/ai/fixtures/task-api-stub.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
+import create, { taskVar } from "./index.mjs";
+import { planTasks, settingLines, makeTasks } from "./setup.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "../../..");
+const KEY = "invented-stand-in-key-4821";
+const STEP_FOLDERS = readdirSync(path.join(ROOT, "ai-steps")).filter((d) => existsSync(path.join(ROOT, "ai-steps", d, "prompt.md"))).sort();
+
+let api;
+before(async () => {
+  api = await startTaskApiStub({ answers: { "task-echo": { echo: "invented" }, "task-text": JSON.stringify({ echo: "from a text" }), "task-list": [1, 2] } });
+});
+after(async () => { await api.close(); });
+
+const req = (step, input = { text: "invented" }) => ({ step, prompt: "Invented prompt.", input, inputSchema: { type: "object" }, outputSchema: { type: "object" }, cases: [] });
+const envOf = (more = {}) => ({ NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY, NEXUS_TASK_FIXTURE_ECHO: "task-echo", ...more });
+const rejectsCode = async (p, code) => {
+  let err;
+  try { await p; } catch (e) { err = e; }
+  assert.ok(err, `expected ConnectorError ${code}, it answered`);
+  assert.equal(err.name, "ConnectorError", String(err));
+  assert.equal(err.code, code, err.message);
+  assert.ok(!err.message.includes(KEY), "the key is in an error text");
+  return err;
+};
+
+/** A stand-in on 127.0.0.1 port 0 that answers every request with one status and body, and keeps the calls. */
+async function fixed(status, body) {
+  const calls = [];
+  const server = http.createServer((q, s) => { let raw = ""; q.on("data", (c) => { raw += c; }); q.on("end", () => { calls.push({ method: q.method, path: q.url, body: raw ? JSON.parse(raw) : null }); s.writeHead(status, { "content-type": "application/json" }); s.end(typeof body === "string" ? body : JSON.stringify(body)); }); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  return { url: `http://127.0.0.1:${server.address().port}`, calls, close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }) };
+}
+
+test("the task variable of a step: NEXUS_TASK_ and the step name upper case, dashes to underscores", () => {
+  assert.equal(taskVar("read-need"), "NEXUS_TASK_READ_NEED");
+  assert.equal(taskVar("fixture-echo"), "NEXUS_TASK_FIXTURE_ECHO");
+});
+
+test("run() posts { input } to /v1/tasks/<id>/run with the key as a Bearer header and answers { output, sample: false }", async () => {
+  const before = api.calls.length;
+  const r = await create({ env: envOf() }).run(req("fixture-echo"));
+  assert.deepEqual(r, { output: { echo: "invented" }, sample: false });
+  assert.deepEqual(api.calls.slice(before), [{ method: "POST", path: "/v1/tasks/task-echo/run", body: { input: { text: "invented" } } }]);
+});
+
+test("an output sent as a JSON text is read as the object it holds", async () => {
+  const r = await create({ env: envOf({ NEXUS_TASK_FIXTURE_ECHO: "task-text" }) }).run(req("fixture-echo"));
+  assert.deepEqual(r, { output: { echo: "from a text" }, sample: false });
+});
+
+test("an output that is not an object is refused (the contract's output is a map)", async () => {
+  await rejectsCode(create({ env: envOf({ NEXUS_TASK_FIXTURE_ECHO: "task-list" }) }).run(req("fixture-echo")), "refused");
+});
+
+test("no key, no address or no task id for the step: not-connected, naming the variable and never a value", async () => {
+  const e1 = await rejectsCode(create({ env: envOf({ NEXUS_API_KEY: "" }) }).run(req("fixture-echo")), "not-connected");
+  assert.match(e1.message, /NEXUS_API_KEY/);
+  const e2 = await rejectsCode(create({ env: envOf({ NEXUS_BASE_URL: " " }) }).run(req("fixture-echo")), "not-connected");
+  assert.match(e2.message, /NEXUS_BASE_URL/);
+  const e3 = await rejectsCode(create({ env: envOf() }).run(req("read-need")), "not-connected");
+  assert.match(e3.message, /NEXUS_TASK_READ_NEED/);
+  assert.match(e3.message, /setup:nexus-ai/);
+});
+
+test("an input outside the contract's shape is invalid and makes no call", async () => {
+  const before = api.calls.length;
+  await rejectsCode(create({ env: envOf() }).run({ step: "Not A Step", input: {} }), "invalid");
+  assert.equal(api.calls.length, before);
+});
+
+test("the service's answers map to the contract's error words", async () => {
+  await rejectsCode(create({ env: envOf({ NEXUS_TASK_FIXTURE_ECHO: "task-unknown" }) }).run(req("fixture-echo")), "not-found");
+  for (const [status, code] of [[401, "refused"], [403, "refused"], [429, "rate-limited"], [500, "unavailable"], [400, "refused"]]) {
+    const s = await fixed(status, { error: { code: "invented", message: `echo of ${KEY}` } });
+    try { await rejectsCode(create({ env: envOf({ NEXUS_BASE_URL: s.url }) }).run(req("fixture-echo")), code); } finally { await s.close(); }
+  }
+  const s = await fixed(200, "not json");
+  try { await rejectsCode(create({ env: envOf({ NEXUS_BASE_URL: s.url }) }).run(req("fixture-echo")), "refused"); } finally { await s.close(); }
+  const gone = await fixed(200, {});
+  const url = gone.url;
+  await gone.close();
+  await rejectsCode(create({ env: envOf({ NEXUS_BASE_URL: url }) }).run(req("fixture-echo")), "unavailable");
+});
+
+test("a wrong key is refused by the service: refused", async () => {
+  const s = await fixed(401, { error: { code: "refused" } });
+  try { await rejectsCode(create({ env: envOf({ NEXUS_BASE_URL: s.url }) }).run(req("fixture-echo")), "refused"); } finally { await s.close(); }
+});
+
+test("connect.test: no key is failed in words; a key the service takes is connected; a typed key wins over the environment's", async () => {
+  const none = await create({ env: envOf({ NEXUS_API_KEY: "" }) }).connect.test({});
+  assert.equal(none.state, "failed");
+  assert.match(none.reason, /key/);
+  assert.deepEqual(await create({ env: envOf() }).connect.test({}), { state: "connected" });
+  const s = await fixed(401, { error: { code: "refused" } });
+  try {
+    const r = await create({ env: envOf({ NEXUS_BASE_URL: s.url }) }).connect.test({ key: "invented-typed-key" });
+    assert.equal(r.state, "failed");
+    assert.ok(!r.reason.includes("invented-typed-key"));
+    assert.equal(s.calls.length, 1);
+  } finally { await s.close(); }
+  const before = api.calls.length;
+  await create({ env: envOf({ NEXUS_API_KEY: "" }) }).connect.test({ key: "invented-typed-key" });
+  assert.equal(api.calls.length, before + 1, "the typed key was used");
+  const gone = await fixed(200, {});
+  const url = gone.url;
+  await gone.close();
+  const down = await create({ env: envOf({ NEXUS_BASE_URL: url }) }).connect.test({});
+  assert.equal(down.state, "failed");
+});
+
+test("every contract test of the kind passes on connectors/ai-steps/nexus against the stand-in", async () => {
+  const keep = { ...process.env };
+  Object.assign(process.env, { NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY, NEXUS_TASK_CONTRACT_TEST: "task-echo" });
+  try {
+    const results = await runContract("ai-steps", "nexus");
+    assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
+    assert.ok(results.some((r) => r.test === "connect-window" && r.ok));
+    assert.ok(results.some((r) => r.test === "window-calls" && r.ok));
+  } finally {
+    for (const k of ["NEXUS_BASE_URL", "NEXUS_API_KEY", "NEXUS_TASK_CONTRACT_TEST"]) if (k in keep) process.env[k] = keep[k]; else delete process.env[k];
+  }
+});
+
+/* ---- the Connect window ---- */
+const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
+const WIN = path.join(HERE, "connect-window.js");
+async function render(answer, state = { state: "not-connected", last4: "invented9xyz" }) {
+  const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
+  const calls = [];
+  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.eval(readFileSync(KIT, "utf8"));
+  const mod = await import(pathToFileURL(WIN).href);
+  const done = [];
+  dom.window.ConnectKit.open(mod, { kind: "ai-steps", name: "nexus", state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  return { doc: dom.window.document, calls, done };
+}
+
+test("the window draws through the kit only and names no route", () => {
+  const src = readFileSync(WIN, "utf8");
+  assert.doesNotMatch(src, /\/api\//);
+  assert.doesNotMatch(src, /innerHTML|fetch\(/);
+});
+
+test("the window shows a key box with the last 4 characters only, the Test button, the state line, and how tasks are made", async () => {
+  const { doc } = await render({ state: "connected" });
+  assert.equal(doc.querySelector(".ck-key").getAttribute("type"), "password");
+  assert.equal(doc.querySelector(".ck-last4").textContent, "Kept key ends in 9xyz");
+  assert.ok(!doc.body.innerHTML.includes("invented9xyz"));
+  assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
+  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected yet");
+  assert.match(doc.body.textContent, /npm run setup:nexus-ai/);
+  assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur/);
+});
+
+test("Test posts the typed key to the connector's own test route and answers connected once", async () => {
+  const { doc, calls, done } = await render({ state: "connected" });
+  doc.querySelector(".ck-key").value = "invented-typed-key";
+  doc.querySelector(".ck-test").click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual(calls, [{ url: "/api/v3/connections/ai-steps/nexus/test", method: "POST", body: { key: "invented-typed-key" } }]);
+  assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
+  assert.deepEqual(done, [{ result: "connected" }]);
+});
+
+test("a failed test shows the reason in words and answers nothing yet", async () => {
+  const { doc, done } = await render({ state: "failed", reason: "the service refused the key" });
+  doc.querySelector(".ck-test").click();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the service refused the key");
+  assert.deepEqual(done, []);
+});
+
+/* ---- the set-up command ---- */
+function runNode(args, env) {
+  return new Promise((resolve) => {
+    const p = spawn(process.execPath, args, { cwd: ROOT, env: { PATH: process.env.PATH, ...env } });
+    let out = "";
+    p.stdout.on("data", (c) => { out += c; });
+    p.stderr.on("data", (c) => { out += c; });
+    p.on("close", (code) => resolve({ code, out }));
+  });
+}
+
+test("planTasks: one task per step folder of ai-steps/, with its prompt, schemas and variable", () => {
+  const plan = planTasks();
+  assert.deepEqual(plan.map((t) => t.step), STEP_FOLDERS);
+  assert.equal(plan.length, 12);
+  for (const t of plan) {
+    assert.equal(t.name, `moonshine-${t.step}`);
+    assert.equal(t.variable, taskVar(t.step));
+    assert.ok(t.prompt.length > 0);
+    if (t.missing.length) assert.deepEqual([t.inputSchema, t.outputSchema], [null, null]);
+    else assert.ok(typeof t.inputSchema === "object" && typeof t.outputSchema === "object");
+  }
+});
+
+/** The plan of the twelve folders with an invented schema where a folder has none yet (the folders' lane fills them). */
+const readyPlan = () => planTasks().map((t) => ({ ...t, inputSchema: t.inputSchema ?? { type: "object" }, outputSchema: t.outputSchema ?? { type: "object" }, missing: [] }));
+
+test("a step folder without its schemas stops the set-up in words before any call", async () => {
+  const s = await fixed(201, { id: "task-never" });
+  try {
+    const plan = [...readyPlan().slice(1), { ...readyPlan()[0], inputSchema: null, outputSchema: null, missing: ["input.schema.json", "output.schema.json"] }];
+    const e = await rejectsCode(makeTasks({ env: { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY }, plan }), "invalid");
+    assert.match(e.message, new RegExp(`${plan.at(-1).folder} has no input.schema.json, output.schema.json`));
+    assert.equal(s.calls.length, 0);
+  } finally { await s.close(); }
+});
+
+test("settingLines: one environment line per task and the ai_steps lines of the settings file", () => {
+  const lines = settingLines([{ step: "read-need", variable: "NEXUS_TASK_READ_NEED", id: "task-a" }]);
+  assert.ok(lines.includes("NEXUS_TASK_READ_NEED=task-a"));
+  assert.ok(lines.includes("ai_steps:"));
+  assert.ok(lines.includes("  read-need: { runner: nexus }"));
+});
+
+test("--dry-run lists one task per step folder and the setting lines, and calls nothing", async () => {
+  const before = api.calls.length;
+  const r = await runNode(["scripts/setup-nexus-ai.mjs", "--dry-run"], { NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY });
+  assert.equal(r.code, 0, r.out);
+  for (const s of STEP_FOLDERS) assert.match(r.out, new RegExp(`^would make task moonshine-${s} from ai-steps/${s}/`, "m"));
+  assert.equal(r.out.split("\n").filter((l) => l.startsWith("would make task ")).length, STEP_FOLDERS.length);
+  assert.match(r.out, /^NEXUS_TASK_READ_NEED=<the id made>$/m);
+  assert.match(r.out, /^ {2}fit-application: \{ runner: nexus \}$/m);
+  assert.ok(!r.out.includes(KEY), "the key is printed");
+  assert.equal(api.calls.length, before);
+  const r2 = await runNode(["connectors/ai-steps/nexus/setup.mjs", "--dry-run"], {});
+  assert.equal(r2.code, 0, r2.out);
+  assert.equal(r2.out.split("\n").filter((l) => l.startsWith("would make task ")).length, STEP_FOLDERS.length);
+});
+
+test("makeTasks posts one task per step to /v1/tasks and answers their ids; a task already set is kept", async () => {
+  let n = 0;
+  const calls = [];
+  const server = http.createServer((q, s) => { let raw = ""; q.on("data", (c) => { raw += c; }); q.on("end", () => { calls.push({ method: q.method, path: q.url, auth: q.headers.authorization, body: JSON.parse(raw) }); s.writeHead(201, { "content-type": "application/json" }); s.end(JSON.stringify({ id: `task-made-${++n}` })); }); });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const made = await makeTasks({ env: { NEXUS_BASE_URL: url, NEXUS_API_KEY: KEY, NEXUS_TASK_READ_NEED: "task-kept" }, plan: readyPlan() });
+    assert.equal(made.length, 12);
+    assert.deepEqual(made.find((t) => t.step === "read-need"), { step: "read-need", variable: "NEXUS_TASK_READ_NEED", id: "task-kept", kept: true });
+    assert.equal(calls.length, 11);
+    assert.ok(calls.every((c) => c.method === "POST" && c.path === "/v1/tasks" && c.auth === `Bearer ${KEY}`));
+    const one = calls.find((c) => c.body.name === "moonshine-judge-profile");
+    assert.deepEqual(Object.keys(one.body).sort(), ["inputSchema", "name", "outputSchema", "prompt"]);
+    assert.equal(one.body.prompt, readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8"));
+    assert.deepEqual(one.body.inputSchema, readyPlan().find((t) => t.step === "judge-profile").inputSchema);
+  } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+});
+
+test("the set-up without a key stops in words before any call", async () => {
+  const r = await runNode(["scripts/setup-nexus-ai.mjs"], { NEXUS_BASE_URL: api.url });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /NEXUS_API_KEY/);
+});
+
+/* ---- the cases of a step on the stand-in ---- */
+test("cases-on-stub runs npm run cases of a step on the Nexus runner against the stand-in: one line per case and a total", async () => {
+  const r = await runNode(["connectors/ai-steps/nexus/cases-on-stub.mjs", "fixture-echo"], {});
+  const lines = r.out.trim().split("\n");
+  const caseLines = lines.filter((l) => /^(pass|FAIL) {2}case /.test(l));
+  assert.equal(caseLines.length, 3, r.out);
+  assert.match(lines.at(-1), /^\d of 3 pass$/);
+  assert.ok(caseLines.some((l) => l.startsWith("pass  case a-sentence")), r.out);
+});

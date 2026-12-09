@@ -1,0 +1,34 @@
+{
+  "note": "A confirmed meeting with a calendar day: prepare_meeting with that date.",
+  "input": {
+    "reply": "Parfait, rendez-vous lundi 14 décembre à 10h.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Je vous propose un entretien lundi 14 décembre à 10h pour le poste de Procurement Lead.",
+        "at": "2026-12-08 14:00"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "interested",
+    "need_id": "n1",
+    "next_step": {
+      "action": "prepare_meeting",
+      "text": "Prepare the interview on Monday 14 December at 10:00",
+      "date": "2026-12-14"
+    },
+    "language": "fr"
+  }
+}

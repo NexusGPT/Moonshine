@@ -1,0 +1,26 @@
+{
+  "acc-li-ok": {
+    "object": "Account", "type": "LINKEDIN", "id": "acc-li-ok", "name": "Liora Penhallow",
+    "created_at": "2026-11-20T09:00:00.000Z",
+    "connection_params": { "im": { "id": "ACoAAinventedLiora", "username": "Liora Penhallow", "publicIdentifier": "liora-penhallow-invented", "premiumId": null, "premiumContractId": null, "premiumFeatures": [], "organizations": [] } },
+    "groups": [], "sources": [{ "id": "acc-li-ok_MESSAGING", "status": "OK" }]
+  },
+  "acc-li-seat": {
+    "object": "Account", "type": "LINKEDIN", "id": "acc-li-seat", "name": "Tobiah Quellmar",
+    "created_at": "2026-11-21T09:00:00.000Z",
+    "connection_params": { "im": { "id": "ACoAAinventedTobiah", "username": "Tobiah Quellmar", "publicIdentifier": "tobiah-quellmar-invented", "premiumId": "999001", "premiumContractId": "contract-invented-1", "premiumFeatures": ["recruiter"], "organizations": [] } },
+    "groups": [], "sources": [{ "id": "acc-li-seat_MESSAGING", "status": "OK" }, { "id": "acc-li-seat_RECRUITER", "status": "OK" }]
+  },
+  "acc-li-error": {
+    "object": "Account", "type": "LINKEDIN", "id": "acc-li-error", "name": "Amaya Corvellin",
+    "created_at": "2026-11-22T09:00:00.000Z",
+    "connection_params": { "im": { "id": "ACoAAinventedAmaya", "username": "Amaya Corvellin", "premiumId": null, "premiumContractId": null, "premiumFeatures": [], "organizations": [] } },
+    "groups": [], "sources": [{ "id": "acc-li-error_MESSAGING", "status": "ERROR" }]
+  },
+  "acc-ol-creds": {
+    "object": "Account", "type": "OUTLOOK", "id": "acc-ol-creds", "name": "Liora Penhallow",
+    "created_at": "2026-11-20T09:05:00.000Z",
+    "connection_params": { "mail": { "id": "mail-invented-1", "username": "liora.penhallow@example.test" }, "calendar": { "id": "cal-invented-1", "username": "liora.penhallow@example.test" } },
+    "groups": [], "sources": [{ "id": "acc-ol-creds_MAILS", "status": "CREDENTIALS" }, { "id": "acc-ol-creds_CALENDAR", "status": "OK" }]
+  }
+}

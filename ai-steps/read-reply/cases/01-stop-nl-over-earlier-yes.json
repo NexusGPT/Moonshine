@@ -1,0 +1,44 @@
+{
+  "note": "A yes earlier in the thread does not hold: the stop wins.",
+  "input": {
+    "reply": "Ik wil niet meer gecontacteerd worden, graag mijn gegevens wissen.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Mag ik u de rol Procurement Lead sturen?",
+        "at": "2026-12-04 10:15"
+      },
+      {
+        "from": "them",
+        "text": "Ja graag.",
+        "at": "2026-12-04 11:00"
+      },
+      {
+        "from": "us",
+        "text": "Hier is de rol, nog interesse?",
+        "at": "2026-12-07 09:00"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "stop",
+    "need_id": "n1",
+    "next_step": {
+      "action": "stop",
+      "text": "Stop all contact with this person, on any need or channel",
+      "date": null
+    },
+    "language": "nl"
+  }
+}

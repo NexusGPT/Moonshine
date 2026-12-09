@@ -1,0 +1,100 @@
+{
+  "note": "invented; French text, a homograph (SOC), an unnamed tool, a form nobody writes",
+  "input": {
+    "text": "Analyste SOC niveau 2 pour notre centre de cyberdéfense, maîtrise d'un SIEM exigée",
+    "specialty": {
+      "fr": "analyste SOC",
+      "nl": "SOC-analist",
+      "en": "SOC analyst"
+    },
+    "terms": [
+      {
+        "term": "analyste SOC",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "SOC analyst",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "SOC",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "cybersécurité",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "analyste",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "QRadar",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "analyste cyberdéfense SOC",
+        "langs": [
+          "fr"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "verdicts": [
+      {
+        "keep": true,
+        "term": "analyste SOC",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "SOC analyst",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "SOC",
+        "reason": "ambiguous"
+      },
+      {
+        "keep": true,
+        "term": "cybersécurité",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "analyste",
+        "reason": "generic"
+      },
+      {
+        "keep": false,
+        "term": "QRadar",
+        "reason": "unnamed_tool"
+      },
+      {
+        "keep": false,
+        "term": "analyste cyberdéfense SOC",
+        "reason": "not_written"
+      }
+    ]
+  }
+}

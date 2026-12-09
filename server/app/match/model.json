@@ -1,0 +1,257 @@
+{
+ "arm": "APP",
+ "made": "2026-12-08T01:38:25.262Z",
+ "learnedFrom": {
+  "needs": 59,
+  "positives": 258,
+  "negativesPerNeed": 200,
+  "hardNegativesPerNeed": 0,
+  "seed": 20261208
+ },
+ "folds": [
+  {
+   "fold": 1,
+   "needs": 12,
+   "in50": 0.3430555555555556,
+   "in200": 0.5097222222222222
+  },
+  {
+   "fold": 2,
+   "needs": 12,
+   "in50": 0.3564484126984127,
+   "in200": 0.5517857142857142
+  },
+  {
+   "fold": 3,
+   "needs": 12,
+   "in50": 0.4222222222222223,
+   "in200": 0.6298611111111111
+  },
+  {
+   "fold": 4,
+   "needs": 12,
+   "in50": 0.19523809523809524,
+   "in200": 0.47956349206349197
+  },
+  {
+   "fold": 5,
+   "needs": 11,
+   "in50": 0.446969696969697,
+   "in200": 0.631818181818182
+  }
+ ],
+ "features": [
+  {
+   "name": "W_hits_t",
+   "how": "groups of today's keyword writer found in the title (count)"
+  },
+  {
+   "name": "W_bm25_t",
+   "how": "bm25f score (k1 1.2, b 0.75) of today's keyword writer groups in the title"
+  },
+  {
+   "name": "X_bm25_t",
+   "how": "bm25f score of the job text's words (stop words removed) in the title"
+  },
+  {
+   "name": "W_hits_s",
+   "how": "groups of today's keyword writer found in the skills, tools, expertise and activity areas (count)"
+  },
+  {
+   "name": "W_bm25_s",
+   "how": "bm25f score (k1 1.2, b 0.75) of today's keyword writer groups in the skills, tools, expertise and activity areas"
+  },
+  {
+   "name": "X_bm25_s",
+   "how": "bm25f score of the job text's words (stop words removed) in the skills, tools, expertise and activity areas"
+  },
+  {
+   "name": "W_hits_o",
+   "how": "groups of today's keyword writer found in the summary, description, training and diplomas (count)"
+  },
+  {
+   "name": "W_bm25_o",
+   "how": "bm25f score (k1 1.2, b 0.75) of today's keyword writer groups in the summary, description, training and diplomas"
+  },
+  {
+   "name": "X_bm25_o",
+   "how": "bm25f score of the job text's words (stop words removed) in the summary, description, training and diplomas"
+  },
+  {
+   "name": "W_hits_c",
+   "how": "groups of today's keyword writer found in the CV records (count)"
+  },
+  {
+   "name": "W_bm25_c",
+   "how": "bm25f score (k1 1.2, b 0.75) of today's keyword writer groups in the CV records"
+  },
+  {
+   "name": "X_bm25_c",
+   "how": "bm25f score of the job text's words (stop words removed) in the CV records"
+  },
+  {
+   "name": "len_t",
+   "how": "log(1 + number of words) of the title"
+  },
+  {
+   "name": "len_s",
+   "how": "log(1 + number of words) of the skills, tools, expertise and activity areas"
+  },
+  {
+   "name": "len_o",
+   "how": "log(1 + number of words) of the summary, description, training and diplomas"
+  },
+  {
+   "name": "len_c",
+   "how": "log(1 + number of words) of the CV records"
+  },
+  {
+   "name": "kind_employee",
+   "how": "1 when the person is an employee (resource), 0 for a candidate"
+  },
+  {
+   "name": "existed",
+   "how": "1 when the person's record was created before the need's date D"
+  },
+  {
+   "name": "age_log",
+   "how": "log(1 + days from the record's creation to D), 0 when created after D"
+  },
+  {
+   "name": "act90",
+   "how": "actions about the person dated in the 90 days before D (count)"
+  },
+  {
+   "name": "act365",
+   "how": "actions about the person dated in the 365 days before D (count)"
+  },
+  {
+   "name": "act_days_log",
+   "how": "log(1 + days from the last action before D to D), log(3651) when none"
+  },
+  {
+   "name": "prop_before",
+   "how": "proposals of the person to other needs dated before D (count)"
+  },
+  {
+   "name": "prop365",
+   "how": "proposals of the person to other needs in the 365 days before D (count)"
+  },
+  {
+   "name": "prop_days_log",
+   "how": "log(1 + days from the last earlier proposal to D), log(3651) when none"
+  },
+  {
+   "name": "same_company",
+   "how": "1 when an earlier proposal before D was for the need's company"
+  },
+  {
+   "name": "employee",
+   "how": "1 when the person is an employee (resource), 0 for a candidate"
+  }
+ ],
+ "model": {
+  "kind": "logistic regression on standardised features",
+  "intercept": -4.725232695069393,
+  "weights": [
+   -0.03044962346263935,
+   0.07932401856695391,
+   0.16512953059596966,
+   0.223619599469856,
+   0.08275979572595918,
+   0.04707791307262329,
+   0.039163606975082456,
+   0.03713165849748785,
+   -0.0977728512602698,
+   0,
+   0,
+   0,
+   0.1419491559345742,
+   0.16497594122836962,
+   -0.0028186980321327337,
+   0,
+   0.1146842499972108,
+   0.036645030314800084,
+   -0.030177413509915013,
+   0.09077077299643053,
+   -0.060322376816990125,
+   -0.24047795675816636,
+   0.004147546043003451,
+   0.05038366674727329,
+   -0.19483236567004697,
+   0.12725517882149853,
+   0.1146842499972108
+  ],
+  "means": [
+   0.007463924365566437,
+   0.004503680791333256,
+   0.02866097565584019,
+   0.06452147951567397,
+   0.044446742507820755,
+   0.3266660077857291,
+   0.012274008956709258,
+   0.0191602719019926,
+   0.3563301056564145,
+   0,
+   0,
+   0,
+   0.17524390796816894,
+   0.46403643047459525,
+   1.4538277258800156,
+   0,
+   0.028611710068004448,
+   0.9565433736939405,
+   5.292575172912999,
+   0.04619339857356092,
+   0.11328578537070857,
+   7.951051780491071,
+   0.07646375850058038,
+   0.0706584839940287,
+   8.068254697287388,
+   0.007546856858517175,
+   0.028611710068004448
+  ],
+  "spreads": [
+   0.09076088985978178,
+   0.06037487680984013,
+   0.15146304523338336,
+   0.3990162776054293,
+   0.3214526127526335,
+   1.4438158411278834,
+   0.11739679518561297,
+   0.20171260949853514,
+   0.7201250729558659,
+   1,
+   1,
+   1,
+   0.5144399197907837,
+   1.3690364600533638,
+   1.0047428717105278,
+   1,
+   0.16671256735766218,
+   0.20388268179584637,
+   1.4121716158739093,
+   0.3164205014478003,
+   0.539165331816344,
+   1.008572681483242,
+   0.5678028713691353,
+   0.5362771799823891,
+   0.7566459569095816,
+   0.08654421881370616,
+   0.16671256735766218
+  ],
+  "byKind": null
+ },
+ "settings": {
+  "negatives": 200,
+  "learner": "linear",
+  "linear": {
+   "lambda": 0.01,
+   "iters": 400,
+   "lr": 0.5
+  },
+  "cvChars": 1,
+  "joinedFields": [],
+  "inputs": "need: title, job text (optional), today's keyword writer answer (optional), date, company id, manager id; person: record text, CV records, dated facts"
+ }
+}

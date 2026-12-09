@@ -1,0 +1,13 @@
+{
+  "note": "Another language's wording passes; a stated exclusion holds the term only in the excluded kind of role.",
+  "input": { "text": "Works as a forklift driver in a warehouse, the forklift licence is required. Not forklift sales.", "kind": "must", "name": "forklift driver; forklift licence", "today": "2026-12-09" },
+  "expected": {
+    "must_match": [
+      { "label": "Dutch wording heftruckchauffeur with forklift licence: same job in another language", "profile": { "positions": [{ "title": "Heftruckchauffeur", "company": "Kadenwyck Foods SA", "from": 2018, "to": 2024, "description": "Laden en lossen met de heftruck in een magazijn, met heftruckattest.", "industry": "Voeding" }], "skills": ["heftruckattest"], "languages": ["Nederlands", "Frans"], "education": [], "location": "Aalst", "headline": null, "summary": null } }
+    ],
+    "must_not_match": [
+      { "label": "Forklift SALES role: forklift word only in the excluded kind of job", "profile": { "positions": [{ "title": "Forklift sales representative", "company": "Lumenhal SAS", "from": 2019, "to": 2024, "description": "Sells forklift trucks to warehouses.", "industry": "Trade" }], "skills": [], "languages": ["French"], "education": [], "location": "Liège", "headline": null, "summary": null } },
+      { "label": "Warehouse operator, no forklift driving and no licence: neighbouring job", "profile": { "positions": [{ "title": "Warehouse operator", "company": "Brivane Group", "from": 2018, "to": 2024, "description": "Picks and packs orders by hand.", "industry": "Logistics" }], "skills": ["order picking"], "languages": ["Dutch"], "education": [], "location": "Gent", "headline": null, "summary": null } }
+    ]
+  }
+}

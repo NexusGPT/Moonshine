@@ -1,0 +1,545 @@
+{
+ "note": "Invented factor marks for the 12 invented people of journeys/fixtures/app/people-search-contract-manager.json (same ids). Test data only.",
+ "people": [
+  {
+   "personId": "test-person-10",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": null,
+     "basisLine": null
+    },
+    {
+     "factor": "studies",
+     "mark": 2,
+     "basisLine": "Invented line: studies mark 2."
+    },
+    {
+     "factor": "languages",
+     "mark": 4,
+     "basisLine": "Invented line: languages mark 4."
+    },
+    {
+     "factor": "location",
+     "mark": 1,
+     "basisLine": "Invented line: location mark 1."
+    },
+    {
+     "factor": "certifications",
+     "mark": 2,
+     "basisLine": "Invented line: certifications mark 2."
+    },
+    {
+     "factor": "sector",
+     "mark": 1,
+     "basisLine": "Invented line: sector mark 1."
+    },
+    {
+     "factor": "seniority",
+     "mark": null,
+     "basisLine": null
+    },
+    {
+     "factor": "availability",
+     "mark": 3,
+     "basisLine": "Invented line: availability mark 3."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-11",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 3,
+     "basisLine": "Invented line: experience mark 3."
+    },
+    {
+     "factor": "studies",
+     "mark": 1,
+     "basisLine": "Invented line: studies mark 1."
+    },
+    {
+     "factor": "languages",
+     "mark": 2,
+     "basisLine": "Invented line: languages mark 2."
+    },
+    {
+     "factor": "location",
+     "mark": 4,
+     "basisLine": "Invented line: location mark 4."
+    },
+    {
+     "factor": "certifications",
+     "mark": 2,
+     "basisLine": "Invented line: certifications mark 2."
+    },
+    {
+     "factor": "sector",
+     "mark": 3,
+     "basisLine": "Invented line: sector mark 3."
+    },
+    {
+     "factor": "seniority",
+     "mark": 2,
+     "basisLine": "Invented line: seniority mark 2."
+    },
+    {
+     "factor": "availability",
+     "mark": 2,
+     "basisLine": "Invented line: availability mark 2."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-12",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 0,
+     "basisLine": "Invented line: experience mark 0."
+    },
+    {
+     "factor": "studies",
+     "mark": 0,
+     "basisLine": "Invented line: studies mark 0."
+    },
+    {
+     "factor": "languages",
+     "mark": 0,
+     "basisLine": "Invented line: languages mark 0."
+    },
+    {
+     "factor": "location",
+     "mark": 2,
+     "basisLine": "Invented line: location mark 2."
+    },
+    {
+     "factor": "certifications",
+     "mark": 1,
+     "basisLine": "Invented line: certifications mark 1."
+    },
+    {
+     "factor": "sector",
+     "mark": 0,
+     "basisLine": "Invented line: sector mark 0."
+    },
+    {
+     "factor": "seniority",
+     "mark": 0,
+     "basisLine": "Invented line: seniority mark 0."
+    },
+    {
+     "factor": "availability",
+     "mark": 2,
+     "basisLine": "Invented line: availability mark 2."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-01",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 4,
+     "basisLine": "Invented line: experience mark 4."
+    },
+    {
+     "factor": "studies",
+     "mark": 3,
+     "basisLine": "Invented line: studies mark 3."
+    },
+    {
+     "factor": "languages",
+     "mark": 4,
+     "basisLine": "Invented line: languages mark 4."
+    },
+    {
+     "factor": "location",
+     "mark": 4,
+     "basisLine": "Invented line: location mark 4."
+    },
+    {
+     "factor": "certifications",
+     "mark": 2,
+     "basisLine": "Invented line: certifications mark 2."
+    },
+    {
+     "factor": "sector",
+     "mark": 4,
+     "basisLine": "Invented line: sector mark 4."
+    },
+    {
+     "factor": "seniority",
+     "mark": 4,
+     "basisLine": "Invented line: seniority mark 4."
+    },
+    {
+     "factor": "availability",
+     "mark": 1,
+     "basisLine": "Invented line: availability mark 1."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-02",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 3,
+     "basisLine": "Invented line: experience mark 3."
+    },
+    {
+     "factor": "studies",
+     "mark": 2,
+     "basisLine": "Invented line: studies mark 2."
+    },
+    {
+     "factor": "languages",
+     "mark": 3,
+     "basisLine": "Invented line: languages mark 3."
+    },
+    {
+     "factor": "location",
+     "mark": 4,
+     "basisLine": "Invented line: location mark 4."
+    },
+    {
+     "factor": "certifications",
+     "mark": null,
+     "basisLine": null
+    },
+    {
+     "factor": "sector",
+     "mark": 3,
+     "basisLine": "Invented line: sector mark 3."
+    },
+    {
+     "factor": "seniority",
+     "mark": 3,
+     "basisLine": "Invented line: seniority mark 3."
+    },
+    {
+     "factor": "availability",
+     "mark": 2,
+     "basisLine": "Invented line: availability mark 2."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-03",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 1,
+     "basisLine": "Invented line: experience mark 1."
+    },
+    {
+     "factor": "studies",
+     "mark": 4,
+     "basisLine": "Invented line: studies mark 4."
+    },
+    {
+     "factor": "languages",
+     "mark": 2,
+     "basisLine": "Invented line: languages mark 2."
+    },
+    {
+     "factor": "location",
+     "mark": 1,
+     "basisLine": "Invented line: location mark 1."
+    },
+    {
+     "factor": "certifications",
+     "mark": 4,
+     "basisLine": "Invented line: certifications mark 4."
+    },
+    {
+     "factor": "sector",
+     "mark": 0,
+     "basisLine": "Invented line: sector mark 0."
+    },
+    {
+     "factor": "seniority",
+     "mark": 1,
+     "basisLine": "Invented line: seniority mark 1."
+    },
+    {
+     "factor": "availability",
+     "mark": 4,
+     "basisLine": "Invented line: availability mark 4."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-04",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 2,
+     "basisLine": "Invented line: experience mark 2."
+    },
+    {
+     "factor": "studies",
+     "mark": 1,
+     "basisLine": "Invented line: studies mark 1."
+    },
+    {
+     "factor": "languages",
+     "mark": 4,
+     "basisLine": "Invented line: languages mark 4."
+    },
+    {
+     "factor": "location",
+     "mark": 3,
+     "basisLine": "Invented line: location mark 3."
+    },
+    {
+     "factor": "certifications",
+     "mark": 1,
+     "basisLine": "Invented line: certifications mark 1."
+    },
+    {
+     "factor": "sector",
+     "mark": 2,
+     "basisLine": "Invented line: sector mark 2."
+    },
+    {
+     "factor": "seniority",
+     "mark": 2,
+     "basisLine": "Invented line: seniority mark 2."
+    },
+    {
+     "factor": "availability",
+     "mark": null,
+     "basisLine": null
+    }
+   ]
+  },
+  {
+   "personId": "test-person-05",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 0,
+     "basisLine": "Invented line: experience mark 0."
+    },
+    {
+     "factor": "studies",
+     "mark": 2,
+     "basisLine": "Invented line: studies mark 2."
+    },
+    {
+     "factor": "languages",
+     "mark": 1,
+     "basisLine": "Invented line: languages mark 1."
+    },
+    {
+     "factor": "location",
+     "mark": 0,
+     "basisLine": "Invented line: location mark 0."
+    },
+    {
+     "factor": "certifications",
+     "mark": 0,
+     "basisLine": "Invented line: certifications mark 0."
+    },
+    {
+     "factor": "sector",
+     "mark": 1,
+     "basisLine": "Invented line: sector mark 1."
+    },
+    {
+     "factor": "seniority",
+     "mark": 0,
+     "basisLine": "Invented line: seniority mark 0."
+    },
+    {
+     "factor": "availability",
+     "mark": 3,
+     "basisLine": "Invented line: availability mark 3."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-06",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 4,
+     "basisLine": "Invented line: experience mark 4."
+    },
+    {
+     "factor": "studies",
+     "mark": 0,
+     "basisLine": "Invented line: studies mark 0."
+    },
+    {
+     "factor": "languages",
+     "mark": 2,
+     "basisLine": "Invented line: languages mark 2."
+    },
+    {
+     "factor": "location",
+     "mark": 2,
+     "basisLine": "Invented line: location mark 2."
+    },
+    {
+     "factor": "certifications",
+     "mark": 3,
+     "basisLine": "Invented line: certifications mark 3."
+    },
+    {
+     "factor": "sector",
+     "mark": 4,
+     "basisLine": "Invented line: sector mark 4."
+    },
+    {
+     "factor": "seniority",
+     "mark": 4,
+     "basisLine": "Invented line: seniority mark 4."
+    },
+    {
+     "factor": "availability",
+     "mark": 0,
+     "basisLine": "Invented line: availability mark 0."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-07",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 2,
+     "basisLine": "Invented line: experience mark 2."
+    },
+    {
+     "factor": "studies",
+     "mark": 4,
+     "basisLine": "Invented line: studies mark 4."
+    },
+    {
+     "factor": "languages",
+     "mark": 0,
+     "basisLine": "Invented line: languages mark 0."
+    },
+    {
+     "factor": "location",
+     "mark": 4,
+     "basisLine": "Invented line: location mark 4."
+    },
+    {
+     "factor": "certifications",
+     "mark": 1,
+     "basisLine": "Invented line: certifications mark 1."
+    },
+    {
+     "factor": "sector",
+     "mark": null,
+     "basisLine": null
+    },
+    {
+     "factor": "seniority",
+     "mark": 2,
+     "basisLine": "Invented line: seniority mark 2."
+    },
+    {
+     "factor": "availability",
+     "mark": 2,
+     "basisLine": "Invented line: availability mark 2."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-08",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 1,
+     "basisLine": "Invented line: experience mark 1."
+    },
+    {
+     "factor": "studies",
+     "mark": 1,
+     "basisLine": "Invented line: studies mark 1."
+    },
+    {
+     "factor": "languages",
+     "mark": 3,
+     "basisLine": "Invented line: languages mark 3."
+    },
+    {
+     "factor": "location",
+     "mark": 2,
+     "basisLine": "Invented line: location mark 2."
+    },
+    {
+     "factor": "certifications",
+     "mark": 4,
+     "basisLine": "Invented line: certifications mark 4."
+    },
+    {
+     "factor": "sector",
+     "mark": 2,
+     "basisLine": "Invented line: sector mark 2."
+    },
+    {
+     "factor": "seniority",
+     "mark": 1,
+     "basisLine": "Invented line: seniority mark 1."
+    },
+    {
+     "factor": "availability",
+     "mark": 4,
+     "basisLine": "Invented line: availability mark 4."
+    }
+   ]
+  },
+  {
+   "personId": "test-person-09",
+   "factorMarks": [
+    {
+     "factor": "experience",
+     "mark": 3,
+     "basisLine": "Invented line: experience mark 3."
+    },
+    {
+     "factor": "studies",
+     "mark": 3,
+     "basisLine": "Invented line: studies mark 3."
+    },
+    {
+     "factor": "languages",
+     "mark": 1,
+     "basisLine": "Invented line: languages mark 1."
+    },
+    {
+     "factor": "location",
+     "mark": 3,
+     "basisLine": "Invented line: location mark 3."
+    },
+    {
+     "factor": "certifications",
+     "mark": 0,
+     "basisLine": "Invented line: certifications mark 0."
+    },
+    {
+     "factor": "sector",
+     "mark": 3,
+     "basisLine": "Invented line: sector mark 3."
+    },
+    {
+     "factor": "seniority",
+     "mark": 3,
+     "basisLine": "Invented line: seniority mark 3."
+    },
+    {
+     "factor": "availability",
+     "mark": 1,
+     "basisLine": "Invented line: availability mark 1."
+    }
+   ]
+  }
+ ]
+}

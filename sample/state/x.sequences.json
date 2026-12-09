@@ -1,0 +1,110 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.sequences",
+ "v": 1,
+ "d": {
+  "list": [
+   {
+    "id": "s1",
+    "nameText": "Data engineer, first touch",
+    "need": 0,
+    "own": [
+     0
+    ],
+    "state": "active",
+    "people": 6,
+    "sent": 6,
+    "replied": 2,
+    "real": true,
+    "ready": "Specific mission",
+    "steps": [
+     {
+      "ch": "msg",
+      "d": 0,
+      "b": "msg1"
+     },
+     {
+      "ch": "out",
+      "d": 4,
+      "b": "out1",
+      "subj": "out1s"
+     },
+     {
+      "ch": "msg",
+      "d": 7,
+      "b": "msg2"
+     }
+    ]
+   }
+  ],
+  "enrolled": {
+   "s1": [
+    "sample-1",
+    "sample-2",
+    "sample-3",
+    "sample-4",
+    "sample-5",
+    "sample-6"
+   ]
+  },
+  "runs": {
+   "sample-1": {
+    "steps": {
+     "0": {
+      "ch": "msg",
+      "at": "2026-12-03T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     },
+     "1": {
+      "ch": "out",
+      "at": "2026-12-07T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     }
+    },
+    "stopped": null
+   },
+   "sample-2": {
+    "steps": {
+     "0": {
+      "ch": "msg",
+      "at": "2026-12-04T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     },
+     "1": {
+      "ch": "out",
+      "at": "2026-12-07T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     }
+    },
+    "stopped": "replied"
+   },
+   "sample-3": {
+    "steps": {
+     "0": {
+      "ch": "msg",
+      "at": "2026-12-05T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     }
+    },
+    "stopped": null
+   },
+   "sample-4": {
+    "steps": {
+     "0": {
+      "ch": "msg",
+      "at": "2026-12-06T09:00:00.000Z",
+      "on": true,
+      "dry": true
+     }
+    },
+    "stopped": null
+   }
+  },
+  "tests": []
+ }
+}

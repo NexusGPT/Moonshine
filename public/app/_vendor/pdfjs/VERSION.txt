@@ -1,0 +1,1 @@
+pdfjs-dist 4.10.38 (Apache-2.0), built files pdf.min.mjs and pdf.worker.min.mjs, copied from the npm package on 5 Dec 2026. Loaded only when a PDF is opened.

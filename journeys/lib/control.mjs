@@ -1,0 +1,26 @@
+/* The runner's control address (runner part L1). journeys/run.mjs owns the app's process; a test runs in a
+   Playwright worker, another process. The runner listens on 127.0.0.1 (a free port outside the browsers'
+   blocked list) and hands the address to the tests as JOURNEYS_CONTROL_URL:
+     POST /restart   stops the app and starts it again on the same port and scratch database; answers
+                     { url, pid } once the app answers /api/healthz again, or 500 { error } when it does not.
+   One restart at a time: a second request waits for the first. */
+
+import { createServer } from "node:http";
+import { listenLocal } from "./stand-ins.mjs";
+
+export async function startControl({ restart }) {
+  let queue = Promise.resolve();
+  const server = createServer((req, res) => {
+    const answer = (status, body) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
+    req.resume();
+    if (req.method === "POST" && req.url === "/restart") {
+      queue = queue.then(async () => {
+        try { answer(200, await restart()); } catch (e) { answer(500, { error: String(e?.message ?? e) }); }
+      });
+      return;
+    }
+    answer(404, { error: "the control address answers POST /restart" });
+  });
+  const port = await listenLocal(server);
+  return { url: `http://127.0.0.1:${port}`, close: () => new Promise((r) => server.close(r)) };
+}

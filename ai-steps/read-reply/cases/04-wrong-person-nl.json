@@ -1,0 +1,34 @@
+{
+  "note": "The message reached someone who never held the role.",
+  "input": {
+    "reply": "Dit bericht is niet voor mij bedoeld, ik heb nooit als Site Planner gewerkt.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Zou u openstaan voor de rol van Site Planner?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n2",
+        "title": "Site Planner",
+        "client": "Ostrelle",
+        "place": null
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "wrong_person",
+    "need_id": "n2",
+    "next_step": {
+      "action": "fix_record",
+      "text": "Check the person's record in the CRM: the person never worked as a Site Planner",
+      "date": null
+    },
+    "language": "nl"
+  }
+}

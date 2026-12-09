@@ -1,0 +1,122 @@
+/* The job registry (server/app/schedule/index.mjs) on the contracts' fixture timer, fixture messaging and fixture
+   people search (server/connectors/fixtures/), on a scratch database (tests/_scratch.mjs). Invented data only: the
+   people are ids of sample/roster.json, the searches and sequences are invented.
+   Run: node --test server/app/schedule/tests/jobs.test.mjs */
+
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { loadConnector } from "../../../connectors/registry.mjs";
+import { jobResult } from "../../../connectors/contracts/scheduled-jobs.mjs";
+import { readSettings } from "../../../settings/load.mjs";
+import { JOB_NAMES, createRunner, startSchedule, stopSchedule } from "../index.mjs";
+import { scratchDatabase, putDoc, getDoc } from "./_scratch.mjs";
+
+const FIXTURE_SETTINGS = "server/connectors/fixtures/settings.yaml";
+const NOW = new Date(2026, 11, 9, 12, 3); /* Wednesday 9 December 2026, 12:03 local: inside the send window */
+const DAYS = (n) => new Date(NOW.getTime() - n * 864e5).toISOString();
+
+let scratch, db, settings, timer, messaging, peopleSearch, sends;
+
+const SEARCHES = () => [
+  { name: "Planners, every day at noon", src: "People search", ic: "search", sched: "Every day at 12:00", f: { rep: "day", n: 1, at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1), fields: { key: { inc: ["planner"], exc: [] } } },
+  { name: "No schedule set by a person", src: "People search", ic: "search", sched: "Every weekday at 07:00", found: 0, fresh: 0, state: "Scheduled", need: 0 },
+  { name: "Paused at noon", src: "People search", ic: "search", f: { rep: "day", n: 1, at: "12:00" }, paused: true, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1) },
+  { name: "Tomorrow at noon", src: "People search", ic: "search", f: { rep: "once", date: "2026-12-10", at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1) },
+];
+const SEQUENCES = () => ({
+  list: [
+    { id: "s1", name: "Planners, first touch", need: 0, state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
+    { id: "s2", name: "Paused one", need: 0, state: "paused", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }] },
+  ],
+  enrolled: { s1: ["roster-1", "roster-2", "roster-3"], s2: ["roster-4"] },
+  runs: { s1: {
+    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: true } } }, /* step 2 due since 09:00 today */
+    "roster-2": { steps: { 0: { ch: "out", at: "15:57", on: DAYS(0), dry: true } } }, /* step 2 due in 4 days */
+    "roster-3": { steps: { 0: { ch: "out", at: "16:00", on: DAYS(6), dry: true } }, stopped: true },
+  } },
+  tests: [],
+});
+
+describe("the job registry", () => {
+  before(async () => {
+    ({ settings } = readSettings(FIXTURE_SETTINGS));
+    timer = await loadConnector("scheduled-jobs", "fixture", { settings });
+    const m = await loadConnector("messaging", "fixture", { settings });
+    messaging = { ...m, connector: { ...m.connector, send: async (input) => { sends.push(input); return m.connector.send(input); } } };
+    peopleSearch = await loadConnector("people-search", "fixture", { settings });
+    scratch = await scratchDatabase(); db = scratch.db;
+  });
+  after(async () => { await stopSchedule(); if (scratch) await scratch.drop(); });
+  beforeEach(async () => { sends = []; await putDoc(db, "x.searches", SEARCHES()); await putDoc(db, "x.sequences", SEQUENCES()); });
+
+  const connectors = () => ({ "scheduled-jobs": timer, messaging, "people-search": peopleSearch });
+  const deps = () => ({ db, connectors: connectors(), settings, now: () => NOW, crm: { mode: "sample" } });
+
+  it("the timer of the settings starts the three jobs, every timer period", async () => {
+    const out = await startSchedule(deps());
+    assert.deepEqual(out.running, ["crm-copy", "searches", "sequences"]);
+    assert.deepEqual(JOB_NAMES, ["crm-copy", "searches", "sequences"]);
+  });
+
+  it("a search scheduled for now runs at the timer's next tick, once", async () => {
+    await startSchedule(deps());
+    const r = await timer.connector.tick("searches");
+    assert.doesNotThrow(() => jobResult.parse(r));
+    assert.equal(r.ok, true, r.note);
+    const L = (await getDoc(db, "x.searches")).value;
+    assert.equal(L[0].ranAt, new Date(2026, 11, 9, 12, 0).toISOString(), "the run is stamped with the time of the schedule it ran for");
+    assert.equal(L[0].found, 1); assert.deepEqual(L[0].ids, ["ps-1"]); assert.equal(L[0].fresh, 1); assert.equal(L[0].state, "Scheduled");
+    assert.deepEqual(L[1], SEARCHES()[1], "a search with no schedule of a person is left as it is");
+    assert.deepEqual(L[2], SEARCHES()[2], "a paused search is left as it is");
+    assert.deepEqual(L[3], SEARCHES()[3], "a search due tomorrow is left as it is");
+    const again = await timer.connector.tick("searches");
+    assert.equal(again.ok, true);
+    assert.deepEqual((await getDoc(db, "x.searches")).value, L, "the same time of the schedule never runs twice");
+  });
+
+  it("a sequence step due now writes one dry-run send and moves its enrolment", async () => {
+    await startSchedule(deps());
+    const before = await getDoc(db, "x.sequences");
+    const r = await timer.connector.tick("sequences");
+    assert.doesNotThrow(() => jobResult.parse(r));
+    assert.equal(r.ok, true, r.note);
+    assert.equal(sends.length, 1, JSON.stringify(sends));
+    assert.equal(sends[0].to, "roster-1"); assert.equal(sends[0].channel, "email"); assert.ok(!/\{first\}/.test(sends[0].text));
+    const after = await getDoc(db, "x.sequences");
+    assert.notEqual(after.at, before.at, "a page holding the older version gets the conflict answer of the state route");
+    const D = after.value, rec = D.runs.s1["roster-1"].steps[1];
+    assert.equal(rec.dry, true); assert.equal(rec.ch, "out"); assert.equal(rec.on, NOW.toISOString()); assert.equal(rec.at, "12:03");
+    assert.deepEqual(D.runs.s1["roster-2"], SEQUENCES().runs.s1["roster-2"]);
+    assert.deepEqual(D.runs.s1["roster-3"], SEQUENCES().runs.s1["roster-3"]);
+    assert.equal(D.runs.s2, undefined, "a paused sequence sends nothing");
+    assert.equal(D.list[0].sent, 4, "the screen's count: one per step recorded");
+    const again = await timer.connector.tick("sequences");
+    assert.equal(again.ok, true);
+    assert.equal(sends.length, 1, "a step recorded is never sent again");
+  });
+
+  it("outside the send window nothing goes", async () => {
+    const run = createRunner({ ...deps(), now: () => new Date(2026, 11, 9, 20, 0) });
+    const r = await run("sequences");
+    assert.equal(r.ok, true);
+    assert.equal(sends.length, 0);
+  });
+
+  it("the crm-copy job answers ok and copies nothing while the CRM is in sample mode", async () => {
+    const r = await createRunner(deps())("crm-copy");
+    assert.doesNotThrow(() => jobResult.parse(r));
+    assert.equal(r.ok, true); assert.match(r.note, /sample mode/);
+  });
+
+  it("an unknown job answers ok false with a note, and no document changes", async () => {
+    const r = await createRunner(deps())("no-such-job");
+    assert.deepEqual(r, { ok: false, note: "no job named no-such-job" });
+  });
+
+  it("a job that fails answers ok false with its reason and leaves the documents as they were", async () => {
+    const broken = { ...connectors(), "people-search": { ...peopleSearch, connector: { ...peopleSearch.connector, search: async () => { throw new Error("invented failure"); } } } };
+    const r = await createRunner({ ...deps(), connectors: broken })("searches");
+    assert.equal(r.ok, false); assert.match(r.note, /invented failure/);
+    assert.deepEqual((await getDoc(db, "x.searches")).value, SEARCHES());
+  });
+});

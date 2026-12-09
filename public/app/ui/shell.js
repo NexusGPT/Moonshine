@@ -1,0 +1,275 @@
+/*
+   The kit draws its own menu. This file replaces the items after the kit has started. It changes no kit file.
+   An item whose screen is not drawn yet answers "soon". */
+(function () {
+  const K = window.APP, nav = document.querySelector(".side .nav"); if (!K || !nav || !window.O01) return;
+  const X = window.O01(K), n = X.open, SC = window.SCREENS || {};
+  const to = go => SC[go] ? `data-go="${go}"` : `data-act="soon"`;
+  const it = ([go, label, icon, cnt, cls]) => `<a class="ni ${cls || ""}" ${to(go)} data-tip-r="${label}">${K.ic(icon)}<span class="t">${label}</span>${cnt ? `<span class="cnt">${cnt}</span>` : ""}</a>`;
+  const grp = (g, items) => `${g ? `<div class="glabel">${g}</div>` : ""}${items.map(it).join("")}`;
+  nav.innerHTML = grp("", [["o01-home", "Home", "house"], ["o01-dash", "Dashboard", "layout-dashboard"]])
+    + grp("Sourcing", [["o01-needs", "Needs", "briefcase", X.count(X.needs)], ["o01-people", "People", "users"]])
+    + grp("Outreach", [["o01-sequences", "Sequences", "workflow"], ["o01-inbox", "Inbox", "inbox", (() => { const own = X.real ? 0 : (K.H.inbox_waiting || K.H.replies_waiting); if (!(window.O01INBOX && typeof window.O01INBOX.waiting === "function")) return own; try { const v = +window.O01INBOX.waiting(K); return Number.isFinite(v) ? v : own; } catch (e) { return own; } })()]])
+    + `<div class="o01cl" id="o01cl"></div><a class="ni o01clm" data-sb-mini data-tip-r="Clients"></a>`
+    + grp("Setup", [["o01-connections", "Connections", "plug"], ["o01-team", "Team", "users-round"]]);
+  const cur = (SC[document.body.dataset.cur] || {}).nav;
+  nav.querySelectorAll(".ni[data-go]").forEach(a => a.classList.toggle("on", a.dataset.go === cur));
+  K.icons();
+  /* A link can name the state its screen opens in (data-arg="state=manual"). The kit opens a new screen on its first state,
+     so this file sets the named state right after the kit has moved. It changes no kit file. */
+  document.addEventListener("click", e => {
+    const el = e.target.closest ? e.target.closest("[data-go][data-arg]") : null; if (!el) return;
+    const want = new URLSearchParams(el.dataset.arg).get("state"), s = SC[el.dataset.go];
+    if (!want || !s || !(s.states || []).some(x => x[0] === want)) return;
+    setTimeout(() => { if (document.body.dataset.cur === el.dataset.go && K.state() !== want) K.setState(want); }, 0);
+  });
+  /* The kit keeps Escape for its own layers. A screen of this version closes its own layer through esc(K), before the kit sees the key. */
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.querySelector("#cmd.open,#help.open,#pop.on,#peek.open")) return;
+    const id = (((document.querySelector("#view .scr") || {}).className || "").match(/v-(\S+)/) || [])[1], s = SC[id];
+    if (s && s.esc && s.esc(K) === true) { e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  /* A text cut with an ellipsis shows its full wording on hover. The title is set when the pointer reaches the text, so no screen has to carry it.
+     Skipped when the text already has a tip of its own. A check can switch it off with window.O01AUTOTIP = false. */
+  window.O01AUTOTIP = true;
+  document.addEventListener("mouseover", e => {
+    if (window.O01AUTOTIP === false) return;
+    let el = e.target && e.target.nodeType === 1 ? e.target : null;
+    for (let i = 0; el && i < 4; i++, el = el.parentElement) {
+      if (el.title || el.hasAttribute("data-tip")) return;
+      const cs = getComputedStyle(el);
+      if (cs.textOverflow !== "ellipsis" && !(cs.overflowX === "hidden" && cs.whiteSpace === "nowrap")) continue;
+      if (el.scrollWidth > el.clientWidth + 1) { el.title = el.textContent.trim().replace(/\s+/g, " "); el.dataset.autotip = "1"; }
+      return;
+    }
+  }, true);
+})();
+
+/*
+   One line per client of the person, by name. A client folds on its needs; the open need shows four lines of information (To review, Replies waiting, People, Next run).
+   Clients and needs come from what the app already holds: X.needs (each with its client), plus the optional list X.clients for a client that has no need yet.
+   What waits per need: the people to review (n.new), the replies waiting (the Inbox's own count, by need), a closing date within 3 days.
+   Kept for the person: the open clients and the scroll place (X.ui in real mode; the visit's session storage in sample mode).
+   window.O01SIDEBAR.refresh() draws the group again from X.needs; .sync() patches it after a click; .drawMs, .lastDrawMs are the draw times in milliseconds. */
+(function () {
+  const K = window.APP, nav = document.querySelector(".side .nav"), host = document.getElementById("o01cl"), mini = document.querySelector(".o01clm");
+  if (!K || !nav || !host || !window.O01) return;
+  const X = window.O01(K), esc = K.esc, SB = window.O01SIDEBAR = { drawMs: null, lastDrawMs: null, sig: "" };
+  const svg = (p, c) => `<svg class="${c || ""}" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+  const IC = { chv: svg('<path d="m9 18 6-6-6-6"/>', "chv"), plus: svg('<path d="M5 12h14M12 5v14"/>'), bld: svg('<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4M10 10h4M10 14h4M10 18h4"/>', "ic"),
+    review: svg('<path d="m16 11 2 2 4-4"/><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>'), replies: svg('<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>'),
+    people: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'), run: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>') };
+  /* ---- kept for the person ---- */
+  const keep = {
+    get() { try { if (X.real) return X.ui.sbOpen ? { open: X.ui.sbOpen, scroll: X.ui.sbScroll || 0 } : null; const j = sessionStorage.getItem("app.sidebar"); return j ? JSON.parse(j) : null; } catch (e) { return null; } },
+    put(s) { try { if (X.real) { X.ui.sbOpen = s.open; X.ui.sbScroll = s.scroll; X.save("ui"); } else sessionStorage.setItem("app.sidebar", JSON.stringify(s)); } catch (e) { /* storage may be blocked: the bar then forgets at reload */ } },
+  };
+  const S = keep.get() || { open: null, scroll: 0 };
+  let lastOpen = null, M = [];
+  const nkey = n => (window.O01NEED ? window.O01NEED.key(n) : String(n.i));
+  /* ---- what waits ---- */
+  const MON = { January: 0, February: 1, March: 2, April: 3, May: 4, June: 5, July: 6, August: 7, September: 8, October: 9, November: 10, December: 11 };
+  const closing = s => { const d = window.O01NEED && window.O01NEED.days ? window.O01NEED.days(s) : null; return d != null && d >= 0 && d <= 3; }; /* the need page's own "today" */
+  const repliesByNeed = () => { const o = {}; try { const ids = window.O01INBOX ? window.O01INBOX.waitingIds(K) : [], D = ids.length && window.AppStore ? window.AppStore.get("x.inbox", () => null, 1) : null;
+    if (D && D.c) ids.forEach(id => { const c = D.c[id]; if (c && c.need != null) o[c.need] = (o[c.need] || 0) + 1; }); } catch (e) { /* no inbox yet: nothing waits there */ } return o; };
+  const NN = window.O01NEED;
+  /* REAL mode: only true things. A need whose client is a client of the sample data
+     (window.APP.NEEDS(), the kit's invented needs) is left out unless it was made in this app (O01NEEDMADE) or from a CRM request (boId): a
+     database saved while the app ran on the sample data keeps those needs. Clients stand most recent need first (a need made later stands later in
+     X.needs). SAMPLE mode: unchanged (by name, every need). */
+  const normC = s => String(s || "").trim().toLowerCase();
+  const SAMPLEC = null; /* empty-states r3: a sample need a store kept is hidden by window.O01X itself (data.js, hideList); a real need of a client the sample also names shows */
+  const trueNeed = n => !SAMPLEC || !SAMPLEC.has(normC(n.client)) || !!n.boId || !!(window.O01NEEDMADE && window.O01NEEDMADE.has(n));
+  /* need-close r1 (C7, C10): the side bar lists the open needs only; a closed need is under Closed on the Needs page */
+  const openNeed = n => X.needOpen(n);
+  const openCount = () => (X.needs || []).filter((n, i) => openNeed(n) && !X.isHidden(X.needs, i)).length;
+  const model = () => { const rm = repliesByNeed(), by = new Map(), last = new Map();
+    (X.needs || []).forEach((n, ix) => { if (!trueNeed(n) || !openNeed(n)) return; last.set(String(n.client || "").trim() || "No client", ix); });
+    (X.needs || []).filter(trueNeed).filter(openNeed).forEach(n => { const c = String(n.client || "").trim() || "No client"; if (!by.has(c)) by.set(c, []); by.get(c).push(n); });
+    (Array.isArray(X.clients) ? X.clients : []).forEach(c => { if (c && !by.has(c)) by.set(c, []); });
+    return [...by.keys()].sort(X.real ? (a, b) => (last.has(b) ? last.get(b) : -1) - (last.has(a) ? last.get(a) : -1) || a.localeCompare(b) : (a, b) => a.localeCompare(b)).map(name => { const needs = by.get(name).map(n => { const rv = NN && NN.review ? NN.review(n) : +n.new || 0, rp = rm[n.i] || 0, so = closing(n.closes), live = X.needOpen(n) && !/^(paused|filled|archived)/.test(String(n.state || ""));
+        return { n, key: nkey(n), rv, rp, so, w: rv + rp || (so ? 1 : 0), dot: rv + rp ? "b" : so ? "w" : live ? "g" : "q" }; }); return { name, needs, w: needs.reduce((a, x) => a + x.w, 0) }; }); };
+  /* the next run of the first scheduled search: the day name and the hour ("Mon 07:00") */
+  const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const run = () => { const s = (X.searches || []).map(x => String(x.sched || "")).find(x => /^Every/.test(x)) || "", m = /^Every (\w+)(?: day)? at (\d{1,2}):(\d{2})/.exec(s); if (!s) return "None"; /* 6 Dec: "Not scheduled" was wider than the line and was cut in real mode */ if (!m) return s.replace(/^Every /, "");
+    const now = new Date(), at = k => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, +m[2], +m[3]); return d; }, ok = d => d > now && (m[1] === "weekday" ? d.getDay() % 6 !== 0 : m[1] === "day" ? true : DN.findIndex(x => x.toLowerCase() === m[1].slice(0, 3).toLowerCase()) === d.getDay());
+    for (let k = 0; k < 8; k++) if (ok(at(k))) return DN[at(k).getDay()] + " " + m[2].padStart(2, "0") + ":" + m[3]; return m[2].padStart(2, "0") + ":" + m[3]; };
+  /* ---- drawing ---- */
+  const tag = (v, k) => v ? `<span class="sbt ${k}">${v}</span>` : "";
+  const cTag = c => c.w ? tag(c.w, "b") : c.needs.length ? tag(c.needs.length, "q") : "";
+  const kline = (id, go, ic, label, v, cls, arg) => `<a class="o01cl-k" data-sb-k="${id}" ${arg ? `data-sb-go="${go}" data-sb-arg="${arg}"` : `data-go="${go}"`}>${IC[ic]} ${label} <b class="${cls || ""}">${v}</b></a>`;
+  const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0)}${kline("run", "o01-searches", "run", "Next run", esc(run()))}</div>`;
+  /* need-close r1 (C4): the three dots of a need's line, shown on hover and on keyboard focus; the menu is the Needs page's own (screen-need.js O01NEEDCLOSE) */
+  const sbDots = e => window.O01NEEDCLOSE ? `<button type="button" class="o01cl-dots" data-sb-dots aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${esc(e.n.need)}">${svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</button>` : "";
+  const nline = (e, on) => `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;
+  const openNeedOf = () => X.open && M.flatMap(c => c.needs).find(e => e.n === X.open);
+  const ctxEmpty = () => `<div class="o01cl-e"><b>No need yet</b><a data-sb-new>New need for this client</a></div>`;
+  /* the count beside "Needs" follows the needs (a tester saw 5 beside a list of 6 after a need was made): it was drawn once, at start */
+  const needsBadge = () => { const a = document.querySelector('.side .nav .ni[data-go="o01-needs"]'); if (!a) return; let c = a.querySelector(".cnt"); const v = openCount(); if (!v) { if (c) c.remove(); return; } if (!c) { c = document.createElement("span"); c.className = "cnt"; a.appendChild(c); } if (c.textContent !== String(v)) c.textContent = String(v); };
+  /* REAL: the person chip at the foot reads the app's own sign-in answer (window.O01ME: the name read from the email, or CRM's team read),
+     "Signed-in person" when the name is unknown; never a name of the sample data */
+  const meChip = () => { const M0 = window.O01ME || {}, nm = String(M0.name || "").trim() || "Signed-in person", sub = M0.team ? `${M0.role || window.APPWORDS.role("recruiter")} · ${M0.team}${/\bteam$/i.test(M0.team) ? "" : " team"}` : M0.role ? `${M0.role} · No team yet` : "No team yet";
+    document.querySelectorAll(".side [data-me-name]").forEach(e => { if (e.textContent !== nm) e.textContent = nm; });
+    document.querySelectorAll(".side [data-me-ini]").forEach(e => { const i = nm[0].toUpperCase(); if (e.textContent !== i) e.textContent = i; });
+    document.querySelectorAll(".side [data-me-sub]").forEach(e => { if (e.textContent !== sub) { e.textContent = sub; e.title = sub; } });
+    document.querySelectorAll(".side [data-me-menu]").forEach(e => e.setAttribute("aria-label", "Account of " + nm)); };
+  if (X.real) window.addEventListener("app:team", meChip);
+  /* The chip's events: the account menu above the person chip (kit: me() draws the button, popUp() places the menu). A quiet head (the
+     name, the session's e-mail), a hairline, one item "Sign out". Sign out: the store's pending saves first (its own flush, at most
+     5 s), then POST /api/auth/sign-out; on success the app's first page, whose gate shows Welcome. */
+  (function accountMenu() {
+    const pop = () => document.getElementById("pop"), chip = () => document.querySelector(".side [data-me-menu]");
+    const open = () => pop() && pop().classList.contains("on") && pop().dataset.k === "me";
+    const nameOf = () => { const b = document.querySelector(".side [data-me-name]"); return (b && b.textContent.trim()) || "Signed-in person"; };
+    const mailOf = () => { const m = window.AppStore && window.AppStore.me && window.AppStore.me(); return (m && m.email) || ""; };
+    let busy = false;
+    const head = () => `<div class="me-mh" role="presentation"><b>${K.esc(nameOf())}</b><small title="${K.esc(mailOf())}">${K.esc(mailOf())}</small></div><hr role="separator">`;
+    const items = () => [...pop().querySelectorAll("[role=menuitem]")];
+    function show(focusFirst) {
+      const c = chip(); if (!c) return;
+      K.popUp(c, `<div class="me-menu" role="menu" aria-label="Account">${head()}<button type="button" class="po" role="menuitem" data-me-out>${K.ic("log-out")}<span>Sign out</span></button></div>`, "me");
+      c.setAttribute("aria-expanded", "true"); if (focusFirst !== false) { const f = items()[0]; if (f) f.focus(); }
+    }
+    function hide(back) { if (busy) return; if (pop()) pop().classList.remove("on"); const c = chip(); if (c) { c.setAttribute("aria-expanded", "false"); if (back) c.focus(); } }
+    function notSaved() {
+      const m = pop().querySelector(".me-menu"); busy = false;
+      m.innerHTML = `${head()}<div class="ns" role="alert">A change is not saved yet.</div><div class="two"><button type="button" class="btn sm pri" role="menuitem" data-me-stay>Stay</button><button type="button" class="btn sm" role="menuitem" data-me-anyway>Sign out anyway</button></div>`;
+      if (chip()) K.popUpAt(chip()); /* the menu grows upward: its bottom edge stays 6 px above the chip */
+      m.querySelector("[data-me-stay]").focus();
+    }
+    async function signOut(force) {
+      if (busy) return; busy = true;
+      const m = pop().querySelector(".me-menu");
+      m.innerHTML = `${head()}<div class="po" role="menuitem" aria-disabled="true" aria-busy="true" tabindex="-1" data-me-going>${K.ic("loader-circle", "spin")}<span>Signing out</span></div>`; K.icons();
+      if (chip()) K.popUpAt(chip());
+      m.querySelector("[data-me-going]").focus();
+      if (!force && window.AppStore && typeof window.AppStore.flush === "function") {
+        const saved = await Promise.race([window.AppStore.flush().then(() => true, () => false), new Promise(r => setTimeout(() => r(false), 5000))]);
+        if (!saved) return notSaved();
+      }
+      let ok = false;
+      try { const r = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }); ok = r.ok; } catch (e) { ok = false; }
+      if (ok) { location.replace("/app/ui/index.html"); return; }
+      busy = false; hide(true); K.toast("Sign-out did not work. Try again.");
+    }
+    document.addEventListener("click", e => {
+      const t = e.target.closest ? e.target : null; if (!t) return;
+      if (t.closest("[data-me-menu]")) { e.stopPropagation(); if (busy) return; return open() ? hide(false) : show(e.detail === 0); }
+      if (!open()) return;
+      if (!t.closest("#pop")) return hide(false); /* a click outside: the kit closes the menu too; the chip says so */
+      if (t.closest("[data-me-out]")) { e.stopPropagation(); return signOut(false); }
+      if (t.closest("[data-me-anyway]")) { e.stopPropagation(); busy = false; return signOut(true); }
+      if (t.closest("[data-me-stay]")) { e.stopPropagation(); return hide(true); }
+    }, true);
+    document.addEventListener("keydown", e => {
+      if (!open()) return;
+      const its = items(), i = its.indexOf(document.activeElement);
+      if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return hide(true); }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopImmediatePropagation(); if (!its.length) return; const n = e.key === "ArrowDown" ? (i + 1) % its.length : (i - 1 + its.length) % its.length; its[n].focus(); return; }
+      if (pop().contains(document.activeElement) && e.key.length === 1) e.stopImmediatePropagation(); /* no kit shortcut while the menu has the focus */
+    }, true);
+    document.addEventListener("focusout", e => { if (!open() || busy) return; const to = e.relatedTarget; if (to && (pop().contains(to) || (chip() && chip().contains(to)))) return; if (to) hide(false); }, true);
+  })();
+  const drawGroup = () => { const t0 = performance.now(); needsBadge(); M = model(); const open = new Set(S.open || []), on = openNeedOf();
+    if (S.open == null) { const c = on && M.find(c => c.needs.includes(on)); if (c) open.add(c.name); }
+    SB.sig = M.map(c => c.name + "|" + c.needs.map(e => e.key + ":" + e.n.need).join(",")).join(";"); lastOpen = X.open ? nkey(X.open) : null;
+    const total = M.reduce((a, c) => a + c.w, 0), bo = X.crm && X.crm.available && X.count(X.crm);
+    if (X.real && !M.length) { host.innerHTML = `<div class="glabel">Clients</div><div class="e29-nocl" data-sb-noclient>A client appears here with its first need.</div>`; meChip(); mini.innerHTML = `${IC.bld}<span class="t">Clients</span>`; SB.lastDrawMs = Math.round((performance.now() - t0) * 10) / 10; if (SB.drawMs == null) SB.drawMs = SB.lastDrawMs; return; }
+    host.innerHTML = `<div class="o01cl-h"><b>Clients</b><span class="n">${M.length}</span><span class="sp"></span><button class="ib sm" data-sb-new data-tip="New need" aria-label="New need">${IC.plus}</button></div>`
+      + (M.length ? `<div class="o01cl-scr">${M.map(c => `<div class="o01cl-c" data-exp="${open.has(c.name)}" data-sb-c="${esc(c.name)}"><button type="button" class="o01cl-tg" data-sb-tg aria-expanded="${open.has(c.name)}" aria-label="Needs of ${esc(c.name)}">${IC.chv}</button><span class="o01cl-lk" role="link" tabindex="0" data-sb-open>${X.real && c.name !== "No client" ? window.O01LOGO(K, { client: c.name, tone: "ink" }, "xs") : ""}<span class="nm">${esc(c.name)}</span></span><button type="button" class="add" data-sb-add data-tip="New need for this client" aria-label="New need for this client">${IC.plus}</button>${cTag(c)}</div>`
+        + `<div class="o01cl-b" data-sb-b="${esc(c.name)}"><div class="in">${c.needs.length ? c.needs.map(e => nline(e, e === on) + (e === on ? info(e) : "")).join("") : ctxEmpty()}</div></div>`).join("")}</div>`
+        : X.real ? `<div class="o01cl-e none o01cl-r1e">No client yet. A client shows here with its first need.</div>`
+        : `<div class="o01cl-e none"><b>No client yet.</b> A client appears here with its first need.<br><a data-sb-new>New need</a>${bo ? ` · <a data-sb-new>${X.count(X.crm)} open requests in the CRM</a>` : ""}</div>`);
+    if (X.real) meChip();
+    mini.innerHTML = `${IC.bld}<span class="t">Clients</span>${tag(total, "b")}`;
+    const sc = host.querySelector(".o01cl-scr"); if (sc) { sc.scrollTop = S.scroll || 0; fade(sc); } void host.offsetHeight;
+    const ms = Math.round((performance.now() - t0) * 10) / 10; SB.lastDrawMs = ms; if (SB.drawMs == null) SB.drawMs = ms; };
+  const fade = sc => sc.classList.toggle("more", sc.scrollHeight > sc.clientHeight + 2 && sc.scrollTop + sc.clientHeight < sc.scrollHeight - 2);
+  /* after a click elsewhere: only what changed is touched (the marked need, its four lines, the numbers); the group is drawn again only when clients or needs changed */
+  const sync = () => { const sig = model().map(c => c.name + "|" + c.needs.map(e => e.key + ":" + e.n.need).join(",")).join(";"); if (sig !== SB.sig) return drawGroup();
+    M = model(); const on = openNeedOf(), key = X.open ? nkey(X.open) : null;
+    if (key !== lastOpen) { lastOpen = key; const c = on && M.find(c => c.needs.includes(on)), el = c && host.querySelector(`.o01cl-c[data-sb-c="${CSS.escape(c.name)}"]`);
+      if (el && el.dataset.exp !== "true") { setExp(el, true); remember(); } }
+    host.querySelectorAll(".o01cl-c").forEach((el, i) => { const c = M[i], t = el.querySelector(".sbt"), h = cTag(c); if ((t ? t.outerHTML : "") !== h) { if (t) t.remove(); if (h) el.insertAdjacentHTML("beforeend", h); } });
+    host.querySelectorAll(".o01cl-n").forEach(el => { const e = M.flatMap(c => c.needs).find(x => x.key === el.dataset.sbN); if (!e) return; const isOn = e === on, d = el.querySelector(".o01cl-d"), t = el.querySelector(".sbt");
+      el.classList.toggle("on", isOn); if (d.className !== "o01cl-d " + e.dot) d.className = "o01cl-d " + e.dot; if (isOn && t) t.remove(); else if (!isOn && (t ? t.textContent : "") !== (e.w ? String(e.w) : "")) { if (t) t.remove(); if (e.w) el.insertAdjacentHTML("beforeend", tag(e.w, "b")); } });
+    const blk = host.querySelector(".o01cl-i"), at = on && host.querySelector(`.o01cl-n[data-sb-n="${CSS.escape(on.key)}"]`);
+    if (!at) { if (blk) blk.remove(); } else { const html = info(on); if (blk && blk.previousElementSibling === at) { if (blk.outerHTML !== html) blk.outerHTML = html; } else { if (blk) blk.remove(); at.insertAdjacentHTML("afterend", html); } }
+    const total = M.reduce((a, c) => a + c.w, 0); mini.innerHTML = `${IC.bld}<span class="t">Clients</span>${tag(total, "b")}`; };
+  const setExp = (c, on) => { c.dataset.exp = String(on); const b = c.querySelector(".o01cl-tg"); if (b) b.setAttribute("aria-expanded", String(on)); };
+  const remember = () => { S.open = [...host.querySelectorAll('.o01cl-c[data-exp="true"]')].map(c => c.dataset.sbC); keep.put(S); };
+  const toggle = c => { setExp(c, c.dataset.exp !== "true"); remember(); };
+  const newNeed = client => { window.O01NNPICK = client ? { client: String(client) } : null; K.go("o01-newneed"); }; /* the flow opens with that client picked */
+  SB.refresh = () => { S.open = S.open || null; drawGroup(); }; SB.sync = sync; SB.openClient = name => { const c = host.querySelector(`.o01cl-c[data-sb-c="${CSS.escape(name)}"]`); if (c && c.dataset.exp !== "true") toggle(c); };
+  host.addEventListener("click", e => { const t = e.target;
+    const dt = t.closest("[data-sb-dots]"); if (dt) { e.stopPropagation(); const ln = dt.closest(".o01cl-n"), x = ln && M.flatMap(c => c.needs).find(v => v.key === ln.dataset.sbN); if (x && window.O01NEEDCLOSE) window.O01NEEDCLOSE.menu(dt, x.n); return; } /* need-close r1 (C4) */
+    if (t.closest("[data-sb-new]")) { const b = t.closest(".o01cl-b"); return newNeed(b ? b.dataset.sbB : null); }
+    if (t.closest(".add")) { e.stopPropagation(); return newNeed(t.closest(".o01cl-c").dataset.sbC); }
+    const kk = t.closest(".o01cl-k[data-sb-arg]"); if (kk) return K.go(kk.dataset.sbGo, null, kk.dataset.sbArg); /* "To review": own link, so the first bar line that names the need page stays the plain one */
+    if (t.closest('.o01cl-k[data-sb-k="replies"]') && X.open) window.O01INBOXNEED = X.open.i; /* the Inbox opens filtered on this need (the kit then follows the link) */
+    if (t.closest(".o01cl-c .o01cl-lk")) return K.go("o01-client", null, "client=" + encodeURIComponent(t.closest(".o01cl-c").dataset.sbC)); /* 6 Dec: the tile and the NAME of a client open its page; only the arrow folds (sidebar-real r1) */
+    if (t.closest(".o01cl-h b")) return K.go("o01-clients"); /* 6 Dec: the title of the group opens the list of all clients */
+    const tg = t.closest(".o01cl-tg"); if (tg) return toggle(tg.closest(".o01cl-c"));
+    if (t.closest(".o01cl-c")) return; /* the rest of the line (the count, the padding) does nothing: one action per target */
+    const nd = t.closest(".o01cl-n"); if (nd && window.O01NEED) window.O01NEED.open(nd.dataset.sbN); });
+  host.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; if (e.target.closest("[data-sb-dots]")) return; /* need-close r1: the dots are a button */ const t = e.target.closest(".o01cl-lk, .o01cl-n"); if (!t || (e.key === " " && t.classList.contains("o01cl-lk"))) return; e.preventDefault(); t.click(); }); /* the arrow and the plus are buttons: Enter and Space are theirs */
+  host.addEventListener("scroll", e => { const sc = e.target; if (!sc.classList || !sc.classList.contains("o01cl-scr")) return; S.scroll = sc.scrollTop; clearTimeout(SB.st); SB.st = setTimeout(() => keep.put(S), 250); fade(sc); }, true);
+  mini.addEventListener("click", () => { document.getElementById("app").classList.remove("collapsed"); });
+  ["click", "keyup"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest(".o01cl-c, .o01cl-h")) return; setTimeout(sync, 0); }));
+  drawGroup();
+  /* ---- the search at the top: needs first, then clients, then people, then what can be run (Enter opens the first line) ---- */
+  const cl = () => document.getElementById("cl"), esx = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mark = (t, q) => esc(t).replace(new RegExp("(" + esx(esc(q)) + ")", "ig"), "<mark>$1</mark>");
+  const row = (id, t, sub, extra) => `<div class="co o01sx-r" data-sx="${esc(id)}"><span class="o01cl-d ${extra || ""}"></span><span class="t"><b>${t}</b>${sub ? `<small>${sub}</small>` : ""}</span><span class="sp"></span></div>`;
+  let sxI = 0;
+  const sxOn = i => { const rs = [...cl().querySelectorAll(".co")]; sxI = Math.max(0, Math.min(rs.length - 1, i)); rs.forEach((r, k) => r.classList.toggle("on", k === sxI)); if (rs[sxI]) rs[sxI].scrollIntoView({ block: "nearest" }); };
+  document.addEventListener("input", e => { if (e.target.id !== "cmdq") return; const q = e.target.value.trim(), box = cl(); if (!q) { delete box.dataset.sx; return; } M = model(); const lq = q.toLowerCase(), has = s => String(s).toLowerCase().includes(lq);
+    const needs = M.flatMap(c => c.needs.map(x => ({ c, x }))).filter(({ c, x }) => has(x.n.need) || has(c.name)), cls = M.filter(c => has(c.name));
+    const waitTxt = x => x.rv ? x.rv + " to review" : x.rp ? x.rp + " replies waiting" : x.so ? "closes soon" : "quiet";
+    const kit = { People: [], Do: [] }; let g = ""; [...box.children].forEach(n => { if (n.classList.contains("cg")) g = n.textContent.trim(); else if (kit[g]) kit[g].push(n); });
+    const runs = cls.slice(0, 3).map(c => row("new:" + c.name, "New need for " + mark(c.name, q), "", "q"));
+    box.innerHTML = (needs.length ? `<div class="cg o01sx-g">Needs</div>` + needs.slice(0, 6).map(({ c, x }) => row("n:" + x.key, mark(x.n.need, q), mark(c.name, q) + " · " + waitTxt(x), x.dot)).join("") : "")
+      + (cls.length ? `<div class="cg o01sx-g">Clients</div>` + cls.slice(0, 4).map(c => row("c:" + c.name, mark(c.name, q), c.needs.length + (c.needs.length === 1 ? " need" : " needs") + (c.w ? " · " + c.w + " waiting" : ""), "q")).join("") : "");
+    if (kit.People.length) { box.insertAdjacentHTML("beforeend", `<div class="cg o01sx-g">People</div>`); kit.People.forEach(n => box.appendChild(n)); }
+    if (runs.length || kit.Do.length) { box.insertAdjacentHTML("beforeend", `<div class="cg o01sx-g">Run</div>` + runs.join("")); kit.Do.forEach(n => box.appendChild(n)); }
+    if (!box.children.length) box.innerHTML = `<div class="empty">Nothing matches.</div>`;
+    box.dataset.sx = "1"; sxOn(0); });
+  const sxRun = r => { document.getElementById("cmd").dispatchEvent(new MouseEvent("click", { bubbles: true })); const id = r.dataset.sx || ""; M = model();
+    if (id.startsWith("n:") && window.O01NEED) return window.O01NEED.open(id.slice(2));
+    if (id.startsWith("c:")) { SB.openClient(id.slice(2)); return K.go("o01-client", null, "client=" + encodeURIComponent(id.slice(2))); } /* 6 Dec: a client line opens the client page */
+    if (id.startsWith("new:")) return newNeed(id.slice(4)); };
+  document.addEventListener("keydown", e => { const box = cl(); if (!box || box.dataset.sx !== "1" || !document.getElementById("cmd").classList.contains("open")) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.stopImmediatePropagation(); e.preventDefault(); return sxOn(sxI + (e.key === "ArrowDown" ? 1 : -1)); }
+    if (e.key === "Enter") { const r = box.querySelectorAll(".co")[sxI]; if (!r) return; e.stopImmediatePropagation(); e.preventDefault(); if (r.dataset.sx) sxRun(r); else r.click(); } }, true);
+  document.addEventListener("click", e => { const r = e.target.closest && e.target.closest(".o01sx-r"); if (!r) return; e.stopImmediatePropagation(); sxRun(r); }, true);
+})();
+
+/* Popups: a popup darkens and blurs the whole window behind it, the side menu and the top bar included.
+   The popup layer of every screen (.o01ov, and the Criteria screen's own .o01cr-veil) is lifted into the browser's top layer the moment it is drawn; its ::backdrop is the dark, blurred layer
+   (screen.css). The app's message (#toast) follows it there while a popup is open. From a screen that already shows a person beside its content
+   (the Inbox), "Open the full profile" shows the person panel as a popup, with a button that expands it to the full window. */
+(function () {
+  if (!("showPopover" in HTMLElement.prototype)) return; /* older browsers keep the layer inside the page */
+  const show = el => { try { if (!el.matches(":popover-open")) el.showPopover(); return true; } catch (e) { return false; } };
+  const hide = el => { try { if (el.matches(":popover-open")) el.hidePopover(); } catch (e) { /* already closed */ } };
+  const lift = () => document.querySelectorAll(".o01ov:not([popover]),.o01cr-veil:not([popover])").forEach(el => { el.setAttribute("popover", "manual"); if (!show(el)) el.removeAttribute("popover"); });
+  const toast = () => { const t = document.getElementById("toast"); if (!t) return; const on = t.classList.contains("on") && !!document.querySelector(".o01ov:popover-open,.o01cr-veil:popover-open,.peek.pop:popover-open");
+    if (on) { t.setAttribute("popover", "manual"); hide(t); show(t); } else if (t.hasAttribute("popover")) { hide(t); t.removeAttribute("popover"); } };
+  let popNext = false;
+  document.addEventListener("click", e => { const b = e.target.closest("[data-peek]"); popNext = !!(b && b.closest(".o01ib")); }, true);
+  const peek = () => { const p = document.getElementById("peek"); if (!p) return;
+    if (p.classList.contains("open") && (popNext || p.classList.contains("pop"))) {
+      if (!p.classList.contains("pop")) { p.classList.add("pop"); p.setAttribute("popover", "manual"); }
+      show(p);
+      const x = p.querySelector('[data-act="closepeek"]');
+      if (x && !p.querySelector("[data-peek-full]")) { const full = p.classList.contains("full"); x.insertAdjacentHTML("beforebegin", `<button class="btn icon sm" data-peek-full aria-pressed="${full}" data-tip="${full ? "Back to the window" : "Expand to the full screen"}" aria-label="${full ? "Back to the window" : "Expand to the full screen"}">${window.APP ? window.APP.ic(full ? "minimize-2" : "maximize-2") : ""}</button>`); if (window.APP && window.APP.icons) window.APP.icons(); }
+    } else if (!p.classList.contains("open") && p.classList.contains("pop")) { hide(p); p.classList.remove("pop", "full"); p.removeAttribute("popover"); popNext = false; }
+  };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-peek-full]"); if (!b) return; e.stopPropagation(); const p = document.getElementById("peek"); p.classList.toggle("full"); b.remove(); peek(); }, true);
+  new MutationObserver(() => { lift(); peek(); toast(); }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  lift();
+  /* 6 Dec (judge of the client page, fault 11): the main box hides what sticks out sideways (a panel waiting off screen); a focus jump or a script
+     must never leave it scrolled there. Scroll events do not bubble, so this listens in the capture phase. */
+  document.addEventListener("scroll", e => { const m = e.target; if (m && m.classList && m.classList.contains("main") && m.scrollLeft) m.scrollLeft = 0; }, true);
+})();
+

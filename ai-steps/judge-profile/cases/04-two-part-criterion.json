@@ -1,0 +1,99 @@
+{
+  "note": "Two-part criterion",
+  "input": {
+    "asOf": "2026-12-03",
+    "needTitle": "Payroll Team Lead",
+    "criteria": [
+      {
+        "id": "p1",
+        "text": "5+ years in payroll",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "p2",
+        "text": "Dutch and French",
+        "priority": "must-have",
+        "factor": "languages"
+      },
+      {
+        "id": "p3",
+        "text": "Experience with SAP HR",
+        "priority": "nice-to-have",
+        "factor": "experience"
+      }
+    ],
+    "profileLines": [
+      "experience: Payroll Specialist, Sociaal Secretariaat Dijlevallei, 2018-05 to present: loonverwerking voor 40 klanten",
+      "language: Nederlands (moedertaal)"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "p1",
+        "status": "met",
+        "profileLine": "experience: Payroll Specialist, Sociaal Secretariaat Dijlevallei, 2018-05 to present: loonverwerking voor 40 klanten"
+      },
+      {
+        "criterionId": "p2",
+        "status": "not stated",
+        "profileLine": null
+      },
+      {
+        "criterionId": "p3",
+        "status": "not stated",
+        "profileLine": null
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Manages many client files",
+        "basisLine": "experience: Payroll Specialist, Sociaal Secretariaat Dijlevallei, 2018-05 to present: loonverwerking voor 40 klanten"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: Payroll Specialist, Sociaal Secretariaat Dijlevallei, 2018-05 to present: loonverwerking voor 40 klanten"
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": 2,
+        "basisLine": "language: Nederlands (moedertaal)"
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "seniority",
+        "mark": 2,
+        "basisLine": "experience: Payroll Specialist, Sociaal Secretariaat Dijlevallei, 2018-05 to present: loonverwerking voor 40 klanten"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "8 years payroll for 40 clients; Dutch native; French and SAP HR not stated."
+  }
+}

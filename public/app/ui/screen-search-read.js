@@ -1,0 +1,53 @@
+/* After the sentence is read, its criteria show inside the same box as rows, with the count of people
+   and "Run the search"; no other page opens before the run. The reading (screen.js) asks POST ai/write-search first, read-search only when it
+   answers available: false. This file draws the box's read state and applies the edits of its rows. window.O01SREAD. */
+(function () {
+  const str = v => v == null ? "" : String(v).trim();
+  /* the criteria of the box, in the shape the rows read: [{ id, l, ic, inc, exc, range }] and the keyword groups */
+  const critOf = (X, f) => X.groups.filter(g => f[g.id] && ((f[g.id].inc || []).length || (f[g.id].exc || []).length)).map(g => ({ id: g.id, l: g.l, ic: g.ic, inc: [...f[g.id].inc], exc: [...(f[g.id].exc || [])], range: f[g.id].range || null }));
+  const psOf = (X, R) => ({ crit: critOf(X, R.fields), kg: R.kg, kgl: R.kgl, kgf: R.kgf, kgo: R.kgo });
+  const n = v => Number(v || 0).toLocaleString("en-US");
+  /* renidly-full G4: the highest number of people of one run, the one copy the screens read (screen.js, screen-searches.js); it is the server's
+     RUN_MAX_LIMIT in server/app/routes/v3/people-run.mjs (docs/CONSTANTS.md row 18): change both together */
+  window.O01RUNMAX = 10000;
+  /* long-text F3: the length from which the stored text is folded, and the texts unfolded by "Show all" (kept across redraws) */
+  const LONG_AT = 280, OPEN = new Set();
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-lt-more]"); if (!b) return; e.preventDefault(); e.stopPropagation();
+    const w = b.closest(".o01lt-sent"), t = w && w.querySelector("[data-s-sent]"); if (!w || !t) return; const op = !w.classList.contains("o01lt-open");
+    if (op) OPEN.add(t.textContent); else OPEN.delete(t.textContent); w.classList.toggle("o01lt-open", op); b.textContent = op ? "Show less" : "Show all"; b.setAttribute("aria-expanded", String(op)); }, true);
+  function box(K, X, R, src) {
+    const E = K.esc, ps = psOf(X, R), c = R.count;
+    /* change 3: a run takes at most R.max people (100 by default); the sentence says how many match and how many this run takes */
+    const mx = R.max || 100, take = c && Number.isFinite(c.total) ? Math.min(c.total, mx) : mx, rn = !!(c && c.rn), cr = Math.ceil(mx / 50); /* renidly-run A2: renidly has no count; a call of up to 50 people costs one credit */
+    const bump = R._mxShown != null && R._mxShown !== mx ? " o01s-bump" : ""; R._mxShown = mx;
+    const menu = `<label class="o01s-max" data-tip="${rn ? "The most people this run reads: one credit a call of up to 50 people" : "The most people this run takes: each costs one credit"}">Take at most<input class="o01s-maxin num" data-s-max type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="7" value="${n(mx)}" aria-label="The most people this run takes">people</label>${R.maxOver ? `<span class="o01s-maxover" data-s-maxover role="status">A run takes at most ${n(window.O01RUNMAX)} people.</span>` : ""}`;
+    const unk = !rn && !!(window.O01PSVEND && window.O01PSVEND.st && window.O01PSVEND.st.fail); /* fix-batch S1c: the status call failed: no number of credits */
+    const cnt = unk ? `<span class="o01s-rn" data-count-state="unknown">${R.unreach ? `<b data-s-unreach role="status">The people search could not be reached</b>` : ""}<small data-s-costwait>The cost shows when the people search answers</small></span>` : rn ? `<span class="o01s-rn" data-count-state="rn" data-s-rn>Read up to <b class="num${bump}">${n(mx)}</b> people (about ${n(cr)} ${cr === 1 ? "credit" : "credits"} for the search and ${n(mx)} for their full records)</span>` : c && Number.isFinite(c.total) && !c.wait ? `<span class="o01s-rn" data-count-state="fresh"><b class="num" data-s-count3>${c.total ? `${n(c.total)} ${c.total === 1 ? "person matches" : "people match"}.` : "Nobody matches."}</b><small data-s-take>${!c.total ? "Change a criterion, then run" : c.total > mx ? `This run takes the first ${n(mx)}: ${n(mx)} credits.` : `A run takes all of them: ${n(c.total)} credits.`}</small>${c.line ? `<small data-run-place>${E(c.line)}</small>` : ""}</span>`
+      : `<span class="o01s-rn" data-count-state="${c && c.wait ? "stale" : "none"}"><b>${c && c.wait ? "Counting the people" : "Ready to run"}</b><small>${c && c.wait ? "The people search answers in a moment" : "The people are counted when the search runs"}</small></span>`;
+    /* long-text F2: write-search's 400 for the length says so in plain words (screen.js readRun sets aiRead.tooLong) */
+    const tl = R.aiRead && R.aiRead.ok === false && R.aiRead.tooLong;
+    const via = R.aiRead && R.aiRead.via === "write-search" ? "" : tl ? `<p class="o01s-rv o01lt-long" data-s-readvia="long" role="status">This text is too long: ${n(tl.n)} characters, at most ${n(tl.max)}. Shorten it or start a need from the job description.</p>` : R.aiRead && R.aiRead.ok === false ? `<p class="muted o01s-rv" data-s-readvia="box">The AI reading was not available; the marks of the box were used.</p>` : "";
+    /* long-text F3: a text over LONG_AT characters is drawn in the page's body size, folded to 4 lines with "Show all" and "Show less" */
+    const tx = String(R.text || R.label || ""), lg = tx.trim().length > LONG_AT, op = lg && OPEN.has(tx);
+    return `<div class="o01s-read" data-s-read><div class="o01s-sent${lg ? ` o01lt-sent${op ? " o01lt-open" : ""}` : ""}"><span data-s-sent>${E(tx)}</span>${lg ? `<button type="button" class="o01lt-more" data-lt-more aria-expanded="${op}">${op ? "Show less" : "Show all"}</button>` : ""}<button class="o01s-chg" data-s-edit data-tip="Change the sentence">${K.ic("pencil")}Change</button></div>
+      ${window.O01SRL.rows(K, X, ps, { R: R.ui, bare: true })}${via}
+      <div class="o01s-run">${src.map(([l, i]) => `<span class="chip" data-tip="${E(l)}" aria-label="${E(l)}">${K.ic(i)}${E(l)}</span>`).join("")}<span class="sp"></span>${cnt}${menu}${R.ask ? `<span class="o01s-ask" data-s-ask role="alertdialog" aria-label="Confirm the run"><span>${unk ? `Run the search for up to ${n(mx)} people? The cost shows when the people search answers.` : rn ? `Read up to ${n(mx)} people for about ${n(cr + mx)} credits (${n(cr)} for the search and ${n(mx)} for their full records)?` : `Take ${n(take)} people for ${n(take)} credits?`}</span><button class="btn sm" data-s-cancel>Cancel</button><button class="btn pri sm" data-s-gook>${K.ic("play")}Run</button></span>` : `<button class="btn pri o01s-go" data-s-go>${K.ic("play")}Run the search</button>`}</div></div>`;
+  }
+  /* the box's own waiting state, up to 40 seconds: the line scene of board 32 (writer-wait W4; writer-wait.js), the grey bars when the module is absent */
+  const wait = K => window.O01WW ? `<div class="o01s-wait2" data-s-wait>${window.O01WW.line("box")}</div>` : `<div class="o01s-wait" data-s-wait role="status"><span>${K.ic("loader-circle", "o01sl-spin")}Moonshine is reading your sentence</span><i></i><i></i><i></i></div>`;
+  const people = K => `<section class="card o01s-pph" data-s-people><div class="mh"><h3>People</h3><span class="muted">The results come here, on this screen, when the search runs.</span></div><div class="o01s-sk"><i></i><i></i><i></i><i></i></div></section>`;
+  /* one edit of the rows: a value removed or added, a keyword removed or added (a new group when i is past the last) */
+  function edit(X, R, a) {
+    const f = R.fields, slot = id => f[id] || (f[id] = { inc: [], exc: [], range: null }), gs = () => (Array.isArray(R.kg) && R.kg.length ? R.kg : f.key && f.key.inc.length ? [f.key.inc.slice()] : []).map(g => g.slice());
+    const L = window.O01SRL, apply = st => { L.norm(st); R.kg = st.kg; R.kgl = st.kgl; R.kgf = st.kgf; R.kgo = st.kgo;
+      if (R.kg.length) { const k = slot("key"); k.inc = [...new Set(R.kg.flat())]; k.groups = R.kg; k.labels = R.kgl; } else delete f.key; if (f.key) { if (R.kgo.length) f.key.more = R.kgo; else delete f.key.more; } };
+    const setKg = kg => { const st = L.kst(psOf(X, R)); st.kg = kg; apply(st); };
+    if (a.del) { const [id, v] = a.del, c = f[id]; if (!c) return; c.inc = c.inc.filter(x => x !== v); c.exc = (c.exc || []).filter(x => x !== v); if (!c.inc.length) c.range = null; if (id === "key") { R.kg = null; delete c.groups; } if (!c.inc.length && !c.exc.length) delete f[id]; }
+    if (a.add) { const [id, vs] = a.add, c = slot(id); vs.forEach(v => { if (!c.inc.some(x => x.toLowerCase() === v.toLowerCase())) c.inc.push(v); }); }
+    if (a.kwdel) { const kg = gs(), [i, v] = a.kwdel; if (kg[i]) kg[i] = kg[i].filter(w => w !== v); setKg(kg); }
+    if (a.kwadd) { const kg = gs(), [i, vs] = a.kwadd; kg[i] = [...(kg[i] || []), ...vs]; setKg(kg); }
+    if (a.offer != null) apply(L.offer(L.kst(psOf(X, R)), a.offer));
+    if (a.gdel != null) apply(L.gdel(L.kst(psOf(X, R)), a.gdel));
+  }
+  window.O01SREAD = { box, wait, people, edit, critOf };
+})();

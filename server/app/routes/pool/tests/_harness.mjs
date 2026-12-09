@@ -1,0 +1,60 @@
+/* Test harness of the pool part: a scratch database `zz_api_pool_<pid>_<hex>` (created, the six
+   creation scripts applied, a seed state loaded, dropped at the end), and the real router serving
+   ONLY server/app/routes/pool on a real HTTP server with the twin switch on. */
+
+import http from "node:http";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import pg from "pg";
+import { createDatabase } from "../../../db/index.mjs";
+import { createAppRouter } from "../../../router.mjs";
+import { loadState } from "../../../seed/index.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROUTES_POOL = path.resolve(HERE, "..");
+const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
+
+export async function scratch(state, now) {
+  const adminUrl = process.env.DATABASE_URL;
+  if (!adminUrl) throw new Error("DATABASE_URL is not set: pool tests need postgres://app@127.0.0.1:54329/app_test");
+  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname)) throw new Error("pool tests run on the local Postgres only");
+  const name = `zz_api_pool_${process.pid}_${randomBytes(3).toString("hex")}`;
+  const u = new URL(adminUrl);
+  u.pathname = `/${name}`;
+  const url = u.toString();
+  const admin = new pg.Client({ connectionString: adminUrl });
+  await admin.connect();
+  await admin.query(`create database "${name}"`);
+  await admin.end();
+  const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
+  if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
+  const db = createDatabase({ connectionString: url, applicationName: "app-pool-test" });
+  await loadState(state, { db, now, env: { APP_TWIN: "1" } });
+  const router = await createAppRouter({ db, twin: true, roots: [ROUTES_POOL] });
+  const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return {
+    db, name, base, report: router.report,
+    async drop() {
+      await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+      await db.close();
+      const a = new pg.Client({ connectionString: adminUrl });
+      await a.connect();
+      await a.query(`drop database if exists "${name}" with (force)`);
+      const left = await a.query("select count(*)::int as n from pg_database where datname = $1", [name]);
+      await a.end();
+      return left.rows[0].n;
+    },
+  };
+}
+
+/** GET or POST as JSON, as a twin person (their Nexus identity). */
+export async function call(base, method, pathname, { as = "member-lena", body } = {}) {
+  const headers = { ...(as ? { "x-app-test-person": as } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) };
+  const res = await fetch(`${base}${pathname}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
+}

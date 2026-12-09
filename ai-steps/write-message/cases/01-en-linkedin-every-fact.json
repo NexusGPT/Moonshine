@@ -1,0 +1,12 @@
+{
+  "note": "English first message on LinkedIn, every fact given: the template is copied with the four values in place, the signature removed.",
+  "input": {
+    "language": "en", "step": 1, "channel": "LinkedIn",
+    "template": { "case": "specific mission", "text": "Hello {firstName},\n\nI am a Business Manager and I am looking for a {role} for a client in {sector}. Your experience at {lastExperience} caught my eye. Would you send me your CV and tell me when you are available? If the timing is not right for you, perhaps you know someone it would suit.\n\n{signature}" },
+    "person": { "firstName": "Ysolde", "lastName": "Vantreck", "headline": "Planner | wind farms", "currentRole": "Project Planner", "currentCompany": "Brivane" },
+    "role": "Senior Planning Engineer", "sector": "offshore wind",
+    "criteria": ["Bachelor or Master in engineering", "4 years of project planning", "Primavera P6"],
+    "signature": "Bram Tolvaneer\nBusiness Manager", "today": "2026-11-12"
+  },
+  "expected": { "language": "en", "subject": null, "text": "Hello Ysolde,\n\nI am a Business Manager and I am looking for a Senior Planning Engineer for a client in offshore wind. Your experience at Brivane caught my eye. Would you send me your CV and tell me when you are available? If the timing is not right for you, perhaps you know someone it would suit." }
+}

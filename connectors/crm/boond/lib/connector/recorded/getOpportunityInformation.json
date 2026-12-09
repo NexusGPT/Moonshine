@@ -1,0 +1,49 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API), one answer per need id. Nothing here was recorded from a live call. Names from sample/invented-names.json.",
+  "action": "getOpportunityInformation",
+  "byId": {
+    "501": {
+      "data": {
+        "id": "501", "type": "opportunity",
+        "attributes": { "creationDate": "2026-11-24T09:30:00+0100", "title": "Invented site planner", "reference": "AO-501", "state": 5, "place": "Ghent", "startDate": "immediate", "description": "Invented need: plans the works of an invented building site, three days a week on site.", "criteria": "Invented criteria: five years of planning, Dutch and French." },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } }, "company": { "data": { "id": "701", "type": "company" } } }
+      },
+      "included": [
+        { "id": "701", "type": "company", "attributes": { "name": "Brivane" } },
+        { "id": "900", "type": "resource", "attributes": { "firstName": "Corwin", "lastName": "Halbeck" } }
+      ]
+    },
+    "502": {
+      "data": {
+        "id": "502", "type": "opportunity",
+        "attributes": { "creationDate": "2026-11-18T14:00:00+0100", "title": "Invented contract manager", "reference": "AO-502", "state": 0, "place": "Lille", "startDate": "2027-01-04", "description": "Invented need: manages the contracts of an invented plant.", "criteria": "" },
+        "relationships": { "mainManager": { "data": { "id": "901", "type": "resource" } }, "company": { "data": { "id": "702", "type": "company" } } }
+      },
+      "included": [
+        { "id": "702", "type": "company", "attributes": { "name": "Lumenhal SAS" } },
+        { "id": "901", "type": "resource", "attributes": { "firstName": "Liora", "lastName": "Penhallow" } }
+      ]
+    },
+    "503": {
+      "data": {
+        "id": "503", "type": "opportunity",
+        "attributes": { "creationDate": "2026-10-02T11:00:00+0200", "title": "Invented cost engineer", "reference": "AO-503", "state": 1, "place": "Ghent", "startDate": "2026-11-02", "description": "", "criteria": "" },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } }, "company": { "data": { "id": "701", "type": "company" } } }
+      },
+      "included": [
+        { "id": "701", "type": "company", "attributes": { "name": "Brivane" } },
+        { "id": "900", "type": "resource", "attributes": { "firstName": "Corwin", "lastName": "Halbeck" } }
+      ]
+    },
+    "504": {
+      "data": {
+        "id": "504", "type": "opportunity",
+        "attributes": { "creationDate": "2026-09-14T09:00:00+0200", "title": "Invented buyer", "reference": "AO-504", "state": 2, "place": "", "startDate": "", "description": "Invented need, lost to another invented agency.", "criteria": "" },
+        "relationships": { "mainManager": { "data": null }, "company": { "data": { "id": "703", "type": "company" } } }
+      },
+      "included": [
+        { "id": "703", "type": "company", "attributes": { "name": "Ostrelle SA" } }
+      ]
+    }
+  }
+}

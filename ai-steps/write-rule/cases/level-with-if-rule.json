@@ -1,0 +1,46 @@
+{
+  "note": "invented: a level requirement in French and an IF rule on total years written in the text",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "Profil senior au minimum. Éliminatoire en dessous de 3 ans d'expérience au total."
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "Senior level or above",
+        "source": "Profil senior au minimum",
+        "formula": {
+          "type": "must",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "level",
+              "key": null,
+              "secs": null,
+              "groups": null,
+              "join": null,
+              "steps": null,
+              "min": 2,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": [
+            {
+              "on": "total",
+              "cmp": "lt",
+              "n": 3,
+              "act": "fail",
+              "v": null
+            }
+          ]
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

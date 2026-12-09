@@ -1,0 +1,235 @@
+/* J9: from a sentence to a ranked table of people (docs/test-plan/tests-search.md, rows J9#1 to J9#9).
+   Invented data only: the people are the invented roster of sample/roster.json, the companies are
+   from sample/invented-names.json, the file is made by the test, the account is the cast account R1.
+   Red first: J9#1 "J9: expected: the fields light up in the text" (the open need "Data engineer" is not drawn today).
+   Waits for the runner: J9#7 needs L1 (restart the app inside a step). L3 (sign in as a cast account)
+   is used when the runner has it (app.signIn); until then the app opens as it is today (rule T4).
+   Round 2: every locator of a kept screen comes from the screen's code or from a seed click test (source beside it). */
+
+import { mkdtempSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test, expect, step } from "../lib/journey.mjs";
+
+/* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
+const LOC = {
+  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: public/app/ui/screen.js (nav), seen in the sample menu
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
+  "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.js:788, journeys/seed-drives/drive-search.mjs:40
+  "search:lit": ".o01hl mark", // fields lit inside the sentence: drive-search.mjs:44
+  "search:source": "[data-s-src]", // the two sources: public/app/ui/screen.js:1053
+  "search:paperclip": "[data-s-file]", // public/app/ui/screen.js:1073, drive-search.mjs:43
+  "file:row": ".o01file", // the file in the box: screen.js:314, drive-search.mjs:43
+  "file:remove": "[data-s-nofile]", // public/app/ui/screen.js:1074, drive-search.mjs:44
+  "search:wayFind": '[data-s-way="similar"]', // public/app/ui/screen.js:316 and :726
+  "search:wayJob": '[data-s-way="jd"]', // screen.js:316
+  "search:wayBool": '[data-s-way="boolean"]', // screen.js:316
+  "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.js:1017
+  "similar:sheet": ".o01sheet.w-similar", // screen.js:611 (class "o01sheet w-<way>")
+  "jd:sheet": ".o01sheet.w-jd", // screen.js:611
+  "jd:crmRow": "[data-s-crm]", // the CRM requests of the sheet: screen.js:477
+  "boolean:sheet": ".o01sheet.w-boolean", // screen.js:611
+  "boolean:expr": "[data-s-bool]", // the expression: screen.js:488
+  "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.js:1261
+  "search:go": "[data-s-go]", // "Run the search": public/app/ui/screen-search-read.js:34 (signed J9.6, J9.7)
+  "crit:query": "[data-c-q]", // screen-searches.js:1546
+  "results:stop": "[data-sr-stop], [data-run-stop]", // "Stop" while a run goes: screen-searches.js:1314
+  "results:count": "[data-sr-count]", // "<n> of <total> read": screen-searches.js:1334
+  "results:person": ".o01tr[data-sr-person]", // the people rows: screen-searches.js:1122, drive-search.mjs:128
+  "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.js:1390
+  "searches:row": ".o01sr-row[data-sr-open]", // a search of the list: screen-searches.js:956
+  "need:peopleTab": '[data-s-tab]', // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.js)
+  "need:row": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.js:246
+};
+/* WORDS: "<screen state>:<name>" -> the words the row names (a regular expression source). The plan row is the source where no code word is cited. */
+const WORDS = {
+  "search:sources": "people search", // row J9#1: sources "people search and CRM" (today's screen says LinkedIn: see HANDOFF)
+  "search:earlier": "Earlier searches always included", // public/app/ui/screen.js (text of the sentence box foot)
+  "search:sampleLine": "Sample answer: no AI model is set for this step", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.js:11), signed J9.6
+  "similar:head": "From up to 5 profiles or a CV", // row J9#3 (the sheet's own words)
+  "crit:confirmedOn": "confirmed on", // row J9#6
+};
+const sel = (page, key) => page.locator(LOC[key]);
+const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47]; // P01 to P10 (their scores in N1)
+
+test("J9: from a sentence to a ranked table of people", async ({ page, app, ids, plant }) => {
+  // ---- plant at the head: N1, N3 with one planted search, x.ui, the CRM request, the invented file
+  const roster = plant.roster().people.map((p) => p.name); // P01 to P10 in the roster's order
+  const [n1, n3, s3, crmId] = [ids.next(), ids.next(), ids.next(), ids.next()];
+  const n1People = roster.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", invented: true }));
+  const n3People = roster.slice(6, 10).map((name) => ({ name, stage: "Sourced", invented: true })); // 4 people, no score
+  await plant.doc("x.needs", [
+    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: n1People.length, people: n1People, invented: true },
+    { id: n3, need: "Product analyst", client: "Ibervane NV", critOK: null, people: n3People, invented: true },
+  ]);
+  await plant.doc("x.ui", { open: 0 });
+  await plant.doc("x.searches", [
+    { id: s3, name: "Product analysts", src: "people search", need: 1, found: 4, fresh: 0, state: "Done", people: n3People, invented: true },
+  ]);
+  await plant.rows("crm_opportunity", [{ crm_id: String(crmId), title: "Platform engineer", description: "Invented request: platform engineer at Brivane Group.", state: 1 }]);
+  const folder = mkdtempSync(path.join(app.runDir ?? os.tmpdir(), "j9-files-"));
+  const pdf = path.join(folder, "ghent-data-engineer.pdf"); // the invented file of the head (today's paperclip attaches its own sample file)
+  writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python and Airflow.\n%%EOF\n");
+
+  const SENTENCE = "Data engineer in Ghent with Python and Airflow";
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  const usageNow = async () => (await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key"));
+  let runsBefore = 0;
+  let usageBefore = [];
+  let newPeople = []; // [{ name, score }] read from the search table at J9#8
+  const closeSheet = async (M) => {
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".o01sheet"), M).toHaveCount(0); // drive-search.mjs:50: Escape closes the sheet
+    await expect(sel(page, "search:sentence"), M).toBeVisible();
+  };
+
+  if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
+
+  await step("J9#1", async () => {
+    const M = "J9: expected: the fields light up in the text";
+    await page.goto("/app/ui/index.html");
+    await expect(sel(page, "home:needEntry").first(), M).toBeVisible(); // the side menu entry of the current need (a person reaches New search by it)
+    await sel(page, "home:needEntry").first().click();
+    await expect(sel(page, "need:newSearch").first(), M).toBeVisible(); // "New search" on the Need page (signed J9.1)
+    await sel(page, "need:newSearch").first().click();
+    const box = sel(page, "search:sentence");
+    await expect(box, M).toBeVisible();
+    await box.fill("");
+    await expect(sel(page, "search:lit"), M).toHaveCount(0); // before the typing: nothing lit
+    await box.click();
+    await page.keyboard.type(SENTENCE);
+    for (const w of [/Data engineer/i, /Ghent/i, /Python/i, /Airflow/i]) await expect(sel(page, "search:lit").filter({ hasText: w }).first(), M).toBeVisible(); // title, place, skills; Airflow lit at once
+    await expect(sel(page, "search:source").filter({ hasText: new RegExp(WORDS["search:sources"], "i") }).first(), M).toBeVisible();
+    await expect(sel(page, "search:source").filter({ hasText: /CRM/ }).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText(new RegExp(WORDS["search:earlier"], "i")).first(), M).toBeVisible();
+    await expect(page.getByText(new RegExp(WORDS["search:sampleLine"], "i")), M).toHaveCount(0); // local reader: no "Sample answer" line
+  });
+
+  await step("J9#2", async () => {
+    const M = "J9: expected: the sentence again";
+    await expect(sel(page, "file:row"), M).toHaveCount(0); // absent before the act
+    await sel(page, "search:paperclip").click(); // drive-search.mjs:43
+    await expect(sel(page, "file:row"), M).toHaveCount(1);
+    await expect(sel(page, "file:row").getByText("ghent-data-engineer.pdf"), M).toBeVisible(); // the invented file of the head
+    await sel(page, "file:remove").click(); // drive-search.mjs:44
+    await expect(sel(page, "file:row"), M).toHaveCount(0);
+    await expect(sel(page, "search:sentence"), M).toHaveValue(SENTENCE);
+  });
+
+  await step("J9#3", async () => {
+    const M = "J9: expected: the box again";
+    await expect(sel(page, "similar:sheet"), M).toHaveCount(0); // absent before
+    await sel(page, "search:wayFind").click();
+    await expect(sel(page, "similar:sheet"), M).toBeVisible();
+    await expect(sel(page, "similar:sheet").getByText(new RegExp(WORDS["similar:head"], "i")).first(), M).toBeVisible();
+    await closeSheet(M);
+  });
+
+  await step("J9#4", async () => {
+    const M = "J9: expected: the box again";
+    await sel(page, "search:wayJob").click();
+    await expect(page.locator(LOC["jd:sheet"]), M).toBeVisible();
+    await expect(page.locator(LOC["jd:sheet"]).locator(LOC["jd:crmRow"]).filter({ hasText: "Platform engineer" }).first(), M).toBeVisible(); // from the CRM: the planted request
+    await expect(page.locator(LOC["jd:sheet"]).getByText(/paste/i).first(), M).toBeVisible();
+    await expect(page.locator(LOC["jd:sheet"]).getByText(/upload/i).first(), M).toBeVisible();
+    await closeSheet(M);
+  });
+
+  await step("J9#5", async () => {
+    const M = "J9: expected: the box again";
+    await sel(page, "search:wayBool").click();
+    await expect(sel(page, "boolean:sheet"), M).toBeVisible();
+    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Python/);
+    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Airflow/);
+    await closeSheet(M);
+  });
+
+  await step("J9#6", async () => {
+    const M = "J9: expected: the run starts";
+    runsBefore = await runDocs();
+    usageBefore = await usageNow();
+    const box = sel(page, "search:sentence");
+    await expect(box, M).toBeVisible();
+    await box.fill("Data engineer in Ghent with Python and Spark"); // "Airflow" removed, "Spark" added
+    await box.dispatchEvent("input"); // drive-search.mjs:112
+    await page.keyboard.press("ControlOrMeta+Enter"); // Run search (mod Enter)
+    await expect(page.getByText(new RegExp(WORDS["search:sampleLine"], "i")).first(), M).toBeVisible(); // the read criteria, canned runner
+    await expect(page.locator("#view").getByText(new RegExp(WORDS["crit:confirmedOn"], "i")).first(), M).toBeVisible(); // N1's criteria "confirmed on <date>"
+    await expect(page.locator("#view").getByText(/Spark/).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText(/Airflow/), M).toHaveCount(0);
+    await expect(sel(page, "results:person"), M).toHaveCount(0); // no person listed yet
+    expect(await runDocs(), M).toBe(runsBefore); // no run before the click
+    await expect(sel(page, "search:go").filter({ hasText: "Run the search" }).first(), M).toBeVisible(); // N1's criteria are confirmed: "Run the search"
+    await sel(page, "search:go").filter({ hasText: "Run the search" }).first().click();
+    await expect.poll(runDocs, { message: M, timeout: 15000 }).toBe(runsBefore + 1); // one click, one run
+    expect(await runDocs(), M).toBe(runsBefore + 1);
+    await page.reload();
+    await expect(page.locator("#view").getByText(/Spark/).first(), M).toBeVisible(); // reload check
+    const searches = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? [];
+    const mine = searches.find((s) => JSON.stringify(s).includes("Spark"));
+    expect(mine, M).toBeTruthy();
+    expect(JSON.stringify(mine), M).not.toContain("Airflow");
+  });
+
+  await step("J9#7", async () => {
+    const M = "J9: expected: the run ends by itself";
+    // L1: restart the running app inside a step, on the same scratch database
+    expect(typeof app.restart, "J9#7: needs the runner part L1: restart the running app inside a step and wait until it answers again").toBe("function");
+    await expect(sel(page, "results:count").first(), M).toContainText(/\d+/);
+    await expect(page.locator("#view").getByText(/of 10/).first(), M).toBeVisible();
+    await expect(sel(page, "results:stop").first(), M).toBeVisible();
+    await expect(sel(page, "results:count").first(), M).toContainText("3"); // 3 rows read
+    await app.restart();
+    await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // ends by itself
+    await expect(sel(page, "results:person"), M).toHaveCount(10);
+    const names = (await sel(page, "results:person").allInnerTexts()).map((t) => t.split("\n")[0].trim());
+    expect(new Set(names).size, M).toBe(10); // each name once
+    const runs = await plant.sql("select key, value from app_state where key like '@server/people-run.%'");
+    expect(runs.length, M).toBe(runsBefore + 1);
+    const run = runs.at(-1).value;
+    expect((run.docs ?? run.people ?? []).length, M).toBe(10);
+    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
+    expect(JSON.stringify(found ?? {}).length, M).toBeGreaterThan(2);
+    expect(JSON.stringify(await usageNow()), M).not.toBe(JSON.stringify(usageBefore)); // usage grew by one run's calls
+  });
+
+  await step("J9#8", async () => {
+    const M = "J9: expected: the Need page opens";
+    await expect(page.locator("#view .chip").filter({ hasText: /Spark/ }).first(), M).toBeVisible(); // the criteria as chips
+    const rows = sel(page, "results:person");
+    await expect(rows.first(), M).toBeVisible();
+    newPeople = [];
+    for (const t of await rows.allInnerTexts()) {
+      const cells = t.split(/\t|\n/).map((c) => c.trim()).filter(Boolean);
+      const score = cells.map((c) => /^\d{1,3}$/.exec(c)).find(Boolean);
+      newPeople.push({ name: cells[0], score: score ? Number(score[0]) : null });
+    }
+    expect(newPeople.every((p) => p.score != null), M).toBe(true);
+    const scores = newPeople.map((p) => p.score);
+    expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // ranked by score (N1 confirmed)
+    // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page
+    await sel(page, "searches:row").filter({ hasText: "Product analysts" }).first().click();
+    await expect(page.locator("#view").getByText(n3People[0].name).first(), M).toBeVisible();
+    await expect(page.locator("#view .o01tr[data-sr-person]").filter({ hasText: /\b\d{2,3}\b/ }), M).toHaveCount(0);
+    await expect(page.locator('#view a[data-go="o01-criteria"]').first(), M).toBeVisible();
+    await sel(page, "results:crumbNeed").first().click(); // the crumb "Needs > Data engineer"
+    await expect(sel(page, "need:peopleTab").first(), M).toBeVisible();
+  });
+
+  await step("J9#9", async () => {
+    const M = "J9: expected: the new people in the ranking";
+    // a reading step: the "New" marks come from J9#7; read before any other click
+    expect(newPeople.length, M).toBe(10);
+    await sel(page, "need:peopleTab").filter({ hasText: /People/ }).first().click();
+    const rows = sel(page, "need:row");
+    await expect(rows.first(), M).toBeVisible();
+    await expect(rows.filter({ hasText: /\bNew\b/ }), M).toHaveCount(10);
+    const scores = (await rows.allInnerTexts()).map((t) => Number((t.match(/\b(\d{2,3})\b/) ?? [])[1]));
+    expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // the table is ranked by score
+    for (const p of newPeople) {
+      const row = rows.filter({ hasText: p.name });
+      await expect(row, M).toHaveCount(1);
+      await expect(row.getByText(String(p.score), { exact: true }), `${M} (the score of ${p.name} equals the search table's)`).toBeVisible(); // compare M2
+    }
+  });
+});

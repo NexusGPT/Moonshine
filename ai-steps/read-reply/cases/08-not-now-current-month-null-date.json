@@ -1,0 +1,34 @@
+{
+  "note": "The current month names no later day: date null, the words stay in the text.",
+  "input": {
+    "reply": "Not at the moment, please get back to me in December.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Are you open to a Site Planner role?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n2",
+        "title": "Site Planner",
+        "client": "Ostrelle",
+        "place": null
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "not_now",
+    "need_id": "n2",
+    "next_step": {
+      "action": "wait",
+      "text": "Wait: asked to be contacted in December",
+      "date": null
+    },
+    "language": "en"
+  }
+}

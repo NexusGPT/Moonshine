@@ -1,0 +1,32 @@
+# The secret scanner of the public checks (.github/workflows/checks.yml, job "secret scanner"): gitleaks 8.21,
+# its own rules, with the few paths below left out, each for its reason. No real key is ever in this repository;
+# a key is typed in the app or set in the environment (docs/DIGEST.md).
+title = "Moonshine secret scan"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Planted, invented markers and vendored files"
+paths = [
+  # the marker scan's planted markers: one invented key-shaped string per class, for the scan's own tests
+  '''^scan/fixtures/planted/''',
+  # vendored libraries, byte for byte with their licence beside them
+  '''^public/app/_vendor/''',
+  # package hashes of the lock file
+  '''^package-lock\.json$''',
+]
+# Key-shaped values of the tests. The rule of this repository: a key-shaped test value carries the word
+# "invented" or "KEYCANARY" (a canary is a made-up key a test plants to prove that no key reaches a log).
+regexes = [
+  '''(?i)invented''',
+  '''KEYCANARY''',
+  # an invented password of a click test, and the base64 of the words "too short" in a test of a too short secret
+  '''^halbeck-jar-2026$''',
+  '''^dG9vIHNob3J0$''',
+  # two field names beside the word linkedin, read by the scanner as an id and a secret
+  '''^searchCandidates$''',
+  '''^companyFounded$''',
+  # a made-up key of one earlier commit of a test, before it carried the word invented
+  '''^flo_live_9Kx2Lm8Rt4Vb7Nc3Kd6Hs1Pw5Zy0Ae$''',
+]

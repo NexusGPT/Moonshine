@@ -1,0 +1,13 @@
+{
+  "note": "Years at the boundary, kind must: exactly 5 closed years passes, 4 fails, a neighbouring job fails.",
+  "input": { "text": "At least 5 years as a forklift driver in a warehouse", "kind": "must", "name": "5 years as forklift driver", "today": "2026-12-09" },
+  "expected": {
+    "must_match": [
+      { "label": "Exactly 5 years as forklift driver (2019 to 2024): meets the minimum", "profile": { "positions": [{ "title": "Forklift driver", "company": "Ostrelle SA", "from": 2019, "to": 2024, "description": "Loads and unloads trucks in a warehouse with a forklift.", "industry": "Logistics" }], "skills": ["forklift licence"], "languages": ["Dutch"], "education": [], "location": "Gent", "headline": null, "summary": null } }
+    ],
+    "must_not_match": [
+      { "label": "Only 4 years as forklift driver (2020 to 2024): one year under the minimum", "profile": { "positions": [{ "title": "Forklift driver", "company": "Brivane", "from": 2020, "to": 2024, "description": "Moves pallets in a warehouse with a forklift.", "industry": "Logistics" }], "skills": [], "languages": ["English"], "education": [], "location": "Gent", "headline": null, "summary": null } },
+      { "label": "Warehouse operator for 7 years, no forklift driving: neighbouring job", "profile": { "positions": [{ "title": "Warehouse operator", "company": "Talmerei Systems", "from": 2017, "to": 2024, "description": "Picks and packs orders by hand.", "industry": "Logistics" }], "skills": ["order picking"], "languages": ["Dutch"], "education": [], "location": "Gent", "headline": null, "summary": null } }
+    ]
+  }
+}

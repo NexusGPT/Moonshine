@@ -1,0 +1,115 @@
+{
+  "note": "a short chat line in French: place, tools, one language",
+  "input": {
+    "title": "Data Engineer",
+    "text": "Pour un client à Liège, asap. Azure Data Factory + Databricks. FR courant.",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "Work in Liège. French fluent. Data engineering on Azure Data Factory and Databricks. No years, companies or studies.",
+      "mainFunction": {
+        "fr": "ingénierie de données",
+        "nl": "data-engineering",
+        "en": "data engineering",
+        "from": "Azure Data Factory + Databricks"
+      },
+      "objectOfWork": null
+    },
+    "noSearch": false,
+    "location": [
+      {
+        "value": "Liège",
+        "from": "client à Liège"
+      }
+    ],
+    "languages": [
+      {
+        "value": "French",
+        "level": "Full professional proficiency",
+        "from": "FR courant"
+      }
+    ],
+    "keywords": [
+      {
+        "concept": "Data engineering",
+        "fr": [
+          "ingénierie de données",
+          "data engineer",
+          "ingénieur données",
+          "pipelines de données"
+        ],
+        "nl": [
+          "data-engineering",
+          "data engineer",
+          "dataverwerking"
+        ],
+        "en": [
+          "data engineering",
+          "data engineer",
+          "data pipelines",
+          "ETL"
+        ],
+        "from": "Azure Data Factory + Databricks"
+      },
+      {
+        "concept": "Azure Data Factory",
+        "fr": [
+          "Azure Data Factory"
+        ],
+        "nl": [
+          "Azure Data Factory"
+        ],
+        "en": [
+          "Azure Data Factory"
+        ],
+        "from": "Azure Data Factory"
+      },
+      {
+        "concept": "Databricks",
+        "fr": [
+          "Databricks"
+        ],
+        "nl": [
+          "Databricks"
+        ],
+        "en": [
+          "Databricks"
+        ],
+        "from": "Databricks"
+      }
+    ],
+    "pastCompanies": [],
+    "currentCompanies": [],
+    "schools": [],
+    "fieldsOfStudy": [],
+    "years": null,
+    "notes": []
+  }
+}

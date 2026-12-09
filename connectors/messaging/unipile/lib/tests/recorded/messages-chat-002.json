@@ -1,0 +1,7 @@
+{
+  "object": "MessageList",
+  "items": [
+    { "object": "Message", "id": "msg-201", "provider_id": "p-201", "sender_id": "ACoAAinventedLiora", "text": "Hello Bram, an invented role may interest you.", "attachments": [], "account_id": "acc-li-ok", "chat_id": "chat-002", "chat_provider_id": "2-invented-002", "timestamp": "2026-12-01T08:00:00.000Z", "is_sender": 1, "reactions": [], "seen": 0, "seen_by": {}, "hidden": 0, "deleted": 0, "edited": 0, "is_event": 0, "delivered": 1, "behavior": null, "original": "{}", "sender_attendee_id": "att-liora", "message_type": "MESSAGE" }
+  ],
+  "cursor": null
+}

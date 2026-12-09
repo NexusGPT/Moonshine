@@ -1,0 +1,21 @@
+{
+  "note": "invented: a French e-mail; quotes stay in French, labels in English; a level word in the first sentence is a seniority criterion; a deadline without a calendar day keeps date null",
+  "input": {
+    "needText": "Bonjour,\n\nLumenhal SAS cherche un chef de projet confirmé pour son programme de migration.\n\nProfil :\n- Au moins cinq ans d'expérience en gestion de projet\n- Anglais courant\n- Certification PMP est un atout\n\nMerci de nous envoyer vos CV d'ici vendredi.\n\nCordialement",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": false,
+    "title": "Project Manager",
+    "criteria": [
+      { "text": "Confirmed level", "what": "Several years in the role with projects led from start to end.", "priority": "nice-to-have", "factor": "seniority", "origin": "stated", "quote": "chef de projet confirmé" },
+      { "text": "5 years in project management", "what": "Past roles managing projects for 5 years or more.", "priority": "must-have", "factor": "experience", "origin": "stated", "quote": "Au moins cinq ans d'expérience en gestion de projet" },
+      { "text": "Fluent English", "what": "English at a fluent level shown on the CV or a language list.", "priority": "must-have", "factor": "languages", "origin": "stated", "quote": "Anglais courant" },
+      { "text": "PMP certification", "what": "A PMP certificate listed on the CV.", "priority": "nice-to-have", "factor": "certifications", "origin": "stated", "quote": "Certification PMP est un atout" }
+    ],
+    "conditions": [
+      { "text": "Send CVs by Friday", "kind": "deadline", "date": null, "quote": "Merci de nous envoyer vos CV d'ici vendredi." }
+    ],
+    "questions": ["Is the start date fixed?", "Is remote work allowed?"]
+  }
+}

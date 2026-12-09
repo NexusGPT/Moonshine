@@ -1,0 +1,125 @@
+{
+  "_invented": "Invented recorded replies of Folio, a made-up CRM: every person, company, address and text here is invented. Each key is one request (method, path, query without q); each value is Folio's reply to it.",
+  "replies": {
+    "GET /v2/contacts": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "handle": "c-1001", "firstName": "Maelis", "lastName": "Drovanek", "tagline": "Freight planner", "mail": "maelis.drovanek@example.test", "city": "Antwerp", "tags": ["planning", "customs"], "jobs": [{ "role": "Freight planner", "employer": "Tindrabel Freight", "start": "01/03/2021", "end": null }] },
+          { "handle": "c-1002", "firstName": "Oskarn", "lastName": "Telbrisse", "tagline": "Site engineer", "mail": null, "city": "Liege", "tags": ["civil works"], "jobs": [{ "role": "Site engineer", "employer": "Vardelune Works", "start": "15/09/2019", "end": "31/08/2024" }] },
+          { "handle": "c-1003", "firstName": "Ferelith", "lastName": "Ambrecourt", "tagline": "Lab analyst", "mail": "ferelith.ambrecourt@example.test", "city": "Leuven", "tags": ["chromatography"], "jobs": [{ "role": "Lab analyst", "employer": "Quessmoor Labs", "start": "01/02/2022", "end": null }] },
+          { "handle": "c-1004", "firstName": "Joryn", "lastName": "Kastelvar", "tagline": "Warehouse lead", "mail": "joryn.kastelvar@example.test", "city": "Ghent", "tags": ["inventory", "forklift"], "jobs": [] },
+          { "handle": "c-1005", "firstName": "Mirabeth", "lastName": "Ounsley", "tagline": "Quality manager", "mail": null, "city": "Namur", "tags": ["audits"], "jobs": [{ "role": "Quality manager", "employer": "Quessmoor Labs", "start": "01/06/2018", "end": null }] }
+        ],
+        "paging": { "next_cursor": "fc-Q2ln" }
+      }
+    },
+    "GET /v2/contacts?cursor=fc-Q2ln": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "handle": "c-1006", "firstName": "Taddeo", "lastName": "Vrenhalt", "tagline": "Process engineer", "mail": "taddeo.vrenhalt@example.test", "city": null, "tags": ["process design"], "jobs": [{ "role": "Process engineer", "employer": "Vardelune Works", "start": "01/01/2020", "end": null }] },
+          { "handle": "c-1007", "firstName": "Ilsabet", "lastName": "Corrowyn", "tagline": "Data analyst", "mail": "ilsabet.corrowyn@example.test", "city": "Mechelen", "tags": ["reporting"], "jobs": [] },
+          { "handle": "c-1008", "firstName": "Pell", "lastName": "Hasterwick", "tagline": null, "mail": null, "city": null, "tags": [], "jobs": [] }
+        ],
+        "paging": { "next_cursor": null }
+      }
+    },
+    "GET /v2/contacts/c-1001": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1001", "firstName": "Maelis", "lastName": "Drovanek", "tagline": "Freight planner", "mail": "maelis.drovanek@example.test", "city": "Antwerp", "tags": ["planning", "customs"], "jobs": [{ "role": "Freight planner", "employer": "Tindrabel Freight", "start": "01/03/2021", "end": null }] } }
+    },
+    "GET /v2/contacts/c-1001/timeline": {
+      "status": 200,
+      "body": { "data": [
+        { "ts": 1794135600, "type": "call", "body": "Invented call: open to a planner role." },
+        { "ts": 1793698200, "type": "note", "body": "Invented note: met at an invented fair." }
+      ] }
+    },
+    "GET /v2/contacts/c-1002": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1002", "firstName": "Oskarn", "lastName": "Telbrisse", "tagline": "Site engineer", "mail": null, "city": "Liege", "tags": ["civil works"], "jobs": [{ "role": "Site engineer", "employer": "Vardelune Works", "start": "15/09/2019", "end": "31/08/2024" }] } }
+    },
+    "GET /v2/contacts/c-1002/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/contacts/c-1003": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1003", "firstName": "Ferelith", "lastName": "Ambrecourt", "tagline": "Lab analyst", "mail": "ferelith.ambrecourt@example.test", "city": "Leuven", "tags": ["chromatography"], "jobs": [{ "role": "Lab analyst", "employer": "Quessmoor Labs", "start": "01/02/2022", "end": null }] } }
+    },
+    "GET /v2/contacts/c-1003/timeline": {
+      "status": 200,
+      "body": { "data": [{ "ts": 1792400400, "type": "mail", "body": "Invented mail: sent the lab analyst need." }] }
+    },
+    "GET /v2/contacts/c-1004": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1004", "firstName": "Joryn", "lastName": "Kastelvar", "tagline": "Warehouse lead", "mail": "joryn.kastelvar@example.test", "city": "Ghent", "tags": ["inventory", "forklift"], "jobs": [] } }
+    },
+    "GET /v2/contacts/c-1004/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/contacts/c-1005": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1005", "firstName": "Mirabeth", "lastName": "Ounsley", "tagline": "Quality manager", "mail": null, "city": "Namur", "tags": ["audits"], "jobs": [{ "role": "Quality manager", "employer": "Quessmoor Labs", "start": "01/06/2018", "end": null }] } }
+    },
+    "GET /v2/contacts/c-1005/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/contacts/c-1006": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1006", "firstName": "Taddeo", "lastName": "Vrenhalt", "tagline": "Process engineer", "mail": "taddeo.vrenhalt@example.test", "city": null, "tags": ["process design"], "jobs": [{ "role": "Process engineer", "employer": "Vardelune Works", "start": "01/01/2020", "end": null }] } }
+    },
+    "GET /v2/contacts/c-1006/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/contacts/c-1007": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1007", "firstName": "Ilsabet", "lastName": "Corrowyn", "tagline": "Data analyst", "mail": "ilsabet.corrowyn@example.test", "city": "Mechelen", "tags": ["reporting"], "jobs": [] } }
+    },
+    "GET /v2/contacts/c-1007/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/contacts/c-1008": {
+      "status": 200,
+      "body": { "data": { "handle": "c-1008", "firstName": "Pell", "lastName": "Hasterwick", "tagline": null, "mail": null, "city": null, "tags": [], "jobs": [] } }
+    },
+    "GET /v2/contacts/c-1008/timeline": { "status": 200, "body": { "data": [] } },
+    "GET /v2/organisations": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "handle": "o-11", "name": "Vardelune Works", "website": "vardelune.example.test", "isHouseAccount": false },
+          { "handle": "o-12", "name": "Quessmoor Labs", "website": null, "isHouseAccount": false }
+        ],
+        "paging": { "next_cursor": "fo-Mw" }
+      }
+    },
+    "GET /v2/organisations?cursor=fo-Mw": {
+      "status": 200,
+      "body": {
+        "data": [{ "handle": "o-13", "name": "Tindrabel Freight", "website": "tindrabel.example.test", "isHouseAccount": true }],
+        "paging": { "next_cursor": null }
+      }
+    },
+    "GET /v2/organisations/o-11": { "status": 200, "body": { "data": { "handle": "o-11", "name": "Vardelune Works", "website": "vardelune.example.test", "isHouseAccount": false } } },
+    "GET /v2/organisations/o-12": { "status": 200, "body": { "data": { "handle": "o-12", "name": "Quessmoor Labs", "website": null, "isHouseAccount": false } } },
+    "GET /v2/organisations/o-13": { "status": 200, "body": { "data": { "handle": "o-13", "name": "Tindrabel Freight", "website": "tindrabel.example.test", "isHouseAccount": true } } },
+    "GET /v2/deals": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "handle": "d-501", "subject": "Freight planner", "orgRef": "o-13", "status": "active", "created": "02/11/2026", "manager": "Ysolde Vantreck", "brief": "Invented need: plans road and rail freight." },
+          { "handle": "d-502", "subject": "Site engineer", "orgRef": "o-11", "status": "signed", "created": "14/10/2026", "manager": "Corwin Halbeck", "brief": null },
+          { "handle": "d-503", "subject": "Lab analyst", "orgRef": "o-12", "status": "active", "created": "20/11/2026", "manager": null, "brief": "Invented need: runs the invented lab's tests." },
+          { "handle": "d-504", "subject": "Quality auditor", "orgRef": null, "status": "dropped", "created": null, "manager": null, "brief": null }
+        ],
+        "paging": { "next_cursor": null }
+      }
+    },
+    "GET /v2/deals?status=active": {
+      "status": 200,
+      "body": {
+        "data": [
+          { "handle": "d-501", "subject": "Freight planner", "orgRef": "o-13", "status": "active", "created": "02/11/2026", "manager": "Ysolde Vantreck", "brief": "Invented need: plans road and rail freight." },
+          { "handle": "d-503", "subject": "Lab analyst", "orgRef": "o-12", "status": "active", "created": "20/11/2026", "manager": null, "brief": "Invented need: runs the invented lab's tests." }
+        ],
+        "paging": { "next_cursor": null }
+      }
+    },
+    "GET /v2/deals/d-501": { "status": 200, "body": { "data": { "handle": "d-501", "subject": "Freight planner", "orgRef": "o-13", "status": "active", "created": "02/11/2026", "manager": "Ysolde Vantreck", "brief": "Invented need: plans road and rail freight." } } },
+    "GET /v2/deals/d-502": { "status": 200, "body": { "data": { "handle": "d-502", "subject": "Site engineer", "orgRef": "o-11", "status": "signed", "created": "14/10/2026", "manager": "Corwin Halbeck", "brief": null } } },
+    "GET /v2/deals/d-503": { "status": 200, "body": { "data": { "handle": "d-503", "subject": "Lab analyst", "orgRef": "o-12", "status": "active", "created": "20/11/2026", "manager": null, "brief": "Invented need: runs the invented lab's tests." } } },
+    "GET /v2/deals/d-504": { "status": 200, "body": { "data": { "handle": "d-504", "subject": "Quality auditor", "orgRef": null, "status": "dropped", "created": null, "manager": null, "brief": null } } },
+    "GET /v2/ping": { "status": 200, "body": { "ok": true } }
+  }
+}

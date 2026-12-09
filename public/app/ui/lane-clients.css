@@ -1,0 +1,167 @@
+/* Lane clients-list: every new class starts with o01cls- . The list of all clients (view o01-clients): the strip of tiles, the cells of the table,
+   the client beside the list. The frame, the table and the tiles are the built ones of the People page (lane-people.css, lane-need.css). */
+
+.o01cls-page .o01nt-q{width:290px}
+.o01cls-page .o01nt-bar.sel .o01nt-pw:has(> [data-t-menu="rm"]){display:none}
+.o01cls-page.o01nd .o01pn{top:var(--pad)}
+.o01cls-page.o01nd.open{grid-template-columns:minmax(0,1fr) var(--clsw,440px)}
+
+/* the strip (the same six places as the People page) */
+/* read 7 (judge clients 7, line 1): the CRM tile takes .15 of a part from "placed now" and "answers due", which have room, so a time of the real copy
+   ("3 days ago", 63 px at 1440 where the tile gave it 55) stays on one line as the drawn "2 h ago" does; the six tiles keep their order and the strip its height */
+.o01cls-strip{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.35fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.85fr);gap:10px}
+.o01cls-strip>.card{margin:0}
+.o01cls-page.open .o01pp-hide{display:none}
+.o01cls-page.open .o01cls-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
+.o01cls-big{display:flex;align-items:baseline;gap:8px;white-space:nowrap;min-width:0}
+.o01cls-big>b.num{flex:none}
+.o01cls-big>small{color:var(--faint);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.o01cls-sync{display:flex;flex-direction:column;gap:3px;min-width:0}
+.o01cls-strip .o01pp-k>.btn.icon{flex:none}
+
+/* the cells */
+.o01cls-meter{display:inline-flex;gap:2px;margin-right:8px;vertical-align:-2px}
+.o01cls-meter i{width:4px;height:13px;border-radius:2px;background:var(--line)}
+.o01cls-meter i.on{background:var(--ink)}
+.o01cls-rel{display:inline-flex;align-items:center;font:500 12.5px/1 var(--font);color:var(--text);white-space:nowrap}
+.o01cls-rel.q{color:var(--faint);font-weight:400}
+.o01cls-acc{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.o01cls-acc b{font:600 13px/1 var(--font);color:var(--ink)}
+.o01cls-acc small{color:var(--faint);font-size:11.5px}
+.o01cls-last{display:flex;flex-direction:column;gap:2px;min-width:0}
+.o01cls-last b{font:500 12.5px/1.2 var(--font);color:var(--text);white-space:nowrap}
+.o01cls-last small{display:flex;min-width:0;font-size:11.5px;color:var(--faint);white-space:nowrap}
+.o01cls-last small .k{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.o01cls-last small .s,.o01cls-last small .d{flex:none;white-space:pre}
+.o01cls-last.late b{color:#8a5a00}
+.o01cls-none{color:var(--faint);font-size:12.5px;white-space:nowrap}
+.o01cls-req{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:99px;background:var(--inset);color:var(--sub);font:500 12px/1 var(--font);white-space:nowrap}
+.o01cls-req .ic{width:12px;height:12px}
+.o01cls-nds{display:flex;align-items:center;gap:6px;min-width:0}
+.o01cls-nds .o01pp-nd{min-width:0;max-width:172px}
+.o01cls-mine{font:500 12px/1 var(--font);color:var(--blue-ink)}
+.o01cls-page mark{background:#fff2b8;color:inherit;border-radius:3px;padding:0 1px}
+.o01cls-page .o01tr.on .bc{background:var(--inset)}
+
+/* under the table, and the bodies with nothing to list */
+.o01cls-ft{display:flex;align-items:center;gap:6px;padding:10px 16px;font:400 12px/1.3 var(--font);color:var(--faint);border-top:1px solid var(--line)}
+.o01cls-ft b{color:var(--sub);font-weight:500}
+.o01cls-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:74px 20px 84px;text-align:center}
+.o01cls-empty b{font:650 16px/1.2 var(--font);color:var(--ink)}
+.o01cls-empty p{max-width:430px;margin:0;color:var(--sub);font:400 13px/1.5 var(--font)}
+.o01cls-load{padding:18px;display:flex;flex-direction:column;gap:12px}
+.o01cls-sk{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,#eef0f3,#f7f8fa,#eef0f3);background-size:200% 100%;animation:o01cls-sh 1.2s linear infinite}
+.o01cls-sk.s{width:55%;height:8px}.o01cls-sk.l{height:44px;border-radius:10px}.o01cls-sk.m{height:30px;border-radius:10px}
+.o01cls-sk.r{flex:none;width:28px;height:28px;border-radius:50%}
+@keyframes o01cls-sh{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.o01cls-sk{animation:none}}
+
+/* the client beside the list */
+.o01cls-pn>header .tile{flex:none}
+.o01cls-pa{display:flex;gap:8px;padding:0 14px 12px}
+.o01cls-pa .btn{flex:1;justify-content:center}
+.o01cls-four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.o01cls-fig{padding:11px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.o01cls-fig+.o01cls-fig{border-left:1px solid var(--line)}
+.o01cls-fig small{font:400 11.5px/1 var(--font);color:var(--faint);white-space:nowrap}
+.o01cls-fig b{font:650 14px/1.15 var(--font);color:var(--ink);white-space:normal;overflow-wrap:normal;word-break:normal}
+.o01cls-fig b .o01cls-rel{font-weight:650;font-size:13px}
+.o01cls-pb{overflow:auto;padding:0 0 12px}
+.o01cls-sec{padding:13px 14px 5px;display:flex;align-items:center;gap:8px;font:600 12.5px/1 var(--font);color:var(--ink)}
+.o01cls-sec .ic{width:14px;height:14px;color:var(--sub)}
+.o01cls-sec .cnt{font:400 12px/1 var(--font);color:var(--faint)}
+.o01cls-sec a{margin-left:auto;font:500 12px/1 var(--font);color:var(--blue-ink);cursor:pointer}
+.o01cls-row{display:flex;align-items:center;gap:10px;padding:8px 14px;min-width:0}
+.o01cls-row.hov{cursor:pointer}
+.o01cls-row.hov:hover{background:var(--hover)}
+.o01cls-row .t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.o01cls-row .t b{font:500 13px/1.25 var(--font);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01cls-row .t small{font-size:12px;color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01cls-row .w{font:400 12px/1 var(--font);color:var(--faint);white-space:nowrap}
+.o01cls-row .pill{flex:none}
+.o01cls-note{display:flex;align-items:center;gap:8px;padding:10px 14px;color:var(--faint);font-size:12.5px}
+.o01cls-note .ic{width:14px;height:14px}
+.o01cls-pn>footer .muted{display:inline-flex;align-items:center;gap:7px;font-size:12px}
+.o01cls-pn>footer .muted .ic{width:13px;height:13px}
+
+@media (max-width:1360px){.o01cls-page .o01nt-q{width:200px}
+  .o01cls-strip{grid-template-columns:minmax(0,.8fr) minmax(0,1.5fr) minmax(0,1.2fr) minmax(0,.95fr) minmax(0,.85fr)}
+  .o01cls-page:not(.open) .o01cls-strip>[data-cls-tile="due"]{display:none}
+  .o01cls-page.o01nd.open{grid-template-columns:minmax(0,1fr) 380px}}
+
+.o01cls-page.open .o01nt-qfs{display:flex}
+.o01cls-page.open .o01nt-bar{flex-wrap:wrap;row-gap:8px}
+.o01cls-page.open .o01nt-q{flex:1 1 250px;min-width:250px}
+.o01cls-page.open .o01nt-qmw{display:none!important}
+.o01cls-page.quiet aside.o01cls-pn.o01cls-in{animation:o01cls-slide .2s cubic-bezier(.2,.8,.2,1) both!important}
+@keyframes o01cls-slide{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.o01cls-sync small{display:flex;align-items:center;gap:5px}
+.o01cls-spin{display:inline-grid;place-items:center;animation:o01cls-spin 1s linear infinite}
+.o01cls-page.quiet .o01cls-spin{animation:o01cls-spin 1s linear infinite!important}
+.o01cls-spin .ic{width:12px;height:12px}
+@keyframes o01cls-spin{to{transform:rotate(360deg)}}
+.o01cls-row.hov,.o01cls-pa .btn{transition:background-color .15s cubic-bezier(.2,.8,.2,1),border-color .15s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){.o01cls-page aside.o01cls-pn,.o01cls-spin,.o01cls-page.quiet .o01cls-spin,.o01cls-page.quiet aside.o01cls-pn.o01cls-in{animation:none!important}}
+html.still .o01cls-page aside.o01cls-pn,html.still .o01cls-spin,html.still .o01cls-page.quiet .o01cls-spin,html.still .o01cls-page.quiet aside.o01cls-pn.o01cls-in{animation:none!important}
+
+/* Read 7 (judge clients 7, line 1): they are a sentence of the CRM tile's tip, no longer a third line of the tile */
+.o01cls-fig b .o01cls-rel{white-space:normal;align-items:flex-start;line-height:1.15}
+.o01cls-fig b .o01cls-meter{margin-right:6px;margin-top:1px;flex:none}
+.o01cls-four{grid-template-columns:minmax(min-content,1fr) auto auto auto}
+@media (max-width:1360px){.o01cls-four{grid-template-columns:minmax(min-content,1fr) auto auto auto}.o01cls-fig{padding:11px 10px}}
+
+.o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:o01cls-pop .16s var(--ease,cubic-bezier(.2,.8,.2,1)) both!important}
+@keyframes o01cls-pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:none!important}}
+html.still .o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:none!important}
+.o01cls-sync{flex:1 1 0;min-width:0}
+.o01cls-sync small{white-space:normal}
+.o01pp-k > .o01cls-sync > small{white-space:normal;overflow:visible;text-overflow:clip}
+
+.o01cls-page.o01nd aside.o01cls-pn{position:sticky;top:0;align-self:start;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0 0;height:calc(100vh - 52px);border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
+.o01cls-page .o01nt-q{position:relative}
+.o01cls-page .o01nt-q .o01cls-qx{display:none;position:absolute;right:5px;top:50%;transform:translateY(-50%)}
+.o01cls-page .o01nt-q.o01cls-has .o01cls-qx{display:inline-flex}
+.o01cls-page .o01nt-q.o01cls-has .kbds{visibility:hidden} /* the button lies where the key hint was: the box keeps its width and its words */
+@media (max-width:1360px){.o01cls-page:not(.open) .o01nt-vt{margin-left:2px}.o01cls-page:not(.open) .o01nt-vt button{padding:0 7px;gap:5px}}
+
+.o01cls-page.o01cls-fix{height:var(--clh,auto);min-height:0;overflow:hidden}
+.o01cls-fix>.o01col{height:calc(var(--clh) - 2 * var(--pad));min-height:0}
+.o01cls-fix .o01nt-card{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.o01cls-fix .o01bw{flex:1 1 auto;min-height:0;overflow-y:auto}
+.o01cls-fix .o01nt-tb .o01tr.th.grp{position:sticky;top:0;z-index:5;background:#fcfcfd}
+.o01cls-fix .o01nt-tb .o01tr.th:not(.grp){position:sticky;top:26px;z-index:5}
+.o01cls-fix .o01cls-ft{flex:none}
+.o01ptw.big.o01nt-card .mh.o01nt-mh{z-index:10}
+.o01cls-page.o01nd.o01cls-fix aside.o01cls-pn{height:var(--clh,calc(100vh - 52px))}
+
+.o01cls-page.o01nd.open .o01nt-mh{flex-wrap:nowrap}
+.o01cls-page.o01nd.open .o01nt-mh .o01nt-vt,.o01cls-page.o01nd.open .o01nt-mh:has(> .o01nt-vmw:not([hidden])) .o01nt-vt{order:0;flex:1 1 auto;flex-basis:auto;margin-left:6px}
+.o01cls-page.o01nd.open .o01nt-mh>.o01nt-vmw{order:0;margin-left:0}
+.o01cls-page.open .o01nt-bar{row-gap:6px}
+.o01cls-page.open .o01nt-qw{flex:0 0 100%;display:flex}
+.o01cls-page.open .o01nt-q{flex:0 0 290px;width:290px;min-width:0}
+@media (max-width:1360px){
+  .o01cls-page.open .o01nt-qw{flex:0 0 auto}
+  .o01cls-page.open .o01nt-bar{row-gap:3px}
+  .o01cls-page.open .o01nt-bar .o01nt-qw .o01nt-q{flex:0 0 200px;width:200px}
+  .o01cls-page.open .o01nt-qfs [data-t-menu="qf:needs"]{display:none}
+  .o01cls-page.open .o01nt-bar>.sp{flex:0 0 100%;height:0}
+}
+/*
+   At 1440 it stays 458: at 446 the list's right edge would leave 4 px of the Accepted column showing beside the mark "N more columns" */
+@media (max-width:1360px){.o01cls-page.o01nd.open{grid-template-columns:minmax(0,1fr) 428px}}
+
+.o01cls-pn>header .tt b{font-size:16px;font-weight:650;line-height:1.25}
+.o01cls-pn>header .tt small{font-size:12.5px}
+.o01cls-four,.o01cls-page .o01cls-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1360px){.o01cls-four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* review-fix-b C3 (takeover-b; judge client 3, "Other faults seen" 2): in the panel the sentence "No request in 12 months" runs under its meter
+   (the meter on its own line above the words, so the words use the figure's full width) in a smaller size, as the client page does for the same value
+   (lane-client.css .o01cl2-lvl.long): at most two lines at 1440x900 and 1280x800 */
+.o01cls-fig b .o01cls-rel.long{display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:12px;line-height:1.25;white-space:normal}
+.o01cls-fig b .o01cls-rel.long .o01cls-meter{margin:0}
+
+/* Without this space the tile's column, centred, put its title 4 px
+   under the Relationship title and its big number 3 px over the drawing's. Measured: probe-tiles logs of lane small-texts. */
+.o01cls-strip>[data-cls-tile="open"] .o01cls-big{margin-top:7.5px} /* 7.5, not the drawing's 8: with 8 the tile grows the strip at 1280 by half a pixel (83.3 to 83.8, probe-rows-1.log); 7.5 keeps both tops within 1 px */

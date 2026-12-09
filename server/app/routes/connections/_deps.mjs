@@ -1,0 +1,16 @@
+/* The ports of the connections routes, in one object a test may swap (a helper file: not loaded as
+   a route). Production: the Unipile adapter, the stream's publish, the process environment. */
+
+import * as unipile from "../../../../connectors/messaging/unipile/lib/index.mjs";
+import { publish } from "../../stream/index.mjs";
+
+export const deps = {
+  unipile,
+  publish,
+  env: process.env,
+  now: () => new Date(),
+  /** The self test started by the last sign-in callback (awaited by tests; its result is a test line). */
+  lastSelfTest: null,
+};
+
+export const ports = () => ({ unipile: deps.unipile, publish: deps.publish });

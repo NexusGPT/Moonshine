@@ -1,0 +1,17 @@
+{
+  "note": "invented: a thank-you text states nothing about a person: no proposal, one left_out line with the first sentence",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "Thank you for the call yesterday, Elric Mavendor. The signed contract is attached for Sorrelune Systems."
+  },
+  "expected": {
+    "proposals": [],
+    "left_out": [
+      {
+        "source": "Thank you for the call yesterday, Elric Mavendor.",
+        "reason": "The text states no requirement on a person."
+      }
+    ]
+  }
+}

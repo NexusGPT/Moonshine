@@ -1,0 +1,69 @@
+# Test settings (invented data): a copy renamed by its settings (product name), sign-in local.
+#
+# Restart to apply: the app reads this file when it starts (npm run up).
+# Check it: node server/settings/check.mjs
+# Run the cases of an AI step after you change its runner or model: npm run cases -- <step>
+#
+# No secret goes in this file. A key comes from the environment or from the Connections screen.
+# Another file can be used: MOONSHINE_SETTINGS=<path> npm run up
+
+product:
+  name: Invented Product
+  # logo: a picture file under public/ (for example public/app/_data/my-logo.svg). Unset: the product's own mark.
+  colour: "#5b4bdb"
+  accent: "#7c6cf0"
+
+# The two role names of a team. The file gives the first words; the Team screen can change them later
+# and its words win.
+roles:
+  recruiter: Recruiter
+  lead: Team lead
+
+# The six stages of a person in a need, in order: the six steps of a need's funnel. "To review", "Kept" and "Skipped"
+# are the review marks of a search result, not stages.
+stages:
+  - Sourced
+  - Selected
+  - Contacted
+  - Replied
+  - Interviewed
+  - Submitted
+
+# Rules of contact: the first values of a new team. The Team screen keeps the team's own values.
+contact_rules:
+  days_between_contacts: 30
+  max_open_needs_per_person: 2
+  contact_own_clients_people: false
+
+# The connector of each kind: a folder connectors/<kind>/<name>/ with an index.mjs
+# ("fixture": the invented test connector server/connectors/fixtures/<kind>/).
+# Until a kind's own connector has its index.mjs, this file names its fixture, with the connector it will name beside it.
+connectors:
+  crm: fixture                  # then: sample
+  people-search: fixture        # then: sample
+  messaging: fixture            # then: dry-run
+  file-reading: fixture         # then: builtin
+  typing-suggestions: fixture   # then: the typing-suggestions connector of a first start
+  company-logos: fixture        # then: site
+  sign-in: local
+  scheduled-jobs: fixture       # then: timer
+  ai-steps: canned
+
+# The runner and model of each AI step. "canned" replays the step's own cases; "nexus" and "direct" call a model.
+ai_steps:
+  read-need: { runner: canned }
+  write-keywords: { runner: canned }
+  check-keywords: { runner: canned }
+  judge-profile: { runner: canned }
+  write-message: { runner: canned }
+  judge-criterion: { runner: canned }
+  read-search: { runner: canned }
+  write-reasons: { runner: canned }
+  write-rule: { runner: canned }
+  check-rule: { runner: canned }
+  read-reply: { runner: canned }
+  fit-application: { runner: canned }
+
+# The timer of the scheduled jobs.
+timer:
+  every_minutes: 5

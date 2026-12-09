@@ -1,0 +1,84 @@
+/* The client page, tabs Activity, Conversations, Candidates, Needs (lane client-tabs-flow). New classes carry the prefix o01cl2t-. No coloured left edge on a box.
+   The cards, rows, chips, tiles, bars and the funnel are the app's own (lane-client.css parts, screen.css funnel); this file only places them. */
+.o01cl2t-stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.o01cl2t-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 4px 0;font:400 12px/1.3 var(--font);color:var(--faint)}
+.o01cl2t-stack>.o01cl2t-foot,.o01cl2-panel>.o01cl2t-foot{padding:0 4px}
+.o01cl2t-card-foot{border-top:1px solid var(--line-2);padding:11px 18px}
+.o01cl2-panel [data-o01cl2t-card="everyone"] .o01cl2t-foot{padding:11px 18px;border-top:1px solid var(--line-2)}
+
+/* Activity: the text of a line may take two lines */
+[data-o01cl2t-act] .o01cl2-t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+[data-o01cl2t-act],[data-o01cl2t-due]{align-items:flex-start}
+[data-o01cl2t-act] .o01cl2-when,[data-o01cl2t-due] .o01cl2-when{padding-top:3px}
+
+/* Conversations */
+.o01cl2t-turn{font:550 12px/1 var(--font);color:var(--blue-ink)}
+[data-o01cl2t-thread]{cursor:pointer}
+[data-o01cl2t-thread]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.o01cl2t-un{display:inline-block;width:7px;height:7px;margin-left:7px;border-radius:50%;background:var(--blue);vertical-align:1px}
+[data-o01cl2t-thread] .pill.t-info{background:var(--blue);border-color:var(--blue);color:#fff}
+
+/* Candidates: the funnel has four steps (CRM's own), by team; the declines sit in the tiles under it */
+.o01cl2t-flow .o01fcs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.o01cl2t-flow .o01fc,.o01cl2t-flow .o01fc:hover{cursor:default;background:none}
+.o01cl2t-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:12px;min-width:0}
+.o01cl2t-two>.card{min-width:0}
+.o01cl2t-bars{padding:4px 0 10px}
+.o01cl2-panel .o01cl2-stats [data-o01cl2t-decl] label,.o01cl2-panel .o01cl2-stats [data-o01cl2t-share] label{min-width:0}
+.o01cl2-panel .o01cl2-stats label{gap:8px;align-items:flex-start;line-height:1.25}.o01cl2-panel .o01cl2-stats label .ic{flex:none;margin-top:1px}
+[data-o01cl2t-prop-chips]{padding:12px 14px 12px}
+.o01cl2t-th{border-top:1px solid var(--line-2)}
+.o01cl2-tr.o01cl2t-tr{align-items:start}
+.o01cl2-tr.o01cl2t-tr>span{white-space:normal;overflow:visible}
+.o01cl2-tr.o01cl2t-tr .o01cl2-who{overflow:hidden}
+.o01cl2t-pill{white-space:normal;height:auto;line-height:1.25;padding:3px 9px;text-align:left}
+.o01cl2t-rs{display:flex;flex-direction:column;gap:2px;min-width:0}
+.o01cl2t-rs b{font:500 13px/1.3 var(--font);color:var(--ink)}
+.o01cl2t-rs small{font:400 12px/1.3 var(--font);color:var(--faint)}
+.o01cl2t-rs small.o01cl2t-atl{color:var(--sub)}
+.o01cl2t-dnc{font:600 10px/1 var(--font);font-style:normal;padding:2px 5px;border-radius:5px;background:var(--inset);color:var(--sub);vertical-align:1px}
+
+/* Needs */
+.o01cl2t-need{flex-wrap:nowrap}
+.o01cl2t-mini{flex:none;width:92px;display:block}
+.o01cl2t-mini .o01fsvg.mini{height:26px}
+.o01cl2t-end{flex:none;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:96px}
+.o01cl2t-end.o01cl2-when{min-width:64px}
+.o01cl2t-rv{font:600 12px/1 var(--font);color:var(--blue-ink);white-space:nowrap}
+.o01cl2t-need .pill{flex:none}
+@media (max-width:1320px){.o01cl2t-mini{display:none}.o01cl2t-end{min-width:0}}
+.o01cl2t-need .o01cl2-t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.o01cl2t-mini{width:76px}
+
+.o01cl2t-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.o01cl2t-bar>div{flex:1 1 auto;min-width:0}
+.o01cl2t-find{flex:none;width:176px;height:32px;transition:width .22s var(--ease),border-color .14s var(--ease)}
+.o01cl2t-find:focus-within{width:240px}
+.o01cl2t-found{flex:none;font:500 12px/1 var(--font);color:var(--blue-ink);min-width:0}
+[data-o01cl2t-line] .o01cl2-t small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+[data-o01cl2t-line]{align-items:flex-start}
+[data-o01cl2t-line] .o01cl2-when{padding-top:3px}
+[data-o01cl2t-line] .o01cl2-t small:has(.o01cl2t-ppl),[data-o01cl2t-line] .o01cl2-t small:has(.o01cl2t-q){display:block;overflow:visible}
+.o01cl2t-ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.o01cl2t-pp{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 3px;border-radius:99px;background:var(--inset);color:var(--ink);font:500 12px/1 var(--font)}
+.o01cl2t-pp:last-child:not(:has(.av)){padding-left:10px}
+.o01cl2t-why{display:inline-block;padding:1px 8px;border-radius:99px;background:#fdf0ee;color:#b3261e;font:550 11.5px/1.5 var(--font)}
+.o01cl2t-q{display:block;margin-top:3px;padding:8px 11px;border-radius:12px;background:var(--inset);color:var(--ink);font:400 13px/1.4 var(--font);white-space:normal;overflow-wrap:anywhere;max-width:100%}
+[data-o01cl2t-inb]{cursor:pointer}[data-o01cl2t-inb]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+[data-o01cl2t-line] .o01cl2-t{flex:1 1 0}
+[data-o01cl2t-line]>.pill,[data-o01cl2t-line]>.o01cl2-when{flex:none}
+.o01cl2t-ch{font-weight:400;color:var(--faint)}
+[data-o01cl2t-thread]>.pill{flex:none;margin-left:auto}
+[data-o01cl2t-person]{cursor:pointer}[data-o01cl2t-person]:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.o01cl2t-stack>.card{animation:o01cl2t-in .26s var(--ease) both;animation-delay:calc(var(--n,0)*28ms)}
+.o01cl2t-stack>.card:nth-child(2){--n:1}.o01cl2t-stack>.card:nth-child(3){--n:2}.o01cl2t-stack>.card:nth-child(4){--n:3}
+@keyframes o01cl2t-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+.o01cl2t-bar>div{flex:0 1 auto}
+.o01cl2t-find{margin-left:auto;width:100px}.o01cl2t-find:focus-within{width:190px}
+.o01cl2t-bar{gap:6px}
+.o01cl2t-bar>div,.o01cl2t-bar .o01cl2-chips{display:contents}
+.o01cl2t-find{margin-left:auto;width:96px}.o01cl2t-find:focus-within{width:176px}
+.o01cl2t-found{flex:none;order:2}
+.o01cl2t-found:empty{display:none}.o01cl2t-found{order:2}.o01cl2t-find{order:3}
+.o01cl2t-pill{white-space:nowrap}
+@media (max-width:1320px){.o01cl2-panel .o01cl2-stats label{min-height:2.5em}}

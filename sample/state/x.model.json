@@ -1,0 +1,23 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.model",
+ "v": "1.2",
+ "d": {
+  "neutral": 3,
+  "w": {
+   "c3": 60,
+   "c4": 40
+  },
+  "from": "team",
+  "ids": [
+   "c1",
+   "c2",
+   "c3",
+   "c4"
+  ],
+  "so": [
+   "c3",
+   "c4"
+  ]
+ }
+}

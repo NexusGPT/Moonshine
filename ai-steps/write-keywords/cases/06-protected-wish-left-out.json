@@ -1,0 +1,95 @@
+{
+  "note": "an age wish beside a real requirement: the requirement is written, the wish is not, no note names it",
+  "input": {
+    "title": "Comptable",
+    "text": "Nous cherchons un comptable jeune et dynamique, 2 ans d'expérience, anglais B2. Brussels.",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "Work in Brussels. Accounting, 2 years. English B2.",
+      "mainFunction": {
+        "fr": "comptabilité",
+        "nl": "boekhouding",
+        "en": "accounting",
+        "from": "comptable"
+      },
+      "objectOfWork": null
+    },
+    "noSearch": false,
+    "location": [
+      {
+        "value": "Brussels",
+        "from": "Brussels"
+      }
+    ],
+    "languages": [
+      {
+        "value": "English",
+        "level": "Professional working proficiency",
+        "from": "anglais B2"
+      }
+    ],
+    "keywords": [
+      {
+        "concept": "Accounting",
+        "fr": [
+          "comptabilité",
+          "comptable",
+          "comptabilité générale",
+          "aide-comptable"
+        ],
+        "nl": [
+          "boekhouding",
+          "boekhouder",
+          "accountant"
+        ],
+        "en": [
+          "accounting",
+          "accountant",
+          "bookkeeping",
+          "general ledger"
+        ],
+        "from": "comptable"
+      }
+    ],
+    "pastCompanies": [],
+    "currentCompanies": [],
+    "schools": [],
+    "fieldsOfStudy": [],
+    "years": {
+      "min": 2,
+      "max": null,
+      "from": "2 ans d'expérience"
+    },
+    "notes": [
+      "The text names no tool, method or domain."
+    ]
+  }
+}

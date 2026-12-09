@@ -1,0 +1,45 @@
+// node --test status.test.mjs : todo 1 of PLAN.md section 4 lane 1: GET /api/v3/copy (the state of the copy).
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { captureConsole } from "../../tests/scratch-db.mjs";
+import { copyCounts } from "../../tests/_helpers.mjs";
+import { enterWorld } from "./_world.mjs";
+import { call, BASE, assertShape } from "./_call.mjs";
+
+const cap = captureConsole();
+let world, db;
+before(async () => { world = await enterWorld(); db = world.db; process.env.CRM_MODE = "real"; });
+after(async () => { cap.restore(); delete process.env.CRM_MODE; if (world) await world.leave(); });
+
+test("1 the answer has the keys of the shapes file, at every level", async () => {
+  const a = await call(db, "GET", BASE);
+  assertShape(assert, a, "status");
+  assertShape(assert, a.counts, "status.counts", "counts");
+  assert.deepEqual([a.mode, a.available], ["real", true]);
+  assert.equal(a.crm, "not-wired", "no CRM call is wired in this test");
+  assertShape(assert, a.run, "status.run", "run");
+});
+
+test("1 every count equals the direct count of the lines not marked removed, and removedPeople counts the marked people", async () => {
+  const a = await call(db, "GET", BASE);
+  const want = await copyCounts(db);
+  for (const k of ["candidate", "resource", "company", "contact", "opportunity", "positioning", "action"]) assert.equal(a.counts[k], want[k], `counts.${k}`);
+  const { rows: [r] } = await db.query("select count(*) as n from crm_person where removed_at is not null");
+  assert.equal(r.n, 3, "the world holds three removed people");
+  assert.equal(a.counts.removedPeople, r.n);
+  assert.equal(a.counts.candidate + a.counts.resource, 25000 - 3, "a removed person is in no count");
+  assert.equal(a.counts.company, 1624, "1,624 + the planted big client - the removed client");
+});
+
+test("1 syncedAt is the end of the newest run that is done; run is the running one; lastFailed is a failure after syncedAt", async () => {
+  const a = await call(db, "GET", BASE);
+  const { rows: [d] } = await db.query("select max(ended_at) as at from crm_sync_run where state = 'done'");
+  assert.ok(d.at, "the engine's full run is done");
+  assert.equal(a.syncedAt, d.at);
+  assert.equal(a.run.id, "zz-running");
+  assert.deepEqual([a.run.kind, a.run.state], ["manual", "running"]);
+  assert.deepEqual(a.run.progress, { candidate: { total: 5, read: 2 } });
+  assert.deepEqual(Object.keys(a.lastFailed).sort(), ["endedAt", "state"]);
+  assert.equal(a.lastFailed.state, "failed");
+  assert.ok(a.lastFailed.endedAt > a.syncedAt);
+});

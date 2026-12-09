@@ -1,0 +1,20 @@
+{
+  "note": "invented: a Dutch message with a typo kept inside the quote ('ervaring' written 'ervarring'), a softened wish and a must-have language",
+  "input": {
+    "needText": "Wij zoeken een ervaren boekhouder voor Ostrelle SA.\nVereist: minstens 3 jaar ervarring in een boekhouding\nTweetalig Nederlands en Frans\nKennis van SAP is een pluspunt",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": false,
+    "title": "Accountant",
+    "criteria": [
+      { "text": "Experienced level", "what": "Several years in an accounting role.", "priority": "nice-to-have", "factor": "seniority", "origin": "stated", "quote": "ervaren boekhouder" },
+      { "text": "3 years in accounting", "what": "Past roles in an accounting team for 3 years or more.", "priority": "must-have", "factor": "experience", "origin": "stated", "quote": "minstens 3 jaar ervarring in een boekhouding" },
+      { "text": "Dutch", "what": "Dutch at a bilingual level shown on the CV or a language list.", "priority": "must-have", "factor": "languages", "origin": "stated", "quote": "Tweetalig Nederlands en Frans" },
+      { "text": "French", "what": "French at a bilingual level shown on the CV or a language list.", "priority": "must-have", "factor": "languages", "origin": "stated", "quote": "Tweetalig Nederlands en Frans" },
+      { "text": "SAP knowledge", "what": "SAP accounting tools listed in past roles.", "priority": "nice-to-have", "factor": "experience", "origin": "stated", "quote": "Kennis van SAP is een pluspunt" }
+    ],
+    "conditions": [],
+    "questions": ["Is the start date fixed?", "Is remote work allowed?"]
+  }
+}

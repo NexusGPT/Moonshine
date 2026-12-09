@@ -1,0 +1,62 @@
+{
+  "description": "fit-application input: the numbered lines of one applicant's CV and form, the open needs (0 to 5, at most 40 criteria in all) and today's date.",
+  "type": "object",
+  "properties": {
+    "lines": {
+      "description": "The CV and form answers, cut and numbered by the app ('1. ...', '2. ...').",
+      "type": "array",
+      "maxItems": 300,
+      "items": { "type": "string", "maxLength": 1000 }
+    },
+    "needs": {
+      "description": "The open needs; at most one is chosen.",
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "criteria": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+                "kind": { "type": "string", "enum": ["must", "nice"] },
+                "question": { "type": "string", "minLength": 1, "maxLength": 400 },
+                "levels": {
+                  "description": "Empty for a must; 2 to 11 entries for a nice.",
+                  "type": "array",
+                  "maxItems": 11,
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "s": { "type": "integer", "minimum": 1, "maximum": 10 },
+                      "t": { "type": "string", "minLength": 1, "maxLength": 200 }
+                    },
+                    "required": ["s", "t"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["id", "kind", "question", "levels"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["id", "title", "criteria"],
+        "additionalProperties": false
+      }
+    },
+    "today": {
+      "description": "The day of the call, YYYY-MM-DD: the end of every period that runs to present.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    }
+  },
+  "required": ["lines", "needs", "today"],
+  "additionalProperties": false
+}

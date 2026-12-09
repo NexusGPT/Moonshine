@@ -1,0 +1,5105 @@
+{
+ "made": "2026-12-05",
+ "assigned": {
+  "3d modelling": [
+   "Arts, design and media"
+  ],
+  "3d modelling and animation": [
+   "Arts, design and media"
+  ],
+  "accountancy": [
+   "Business and management"
+  ],
+  "accounting": [
+   "Business and management"
+  ],
+  "acting": [
+   "Arts, design and media"
+  ],
+  "actuarial science": [
+   "Business and management",
+   "Sciences and mathematics"
+  ],
+  "addiction counseling": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "administration": [
+   "Business and management"
+  ],
+  "administration of justice": [
+   "Law"
+  ],
+  "advertising": [
+   "Business and management",
+   "Arts, design and media"
+  ],
+  "aerospace and aeronautical engineering": [
+   "Engineering"
+  ],
+  "aerospace engineering": [
+   "Engineering"
+  ],
+  "african american studies": [
+   "Social sciences and humanities"
+  ],
+  "african culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "african language": [
+   "Languages and literature"
+  ],
+  "african language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "african language and literature": [
+   "Languages and literature"
+  ],
+  "african language studies": [
+   "Languages and literature"
+  ],
+  "african languages": [
+   "Languages and literature"
+  ],
+  "african literature": [
+   "Languages and literature"
+  ],
+  "african literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "african studies": [
+   "Social sciences and humanities"
+  ],
+  "africana studies": [
+   "Social sciences and humanities"
+  ],
+  "africana study": [
+   "Social sciences and humanities"
+  ],
+  "afrikaans": [
+   "Languages and literature"
+  ],
+  "afrikaans culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "afrikaans language": [
+   "Languages and literature"
+  ],
+  "afrikaans language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "afrikaans language and literature": [
+   "Languages and literature"
+  ],
+  "afrikaans language studies": [
+   "Languages and literature"
+  ],
+  "afrikaans languages": [
+   "Languages and literature"
+  ],
+  "afrikaans literature": [
+   "Languages and literature"
+  ],
+  "afrikaans literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "afrikaans studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "agricultural economics": [
+   "Business and management",
+   "Sciences and mathematics"
+  ],
+  "agricultural engineering": [
+   "Engineering"
+  ],
+  "agriculture": [
+   "Sciences and mathematics"
+  ],
+  "agriculture production": [
+   "Sciences and mathematics"
+  ],
+  "agriculture production and management": [
+   "Sciences and mathematics"
+  ],
+  "agronomy": [
+   "Sciences and mathematics"
+  ],
+  "airway science": [
+   "Engineering"
+  ],
+  "american history": [
+   "Social sciences and humanities"
+  ],
+  "american indian studies": [
+   "Social sciences and humanities"
+  ],
+  "american literature": [
+   "Languages and literature"
+  ],
+  "american sign language": [
+   "Languages and literature"
+  ],
+  "american studies": [
+   "Social sciences and humanities"
+  ],
+  "anatomy": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "ancient civilizations": [
+   "Social sciences and humanities"
+  ],
+  "anesthesiology": [
+   "Health and medicine"
+  ],
+  "animal behavior": [
+   "Sciences and mathematics"
+  ],
+  "animal bioscience": [
+   "Sciences and mathematics"
+  ],
+  "animal science": [
+   "Sciences and mathematics"
+  ],
+  "animation": [
+   "Arts, design and media"
+  ],
+  "anthropology": [
+   "Social sciences and humanities"
+  ],
+  "anthropology and archeology": [
+   "Social sciences and humanities"
+  ],
+  "apparel and merchandising": [
+   "Arts, design and media",
+   "Business and management"
+  ],
+  "apparel and textiles": [
+   "Arts, design and media"
+  ],
+  "apparel design": [
+   "Arts, design and media"
+  ],
+  "applied digital art": [
+   "Arts, design and media"
+  ],
+  "applied economics": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "applied graphic design": [
+   "Arts, design and media"
+  ],
+  "applied linguistics": [
+   "Languages and literature"
+  ],
+  "applied mathematics": [
+   "Sciences and mathematics"
+  ],
+  "applied physics": [
+   "Sciences and mathematics"
+  ],
+  "applied psychology": [
+   "Social sciences and humanities"
+  ],
+  "applied science": [
+   "Sciences and mathematics"
+  ],
+  "applied statistics": [
+   "Sciences and mathematics"
+  ],
+  "aquaculture": [
+   "Sciences and mathematics"
+  ],
+  "arabic": [
+   "Languages and literature"
+  ],
+  "arabic culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "arabic language": [
+   "Languages and literature"
+  ],
+  "arabic language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "arabic language and literature": [
+   "Languages and literature"
+  ],
+  "arabic language studies": [
+   "Languages and literature"
+  ],
+  "arabic languages": [
+   "Languages and literature"
+  ],
+  "arabic literature": [
+   "Languages and literature"
+  ],
+  "arabic literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "arabic studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "archeology": [
+   "Social sciences and humanities"
+  ],
+  "architectural engineering": [
+   "Architecture and construction",
+   "Engineering"
+  ],
+  "architectural tech": [
+   "Architecture and construction"
+  ],
+  "architecture": [
+   "Architecture and construction"
+  ],
+  "architecture and engineering": [
+   "Architecture and construction",
+   "Engineering"
+  ],
+  "area ethnic and civilization studies": [
+   "Social sciences and humanities"
+  ],
+  "art": [
+   "Arts, design and media"
+  ],
+  "art and design": [
+   "Arts, design and media"
+  ],
+  "art and music education": [
+   "Education",
+   "Arts, design and media"
+  ],
+  "art education": [
+   "Education",
+   "Arts, design and media"
+  ],
+  "art history": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "art therapy": [
+   "Health and medicine",
+   "Arts, design and media"
+  ],
+  "asian american studies": [
+   "Social sciences and humanities"
+  ],
+  "asian studies": [
+   "Social sciences and humanities"
+  ],
+  "astronomy": [
+   "Sciences and mathematics"
+  ],
+  "astronomy and astrophysics": [
+   "Sciences and mathematics"
+  ],
+  "astrophysics": [
+   "Sciences and mathematics"
+  ],
+  "atmospheric science": [
+   "Sciences and mathematics"
+  ],
+  "atmospheric science and meteorology": [
+   "Sciences and mathematics"
+  ],
+  "audiology": [
+   "Health and medicine"
+  ],
+  "aviation": [
+   "Engineering"
+  ],
+  "avionic systems": [
+   "Engineering"
+  ],
+  "avionics": [
+   "Engineering"
+  ],
+  "avionics maintenance": [
+   "Engineering"
+  ],
+  "balkan culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "balkan language": [
+   "Languages and literature"
+  ],
+  "balkan language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "balkan language and literature": [
+   "Languages and literature"
+  ],
+  "balkan language studies": [
+   "Languages and literature"
+  ],
+  "balkan languages": [
+   "Languages and literature"
+  ],
+  "balkan literature": [
+   "Languages and literature"
+  ],
+  "balkan literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "balkan studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "ballet": [
+   "Arts, design and media"
+  ],
+  "baltic culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "baltic language": [
+   "Languages and literature"
+  ],
+  "baltic language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "baltic language and literature": [
+   "Languages and literature"
+  ],
+  "baltic language studies": [
+   "Languages and literature"
+  ],
+  "baltic languages": [
+   "Languages and literature"
+  ],
+  "baltic literature": [
+   "Languages and literature"
+  ],
+  "baltic literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "baltic studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "banking": [
+   "Business and management"
+  ],
+  "behavioral science": [
+   "Social sciences and humanities"
+  ],
+  "behavioural science": [
+   "Social sciences and humanities"
+  ],
+  "biblical preaching": [
+   "Social sciences and humanities"
+  ],
+  "biblical studies": [
+   "Social sciences and humanities"
+  ],
+  "biobehavioral health": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "biochemical engineering": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "biochemical science": [
+   "Sciences and mathematics"
+  ],
+  "biochemistry": [
+   "Sciences and mathematics"
+  ],
+  "bioengineering": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "bioinformatics": [
+   "Computer science and IT",
+   "Sciences and mathematics"
+  ],
+  "biological engineering": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "biological science": [
+   "Sciences and mathematics"
+  ],
+  "biology": [
+   "Sciences and mathematics"
+  ],
+  "biomedical engineering": [
+   "Engineering",
+   "Health and medicine"
+  ],
+  "biomedical science": [
+   "Sciences and mathematics",
+   "Health and medicine"
+  ],
+  "biophysics": [
+   "Sciences and mathematics"
+  ],
+  "biotechnology": [
+   "Sciences and mathematics"
+  ],
+  "botany": [
+   "Sciences and mathematics"
+  ],
+  "brass instruments": [
+   "Arts, design and media"
+  ],
+  "british literature": [
+   "Languages and literature"
+  ],
+  "broadcast and cinematic art": [
+   "Arts, design and media"
+  ],
+  "broadcast journalism": [
+   "Arts, design and media"
+  ],
+  "broadcasting": [
+   "Arts, design and media"
+  ],
+  "buddhist studies": [
+   "Social sciences and humanities"
+  ],
+  "bulgarian": [
+   "Languages and literature"
+  ],
+  "bulgarian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "bulgarian language": [
+   "Languages and literature"
+  ],
+  "bulgarian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "bulgarian language and literature": [
+   "Languages and literature"
+  ],
+  "bulgarian language studies": [
+   "Languages and literature"
+  ],
+  "bulgarian languages": [
+   "Languages and literature"
+  ],
+  "bulgarian literature": [
+   "Languages and literature"
+  ],
+  "bulgarian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "bulgarian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "business": [
+   "Business and management"
+  ],
+  "business admin": [
+   "Business and management"
+  ],
+  "business administration": [
+   "Business and management"
+  ],
+  "business administration and management": [
+   "Business and management"
+  ],
+  "business and medical administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "business economics": [
+   "Business and management"
+  ],
+  "business finance": [
+   "Business and management"
+  ],
+  "business law": [
+   "Law",
+   "Business and management"
+  ],
+  "business management": [
+   "Business and management"
+  ],
+  "business management and administration": [
+   "Business and management"
+  ],
+  "business marketing": [
+   "Business and management"
+  ],
+  "business studies": [
+   "Business and management"
+  ],
+  "celtic studies": [
+   "Social sciences and humanities"
+  ],
+  "ceramics": [
+   "Arts, design and media"
+  ],
+  "chemical engineering": [
+   "Engineering"
+  ],
+  "chemistry": [
+   "Sciences and mathematics"
+  ],
+  "chicano": [
+   "Social sciences and humanities"
+  ],
+  "chicano culture": [
+   "Social sciences and humanities"
+  ],
+  "chicano studies": [
+   "Social sciences and humanities"
+  ],
+  "child and adolescent development": [
+   "Social sciences and humanities"
+  ],
+  "child development": [
+   "Social sciences and humanities"
+  ],
+  "chinese": [
+   "Languages and literature"
+  ],
+  "chinese culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "chinese language": [
+   "Languages and literature"
+  ],
+  "chinese language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "chinese language and literature": [
+   "Languages and literature"
+  ],
+  "chinese language studies": [
+   "Languages and literature"
+  ],
+  "chinese languages": [
+   "Languages and literature"
+  ],
+  "chinese literature": [
+   "Languages and literature"
+  ],
+  "chinese literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "chinese studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "choral conducting": [
+   "Arts, design and media"
+  ],
+  "choral maintenance tech": [
+   "Arts, design and media"
+  ],
+  "christian administration": [
+   "Social sciences and humanities"
+  ],
+  "christian doctorine": [
+   "Social sciences and humanities"
+  ],
+  "christian preaching": [
+   "Social sciences and humanities"
+  ],
+  "civil engineering": [
+   "Architecture and construction",
+   "Engineering"
+  ],
+  "classical culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "classical language": [
+   "Languages and literature"
+  ],
+  "classical language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "classical language and literature": [
+   "Languages and literature"
+  ],
+  "classical language studies": [
+   "Languages and literature"
+  ],
+  "classical languages": [
+   "Languages and literature"
+  ],
+  "classical literature": [
+   "Languages and literature"
+  ],
+  "classical literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "classical studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "classics": [
+   "Social sciences and humanities",
+   "Languages and literature"
+  ],
+  "clinical nurse": [
+   "Health and medicine"
+  ],
+  "clinical nursing": [
+   "Health and medicine"
+  ],
+  "clinical psychology": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "cognitive science": [
+   "Social sciences and humanities",
+   "Sciences and mathematics"
+  ],
+  "cognitive science and biopsychology": [
+   "Sciences and mathematics",
+   "Social sciences and humanities"
+  ],
+  "college student affairs": [
+   "Education"
+  ],
+  "commerce": [
+   "Business and management"
+  ],
+  "commercial art": [
+   "Arts, design and media"
+  ],
+  "commercial science": [
+   "Business and management"
+  ],
+  "commercial studies": [
+   "Business and management"
+  ],
+  "communication": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "communication art": [
+   "Arts, design and media"
+  ],
+  "communication disorders science and services": [
+   "Health and medicine"
+  ],
+  "communication management": [
+   "Arts, design and media",
+   "Business and management"
+  ],
+  "communication studies": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "communication tech": [
+   "Engineering"
+  ],
+  "communications": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "communications and media studies": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "community": [
+   "Social sciences and humanities"
+  ],
+  "community and public health": [
+   "Health and medicine"
+  ],
+  "community development": [
+   "Social sciences and humanities"
+  ],
+  "comp lit": [
+   "Languages and literature"
+  ],
+  "comp sci": [
+   "Computer science and IT"
+  ],
+  "comparative literature": [
+   "Languages and literature"
+  ],
+  "comparative race and ethnic studies": [
+   "Social sciences and humanities"
+  ],
+  "comparative religious studies": [
+   "Social sciences and humanities"
+  ],
+  "composition": [
+   "Arts, design and media"
+  ],
+  "composition and rhetoric": [
+   "Languages and literature"
+  ],
+  "computer": [
+   "Computer science and IT"
+  ],
+  "computer administration management and security": [
+   "Computer science and IT"
+  ],
+  "computer and information science": [
+   "Computer science and IT"
+  ],
+  "computer and information systems": [
+   "Computer science and IT"
+  ],
+  "computer application": [
+   "Computer science and IT"
+  ],
+  "computer applications": [
+   "Computer science and IT"
+  ],
+  "computer engineering": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "computer graphics": [
+   "Computer science and IT",
+   "Arts, design and media"
+  ],
+  "computer information systems": [
+   "Computer science and IT"
+  ],
+  "computer networking and telecommunications": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "computer programming": [
+   "Computer science and IT"
+  ],
+  "computer programming and data processing": [
+   "Computer science and IT"
+  ],
+  "computer science": [
+   "Computer science and IT"
+  ],
+  "computer science and electrical engineering": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "computer science and engineering": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "computer science and mathematics": [
+   "Computer science and IT",
+   "Sciences and mathematics"
+  ],
+  "computer systems": [
+   "Computer science and IT"
+  ],
+  "computer systems engineering": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "computer systems management": [
+   "Computer science and IT",
+   "Business and management"
+  ],
+  "computer tech": [
+   "Computer science and IT"
+  ],
+  "conducting": [
+   "Arts, design and media"
+  ],
+  "conflict resolution": [
+   "Social sciences and humanities"
+  ],
+  "construction": [
+   "Architecture and construction"
+  ],
+  "construction and land development": [
+   "Architecture and construction"
+  ],
+  "construction management": [
+   "Architecture and construction",
+   "Business and management"
+  ],
+  "construction services": [
+   "Architecture and construction"
+  ],
+  "consulting": [
+   "Business and management"
+  ],
+  "consulting and sales": [
+   "Business and management"
+  ],
+  "consumer science": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "corporate finance": [
+   "Business and management"
+  ],
+  "corporate law": [
+   "Law",
+   "Business and management"
+  ],
+  "corrections": [
+   "Law"
+  ],
+  "counseling": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "counseling psychology": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "court reporting": [
+   "Law"
+  ],
+  "creative writing": [
+   "Languages and literature"
+  ],
+  "criminal justice": [
+   "Law",
+   "Social sciences and humanities"
+  ],
+  "criminal justice and fire protection": [
+   "Law",
+   "Social sciences and humanities"
+  ],
+  "criminology": [
+   "Law",
+   "Social sciences and humanities"
+  ],
+  "curriculum and instruction": [
+   "Education"
+  ],
+  "curriculum supervision": [
+   "Education"
+  ],
+  "customer service": [
+   "Business and management"
+  ],
+  "customer service management": [
+   "Business and management"
+  ],
+  "cybersecurity": [
+   "Computer science and IT"
+  ],
+  "czech": [
+   "Languages and literature"
+  ],
+  "czech culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "czech language": [
+   "Languages and literature"
+  ],
+  "czech language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "czech language and literature": [
+   "Languages and literature"
+  ],
+  "czech language studies": [
+   "Languages and literature"
+  ],
+  "czech languages": [
+   "Languages and literature"
+  ],
+  "czech literature": [
+   "Languages and literature"
+  ],
+  "czech literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "czech studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "dance": [
+   "Arts, design and media"
+  ],
+  "dance performance": [
+   "Arts, design and media"
+  ],
+  "danish": [
+   "Languages and literature"
+  ],
+  "danish culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "danish language": [
+   "Languages and literature"
+  ],
+  "danish language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "danish language and literature": [
+   "Languages and literature"
+  ],
+  "danish language studies": [
+   "Languages and literature"
+  ],
+  "danish languages": [
+   "Languages and literature"
+  ],
+  "danish literature": [
+   "Languages and literature"
+  ],
+  "danish literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "danish studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "data science": [
+   "Computer science and IT",
+   "Sciences and mathematics"
+  ],
+  "demography": [
+   "Social sciences and humanities"
+  ],
+  "dental hygiene": [
+   "Health and medicine"
+  ],
+  "dental tech": [
+   "Health and medicine"
+  ],
+  "dentistry": [
+   "Health and medicine"
+  ],
+  "design": [
+   "Arts, design and media"
+  ],
+  "digital art": [
+   "Arts, design and media"
+  ],
+  "digital video": [
+   "Arts, design and media"
+  ],
+  "digital video and cinema": [
+   "Arts, design and media"
+  ],
+  "digital visual effects": [
+   "Arts, design and media"
+  ],
+  "disability studies": [
+   "Social sciences and humanities"
+  ],
+  "distribution management": [
+   "Business and management"
+  ],
+  "diversity studies": [
+   "Social sciences and humanities"
+  ],
+  "divinity": [
+   "Social sciences and humanities"
+  ],
+  "documentary production": [
+   "Arts, design and media"
+  ],
+  "drama": [
+   "Arts, design and media"
+  ],
+  "drama and theater art": [
+   "Arts, design and media"
+  ],
+  "drawing": [
+   "Arts, design and media"
+  ],
+  "drug development": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "dutch": [
+   "Languages and literature"
+  ],
+  "dutch culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "dutch language": [
+   "Languages and literature"
+  ],
+  "dutch language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "dutch language and literature": [
+   "Languages and literature"
+  ],
+  "dutch language studies": [
+   "Languages and literature"
+  ],
+  "dutch languages": [
+   "Languages and literature"
+  ],
+  "dutch literature": [
+   "Languages and literature"
+  ],
+  "dutch literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "dutch studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "early childhood education": [
+   "Education"
+  ],
+  "earth science": [
+   "Sciences and mathematics"
+  ],
+  "east asian studies": [
+   "Social sciences and humanities"
+  ],
+  "ecology": [
+   "Sciences and mathematics"
+  ],
+  "economics": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "education": [
+   "Education"
+  ],
+  "educational administration and supervision": [
+   "Education",
+   "Business and management"
+  ],
+  "educational psychology": [
+   "Education",
+   "Social sciences and humanities"
+  ],
+  "electrical engineering": [
+   "Engineering"
+  ],
+  "electrical engineering and computer science": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "electrical engineering tech": [
+   "Engineering"
+  ],
+  "electronics": [
+   "Engineering"
+  ],
+  "electronics engineering": [
+   "Engineering"
+  ],
+  "elementary education": [
+   "Education"
+  ],
+  "energy": [
+   "Engineering"
+  ],
+  "energy and climate policy": [
+   "Social sciences and humanities"
+  ],
+  "energy and enviornmental analysis": [
+   "Sciences and mathematics",
+   "Engineering"
+  ],
+  "engineering": [
+   "Engineering"
+  ],
+  "engineering and industrial management": [
+   "Engineering",
+   "Business and management"
+  ],
+  "engineering mechanics physics and science": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "engineering tech": [
+   "Engineering"
+  ],
+  "english": [
+   "Languages and literature"
+  ],
+  "english as a second language": [
+   "Education",
+   "Languages and literature"
+  ],
+  "english culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "english language": [
+   "Languages and literature"
+  ],
+  "english language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "english language and literature": [
+   "Languages and literature"
+  ],
+  "english language arts": [
+   "Languages and literature"
+  ],
+  "english language studies": [
+   "Languages and literature"
+  ],
+  "english languages": [
+   "Languages and literature"
+  ],
+  "english literature": [
+   "Languages and literature"
+  ],
+  "english literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "english studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "entomology": [
+   "Sciences and mathematics"
+  ],
+  "entrepreneurial studies": [
+   "Business and management"
+  ],
+  "entrepreneurship": [
+   "Business and management"
+  ],
+  "environmental": [
+   "Sciences and mathematics"
+  ],
+  "environmental and geotechnical engineering": [
+   "Engineering"
+  ],
+  "environmental engineering": [
+   "Engineering"
+  ],
+  "environmental science": [
+   "Sciences and mathematics"
+  ],
+  "environmental studies": [
+   "Sciences and mathematics",
+   "Social sciences and humanities"
+  ],
+  "epidemiology": [
+   "Health and medicine"
+  ],
+  "ethics": [
+   "Social sciences and humanities"
+  ],
+  "european civilization": [
+   "Social sciences and humanities"
+  ],
+  "european history": [
+   "Social sciences and humanities"
+  ],
+  "european modern languages": [
+   "Languages and literature"
+  ],
+  "european studies": [
+   "Social sciences and humanities"
+  ],
+  "event planning": [
+   "Business and management"
+  ],
+  "exercise and sport science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "exercise science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "family": [
+   "Social sciences and humanities"
+  ],
+  "family and community services": [
+   "Social sciences and humanities"
+  ],
+  "family and consumer science": [
+   "Social sciences and humanities"
+  ],
+  "family science": [
+   "Social sciences and humanities"
+  ],
+  "family therapy": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "fashion": [
+   "Arts, design and media"
+  ],
+  "fashion design": [
+   "Arts, design and media"
+  ],
+  "feminine spirituality": [
+   "Social sciences and humanities"
+  ],
+  "feminine studies": [
+   "Social sciences and humanities"
+  ],
+  "film": [
+   "Arts, design and media"
+  ],
+  "film and television": [
+   "Arts, design and media"
+  ],
+  "film directing": [
+   "Arts, design and media"
+  ],
+  "film photography": [
+   "Arts, design and media"
+  ],
+  "film photography and visual art": [
+   "Arts, design and media"
+  ],
+  "film video and photographic art": [
+   "Arts, design and media"
+  ],
+  "finance": [
+   "Business and management"
+  ],
+  "finance and marketing": [
+   "Business and management"
+  ],
+  "financial accounting": [
+   "Business and management"
+  ],
+  "financial economics": [
+   "Business and management"
+  ],
+  "financial engineering": [
+   "Engineering",
+   "Business and management"
+  ],
+  "financial forensics": [
+   "Law",
+   "Business and management"
+  ],
+  "financial forensics and fraud investigation": [
+   "Law",
+   "Business and management"
+  ],
+  "financial management": [
+   "Business and management"
+  ],
+  "fine": [
+   "Arts, design and media"
+  ],
+  "fine and studio art": [
+   "Arts, design and media"
+  ],
+  "fine art": [
+   "Arts, design and media"
+  ],
+  "fine arts": [
+   "Arts, design and media"
+  ],
+  "finnish": [
+   "Languages and literature"
+  ],
+  "finnish culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "finnish language": [
+   "Languages and literature"
+  ],
+  "finnish language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "finnish language and literature": [
+   "Languages and literature"
+  ],
+  "finnish language studies": [
+   "Languages and literature"
+  ],
+  "finnish languages": [
+   "Languages and literature"
+  ],
+  "finnish literature": [
+   "Languages and literature"
+  ],
+  "finnish literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "finnish studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "fisheries": [
+   "Sciences and mathematics"
+  ],
+  "fisheries and wildlife science": [
+   "Sciences and mathematics"
+  ],
+  "flute": [
+   "Arts, design and media"
+  ],
+  "flute performance": [
+   "Arts, design and media"
+  ],
+  "folklore": [
+   "Social sciences and humanities"
+  ],
+  "folklore studies": [
+   "Social sciences and humanities"
+  ],
+  "food and nutritional science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "food safety": [
+   "Sciences and mathematics"
+  ],
+  "food science": [
+   "Sciences and mathematics"
+  ],
+  "foreign relations": [
+   "Social sciences and humanities"
+  ],
+  "foreign studies": [
+   "Social sciences and humanities"
+  ],
+  "forensic chemistry": [
+   "Sciences and mathematics",
+   "Law"
+  ],
+  "forensic computing": [
+   "Computer science and IT",
+   "Law"
+  ],
+  "forensic science": [
+   "Sciences and mathematics",
+   "Law"
+  ],
+  "forensics": [
+   "Sciences and mathematics",
+   "Law"
+  ],
+  "forest science": [
+   "Sciences and mathematics"
+  ],
+  "forest tech": [
+   "Sciences and mathematics"
+  ],
+  "forestry": [
+   "Sciences and mathematics"
+  ],
+  "francophone studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "french": [
+   "Languages and literature"
+  ],
+  "french culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "french language": [
+   "Languages and literature"
+  ],
+  "french language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "french language and literature": [
+   "Languages and literature"
+  ],
+  "french language studies": [
+   "Languages and literature"
+  ],
+  "french languages": [
+   "Languages and literature"
+  ],
+  "french literature": [
+   "Languages and literature"
+  ],
+  "french literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "french studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "fundraising": [
+   "Business and management"
+  ],
+  "fundraising and grantmaking": [
+   "Business and management"
+  ],
+  "game design": [
+   "Computer science and IT",
+   "Arts, design and media"
+  ],
+  "gay and lesbian studies": [
+   "Social sciences and humanities"
+  ],
+  "gay lesbian studies": [
+   "Social sciences and humanities"
+  ],
+  "gender and diversity studies": [
+   "Social sciences and humanities"
+  ],
+  "gender and womens studies": [
+   "Social sciences and humanities"
+  ],
+  "gender studies": [
+   "Social sciences and humanities"
+  ],
+  "general agriculture": [
+   "Sciences and mathematics"
+  ],
+  "general business": [
+   "Business and management"
+  ],
+  "general education": [
+   "Education"
+  ],
+  "general engineering": [
+   "Engineering"
+  ],
+  "general medical and health services": [
+   "Health and medicine"
+  ],
+  "general science": [
+   "Sciences and mathematics"
+  ],
+  "general social science": [
+   "Social sciences and humanities"
+  ],
+  "general studies": [
+   "Social sciences and humanities"
+  ],
+  "genetics": [
+   "Sciences and mathematics"
+  ],
+  "genomics": [
+   "Sciences and mathematics"
+  ],
+  "geochemistry": [
+   "Sciences and mathematics"
+  ],
+  "geography": [
+   "Sciences and mathematics",
+   "Social sciences and humanities"
+  ],
+  "geological and geophysical engineering": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "geology": [
+   "Sciences and mathematics"
+  ],
+  "geology and earth science": [
+   "Sciences and mathematics"
+  ],
+  "geophysics": [
+   "Sciences and mathematics"
+  ],
+  "geoscience": [
+   "Sciences and mathematics"
+  ],
+  "geosciences": [
+   "Sciences and mathematics"
+  ],
+  "geotechnical engineering": [
+   "Engineering"
+  ],
+  "german": [
+   "Languages and literature"
+  ],
+  "german culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "german language": [
+   "Languages and literature"
+  ],
+  "german language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "german language and literature": [
+   "Languages and literature"
+  ],
+  "german language studies": [
+   "Languages and literature"
+  ],
+  "german languages": [
+   "Languages and literature"
+  ],
+  "german literature": [
+   "Languages and literature"
+  ],
+  "german literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "german studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "global health": [
+   "Health and medicine"
+  ],
+  "global history": [
+   "Social sciences and humanities"
+  ],
+  "global studies": [
+   "Social sciences and humanities"
+  ],
+  "government": [
+   "Social sciences and humanities"
+  ],
+  "government and management": [
+   "Social sciences and humanities",
+   "Business and management"
+  ],
+  "government and politics": [
+   "Social sciences and humanities"
+  ],
+  "graphic and printing": [
+   "Arts, design and media"
+  ],
+  "graphic and printing science": [
+   "Arts, design and media"
+  ],
+  "graphic art": [
+   "Arts, design and media"
+  ],
+  "graphic design": [
+   "Arts, design and media"
+  ],
+  "greek": [
+   "Languages and literature"
+  ],
+  "greek culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "greek language": [
+   "Languages and literature"
+  ],
+  "greek language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "greek language and literature": [
+   "Languages and literature"
+  ],
+  "greek language studies": [
+   "Languages and literature"
+  ],
+  "greek languages": [
+   "Languages and literature"
+  ],
+  "greek literature": [
+   "Languages and literature"
+  ],
+  "greek literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "greek mythology": [
+   "Social sciences and humanities"
+  ],
+  "greek studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "gynecology": [
+   "Health and medicine"
+  ],
+  "health administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "health and medical administrative services": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "health and medical preparatory programs": [
+   "Health and medicine"
+  ],
+  "health care": [
+   "Health and medicine"
+  ],
+  "health care administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "health education": [
+   "Education",
+   "Health and medicine"
+  ],
+  "health education teaching": [
+   "Education",
+   "Health and medicine"
+  ],
+  "health medical professions": [
+   "Health and medicine"
+  ],
+  "health promotion": [
+   "Health and medicine"
+  ],
+  "health science": [
+   "Health and medicine"
+  ],
+  "health service administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "health services": [
+   "Health and medicine"
+  ],
+  "healthcare": [
+   "Health and medicine"
+  ],
+  "healthcare administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "hebrew": [
+   "Languages and literature"
+  ],
+  "hebrew culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hebrew language": [
+   "Languages and literature"
+  ],
+  "hebrew language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hebrew language and literature": [
+   "Languages and literature"
+  ],
+  "hebrew language studies": [
+   "Languages and literature"
+  ],
+  "hebrew languages": [
+   "Languages and literature"
+  ],
+  "hebrew literature": [
+   "Languages and literature"
+  ],
+  "hebrew literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hebrew studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hindi": [
+   "Languages and literature"
+  ],
+  "hindi culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hindi language": [
+   "Languages and literature"
+  ],
+  "hindi language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hindi language and literature": [
+   "Languages and literature"
+  ],
+  "hindi language studies": [
+   "Languages and literature"
+  ],
+  "hindi languages": [
+   "Languages and literature"
+  ],
+  "hindi literature": [
+   "Languages and literature"
+  ],
+  "hindi literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hindi studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hindu": [
+   "Social sciences and humanities"
+  ],
+  "hindu studies": [
+   "Social sciences and humanities"
+  ],
+  "historic preservation": [
+   "Architecture and construction",
+   "Social sciences and humanities"
+  ],
+  "history": [
+   "Social sciences and humanities"
+  ],
+  "holocaust studies": [
+   "Social sciences and humanities"
+  ],
+  "homeland security": [
+   "Law",
+   "Social sciences and humanities"
+  ],
+  "horticulture": [
+   "Sciences and mathematics"
+  ],
+  "hospitality": [
+   "Business and management"
+  ],
+  "hospitality and tourism": [
+   "Business and management"
+  ],
+  "hospitality management": [
+   "Business and management"
+  ],
+  "hotel management": [
+   "Business and management"
+  ],
+  "human development": [
+   "Social sciences and humanities"
+  ],
+  "human physiology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "human relations": [
+   "Social sciences and humanities"
+  ],
+  "human resource development": [
+   "Business and management"
+  ],
+  "human resource management": [
+   "Business and management"
+  ],
+  "human resources": [
+   "Business and management"
+  ],
+  "human resources and personnel management": [
+   "Business and management"
+  ],
+  "human resources management": [
+   "Business and management"
+  ],
+  "human services": [
+   "Social sciences and humanities"
+  ],
+  "human services and community organization": [
+   "Social sciences and humanities"
+  ],
+  "humanities": [
+   "Social sciences and humanities"
+  ],
+  "hungarian": [
+   "Languages and literature"
+  ],
+  "hungarian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hungarian language": [
+   "Languages and literature"
+  ],
+  "hungarian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hungarian language and literature": [
+   "Languages and literature"
+  ],
+  "hungarian language studies": [
+   "Languages and literature"
+  ],
+  "hungarian languages": [
+   "Languages and literature"
+  ],
+  "hungarian literature": [
+   "Languages and literature"
+  ],
+  "hungarian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "hungarian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "illustration": [
+   "Arts, design and media"
+  ],
+  "illustraton": [
+   "Arts, design and media"
+  ],
+  "immunology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "indonesian": [
+   "Languages and literature"
+  ],
+  "indonesian and malay languages": [
+   "Languages and literature"
+  ],
+  "indonesian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "indonesian language": [
+   "Languages and literature"
+  ],
+  "indonesian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "indonesian language and literature": [
+   "Languages and literature"
+  ],
+  "indonesian language studies": [
+   "Languages and literature"
+  ],
+  "indonesian languages": [
+   "Languages and literature"
+  ],
+  "indonesian literature": [
+   "Languages and literature"
+  ],
+  "indonesian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "indonesian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "industrial administration": [
+   "Engineering",
+   "Business and management"
+  ],
+  "industrial and manufacturing engineering": [
+   "Engineering"
+  ],
+  "industrial and organizational psychology": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "industrial design": [
+   "Engineering",
+   "Arts, design and media"
+  ],
+  "industrial engineering": [
+   "Engineering"
+  ],
+  "industrial engineering and operations research": [
+   "Engineering",
+   "Business and management"
+  ],
+  "industrial production tech": [
+   "Engineering"
+  ],
+  "industrial relations": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "industrial safety": [
+   "Engineering"
+  ],
+  "industrial sales": [
+   "Business and management"
+  ],
+  "industrial tech": [
+   "Engineering"
+  ],
+  "informatics": [
+   "Computer science and IT"
+  ],
+  "information science": [
+   "Computer science and IT"
+  ],
+  "information science and agronomy": [
+   "Computer science and IT",
+   "Sciences and mathematics"
+  ],
+  "information science and tech": [
+   "Computer science and IT"
+  ],
+  "information systems": [
+   "Computer science and IT"
+  ],
+  "information systems management": [
+   "Computer science and IT",
+   "Business and management"
+  ],
+  "information tech": [
+   "Computer science and IT"
+  ],
+  "instructional tech": [
+   "Education"
+  ],
+  "interactive media": [
+   "Computer science and IT",
+   "Arts, design and media"
+  ],
+  "intercultural and international studies": [
+   "Social sciences and humanities"
+  ],
+  "interdisciplinary social science": [
+   "Social sciences and humanities"
+  ],
+  "interdisciplinary studies": [
+   "Social sciences and humanities"
+  ],
+  "international affairs": [
+   "Social sciences and humanities"
+  ],
+  "international business": [
+   "Business and management"
+  ],
+  "international commerce": [
+   "Business and management"
+  ],
+  "international communications": [
+   "Social sciences and humanities",
+   "Business and management"
+  ],
+  "international development": [
+   "Social sciences and humanities"
+  ],
+  "international development and conflict management": [
+   "Social sciences and humanities"
+  ],
+  "international economic relations": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "international economics": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "international finance": [
+   "Business and management"
+  ],
+  "international law": [
+   "Law"
+  ],
+  "international relations": [
+   "Social sciences and humanities"
+  ],
+  "international studies": [
+   "Social sciences and humanities"
+  ],
+  "investment analysis": [
+   "Business and management"
+  ],
+  "investment banking": [
+   "Business and management"
+  ],
+  "irish studies": [
+   "Social sciences and humanities"
+  ],
+  "islamic culture": [
+   "Social sciences and humanities"
+  ],
+  "islamic religion": [
+   "Social sciences and humanities"
+  ],
+  "islamic studies": [
+   "Social sciences and humanities"
+  ],
+  "italian": [
+   "Languages and literature"
+  ],
+  "italian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "italian language": [
+   "Languages and literature"
+  ],
+  "italian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "italian language and literature": [
+   "Languages and literature"
+  ],
+  "italian language studies": [
+   "Languages and literature"
+  ],
+  "italian languages": [
+   "Languages and literature"
+  ],
+  "italian literature": [
+   "Languages and literature"
+  ],
+  "italian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "italian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "japanese": [
+   "Languages and literature"
+  ],
+  "japanese culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "japanese language": [
+   "Languages and literature"
+  ],
+  "japanese language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "japanese language and literature": [
+   "Languages and literature"
+  ],
+  "japanese language studies": [
+   "Languages and literature"
+  ],
+  "japanese languages": [
+   "Languages and literature"
+  ],
+  "japanese literature": [
+   "Languages and literature"
+  ],
+  "japanese literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "japanese studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "jazz": [
+   "Arts, design and media"
+  ],
+  "jazz performance": [
+   "Arts, design and media"
+  ],
+  "journalism": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "judaic studies": [
+   "Social sciences and humanities"
+  ],
+  "kinesiology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "korean": [
+   "Languages and literature"
+  ],
+  "korean culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "korean language": [
+   "Languages and literature"
+  ],
+  "korean language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "korean language and literature": [
+   "Languages and literature"
+  ],
+  "korean language studies": [
+   "Languages and literature"
+  ],
+  "korean languages": [
+   "Languages and literature"
+  ],
+  "korean literature": [
+   "Languages and literature"
+  ],
+  "korean literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "korean studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "labor relations": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "labor studies": [
+   "Social sciences and humanities"
+  ],
+  "landscape architecture": [
+   "Architecture and construction"
+  ],
+  "language and drama education": [
+   "Education",
+   "Languages and literature"
+  ],
+  "latin": [
+   "Languages and literature"
+  ],
+  "latin american and caribbean studies": [
+   "Social sciences and humanities"
+  ],
+  "latin american studies": [
+   "Social sciences and humanities"
+  ],
+  "law": [
+   "Law"
+  ],
+  "law enforcement": [
+   "Law"
+  ],
+  "law enforcement executive development": [
+   "Law",
+   "Business and management"
+  ],
+  "leadership": [
+   "Business and management"
+  ],
+  "legal administration": [
+   "Law",
+   "Business and management"
+  ],
+  "legal studies": [
+   "Law"
+  ],
+  "lgbtq studies": [
+   "Social sciences and humanities"
+  ],
+  "liberal art": [
+   "Social sciences and humanities"
+  ],
+  "liberal arts": [
+   "Social sciences and humanities"
+  ],
+  "liberal studies": [
+   "Social sciences and humanities"
+  ],
+  "library science": [
+   "Social sciences and humanities"
+  ],
+  "linguistics": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "linguistics and comparative language and literature": [
+   "Languages and literature"
+  ],
+  "literature": [
+   "Languages and literature"
+  ],
+  "liturgical studies": [
+   "Social sciences and humanities"
+  ],
+  "logic": [
+   "Sciences and mathematics",
+   "Social sciences and humanities"
+  ],
+  "logistics": [
+   "Business and management"
+  ],
+  "management": [
+   "Business and management"
+  ],
+  "management information systems and statistics": [
+   "Computer science and IT",
+   "Business and management"
+  ],
+  "management science": [
+   "Business and management"
+  ],
+  "management studies": [
+   "Business and management"
+  ],
+  "mandarin": [
+   "Languages and literature"
+  ],
+  "mandarin chinese": [
+   "Languages and literature"
+  ],
+  "mandarin culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "mandarin language": [
+   "Languages and literature"
+  ],
+  "mandarin language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "mandarin language and literature": [
+   "Languages and literature"
+  ],
+  "mandarin language studies": [
+   "Languages and literature"
+  ],
+  "mandarin languages": [
+   "Languages and literature"
+  ],
+  "mandarin literature": [
+   "Languages and literature"
+  ],
+  "mandarin literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "mandarin studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "marine biology": [
+   "Sciences and mathematics"
+  ],
+  "marine science": [
+   "Sciences and mathematics"
+  ],
+  "marketing": [
+   "Business and management"
+  ],
+  "mass media": [
+   "Arts, design and media"
+  ],
+  "materials engineering": [
+   "Engineering"
+  ],
+  "materials engineering and materials science": [
+   "Engineering",
+   "Sciences and mathematics"
+  ],
+  "materials science": [
+   "Sciences and mathematics",
+   "Engineering"
+  ],
+  "mathematical modeling": [
+   "Sciences and mathematics"
+  ],
+  "mathematical science": [
+   "Sciences and mathematics"
+  ],
+  "mathematics": [
+   "Sciences and mathematics"
+  ],
+  "mechanical engineering": [
+   "Engineering"
+  ],
+  "mechanical engineering related tech": [
+   "Engineering"
+  ],
+  "mechanical tech": [
+   "Engineering"
+  ],
+  "mechatronics": [
+   "Engineering"
+  ],
+  "mechatronics and automation": [
+   "Engineering"
+  ],
+  "mechatronics engineering": [
+   "Engineering"
+  ],
+  "media art": [
+   "Arts, design and media"
+  ],
+  "media art and entertainment": [
+   "Arts, design and media"
+  ],
+  "media management": [
+   "Business and management",
+   "Arts, design and media"
+  ],
+  "media studies": [
+   "Arts, design and media",
+   "Social sciences and humanities"
+  ],
+  "medical assisting services": [
+   "Health and medicine"
+  ],
+  "medical biology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "medical engineering": [
+   "Engineering",
+   "Health and medicine"
+  ],
+  "medical insurance": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "medical tech": [
+   "Health and medicine"
+  ],
+  "medicine": [
+   "Health and medicine"
+  ],
+  "medieval and renaissance studies": [
+   "Social sciences and humanities"
+  ],
+  "medieval studies": [
+   "Social sciences and humanities"
+  ],
+  "metallurgical engineering": [
+   "Engineering"
+  ],
+  "metaphysics": [
+   "Social sciences and humanities"
+  ],
+  "meteorology": [
+   "Sciences and mathematics"
+  ],
+  "microbiology": [
+   "Sciences and mathematics"
+  ],
+  "middle eastern studies": [
+   "Social sciences and humanities"
+  ],
+  "mining": [
+   "Engineering"
+  ],
+  "mining and mineral engineering": [
+   "Engineering"
+  ],
+  "mining engineering": [
+   "Engineering"
+  ],
+  "ministry": [
+   "Social sciences and humanities"
+  ],
+  "modern art": [
+   "Arts, design and media"
+  ],
+  "modern languages": [
+   "Languages and literature"
+  ],
+  "molecular biology": [
+   "Sciences and mathematics"
+  ],
+  "molecular biophysics": [
+   "Sciences and mathematics"
+  ],
+  "multicultural studies": [
+   "Social sciences and humanities"
+  ],
+  "multimedia": [
+   "Arts, design and media"
+  ],
+  "multimedia journalism": [
+   "Arts, design and media"
+  ],
+  "music": [
+   "Arts, design and media"
+  ],
+  "music education": [
+   "Education",
+   "Arts, design and media"
+  ],
+  "mythology": [
+   "Social sciences and humanities"
+  ],
+  "mythology and folklore": [
+   "Social sciences and humanities"
+  ],
+  "nanotechnology": [
+   "Sciences and mathematics",
+   "Engineering"
+  ],
+  "native american studies": [
+   "Social sciences and humanities"
+  ],
+  "natural resource conservation": [
+   "Sciences and mathematics"
+  ],
+  "natural resources conservation": [
+   "Sciences and mathematics"
+  ],
+  "natural resources management": [
+   "Sciences and mathematics",
+   "Business and management"
+  ],
+  "natural science": [
+   "Sciences and mathematics"
+  ],
+  "naval architecture": [
+   "Engineering"
+  ],
+  "naval architecture and marine engineering": [
+   "Engineering"
+  ],
+  "naval architecture and ocean engineering": [
+   "Engineering"
+  ],
+  "near and middle eastern studies": [
+   "Social sciences and humanities"
+  ],
+  "near eastern studies": [
+   "Social sciences and humanities"
+  ],
+  "network administration": [
+   "Computer science and IT"
+  ],
+  "network and systems administration": [
+   "Computer science and IT"
+  ],
+  "neuroscience": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "norwegian": [
+   "Languages and literature"
+  ],
+  "norwegian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "norwegian language": [
+   "Languages and literature"
+  ],
+  "norwegian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "norwegian language and literature": [
+   "Languages and literature"
+  ],
+  "norwegian language studies": [
+   "Languages and literature"
+  ],
+  "norwegian languages": [
+   "Languages and literature"
+  ],
+  "norwegian literature": [
+   "Languages and literature"
+  ],
+  "norwegian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "norwegian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "nuclear engineering": [
+   "Engineering"
+  ],
+  "nuclear propulsion": [
+   "Engineering"
+  ],
+  "number theory": [
+   "Sciences and mathematics"
+  ],
+  "nursing": [
+   "Health and medicine"
+  ],
+  "nursing administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "nutrition": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "nutrition science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "nutritional science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "occupational health": [
+   "Health and medicine"
+  ],
+  "occupational health and safety": [
+   "Health and medicine"
+  ],
+  "occupational safety": [
+   "Health and medicine"
+  ],
+  "occupational safety engineering": [
+   "Engineering"
+  ],
+  "occupational therapy": [
+   "Health and medicine"
+  ],
+  "oceanography": [
+   "Sciences and mathematics"
+  ],
+  "operations logistics": [
+   "Business and management"
+  ],
+  "operations logistics and e-commerce": [
+   "Business and management"
+  ],
+  "operations management": [
+   "Business and management"
+  ],
+  "optometry": [
+   "Health and medicine"
+  ],
+  "orchestral conducting": [
+   "Arts, design and media"
+  ],
+  "organ performance": [
+   "Arts, design and media"
+  ],
+  "organic chemistry": [
+   "Sciences and mathematics"
+  ],
+  "organization administration": [
+   "Business and management"
+  ],
+  "organizational and professional communications": [
+   "Business and management"
+  ],
+  "organizational communications": [
+   "Business and management"
+  ],
+  "organizational leadership": [
+   "Business and management"
+  ],
+  "organizational management": [
+   "Business and management"
+  ],
+  "orthodontics": [
+   "Health and medicine"
+  ],
+  "painting": [
+   "Arts, design and media"
+  ],
+  "paleontology": [
+   "Sciences and mathematics"
+  ],
+  "paralegal": [
+   "Law"
+  ],
+  "paralegal studies": [
+   "Law"
+  ],
+  "percussion": [
+   "Arts, design and media"
+  ],
+  "performing art": [
+   "Arts, design and media"
+  ],
+  "performing arts": [
+   "Arts, design and media"
+  ],
+  "petroleum engineering": [
+   "Engineering"
+  ],
+  "petroleum geoscience": [
+   "Sciences and mathematics",
+   "Engineering"
+  ],
+  "petroleum tech": [
+   "Engineering"
+  ],
+  "pharmaceutical administration": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "pharmaceutical development": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "pharmaceutical science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "pharmacology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "pharmacy": [
+   "Health and medicine"
+  ],
+  "philosophy": [
+   "Social sciences and humanities"
+  ],
+  "photography": [
+   "Arts, design and media"
+  ],
+  "physical activity": [
+   "Health and medicine"
+  ],
+  "physical and health education teaching": [
+   "Education",
+   "Health and medicine"
+  ],
+  "physical education": [
+   "Education",
+   "Health and medicine"
+  ],
+  "physical fitness parks recreation and leisure": [
+   "Health and medicine"
+  ],
+  "physical science": [
+   "Sciences and mathematics"
+  ],
+  "physical therapy": [
+   "Health and medicine"
+  ],
+  "physics": [
+   "Sciences and mathematics"
+  ],
+  "physiology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "physiotherapy": [
+   "Health and medicine"
+  ],
+  "piano": [
+   "Arts, design and media"
+  ],
+  "piano performace": [
+   "Arts, design and media"
+  ],
+  "piano performance": [
+   "Arts, design and media"
+  ],
+  "planetary": [
+   "Sciences and mathematics"
+  ],
+  "planetary and atmospheric science": [
+   "Sciences and mathematics"
+  ],
+  "plant science": [
+   "Sciences and mathematics"
+  ],
+  "plant science and agronomy": [
+   "Sciences and mathematics"
+  ],
+  "playwriting": [
+   "Arts, design and media",
+   "Languages and literature"
+  ],
+  "poetry": [
+   "Languages and literature"
+  ],
+  "police science": [
+   "Law"
+  ],
+  "political development": [
+   "Social sciences and humanities"
+  ],
+  "political science": [
+   "Social sciences and humanities"
+  ],
+  "political science and government": [
+   "Social sciences and humanities"
+  ],
+  "politics": [
+   "Social sciences and humanities"
+  ],
+  "poly sci": [
+   "Social sciences and humanities"
+  ],
+  "portuguese": [
+   "Languages and literature"
+  ],
+  "portuguese culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "portuguese language": [
+   "Languages and literature"
+  ],
+  "portuguese language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "portuguese language and literature": [
+   "Languages and literature"
+  ],
+  "portuguese language studies": [
+   "Languages and literature"
+  ],
+  "portuguese languages": [
+   "Languages and literature"
+  ],
+  "portuguese literature": [
+   "Languages and literature"
+  ],
+  "portuguese literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "portuguese studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "pre dental": [
+   "Health and medicine"
+  ],
+  "pre law": [
+   "Law"
+  ],
+  "pre law and legal studies": [
+   "Law"
+  ],
+  "pre med": [
+   "Health and medicine"
+  ],
+  "pre optometry": [
+   "Health and medicine"
+  ],
+  "pre orthodontics": [
+   "Health and medicine"
+  ],
+  "prelaw": [
+   "Law"
+  ],
+  "premed": [
+   "Health and medicine"
+  ],
+  "premedicine": [
+   "Health and medicine"
+  ],
+  "product design": [
+   "Engineering",
+   "Arts, design and media"
+  ],
+  "product marketing": [
+   "Business and management"
+  ],
+  "production tech": [
+   "Engineering"
+  ],
+  "project management": [
+   "Business and management"
+  ],
+  "psychology": [
+   "Social sciences and humanities"
+  ],
+  "public admin": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "public administration": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "public affairs": [
+   "Business and management",
+   "Social sciences and humanities"
+  ],
+  "public health": [
+   "Health and medicine"
+  ],
+  "public law": [
+   "Law"
+  ],
+  "public policy": [
+   "Social sciences and humanities"
+  ],
+  "public relations": [
+   "Business and management",
+   "Arts, design and media"
+  ],
+  "public service": [
+   "Social sciences and humanities"
+  ],
+  "public service and administration": [
+   "Social sciences and humanities",
+   "Business and management"
+  ],
+  "publishing": [
+   "Business and management",
+   "Arts, design and media"
+  ],
+  "puppetry": [
+   "Arts, design and media"
+  ],
+  "quality improvement": [
+   "Business and management"
+  ],
+  "queer studies": [
+   "Social sciences and humanities"
+  ],
+  "rabbinic studies": [
+   "Social sciences and humanities"
+  ],
+  "rabbinical studies": [
+   "Social sciences and humanities"
+  ],
+  "radio broadcasting": [
+   "Arts, design and media"
+  ],
+  "radiology": [
+   "Health and medicine"
+  ],
+  "real estate": [
+   "Architecture and construction",
+   "Business and management"
+  ],
+  "recording art": [
+   "Arts, design and media"
+  ],
+  "recording arts": [
+   "Arts, design and media"
+  ],
+  "regional planning": [
+   "Architecture and construction",
+   "Social sciences and humanities"
+  ],
+  "religious education": [
+   "Education",
+   "Social sciences and humanities"
+  ],
+  "religious studies": [
+   "Social sciences and humanities"
+  ],
+  "retail": [
+   "Business and management"
+  ],
+  "rhetoric": [
+   "Languages and literature"
+  ],
+  "robotics": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "russian": [
+   "Languages and literature"
+  ],
+  "russian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "russian language": [
+   "Languages and literature"
+  ],
+  "russian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "russian language and literature": [
+   "Languages and literature"
+  ],
+  "russian language studies": [
+   "Languages and literature"
+  ],
+  "russian languages": [
+   "Languages and literature"
+  ],
+  "russian literature": [
+   "Languages and literature"
+  ],
+  "russian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "russian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "scandinavian": [
+   "Languages and literature"
+  ],
+  "scandinavian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "scandinavian language": [
+   "Languages and literature"
+  ],
+  "scandinavian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "scandinavian language and literature": [
+   "Languages and literature"
+  ],
+  "scandinavian language studies": [
+   "Languages and literature"
+  ],
+  "scandinavian languages": [
+   "Languages and literature"
+  ],
+  "scandinavian literature": [
+   "Languages and literature"
+  ],
+  "scandinavian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "scandinavian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "school student counseling": [
+   "Education",
+   "Health and medicine"
+  ],
+  "science and computer teacher education": [
+   "Education",
+   "Sciences and mathematics"
+  ],
+  "science information": [
+   "Sciences and mathematics"
+  ],
+  "science tech": [
+   "Sciences and mathematics",
+   "Engineering"
+  ],
+  "science tech and society": [
+   "Social sciences and humanities",
+   "Sciences and mathematics"
+  ],
+  "screen art and cultures": [
+   "Arts, design and media"
+  ],
+  "screen writing": [
+   "Arts, design and media",
+   "Languages and literature"
+  ],
+  "screenwriting": [
+   "Arts, design and media",
+   "Languages and literature"
+  ],
+  "sculpture": [
+   "Arts, design and media"
+  ],
+  "secondary teacher education": [
+   "Education"
+  ],
+  "semiconductor manufacturing": [
+   "Engineering"
+  ],
+  "serbian": [
+   "Languages and literature"
+  ],
+  "serbian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "serbian language": [
+   "Languages and literature"
+  ],
+  "serbian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "serbian language and literature": [
+   "Languages and literature"
+  ],
+  "serbian language studies": [
+   "Languages and literature"
+  ],
+  "serbian languages": [
+   "Languages and literature"
+  ],
+  "serbian literature": [
+   "Languages and literature"
+  ],
+  "serbian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "serbian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "slavic culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "slavic language": [
+   "Languages and literature"
+  ],
+  "slavic language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "slavic language and literature": [
+   "Languages and literature"
+  ],
+  "slavic language studies": [
+   "Languages and literature"
+  ],
+  "slavic languages": [
+   "Languages and literature"
+  ],
+  "slavic literature": [
+   "Languages and literature"
+  ],
+  "slavic literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "slavic studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "social psychology": [
+   "Social sciences and humanities"
+  ],
+  "social science": [
+   "Social sciences and humanities"
+  ],
+  "social sciences": [
+   "Social sciences and humanities"
+  ],
+  "social services": [
+   "Social sciences and humanities"
+  ],
+  "social studies": [
+   "Social sciences and humanities"
+  ],
+  "social work": [
+   "Social sciences and humanities"
+  ],
+  "sociology": [
+   "Social sciences and humanities"
+  ],
+  "software development": [
+   "Computer science and IT"
+  ],
+  "software engineering": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "soil science": [
+   "Sciences and mathematics"
+  ],
+  "spanish": [
+   "Languages and literature"
+  ],
+  "spanish culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "spanish language": [
+   "Languages and literature"
+  ],
+  "spanish language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "spanish language and literature": [
+   "Languages and literature"
+  ],
+  "spanish language studies": [
+   "Languages and literature"
+  ],
+  "spanish languages": [
+   "Languages and literature"
+  ],
+  "spanish literature": [
+   "Languages and literature"
+  ],
+  "spanish literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "spanish studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "special education": [
+   "Education"
+  ],
+  "special needs education": [
+   "Education"
+  ],
+  "speech and hearing science": [
+   "Health and medicine"
+  ],
+  "speech communications": [
+   "Social sciences and humanities"
+  ],
+  "speech language pathology": [
+   "Health and medicine"
+  ],
+  "speech pathology": [
+   "Health and medicine"
+  ],
+  "speech science": [
+   "Health and medicine"
+  ],
+  "sport administration": [
+   "Business and management"
+  ],
+  "sport communications": [
+   "Business and management",
+   "Arts, design and media"
+  ],
+  "sport management": [
+   "Business and management"
+  ],
+  "sport philosophy": [
+   "Social sciences and humanities"
+  ],
+  "sport psychology": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "sports and fitness": [
+   "Health and medicine"
+  ],
+  "sports management": [
+   "Business and management"
+  ],
+  "statistics": [
+   "Sciences and mathematics"
+  ],
+  "statistics and decision science": [
+   "Sciences and mathematics",
+   "Business and management"
+  ],
+  "stringed instruments": [
+   "Arts, design and media"
+  ],
+  "studio art": [
+   "Arts, design and media"
+  ],
+  "studio arts": [
+   "Arts, design and media"
+  ],
+  "supply chain management": [
+   "Business and management"
+  ],
+  "sustainability": [
+   "Sciences and mathematics"
+  ],
+  "sustainability management": [
+   "Business and management"
+  ],
+  "sustainability studies": [
+   "Sciences and mathematics",
+   "Social sciences and humanities"
+  ],
+  "swedish": [
+   "Languages and literature"
+  ],
+  "swedish culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "swedish language": [
+   "Languages and literature"
+  ],
+  "swedish language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "swedish language and literature": [
+   "Languages and literature"
+  ],
+  "swedish language studies": [
+   "Languages and literature"
+  ],
+  "swedish languages": [
+   "Languages and literature"
+  ],
+  "swedish literature": [
+   "Languages and literature"
+  ],
+  "swedish literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "swedish studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "talmudic studies": [
+   "Social sciences and humanities"
+  ],
+  "teacher education": [
+   "Education"
+  ],
+  "teaching": [
+   "Education"
+  ],
+  "telecom": [
+   "Engineering"
+  ],
+  "telecom and electronics": [
+   "Engineering"
+  ],
+  "telecommunications": [
+   "Engineering"
+  ],
+  "television": [
+   "Arts, design and media"
+  ],
+  "television broadcasting": [
+   "Arts, design and media"
+  ],
+  "theater": [
+   "Arts, design and media"
+  ],
+  "theater art": [
+   "Arts, design and media"
+  ],
+  "theater arts": [
+   "Arts, design and media"
+  ],
+  "theatre": [
+   "Arts, design and media"
+  ],
+  "theological studies": [
+   "Social sciences and humanities"
+  ],
+  "theology": [
+   "Social sciences and humanities"
+  ],
+  "theology and religious vocations": [
+   "Social sciences and humanities"
+  ],
+  "tibetan": [
+   "Languages and literature"
+  ],
+  "tibetan culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "tibetan language": [
+   "Languages and literature"
+  ],
+  "tibetan language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "tibetan language and literature": [
+   "Languages and literature"
+  ],
+  "tibetan language studies": [
+   "Languages and literature"
+  ],
+  "tibetan languages": [
+   "Languages and literature"
+  ],
+  "tibetan literature": [
+   "Languages and literature"
+  ],
+  "tibetan literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "tibetan studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "tourism": [
+   "Business and management"
+  ],
+  "tourism management": [
+   "Business and management"
+  ],
+  "toxicology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "transportation science and tech": [
+   "Engineering",
+   "Business and management"
+  ],
+  "travel": [
+   "Business and management"
+  ],
+  "travel and tourism management": [
+   "Business and management"
+  ],
+  "travel services management": [
+   "Business and management"
+  ],
+  "treatment therapy professions": [
+   "Health and medicine"
+  ],
+  "trial advocacy": [
+   "Law"
+  ],
+  "turfgrass science": [
+   "Sciences and mathematics"
+  ],
+  "turkish": [
+   "Languages and literature"
+  ],
+  "turkish culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "turkish language": [
+   "Languages and literature"
+  ],
+  "turkish language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "turkish language and literature": [
+   "Languages and literature"
+  ],
+  "turkish language studies": [
+   "Languages and literature"
+  ],
+  "turkish languages": [
+   "Languages and literature"
+  ],
+  "turkish literature": [
+   "Languages and literature"
+  ],
+  "turkish literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "turkish studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "ukrainian": [
+   "Languages and literature"
+  ],
+  "ukrainian culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "ukrainian language": [
+   "Languages and literature"
+  ],
+  "ukrainian language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "ukrainian language and literature": [
+   "Languages and literature"
+  ],
+  "ukrainian language studies": [
+   "Languages and literature"
+  ],
+  "ukrainian languages": [
+   "Languages and literature"
+  ],
+  "ukrainian literature": [
+   "Languages and literature"
+  ],
+  "ukrainian literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "ukrainian studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "united states history": [
+   "Social sciences and humanities"
+  ],
+  "urban planning": [
+   "Architecture and construction",
+   "Social sciences and humanities"
+  ],
+  "urban schooling": [
+   "Education"
+  ],
+  "urban social studies": [
+   "Social sciences and humanities"
+  ],
+  "urban sociology": [
+   "Social sciences and humanities"
+  ],
+  "urban studies": [
+   "Social sciences and humanities"
+  ],
+  "veterinary pathology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "veterinary science": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "veterinary studies": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "vietnamese": [
+   "Languages and literature"
+  ],
+  "vietnamese culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "vietnamese language": [
+   "Languages and literature"
+  ],
+  "vietnamese language and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "vietnamese language and literature": [
+   "Languages and literature"
+  ],
+  "vietnamese language studies": [
+   "Languages and literature"
+  ],
+  "vietnamese languages": [
+   "Languages and literature"
+  ],
+  "vietnamese literature": [
+   "Languages and literature"
+  ],
+  "vietnamese literature and culture": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "vietnamese studies": [
+   "Languages and literature",
+   "Social sciences and humanities"
+  ],
+  "virology": [
+   "Health and medicine",
+   "Sciences and mathematics"
+  ],
+  "visual": [
+   "Arts, design and media"
+  ],
+  "visual and performing art": [
+   "Arts, design and media"
+  ],
+  "visual art": [
+   "Arts, design and media"
+  ],
+  "visual communications": [
+   "Arts, design and media"
+  ],
+  "visual effects": [
+   "Arts, design and media"
+  ],
+  "viticulture": [
+   "Sciences and mathematics"
+  ],
+  "vlsi design": [
+   "Computer science and IT",
+   "Engineering"
+  ],
+  "vlsi engineer": [
+   "Engineering"
+  ],
+  "vocal performance": [
+   "Arts, design and media"
+  ],
+  "vocational counseling": [
+   "Social sciences and humanities",
+   "Education"
+  ],
+  "vocational rehabilitation": [
+   "Health and medicine",
+   "Social sciences and humanities"
+  ],
+  "voice": [
+   "Arts, design and media"
+  ],
+  "voice and opera": [
+   "Arts, design and media"
+  ],
+  "web development": [
+   "Computer science and IT"
+  ],
+  "welding engineering": [
+   "Engineering"
+  ],
+  "wellness management": [
+   "Business and management",
+   "Health and medicine"
+  ],
+  "wildlife and fisheries science": [
+   "Sciences and mathematics"
+  ],
+  "wildlife and fishery science": [
+   "Sciences and mathematics"
+  ],
+  "wildlife science": [
+   "Sciences and mathematics"
+  ],
+  "wildlife tech": [
+   "Sciences and mathematics"
+  ],
+  "womens studies": [
+   "Social sciences and humanities"
+  ],
+  "writing": [
+   "Languages and literature"
+  ],
+  "writing and culture": [
+   "Social sciences and humanities",
+   "Languages and literature"
+  ],
+  "zoology": [
+   "Sciences and mathematics"
+  ]
+ },
+ "other": [
+  {
+   "value": "aquatics",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "astrology",
+   "why": "pseudoscience, no fit"
+  },
+  {
+   "value": "automotive mechanics",
+   "why": "vocational trade with no fit"
+  },
+  {
+   "value": "baking",
+   "why": "vocational trade with no fit"
+  },
+  {
+   "value": "baking and pastry art",
+   "why": "vocational trade with no fit"
+  },
+  {
+   "value": "coaching",
+   "why": "coaching could be sport or business, no fit"
+  },
+  {
+   "value": "cosmetology",
+   "why": "personal care trade"
+  },
+  {
+   "value": "cosmetology services and culinary art",
+   "why": "personal care trade"
+  },
+  {
+   "value": "culinary art",
+   "why": "culinary trade"
+  },
+  {
+   "value": "culinary arts",
+   "why": "culinary trade"
+  },
+  {
+   "value": "food",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "food preparation",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "french pastry",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "landscaping",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "landscaping and groundskeeping",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "masonry",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "military science",
+   "why": "military subject, no fit"
+  },
+  {
+   "value": "military tech",
+   "why": "military subject, no fit"
+  },
+  {
+   "value": "parks",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "parks and recreation",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "parks recreation and leisure studies",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "physical",
+   "why": "too vague to place"
+  },
+  {
+   "value": "recreation",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "recreation administration",
+   "why": "sport and leisure activity, no fit"
+  },
+  {
+   "value": "sommelier",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "taxidermy",
+   "why": "trade, no fit"
+  },
+  {
+   "value": "welding",
+   "why": "trade, no fit"
+  }
+ ],
+ "categories": {
+  "Computer science and IT": [
+   "bioinformatics",
+   "computer science and mathematics",
+   "data science",
+   "comp sci",
+   "computer",
+   "computer administration management and security",
+   "computer and information science",
+   "computer and information systems",
+   "computer application",
+   "computer applications",
+   "computer information systems",
+   "computer programming",
+   "computer programming and data processing",
+   "computer science",
+   "computer systems",
+   "computer tech",
+   "cybersecurity",
+   "informatics",
+   "information science",
+   "information science and tech",
+   "information systems",
+   "information tech",
+   "network administration",
+   "network and systems administration",
+   "software development",
+   "web development",
+   "computer engineering",
+   "computer networking and telecommunications",
+   "computer science and electrical engineering",
+   "computer science and engineering",
+   "computer systems engineering",
+   "electrical engineering and computer science",
+   "software engineering",
+   "vlsi design",
+   "robotics",
+   "computer graphics",
+   "game design",
+   "interactive media",
+   "computer systems management",
+   "information systems management",
+   "management information systems and statistics",
+   "information science and agronomy",
+   "forensic computing"
+  ],
+  "Engineering": [
+   "aerospace and aeronautical engineering",
+   "aerospace engineering",
+   "airway science",
+   "agricultural engineering",
+   "aviation",
+   "avionic systems",
+   "avionics",
+   "avionics maintenance",
+   "chemical engineering",
+   "communication tech",
+   "architectural engineering",
+   "architecture and engineering",
+   "civil engineering",
+   "bioengineering",
+   "biochemical engineering",
+   "biological engineering",
+   "biomedical engineering",
+   "computer engineering",
+   "computer networking and telecommunications",
+   "computer science and electrical engineering",
+   "computer science and engineering",
+   "computer systems engineering",
+   "electrical engineering and computer science",
+   "software engineering",
+   "vlsi design",
+   "robotics",
+   "energy and enviornmental analysis",
+   "materials science",
+   "nanotechnology",
+   "petroleum geoscience",
+   "science tech",
+   "engineering mechanics physics and science",
+   "geological and geophysical engineering",
+   "materials engineering and materials science",
+   "electrical engineering",
+   "electrical engineering tech",
+   "electronics",
+   "electronics engineering",
+   "energy",
+   "engineering",
+   "engineering tech",
+   "environmental and geotechnical engineering",
+   "environmental engineering",
+   "general engineering",
+   "geotechnical engineering",
+   "industrial and manufacturing engineering",
+   "industrial engineering",
+   "industrial production tech",
+   "industrial safety",
+   "industrial tech",
+   "materials engineering",
+   "mechanical engineering",
+   "mechanical engineering related tech",
+   "mechanical tech",
+   "mechatronics",
+   "mechatronics and automation",
+   "mechatronics engineering",
+   "metallurgical engineering",
+   "mining",
+   "mining and mineral engineering",
+   "mining engineering",
+   "naval architecture",
+   "naval architecture and marine engineering",
+   "naval architecture and ocean engineering",
+   "nuclear engineering",
+   "nuclear propulsion",
+   "occupational safety engineering",
+   "petroleum engineering",
+   "petroleum tech",
+   "production tech",
+   "semiconductor manufacturing",
+   "telecom",
+   "telecom and electronics",
+   "telecommunications",
+   "vlsi engineer",
+   "welding engineering",
+   "engineering and industrial management",
+   "financial engineering",
+   "industrial administration",
+   "industrial engineering and operations research",
+   "transportation science and tech",
+   "industrial design",
+   "product design",
+   "medical engineering"
+  ],
+  "Architecture and construction": [
+   "architectural tech",
+   "architecture",
+   "architectural engineering",
+   "architecture and engineering",
+   "civil engineering",
+   "construction",
+   "construction and land development",
+   "construction services",
+   "landscape architecture",
+   "construction management",
+   "real estate",
+   "historic preservation",
+   "regional planning",
+   "urban planning"
+  ],
+  "Law": [
+   "administration of justice",
+   "corrections",
+   "court reporting",
+   "law",
+   "law enforcement",
+   "legal studies",
+   "paralegal",
+   "paralegal studies",
+   "police science",
+   "pre law",
+   "pre law and legal studies",
+   "prelaw",
+   "public law",
+   "trial advocacy",
+   "international law",
+   "criminal justice",
+   "criminal justice and fire protection",
+   "criminology",
+   "homeland security",
+   "business law",
+   "corporate law",
+   "law enforcement executive development",
+   "legal administration",
+   "financial forensics",
+   "financial forensics and fraud investigation",
+   "forensic computing",
+   "forensic chemistry",
+   "forensic science",
+   "forensics"
+  ],
+  "Business and management": [
+   "accountancy",
+   "accounting",
+   "administration",
+   "banking",
+   "business",
+   "business admin",
+   "business administration",
+   "business administration and management",
+   "business economics",
+   "business finance",
+   "business management",
+   "business management and administration",
+   "business marketing",
+   "business studies",
+   "commerce",
+   "commercial science",
+   "commercial studies",
+   "consulting",
+   "consulting and sales",
+   "corporate finance",
+   "customer service",
+   "customer service management",
+   "distribution management",
+   "entrepreneurial studies",
+   "entrepreneurship",
+   "event planning",
+   "finance",
+   "finance and marketing",
+   "financial accounting",
+   "financial economics",
+   "financial management",
+   "fundraising",
+   "fundraising and grantmaking",
+   "general business",
+   "hospitality",
+   "hospitality and tourism",
+   "hospitality management",
+   "hotel management",
+   "human resource development",
+   "human resource management",
+   "human resources",
+   "human resources and personnel management",
+   "human resources management",
+   "industrial sales",
+   "international business",
+   "international commerce",
+   "international finance",
+   "investment analysis",
+   "investment banking",
+   "leadership",
+   "logistics",
+   "management",
+   "management science",
+   "management studies",
+   "marketing",
+   "operations logistics",
+   "operations logistics and e-commerce",
+   "operations management",
+   "organization administration",
+   "organizational and professional communications",
+   "organizational communications",
+   "organizational leadership",
+   "organizational management",
+   "product marketing",
+   "project management",
+   "quality improvement",
+   "retail",
+   "sport administration",
+   "sport management",
+   "sports management",
+   "supply chain management",
+   "sustainability management",
+   "tourism",
+   "tourism management",
+   "travel",
+   "travel and tourism management",
+   "travel services management",
+   "actuarial science",
+   "agricultural economics",
+   "economics",
+   "applied economics",
+   "international economic relations",
+   "international economics",
+   "consumer science",
+   "industrial relations",
+   "labor relations",
+   "business law",
+   "corporate law",
+   "law enforcement executive development",
+   "legal administration",
+   "financial forensics",
+   "financial forensics and fraud investigation",
+   "apparel and merchandising",
+   "communication management",
+   "computer systems management",
+   "information systems management",
+   "management information systems and statistics",
+   "construction management",
+   "real estate",
+   "public relations",
+   "publishing",
+   "media management",
+   "sport communications",
+   "public admin",
+   "public administration",
+   "public affairs",
+   "industrial and organizational psychology",
+   "government and management",
+   "international communications",
+   "public service and administration",
+   "educational administration and supervision",
+   "business and medical administration",
+   "health administration",
+   "health and medical administrative services",
+   "health care administration",
+   "health service administration",
+   "healthcare administration",
+   "nursing administration",
+   "pharmaceutical administration",
+   "medical insurance",
+   "wellness management",
+   "natural resources management",
+   "statistics and decision science",
+   "engineering and industrial management",
+   "financial engineering",
+   "industrial administration",
+   "industrial engineering and operations research",
+   "transportation science and tech",
+   "advertising"
+  ],
+  "Health and medicine": [
+   "addiction counseling",
+   "biobehavioral health",
+   "clinical psychology",
+   "counseling",
+   "counseling psychology",
+   "family therapy",
+   "vocational rehabilitation",
+   "sport psychology",
+   "anatomy",
+   "anesthesiology",
+   "audiology",
+   "clinical nurse",
+   "clinical nursing",
+   "communication disorders science and services",
+   "community and public health",
+   "biomedical engineering",
+   "biomedical science",
+   "art therapy",
+   "health education",
+   "health education teaching",
+   "physical and health education teaching",
+   "physical education",
+   "school student counseling",
+   "business and medical administration",
+   "health administration",
+   "health and medical administrative services",
+   "health care administration",
+   "health service administration",
+   "healthcare administration",
+   "nursing administration",
+   "pharmaceutical administration",
+   "medical insurance",
+   "wellness management",
+   "dental hygiene",
+   "dental tech",
+   "dentistry",
+   "epidemiology",
+   "general medical and health services",
+   "global health",
+   "gynecology",
+   "health and medical preparatory programs",
+   "health care",
+   "health medical professions",
+   "health promotion",
+   "health science",
+   "health services",
+   "healthcare",
+   "medical assisting services",
+   "medical tech",
+   "medicine",
+   "nursing",
+   "occupational health",
+   "occupational health and safety",
+   "occupational safety",
+   "occupational therapy",
+   "optometry",
+   "orthodontics",
+   "pharmacy",
+   "physical activity",
+   "physical fitness parks recreation and leisure",
+   "physical therapy",
+   "physiotherapy",
+   "pre dental",
+   "pre med",
+   "pre optometry",
+   "pre orthodontics",
+   "premed",
+   "premedicine",
+   "public health",
+   "radiology",
+   "speech and hearing science",
+   "speech language pathology",
+   "speech pathology",
+   "speech science",
+   "sports and fitness",
+   "treatment therapy professions",
+   "exercise and sport science",
+   "exercise science",
+   "kinesiology",
+   "food and nutritional science",
+   "human physiology",
+   "immunology",
+   "medical biology",
+   "nutrition",
+   "nutrition science",
+   "nutritional science",
+   "pharmaceutical development",
+   "pharmaceutical science",
+   "pharmacology",
+   "physiology",
+   "toxicology",
+   "veterinary pathology",
+   "veterinary science",
+   "veterinary studies",
+   "virology",
+   "neuroscience",
+   "drug development",
+   "medical engineering"
+  ],
+  "Sciences and mathematics": [
+   "actuarial science",
+   "agricultural economics",
+   "agriculture",
+   "agriculture production",
+   "agriculture production and management",
+   "agronomy",
+   "animal behavior",
+   "animal bioscience",
+   "animal science",
+   "applied mathematics",
+   "applied physics",
+   "applied science",
+   "applied statistics",
+   "aquaculture",
+   "astronomy",
+   "astronomy and astrophysics",
+   "astrophysics",
+   "atmospheric science",
+   "atmospheric science and meteorology",
+   "biochemical science",
+   "biochemistry",
+   "biological science",
+   "biology",
+   "biophysics",
+   "biotechnology",
+   "botany",
+   "chemistry",
+   "anatomy",
+   "bioengineering",
+   "biochemical engineering",
+   "biological engineering",
+   "bioinformatics",
+   "computer science and mathematics",
+   "data science",
+   "biomedical science",
+   "cognitive science",
+   "cognitive science and biopsychology",
+   "information science and agronomy",
+   "science tech and society",
+   "science and computer teacher education",
+   "exercise and sport science",
+   "exercise science",
+   "kinesiology",
+   "food and nutritional science",
+   "human physiology",
+   "immunology",
+   "medical biology",
+   "nutrition",
+   "nutrition science",
+   "nutritional science",
+   "pharmaceutical development",
+   "pharmaceutical science",
+   "pharmacology",
+   "physiology",
+   "toxicology",
+   "veterinary pathology",
+   "veterinary science",
+   "veterinary studies",
+   "virology",
+   "neuroscience",
+   "drug development",
+   "earth science",
+   "ecology",
+   "entomology",
+   "environmental",
+   "environmental science",
+   "fisheries",
+   "fisheries and wildlife science",
+   "food safety",
+   "food science",
+   "forest science",
+   "forest tech",
+   "forestry",
+   "general agriculture",
+   "general science",
+   "genetics",
+   "genomics",
+   "geochemistry",
+   "geology",
+   "geology and earth science",
+   "geophysics",
+   "geoscience",
+   "geosciences",
+   "horticulture",
+   "marine biology",
+   "marine science",
+   "mathematical modeling",
+   "mathematical science",
+   "mathematics",
+   "meteorology",
+   "microbiology",
+   "molecular biology",
+   "molecular biophysics",
+   "natural resource conservation",
+   "natural resources conservation",
+   "natural science",
+   "number theory",
+   "oceanography",
+   "organic chemistry",
+   "paleontology",
+   "physical science",
+   "physics",
+   "planetary",
+   "planetary and atmospheric science",
+   "plant science",
+   "plant science and agronomy",
+   "science information",
+   "soil science",
+   "statistics",
+   "sustainability",
+   "turfgrass science",
+   "viticulture",
+   "wildlife and fisheries science",
+   "wildlife and fishery science",
+   "wildlife science",
+   "wildlife tech",
+   "zoology",
+   "geography",
+   "environmental studies",
+   "sustainability studies",
+   "logic",
+   "energy and enviornmental analysis",
+   "materials science",
+   "nanotechnology",
+   "petroleum geoscience",
+   "science tech",
+   "natural resources management",
+   "statistics and decision science",
+   "forensic chemistry",
+   "forensic science",
+   "forensics",
+   "engineering mechanics physics and science",
+   "geological and geophysical engineering",
+   "materials engineering and materials science"
+  ],
+  "Education": [
+   "art and music education",
+   "art education",
+   "college student affairs",
+   "vocational counseling",
+   "curriculum and instruction",
+   "curriculum supervision",
+   "early childhood education",
+   "education",
+   "elementary education",
+   "general education",
+   "instructional tech",
+   "secondary teacher education",
+   "special education",
+   "special needs education",
+   "teacher education",
+   "teaching",
+   "urban schooling",
+   "educational administration and supervision",
+   "educational psychology",
+   "religious education",
+   "english as a second language",
+   "language and drama education",
+   "music education",
+   "health education",
+   "health education teaching",
+   "physical and health education teaching",
+   "physical education",
+   "science and computer teacher education",
+   "school student counseling"
+  ],
+  "Languages and literature": [
+   "american literature",
+   "american sign language",
+   "applied linguistics",
+   "british literature",
+   "comp lit",
+   "comparative literature",
+   "composition and rhetoric",
+   "creative writing",
+   "writing and culture",
+   "classics",
+   "english as a second language",
+   "language and drama education",
+   "english language arts",
+   "european modern languages",
+   "indonesian and malay languages",
+   "mandarin chinese",
+   "latin",
+   "francophone studies",
+   "screen writing",
+   "screenwriting",
+   "playwriting",
+   "linguistics and comparative language and literature",
+   "literature",
+   "modern languages",
+   "poetry",
+   "rhetoric",
+   "writing",
+   "linguistics",
+   "afrikaans",
+   "afrikaans language",
+   "afrikaans languages",
+   "afrikaans language studies",
+   "afrikaans language and literature",
+   "afrikaans literature",
+   "afrikaans culture",
+   "afrikaans language and culture",
+   "afrikaans literature and culture",
+   "afrikaans studies",
+   "arabic",
+   "arabic language",
+   "arabic languages",
+   "arabic language studies",
+   "arabic language and literature",
+   "arabic literature",
+   "arabic culture",
+   "arabic language and culture",
+   "arabic literature and culture",
+   "arabic studies",
+   "balkan language",
+   "balkan languages",
+   "balkan language studies",
+   "balkan language and literature",
+   "balkan literature",
+   "balkan culture",
+   "balkan language and culture",
+   "balkan literature and culture",
+   "balkan studies",
+   "baltic language",
+   "baltic languages",
+   "baltic language studies",
+   "baltic language and literature",
+   "baltic literature",
+   "baltic culture",
+   "baltic language and culture",
+   "baltic literature and culture",
+   "baltic studies",
+   "bulgarian",
+   "bulgarian language",
+   "bulgarian languages",
+   "bulgarian language studies",
+   "bulgarian language and literature",
+   "bulgarian literature",
+   "bulgarian culture",
+   "bulgarian language and culture",
+   "bulgarian literature and culture",
+   "bulgarian studies",
+   "chinese",
+   "chinese language",
+   "chinese languages",
+   "chinese language studies",
+   "chinese language and literature",
+   "chinese literature",
+   "chinese culture",
+   "chinese language and culture",
+   "chinese literature and culture",
+   "chinese studies",
+   "czech",
+   "czech language",
+   "czech languages",
+   "czech language studies",
+   "czech language and literature",
+   "czech literature",
+   "czech culture",
+   "czech language and culture",
+   "czech literature and culture",
+   "czech studies",
+   "danish",
+   "danish language",
+   "danish languages",
+   "danish language studies",
+   "danish language and literature",
+   "danish literature",
+   "danish culture",
+   "danish language and culture",
+   "danish literature and culture",
+   "danish studies",
+   "dutch",
+   "dutch language",
+   "dutch languages",
+   "dutch language studies",
+   "dutch language and literature",
+   "dutch literature",
+   "dutch culture",
+   "dutch language and culture",
+   "dutch literature and culture",
+   "dutch studies",
+   "english",
+   "english language",
+   "english languages",
+   "english language studies",
+   "english language and literature",
+   "english literature",
+   "english culture",
+   "english language and culture",
+   "english literature and culture",
+   "english studies",
+   "finnish",
+   "finnish language",
+   "finnish languages",
+   "finnish language studies",
+   "finnish language and literature",
+   "finnish literature",
+   "finnish culture",
+   "finnish language and culture",
+   "finnish literature and culture",
+   "finnish studies",
+   "french",
+   "french language",
+   "french languages",
+   "french language studies",
+   "french language and literature",
+   "french literature",
+   "french culture",
+   "french language and culture",
+   "french literature and culture",
+   "french studies",
+   "german",
+   "german language",
+   "german languages",
+   "german language studies",
+   "german language and literature",
+   "german literature",
+   "german culture",
+   "german language and culture",
+   "german literature and culture",
+   "german studies",
+   "greek",
+   "greek language",
+   "greek languages",
+   "greek language studies",
+   "greek language and literature",
+   "greek literature",
+   "greek culture",
+   "greek language and culture",
+   "greek literature and culture",
+   "greek studies",
+   "hebrew",
+   "hebrew language",
+   "hebrew languages",
+   "hebrew language studies",
+   "hebrew language and literature",
+   "hebrew literature",
+   "hebrew culture",
+   "hebrew language and culture",
+   "hebrew literature and culture",
+   "hebrew studies",
+   "hindi",
+   "hindi language",
+   "hindi languages",
+   "hindi language studies",
+   "hindi language and literature",
+   "hindi literature",
+   "hindi culture",
+   "hindi language and culture",
+   "hindi literature and culture",
+   "hindi studies",
+   "hungarian",
+   "hungarian language",
+   "hungarian languages",
+   "hungarian language studies",
+   "hungarian language and literature",
+   "hungarian literature",
+   "hungarian culture",
+   "hungarian language and culture",
+   "hungarian literature and culture",
+   "hungarian studies",
+   "indonesian",
+   "indonesian language",
+   "indonesian languages",
+   "indonesian language studies",
+   "indonesian language and literature",
+   "indonesian literature",
+   "indonesian culture",
+   "indonesian language and culture",
+   "indonesian literature and culture",
+   "indonesian studies",
+   "italian",
+   "italian language",
+   "italian languages",
+   "italian language studies",
+   "italian language and literature",
+   "italian literature",
+   "italian culture",
+   "italian language and culture",
+   "italian literature and culture",
+   "italian studies",
+   "japanese",
+   "japanese language",
+   "japanese languages",
+   "japanese language studies",
+   "japanese language and literature",
+   "japanese literature",
+   "japanese culture",
+   "japanese language and culture",
+   "japanese literature and culture",
+   "japanese studies",
+   "korean",
+   "korean language",
+   "korean languages",
+   "korean language studies",
+   "korean language and literature",
+   "korean literature",
+   "korean culture",
+   "korean language and culture",
+   "korean literature and culture",
+   "korean studies",
+   "mandarin",
+   "mandarin language",
+   "mandarin languages",
+   "mandarin language studies",
+   "mandarin language and literature",
+   "mandarin literature",
+   "mandarin culture",
+   "mandarin language and culture",
+   "mandarin literature and culture",
+   "mandarin studies",
+   "norwegian",
+   "norwegian language",
+   "norwegian languages",
+   "norwegian language studies",
+   "norwegian language and literature",
+   "norwegian literature",
+   "norwegian culture",
+   "norwegian language and culture",
+   "norwegian literature and culture",
+   "norwegian studies",
+   "portuguese",
+   "portuguese language",
+   "portuguese languages",
+   "portuguese language studies",
+   "portuguese language and literature",
+   "portuguese literature",
+   "portuguese culture",
+   "portuguese language and culture",
+   "portuguese literature and culture",
+   "portuguese studies",
+   "russian",
+   "russian language",
+   "russian languages",
+   "russian language studies",
+   "russian language and literature",
+   "russian literature",
+   "russian culture",
+   "russian language and culture",
+   "russian literature and culture",
+   "russian studies",
+   "scandinavian",
+   "scandinavian language",
+   "scandinavian languages",
+   "scandinavian language studies",
+   "scandinavian language and literature",
+   "scandinavian literature",
+   "scandinavian culture",
+   "scandinavian language and culture",
+   "scandinavian literature and culture",
+   "scandinavian studies",
+   "serbian",
+   "serbian language",
+   "serbian languages",
+   "serbian language studies",
+   "serbian language and literature",
+   "serbian literature",
+   "serbian culture",
+   "serbian language and culture",
+   "serbian literature and culture",
+   "serbian studies",
+   "slavic language",
+   "slavic languages",
+   "slavic language studies",
+   "slavic language and literature",
+   "slavic literature",
+   "slavic culture",
+   "slavic language and culture",
+   "slavic literature and culture",
+   "slavic studies",
+   "spanish",
+   "spanish language",
+   "spanish languages",
+   "spanish language studies",
+   "spanish language and literature",
+   "spanish literature",
+   "spanish culture",
+   "spanish language and culture",
+   "spanish literature and culture",
+   "spanish studies",
+   "swedish",
+   "swedish language",
+   "swedish languages",
+   "swedish language studies",
+   "swedish language and literature",
+   "swedish literature",
+   "swedish culture",
+   "swedish language and culture",
+   "swedish literature and culture",
+   "swedish studies",
+   "tibetan",
+   "tibetan language",
+   "tibetan languages",
+   "tibetan language studies",
+   "tibetan language and literature",
+   "tibetan literature",
+   "tibetan culture",
+   "tibetan language and culture",
+   "tibetan literature and culture",
+   "tibetan studies",
+   "turkish",
+   "turkish language",
+   "turkish languages",
+   "turkish language studies",
+   "turkish language and literature",
+   "turkish literature",
+   "turkish culture",
+   "turkish language and culture",
+   "turkish literature and culture",
+   "turkish studies",
+   "ukrainian",
+   "ukrainian language",
+   "ukrainian languages",
+   "ukrainian language studies",
+   "ukrainian language and literature",
+   "ukrainian literature",
+   "ukrainian culture",
+   "ukrainian language and culture",
+   "ukrainian literature and culture",
+   "ukrainian studies",
+   "vietnamese",
+   "vietnamese language",
+   "vietnamese languages",
+   "vietnamese language studies",
+   "vietnamese language and literature",
+   "vietnamese literature",
+   "vietnamese culture",
+   "vietnamese language and culture",
+   "vietnamese literature and culture",
+   "vietnamese studies",
+   "african language",
+   "african languages",
+   "african language studies",
+   "african language and literature",
+   "african literature",
+   "african culture",
+   "african language and culture",
+   "african literature and culture",
+   "classical language",
+   "classical languages",
+   "classical language studies",
+   "classical language and literature",
+   "classical literature",
+   "classical culture",
+   "classical language and culture",
+   "classical literature and culture",
+   "classical studies"
+  ],
+  "Arts, design and media": [
+   "3d modelling",
+   "3d modelling and animation",
+   "acting",
+   "animation",
+   "applied digital art",
+   "applied graphic design",
+   "art",
+   "art and design",
+   "ballet",
+   "brass instruments",
+   "broadcast and cinematic art",
+   "broadcast journalism",
+   "broadcasting",
+   "ceramics",
+   "choral conducting",
+   "choral maintenance tech",
+   "commercial art",
+   "communication art",
+   "conducting",
+   "apparel and textiles",
+   "apparel design",
+   "art history",
+   "art and music education",
+   "art education",
+   "communication",
+   "communication studies",
+   "communications",
+   "communications and media studies",
+   "apparel and merchandising",
+   "communication management",
+   "composition",
+   "art therapy",
+   "computer graphics",
+   "game design",
+   "interactive media",
+   "public relations",
+   "publishing",
+   "media management",
+   "sport communications",
+   "music education",
+   "industrial design",
+   "product design",
+   "dance",
+   "dance performance",
+   "design",
+   "digital art",
+   "digital video",
+   "digital video and cinema",
+   "digital visual effects",
+   "documentary production",
+   "drama",
+   "drama and theater art",
+   "drawing",
+   "fashion",
+   "fashion design",
+   "film",
+   "film and television",
+   "film directing",
+   "film photography",
+   "film photography and visual art",
+   "film video and photographic art",
+   "fine",
+   "fine and studio art",
+   "fine art",
+   "fine arts",
+   "flute",
+   "flute performance",
+   "graphic and printing",
+   "graphic and printing science",
+   "graphic art",
+   "graphic design",
+   "illustration",
+   "illustraton",
+   "jazz",
+   "jazz performance",
+   "media art",
+   "media art and entertainment",
+   "modern art",
+   "mass media",
+   "multimedia",
+   "multimedia journalism",
+   "music",
+   "orchestral conducting",
+   "organ performance",
+   "painting",
+   "percussion",
+   "performing art",
+   "performing arts",
+   "photography",
+   "piano",
+   "piano performace",
+   "piano performance",
+   "puppetry",
+   "radio broadcasting",
+   "recording art",
+   "recording arts",
+   "screen art and cultures",
+   "sculpture",
+   "stringed instruments",
+   "studio art",
+   "studio arts",
+   "television",
+   "television broadcasting",
+   "theater",
+   "theater art",
+   "theater arts",
+   "theatre",
+   "visual",
+   "visual and performing art",
+   "visual art",
+   "visual communications",
+   "visual effects",
+   "vocal performance",
+   "voice",
+   "voice and opera",
+   "journalism",
+   "media studies",
+   "screen writing",
+   "screenwriting",
+   "playwriting",
+   "advertising"
+  ],
+  "Social sciences and humanities": [
+   "economics",
+   "applied economics",
+   "international economic relations",
+   "international economics",
+   "consumer science",
+   "industrial relations",
+   "labor relations",
+   "addiction counseling",
+   "biobehavioral health",
+   "clinical psychology",
+   "counseling",
+   "counseling psychology",
+   "family therapy",
+   "vocational rehabilitation",
+   "sport psychology",
+   "criminal justice",
+   "criminal justice and fire protection",
+   "criminology",
+   "homeland security",
+   "african american studies",
+   "african studies",
+   "africana studies",
+   "africana study",
+   "american history",
+   "american indian studies",
+   "american studies",
+   "ancient civilizations",
+   "anthropology",
+   "anthropology and archeology",
+   "archeology",
+   "area ethnic and civilization studies",
+   "asian american studies",
+   "asian studies",
+   "behavioral science",
+   "behavioural science",
+   "biblical preaching",
+   "biblical studies",
+   "buddhist studies",
+   "celtic studies",
+   "chicano",
+   "chicano culture",
+   "chicano studies",
+   "child and adolescent development",
+   "child development",
+   "christian administration",
+   "christian doctorine",
+   "christian preaching",
+   "community",
+   "community development",
+   "comparative race and ethnic studies",
+   "comparative religious studies",
+   "conflict resolution",
+   "applied psychology",
+   "art history",
+   "cognitive science",
+   "cognitive science and biopsychology",
+   "communication",
+   "communication studies",
+   "communications",
+   "communications and media studies",
+   "public admin",
+   "public administration",
+   "public affairs",
+   "industrial and organizational psychology",
+   "demography",
+   "disability studies",
+   "diversity studies",
+   "divinity",
+   "east asian studies",
+   "ethics",
+   "european civilization",
+   "european history",
+   "european studies",
+   "family",
+   "family and community services",
+   "family and consumer science",
+   "family science",
+   "feminine spirituality",
+   "feminine studies",
+   "folklore",
+   "folklore studies",
+   "foreign relations",
+   "foreign studies",
+   "gay and lesbian studies",
+   "gay lesbian studies",
+   "gender and diversity studies",
+   "gender and womens studies",
+   "gender studies",
+   "general social science",
+   "general studies",
+   "global history",
+   "global studies",
+   "government",
+   "government and politics",
+   "greek mythology",
+   "hindu",
+   "hindu studies",
+   "history",
+   "holocaust studies",
+   "human development",
+   "human relations",
+   "human services",
+   "human services and community organization",
+   "humanities",
+   "intercultural and international studies",
+   "interdisciplinary social science",
+   "interdisciplinary studies",
+   "international affairs",
+   "international development",
+   "international development and conflict management",
+   "international relations",
+   "international studies",
+   "irish studies",
+   "islamic culture",
+   "islamic religion",
+   "islamic studies",
+   "judaic studies",
+   "labor studies",
+   "latin american and caribbean studies",
+   "latin american studies",
+   "lgbtq studies",
+   "liberal art",
+   "liberal arts",
+   "liberal studies",
+   "library science",
+   "liturgical studies",
+   "medieval and renaissance studies",
+   "medieval studies",
+   "metaphysics",
+   "middle eastern studies",
+   "ministry",
+   "multicultural studies",
+   "mythology",
+   "mythology and folklore",
+   "native american studies",
+   "near and middle eastern studies",
+   "near eastern studies",
+   "philosophy",
+   "political development",
+   "political science",
+   "political science and government",
+   "politics",
+   "poly sci",
+   "psychology",
+   "public policy",
+   "public service",
+   "queer studies",
+   "rabbinic studies",
+   "rabbinical studies",
+   "religious studies",
+   "social psychology",
+   "social science",
+   "social sciences",
+   "social services",
+   "social studies",
+   "social work",
+   "sociology",
+   "speech communications",
+   "sport philosophy",
+   "theological studies",
+   "theology",
+   "theology and religious vocations",
+   "united states history",
+   "urban social studies",
+   "urban sociology",
+   "urban studies",
+   "womens studies",
+   "energy and climate policy",
+   "government and management",
+   "international communications",
+   "public service and administration",
+   "science tech and society",
+   "vocational counseling",
+   "writing and culture",
+   "classics",
+   "educational psychology",
+   "religious education",
+   "geography",
+   "environmental studies",
+   "sustainability studies",
+   "logic",
+   "francophone studies",
+   "historic preservation",
+   "regional planning",
+   "urban planning",
+   "journalism",
+   "media studies",
+   "linguistics",
+   "talmudic studies",
+   "afrikaans culture",
+   "afrikaans language and culture",
+   "afrikaans literature and culture",
+   "afrikaans studies",
+   "arabic culture",
+   "arabic language and culture",
+   "arabic literature and culture",
+   "arabic studies",
+   "balkan culture",
+   "balkan language and culture",
+   "balkan literature and culture",
+   "balkan studies",
+   "baltic culture",
+   "baltic language and culture",
+   "baltic literature and culture",
+   "baltic studies",
+   "bulgarian culture",
+   "bulgarian language and culture",
+   "bulgarian literature and culture",
+   "bulgarian studies",
+   "chinese culture",
+   "chinese language and culture",
+   "chinese literature and culture",
+   "chinese studies",
+   "czech culture",
+   "czech language and culture",
+   "czech literature and culture",
+   "czech studies",
+   "danish culture",
+   "danish language and culture",
+   "danish literature and culture",
+   "danish studies",
+   "dutch culture",
+   "dutch language and culture",
+   "dutch literature and culture",
+   "dutch studies",
+   "english culture",
+   "english language and culture",
+   "english literature and culture",
+   "english studies",
+   "finnish culture",
+   "finnish language and culture",
+   "finnish literature and culture",
+   "finnish studies",
+   "french culture",
+   "french language and culture",
+   "french literature and culture",
+   "french studies",
+   "german culture",
+   "german language and culture",
+   "german literature and culture",
+   "german studies",
+   "greek culture",
+   "greek language and culture",
+   "greek literature and culture",
+   "greek studies",
+   "hebrew culture",
+   "hebrew language and culture",
+   "hebrew literature and culture",
+   "hebrew studies",
+   "hindi culture",
+   "hindi language and culture",
+   "hindi literature and culture",
+   "hindi studies",
+   "hungarian culture",
+   "hungarian language and culture",
+   "hungarian literature and culture",
+   "hungarian studies",
+   "indonesian culture",
+   "indonesian language and culture",
+   "indonesian literature and culture",
+   "indonesian studies",
+   "italian culture",
+   "italian language and culture",
+   "italian literature and culture",
+   "italian studies",
+   "japanese culture",
+   "japanese language and culture",
+   "japanese literature and culture",
+   "japanese studies",
+   "korean culture",
+   "korean language and culture",
+   "korean literature and culture",
+   "korean studies",
+   "mandarin culture",
+   "mandarin language and culture",
+   "mandarin literature and culture",
+   "mandarin studies",
+   "norwegian culture",
+   "norwegian language and culture",
+   "norwegian literature and culture",
+   "norwegian studies",
+   "portuguese culture",
+   "portuguese language and culture",
+   "portuguese literature and culture",
+   "portuguese studies",
+   "russian culture",
+   "russian language and culture",
+   "russian literature and culture",
+   "russian studies",
+   "scandinavian culture",
+   "scandinavian language and culture",
+   "scandinavian literature and culture",
+   "scandinavian studies",
+   "serbian culture",
+   "serbian language and culture",
+   "serbian literature and culture",
+   "serbian studies",
+   "slavic culture",
+   "slavic language and culture",
+   "slavic literature and culture",
+   "slavic studies",
+   "spanish culture",
+   "spanish language and culture",
+   "spanish literature and culture",
+   "spanish studies",
+   "swedish culture",
+   "swedish language and culture",
+   "swedish literature and culture",
+   "swedish studies",
+   "tibetan culture",
+   "tibetan language and culture",
+   "tibetan literature and culture",
+   "tibetan studies",
+   "turkish culture",
+   "turkish language and culture",
+   "turkish literature and culture",
+   "turkish studies",
+   "ukrainian culture",
+   "ukrainian language and culture",
+   "ukrainian literature and culture",
+   "ukrainian studies",
+   "vietnamese culture",
+   "vietnamese language and culture",
+   "vietnamese literature and culture",
+   "vietnamese studies",
+   "african culture",
+   "african language and culture",
+   "african literature and culture",
+   "classical culture",
+   "classical language and culture",
+   "classical literature and culture",
+   "classical studies"
+  ]
+ }
+}

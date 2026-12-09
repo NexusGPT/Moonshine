@@ -1,0 +1,261 @@
+/* The runner's parts that hang off the fixture `app` (docs/TEST-PLAN.md, "What the runner lacks" and
+   "The names a test calls"). A test asks whether a part exists with `typeof app.restart === "function"`;
+   a part that is not there stays absent, never a function that pretends.
+
+     L1 app.restart()                         the run's app stopped and started again on the same address and
+                                               scratch database; returns { url, pid } when it answers again
+                                               (through the runner's control address, JOURNEYS_CONTROL_URL)
+     L2 app.startCopy(copyDir, { settings, databaseUrl? })
+                                               a second app from a copy, with that settings file (MOONSHINE_SETTINGS),
+                                               on its own new scratch database with the app's database steps applied
+                                               (or on `databaseUrl` when given); { url, databaseUrl, pid, logFile, stop() }.
+                                               A copy that does not start rejects with the server's own last lines.
+     L4 app.standIn.ai(options)               journeys/lib/stand-ins.mjs
+     L5 app.standIn.service(kind, options)    journeys/lib/stand-ins.mjs; the same kind twice in a test is the
+                                               same stand-in (one is stopped in one step and started in the next)
+     L7 app.clock.set(isoTime | null), app.clock.runJob(name)
+     L9 app.journal.calls(kind)               the calls since the test began (app.journal.since) that reach an
+                                               outside service; ONLY when the running server offers its test opening: the server
+                                               answers GET /api/test-hooks with { clock: true } and/or { journal: true }.
+                                               The runner starts every app it starts with MOONSHINE_TEST_HOOKS=1; a
+                                               normal start never sets it, so a normal app answers 404 there and the
+                                               parts stay absent. The server side: server/app/test-hooks/hooks.mjs.
+     L6 app.github.copy()                     journeys/lib/github.mjs: a bare repository on this Mac and a page
+                                               server on 127.0.0.1; { remoteUrl, url, pullRequest(branch),
+                                               publicFile(path), stop() }; never a call to GitHub
+     L8 app.olderTab(versionRef)              a new tab in the page's own browser context whose page code (every
+                                               path outside /api/) is the public/ folder of `versionRef` in the
+                                               repository's git, while /api/ reaches the running app; "older" names
+                                               HEAD^. { page, ref }.
+   Everything a part started is stopped at the end of the test, also when the test failed: the apps of
+   startCopy (then their scratch databases are dropped), the stand-ins, the older tabs; the clock is put back. */
+
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import os from "node:os";
+import path from "node:path";
+import { startApp } from "./app-server.mjs";
+import { createScratchDb, assertLocal } from "./scratch-db.mjs";
+import { aiStandIn, serviceStandIn, listenLocal } from "./stand-ins.mjs";
+import { REPO } from "./repo-copy.mjs";
+import { githubCopy } from "./github.mjs";
+import { signInPart } from "./signin.mjs";
+import { createServer } from "node:net";
+
+/** A free port on 127.0.0.1 that no browser refuses. */
+export async function safePort() {
+  const srv = createServer();
+  const port = await listenLocal(srv);
+  await new Promise((r) => srv.close(r));
+  return port;
+}
+
+const MIME = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+
+/** The public/ folder of `ref` in the repository's git, extracted to `dest`. Returns the full commit id. */
+export function extractPublic(ref, dest, repo = REPO) {
+  const name = ref === "older" ? "HEAD^" : ref;
+  const full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", `${name}^{commit}`], { encoding: "utf8" });
+  if (full.status !== 0) throw new Error(`olderTab: ${ref} is not a commit of the repository (${(full.stderr || "").trim()})`);
+  const commit = full.stdout.trim();
+  const tar = spawnSync("git", ["-C", repo, "archive", "--format=tar", commit, "public"], { maxBuffer: 1 << 30 });
+  if (tar.status !== 0) throw new Error(`olderTab: git archive of public/ at ${ref} failed: ${String(tar.stderr).trim()}`);
+  mkdirSync(dest, { recursive: true });
+  const x = spawnSync("tar", ["-x", "-C", dest], { input: tar.stdout });
+  if (x.status !== 0) throw new Error(`olderTab: tar failed: ${String(x.stderr).trim()}`);
+  return commit;
+}
+
+async function offers(url) {
+  try {
+    const r = await fetch(`${url}/api/test-hooks`, { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) return {};
+    return await r.json();
+  } catch {
+    return {};
+  }
+}
+
+async function callJson(url, init, what) {
+  const r = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
+  const text = await r.text();
+  let body = null;
+  try { body = JSON.parse(text); } catch { body = { text }; }
+  if (!r.ok) throw new Error(`${what}: the server answered ${r.status}: ${body?.error?.message ?? body?.error ?? text}`);
+  return body;
+}
+
+/**
+ * Builds the fixture `app` for one test.
+ * @param {{ env: NodeJS.ProcessEnv, context?: import("@playwright/test").BrowserContext, testInfo: any }} o
+ * @returns {Promise<{ app: object, teardown: () => Promise<string[]> }>}
+ */
+export async function buildApp({ env = process.env, context = null, browser = null, testInfo }) {
+  const url = env.JOURNEYS_BASE_URL;
+  if (!url) throw new Error("no running app: start the tests with node journeys/run.mjs (JOURNEYS_BASE_URL is not set)");
+  const runDir = env.JOURNEYS_RUN_DIR ?? null;
+  const app = { url, databaseUrl: env.JOURNEYS_DATABASE_URL ?? null, runDir };
+  const cleanups = [];
+  const problems = [];
+  const tag = `t${testInfo?.workerIndex ?? 0}${String(testInfo?.testId ?? "x").slice(0, 6)}`;
+
+  // L1
+  if (env.JOURNEYS_CONTROL_URL) {
+    app.restart = async () => callJson(`${env.JOURNEYS_CONTROL_URL}/restart`, { method: "POST", body: "{}" }, "app.restart");
+  }
+
+  // L2
+  let copies = 0;
+  app.startCopy = async (copyDir, { settings, databaseUrl = null, env: extraEnv = {} } = {}) => {
+    const root = path.resolve(copyDir);
+    if (!existsSync(path.join(root, "server", "server.mjs"))) throw new Error(`app.startCopy: ${copyDir} holds no server/server.mjs`);
+    if (!existsSync(path.join(root, "dist")) && existsSync(path.join(root, "public"))) symlinkSync("public", path.join(root, "dist"), "dir");
+    copies += 1;
+    const n = copies;
+    let db = null;
+    if (databaseUrl) assertLocal(databaseUrl);
+    else {
+      db = await createScratchDb({ repoRoot: root, prefix: env.JOURNEYS_DB_PREFIX || "ms_journeys_", tag: `c${n}${tag}`.slice(0, 12) });
+      cleanups.push(async () => { await db.drop(); return `scratch database ${db.name} dropped`; });
+    }
+    const logDir = path.join(runDir ?? os.tmpdir(), "copies-logs");
+    mkdirSync(logDir, { recursive: true });
+    const logFile = path.join(logDir, `${tag}-${n}.log`);
+    const port = await safePort();
+    const childEnv = { ...extraEnv, MOONSHINE_TEST_HOOKS: "1" };
+    if (settings) childEnv.MOONSHINE_SETTINGS = path.resolve(settings);
+    let started;
+    try {
+      started = await startApp({ root, databaseUrl: databaseUrl ?? db.url, port, logFile, env: childEnv });
+    } catch (e) {
+      const tail = existsSync(logFile) ? readFileSync(logFile, "utf8").trim().split("\n").slice(-15).join("\n") : "";
+      throw new Error(`${e.message}\n${tail}`);
+    }
+    let stopped = false;
+    const stop = async () => { if (stopped) return null; stopped = true; return started.stop(); };
+    cleanups.unshift(async () => { const c = await stop(); return `copy app ${started.url} stopped (exit ${c})`; });
+    return { url: started.url, databaseUrl: databaseUrl ?? db.url, pid: started.pid, logFile, stop };
+  };
+
+  // L4, L5
+  const services = new Map();
+  app.standIn = {
+    ai: async (options = {}) => {
+      const s = await aiStandIn(options);
+      cleanups.unshift(async () => { await s.stop(); return `AI stand-in ${s.url} stopped`; });
+      return s;
+    },
+    service: async (kind, options = {}) => {
+      if (services.has(kind)) return services.get(kind);
+      const s = await serviceStandIn(kind, options);
+      services.set(kind, s);
+      cleanups.unshift(async () => { await s.stop(); return `${kind} stand-in ${s.url} stopped`; });
+      return s;
+    },
+  };
+
+  // L7, L9: only when the server offers its test opening
+  const offered = await offers(url);
+  /* L7. app.clock.set(isoTime) sets the clock of the test's pages (Playwright's clock, on the page's browser context
+     and on every context of app.secondPerson) and, when the server offers its opening, the server's clock;
+     app.clock.set(null) puts both back. app.clock.runJob exists only when the server offers its opening. */
+  const pageContexts = context ? [context] : [];
+  const installed = new WeakSet();
+  let pageClockAt = null;
+  const setPageClock = async (ctx, at) => {
+    if (!installed.has(ctx)) { await ctx.clock.install({ time: at ?? new Date() }); installed.add(ctx); }
+    await ctx.clock.setSystemTime(at ?? new Date());
+  };
+  if (offered.clock === true || pageContexts.length) {
+    let moved = false;
+    app.clock = {
+      set: async (isoTime) => {
+        moved = isoTime != null;
+        const at = isoTime == null ? null : new Date(isoTime);
+        if (at && Number.isNaN(at.getTime())) throw new Error(`app.clock.set: ${isoTime} is not a time`);
+        pageClockAt = at;
+        for (const ctx of pageContexts) await setPageClock(ctx, at);
+        if (offered.clock === true) return callJson(`${url}/api/test-hooks/clock`, { method: "POST", body: JSON.stringify({ now: isoTime ?? null }) }, "app.clock.set");
+        return { now: (at ?? new Date()).toISOString(), server: false };
+      },
+    };
+    if (offered.clock === true) {
+      app.clock.runJob = async (name) => callJson(`${url}/api/test-hooks/jobs/${encodeURIComponent(name)}/run`, { method: "POST", body: "{}" }, `app.clock.runJob(${name})`);
+    }
+    cleanups.push(async () => {
+      if (!moved) return "clock not moved";
+      if (offered.clock === true) await callJson(`${url}/api/test-hooks/clock`, { method: "POST", body: JSON.stringify({ now: null }) }, "clock reset");
+      return "clock put back";
+    });
+  }
+  if (offered.journal === true) {
+    const first = await callJson(`${url}/api/test-hooks/journal`, {}, "app.journal");
+    const since = Number(first.seq ?? 0);
+    app.journal = {
+      since,
+      // only the calls that reach an outside service (a send, a search); the describing ones (channels, views, cost) are left out
+      calls: async (kind) => (await callJson(`${url}/api/test-hooks/journal?kind=${encodeURIComponent(kind)}&since=${since}&outside=1`, {}, "app.journal.calls")).calls,
+    };
+  }
+
+  // L6: a local stand-in only (journeys/lib/github.mjs), never a call to GitHub
+  let githubs = 0;
+  app.github = {
+    copy: async () => {
+      githubs += 1;
+      const dir = path.join(runDir ?? os.tmpdir(), `github-${tag}-${githubs}`);
+      cleanups.push(async () => { rmSync(dir, { recursive: true, force: true }); return `github stand-in folder ${path.basename(dir)} removed`; });
+      const g = await githubCopy({ dir });
+      cleanups.unshift(async () => { await g.stop(); return `github stand-in ${g.url} stopped`; });
+      return g;
+    },
+  };
+
+  // L3: the real sign-in by default, the fixture way only for the cast persons listed in journeys/lib/signin.mjs
+  const { signIn, signOut } = signInPart({ appUrl: url, databaseUrl: app.databaseUrl });
+  app.signIn = signIn;
+  app.signOut = signOut;
+  if (browser) {
+    app.secondPerson = async (account, options = {}) => {
+      const ctx = await browser.newContext({ baseURL: url });
+      pageContexts.push(ctx);
+      if (pageClockAt !== null) await setPageClock(ctx, pageClockAt);
+      cleanups.unshift(async () => { await ctx.close().catch(() => {}); return `second person's context (${account}) closed`; });
+      const page = await ctx.newPage();
+      const who = await signIn(page, account, options);
+      return { page, ...who };
+    };
+  }
+
+  // L8
+  if (context) {
+    app.olderTab = async (versionRef) => {
+      const dir = mkdtempSync(path.join(runDir ?? os.tmpdir(), "older-tab-"));
+      cleanups.push(async () => { rmSync(dir, { recursive: true, force: true }); return `older page code ${path.basename(dir)} removed`; });
+      const ref = extractPublic(versionRef, dir);
+      const pub = path.join(dir, "public");
+      const page = await context.newPage();
+      cleanups.unshift(async () => { await page.close().catch(() => {}); return "older tab closed"; });
+      const origin = new URL(url).origin;
+      await page.route((u) => u.origin === origin && !u.pathname.startsWith("/api/"), async (route) => {
+        const p = decodeURIComponent(new URL(route.request().url()).pathname);
+        const file = path.join(pub, p);
+        if (file.startsWith(pub + path.sep) && existsSync(file) && statSync(file).isFile()) {
+          return route.fulfill({ status: 200, body: readFileSync(file), headers: { "content-type": MIME[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" } });
+        }
+        return route.continue();
+      });
+      return { page, ref };
+    };
+  }
+
+  const teardown = async () => {
+    const done = [];
+    for (const c of cleanups) {
+      try { done.push(await c()); } catch (e) { problems.push(String(e?.message ?? e)); }
+    }
+    if (problems.length) throw new Error(`runner parts: cleanup problems: ${problems.join("; ")}`);
+    return done;
+  };
+  return { app, teardown };
+}

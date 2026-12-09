@@ -1,0 +1,27 @@
+{
+  "_format": "The made-up company names the cut put in place of the seed company names (written by scripts/cut/cut.mjs; the company-name class allows exactly these). Which real name each replaces is not written anywhere.",
+  "names": [
+    "Astromar Ltd",
+    "Brennholt NV",
+    "Calderwyn NV",
+    "Corvanto BV",
+    "Dornavel BV",
+    "Eskerline NV",
+    "Fennimoor BV",
+    "Fennimoor Ltd",
+    "Fennimoor NV",
+    "Garrowick",
+    "Garrowick Ltd",
+    "Halvering BV",
+    "Hollisant",
+    "Mistrelle BV",
+    "Oskarden",
+    "Oskarden NV",
+    "Pellwick",
+    "Pellwick Corp",
+    "Quillmere NV",
+    "Tavelund",
+    "Tavelund NV",
+    "Wrenmoor Ltd"
+  ]
+}

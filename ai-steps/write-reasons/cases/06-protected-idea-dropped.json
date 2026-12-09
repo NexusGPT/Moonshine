@@ -1,0 +1,23 @@
+{
+  "note": "invented test data: an idea that recurs but is a protected trait (here, a stand-in for age) never becomes a criterion and is never quoted; the other idea in the same reasons survives",
+  "input": {
+    "needTitle": "Customer support lead",
+    "criteria": [
+      { "id": "sup", "name": "Support experience", "kind": "must", "text": "Has led a support team.", "levels": [] },
+      { "id": "tool", "name": "Ticket tools", "kind": "nice", "text": "Uses a ticket tool.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "no", "good": [], "weak": ["sup"], "new": [], "text": "seems too old for this team, no Zendesk" },
+      { "kind": "no", "good": [], "weak": ["sup"], "new": [], "text": "too old, and no Zendesk either" },
+      { "kind": "no", "good": [], "weak": ["sup"], "new": [], "text": "a bit too old, never used Zendesk" },
+      { "kind": "yes", "good": ["sup"], "weak": [], "new": [], "text": "great with escalations" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [
+      { "id": "tool", "level": null, "add": "Has used Zendesk to run a support queue.", "why": "Three reasons name Zendesk as a gap.", "from": ["no Zendesk", "Zendesk either", "used Zendesk"] }
+    ],
+    "added": []
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "judge-profile input",
+  "description": "One profile read against the criteria of one need. The profile is lines of text only: no age, gender, origin or picture.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "asOf",
+    "needTitle",
+    "criteria",
+    "profileLines"
+  ],
+  "properties": {
+    "asOf": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+      "description": "The day of the call; the end of any period that runs to present"
+    },
+    "needTitle": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The role title of the need"
+    },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text",
+          "priority",
+          "factor"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "priority": {
+            "enum": [
+              "must-have",
+              "nice-to-have"
+            ]
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "enum": [
+                  "experience",
+                  "studies",
+                  "languages",
+                  "location",
+                  "certifications",
+                  "sector",
+                  "seniority",
+                  "availability"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "profileLines": {
+      "type": "array",
+      "description": "One fact per line, each starting with its part and a colon (headline, location, experience, education, language, certification, skill, summary, notice)",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

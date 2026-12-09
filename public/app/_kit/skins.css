@@ -1,0 +1,196 @@
+/* The ten looks. One block per alternative, scoped by body[data-alt]. */
+
+/* shared additions */
+.main{container-name:main}
+.m{container-type:inline-size;container-name:mod}
+@container mod (max-width:470px){.li.rv .marks{display:none}}
+@container mod (max-width:372px){.li.rv .ring{display:none}}
+@container mod (max-width:330px){.li .pill{display:none}}
+.mark{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--ink);color:#fff;font:600 15px/1 var(--font);letter-spacing:-.02em;flex:none}
+.side.rail{width:60px;padding:10px 8px;align-items:center;overflow:visible}
+.side.rail .brand{padding:0;justify-content:center}
+.side.rail :is(.t,.glabel,.cnt,.kbds,.nneed,.accm,.sfield>span,.me .t,.me>.ic){display:none}
+.side.rail :is(.ni,.sfield){width:40px;height:40px;justify-content:center;padding:0;border-radius:11px}
+.side.rail .nav{align-items:center;gap:4px;overflow:visible}
+.side.rail .ni .ic{width:18px;height:18px}
+.side.rail .sfoot{align-items:center}
+.side.rail .me{padding:4px}
+.kpis.two{flex:1;grid-auto-rows:1fr}
+/* when the main area is narrow (the AI panel is docked open), the home stacks and scrolls */
+@container main (max-width:1000px){
+  .home{display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:thin}
+  .home>.m{flex:none}
+  .home .fill,.home .list{flex:none;overflow:visible}
+  .home .hero{flex:none}
+  .home .pcols{grid-template-columns:repeat(5,minmax(150px,1fr));overflow-x:auto}
+  .home .kpis.two{grid-template-columns:repeat(4,1fr)}
+}
+@container main (max-width:640px){.camps{grid-template-columns:1fr}.kpis:not(.inline){grid-auto-flow:row;grid-template-columns:1fr 1fr}}
+
+/* 01 Moonshine: soft grey shell, white rounded canvas, quiet grey active item */
+body[data-alt="01"]{--bg:#f3f4f6;--row:62px;--side-on-bg:#e5e7ec;--side-on-fg:#141414}
+body[data-alt="01"] .ni.on{font-weight:600}
+body[data-alt="01"] .ni.on .cnt:not(.alert){background:#fff;border-color:var(--line);color:var(--sub);opacity:1}
+
+/* 02 Bento: flush white page, tinted sidebar with a raised active item, blue primary, the table sits in a card */
+body[data-alt="02"]{--bg:#fff;--r:16px;--gap:14px;--row:58px;--side-on-bg:#fff;--side-on-fg:#141414;--side-on-sh:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
+body[data-alt="02"] .side{background:#f6f7f9;border-right:1px solid var(--line);padding-right:12px}
+body[data-alt="02"] .main{margin:0;border:0;border-radius:0;box-shadow:none}
+body[data-alt="02"] .top{height:56px}
+body[data-alt="02"] .btn.pri{background:var(--blue);border-color:var(--blue);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,95,176,.4)}
+body[data-alt="02"] .btn.pri:hover{background:#0a6cc0;border-color:#0a6cc0}
+body[data-alt="02"] .kpi .tile{width:36px;height:36px}
+body[data-alt="02"] .tzone{margin:12px var(--pad) var(--pad);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:var(--sh-xs)}
+body[data-alt="02"] .tbar{border-bottom:0;padding-bottom:0}
+body[data-alt="02"] .tr.th{background:#fafbfc}
+body[data-alt="02"] .tab.on{background:var(--ink);color:#fff}
+body[data-alt="02"] .tab.on .cnt{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+
+/* 03 Command: dense, hairlines, square corners, shortcuts shown on everything, the AI is a bar at the bottom */
+body[data-alt="03"]{--bg:#fff;--fs:12.5px;--row:36px;--r:8px;--r-md:6px;--pill-r:5px;--pad:16px;--gap:10px;--side-w:228px;--side-on-bg:#eeeff2;--side-on-fg:#141414;--sh-xs:none}
+body[data-alt="03"] .side{background:#fafafb;border-right:1px solid var(--line);padding-right:10px}
+body[data-alt="03"] .main{margin:0;border:0;border-radius:0}
+body[data-alt="03"] .top{height:44px}
+body[data-alt="03"] .ni{height:28px;border-radius:6px}
+body[data-alt="03"] .ni .kbds{display:inline-flex}
+body[data-alt="03"] :is(.btn,.sfield,.ufield){height:28px;border-radius:6px;box-shadow:none}
+body[data-alt="03"] .btn.xs{height:22px}
+body[data-alt="03"] :is(.tile,.chip,.tab,.mk,.inset,.ib){border-radius:5px}
+body[data-alt="03"] .li{min-height:42px;padding:5px 12px}
+body[data-alt="03"] .mh{padding:10px 12px 8px}
+body[data-alt="03"] .mh h3{font-size:12.5px}
+body[data-alt="03"] .kpi{padding:10px 12px}
+body[data-alt="03"] .kpi .tile{width:30px;height:30px;border-radius:7px}
+body[data-alt="03"] .kv b{font-size:19px}
+body[data-alt="03"] .need{padding-top:8px;padding-bottom:8px}
+body[data-alt="03"] .tr.cur{background:#f1f6fc!important;box-shadow:inset 0 0 0 1px var(--blue-line)}
+body[data-alt="03"] .ai.bar .ai-in{border-radius:12px;border-color:#d9dce2}
+body[data-alt="03"] .composer{border-radius:8px}
+
+/* 04 Grid: icon rail, spreadsheet grid with cell borders, grouped by status, blue selection */
+body[data-alt="04"]{--bg:#fff;--r:10px;--r-md:8px;--row:38px;--pad:16px;--side-on-bg:var(--blue-soft);--side-on-fg:var(--blue-ink)}
+body[data-alt="04"] .side{background:#fbfbfc;border-right:1px solid var(--line)}
+body[data-alt="04"] .main{margin:0;border:0;border-radius:0;box-shadow:none}
+body[data-alt="04"] .top{height:48px}
+body[data-alt="04"] .tab{border-radius:7px}
+body[data-alt="04"] .tab.on{background:var(--blue-soft);color:var(--blue-ink)}
+body[data-alt="04"] .tab.on .cnt{border-color:var(--blue-line);color:var(--blue-ink)}
+body[data-alt="04"] .tg{background:#f6f8fb}
+body[data-alt="04"] .tfoot{background:#f8f9fb}
+body[data-alt="04"] .li{min-height:44px}
+body[data-alt="04"] .ctr{min-height:46px}
+
+/* 05 Pill: cool lavender shell, black pill for the active item, pill buttons, filters docked beside the table */
+body[data-alt="05"]{--bg:#ebecf2;--line:#e3e4eb;--line-2:#eeeff4;--inset:#f3f4f8;--r:18px;--row:58px;--side-on-bg:#141414;--side-on-fg:#fff}
+body[data-alt="05"] .ni{border-radius:999px;height:34px;padding:0 12px}
+body[data-alt="05"] .glabel{text-transform:uppercase;letter-spacing:.08em;font-size:10px;padding-left:12px}
+body[data-alt="05"] .main{border-radius:22px;border-color:transparent;box-shadow:0 1px 2px rgba(30,30,60,.05),0 16px 36px -22px rgba(40,40,90,.28)}
+body[data-alt="05"] :is(.btn,.sfield,.ufield,.tab,.chip,.fchip,.seg,.seg button){border-radius:999px}
+body[data-alt="05"] .btn{padding:0 13px}
+body[data-alt="05"] .btn.icon{padding:0}
+body[data-alt="05"] .tab.on{background:var(--ink);color:#fff}
+body[data-alt="05"] .tab.on .cnt{background:transparent;border-color:rgba(255,255,255,.4);color:#fff}
+body[data-alt="05"] :is(.accm,.fsec){border-radius:16px}
+body[data-alt="05"] .ai-in{border-radius:22px;border-color:transparent}
+body[data-alt="05"] .tile{border-radius:11px}
+
+/* 06 Copilot: the question box comes first, soft blue light behind it, wide AI panel */
+body[data-alt="06"]{--bg:#fff;--side-w:212px;--r:16px;--side-on-bg:var(--blue-soft);--side-on-fg:var(--blue-ink)}
+body[data-alt="06"] .app{--ai-w:420px}
+body[data-alt="06"] .side{background:#f7f8fa;border-right:1px solid var(--line);padding-right:12px}
+body[data-alt="06"] .main{margin:0;border:0;border-radius:0;box-shadow:none}
+body[data-alt="06"] .home{background:radial-gradient(64% 44% at 50% 0,rgba(42,171,217,.15),transparent 72%);padding-top:22px;gap:18px var(--gap)}
+body[data-alt="06"] .hello{display:none}
+body[data-alt="06"] .btn.ask{background:linear-gradient(150deg,#2aabd9,#0078d7);border-color:transparent;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(0,95,176,.4)}
+body[data-alt="06"] .btn.ask .ic{color:#fff}
+body[data-alt="06"] .btn.ask kbd{background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.24);color:#fff}
+body[data-alt="06"] .ai-in{margin:0;height:100vh;border-radius:0;border-width:0 0 0 1px;box-shadow:none;background:linear-gradient(180deg,#f6fbfe,#fff 28%)}
+body[data-alt="06"] .ai-open .ai.dock{width:var(--ai-w)}
+
+/* 07 Split: top tabs, the list and the full record side by side */
+body[data-alt="07"]{--bg:#f3f4f6;--side-on-bg:#fff;--side-on-fg:#141414;--side-on-sh:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
+body[data-alt="07"] .kpis.two .kpi{padding:14px}
+body[data-alt="07"] .rec .rh{padding:18px 22px 14px}
+body[data-alt="07"] .rec .rbody{padding:16px 22px}
+body[data-alt="07"] .rec .rtabs{padding:0 18px}
+
+/* 08 Mono: flat white, hairlines, small corners, numbers in a fixed-width face */
+body[data-alt="08"]{--bg:#fff;--r:8px;--r-md:6px;--pill-r:5px;--row:42px;--sh-xs:none;--num:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;--side-on-bg:transparent;--side-on-fg:#141414;--side-hover:transparent;--side-fg:#6b7280}
+body[data-alt="08"] .tnav{height:52px;border-bottom:1px solid var(--line);padding:0 20px}
+body[data-alt="08"] .tlinks{align-self:stretch;margin-left:18px;gap:4px}
+body[data-alt="08"] .tlinks .ni{height:auto;border-radius:0;padding:0 8px}
+body[data-alt="08"] .tlinks .ni:hover{color:var(--text)}
+body[data-alt="08"] .tlinks .ni.on{box-shadow:inset 0 -2px 0 var(--ink)}
+body[data-alt="08"] .main{margin:0;border:0;border-radius:0}
+body[data-alt="08"] .top{padding:0 20px}
+body[data-alt="08"] .home{padding:20px}
+body[data-alt="08"] :is(.btn,.sfield,.ufield,.tab,.chip,.tile,.mk,.inset,.ib){border-radius:6px;box-shadow:none}
+body[data-alt="08"] .btn.pri{box-shadow:none}
+body[data-alt="08"] .li{min-height:44px}
+body[data-alt="08"] .kv b{font-size:20px;letter-spacing:-.04em}
+body[data-alt="08"] .ring b{font-size:10px}
+body[data-alt="08"] .fb{border-radius:2px;height:8px}
+body[data-alt="08"] .fb i{border-radius:2px;background:var(--ink)}
+body[data-alt="08"] .fr:nth-child(n+3) .fb i{background:var(--blue)}
+body[data-alt="08"] :is(.need,.tbar,.frow,.tfoot){padding-left:20px;padding-right:20px}
+body[data-alt="08"] .c.ck{padding-left:10px}
+body[data-alt="08"] .ai-in{margin:0;height:calc(100vh - 52px);border-radius:0;border-width:0 0 0 1px}
+body[data-alt="08"] .ai-open .ai.dock{width:var(--ai-w)}
+
+body[data-alt="09"]{--bg:#0f1012;--side-fg:#b4b8c0;--side-ic:#8a8f99;--side-on-bg:rgba(255,255,255,.11);--side-on-fg:#fff;--side-hover:rgba(255,255,255,.06)}
+body[data-alt="09"] .idb{background:#fff;color:#141414}
+body[data-alt="09"] .side .prod{background:transparent;border-color:rgba(255,255,255,.16);color:#9aa0aa}
+body[data-alt="09"] .side .ib{color:#9aa0aa}
+body[data-alt="09"] .side .ib:hover{background:rgba(255,255,255,.08);color:#fff}
+body[data-alt="09"] .side .sfield{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);color:#8a8f99;box-shadow:none}
+body[data-alt="09"] .side kbd{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#b4b8c0}
+body[data-alt="09"] .side .glabel{color:#6f747e}
+body[data-alt="09"] .side .cnt{background:transparent;border-color:rgba(255,255,255,.16);color:#b4b8c0}
+body[data-alt="09"] .side .cnt.alert{background:rgba(229,72,77,.2);border-color:transparent;color:#ff9a9a}
+body[data-alt="09"] .side .accm{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1);box-shadow:none}
+body[data-alt="09"] .side :is(.accm,.me) b{color:#fff}
+body[data-alt="09"] .side :is(.accm,.me) small{color:#9aa0aa}
+body[data-alt="09"] .side .me:hover{background:rgba(255,255,255,.06)}
+body[data-alt="09"] .side .av.self{background:#fff;color:#141414}
+body[data-alt="09"] .main{border-color:transparent;box-shadow:none}
+body[data-alt="09"] .ai-in{background:#17181b;border-color:rgba(255,255,255,.08);color:#e7e9ee;box-shadow:none}
+body[data-alt="09"] .ai header{border-color:rgba(255,255,255,.08)}
+body[data-alt="09"] .ai .ib{color:#9aa0aa}
+body[data-alt="09"] .ai .ib:hover{background:rgba(255,255,255,.08);color:#fff}
+body[data-alt="09"] .ai .chip{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1);color:#d5d8de}
+body[data-alt="09"] .ai button.chip:hover{background:rgba(255,255,255,.1)}
+body[data-alt="09"] .ai .msg.u{background:#fff;color:#141414}
+body[data-alt="09"] .ai .mp{border-color:rgba(255,255,255,.1)}
+body[data-alt="09"] .ai .li{border-color:rgba(255,255,255,.08)}
+body[data-alt="09"] .ai .li small{color:#9aa0aa}
+body[data-alt="09"] .ai .li.hov:hover{background:rgba(255,255,255,.05)}
+body[data-alt="09"] .ai .draft{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
+body[data-alt="09"] .ai .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#fff;box-shadow:none}
+body[data-alt="09"] .ai .btn:hover{background:rgba(255,255,255,.14)}
+body[data-alt="09"] .ai .btn.pri{background:#fff;border-color:#fff;color:#141414}
+body[data-alt="09"] .ai .composer{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12);box-shadow:none}
+body[data-alt="09"] .ai textarea{color:#fff}
+body[data-alt="09"] .ai :is(.ainote,.hints){color:#737882}
+body[data-alt="09"] .ai kbd{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.12);color:#b4b8c0}
+body[data-alt="09"] .ai .btn.pri kbd{color:#141414}
+body[data-alt="09"] .ai .grip::before{background:rgba(255,255,255,.2)}
+body[data-alt="09"] .ai .av{box-shadow:none}
+body[data-alt="09"] .ai .mk{background:transparent;border-color:rgba(255,255,255,.14)}
+body[data-alt="09"] .ai .mk.t-good{color:#4fd1a1}
+body[data-alt="09"] .ai .mk.t-info{color:#5cc4ea}
+body[data-alt="09"] .ai .mk.t-warn{color:#f0b65a}
+body[data-alt="09"] .sbar i{background:repeating-linear-gradient(90deg,var(--ink) 0 5px,transparent 5px 7px)}
+
+/* 10 Dock: floating islands on a soft blue-grey ground, the menu is a dock at the bottom, the board comes first */
+body[data-alt="10"]{--r:18px;--side-on-bg:#141414;--side-on-fg:#fff;background:radial-gradient(56% 46% at 88% 0,rgba(42,171,217,.2),transparent 62%),radial-gradient(46% 40% at 0 100%,rgba(0,120,215,.1),transparent 62%),#eceef2}
+body[data-alt="10"] .tnav{height:58px;padding:0 20px}
+body[data-alt="10"] .tnav :is(.sfield,.btn){border-radius:999px;border-color:rgba(255,255,255,.9);box-shadow:var(--sh)}
+body[data-alt="10"] .tnav .prod{background:rgba(255,255,255,.7)}
+body[data-alt="10"] .main{margin:0 12px 12px;border-radius:24px;border-color:rgba(255,255,255,.9);box-shadow:0 1px 2px rgba(16,24,40,.05),0 28px 56px -32px rgba(16,24,40,.34)}
+body[data-alt="10"] .fab{display:none}
+body[data-alt="10"] .ndock .ni.ai{color:var(--blue-ink)}
+body[data-alt="10"] .ndock .ni.ai .ic{width:26px;height:26px;padding:5px;border-radius:50%;background:linear-gradient(150deg,#2aabd9,#0078d7);color:#fff;box-shadow:0 4px 12px -2px rgba(0,120,215,.5)}
+body[data-alt="10"] .ndock .ni.ai{gap:2px}
+body[data-alt="10"] .ai.float{bottom:96px}
+body[data-alt="10"] .ai.float .ai-in{height:min(600px,calc(100vh - 170px))}
+body[data-alt="10"] .bcol,body[data-alt="10"] .pcol{border-radius:16px}

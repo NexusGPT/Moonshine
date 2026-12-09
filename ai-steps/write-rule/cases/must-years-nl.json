@@ -1,0 +1,49 @@
+{
+  "note": "invented: one Dutch must-have, calc years with a stem",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "Minstens 6 jaar ervaring als projectplanner"
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "6 years as project planner",
+        "source": "Minstens 6 jaar ervaring als projectplanner",
+        "formula": {
+          "type": "must",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "years",
+              "key": null,
+              "secs": null,
+              "groups": [
+                {
+                  "words": [
+                    "projectplanner",
+                    "projectplan*",
+                    "project plann*",
+                    "planificat*",
+                    "planning de projet"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": null,
+              "min": 6,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

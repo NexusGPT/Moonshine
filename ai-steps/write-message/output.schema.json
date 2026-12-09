@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "write-message output",
+  "type": "object",
+  "required": ["language", "subject", "text"],
+  "additionalProperties": false,
+  "properties": {
+    "language": { "type": "string", "enum": ["nl", "en", "fr"] },
+    "subject": { "type": ["string", "null"] },
+    "text": { "type": "string", "minLength": 1 }
+  }
+}

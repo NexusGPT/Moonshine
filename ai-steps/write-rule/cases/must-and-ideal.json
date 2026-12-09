@@ -1,0 +1,94 @@
+{
+  "note": "invented: a required minimum and a stated ideal are two proposals",
+  "input": {
+    "today": "2026-12-09",
+    "kind": null,
+    "text": "At least 6 years in rail, ideally 10"
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "6 years in rail",
+        "source": "At least 6 years in rail",
+        "formula": {
+          "type": "must",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "years",
+              "key": null,
+              "secs": null,
+              "groups": [
+                {
+                  "words": [
+                    "rail",
+                    "railway",
+                    "railroad",
+                    "chemin de fer",
+                    "spoor*"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": null,
+              "min": 6,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      },
+      {
+        "name": "10 years in rail",
+        "source": "ideally 10",
+        "formula": {
+          "type": "nice",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "years",
+              "key": null,
+              "secs": null,
+              "groups": [
+                {
+                  "words": [
+                    "rail",
+                    "railway",
+                    "railroad",
+                    "chemin de fer",
+                    "spoor*"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": [
+                {
+                  "at": 6,
+                  "s": 5
+                },
+                {
+                  "at": 10,
+                  "s": 10
+                }
+              ],
+              "min": null,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

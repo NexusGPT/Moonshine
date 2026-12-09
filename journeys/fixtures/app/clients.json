@@ -1,0 +1,34 @@
+{
+  "note": "Invented data: three made-up clients for tests, no real company or person.",
+  "sample": true,
+  "clients": [
+    {
+      "id": "client-01",
+      "name": "Nordhaven Energie",
+      "unit": "Projects unit",
+      "ownClient": true,
+      "decider": "Aster Quillenby",
+      "earlierPlacements": 2,
+      "sample": true
+    },
+    {
+      "id": "client-02",
+      "name": "L’Atelier Ferroviaire SA",
+      "unit": "Projects unit",
+      "ownClient": true,
+      "decider": "Brisa Tolvanecq",
+      "earlierPlacements": 1,
+      "sample": true,
+      "note": "Spelled with a curly apostrophe and 'SA' here; the profile of Zoë Vandermaelen in the people file of this folder writes \"L'Atelier Ferroviaire\" (straight apostrophe, no SA)."
+    },
+    {
+      "id": "client-03",
+      "name": "Brabo Infra",
+      "unit": "Finance unit",
+      "ownClient": true,
+      "decider": "Corin Mallowbeck",
+      "earlierPlacements": 0,
+      "sample": true
+    }
+  ]
+}

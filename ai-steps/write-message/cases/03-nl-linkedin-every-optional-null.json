@@ -1,0 +1,10 @@
+{
+  "note": "Dutch first message, every optional fact null, no criteria, empty signature: the role falls back, the sector words and the experience sentence are dropped.",
+  "input": {
+    "language": "nl", "step": 1, "channel": "LinkedIn",
+    "template": { "case": "specific mission", "text": "Dag {firstName},\n\nIk ben Business Manager en ik zoek een {role} voor een klant in {sector}. Je ervaring bij {lastExperience} viel me op. Stuur je me je cv en laat je me weten wanneer je beschikbaar bent? Past het nu niet, ken je misschien iemand voor wie het wel past.\n\n{signature}" },
+    "person": { "firstName": "Neliah", "lastName": "Brustor", "headline": null, "currentRole": null, "currentCompany": null },
+    "role": null, "sector": null, "criteria": [], "signature": "", "today": "2026-11-12"
+  },
+  "expected": { "language": "nl", "subject": null, "text": "Dag Neliah,\n\nIk ben Business Manager en ik heb bij een klant een opdracht die bij je profiel past. Stuur je me je cv en laat je me weten wanneer je beschikbaar bent? Past het nu niet, ken je misschien iemand voor wie het wel past." }
+}

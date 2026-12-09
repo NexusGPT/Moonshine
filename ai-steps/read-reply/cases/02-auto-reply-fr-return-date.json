@@ -1,0 +1,34 @@
+{
+  "note": "A machine reply with a return day: wait until that day; the reason of the absence is not repeated.",
+  "input": {
+    "reply": "Réponse automatique : je suis absent et de retour le 11 janvier. Je lirai mes messages à mon retour.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Seriez-vous ouvert au poste de Site Planner ?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n2",
+        "title": "Site Planner",
+        "client": "Ostrelle",
+        "place": null
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "auto_reply",
+    "need_id": "n2",
+    "next_step": {
+      "action": "wait",
+      "text": "Wait until 11 January: automatic out-of-office reply",
+      "date": "2027-01-11"
+    },
+    "language": "fr"
+  }
+}

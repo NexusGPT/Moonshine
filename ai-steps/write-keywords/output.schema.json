@@ -1,0 +1,346 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "description": "Output of the step write-keywords: the first LinkedIn search of a need. plan comes first, then the ten keys in this order; every 'from' is copied letter for letter from the text.",
+  "type": "object",
+  "properties": {
+    "plan": {
+      "type": "object",
+      "properties": {
+        "reading": {
+          "type": "string",
+          "description": "At most 80 words"
+        },
+        "mainFunction": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "fr": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nl": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "en": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "fr",
+                "nl",
+                "en",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "objectOfWork": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "fr": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "nl": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "en": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "fr",
+                "nl",
+                "en",
+                "from"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "reading",
+        "mainFunction",
+        "objectOfWork"
+      ],
+      "additionalProperties": false
+    },
+    "noSearch": {
+      "type": "boolean"
+    },
+    "location": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "languages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "level": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "Elementary proficiency",
+                  "Limited working proficiency",
+                  "Professional working proficiency",
+                  "Full professional proficiency",
+                  "Native or bilingual proficiency"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "level",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "keywords": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "properties": {
+          "concept": {
+            "type": "string",
+            "minLength": 1
+          },
+          "fr": {
+            "type": "array",
+            "maxItems": 13,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "nl": {
+            "type": "array",
+            "maxItems": 13,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "en": {
+            "type": "array",
+            "maxItems": 13,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "concept",
+          "fr",
+          "nl",
+          "en",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "pastCompanies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "currentCompanies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "schools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "fieldsOfStudy": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "minLength": 1
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "value",
+          "from"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "years": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "min": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "max": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "from": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "min",
+            "max",
+            "from"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "notes": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "plan",
+    "noSearch",
+    "location",
+    "languages",
+    "keywords",
+    "pastCompanies",
+    "currentCompanies",
+    "schools",
+    "fieldsOfStudy",
+    "years",
+    "notes"
+  ],
+  "additionalProperties": false
+}

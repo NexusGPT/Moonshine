@@ -1,0 +1,98 @@
+{
+  "note": "'bilingue' without names gives a note; a language outside the list gets a note and no value; the client's own town is the place",
+  "input": {
+    "title": "Customer support",
+    "text": "Ostrelle SA, Anvers, recrute un support client. Bilingue. Ukrainien apprécié. Zendesk.",
+    "languageList": [
+      "English",
+      "Arabic",
+      "Chinese - Simplified",
+      "Chinese - Traditional",
+      "Czech",
+      "Danish",
+      "Indonesian",
+      "Malaysian",
+      "Dutch",
+      "French",
+      "Finnish",
+      "German",
+      "Italian",
+      "Japanese",
+      "Korean",
+      "Norwegian",
+      "Polish",
+      "Portuguese",
+      "Romanian",
+      "Russian",
+      "Spanish",
+      "Swedish",
+      "Thai",
+      "Filipino",
+      "Turkish"
+    ]
+  },
+  "expected": {
+    "plan": {
+      "reading": "Customer support at Ostrelle SA, Antwerp, the client's own town. Bilingual without names. Ukrainian outside the list. Zendesk.",
+      "mainFunction": {
+        "fr": "support client",
+        "nl": "klantenondersteuning",
+        "en": "customer support",
+        "from": "support client"
+      },
+      "objectOfWork": null
+    },
+    "noSearch": false,
+    "location": [
+      {
+        "value": "Antwerp",
+        "from": "Anvers"
+      }
+    ],
+    "languages": [],
+    "keywords": [
+      {
+        "concept": "Customer support",
+        "fr": [
+          "support client",
+          "service client",
+          "assistance clientèle"
+        ],
+        "nl": [
+          "klantenondersteuning",
+          "klantendienst",
+          "klantenservice"
+        ],
+        "en": [
+          "customer support",
+          "customer service",
+          "helpdesk"
+        ],
+        "from": "support client"
+      },
+      {
+        "concept": "Zendesk",
+        "fr": [
+          "Zendesk"
+        ],
+        "nl": [
+          "Zendesk"
+        ],
+        "en": [
+          "Zendesk"
+        ],
+        "from": "Zendesk"
+      }
+    ],
+    "pastCompanies": [],
+    "currentCompanies": [],
+    "schools": [],
+    "fieldsOfStudy": [],
+    "years": null,
+    "notes": [
+      "The place is the client's; the text names no other site.",
+      "Bilingual is written without the two languages named.",
+      "Ukrainian is not in the app's language list."
+    ]
+  }
+}

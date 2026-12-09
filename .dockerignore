@@ -1,0 +1,8 @@
+# What the app's image never holds: the secrets, the history, local runs and logs.
+.env
+.env.*
+!.env.example
+.git
+.runs
+dist
+*.log

@@ -1,0 +1,15 @@
+{
+  "description": "Planted (invented test data): an input format with a field gender. node server/connectors/lint-inputs.mjs must exit 1 on this folder.",
+  "type": "object",
+  "properties": {
+    "need": { "type": "string" },
+    "person": {
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "gender": { "type": "string" }
+      }
+    }
+  },
+  "required": ["need"]
+}

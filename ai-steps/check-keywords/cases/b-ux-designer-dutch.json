@@ -1,0 +1,91 @@
+{
+  "note": "invented; Dutch text, sector word, another role's word, a tool the text does not name",
+  "input": {
+    "text": "UX designer voor onze verzekeringsapp, ervaring met gebruikersonderzoek",
+    "specialty": {
+      "fr": "designer UX",
+      "nl": "UX designer",
+      "en": "UX designer"
+    },
+    "terms": [
+      {
+        "term": "UX designer",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "user experience designer",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "designer",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "product owner",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "verzekeringen",
+        "langs": [
+          "nl"
+        ]
+      },
+      {
+        "term": "Figma",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "verdicts": [
+      {
+        "keep": true,
+        "term": "UX designer",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "user experience designer",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "designer",
+        "reason": "generic"
+      },
+      {
+        "keep": false,
+        "term": "product owner",
+        "reason": "other_specialty"
+      },
+      {
+        "keep": false,
+        "term": "verzekeringen",
+        "reason": "sector_wide"
+      },
+      {
+        "keep": false,
+        "term": "Figma",
+        "reason": "unnamed_tool"
+      }
+    ]
+  }
+}

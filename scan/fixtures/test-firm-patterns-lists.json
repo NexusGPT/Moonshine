@@ -1,0 +1,52 @@
+{
+  "_format": "TEST ONLY, for the lists.js allow-entry check: the invented tokens of test-firm-patterns.json plus one hosting-name pattern for a public outside host that lists.js holds (an outside service, not a word of any firm).",
+  "brand word": {
+    "caseSensitive": false,
+    "patterns": [
+      "\\bzorbex\\b"
+    ]
+  },
+  "hosting names": {
+    "caseSensitive": false,
+    "patterns": [
+      "\\bvorpalhost\\b",
+      "\\blinkedin\\.com\\b"
+    ]
+  },
+  "real person names": {
+    "caseSensitive": true,
+    "patterns": [
+      "\\bQuillon Varnet\\b"
+    ]
+  },
+  "owner and lead quotes": {
+    "caseSensitive": false,
+    "patterns": [
+      "plimsoll-quote"
+    ]
+  },
+  "outside company names": {
+    "caseSensitive": true,
+    "patterns": [
+      "\\bTrundlewick\\b"
+    ]
+  },
+  "personal e-mail domains": {
+    "caseSensitive": false,
+    "patterns": [
+      "@mailvex\\.invalid\\b"
+    ]
+  },
+  "firm role words": {
+    "caseSensitive": true,
+    "patterns": [
+      "\\bGrabbler\\b"
+    ]
+  },
+  "judge name": {
+    "caseSensitive": true,
+    "patterns": [
+      "\\bOzzimund\\b"
+    ]
+  }
+}

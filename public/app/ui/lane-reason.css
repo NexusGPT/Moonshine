@@ -1,0 +1,70 @@
+/* A reason with each Select and each Skip (design 23-need-reasons, r2.html). Every class starts with o01rs- . One easing var(--ease); transform and opacity only. */
+@keyframes o01rs-rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.o01rs-host{min-width:0}
+.o01rs{position:relative;display:flex;flex-flow:row wrap;align-items:center;gap:5px;min-height:34px;padding:4px 9px;border-radius:9px;border:1px solid var(--line);background:#fff;font:400 12.5px/1.3 var(--font);transition:border-color .14s var(--ease),box-shadow .14s var(--ease)}
+.o01rs:hover{border-color:#d5d9df}
+.o01rs.act{border-color:var(--ink);box-shadow:0 0 0 3px rgba(20,20,20,.06)}
+.o01rs-tks{display:contents}
+.o01rs-in{flex:1 1 90px;min-width:90px;border:0;outline:0;background:transparent;font:400 12.5px/1.3 var(--font);color:var(--text);padding:3px 0}
+.o01rs-in::placeholder{color:var(--faint)}
+.o01rs-tk{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 8px 0 6px;border-radius:999px;font:500 11.5px/1 var(--font);white-space:nowrap;border:1px solid transparent;flex:none;animation:o01rs-rise .14s var(--ease)}
+.o01rs-tk .ic{width:12px;height:12px}
+.o01rs-tk.g{background:var(--good-soft);color:var(--good);border-color:var(--good-line)}
+.o01rs-tk.w{background:var(--warn-soft);color:var(--warn);border-color:var(--warn-line)}
+.o01rs-tk.n{background:var(--blue-soft);color:var(--blue-ink);border-color:var(--blue-line)}
+.o01rs-mn{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:372px;max-width:calc(100vw - 24px);max-height:320px;overflow:auto;padding:5px;border-radius:12px;border:1px solid var(--line);background:#fff;box-shadow:0 14px 36px rgba(15,23,42,.16),0 2px 6px rgba(15,23,42,.06);animation:o01rs-rise .1s var(--ease)}
+.o01rs.up .o01rs-mn{top:auto;bottom:calc(100% + 6px)}
+.o01rs-mn.fx{position:fixed;z-index:200}
+.o01rs-mn[hidden]{display:none}
+.o01rs-mi{display:flex;align-items:center;gap:8px;height:32px;padding:0 8px;border-radius:8px;font:500 12.5px/1 var(--font);color:var(--text);white-space:nowrap;cursor:pointer;transition:background .12s var(--ease)}
+.o01rs-mi:hover,.o01rs-mi.on{background:var(--inset)}
+.o01rs-mi small{margin-left:auto;font:400 11.5px/1 var(--font);color:var(--faint)}
+.o01rs-mi .ic{width:14px;height:14px}
+.o01rs-mi .g{color:var(--good)}.o01rs-mi .w{color:var(--warn)}.o01rs-mi .b{color:var(--blue-ink)}
+.o01rs-ms{padding:6px 8px 4px;font:600 10.5px/1 var(--font);letter-spacing:.05em;text-transform:uppercase;color:var(--faint)}
+/* the pop-up: the shared dark blurred layer (.o01ov, shell.js) */
+.o01rs-ov[popover]{align-items:start;padding-top:min(132px,12vh)}
+.o01rs-dlg{width:min(680px,100%);overflow:visible;max-height:none}
+.o01rs-dh{display:flex;align-items:center;gap:10px;padding:15px 18px 9px}
+.o01rs-dh b{font:600 15px/1.2 var(--font);color:var(--text)}
+.o01rs-dh small{font:400 12.5px/1.2 var(--font);color:var(--sub)}
+.o01rs-dh .sp,.o01rs-pf .sp{flex:1}
+.o01rs-all{display:grid;grid-template-columns:196px minmax(0,1fr);gap:12px;align-items:center;padding:4px 18px 8px}
+.o01rs-all>span{font:500 12px/1.2 var(--font);color:var(--sub)}
+.o01rs-ls{max-height:392px;overflow:auto;padding:2px 0}
+.o01rs-pr{display:grid;grid-template-columns:196px minmax(0,1fr);gap:12px;align-items:center;padding:6px 18px}
+.o01rs-pr .who{display:flex;align-items:center;gap:9px;min-width:0}
+.o01rs-pr .who .t{min-width:0;display:grid}
+.o01rs-pr .who b{font:600 12.5px/1.25 var(--font);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01rs-pr .who small{font:400 11.5px/1.25 var(--font);color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01rs-df{display:flex;align-items:center;gap:10px;padding:11px 18px 15px;margin-top:8px;border-top:1px solid var(--line-2)}
+.o01rs-df small{flex:1;font:400 12px/1.4 var(--font);color:var(--sub);display:flex;gap:7px;align-items:center}
+.o01rs-df .btn[disabled]{opacity:.45}
+/* the side panel and the full profile: the line in place of the buttons */
+.o01rs-pf{display:flex;align-items:center;gap:8px;padding:11px 14px;border-top:1px solid var(--line);background:#fff;position:relative;animation:o01rs-rise .16s var(--ease)}
+.o01rs-pf .o01rs-host{flex:1}
+.o01rs-pf .lnk{font:500 12px/1 var(--font);color:var(--sub);background:none;border:0;padding:0 2px;cursor:pointer;flex:none}
+.o01rs-pf .lnk:hover{color:var(--ink)}
+.o01rs-hb{display:flex;align-items:center;gap:8px;margin:2px 18px 14px;max-width:720px;position:relative;animation:o01rs-rise .16s var(--ease)}
+.o01rs-hb .o01rs-host{flex:1}
+.o01cr.o01rs-pick{box-shadow:inset 0 0 0 1.5px var(--ink);position:relative}
+.o01cr.o01rs-hov{background:var(--hover);cursor:pointer}
+.o01rs-yr{position:absolute;right:10px;bottom:9px;display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--good-soft);border:1px solid var(--good-line);color:var(--good);font:500 11px/1 var(--font)}
+.o01rs-yr.w{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn)}
+.o01rs-yr .ic{width:11px;height:11px}
+.o01rs-chip{display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;font:500 11.5px/1 var(--font);border:1px solid var(--line);background:var(--inset);color:var(--sub);white-space:nowrap}
+.o01rs-chip.y{background:var(--good-soft);border-color:var(--good-line);color:var(--good)}.o01rs-chip.u{background:var(--warn-soft);border-color:var(--warn-line);color:var(--warn)}
+@media (prefers-reduced-motion:reduce){.o01rs *,.o01rs-pf,.o01rs-hb,.o01rs-mn,.o01rs-tk{animation:none!important;transition:none!important}}
+html.still .o01rs *,html.still .o01rs-pf,html.still .o01rs-hb,html.still .o01rs-mn{animation:none!important;transition:none!important}
+.o01rs-dh .ic,.o01rs-df .ic{width:14px;height:14px;flex:none}.o01rs-dh .tile .ic{width:15px;height:15px}
+/* yes-reason (Y3): past 50 people the pop-up holds the line "Same reason for all" alone */
+.o01rs-all.one{padding:6px 18px 12px}
+.o01rs-all.one>span{display:grid;gap:3px;color:var(--text)}
+.o01rs-all.one>span small{font:400 11.5px/1.25 var(--font);color:var(--faint)}
+.o01rs-ls[hidden]{display:none}
+/* reason-b (R5): the need picker of an add that names no need: one select line above the reason lines, the reason line's own height, border and type; no new colour */
+.o01rs-need{padding:4px 18px 8px}
+.o01rs-sel{height:34px;width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;padding:0 9px;background:#fff;font:400 12.5px/1.3 var(--font);color:var(--text);cursor:pointer}
+.o01rs-sel:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(20,20,20,.06)}
+
+.o01rs-dh>b{white-space:nowrap;flex:none}.o01rs-dh>small{min-width:0}

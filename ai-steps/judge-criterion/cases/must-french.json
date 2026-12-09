@@ -1,0 +1,1 @@
+{"note":"must: lines in French","input":{"kind":"must","question":"Has the person worked in a restaurant kitchen?","levels":[],"lines":["1. Cuisinier chez Kadenwyck Foods SA de 2020 à 2023.","2. Responsable de la mise en place du service du soir."]},"expected":{"answer":true,"level":10}}

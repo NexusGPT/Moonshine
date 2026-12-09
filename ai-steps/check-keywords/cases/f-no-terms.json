@@ -1,0 +1,15 @@
+{
+  "note": "invented; an empty core is answered with an empty list, never a question",
+  "input": {
+    "text": "Boekhouder",
+    "specialty": {
+      "fr": "",
+      "nl": "boekhouder",
+      "en": ""
+    },
+    "terms": []
+  },
+  "expected": {
+    "verdicts": []
+  }
+}

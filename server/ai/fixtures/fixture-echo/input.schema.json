@@ -1,0 +1,13 @@
+{
+  "description": "Invented test step: the input of fixture-echo.",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "text"
+  ],
+  "additionalProperties": false
+}

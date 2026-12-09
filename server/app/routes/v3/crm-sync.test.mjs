@@ -1,0 +1,157 @@
+// node --test crm-sync.test.mjs : T11, the routes of the CRM copy (GET, start, stop, tick) on a fake CRM and a scratch database
+// (app_crm_scratch_<pid>, dropped at the end). No live call: the fake CRM is the only CRM. Invented data only.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { pathToFileURL, fileURLToPath } from "node:url";
+import path from "node:path";
+import { createFakeCrm } from "../../crm-copy/tests/fake-crm.mjs";
+import { makeScratch, captureConsole } from "../../crm-copy/tests/scratch-db.mjs";
+import { copyCounts, OBJECTS, virtualClock } from "../../crm-copy/tests/_helpers.mjs";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.mjs")).href);
+const { wireCrmExecute } = await import(pathToFileURL(path.join(here, "../../../../src/contracts/crm-connector.mjs")).href);
+let M = null, loadErr = null;
+try { M = await import(pathToFileURL(path.join(here, "crm-sync.mjs")).href); } catch (e) { loadErr = e; }
+const clock = virtualClock(); /* the pace of the engine and the quota of the fake run on this clock: no real waiting */
+if (M) M.setSyncClockForTests(clock);
+const need = () => { if (!M) throw new Error("routes/v3/crm-sync.mjs is missing: " + (loadErr && loadErr.message)); return M; };
+const route = (method, p) => need().routes.find((r) => r.method === method && r.path === p);
+const BASE = "/api/v3/crm-sync";
+const cap = captureConsole();
+const SECRET = "invented-tick-secret";
+const SMALL = { candidates: 400, resources: 60, companies: 30, contacts: 100, opportunities: 20, positionings: 30, actions: 60 };
+let scratch, db, fake;
+const saved = { mode: process.env.CRM_MODE, secret: process.env.APP_TICK_SECRET, parallel: process.env.CRM_SYNC_PARALLEL };
+
+before(async () => { scratch = await makeScratch(); db = scratch.db; process.env.APP_TICK_SECRET = SECRET; });
+after(async () => {
+  cap.restore(); wireCrmExecute(null);
+  for (const [k, v] of [["CRM_MODE", saved.mode], ["APP_TICK_SECRET", saved.secret], ["CRM_SYNC_PARALLEL", saved.parallel]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  if (scratch) await scratch.drop();
+});
+
+const PERSON = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented" };
+const TICK = { "x-vibe-auth-via": "app-token", "x-app-tick-secret": SECRET };
+async function call(method, p, { headers = PERSON, body = {} } = {}) {
+  const r = route(method, p); if (!r) throw new Error(`no route ${method} ${p}`);
+  const ctx = { req: { method, headers }, url: new URL("http://x" + p), res: {}, requestId: "t", twin: false, params: {}, query: new URLSearchParams(), db,
+    readJson: async () => body, json: () => {}, fail: (c, m, f = null) => { throw new ApiError(c, m, f); } };
+  return r.handler(ctx);
+}
+const refused = async (fn) => { try { await fn(); } catch (e) { return e instanceof ApiError ? e.code : "other:" + e.message; } return "answered"; };
+const tableExists = async (name) => (await db.query("select to_regclass($1) as t", [name])).rows[0].t !== null;
+async function until(fn, ms = 60000) { const t = Date.now(); for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error("timeout"); await new Promise((r) => setTimeout(r, 25)); } }
+
+test("T11 every route but tick needs a signed-in person (401 otherwise), in every mode", async () => {
+  fake = createFakeCrm({ seed: 3, ...SMALL }); fake.useClock(clock); wireCrmExecute(fake.execute);
+  for (const mode of [undefined, "real"]) {
+    if (mode === undefined) delete process.env.CRM_MODE; else process.env.CRM_MODE = mode;
+    for (const [m, p] of [["GET", BASE], ["POST", BASE + "/start"], ["POST", BASE + "/stop"]]) {
+      assert.equal(await refused(() => call(m, p, { headers: {}, body: { kind: "first" } })), "unauthenticated", `${m} ${p} (${mode ?? "sample"})`);
+      assert.equal(await refused(() => call(m, p, { headers: { "x-vibe-auth-via": "session" }, body: { kind: "first" } })), "unauthenticated", "a session without a user id");
+    }
+  }
+  assert.equal(fake.calls.searchCompanies ?? 0, 0); assert.equal(await tableExists("crm_company"), false);
+});
+
+test("T11 sample mode and a server with no CRM wired: each route answers { available: false, reason }, with no call and no table", async () => {
+  delete process.env.CRM_MODE; wireCrmExecute(fake.execute);
+  for (const [m, p, body] of [["GET", BASE, {}], ["POST", BASE + "/start", { kind: "first" }], ["POST", BASE + "/stop", {}]]) {
+    const a = await call(m, p, { body });
+    assert.deepEqual(Object.keys(a).sort(), ["available", "reason"], `${m} ${p}`);
+    assert.equal(a.available, false); assert.ok(typeof a.reason === "string" && a.reason.length > 10);
+    /* The page and server agreement: the plain reason of the mode answer. Before: "The CRM is in sample mode on this server: nothing is copied". */
+    assert.equal(a.reason, "no CRM is connected", `${m} ${p}`);
+  }
+  const t = await call("POST", BASE + "/tick", { headers: TICK, body: { nightly: true } });
+  assert.deepEqual(Object.keys(t).sort(), ["available", "reason"]);
+  process.env.CRM_MODE = "real"; wireCrmExecute(null);
+  for (const [m, p, body] of [["GET", BASE, {}], ["POST", BASE + "/start", { kind: "first" }]]) {
+    const a = await call(m, p, { body });
+    assert.equal(a.available, false, "real mode, not wired");
+    assert.equal(a.reason, "no CRM is connected", "real mode, not wired: the same plain reason (before: \"The CRM is not connected on this server: nothing is copied\")");
+  }
+  assert.equal(Object.keys(fake.calls).length, 0, "no call to CRM");
+  assert.equal(await tableExists("crm_company"), false, "no table");
+  assert.equal(await tableExists("crm_sync_run"), false);
+});
+
+test("T11 GET with CRM wired: the shape of the spec, then through a whole run", async () => {
+  process.env.CRM_MODE = "real"; wireCrmExecute(fake.execute); delete process.env.CRM_SYNC_PARALLEL;
+  const idle = await call("GET", BASE);
+  assert.deepEqual(Object.keys(idle).sort(), ["available", "counts", "last", "mode", "run"]);
+  assert.deepEqual([idle.mode, idle.available, idle.run, idle.last], ["real", true, null, null]);
+  assert.deepEqual(Object.keys(idle.counts).sort(), [...OBJECTS].sort());
+  assert.ok(Object.values(idle.counts).every((n) => n === 0));
+  assert.equal(await tableExists("crm_company"), true, "the tables are made when the sync is used");
+
+  assert.equal((await call("POST", BASE + "/start", { body: { kind: "nightly" } }).catch((e) => e.code)), "invalid", "start takes first or manual");
+  assert.equal((await call("POST", BASE + "/start", { body: {} }).catch((e) => e.code)), "invalid");
+  const s = await call("POST", BASE + "/start", { body: { kind: "first" } });
+  assert.deepEqual(Object.keys(s).sort(), ["id", "started"]); assert.equal(s.started, true); assert.equal(typeof s.id, "string");
+  assert.deepEqual(await call("POST", BASE + "/start", { body: { kind: "manual" } }), { started: false, reason: "already-running" });
+  const mid = await call("GET", BASE);
+  assert.deepEqual(Object.keys(mid.run).sort(), ["endedAt", "heartbeatAt", "id", "kind", "progress", "startedAt", "state"]);
+  assert.deepEqual([mid.run.id, mid.run.kind, mid.run.state, mid.run.endedAt, mid.last], [s.id, "first", "running", null, null]);
+  await until(async () => (await call("GET", BASE)).run === null);
+  const done = await call("GET", BASE);
+  assert.deepEqual(Object.keys(done.last).sort(), ["endedAt", "heartbeatAt", "id", "kind", "progress", "startedAt", "state"]);
+  assert.deepEqual([done.last.id, done.last.state, done.run], [s.id, "done", null]);
+  assert.ok(done.last.endedAt && done.last.progress && typeof done.last.progress === "object");
+  assert.deepEqual(done.counts, fake.totals());
+  assert.deepEqual(done.counts, await copyCounts(db));
+});
+
+test("T11 the app's own token is accepted (a person is still checked for the group)", async () => {
+  process.env.CRM_MODE = "real"; wireCrmExecute(fake.execute);
+  const APP = { "x-vibe-auth-via": "app-token" };
+  const a = await call("GET", BASE, { headers: APP });
+  assert.equal(a.available, true, "GET with the app token answers the state, not 403");
+  assert.deepEqual(await call("POST", BASE + "/stop", { headers: APP }), { stopped: false, reason: "not-running" });
+  assert.equal(await refused(() => call("GET", BASE, { headers: { "x-vibe-auth-via": "session" } })), "unauthenticated", "a session with no person is still refused");
+});
+
+test("T11 stop: the running run takes the state stopped; start resumes it", async () => {
+  await scratch.empty(); fake = createFakeCrm({ seed: 4, candidates: 3000, resources: 200, companies: 30, contacts: 100, opportunities: 20, positionings: 30, actions: 60 }); fake.useClock(clock); wireCrmExecute(fake.execute);
+  assert.deepEqual(await call("POST", BASE + "/stop"), { stopped: false, reason: "not-running" });
+  const s = await call("POST", BASE + "/start", { body: { kind: "manual" } });
+  await until(async () => (fake.calls.getCandidateInformation ?? 0) > 20);
+  assert.deepEqual(await call("POST", BASE + "/stop"), { stopped: true });
+  const after = await call("GET", BASE);
+  assert.deepEqual([after.run, after.last.id, after.last.state], [null, s.id, "stopped"]);
+  assert.ok(after.last.endedAt);
+  const reads = fake.calls.getCandidateInformation;
+  const again = await call("POST", BASE + "/start", { body: { kind: "manual" } });
+  assert.deepEqual([again.started, again.id], [true, s.id]);
+  await until(async () => (await call("GET", BASE)).run === null);
+  const fin = await call("GET", BASE);
+  assert.equal(fin.last.state, "done");
+  /* A stop ends the step at once (also during a pause of the pace): the lines of the step it cut are read again, at most one chunk (5 x the parallel setting). */
+  assert.ok(fake.calls.getCandidateInformation >= 3000 && fake.calls.getCandidateInformation <= 3000 + 5 * 3, `each candidate read once, but the cut chunk (${fake.calls.getCandidateInformation} reads, ${reads} before the stop)`);
+  assert.deepEqual(fin.counts, fake.totals());
+});
+
+test("T11 tick: only with the app token and the tick secret (else the router's 404); it resumes a stalled run and starts a nightly one", async () => {
+  assert.equal(await refused(() => call("POST", BASE + "/tick", { headers: PERSON })), "not-found", "a signed-in person is not enough");
+  assert.equal(await refused(() => call("POST", BASE + "/tick", { headers: { ...TICK, "x-app-tick-secret": "wrong" } })), "not-found");
+  assert.equal(await refused(() => call("POST", BASE + "/tick", { headers: { ...TICK, "x-vibe-auth-via": "session" } })), "not-found");
+  const saved = process.env.APP_TICK_SECRET; delete process.env.APP_TICK_SECRET;
+  assert.equal(await refused(() => call("POST", BASE + "/tick", { headers: TICK })), "not-found", "no secret set: always 404");
+  process.env.APP_TICK_SECRET = saved;
+
+  await scratch.empty(); fake = createFakeCrm({ seed: 6, ...SMALL }); fake.useClock(clock); wireCrmExecute(fake.execute);
+  const none = await call("POST", BASE + "/tick", { headers: TICK, body: {} });
+  assert.deepEqual(none, { resumed: null, started: null });
+  await db.query("insert into crm_sync_run (id, kind, state, heartbeat_at) values ('stalled-1', 'first', 'running', now() - interval '3 minutes')");
+  assert.deepEqual(await call("POST", BASE + "/tick", { headers: TICK, body: {} }), { resumed: "stalled-1", started: null });
+  await until(async () => (await call("GET", BASE)).run === null);
+  assert.deepEqual([(await call("GET", BASE)).last.id, (await call("GET", BASE)).last.state], ["stalled-1", "done"]);
+  assert.deepEqual(await call("POST", BASE + "/tick", { headers: TICK, body: { nightly: true } }), { resumed: null, started: null }, "a run started in the last 20 hours: no nightly run");
+  await db.query("update crm_sync_run set started_at = now() - interval '21 hours'");
+  const n = await call("POST", BASE + "/tick", { headers: TICK, body: { nightly: true } });
+  assert.equal(n.resumed, null); assert.equal(typeof n.started, "string");
+  await until(async () => (await call("GET", BASE)).run === null);
+  const g = await call("GET", BASE);
+  assert.deepEqual([g.last.id, g.last.kind, g.last.state], [n.started, "nightly", "done"]);
+});

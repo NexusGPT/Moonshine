@@ -1,0 +1,23 @@
+{
+  "note": "invented test data: the same idea in English, French and Dutch is one idea; the new criterion is written in the criteria's language, the quotes stay as written",
+  "input": {
+    "needTitle": "Chef de projet travaux",
+    "criteria": [
+      { "id": "pm", "name": "Gestion de chantier", "kind": "must", "text": "A piloté des chantiers de bout en bout.", "levels": [] },
+      { "id": "bud", "name": "Budget", "kind": "nice", "text": "Suit un budget de projet.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["pm"], "weak": [], "new": [], "text": "works with subcontractors daily" },
+      { "kind": "yes", "good": ["pm"], "weak": [], "new": [], "text": "gère les sous-traitants depuis dix ans" },
+      { "kind": "no", "good": [], "weak": ["bud"], "new": [], "text": "geen ervaring met onderaannemers" },
+      { "kind": "yes", "good": [], "weak": [], "new": [], "text": "" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [],
+    "added": [
+      { "name": "Sous-traitants", "kind": "nice", "text": "Sait choisir, diriger et suivre des sous-traitants sur un chantier.", "why": "Trois avis, en trois langues, parlent de l'expérience avec les sous-traitants.", "from": ["subcontractors", "sous-traitants", "onderaannemers"] }
+    ]
+  }
+}

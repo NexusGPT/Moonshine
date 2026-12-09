@@ -1,0 +1,86 @@
+/* The words of the settings file for the screens: the two role names, the six stage names and the brand
+   (product name, logo, colours). They come from the boot read (GET /api/v3/boot?with=app, part "app"; or
+   GET /api/v3/boot/app when the start read did not carry it). The settings file gives the first words; the Team
+   screen's own words win where it keeps them (window.APPWORDS.setRoles).
+
+   window.APPWORDS
+     roles            { recruiter, lead }
+     stages           the six stage names, in order
+     role(key)        the name of a role: "recruiter" or "lead" (any other key: the recruiter's name)
+     stage(i)         the name of stage i (0 to 5)
+     setRoles(r)      the Team screen's words win: { recruiter?, lead? }
+   window.APPBRAND    { name, logo, colour, accent } (logo: an address of the picture, or null)
+   With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
+   Team lead and the six stage names below. */
+(function (root) {
+  "use strict";
+  const BASE = {
+    roles: { recruiter: "Recruiter", lead: "Team lead" },
+    stages: ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"], /* the funnel's six steps (screen-need.js STEPS) */
+    brand: { name: "Moonshine", logo: null, colour: "#141414", accent: "#F2B33D" },
+  };
+  function read() {
+    const b = root.APPBOOT && root.APPBOOT.app;
+    if (b) return b;
+    try {
+      const x = new root.XMLHttpRequest();
+      x.open("GET", "/api/v3/boot/app", false);
+      x.send();
+      if (x.status === 200) return JSON.parse(x.responseText);
+    } catch (e) { /* no server: the product's own words */ }
+    return null;
+  }
+  const app = read() || {};
+  const w = app.words || {};
+  const roles = Object.assign({}, BASE.roles, w.roles || {});
+  const stages = Array.isArray(w.stages) && w.stages.length === 6 ? w.stages.slice() : BASE.stages.slice();
+  /* The fixed KEYS of the six steps as records and code keep them (a person's p.stage, a compared value). A key is
+     never drawn: a screen draws stageOf(key) or stage(i). The kit's own key "Interview" is step 4. */
+  const KEYS = Object.freeze(["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]);
+  const KEY = Object.freeze({ sourced: KEYS[0], selected: KEYS[1], contacted: KEYS[2], replied: KEYS[3], interviewed: KEYS[4], submitted: KEYS[5] });
+  const step = (v) => { const s = String(v == null ? "" : v).trim().toLowerCase(); const i = KEYS.findIndex((k) => k.toLowerCase() === s); return i >= 0 ? i : s === "interview" ? 4 : -1; };
+  /* The role a stored member holds: "lead" or "Team lead" is the lead; any other ("recruiter", "Member", "Senior member") the recruiter. */
+  const roleKey = (v) => { const s = String(v == null ? "" : v).trim().toLowerCase(); return s === "lead" || s === "team lead" ? "lead" : "recruiter"; };
+  root.APPWORDS = {
+    roles,
+    stages,
+    role: (k) => roles[k === "lead" ? "lead" : "recruiter"],
+    stage: (i) => stages[i] ?? "",
+    /* the short form a narrow funnel column draws: the product's own fifth name keeps its short "Interview"; a name of the settings is drawn whole */
+    short: (i) => (i === 4 && stages[4] === BASE.stages[4] ? "Interview" : stages[i] ?? ""),
+    setRoles: (r) => { if (r && r.recruiter) roles.recruiter = String(r.recruiter); if (r && r.lead) roles.lead = String(r.lead); },
+    KEYS,
+    KEY,
+    step,
+    key: (v) => { const i = KEYS.findIndex((k) => k.toLowerCase() === String(v == null ? "" : v).trim().toLowerCase()); return i >= 0 ? KEYS[i] : v; },
+    stageOf: (v) => { const i = step(v); return i >= 0 ? stages[i] : v; },
+    roleKey,
+    roleOf: (v) => roles[roleKey(v)],
+  };
+  root.APPBRAND = Object.assign({}, BASE.brand, app.brand || {});
+  /* The names of the outside services a screen draws, from the connectors of the boot answer: app.connectors[kind].label
+     and app.messaging.channels [{ id, label }]. A screen never writes a service's name itself; it draws:
+       APPSERVICE.search    the people-search connector's label (where people are found, its fields, its profile pages)
+       APPSERVICE.network   the label of the messaging channel "network" (invitations, messages, InMails, conversations)
+       APPSERVICE.email     the label of the messaging channel "email" (the mailbox the emails go from)
+       APPSERVICE.messaging the messaging connector's label (the service the accounts connect through)
+     With no answer, or an answer with no label, neutral words: never an outside service's name. */
+  const SBASE = { search: "the people search", network: "the network", email: "e-mail", messaging: "messaging" };
+  const con = app.connectors || {}, chans = (app.messaging && Array.isArray(app.messaging.channels)) ? app.messaging.channels : [];
+  /* a channel label written as a phrase ("a mail", "an invitation") is a plain word, not a name: the neutral words are used */
+  const chan = (id) => { const c = chans.find((x) => x && x.id === id); return c && c.label && !/^(a|an|the)\s/i.test(String(c.label)) ? String(c.label) : null; };
+  const lab = (k) => (con[k] && con[k].label ? String(con[k].label) : null);
+  /* Four forms of each, so a sentence reads with a name and with the neutral word:
+       search      "Scoutbase" | "the people search"   (after a preposition: "from", "in", "with")
+       searchName  "Scoutbase" | "people search"       (after "a", "the", "your", "no", "every", or before a noun)
+       searchCap   "Scoutbase" | "The people search"   (a sentence's subject)
+       searchHead  "Scoutbase" | "People search"       (a label on its own, a title, a column head) */
+  const SBARE = { search: "people search", network: "network", email: "e-mail", messaging: "messaging" };
+  const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+  const given = { search: lab("people-search"), network: chan("network"), email: chan("email"), messaging: lab("messaging") };
+  root.APPSERVICE = {};
+  for (const k of Object.keys(SBASE)) {
+    const g = given[k];
+    Object.assign(root.APPSERVICE, { [k]: g || SBASE[k], [k + "Name"]: g || SBARE[k], [k + "Cap"]: g || cap(SBASE[k]), [k + "Head"]: g || cap(SBARE[k]) });
+  }
+})(typeof window !== "undefined" ? window : globalThis);

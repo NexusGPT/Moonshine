@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonshine banner</title>
+<!--
+  The README banner. Render it with: node scripts/render-readme-banner.mjs
+  The page is laid out at 830 by 415 and drawn at zoom 2, so the picture is 1660 by 830.
+  Change a word below, render again, look at the picture. Every name on the cards is invented.
+-->
+<style>
+@font-face{font-family:Inter;src:url(InterVariable.woff2) format("woff2");font-weight:100 900;font-display:block}
+:root{--ink:#141414;--moon:#F2B33D}
+*{box-sizing:border-box;margin:0;padding:0}
+html{zoom:2}
+html,body{width:830px;height:415px;overflow:hidden;background:#05070b}
+body{font-family:Inter,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss03","calt";position:relative}
+
+/* the photograph: full bleed, the jar in the right third */
+.ph{position:absolute;left:335px;top:-17px;width:560px;height:840px;background:url(jar-stone.jpg) 0 0/100% 100% no-repeat}
+.ph::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#05070b 0%,rgba(5,7,11,0) 22%)}
+.shade{position:absolute;inset:0;background:
+  linear-gradient(90deg,rgba(5,7,11,.97) 0%,rgba(5,7,11,.9) 30%,rgba(5,7,11,.55) 50%,rgba(5,7,11,0) 70%),
+  linear-gradient(180deg,rgba(5,7,11,.35) 0%,rgba(5,7,11,0) 22%,rgba(5,7,11,0) 70%,rgba(5,7,11,.6) 100%)}
+
+/* left: the name mark, the sentence, the chips */
+.brand{position:absolute;left:40px;top:30px;display:flex;align-items:center;gap:9px;font-weight:650;font-size:17px;letter-spacing:-.025em}
+.brand svg{width:26px;height:26px}
+.say{position:absolute;left:40px;top:122px;font-size:38px;line-height:1.04;font-weight:650;letter-spacing:-.04em}
+.say em{font-style:normal;color:var(--moon)}
+.facts{position:absolute;left:40px;top:290px;display:flex;gap:8px}
+.facts .glass{border-radius:999px;font-size:11.5px;font-weight:600;letter-spacing:-.005em;padding:7px 12px 7px 10px;display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.facts svg{width:12px;height:12px;stroke:#ffd98a;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 4px rgba(242,179,61,.6))}
+
+/* liquid glass, as on the Welcome design: blur and colour lift behind, a bright rim, a soft shadow */
+.glass{position:relative;border-radius:18px;color:#fff;background:linear-gradient(135deg,rgba(255,255,255,.17),rgba(255,255,255,.045) 42%,rgba(255,255,255,.09));-webkit-backdrop-filter:blur(16px) saturate(190%) brightness(1.1);backdrop-filter:blur(16px) saturate(190%) brightness(1.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -1px 0 rgba(255,255,255,.1),inset 0 0 26px rgba(255,255,255,.07),inset 0 -18px 30px -22px rgba(242,179,61,.35),0 22px 44px -20px rgba(0,0,0,.75),0 2px 6px rgba(0,0,0,.25);overflow:hidden;isolation:isolate}
+.glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,rgba(255,255,255,.85),rgba(255,255,255,.08) 32%,rgba(255,255,255,0) 58%,rgba(242,179,61,.6));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:2}
+.glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;background:radial-gradient(200px circle at 30% 0%,rgba(255,255,255,.2),rgba(255,255,255,0) 60%),linear-gradient(112deg,rgba(255,255,255,0) 32%,rgba(255,255,255,.1) 46%,rgba(255,255,255,0) 58%);mix-blend-mode:screen}
+.glass>*{position:relative;z-index:3}
+
+/* right: two cards of the design, overlapping */
+.card{position:absolute;padding:13px 14px}
+.c1{left:432px;top:62px;width:236px;transform:rotate(-2.2deg)}
+.c2{left:490px;top:214px;width:246px;transform:rotate(1.6deg)}
+.k{font-size:9px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.66);display:flex;align-items:center;gap:6px}
+.k i{width:5px;height:5px;border-radius:50%;background:var(--moon);box-shadow:0 0 8px 2px rgba(242,179,61,.7)}
+.t{font-size:13.5px;font-weight:650;letter-spacing:-.02em;margin-top:5px}
+.s{font-size:10.5px;color:rgba(255,255,255,.7);margin-top:1px}
+.bars{display:grid;gap:6px;margin-top:10px}
+.bar{display:grid;grid-template-columns:76px 1fr 20px;gap:8px;align-items:center;font-size:10px;color:rgba(255,255,255,.85)}
+.bar b{height:4px;border-radius:9px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar b i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffe2a0,var(--moon))}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:rgba(255,255,255,.62)}
+.who{display:flex;gap:10px;align-items:center;margin-top:8px}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:650;font-size:12px;background:linear-gradient(140deg,rgba(255,255,255,.34),rgba(255,255,255,.1));box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.ring{margin-left:auto;position:relative;width:46px;height:46px;flex:none}
+.ring svg{width:46px;height:46px;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:5;stroke-linecap:round}
+.ring .bg{stroke:rgba(255,255,255,.16)}
+.ring .fg{stroke:var(--moon);stroke-dasharray:138.2;stroke-dashoffset:19.3;filter:drop-shadow(0 0 4px rgba(242,179,61,.7))}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:14px;font-weight:650;letter-spacing:-.02em}
+.why2{display:flex;gap:5px;margin-top:10px}
+.why2 span{font-size:9.5px;font-weight:560;padding:3px 8px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.16);white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="ph"></div>
+<div class="shade"></div>
+
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><mask id="j1"><rect width="32" height="32" fill="#fff"/><circle cx="18.2" cy="17.6" r="4.3" fill="#000"/></mask></defs><rect x="11" y="3.4" width="10" height="4.4" rx="1.5" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M10.6 7.9h10.8c1.8 1.6 3.1 3.5 3.1 6.1v10.4a4.1 4.1 0 0 1-4.1 4.1h-8.8a4.1 4.1 0 0 1-4.1-4.1V14c0-2.6 1.3-4.5 3.1-6.1z" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/><circle cx="15.4" cy="19.6" r="5.2" fill="#F2B33D" mask="url(#j1)"/></svg>Moonshine</div>
+
+<div class="say">Recruiting software<br>you can open up<br>and make <em>your own.</em></div>
+
+<div class="facts">
+ <span class="glass"><svg viewBox="0 0 24 24"><path d="M12 3v6m0 6v6M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg><span>Open source</span></span>
+ <span class="glass"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span>Plug in any CRM</span></span>
+ <span class="glass"><svg viewBox="0 0 24 24"><path d="M12 3l2.2 5.6L20 10l-4.6 3.6L17 20l-5-3.4L7 20l1.6-6.4L4 10l5.8-1.4z"/></svg><span>Every AI prompt is yours</span></span>
+</div>
+
+<div class="card glass c1">
+ <div class="k"><i></i>Need</div>
+ <div class="t">Senior data engineer</div>
+ <div class="s">Northfield Energy · 4 criteria, weighted</div>
+ <div class="bars">
+  <div class="bar"><span>Python</span><b><i style="width:88%"></i></b><span>35</span></div>
+  <div class="bar"><span>Cloud data</span><b><i style="width:63%"></i></b><span>25</span></div>
+  <div class="bar"><span>Energy sector</span><b><i style="width:50%"></i></b><span>20</span></div>
+  <div class="bar"><span>French</span><b><i style="width:50%"></i></b><span>20</span></div>
+ </div>
+</div>
+
+<div class="card glass c2">
+ <div class="k"><i></i>Best match</div>
+ <div class="who"><span class="av">IM</span><div><div class="t" style="margin:0">Ilse Maren</div><div class="s">Data engineer · 7 years</div></div><span class="ring"><svg viewBox="0 0 54 54"><circle class="bg" cx="27" cy="27" r="22"/><circle class="fg" cx="27" cy="27" r="22"/></svg><b>86</b></span></div>
+ <div class="why2"><span>Python 9 of 10</span><span>Cloud data 8 of 10</span></div>
+</div>
+</body>
+</html>

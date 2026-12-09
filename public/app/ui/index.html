@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonshine</title>
+<link rel="stylesheet" href="../_kit/base.css"><link rel="stylesheet" href="../_kit/skins.css"><link rel="stylesheet" href="screen.css">
+<link rel="stylesheet" href="lane-need.css"><link rel="stylesheet" href="lane-search.css"><link rel="stylesheet" href="lane-criteria.css"><link rel="stylesheet" href="lane-searches.css">
+<link rel="stylesheet" href="lane-search-own.css">
+<link rel="stylesheet" href="lane-profile.css"><link rel="stylesheet" href="lane-sequences.css"><link rel="stylesheet" href="lane-inbox.css"><link rel="stylesheet" href="lane-connections.css">
+<link rel="stylesheet" href="lane-team.css"><link rel="stylesheet" href="lane-dash.css"><link rel="stylesheet" href="lane-newneed.css"><link rel="stylesheet" href="calib-profile.css"><link rel="stylesheet" href="calib-dock.css"><link rel="stylesheet" href="lane-people.css">
+<link rel="stylesheet" href="lane-person.css">
+<link rel="stylesheet" href="lane-welcome.css">
+<link rel="stylesheet" href="lane-need-doc.css"><link rel="stylesheet" href="lane-reason.css">
+<link rel="stylesheet" href="lane-client.css"><link rel="stylesheet" href="lane-client-tabs.css"><link rel="stylesheet" href="lane-client-tabs-records.css"><link rel="stylesheet" href="lane-clients.css">
+<link rel="stylesheet" href="lane-need-card.css">
+<link rel="stylesheet" href="./lane-crm-write.css"><link rel="stylesheet" href="lane-empty.css">
+<link rel="stylesheet" href="lane-need-search.css"><link rel="stylesheet" href="lane-writer-wait.css">
+<script>/* the page title is the product name of the settings (ui/words.js) */document.addEventListener("DOMContentLoaded", function () { if (window.APPBRAND && window.APPBRAND.name) document.title = window.APPBRAND.name; });</script></head>
+<body data-alt="06" data-var="7E" data-view="o01-home"><div id="app"></div>
+<script src="../_data/data.js"></script><script src="store.js"></script>
+<script>/* Welcome: a visitor with no session (the start read of store.js answered 401) goes to the Welcome page, public/app/welcome/; the one
+   place this is decided. With ?nostore=1 (the pages' own sample mode) nothing is read, so nothing is sent. A signed-in visitor who opens
+   the Welcome page is sent here by public/app/welcome/welcome.js (go). */
+if (window.AppStore && !window.AppStore.off && window.AppStore.error() === "the state answered 401") { document.documentElement.style.visibility = "hidden"; location.replace("/app/welcome/index.html"); }
+/* a session with no team yet (the start read's sign-in part says "first sign-in") goes to Welcome's "Name your team" */
+else if (window.AppStore && !window.AppStore.off && window.APPBOOT && window.APPBOOT.signin && window.APPBOOT.signin.status === 200) {
+  var WS = window.APPBOOT.signin.body, WD = WS && (WS.data || WS);
+  if (WD && WD.access === "first sign-in") { document.documentElement.style.visibility = "hidden"; location.replace("/app/welcome/index.html#team"); }
+}
+/* a page the browser kept in its memory (Back after a sign-out) is read again, so the gate asks the server once more */
+window.addEventListener("pageshow", function (e) { if (e.persisted && window.AppStore && !window.AppStore.off) location.reload(); });</script><script src="words.js"></script><script src="../_kit/brand.js"></script><script src="ai-badge.js"></script><script src="../_vendor/lucide.min.js"></script>
+<script src="../_kit/alts.js"></script><script src="../_kit/routes.js"></script>
+<script src="../_kit/tip.js"></script>
+<script src="logos/index.js"></script>
+<script src="decide.js"></script>
+<script src="data.js"></script>
+<script src="copy.js"></script>
+<script src="flow.js"></script>
+<script src="lists.js"></script>
+<script src="linker.js"></script>
+<script src="writer-wait.js"></script>
+<script src="screen.js"></script>
+<script src="screen-table.js"></script>
+<script src="need-doc.js"></script><script src="reason.js"></script>
+<script src="screen-need.js"></script>
+<script src="calib-core.js"></script><script src="calib-engine.js"></script><script src="calib-profile.js"></script><script src="calib-dock.js"></script>
+<script src="screen-criteria.js"></script>
+<script src="screen-searches-cols.js"></script>
+<script src="li-places.js"></script><script src="place-pick.js"></script><script src="screen-searches-crit.js"></script>
+<script src="screen-searches-score.js"></script>
+<script src="screen-searches-prof.js"></script>
+<script src="screen-search-own.js"></script>
+<script src="screen-searches.js"></script>
+<script src="screen-search-read.js"></script>
+<script src="screen-need-search.js"></script>
+<script src="screen-profile.js"></script>
+<script src="screen-person.js"></script>
+<script src="screen-sequences.js"></script>
+<script src="screen-inbox.js"></script>
+<script src="screen-connections.js"></script>
+<script src="screen-team.js"></script>
+<script src="screen-dash.js"></script>
+
+<script src="screen-newneed.js"></script>
+<script src="screen-people.js"></script>
+<script src="screen-client.js"></script><script src="client-tabs.js"></script><script src="client-tabs-records.js"></script><script src="screen-clients.js"></script>
+<script src="../_kit/app.js"></script>
+<script src="shell.js"></script>
+<script src="./crm-write.js"></script><script src="empty-popups.js"></script>
+</body></html>

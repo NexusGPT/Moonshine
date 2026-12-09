@@ -1,0 +1,30 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API), one answer per candidate id. Nothing here was recorded from a live call. Names from sample/invented-names.json; addresses on the reserved example.test domain.",
+  "action": "getCandidateInformation",
+  "byId": {
+    "801": {
+      "data": {
+        "id": "801", "type": "candidate",
+        "attributes": { "creationDate": "2026-11-15T09:00:00+0100", "civility": 1, "firstName": "Ysolde", "lastName": "Vantreck", "title": "Invented site planner", "state": 1, "availability": 0, "town": "Ghent", "country": "Invented Country", "email1": "ysolde.vantreck@example.test", "numberOfActivePositionings": 1 },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } } }
+      },
+      "included": [{ "id": "900", "type": "resource", "attributes": { "firstName": "Corwin", "lastName": "Halbeck" } }]
+    },
+    "802": {
+      "data": {
+        "id": "802", "type": "candidate",
+        "attributes": { "creationDate": "2026-10-01T09:00:00+0200", "civility": 0, "firstName": "Neliah", "lastName": "Brustor", "title": "Invented contract manager", "state": 0, "availability": -1, "town": "", "country": "", "email1": "neliah.brustor@example.test", "numberOfActivePositionings": 0 },
+        "relationships": { "mainManager": { "data": { "id": "901", "type": "resource" } } }
+      },
+      "included": [{ "id": "901", "type": "resource", "attributes": { "firstName": "Liora", "lastName": "Penhallow" } }]
+    },
+    "803": {
+      "data": {
+        "id": "803", "type": "candidate",
+        "attributes": { "creationDate": "2026-09-01T09:00:00+0200", "civility": 0, "firstName": "Saskia", "lastName": "Ondervel", "title": "", "state": 0, "availability": 2, "town": "Lille", "country": "Invented Country", "email1": "", "numberOfActivePositionings": 0 },
+        "relationships": { "mainManager": { "data": null } }
+      },
+      "included": []
+    }
+  }
+}

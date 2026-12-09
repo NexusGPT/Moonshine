@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "check-keywords input",
+  "description": "A recruiter's text, the specialty the search writer read from it and the distinct terms of the search's first keyword group (the core).",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 20000,
+      "description": "The recruiter's sentence or job description, as given."
+    },
+    "specialty": {
+      "type": "object",
+      "description": "The specialty as profiles write it, at most 3 words per language; a language the writer gave no name in is an empty text; never all three empty.",
+      "properties": {
+        "fr": { "type": "string", "maxLength": 80 },
+        "nl": { "type": "string", "maxLength": 80 },
+        "en": { "type": "string", "maxLength": 80 },
+        "from": { "type": "string", "maxLength": 300, "description": "The words of the text the specialty was read from (optional)." }
+      },
+      "required": ["fr", "nl", "en"],
+      "additionalProperties": false
+    },
+    "terms": {
+      "type": "array",
+      "maxItems": 39,
+      "description": "The distinct core terms in the writer's order.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "term": { "type": "string", "minLength": 1, "maxLength": 80, "description": "At most 3 words, as the writer wrote it." },
+          "langs": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "uniqueItems": true,
+            "items": { "type": "string", "enum": ["fr", "nl", "en"] }
+          }
+        },
+        "required": ["term", "langs"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["text", "specialty", "terms"],
+  "additionalProperties": false
+}

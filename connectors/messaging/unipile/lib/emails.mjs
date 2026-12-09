@@ -1,0 +1,41 @@
+/* listEmails — the mails of the member's own Outlook account, as `message` records (messageSchema)
+   of one Moonshine thread. Route: GET /api/v1/emails?account_id=&limit=&cursor=&thread_id=
+   (MailsController_listMails), answer { object: "EmailList", items: Email[], cursor }.
+   Email `role` "sent" → direction out (send mode live); any other role → in. `body_plain` → text,
+   `date` → at, `id` → id and Unipile id. */
+
+import { messageSchema } from "../../../../src/contracts/index.mjs";
+import { callUnipile } from "./client.mjs";
+import { PAGE_SIZE } from "./constants.mjs";
+import { UnipileAdapterError } from "./errors.mjs";
+import { accountFor } from "./ownership.mjs";
+import { toIsoTime } from "./time.mjs";
+
+/**
+ * @param {{ memberId: string, accounts: object[], threadId: string, unipileThreadId?: string|null, cursor?: string|null }} input
+ */
+export async function listEmails({ memberId, accounts, threadId, unipileThreadId = null, cursor = null } = {}, env = process.env) {
+  const account = accountFor(memberId, accounts, "Outlook");
+  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", "The Moonshine thread id is required");
+  const answer = await callUnipile("/api/v1/emails", {
+    query: { account_id: account.unipileAccountId, limit: PAGE_SIZE, cursor: cursor ?? undefined, thread_id: unipileThreadId ?? undefined },
+    label: "the mails of your Outlook account",
+  }, env);
+  if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+  const messages = answer.items.map((m) => {
+    if (m.account_id !== account.unipileAccountId) throw new UnipileAdapterError("forbidden", "Unipile answered a mail of another account; it is not shown");
+    const out = m.role === "sent";
+    return messageSchema.parse({
+      id: m.id,
+      connectionId: account.id,
+      threadId,
+      text: typeof m.body_plain === "string" ? m.body_plain : "",
+      at: toIsoTime(m.date),
+      sample: false,
+      direction: out ? "out" : "in",
+      sendMode: out ? "live" : null,
+      providerMessageId: m.id,
+    });
+  });
+  return { messages, cursor: typeof answer.cursor === "string" ? answer.cursor : null };
+}

@@ -1,0 +1,10 @@
+{
+  "object": "LinkedinSearch",
+  "items": [
+    { "object": "SearchResult", "type": "PEOPLE", "id": "ACoAAinventedYsolde", "name": "Ysolde Vantreck", "headline": "Contract manager, invented energy company", "location": "Ghent, Belgium", "network_distance": "DISTANCE_3", "member_urn": "urn:li:member:111" },
+    { "object": "SearchResult", "type": "PEOPLE", "id": "ACoAAinventedCorwin", "name": "Corwin Halbeck", "headline": "Procurement lead", "location": "Antwerp, Belgium", "network_distance": "OUT_OF_NETWORK", "member_urn": "urn:li:member:222" }
+  ],
+  "paging": { "start": 0, "page_count": 2, "total_count": 2 },
+  "cursor": null,
+  "config": { "params": null }
+}

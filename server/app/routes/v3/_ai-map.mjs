@@ -1,0 +1,273 @@
+/* Pure functions of the three v3 AI routes (routes/v3/ai.mjs): screen body -> task input, task output -> the
+   answer of COMMON.md "AI". No I/O, no clock (the day is passed in), no log. The router skips this file (leading _).
+
+   read-need     { text }                       -> task read-need     { needText, today }
+   score-person  { person, criteria }           -> task judge-profile { asOf, needTitle, criteria, profileLines }
+   write-message { person, need, step, tone }   -> task write-message { language, step, channel, template, person, ... }
+
+   Every answer carries every field of the contract: an empty list or null where the task gives nothing.
+
+   The one I/O of this file is the step runner every AI route calls (askStep): server/ai/step.mjs runStep, the step's
+   folder ai-steps/<step>/ and the runner the settings name for it. The tests swap it (useStepRunner). */
+
+import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
+import { runStep } from "../../../ai/step.mjs";
+
+export const LIMITS = Object.freeze({ textChars: 20000, jsonChars: 60000 });
+
+/* ---- the step runner of every AI route ---- */
+
+const RUNNER = { run: (step, input) => runStep(step, input) };
+/** Tests only: answer every step through `fn(step, input)` -> { output, sample }; no argument puts runStep back. */
+export function useStepRunner(fn) { RUNNER.run = fn || ((step, input) => runStep(step, input)); }
+
+/** One AI step for one input, within `timeoutMs`: { output, sample }. Throws an error with `timedOut` when late,
+    and the runner's own error (StepError: the step's folder or the runner's answer) else. */
+export async function askStep(step, input, timeoutMs) {
+  let timer;
+  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(Object.assign(new Error(`no answer within ${timeoutMs} ms`), { timedOut: true })), timeoutMs); timer.unref?.(); });
+  try {
+    const got = await Promise.race([Promise.resolve().then(() => RUNNER.run(step, input)), late]);
+    const output = got?.output;
+    if (!output || typeof output !== "object" || Array.isArray(output)) throw Object.assign(new Error("the answer holds no output object"), { code: "internal" });
+    return { output, sample: got.sample === true };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** A plain reason for the screen when a step failed; never the input, never a setting's value. */
+export function stepReason(err, step, timeoutMs) {
+  if (err?.timedOut) return `the AI step ${step} gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds`;
+  if (err?.name === "StepError") return `the AI step ${step} is not ready on this server: ${String(err.message).replace(/^AI step [a-z0-9-]+: /, "")}`;
+  if (err?.code === "refused") return `the AI step ${step} refused the request`;
+  if (err?.code === "internal") return `the AI step ${step} answered something Moonshine cannot read`;
+  return `the AI step ${step} could not be reached`;
+}
+
+const str = (v) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).trim());
+const list = (v) => (Array.isArray(v) ? v : []);
+const uniq = (a) => [...new Set(a.filter(Boolean))];
+
+/* ---- input checks: null when fine, else { field, message } ---- */
+
+export function checkText(body) {
+  const t = body?.text;
+  if (typeof t !== "string" || !t.trim()) return { field: "text", message: "text is required" };
+  if (t.length > LIMITS.textChars) return { field: "text", message: `text is at most ${LIMITS.textChars} characters` };
+  return null;
+}
+
+export function checkJson(body, field, kind) {
+  const v = body?.[field];
+  const ok = kind === "array" ? Array.isArray(v) : v && typeof v === "object" && !Array.isArray(v);
+  if (!ok) return { field, message: `${field} is required (${kind === "array" ? "a list" : "an object"})` };
+  if (JSON.stringify(v).length > LIMITS.jsonChars) return { field, message: `${field} is at most ${LIMITS.jsonChars} characters as JSON` };
+  return null;
+}
+
+/* ---- read-need ---- */
+
+export function readNeedInput(body, today) {
+  return { needText: str(body.text), today };
+}
+
+const WEIGHT = { "must-have": 3, stated: 2, assumed: 1 };
+
+/** Task output { noNeed, title, criteria[{ text, priority, factor, origin, quote, what? }], conditions, questions } -> contract. */
+export function mapReadNeed(out) {
+  const crit = list(out?.criteria);
+  const byFactor = (f) => uniq(crit.filter((c) => c?.factor === f).map((c) => str(c.text)));
+  const years = crit
+    .filter((c) => c?.factor === "experience" || c?.factor === "seniority")
+    .map((c) => /(\d{1,2})\s*\+?\s*(?:years?|ans?|jaar)/i.exec(str(c.text)))
+    .find(Boolean);
+  const title = out?.title ? str(out.title) : null;
+  return {
+    title,
+    criteria: crit.map((c) => ({
+      name: str(c.text),
+      type: c.priority === "must-have" ? "hard" : "soft",
+      weight: c.priority === "must-have" ? WEIGHT["must-have"] : c.origin === "assumed" ? WEIGHT.assumed : WEIGHT.stated,
+      assess: c.origin === "stated" && c.quote ? `Stated in the need: "${str(c.quote)}"` : "Assumed by the AI: not in the need text", /* kept for older screens */
+      what: str(c.what), /* crit-clear C1: the AI's sentence (what counts on a CV), "" when absent */
+      quote: c.origin === "stated" ? str(c.quote) : "", /* the text's own words, "" when none */
+      origin: c.origin === "assumed" ? "assumed" : "stated",
+      levels: [],
+    })),
+    fields: {
+      location: byFactor("location"),
+      jobTitles: title ? [title] : [],
+      years: years ? Number(years[1]) : null,
+      industries: byFactor("sector"),
+      languages: byFactor("languages"),
+      skills: uniq([...byFactor("experience"), ...byFactor("certifications"), ...byFactor("studies")]),
+    },
+    noNeed: out?.noNeed === true,
+    questions: list(out?.questions).map(str).filter(Boolean),
+  };
+}
+
+/* ---- score-person ---- */
+
+/** The screen's person (headline, summary, location, positions, education, certifications, skills, languages)
+    as one fact per line. No name is sent: the task needs none. */
+export function personLines(p) {
+  const lines = [];
+  if (str(p.headline)) lines.push(`headline: ${str(p.headline)}`);
+  if (str(p.summary)) lines.push(`summary: ${str(p.summary)}`);
+  const loc = typeof p.location === "string" ? p.location : [p.location?.city, p.location?.country].filter(Boolean).join(", ");
+  if (str(loc)) lines.push(`location: ${str(loc)}`);
+  if (p.years_total != null && p.years_total !== "") lines.push(`experience: ${p.years_total} years in total`);
+  for (const x of list(p.positions)) {
+    const head = [str(x?.title), str(x?.company)].filter(Boolean).join(", ");
+    const when = `${x?.from ?? "unknown"} to ${x?.to ?? "present"}`;
+    const extra = [str(x?.industry) && `industry ${str(x.industry)}`, str(x?.description)].filter(Boolean).join(": ");
+    if (head) lines.push(`experience: ${head}, ${when}${extra ? `: ${extra}` : ""}`);
+  }
+  for (const x of list(p.education)) {
+    const t = typeof x === "string" ? x : [x?.degree, x?.field, x?.school].map(str).filter(Boolean).join(", ");
+    if (str(t)) lines.push(`education: ${str(t)}`);
+  }
+  for (const x of list(p.certifications)) {
+    const t = typeof x === "string" ? x : [x?.name, x?.by].map(str).filter(Boolean).join(", ");
+    if (str(t)) lines.push(`certification: ${str(t)}`);
+  }
+  const skills = list(p.skills).map(str).filter(Boolean);
+  if (skills.length) lines.push(`skills: ${skills.join(", ")}`);
+  for (const l of list(p.languages)) {
+    const n = typeof l === "string" ? l : str(l?.name);
+    if (str(n)) lines.push(`language: ${str(n)}${l?.level ? ` (${str(l.level)})` : ""}`);
+  }
+  return lines;
+}
+
+const FACTOR_WORDS = [
+  ["languages", /\b(language|english|french|dutch|german|spanish|bilingual|langue|taal)\b/i],
+  ["location", /\b(location|based|on.?site|remote|hybrid|city|relocat)/i],
+  ["certifications", /\b(certif|license|licence|accredit)/i],
+  ["studies", /\b(degree|master|bachelor|phd|diploma|studies|education|university)\b/i],
+  ["seniority", /\b(senior|junior|lead|head of|manager|principal)\b/i],
+  ["availability", /\b(available|availability|notice|start date|freelance)\b/i],
+  ["sector", /\b(sector|industry|banking|insurance|pharma|public sector|telecom|energy)\b/i],
+  ["experience", /\b(years?|experience)\b/i],
+];
+const factorOf = (c) => {
+  const t = `${str(c?.name)} ${str(c?.assess)}`;
+  const hit = FACTOR_WORDS.find(([, re]) => re.test(t));
+  return hit && FACTORS.includes(hit[0]) ? hit[0] : null;
+};
+
+export function scorePersonInput(body, today) {
+  const criteria = list(body.criteria)
+    .map((c, i) => ({ c, i }))
+    .filter(({ c }) => str(c?.name))
+    .map(({ c, i }) => ({ id: `c${i + 1}`, text: str(c.name), priority: c.type === "hard" ? "must-have" : "nice-to-have", factor: factorOf(c) }));
+  return {
+    asOf: today,
+    needTitle: str(body.needTitle) || "the open need",
+    criteria,
+    profileLines: personLines(body.person || {}),
+  };
+}
+
+const MARK = {
+  met: { score: 100, sure: "high" },
+  likely: { score: 70, sure: "medium" },
+  "not met": { score: 0, sure: "high" },
+  "not stated": { score: 0, sure: "low" },
+};
+
+/** Task output { marks[{ criterionId, status, profileLine }], traits, factorMarks, reasonLine } -> contract.
+    total: 0 to 100, the mean of the criterion scores weighted by the screen's weight (a hard criterion with
+    weight 0 counts 1); a hard criterion "not met" caps the total at 30. Null when there is no mark. */
+export function mapScorePerson(out, input, criteria) {
+  const marks = list(out?.marks);
+  const scores = input.criteria.map((ic, k) => {
+    const m = marks.find((x) => x?.criterionId === ic.id);
+    const st = MARK[m?.status] ?? MARK["not stated"];
+    const line = m?.profileLine ? str(m.profileLine) : "";
+    return {
+      name: ic.text,
+      score: st.score,
+      sure: st.sure,
+      why: m ? `${m.status}${line ? `: ${line}` : ": the profile does not say"}` : "not marked by the AI",
+      evidence: line ? [line] : [],
+      hard: ic.priority === "must-have",
+      weight: Number(criteria?.[Number(ic.id.slice(1)) - 1]?.weight) || 0,
+      k,
+    };
+  });
+  let total = null;
+  if (scores.length) {
+    const w = scores.map((s) => (s.weight > 0 ? s.weight : 1));
+    const sum = w.reduce((a, b) => a + b, 0);
+    total = Math.round(scores.reduce((a, s, i) => a + s.score * w[i], 0) / sum);
+    if (scores.some((s) => s.hard && s.why.startsWith("not met"))) total = Math.min(total, 30);
+  }
+  return {
+    scores: scores.map(({ name, score, sure, why, evidence }) => ({ name, score, sure, why, evidence })),
+    total,
+    reasonLine: out?.reasonLine ? str(out.reasonLine) : null,
+    traits: list(out?.traits).map((t) => str(t?.trait)).filter(Boolean),
+  };
+}
+
+/* ---- write-message ---- */
+
+const CHANNEL = { linkedin: "LinkedIn", inmail: "InMail", email: "email", mail: "email" };
+const STEP = { first: 1, intro: 1, reply: 1, follow: 2, "follow-up": 2, followup: 2, second: 2, last: 3, third: 3 };
+/* Starter base texts, in English: the task writes them in the asked language and drops a sentence whose fact is missing. */
+const STARTER = {
+  first: "Hello {firstName},\n\nI am a Business Manager and I am looking for a {role} for a client in {sector}. Your experience at {lastExperience} caught my eye. Would you be open to a short call this week?\n\n{signature}",
+  general: "Hello {firstName},\n\nI am a Business Manager and your experience at {lastExperience} caught my eye. We place consultants with clients on missions close to your profile. Would you be open to a short call this week?\n\n{signature}",
+  follow: "Hello {firstName},\n\nA short follow-up on my earlier message about the {role} mission. Would you be open to a short call this week?\n\n{signature}",
+  reply: "Hello {firstName},\n\nThank you for your message. I would be glad to tell you more about the {role} mission for a client in {sector}. Would you have 15 minutes for a call this week?\n\n{signature}",
+};
+
+export function writeMessageInput(body, today) {
+  const p = body.person || {};
+  const full = str(p.name) || [str(p.first ?? p.firstName), str(p.last ?? p.lastName)].filter(Boolean).join(" ");
+  const [firstName = "", ...rest] = full.split(/\s+/).filter(Boolean);
+  const pos0 = list(p.positions)[0] || {};
+  const step = body.step || {};
+  const intent = str(step.intent);
+  const n = Number(step.number);
+  const channel = CHANNEL[str(step.channel).toLowerCase()] ?? (CHANNELS.includes(step.channel) ? step.channel : "LinkedIn");
+  const lang = str(body.language).toLowerCase();
+  const title = str(body.need?.title);
+  /* The task rewrites a BASE TEXT with the placeholders {firstName}, {role}, {sector}, {lastExperience}, {signature}.
+     The step's own text is the base when the screen sends one; else a starter text by the kind of message. */
+  const low = intent.toLowerCase();
+  const inIntent = Number((low.match(/step\s*(\d+)/) || [])[1]);
+  const stepNo = Number.isInteger(n) && n > 0 ? n : inIntent > 0 ? inIntent : STEP[low] ?? (/follow|relance|second|third|last/.test(low) ? 2 : 1);
+  const kind = /reply|answer/.test(low) ? "reply" : stepNo > 1 ? "follow" : title ? "first" : "general";
+  const base = str(step.text) || str(body.template?.text ?? body.template) || STARTER[kind];
+  return {
+    language: LANGUAGES.includes(lang) ? lang : "en",
+    step: stepNo,
+    channel,
+    template: { case: title ? "specific mission" : "general", text: base },
+    person: {
+      firstName: str(p.firstName ?? p.first) || firstName,
+      lastName: str(p.lastName ?? p.last) || rest.join(" "),
+      headline: str(p.headline) || null,
+      currentRole: str(p.currentRole) || str(pos0.title) || str(p.title) || null,
+      currentCompany: str(p.currentCompany) || str(pos0.company) || str(p.company) || null,
+    },
+    role: title || null,
+    sector: str(body.need?.sector) || null,
+    criteria: list(body.criteria).map((c) => str(typeof c === "string" ? c : c?.name)).filter(Boolean),
+    signature: str(body.signature),
+    today,
+  };
+}
+
+/** Task output { language, subject, text } -> contract { subject, text }. */
+export function mapWriteMessage(out) {
+  return {
+    subject: out?.subject ? str(out.subject) : null,
+    text: out?.text ? str(out.text) : "",
+    language: out?.language ?? null,
+  };
+}

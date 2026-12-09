@@ -1,0 +1,30 @@
+{
+  "description": "Input of judge-criterion: one question and the numbered profile lines to judge it on. Mirrors judgeInput of the judge route: only these four fields.",
+  "type": "object",
+  "properties": {
+    "kind": { "type": "string", "enum": ["must", "nice"] },
+    "question": { "type": "string", "minLength": 1, "maxLength": 400 },
+    "levels": {
+      "description": "The level texts of a nice-to-have (at least 2); empty for a must-have. s may skip steps.",
+      "type": "array",
+      "maxItems": 11,
+      "items": {
+        "type": "object",
+        "properties": {
+          "s": { "type": "integer", "minimum": 1, "maximum": 10 },
+          "t": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["s", "t"],
+        "additionalProperties": false
+      }
+    },
+    "lines": {
+      "description": "The chosen lines of the profile, each numbered \"1. ...\", in any language.",
+      "type": "array",
+      "maxItems": 300,
+      "items": { "type": "string", "maxLength": 1004 }
+    }
+  },
+  "required": ["kind", "question", "levels", "lines"],
+  "additionalProperties": false
+}

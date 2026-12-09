@@ -1,0 +1,99 @@
+{
+  "note": "invented; the specialty's own name is ambiguous in English, a system the text names is kept",
+  "input": {
+    "text": "Déclarant en douane pour un transitaire à Liège. Vous établissez les déclarations dans PLDA et suivez les opérations de transit.",
+    "specialty": {
+      "fr": "transit",
+      "nl": "douane",
+      "en": "customs",
+      "from": "Déclarant en douane"
+    },
+    "terms": [
+      {
+        "term": "transit",
+        "langs": [
+          "fr",
+          "en"
+        ]
+      },
+      {
+        "term": "douane",
+        "langs": [
+          "fr",
+          "nl"
+        ]
+      },
+      {
+        "term": "déclarant en douane",
+        "langs": [
+          "fr"
+        ]
+      },
+      {
+        "term": "douanedeclarant",
+        "langs": [
+          "nl"
+        ]
+      },
+      {
+        "term": "customs broker",
+        "langs": [
+          "en"
+        ]
+      },
+      {
+        "term": "PLDA",
+        "langs": [
+          "fr",
+          "nl",
+          "en"
+        ]
+      },
+      {
+        "term": "déclarant douane transitaire",
+        "langs": [
+          "fr"
+        ]
+      }
+    ]
+  },
+  "expected": {
+    "verdicts": [
+      {
+        "keep": false,
+        "term": "transit",
+        "reason": "ambiguous"
+      },
+      {
+        "keep": true,
+        "term": "douane",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "déclarant en douane",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "douanedeclarant",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "customs broker",
+        "reason": "ok"
+      },
+      {
+        "keep": true,
+        "term": "PLDA",
+        "reason": "ok"
+      },
+      {
+        "keep": false,
+        "term": "déclarant douane transitaire",
+        "reason": "not_written"
+      }
+    ]
+  }
+}

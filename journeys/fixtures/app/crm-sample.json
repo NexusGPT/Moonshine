@@ -1,0 +1,64 @@
+{
+ "note": "Invented data: made-up CRM records for tests (the same as server/app/seed/builders/crm.mjs); no real person.",
+ "sample": true,
+ "bench": [
+  {
+   "id": "crm-b01",
+   "name": "Thibault Verhaegen",
+   "unit": "Projects unit",
+   "benchEnd": "2026-12-20",
+   "lastInterview": "2026-09-14",
+   "sample": true
+  },
+  {
+   "id": "crm-b02",
+   "name": "Camille Delobelle",
+   "unit": "Projects unit",
+   "benchEnd": "2027-01-15",
+   "lastInterview": "2026-10-02",
+   "sample": true
+  },
+  {
+   "id": "crm-b03",
+   "name": "Roel Pauwaert",
+   "unit": "Finance unit",
+   "benchEnd": "2026-12-31",
+   "lastInterview": "2026-08-21",
+   "sample": true
+  },
+  {
+   "id": "crm-b04",
+   "name": "Yasmine Hendrickx-Allal",
+   "unit": "Life Sciences",
+   "benchEnd": "2027-02-01",
+   "lastInterview": "2026-11-05",
+   "sample": true
+  }
+ ],
+ "pastCandidates": [
+  {
+   "id": "crm-c01",
+   "name": "Olivier Stassart",
+   "unit": "Projects unit",
+   "benchEnd": null,
+   "lastInterview": "2025-11-18",
+   "sample": true
+  },
+  {
+   "id": "crm-c02",
+   "name": "Mathéo D’Hondtsche",
+   "unit": "Projects unit",
+   "benchEnd": null,
+   "lastInterview": "2026-03-09",
+   "sample": true
+  },
+  {
+   "id": "crm-c03",
+   "name": "Fenna Kuppens",
+   "unit": "Finance unit",
+   "benchEnd": null,
+   "lastInterview": "2026-06-30",
+   "sample": true
+  }
+ ]
+}

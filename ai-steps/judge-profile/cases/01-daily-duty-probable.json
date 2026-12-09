@@ -1,0 +1,117 @@
+{
+  "note": "Probable from a daily duty",
+  "input": {
+    "asOf": "2026-06-15",
+    "needTitle": "Field Service Engineer, medical imaging",
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "3+ years servicing imaging equipment",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "c2",
+        "text": "Degree in electronics or biomedical engineering",
+        "priority": "must-have",
+        "factor": "studies"
+      },
+      {
+        "id": "c3",
+        "text": "Driving licence B",
+        "priority": "nice-to-have",
+        "factor": null
+      },
+      {
+        "id": "c4",
+        "text": "Based in Wallonia",
+        "priority": "nice-to-have",
+        "factor": "location"
+      }
+    ],
+    "profileLines": [
+      "location: Namur, Wallonia, Belgium",
+      "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia",
+      "education: Bachelor in Biomedical Engineering, Haute École de Namur, 2015 to 2018",
+      "language: French (native)",
+      "certification: Radiation protection for service staff, 2022"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "c1",
+        "status": "met",
+        "profileLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "criterionId": "c2",
+        "status": "met",
+        "profileLine": "education: Bachelor in Biomedical Engineering, Haute École de Namur, 2015 to 2018"
+      },
+      {
+        "criterionId": "c3",
+        "status": "likely",
+        "profileLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "criterionId": "c4",
+        "status": "met",
+        "profileLine": "location: Namur, Wallonia, Belgium"
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Works independently on site",
+        "basisLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "trait": "Safety-conscious",
+        "basisLine": "certification: Radiation protection for service staff, 2022"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "factor": "studies",
+        "mark": 4,
+        "basisLine": "education: Bachelor in Biomedical Engineering, Haute École de Namur, 2015 to 2018"
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": 4,
+        "basisLine": "location: Namur, Wallonia, Belgium"
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": 4,
+        "basisLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "factor": "seniority",
+        "mark": 4,
+        "basisLine": "experience: Field Service Engineer, Ostrelle SA, 2021-04 to present: CT and MRI maintenance, daily hospital visits across Wallonia"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "5 years servicing CT and MRI scanners; biomedical engineering bachelor; Namur; driving licence likely from site visits."
+  }
+}

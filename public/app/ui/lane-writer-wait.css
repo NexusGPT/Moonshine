@@ -1,0 +1,22 @@
+/* The drawing's own colours. */
+.ww{--ww-ink:#141414;--ww-sub:#5b616b;--ww-faint:#8b929e;--ww-line2:#eef0f3;--ww-blue:#0078d7;--ww-blue-ink:#005fb0;display:flex;flex-direction:column;justify-content:center;min-width:0;color:var(--ww-ink)}
+.ww-svg{display:block;width:100%;height:auto}
+.ww-cap{display:flex;align-items:center;gap:9px;margin-top:16px;padding-top:14px;border-top:1px solid var(--ww-line2);font:400 13.5px/1.5 var(--font,Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif)}
+.ww-cap b{font-weight:600}.ww-sp{flex:1}.ww-cap small{color:var(--ww-faint);font-size:12.5px;font-variant-numeric:tabular-nums}
+.ww-cap>svg{width:15px;height:15px;color:var(--ww-blue);flex:none}
+.ww-dots i{display:inline-block;width:4px;height:4px;border-radius:50%;background:var(--ww-ink);margin-left:3px;opacity:.25;animation:wwDot 1.2s infinite}.ww-dots i:nth-child(2){animation-delay:.2s}.ww-dots i:nth-child(3){animation-delay:.4s}
+.ww.ww-done .ww-dots{display:none}
+@keyframes wwDot{0%,60%,100%{opacity:.25}30%{opacity:1}}
+.ww .ww-pt{font:500 12px var(--font,Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif);fill:var(--ww-blue-ink)}
+.ww .ww-lab{font:500 11.5px var(--font,Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif);fill:var(--ww-sub)}
+/* the card: the scene at the drawing's size (704 x 236), smaller inside a narrower card, never cut; the card keeps the height it had (min-height set by the screen) */
+.ww-card{flex:1;padding:6px 12px 0}
+.ww-card .ww-svg{max-width:704px;aspect-ratio:704/236;margin:0 auto}
+.o01nn-scard.ww-on{justify-content:flex-start}
+/* the search box: one line (774 x 64) under the box's controls */
+.ww-line{margin-top:10px;padding:14px 0 0;border-top:1px solid var(--ww-line2)}
+.ww-line .ww-svg{max-width:774px;aspect-ratio:774/64}
+.ww-line .ww-cap{margin-top:10px;padding-top:12px}
+/* the hand-over: the scene, lifted over the page, fades while the real card comes in */
+.ww-ghost{position:fixed;z-index:30;pointer-events:none;margin:0;background:#fff}
+@media (prefers-reduced-motion:reduce){.ww-dots i{animation:none;opacity:.6}}

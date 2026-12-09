@@ -1,0 +1,194 @@
+/* J10: search by hand with every field (docs/test-plan/tests-search.md, rows J10#1 to J10#9).
+   Invented data only: the open need is the invented need "Data engineer" of Brivane Group (sample/invented-names.json);
+   every typed value is a plain value of the page file of search values (lists.js) or an invented word.
+   Red first: J10#1 "J10: expected: the title in "Your search"" (the open need "Data engineer" is not drawn today).
+   L3 (sign in as a cast account) is used when the runner has it (app.signIn); until then the app opens as it is today (rule T4).
+   Round 2: every locator of a kept screen comes from the screen's code or from a seed click test (source beside it). */
+
+import { test, expect, step } from "../lib/journey.mjs";
+
+/* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
+const LOC = {
+  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
+  "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
+  "search:wayManual": '[data-s-way="manual"]', // public/app/ui/screen.js:316, drive-search.mjs:45
+  "manual:sheet": ".o01sheet.w-manual", // screen.js:611
+  "manual:summaryHead": ".o01man aside .o01lab", // the label "Your search" (with a count beside it): public/app/ui/screen.js:606
+  "manual:summary": ".o01man aside .o01sum", // "Your search" rows: journeys/seed-drives/drive-search.mjs:45
+  "manual:sources": ".o01man aside .o01by", // the two sources: drive-search.mjs:45
+  "manual:section": ".o01ns", // the 7 sections: drive-search.mjs:46
+  "manual:suggestion": ".o01sugg", // suggested values: drive-search.mjs:47
+  "manual:chipInc": ".o01man section .o01v.inc", // chips (Can have): drive-search.mjs:57
+  "manual:chipExc": ".o01man section .o01v.exc", // chips left out: drive-search.mjs:57
+  "manual:find": "[data-s-ta]", // the typing box of a list field: drive-search.mjs:59
+  "manual:dropdown": ".o01sl-dd", // the list under the box: drive-search.mjs:60
+  "manual:tag": ".o01sl-tag", // "Searched on ..." tag: drive-search.mjs:62
+  "manual:none": ".o01sl-none", // a city not in the list: drive-search.mjs:68
+  "manual:addRow": ".o01sl-o.add", // the "live search" row: drive-search.mjs:68
+  "manual:prof": "[data-s-prof]", // proficiency levels: drive-search.mjs:73
+  "manual:seniorFind": "[data-s-of]", // seniority find box: drive-search.mjs:75
+  "manual:option": ".o01op", // the seniority values: drive-search.mjs:75
+  "manual:rangeFrom": '[data-s-r="0"]', // years from: public/app/ui/screen.js:578
+  "manual:rangeTo": '[data-s-r="1"]', // years to: screen.js:578
+  "manual:keywords": "[data-s-kexpr]", // the keyword box: screen.js:583, drive-search.mjs:77
+  "manual:keywordWarn": ".o01sl-stop", // the note / warning on ignored words: drive-search.mjs:77
+  "manual:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40
+  "manual:spotlights": '[data-s-sec="spot"]', // the Spotlights section: screen.js (data-s-sec), data.js:185
+};
+const FIELD = { industries: '[data-s-grp="ind"]', locations: '[data-s-grp="loc"]', languages: '[data-s-grp="lang"]', titles: '[data-s-grp="titles"]', seniority: '[data-s-grp="level"]', years: '[data-s-grp="years"]', keywords: '[data-s-grp="key"]', spotlights: '[data-s-grp="spot"]' }; // drive-search.mjs:57-77, data.js:179-185
+const sel = (page, key) => page.locator(LOC[key]);
+const inSummary = (page, text) => sel(page, "manual:summary").filter({ hasText: text }).first();
+async function openField(page, name, M) {
+  const f = page.locator(FIELD[name]).first();
+  await expect(f, M).toBeVisible();
+  await f.click();
+}
+
+test("J10: search by hand with every field", async ({ page, app, ids, plant }) => {
+  // ---- plant at the head: N1 and x.ui with N1 open
+  const n1 = ids.next();
+  await plant.doc("x.needs", [
+    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: 10, people: [], invented: true },
+  ]);
+  await plant.doc("x.ui", { open: 0 });
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
+
+  await step("J10#1", async () => {
+    const M = `J10: expected: the title in "Your search"`;
+    await page.goto("/app/ui/index.html");
+    await expect(sel(page, "home:needEntry").first(), M).toBeVisible();
+    await sel(page, "home:needEntry").first().click();
+    await expect(sel(page, "need:newSearch").first(), M).toBeVisible(); // signed J10.1: "New search" on the Need page
+    await sel(page, "need:newSearch").first().click();
+    await expect(sel(page, "search:wayManual"), M).toBeVisible();
+    await sel(page, "search:wayManual").click(); // the way "Select manually"
+    await expect(sel(page, "manual:section"), M).toHaveCount(7); // the fields in 7 sections
+    await expect(sel(page, "manual:summaryHead").filter({ hasText: /^Your search/ }).first(), M).toBeVisible();
+    await expect(sel(page, "manual:sources"), M).toHaveCount(2); // the two sources
+    await expect(sel(page, "manual:tag").or(page.getByText(/Searched on the people search/i)).first(), M).toBeVisible(); // job titles marked "Searched on the people search"
+    await expect(page.getByText(/Searched on the people search/i).first(), M).toBeVisible();
+    await expect(inSummary(page, "Data engineer"), M).toHaveCount(0); // absent before the act
+    await expect(sel(page, "manual:suggestion").filter({ hasText: "Data engineer" }).first(), M).toBeVisible(); // the suggested title of the open need
+    await sel(page, "manual:suggestion").filter({ hasText: "Data engineer" }).first().click();
+    await expect(inSummary(page, "Data engineer"), M).toBeVisible();
+  });
+
+  await step("J10#2", async () => {
+    const M = "J10: expected: the chips";
+    await openField(page, "industries", M);
+    const box = sel(page, "manual:find");
+    await expect(box, M).toBeVisible();
+    const before = await sel(page, "manual:chipInc").count();
+    await box.click();
+    await box.fill("softw");
+    await expect(page.locator(".o01sl-dd mark").first(), M).toBeVisible(); // the typing narrows and marks the match (drive-search.mjs:60)
+    await page.keyboard.press("Enter"); // Enter adds a chip
+    await expect(sel(page, "manual:chipInc"), M).toHaveCount(before + 1);
+    await box.fill("util");
+    await page.keyboard.press("Shift+Enter"); // Shift Enter adds one marked as left out
+    await expect(sel(page, "manual:chipExc"), M).toHaveCount(1);
+  });
+
+  await step("J10#3", async () => {
+    const M = "J10: expected: the area chip";
+    await openField(page, "locations", M);
+    await sel(page, "manual:find").click();
+    await expect(sel(page, "manual:dropdown").locator(".o01sl-o.grp").first(), M).toBeVisible(); // regions, countries and metro areas by group
+    const before = await sel(page, "manual:chipInc").count();
+    await sel(page, "manual:find").fill("bruss");
+    await sel(page, "manual:dropdown").locator('[data-s-tav="Brussels Area, Belgium"]').click(); // drive-search.mjs:67
+    await expect(sel(page, "manual:chipInc"), M).toHaveCount(before + 1);
+    await sel(page, "manual:find").fill("ghent"); // a city not in the list
+    await expect(sel(page, "manual:none"), M).toHaveCount(1); // offered as a live people search (drive-search.mjs:68)
+    await expect(sel(page, "manual:addRow"), M).toHaveCount(1);
+    await sel(page, "manual:addRow").click();
+    await expect(sel(page, "manual:chipInc").filter({ hasText: /Ghent/i }).first(), M).toBeVisible();
+  });
+
+  await step("J10#4", async () => {
+    const M = "J10: expected: the language chip with its level";
+    await openField(page, "languages", M);
+    await sel(page, "manual:find").click();
+    await sel(page, "manual:find").fill("dutch");
+    await expect(sel(page, "manual:chipInc").filter({ hasText: /Dutch/i }), M).toHaveCount(0); // absent before
+    await page.keyboard.press("Enter");
+    await expect(sel(page, "manual:prof"), M).toHaveCount(5); // five proficiency levels
+    await sel(page, "manual:prof").nth(3).click(); // the fourth of the five levels (drive-search.mjs:73)
+    await expect(sel(page, "manual:chipInc").filter({ hasText: /Dutch/i }).first(), M).toBeVisible();
+    await expect(page.locator(".o01sl-lv button.on"), M).toContainText(/Full professional/i);
+  });
+
+  await step("J10#5", async () => {
+    const M = "J10: expected: the title chip";
+    await openField(page, "titles", M);
+    await sel(page, "manual:find").click();
+    await sel(page, "manual:find").fill("Analytics engineer");
+    await expect(sel(page, "manual:chipInc").filter({ hasText: "Analytics engineer" }), M).toHaveCount(0); // absent before
+    await expect(sel(page, "manual:addRow").first(), M).toBeVisible(); // an "Add" row
+    await page.keyboard.press("Enter");
+    await expect(sel(page, "manual:chipInc").filter({ hasText: "Analytics engineer" }).first(), M).toBeVisible();
+  });
+
+  await step("J10#6", async () => {
+    const M = "J10: expected: the value ticked";
+    await openField(page, "seniority", M);
+    await expect(sel(page, "manual:option"), M).toHaveCount(10); // 10 values with a find box
+    await expect(page.locator(".o01op.on"), M).toHaveCount(0); // absent before
+    await sel(page, "manual:seniorFind").fill("sen");
+    await page.keyboard.press("Enter"); // Enter ticks the first match (drive-search.mjs:75)
+    await expect(page.locator(".o01op.on").filter({ hasText: /Senior/i }).first(), M).toBeVisible();
+  });
+
+  await step("J10#7", async () => {
+    const M = `J10: expected: the range in "Your search"`;
+    await openField(page, "years", M);
+    await expect(inSummary(page, /3 to 8/), M).toHaveCount(0); // absent before
+    await sel(page, "manual:rangeFrom").fill("3");
+    await sel(page, "manual:rangeTo").fill("8");
+    await page.keyboard.press("Enter");
+    await expect(inSummary(page, /3 to 8 years/), M).toBeVisible();
+  });
+
+  await step("J10#8", async () => {
+    const M = `J10: expected: the keywords in "Your search"`;
+    await openField(page, "keywords", M);
+    const box = sel(page, "manual:keywords");
+    await expect(box, M).toBeVisible();
+    await expect(page.getByText("AND", { exact: false }).first(), M).toBeVisible();
+    await expect(page.getByText("OR", { exact: false }).first(), M).toBeVisible();
+    await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/skips|ignores/i); // the note on the words the search ignores
+    await box.fill("Python AND (Airflow OR Dagster)");
+    await box.dispatchEvent("input");
+    await expect(inSummary(page, /Dagster/), M).toBeVisible();
+    await expect(sel(page, "manual:keywordWarn").first(), M).not.toContainText(/ignores/i); // no warning yet: nothing quoted
+    await box.fill('"head of data"');
+    await box.dispatchEvent("input");
+    await expect(sel(page, "manual:keywordWarn").first(), M).toContainText(/ignores/i); // the warning on the quoted phrase that holds "of"
+    await expect(inSummary(page, /head of data/), M).toBeVisible();
+  });
+
+  await step("J10#9", async () => {
+    const M = "J10: expected: the search runs";
+    await expect(sel(page, "manual:spotlights"), M).toBeVisible();
+    await sel(page, "manual:spotlights").click(); // the section opens first (drive-search.mjs:78 does the same for "act")
+    await openField(page, "spotlights", M);
+    await expect(page.getByText("Open to work").first(), M).toBeVisible(); // six spotlights of the page file
+    await expect(page.getByText("More likely to respond").first(), M).toBeVisible();
+    const before = await runDocs();
+    await page.getByText("Open to work").first().click(); // the first of the six
+    await expect(inSummary(page, "Open to work"), M).toBeVisible();
+    await sel(page, "manual:run").first().click();
+    await expect.poll(runDocs, { message: M, timeout: 20000 }).toBe(before + 1); // one click, one run
+    expect(await runDocs(), M).toBe(before + 1);
+    await page.reload();
+    await expect(page.locator("#view").getByText(/Data engineer/).first(), M).toBeVisible(); // reload check
+    const searches = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? [];
+    const mine = JSON.stringify(searches.at(-1) ?? {});
+    for (const v of ["Data engineer", "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "Dagster", "head of data", "Open to work"]) {
+      expect(mine, `${M} (the stored search holds ${v})`).toContain(v);
+    }
+    const runs = await plant.sql("select key from app_state where key like '@server/people-run.%'");
+    expect(runs.length, M).toBe(before + 1);
+  });
+});

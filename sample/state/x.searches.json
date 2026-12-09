@@ -1,0 +1,27 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.searches",
+ "v": "1.2",
+ "d": [
+  {
+   "nameText": "Sample people search, exact title",
+   "src": "Sample people search",
+   "ic": "search",
+   "sched": "Every weekday at 07:00",
+   "found": 10,
+   "fresh": 4,
+   "state": "Scheduled",
+   "need": 0
+  },
+  {
+   "nameText": "CRM, people placed before",
+   "src": "CRM",
+   "ic": "database",
+   "sched": "Once, 2 December",
+   "found": 2,
+   "fresh": 0,
+   "state": "Done",
+   "need": 0
+  }
+ ]
+}

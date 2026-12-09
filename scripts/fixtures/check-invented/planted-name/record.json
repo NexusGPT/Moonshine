@@ -1,0 +1,4 @@
+{
+  "note": "Planted (invented test data): a person whose invented name is missing from sample/invented-names.json. node scripts/check-invented.mjs must exit 1 on this folder and name it.",
+  "person": { "name": "Zorvanth Pellucid", "company": "Brivane" }
+}

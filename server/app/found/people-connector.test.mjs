@@ -1,0 +1,55 @@
+// The door of the people-search routes to the connector of the settings (people-connector.mjs), against the contracts' fixture
+// connector (server/connectors/fixtures/people-search/). No outside call: the fixture holds invented people in memory.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+process.env.MOONSHINE_SETTINGS = path.join(here, "../../connectors/fixtures/settings.yaml");
+const D = await import(pathToFileURL(path.join(here, "people-connector.mjs")).href);
+const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.mjs")).href);
+
+test("the settings' people-search connector is the one loaded: the fixture's label and its functions", async () => {
+  const c = await D.peopleConnector();
+  assert.equal(c.name, "fixture");
+  assert.equal(c.label, "Fixture people search");
+  assert.equal(typeof c.connector.search, "function");
+  assert.equal(typeof c.connector.getProfile, "function");
+});
+
+test("the criteria of a search become the seven sections and one keyword text; a value of no section is never sent", () => {
+  const q = D.queryOf({ titles: ["Planner"], skills: ["scheduling"], locations: ["Antwerp"], companies: [], languages: ["Dutch"], industries: ["Construction"], keywords: [],
+    fields: { ind: { inc: ["Civil Engineering"] }, func: { inc: ["Engineering"] }, level: { inc: ["Senior"] }, csize: { inc: ["11-50 employees"] }, ctype: { inc: ["Privately Held"] },
+      loc: { inc: ["Ghent"] }, lang: { inc: ["English"] }, key: { inc: ["planning"], groups: [["site", "works"]] }, yrspos: { inc: ["2"] } } });
+  assert.deepEqual(q.sections, { ind: ["Civil Engineering", "Construction"], func: ["Engineering"], level: ["Senior"], csize: ["11-50 employees"], ctype: ["Privately Held"],
+    loc: ["Ghent", "Antwerp"], lang: ["English", "Dutch"] });
+  assert.equal(q.keywords, "Planner scheduling planning site works");
+  assert.deepEqual(D.queryOf({ fields: { loc: { inc: ["Ghent"] } } }), { sections: { loc: ["Ghent"] } });
+  assert.equal(D.isEmpty(D.queryOf({})), true);
+  assert.equal(D.isEmpty(D.queryOf({ fields: { loc: { inc: ["Ghent"] } } })), false);
+});
+
+test("a raw person becomes the app's person: no gender, no birth date, no age; the source is the connector", async () => {
+  const c = await D.peopleConnector();
+  const raw = (await c.connector.search({ sections: {}, keywords: "planner" })).people[0];
+  const p = D.personOf(raw, c.name);
+  assert.equal(p.id, raw.id); assert.equal(p.name, raw.name); assert.equal(p.title, "Planner"); assert.equal(p.company, "Talmerei");
+  assert.equal(p.headline, raw.headline); assert.equal(p.location, "Antwerp"); assert.equal(p.source, "fixture");
+  assert.deepEqual(p.languages, ["English"]); assert.deepEqual(p.skills, ["planning", "scheduling"]);
+  assert.deepEqual(p.experience, [{ title: "Planner", company: "Talmerei", from: "2020-03-01", to: null, current: true }]);
+  for (const k of ["gender", "birthDate", "birthYear", "age", "sex", "picture", "photo"]) assert.equal(k in p, false, k);
+});
+
+test("a connector's error word becomes a route's error word", () => {
+  const w = (code) => D.failOf(new ConnectorError(code)).code;
+  assert.deepEqual(["not-connected", "refused", "unavailable", "rate-limited", "not-found", "invalid"].map(w), ["unavailable", "refused", "unavailable", "unavailable", "not-found", "invalid"]);
+  assert.equal(D.failOf(new Error("x")).code, "unavailable");
+  assert.ok(!/x/.test(D.failOf(new Error("x")).message), "a raw message of a connector is never answered");
+});
+
+test("cost() is answered in the connector's own unit word; a connector without cost() answers none", async () => {
+  const c = await D.peopleConnector();
+  assert.deepEqual(await D.costOf(c, "profile"), { action: "profile", amount: 1, unit: "credits", label: "Fixture people search" });
+  assert.deepEqual(await D.costOf({ ...c, connector: { ...c.connector, cost: undefined } }, "profile"), { action: "profile", amount: null, unit: null, label: "Fixture people search" });
+});

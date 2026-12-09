@@ -1,0 +1,8 @@
+{
+  "object": "MessageList",
+  "items": [
+    { "object": "Message", "id": "msg-101", "provider_id": "p-101", "sender_id": "ACoAAinventedNeliah", "text": "Thanks, I am open to a call next week.", "attachments": [], "account_id": "acc-li-ok", "chat_id": "chat-001", "chat_provider_id": "2-invented-001", "timestamp": "2026-12-02T14:05:11.000Z", "is_sender": 0, "reactions": [], "seen": 0, "seen_by": {}, "hidden": 0, "deleted": 0, "edited": 0, "is_event": 0, "delivered": 1, "behavior": null, "original": "{}", "sender_attendee_id": "att-neliah", "message_type": "MESSAGE" },
+    { "object": "Message", "id": "msg-100", "provider_id": "p-100", "sender_id": "ACoAAinventedLiora", "text": null, "attachments": [], "account_id": "acc-li-ok", "chat_id": "chat-001", "chat_provider_id": "2-invented-001", "timestamp": "2026-12-02T09:30:00.000Z", "is_sender": 1, "reactions": [], "seen": 1, "seen_by": {}, "hidden": 0, "deleted": 0, "edited": 0, "is_event": 0, "delivered": 1, "behavior": null, "original": "{}", "sender_attendee_id": "att-liora", "message_type": "MESSAGE" }
+  ],
+  "cursor": null
+}

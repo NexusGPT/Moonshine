@@ -1,0 +1,60 @@
+{
+  "_format": "Recorded edge headers of a copy hosted on Nexus: invented test data. Each case is the headers of one request as the edge hands it to the app (Node's lower-case names), and the person sessionOf() must answer, or null. Every person, id and e-mail here is invented (sample/invented-names.json); the domains are reserved test domains.",
+  "cases": [
+    {
+      "case": "a signed-in person",
+      "headers": { "host": "moonshine.example.test", "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_ysolde", "x-vibe-user-email": "ysolde.vantreck@example.test" },
+      "person": { "id": "user_invented_ysolde", "email": "ysolde.vantreck@example.test", "name": "Ysolde Vantreck", "administrator": false }
+    },
+    {
+      "case": "a signed-in person, the e-mail with spaces and capitals",
+      "headers": { "x-vibe-auth-via": " session ", "x-vibe-user-id": " user_invented_corwin ", "x-vibe-user-email": "  Corwin.Halbeck@Example.TEST " },
+      "person": { "id": "user_invented_corwin", "email": "corwin.halbeck@example.test", "name": "Corwin Halbeck", "administrator": false }
+    },
+    {
+      "case": "the app's own token: no person",
+      "headers": { "x-vibe-auth-via": "app-token", "x-vibe-user-id": "user_invented_neliah", "x-vibe-user-email": "neliah.brustor@example.test" },
+      "person": null
+    },
+    {
+      "case": "a public request: no person",
+      "headers": { "x-vibe-auth-via": "public" },
+      "person": null
+    },
+    {
+      "case": "no edge headers at all",
+      "headers": { "host": "moonshine.example.test" },
+      "person": null
+    },
+    {
+      "case": "a session with no user id",
+      "headers": { "x-vibe-auth-via": "session", "x-vibe-user-id": "  ", "x-vibe-user-email": "tobiah.quellmar@example.test" },
+      "person": null
+    },
+    {
+      "case": "a session with no e-mail",
+      "headers": { "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_saskia" },
+      "person": null
+    },
+    {
+      "case": "a session whose e-mail is not an e-mail",
+      "headers": { "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_elric", "x-vibe-user-email": "elric mavendor" },
+      "person": null
+    },
+    {
+      "case": "an unknown value of via",
+      "headers": { "x-vibe-auth-via": "Session", "x-vibe-user-id": "user_invented_liora", "x-vibe-user-email": "liora.penhallow@example.test" },
+      "person": null
+    },
+    {
+      "case": "a header sent twice (Node joins the copies with a comma): no person",
+      "headers": { "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_dariusz, user_invented_amaya", "x-vibe-user-email": "amaya.corvellin@example.test" },
+      "person": null
+    },
+    {
+      "case": "a header the edge does not write is never read",
+      "headers": { "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_bram", "x-vibe-user-email": "bram.tolvaneer@example.test", "x-vibe-user-name": "Ines Vandaal", "x-vibe-user-role": "administrator" },
+      "person": { "id": "user_invented_bram", "email": "bram.tolvaneer@example.test", "name": "Bram Tolvaneer", "administrator": false }
+    }
+  ]
+}

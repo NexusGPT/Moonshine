@@ -1,0 +1,8 @@
+{
+  "object": "EmailList",
+  "items": [
+    { "object": "Email", "id": "mail-501", "account_id": "acc-ol-creds", "type": "OUTLOOK", "date": "2026-12-02T10:15:00.000Z", "role": "inbox", "folders": ["INBOX"], "folderIds": [], "message_id": "<m501@example.test>", "provider_id": "pv-501", "kind": "email", "body_plain": "Hello Liora, my CV is attached.", "body": "<p>Hello Liora, my CV is attached.</p>", "from_attendee": { "display_name": "Ines Vandaal", "identifier": "ines.vandaal@example.test", "identifier_type": "EMAIL_ADDRESS" }, "to_attendees": [{ "display_name": "Liora Penhallow", "identifier": "liora.penhallow@example.test", "identifier_type": "EMAIL_ADDRESS" }], "subject": "Contract manager role", "has_attachments": false, "origin": "unipile", "attachments": [], "thread_id": "th-50" },
+    { "object": "Email", "id": "mail-500", "account_id": "acc-ol-creds", "type": "OUTLOOK", "date": "2026-12-01T16:00:00.000Z", "role": "sent", "folders": ["SENT"], "folderIds": [], "message_id": "<m500@example.test>", "provider_id": "pv-500", "kind": "email", "body_plain": "Hi Ines, would you be open to a new role?", "body": "<p>Hi Ines</p>", "from_attendee": { "display_name": "Liora Penhallow", "identifier": "liora.penhallow@example.test", "identifier_type": "EMAIL_ADDRESS" }, "to_attendees": [{ "display_name": "Ines Vandaal", "identifier": "ines.vandaal@example.test", "identifier_type": "EMAIL_ADDRESS" }], "subject": "Contract manager role", "has_attachments": false, "origin": "unipile", "attachments": [], "thread_id": "th-50" }
+  ],
+  "cursor": null
+}

@@ -1,0 +1,12 @@
+{
+  "note": "InMail with a subject; the 'open to work' template holds no role, sector or experience placeholder, so those fields stay out.",
+  "input": {
+    "language": "en", "step": 1, "channel": "InMail",
+    "template": { "case": "open to work", "text": "Hello {firstName},\n\nI see you are open to new opportunities. I am a Business Manager and I place consultants with clients in energy, retail and industry. Would you send me your CV and tell me what you are looking for?\n\n{signature}" },
+    "person": { "firstName": "Saskia", "lastName": "Ondervel", "headline": "BI developer | open to freelance missions", "currentRole": "BI Developer", "currentCompany": "Sorrelune Systems" },
+    "role": "Data Engineer", "sector": "retail",
+    "criteria": ["3 years of data engineering", "Cloud data pipelines"],
+    "signature": "Ines Vandaal\nBusiness Manager", "today": "2026-11-12"
+  },
+  "expected": { "language": "en", "subject": "Consulting opportunities in energy, retail and industry", "text": "Hello Saskia,\n\nI see you are open to new opportunities. I am a Business Manager and I place consultants with clients in energy, retail and industry. Would you send me your CV and tell me what you are looking for?" }
+}

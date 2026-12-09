@@ -1,0 +1,35 @@
+# Test settings of the found store and the Connections tests (invented data): the fixture connectors, but the paid people search renidly.
+# The app starts on it with MOONSHINE_SETTINGS=server/connectors/fixtures/settings.yaml, and so does the
+# journey runner, so every lane proves itself before the sample connectors exist.
+# Restart to apply. Run the cases: npm run cases -- <step>
+
+product:
+  name: Test Agency
+  colour: "#336699"
+
+roles:
+  recruiter: Recruiter
+  lead: Team lead
+
+stages: [Sourced, Selected, Contacted, Replied, Interviewed, Submitted]
+
+contact_rules:
+  days_between_contacts: 30
+  max_open_needs_per_person: 2
+  contact_own_clients_people: false
+
+connectors:
+  crm: fixture
+  people-search: renidly
+  messaging: fixture
+  file-reading: fixture
+  typing-suggestions: fixture
+  company-logos: fixture
+  sign-in: fixture
+  scheduled-jobs: fixture
+  ai-steps: fixture
+
+ai_steps: {}
+
+timer:
+  every_minutes: 5

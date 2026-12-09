@@ -1,0 +1,1 @@
+{"note":"must: the lines speak of the field but not of the question","input":{"kind":"must","question":"Does the person hold a forklift licence?","levels":[],"lines":["1. Warehouse operator, Kadenwyck Foods SA, 2021 to 2024.","2. Picked and packed 300 orders a day."]},"expected":{"answer":false,"level":3}}

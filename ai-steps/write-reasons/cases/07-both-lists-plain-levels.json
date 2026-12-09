@@ -1,0 +1,28 @@
+{
+  "note": "invented test data: plain-text levels (level is a 1-based position), one addition and one new criterion in the same answer, a criterion with no levels, empty free words in some reasons",
+  "input": {
+    "needTitle": "Planificateur de maintenance",
+    "criteria": [
+      { "id": "lang", "name": "Néerlandais", "kind": "nice", "text": "Parle néerlandais au travail.", "levels": ["Comprend le néerlandais", "Parle couramment le néerlandais", "Langue maternelle ou équivalent"] },
+      { "id": "plc", "name": "Automates", "kind": "must", "text": "Programme des automates industriels.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["lang"], "weak": [], "new": [], "text": "parle couramment avec les équipes de Gand" },
+      { "kind": "yes", "good": ["lang"], "weak": [], "new": [], "text": "couramment, appels fréquents avec Gand" },
+      { "kind": "no", "good": [], "weak": ["lang"], "new": [], "text": "pas couramment, souci pour Gand" },
+      { "kind": "yes", "good": ["plc"], "weak": [], "new": [], "text": "astreinte le week-end acceptée" },
+      { "kind": "yes", "good": ["plc"], "weak": [], "new": [], "text": "d'accord pour l'astreinte" },
+      { "kind": "no", "good": [], "weak": ["plc"], "new": [], "text": "refuse toute astreinte" },
+      { "kind": "yes", "good": [], "weak": [], "new": [], "text": "" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [
+      { "id": "lang", "level": 2, "add": "Parle couramment le néerlandais, par exemple pour les appels avec une équipe à Gand.", "why": "Trois avis séparent les candidats sur le fait de parler couramment pour les échanges avec Gand.", "from": ["couramment", "Gand"] }
+    ],
+    "added": [
+      { "name": "Astreinte", "kind": "nice", "text": "Accepte d'être d'astreinte en dehors des heures de travail.", "why": "Trois avis parlent de l'astreinte.", "from": ["astreinte"] }
+    ]
+  }
+}

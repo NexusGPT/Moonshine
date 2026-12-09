@@ -1,0 +1,5 @@
+{
+  "note": "No need kept: need_id null, marks empty, the reason names each need by its title and its first unshown must-have. Dutch native does not make French probable.",
+  "input": {"lines":["1. experience: Payroll Specialist, Ibervane NV, 2020-01 to present: payroll for 400 staff","2. taal: Nederlands (moedertaal)"],"needs":[{"id":"n1","title":"Bilingual officer","criteria":[{"id":"c1","kind":"must","question":"French, fluent","levels":[]}]},{"id":"n2","title":"Civil engineer","criteria":[{"id":"c2","kind":"must","question":"Degree in civil engineering","levels":[]}]}],"today":"2026-12-09"},
+  "expected": {"need_id":null,"marks":[],"reason":"Bilingual officer: no French stated. Civil engineer: no civil engineering degree stated."}
+}

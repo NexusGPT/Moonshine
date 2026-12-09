@@ -1,0 +1,69 @@
+/* Screen reads of the People list and the candidate record: GET /api/screens/<id>. Thin: who calls,
+   parse the query, one use case (ONE SQL statement), check the answer against the contract, send it.
+
+   people, people-views          ?needId=<id> (absent: the caller's latest open need)
+   people-board                  ?needId= &group=status|stage (default status)
+   people-split                  ?needId= &personId= (absent: the best scored person)
+   peek, candidate, candidate-experience, candidate-activity, candidate-notes   ?personId=<id> (required) &needId= */
+
+import { requireRole } from "../../identity/index.mjs";
+import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
+import {
+  peopleReadSchema, peopleBoardReadSchema, peopleSplitReadSchema, peopleViewsReadSchema, peekReadSchema, candidateReadSchema,
+  candidateExperienceReadSchema, candidateActivityReadSchema, candidateNotesReadSchema, BOARD_GROUPS,
+} from "../../../../src/contracts/screens/api-people.mjs";
+import { readPeople } from "../../usecases/people/read-people.mjs";
+import { readPeopleBoard } from "../../usecases/people/read-people-board.mjs";
+import { readPeopleViews } from "../../usecases/people/read-people-views.mjs";
+import { readCandidate, readPeek, readPeopleSplit } from "../../usecases/people/read-candidate.mjs";
+import { readCandidateExperience, readCandidateActivity, readCandidateNotes } from "../../usecases/people/read-candidate-tabs.mjs";
+import { PeopleRefusal } from "../../usecases/people/refusal.mjs";
+
+const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+const text = (ctx, key) => (ctx.query.get(key) ?? "").trim() || null;
+
+function screen(id, schema, read, { needsPerson = false } = {}) {
+  return {
+    method: "GET",
+    path: `/api/screens/${id}`,
+    async handler(ctx) {
+      const me = await requireRole(ctx, "member");
+      if (!me) return;
+      const personId = text(ctx, "personId");
+      if (needsPerson && !personId) ctx.fail("invalid", "personId is required", "personId");
+      let data;
+      try {
+        data = await read(ctx, { memberId: me.member.id, needId: text(ctx, "needId"), personId });
+      } catch (e) {
+        if (!(e instanceof PeopleRefusal)) throw e;
+        ctx.json(ERROR_STATUS[e.code], { error: { code: e.code, message: e.message, field: e.field } });
+        return;
+      }
+      const envelope = { screen: id, at: nowIso(), data };
+      const r = schema.safeParse(envelope);
+      if (!r.success) {
+        console.error(`[people] ${id} answer outside its contract: ${JSON.stringify(r.error.issues.slice(0, 3))}`);
+        ctx.fail("internal", `the ${id} read is outside its contract`);
+      }
+      return r.data;
+    },
+  };
+}
+
+function boardGroup(ctx) {
+  const group = text(ctx, "group") ?? "status";
+  if (!BOARD_GROUPS.includes(group)) ctx.fail("invalid", `group must be one of ${BOARD_GROUPS.join(", ")}`, "group");
+  return group;
+}
+
+export const routes = [
+  screen("people", peopleReadSchema, (ctx, a) => readPeople(ctx.db, a)),
+  screen("people-board", peopleBoardReadSchema, (ctx, a) => readPeopleBoard(ctx.db, { ...a, group: boardGroup(ctx) })),
+  screen("people-split", peopleSplitReadSchema, (ctx, a) => readPeopleSplit(ctx.db, a)),
+  screen("people-views", peopleViewsReadSchema, (ctx, a) => readPeopleViews(ctx.db, a)),
+  screen("peek", peekReadSchema, (ctx, a) => readPeek(ctx.db, a), { needsPerson: true }),
+  screen("candidate", candidateReadSchema, (ctx, a) => readCandidate(ctx.db, a), { needsPerson: true }),
+  screen("candidate-experience", candidateExperienceReadSchema, (ctx, a) => readCandidateExperience(ctx.db, a), { needsPerson: true }),
+  screen("candidate-activity", candidateActivityReadSchema, (ctx, a) => readCandidateActivity(ctx.db, a), { needsPerson: true }),
+  screen("candidate-notes", candidateNotesReadSchema, (ctx, a) => readCandidateNotes(ctx.db, a), { needsPerson: true }),
+];

@@ -1,0 +1,152 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. key: the row's key; v and d: the envelope the page reads ({ v, d }, public/app/ui/store.js get); value: a server row written as it is. A key nameText is written as name (a label that is not a person or a company). Every person, company, address and message is invented (sample/invented-names.json, sample/roster.json).",
+ "key": "x.spec",
+ "v": "1.2",
+ "d": {
+  "c3": {
+   "type": "Sector",
+   "ic": "hard-hat",
+   "def": "Years of data work on engineering or construction projects: plants, sites, project costs or schedules.",
+   "assess": [
+    "Count the years of each role that kept project data",
+    "A contractor or an engineering firm counts in full",
+    "A support role far from the projects counts for half"
+   ],
+   "keys": [
+    "engineering",
+    "construction",
+    "project data",
+    "plant",
+    "site"
+   ],
+   "scale": [
+    [
+     0,
+     "No engineering data",
+     ""
+    ],
+    [
+     1,
+     "A course on the sector",
+     ""
+    ],
+    [
+     2,
+     "One internship",
+     ""
+    ],
+    [
+     3,
+     "One short assignment",
+     ""
+    ],
+    [
+     4,
+     "1 year",
+     ""
+    ],
+    [
+     5,
+     "2 to 3 years",
+     "Example: 3 years keeping a plant's project data"
+    ],
+    [
+     6,
+     "4 years",
+     ""
+    ],
+    [
+     7,
+     "5 years or more",
+     ""
+    ],
+    [
+     8,
+     "5 years and a lead role",
+     ""
+    ],
+    [
+     9,
+     "8 years",
+     ""
+    ],
+    [
+     10,
+     "10 years or more",
+     ""
+    ]
+   ]
+  },
+  "c4": {
+   "type": "Languages",
+   "ic": "languages",
+   "def": "Works in Dutch and in English with the plant teams and with the client.",
+   "assess": [
+    "Read the languages section first",
+    "Then the language of the profile and of the roles"
+   ],
+   "keys": [
+    "Dutch",
+    "English",
+    "bilingual"
+   ],
+   "scale": [
+    [
+     0,
+     "One of the two is missing",
+     ""
+    ],
+    [
+     1,
+     "One fluent, a few words of the other",
+     ""
+    ],
+    [
+     2,
+     "One fluent, the other at beginner level",
+     ""
+    ],
+    [
+     3,
+     "One fluent, the other at school level",
+     "Example: English listed as elementary"
+    ],
+    [
+     4,
+     "One fluent, the other read with ease",
+     ""
+    ],
+    [
+     5,
+     "One fluent, the other in daily work",
+     ""
+    ],
+    [
+     6,
+     "Both in daily work, one with effort",
+     ""
+    ],
+    [
+     7,
+     "Both in daily work",
+     ""
+    ],
+    [
+     8,
+     "Both fluent",
+     ""
+    ],
+    [
+     9,
+     "Both fluent, one native",
+     ""
+    ],
+    [
+     10,
+     "Both native",
+     ""
+    ]
+   ]
+  }
+ }
+}

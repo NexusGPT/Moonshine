@@ -1,0 +1,103 @@
+/* The "Add to CRM" side panel (crm-write.js). Classes start with bwp-. No coloured or thicker left edge on any box. The panel slides in once,
+   when it opens; a redraw does not animate it again. */
+.bwp-p{position:fixed;z-index:60;top:8px;right:8px;bottom:8px;width:560px;max-width:calc(100vw - 16px);display:flex;flex-direction:column;gap:12px;padding:16px 18px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 12px 32px rgba(16,24,40,.10),0 2px 6px rgba(16,24,40,.05);font-family:var(--font);color:var(--text);box-sizing:border-box}
+.bwp-p.fit{bottom:auto;max-height:calc(100vh - 16px)}
+.bwp-p.bwp-enter{animation:bwp-in .16s ease-out}
+@keyframes bwp-in{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+.bwp-p .ic{width:15px;height:15px}
+.bwp-p .sp{flex:1}
+.bwp-p .e{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bwp-smp{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:999px;background:var(--inset);color:var(--sub);font:italic 500 10.5px/1 var(--font)}
+.bwp-hd{display:flex;align-items:center;gap:8px;flex:none}
+.bwp-hd h2{margin:0;font:600 15px/1.2 var(--font);color:var(--ink)}
+.bwp-x{display:inline-grid;place-items:center;width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:var(--sub);cursor:pointer}
+.bwp-x:hover{background:var(--hover);color:var(--ink)}
+.bwp-tg{display:flex;align-items:center;gap:6px;flex:none;color:var(--sub);font-size:12.5px;margin-top:-6px}
+.bwp-tg b{font-weight:500;color:var(--text)}
+.bwp-tg .ic{width:13px;height:13px;color:var(--faint)}
+.bwp-dnc{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--bad-soft);color:var(--bad);font:600 11px/1 var(--font)}
+.bwp-dnc .ic{width:12px;height:12px}
+.bwp-body{flex:1 1 auto;min-height:0;overflow:auto;margin:0 -8px;padding:0 8px}
+.bwp-p.fit .bwp-body{flex:0 1 auto}
+
+/* a line: icon, grey label, value; on hover or focus the two small actions show */
+.bwp-r{position:relative;display:flex;align-items:center;gap:10px;min-height:28px;padding:0 6px;margin:0 -6px;border-radius:8px;outline:0}
+.bwp-r:hover,.bwp-r:focus-within,.bwp-r:focus{background:var(--bg)}
+.bwp-r>.ic{flex:none;width:14px;height:14px;color:var(--faint)}
+.bwp-l{flex:none;width:104px;color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bwp-v{flex:1 1 auto;min-width:0;color:var(--ink);font-size:13px;line-height:1.4;padding:4px 0}
+.bwp-v.wrap{white-space:normal}
+.bwp-ns{color:var(--faint)}
+.bwp-a{flex:none;display:none;align-items:center;gap:2px}
+.bwp-a.on,.bwp-r:hover .bwp-a,.bwp-r:focus-within .bwp-a,.bwp-r:focus .bwp-a{display:inline-flex}
+.bwp-b{height:24px;padding:0 7px;border:0;border-radius:6px;background:transparent;color:var(--sub);font:500 12px/1 var(--font);cursor:pointer;white-space:nowrap}
+.bwp-b:hover{background:#fff;color:var(--ink);box-shadow:var(--sh-xs)}
+.bwp-keep{flex:none;height:22px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--blue-ink);font:500 12px/1 var(--font);cursor:pointer;white-space:nowrap}
+.bwp-keep:hover{background:var(--hover)}
+.bwp-lo{flex:none;color:var(--faint);font-size:12px}
+.bwp-r.out .bwp-v,.bwp-rl.out .t,.bwp-rl.out .y,.bwp-who .out{color:var(--faint);text-decoration:line-through}
+.bwp-r.bad{background:var(--bad-soft)}
+.bwp-r.bad .bwp-v{color:var(--bad)}
+.bwp-in{width:100%;box-sizing:border-box;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:7px;background:#fff;color:var(--ink);font:400 13px/1.3 var(--font)}
+textarea.bwp-in{height:auto;padding:6px 8px;resize:vertical}
+.bwp-in:focus{outline:0;border-color:var(--ink)}
+.bwp-chips{display:flex;flex-wrap:wrap;gap:4px;padding:0}
+.bwp-c{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;background:var(--inset);color:var(--text);font-size:12px;white-space:nowrap}
+.bwp-c small{color:var(--sub);font-size:11.5px}
+.bwp-chg{display:inline-flex;align-items:center;gap:6px}
+.bwp-chg .to{width:13px;height:13px;color:var(--faint)}
+.bwp-st{margin:10px 0 2px;color:var(--ink);font:600 13px/1.2 var(--font)}
+.bwp-hint{margin:6px 0 0;color:var(--sub);font-size:12.5px;line-height:1.45}
+
+/* the record header and the count line */
+.bwp-who{display:flex;flex-direction:column;gap:2px;padding:6px;margin:0 -6px;border-radius:8px;position:relative;outline:0}
+.bwp-who:hover,.bwp-who:focus-within{background:var(--bg)}
+.bwp-who b{font:600 15px/1.25 var(--font);color:var(--ink)}
+.bwp-who span.s{color:var(--text);font-size:13px}
+.bwp-who .bwp-a{position:absolute;right:6px;top:8px}
+.bwp-who:hover .bwp-a,.bwp-who:focus-within .bwp-a{display:inline-flex}
+.bwp-who .bwp-tk{vertical-align:-1px;margin-right:4px}
+.bwp-cnt{display:flex;align-items:center;gap:8px;flex:none;color:var(--sub);font-size:12.5px;margin-top:-6px}
+.bwp-cnt b{color:var(--ink);font-weight:600}
+.bwp-cnt .ic{width:13px;height:13px;color:var(--faint)}
+.bwp-sw{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 4px;border:0;background:transparent;color:var(--text);font:500 12.5px/1 var(--font);cursor:pointer}
+.bwp-sw i.t{position:relative;width:26px;height:15px;border-radius:999px;background:var(--line);transition:background .15s}
+.bwp-sw i.t::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.bwp-sw[aria-checked="true"] i.t{background:var(--ink)}
+.bwp-sw[aria-checked="true"] i.t::after{left:13px}
+.bwp-tk{display:none;flex:none;width:13px;height:13px;border:1px solid var(--faint);border-radius:4px;background:#fff;place-items:center;color:var(--sub);cursor:pointer;box-sizing:border-box}
+.bwp-tk.on{border-color:var(--sub)}
+.bwp-tk .ic{width:9px;height:9px;stroke-width:3}
+.bwp-p.choose .bwp-tk{display:inline-grid}
+.bwp-p.choose .bwp-r>.ic,.bwp-p.choose .bwp-rl>.ic{display:none}
+.bwp-rl{display:flex;align-items:baseline;gap:10px;min-height:28px;padding:4px 6px;margin:0 -6px;border-radius:8px;position:relative;font-size:13px;color:var(--ink);outline:0}
+.bwp-rl:hover,.bwp-rl:focus-within,.bwp-rl:focus{background:var(--bg)}
+.bwp-rl>.ic{width:14px;height:14px;color:var(--faint);align-self:center;flex:none}
+.bwp-rl>.bwp-tk{align-self:center}
+.bwp-rl .t{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bwp-rl .t small{color:var(--sub);font-size:12.5px}
+.bwp-rl .y{flex:none;color:var(--sub);font-size:12.5px;font-variant-numeric:tabular-nums}
+.bwp-rl .bwp-a{position:absolute;right:6px;top:3px;background:var(--bg)}
+.bwp-rl:hover .bwp-a,.bwp-rl:focus-within .bwp-a{display:inline-flex}
+
+/* the end of every review: one grey line, then the buttons */
+.bwp-meta{flex:none;color:var(--sub);font-size:12px;line-height:1.5}
+.bwp-meta b{color:var(--text);font-weight:500}
+.bwp-ft{display:flex;align-items:center;gap:8px;flex:none;padding-top:12px;border-top:1px solid var(--line-2)}
+.bwp-ft .muted{color:var(--sub);font-size:12px}
+.bwp-err,.bwp-note,.bwp-wk{display:flex;align-items:flex-start;gap:8px;flex:none;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:12.5px;line-height:1.45}
+.bwp-err{border-color:var(--bad-line);background:var(--bad-soft)}
+.bwp-err .ic,.bwp-note .ic,.bwp-wk .ic{flex:none;margin-top:1px;color:var(--sub)}
+.bwp-err .ic{color:var(--bad)}
+.bwp-err b{color:var(--bad);font-weight:600}
+.bwp-note b{color:var(--ink);font-weight:600}
+.bwp-spin{animation:bwp-spin 1s linear infinite}
+@keyframes bwp-spin{to{transform:rotate(360deg)}}
+.bwp-p.ro .bwp-body{opacity:.72}
+
+/* written, or already in CRM */
+.bwp-ok{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:4px 0 2px}
+.bwp-ok .tile{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--inset);color:var(--ink)}
+.bwp-ok h3{margin:4px 0 0;font:600 15px/1.25 var(--font);color:var(--ink)}
+.bwp-ok p{margin:0;color:var(--text);font-size:13px;line-height:1.5}
+.bwp-ok .row{display:flex;gap:8px;margin-top:8px}

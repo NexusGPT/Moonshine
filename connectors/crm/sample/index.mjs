@@ -1,0 +1,141 @@
+/* The sample CRM connector (kind crm, docs/connectors/crm.md): the five functions of the contract and the optional
+   views(), over invented files (files.mjs). It needs no key and makes no outside call.
+   Beyond the contract:
+     viewPeople({ id, after? })                     the people of one view of views(), a page at a time (views.mjs)
+     writeInterviewRecord({ personId, needId, notes }) -> { recordId, recordedAt, sample: true }
+                                                    an interview record kept in this process's memory only: getPerson
+                                                    shows it first in the history (kind "interview"); nothing is written
+     undoRecord(recordId) -> { ok: true } | { ok: false, error: { code, message, field } }
+                                                    takes it back within CRM_UNDO_MINUTES (src/contracts)
+   The default export is the registry's create({ settings, env, db }); createSample({ now, pageSize, dataDir,
+   rosterFile }) is the same connector with its clock, page size and files given (tests). */
+
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { ConnectorError } from "../../../server/connectors/errors.mjs";
+import contract from "../../../server/connectors/contracts/crm.mjs";
+import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelopes.mjs";
+import { matchesAllWords } from "./lib/fold.mjs";
+import { readFiles, historyOf } from "./files.mjs";
+import { VIEWS } from "./views.mjs";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(HERE, "../../..");
+const F = contract.functions;
+
+/** The input checked against the contract's input shape, or ConnectorError "invalid". */
+function input(fn, value) {
+  const r = F[fn].input.safeParse(value ?? {});
+  if (!r.success) throw new ConnectorError("invalid", `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim());
+  return r.data;
+}
+
+/** One page of `list` from the cursor `after` (the offset, as text). */
+function pageOf(list, after, size) {
+  let from = 0;
+  if (after !== undefined) {
+    if (!/^\d{1,6}$/.test(after)) throw new ConnectorError("invalid", "after: not a cursor of this connector");
+    from = Number(after);
+  }
+  const to = from + size;
+  return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
+}
+
+export function createSample({ now = () => new Date(), pageSize = 50, dataDir = path.join(HERE, "data"), rosterFile = path.join(ROOT, "sample/roster.json") } = {}) {
+  let files = null;
+  const data = () => (files ??= readFiles({ dataDir, rosterFile }));
+  const records = [];
+  let serial = 0;
+
+  const entry = (id) => {
+    const e = data().people.find((p) => p.person.id === id);
+    if (!e) throw new ConnectorError("not-found", `no person ${id} in the sample CRM`);
+    return e;
+  };
+  const personOf = (e) => ({
+    ...e.person,
+    history: [
+      ...records.filter((r) => r.personId === e.person.id).reverse().map((r) => ({ at: r.recordedAt, kind: "interview", text: r.notes })),
+      ...historyOf(e),
+    ],
+  });
+  const today = () => now().toISOString().slice(0, 10);
+
+  return {
+    label: "Sample CRM",
+    connect: {
+      async test() {
+        try {
+          data();
+          return { state: "connected" };
+        } catch (e) {
+          files = null;
+          return { state: "failed", reason: e.message };
+        }
+      },
+    },
+
+    async listNeeds(args) {
+      const { state = "open", after } = input("listNeeds", args);
+      return pageOf(data().needs.filter((n) => state === "all" || n.state === "open"), after, pageSize);
+    },
+    async getNeed(args) {
+      const { id } = input("getNeed", args);
+      const n = data().needs.find((x) => x.id === id);
+      if (!n) throw new ConnectorError("not-found", `no need ${id} in the sample CRM`);
+      return n;
+    },
+    async listPeople(args) {
+      const { query, after } = input("listPeople", args);
+      const people = data().people.filter((e) => !query || matchesAllWords(query, e.person.name));
+      return pageOf(people.map(personOf), after, pageSize);
+    },
+    async getPerson(args) {
+      const { id } = input("getPerson", args);
+      return personOf(entry(id));
+    },
+    async listClients(args) {
+      const { after } = input("listClients", args);
+      return pageOf(data().clients, after, pageSize);
+    },
+    async views(args) {
+      input("views", args);
+      return VIEWS.map(({ id, label }) => ({ id, label }));
+    },
+
+    async viewPeople(args) {
+      const id = typeof args?.id === "string" ? args.id : "";
+      const view = VIEWS.find((v) => v.id === id);
+      if (!view) throw new ConnectorError("not-found", `no view ${id} in the sample CRM`);
+      const day = today();
+      return pageOf(data().people.filter((e) => view.test(e, day)).map(personOf), args.after, pageSize);
+    },
+
+    async writeInterviewRecord(args) {
+      const notes = typeof args?.notes === "string" ? args.notes.trim() : "";
+      if (!notes) throw new ConnectorError("invalid", "notes: the notes of the interview are empty");
+      if (typeof args?.personId !== "string" || typeof args?.needId !== "string") throw new ConnectorError("invalid", "personId and needId are texts");
+      entry(args.personId);
+      if (!data().needs.some((n) => n.id === args.needId)) throw new ConnectorError("not-found", `no need ${args.needId} in the sample CRM`);
+      const recordedAt = now().toISOString();
+      serial += 1;
+      const r = { recordId: `interview-${serial}`, personId: args.personId, needId: args.needId, notes, recordedAt };
+      records.push(r);
+      return { recordId: r.recordId, recordedAt, sample: true };
+    },
+    async undoRecord(recordId) {
+      const i = records.findIndex((r) => r.recordId === recordId);
+      if (i < 0) return { ok: false, error: { code: "not-found", message: "This interview record no longer exists.", field: "recordId" } };
+      if (!crmUndoAllowed(records[i].recordedAt, now().toISOString())) {
+        return { ok: false, error: { code: "refused", message: `An interview record can be undone for ${CRM_UNDO_MINUTES} minutes only.`, field: null } };
+      }
+      records.splice(i, 1);
+      return { ok: true };
+    },
+  };
+}
+
+/* The registry's create({ settings, env, db }): the sample needs none of them. */
+export default function create() {
+  return createSample();
+}

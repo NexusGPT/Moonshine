@@ -1,0 +1,1 @@
+The Welcome page (the sign-in): its photograph is img/jar-stone.jpg, the product's own picture (a jar, no person); an agency replaces that file to show its own, while the name, the mark and the accent come from the settings file.

@@ -1,0 +1,34 @@
+{
+  "note": "A decline with a later month: wait, date is the 1st of that month.",
+  "input": {
+    "reply": "Merci, pas en ce moment. Recontactez-moi en mars.",
+    "thread": [
+      {
+        "from": "us",
+        "text": "Le poste de Procurement Lead pourrait-il vous intéresser ?",
+        "at": "2026-12-04 10:15"
+      }
+    ],
+    "needs": [
+      {
+        "id": "n1",
+        "title": "Procurement Lead",
+        "client": "Kadenwyck",
+        "place": "Antwerp"
+      }
+    ],
+    "channel": "email",
+    "today": "2026-12-09",
+    "files": []
+  },
+  "expected": {
+    "kind": "not_now",
+    "need_id": "n1",
+    "next_step": {
+      "action": "wait",
+      "text": "Wait until March: the person asks for a later contact",
+      "date": "2027-03-01"
+    },
+    "language": "fr"
+  }
+}

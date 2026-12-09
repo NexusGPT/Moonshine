@@ -1,0 +1,82 @@
+{
+  "note": "Silence is not stated: no certification line and no location line leave every status open and every factor mark null",
+  "input": {
+    "asOf": "2026-12-09",
+    "needTitle": "Compliance Manager",
+    "criteria": [
+      {
+        "id": "k1",
+        "text": "CIPP/E certification",
+        "priority": "must-have",
+        "factor": "certifications"
+      },
+      {
+        "id": "k2",
+        "text": "Based in Ghent",
+        "priority": "nice-to-have",
+        "factor": "location"
+      }
+    ],
+    "profileLines": [
+      "headline: Compliance consultant, open to new missions"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "k1",
+        "status": "not stated",
+        "profileLine": null
+      },
+      {
+        "criterionId": "k2",
+        "status": "not stated",
+        "profileLine": null
+      }
+    ],
+    "traits": [],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "sector",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "seniority",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "Headline only; certification and location not stated."
+  }
+}

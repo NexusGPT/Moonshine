@@ -1,0 +1,176 @@
+/* J16: Answer in the Inbox (docs/JOURNEYS.md J16; rows: docs/test-plan/tests-outreach-team.md).
+   Written before sign-in exists: today no one is signed in, the state routes answer 401 and the page draws its own sample,
+   so the first assertion on the planted waiting rows is red (J16#1). Every locator carries its source line. */
+import { readFileSync } from "node:fs";
+import { test, expect, step } from "../lib/journey.mjs";
+
+// LOC-BEGIN
+const MENU = '.side .nav a.ni[data-go="o01-inbox"]';
+const LOC = {
+  menuInbox: { sel: MENU, src: "public/app/ui/shell.js:12", screen: "o01-home", pre: [] },
+  list: { sel: ".o01ib-lc", src: "public/app/ui/screen-inbox.js:211", screen: "o01-inbox", pre: [] },
+  rows: { sel: ".o01ib-lw .o01ib-r[data-s-th]", src: "journeys/seed-drives/drive-inbox.mjs:26", screen: "o01-inbox", pre: [] },
+  turnMenu: { sel: '[data-s-menu="turn"]', src: "public/app/ui/screen-inbox.js:182", screen: "o01-inbox", pre: [] },
+  turnMe: { sel: '[data-s-turn="me"]', src: "public/app/ui/screen-inbox.js:185", screen: "o01-inbox", pre: ['[data-s-menu="turn"]'] },
+  yourTurn: { sel: ".o01ib-tp.me", src: "public/app/ui/screen-inbox.js:173", screen: "o01-inbox", pre: [] },
+  personGroup: { sel: ".o01ib-pg", src: "public/app/ui/screen-inbox.js:203", screen: "o01-inbox", pre: [] },
+  conversation: { sel: ".o01ib-cv", src: "journeys/seed-drives/drive-inbox.mjs:39", screen: "o01-inbox", pre: [] },
+  convName: { sel: ".o01ib-ch .tt b", src: "journeys/seed-drives/drive-inbox.mjs:28", screen: "o01-inbox", pre: [] },
+  stateLine: { sel: ".o01ib-sl2", src: "journeys/seed-drives/drive-inbox.mjs:48", screen: "o01-inbox", pre: [] },
+  needChip: { sel: ".o01ib-nc", src: "journeys/seed-drives/drive-inbox.mjs:48", screen: "o01-inbox", pre: [] },
+  colleagueLetter: { sel: ".o01ib-m.w-col", src: "journeys/seed-drives/drive-inbox.mjs:47", screen: "o01-inbox", pre: [".o01ib-lw [data-s-th=\"rietje\"]"] },
+  profileOpen: { sel: ".o01ib-who", src: "journeys/seed-drives/drive-inbox.mjs:52", screen: "o01-inbox", pre: [] },
+  profile: { sel: ".o01ib-pp", src: "public/app/ui/screen-inbox.js:353", screen: "o01-inbox", pre: [".o01ib-who"] },
+  profileRing: { sel: ".o01ib-pp .o01ib-nd .ring", src: "journeys/seed-drives/drive-inbox.mjs:53", screen: "o01-inbox", pre: [".o01ib-who"] },
+  profileCriteria: { sel: ".o01ib-pp .o01ib-cr", src: "journeys/seed-drives/drive-inbox.mjs:53", screen: "o01-inbox", pre: [".o01ib-who"] },
+  draftBtn: { sel: ".o01ib-cp [data-s-draft]", src: "journeys/seed-drives/drive-inbox.mjs:59", screen: "o01-inbox", pre: [] },
+  draftText: { sel: "[data-s-text]", src: "public/app/ui/screen-inbox.js:417", screen: "o01-inbox", pre: [] },
+  draftOn: { sel: ".o01ib-cp.on", src: "public/app/ui/screen-inbox.js:278", screen: "o01-inbox", pre: ["key:u"] },
+  draftReasons: { sel: ".o01ib-cp.on .o01ib-wy", src: "public/app/ui/screen-inbox.js:278", screen: "o01-inbox", pre: ["key:u"] },
+  draftDry: { sel: ".o01ib-dry", src: "public/app/ui/screen-inbox.js:280", screen: "o01-inbox", pre: ["key:u"] },
+  sampleAnswer: { sel: "[data-ai-sample]", src: "public/app/ui/ai-badge.js:13 (the Inbox draws no sample-answer line yet: listed)", screen: "o01-inbox", pre: ["key:u"] },
+  sendBtn: { sel: "[data-s-send]", src: "public/app/ui/screen-inbox.js:285", screen: "o01-inbox", pre: ["key:u"] },
+  dryLetter: { sel: ".o01ib-m.dry", src: "public/app/ui/screen-inbox.js:294", screen: "o01-inbox", pre: ["key:u", "[data-s-send]"] },
+  dryLetterLabel: { sel: ".o01ib-m.dry .o01ib-dl", src: "journeys/seed-drives/drive-inbox.mjs:63", screen: "o01-inbox", pre: ["key:u", "[data-s-send]"] },
+  doneBtn: { sel: "[data-s-done]", src: "public/app/ui/screen-inbox.js:300", screen: "o01-inbox", pre: [] },
+  application: { sel: '.o01ib-lw [data-s-th="fahd"]', src: "journeys/seed-drives/drive-inbox.mjs:78", screen: "o01-inbox", pre: [] },
+  noNeedChip: { sel: ".o01ib-nc.no", src: "journeys/seed-drives/drive-inbox.mjs:78", screen: "o01-inbox", pre: ['.o01ib-lw [data-s-th="fahd"]'] },
+  cvCard: { sel: ".o01ib-st .o01ib-fl", src: "public/app/ui/screen-inbox.js:303", screen: "o01-inbox", pre: ['.o01ib-lw [data-s-th="fahd"]'] },
+  addToNeed: { sel: ".o01ib-pp .o01ib-fa [data-s-add]", src: "journeys/seed-drives/drive-inbox.mjs:79", screen: "o01-inbox", pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc"] },
+  needOption: { sel: ".o01ib-so", src: "journeys/seed-drives/drive-inbox.mjs:80", screen: "o01-inbox", pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc", ".o01ib-pp .o01ib-fa [data-s-add]"] },
+  addOk: { sel: "[data-s-addok]", src: "journeys/seed-drives/drive-inbox.mjs:83", screen: "o01-inbox", pre: ['.o01ib-lw [data-s-th="fahd"]', ".o01ib-nc", ".o01ib-pp .o01ib-fa [data-s-add]"] },
+  profileNeeds: { sel: ".o01ib-pp .o01ib-ph", src: "journeys/seed-drives/drive-inbox.mjs:53", screen: "o01-inbox", pre: [".o01ib-who"] },
+  readingZone: { sel: ".o01ib-rs h2", src: "public/app/ui/screen-inbox.js:224", screen: "o01-inbox", pre: ["key:Escape"] },
+  seeEvery: { sel: '.o01ib-rs [data-s-turn="all"]', src: "public/app/ui/screen-inbox.js:224", screen: "o01-inbox&state=empty", pre: [] },
+  figuresRow: { sel: ".o01ib-k", src: "public/app/ui/screen-inbox.js:4 (the screen has no row of figures: listed)", screen: "o01-inbox", pre: [] },
+  applicationsTab: { sel: "[data-s-tab=\"apps\"]", src: "public/app/ui/screen-inbox.js:138 (no tab Applications, the group is New people: listed)", screen: "o01-inbox", pre: [] },
+};
+// LOC-END
+const at = (page, k) => page.locator(LOC[k].sel);
+let MSG = "";
+// every wait for a screen element is inside an expect() with the row's message (rule T14), also the one before a click or a fill
+const go = async (loc) => { await expect(loc, MSG).toBeVisible(); await loc.click(); };
+const put = async (loc, text) => { await expect(loc, MSG).toBeVisible(); await loc.fill(text); };
+
+const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
+function plantedData(roster, applicant) {
+  const win = {};
+  new Function("window", readFileSync(new URL("../../public/app/_data/data.js", import.meta.url), "utf8"))(win);
+  const D = JSON.parse(JSON.stringify(win.DATA));
+  D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
+  const who = roster.slice(0, 10).map((r, i) => (i === 2 ? applicant : r)); // the application of the sample is the person at place 2
+  D.people = who.map((r, i) => {
+    const p = D.people[i];
+    return { ...p, id: r.id, name: r.name, short: r.name, headline: r.headline, current: `${r.headline} at ${r.company}`, initials: r.firstName[0] + r.lastName[0],
+      positions: [{ ...p.positions[0], title: r.headline, company: r.company, to: "now" }], score: SCORES[i], rank: i + 1, stage: i === 2 ? "Sourced" : "Contacted", kept: i !== 2, source: "Invented sample profile" };
+  });
+  return { v: win.DATA_VERSION || 1, d: D };
+}
+const need1 = (me) => ({ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 6, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 2, tone: "ink", col: "#0078d7" });
+
+test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
+  const roster = plant.roster().people;
+  const n = ids.next();
+  const petra = { id: `applicant-${n}`, name: "Petra Quillane", firstName: "Petra", lastName: "Quillane", headline: "Data engineer", company: "Brivane" }; // P30, invented
+  const P04 = roster[3], P06 = roster[5]; // P04 and P06 of the plan: the people of the sample threads "dragos" and "esra" (screen-inbox.js:33, places 3 and 5)
+  const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
+  await plant.state("data", plantedData(roster, petra));
+  await plant.state("x.needs", { v: "1.2", d: [need1(me)] });
+  // x.inbox keeps only the state of each conversation (screen-inbox.js:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
+  const answered = { unread: false, own: 0, status: "answered", snooze: null, archived: false, need: 0, added: false, replies: [] };
+  const waiting = (person) => ({ ...answered, status: "waiting", person });
+  await plant.state("x.inbox", { v: 1, d: { c: {
+    dragos: waiting(3), esra: waiting(5), fahd: { ...waiting(2), own: null, need: null }, amelie: { ...answered, person: 8 }, bernard: { ...answered, person: 1 }, steven: { ...answered, person: 9 },
+    kevin: { ...answered, person: 4 }, ronny: { ...answered, person: 6 }, reginald: { ...answered, person: 0 }, rietje: { ...answered, person: 7, own: 1 } } } });
+
+  const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
+  await step("J16#1", async () => {
+    MSG = "J16: expected: the waiting rows";
+    // entry: side menu Outreach > Inbox (shell.js:12); signed in as R1 once the runner can (L3)
+    if (typeof app.signIn === "function") await app.signIn(page, "R1");
+    else await page.goto("/app/ui/index.html");
+    await go(at(page, "menuInbox"));
+    await expect(at(page, "list"), "J16: expected: the waiting rows (the list)").toBeVisible();
+    // the two waiting people are the planted P04 and P06 (red today: the page draws its own sample people)
+    await expect(page.locator(".o01ib-pg", { hasText: P04.name }), "J16: expected: the waiting rows").toHaveCount(1);
+    await expect(page.locator(".o01ib-pg", { hasText: P06.name }), "J16: expected: the waiting rows (P06)").toHaveCount(1);
+    await expect(at(page, "yourTurn").filter({ hasText: "Your turn" }), "J16: expected: the waiting rows (waiting on you 2)").toHaveCount(2);
+    // signed J16.1: no figures on top; the waiting rows are reached by the filter "Turn" › "My turn" (screen-inbox.js:185)
+    await go(at(page, "turnMenu"));
+    await go(at(page, "turnMe"));
+    await expect(at(page, "yourTurn").filter({ hasText: "Your turn" }), "J16: expected: the waiting rows (the filter My turn shows 2 rows)").toHaveCount(2);
+  });
+
+  await step("J16#2", async () => {
+    MSG = "J16: expected: the conversation opens beside the list";
+    const names = await page.locator(".o01ib-pg .l1 b").allInnerTexts();
+    expect(names.indexOf(P04.name), "J16: expected: the conversation opens beside the list (P04, the longest wait, first)").toBeLessThan(names.indexOf(P06.name));
+    await expect(at(page, "conversation"), "J16: expected: the conversation opens beside the list (absent before the click)").toHaveCount(0);
+    await go(at(page, "rows").first());
+    await expect(at(page, "conversation"), "J16: expected: the conversation opens beside the list").toHaveCount(1);
+    await expect(at(page, "convName"), "J16: expected: the conversation opens beside the list (P04's own)").toHaveText(P04.name);
+  });
+
+  await step("J16#3", async () => {
+    MSG = "J16: expected: the draft box";
+    await expect(at(page, "colleagueLetter"), "J16: expected: the draft box (the earlier contact by Jodie Varn)").not.toHaveCount(0);
+    await expect(page.locator(".o01ib-cp.on"), "J16: expected: the draft box (absent before key U)").toHaveCount(0);
+    await page.keyboard.press("u");
+    await expect(at(page, "draftOn"), "J16: expected: the draft box").toHaveCount(1);
+    await expect(at(page, "sampleAnswer").first(), "J16: expected: the draft box (Sample answer line beside the reading)").toContainText("Sample answer");
+  });
+
+  await step("J16#4", async () => {
+    MSG = "J16: expected: a dashed \"dry run\" message shows; the person still waits until E";
+    expect(typeof app.journal?.calls, "J16#4: needs the runner part L9: the journal of the outside calls the server made, per connector").toBe("function");
+    const before = await waitingN();
+    await expect(at(page, "draftReasons"), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (two reasons)").toHaveCount(2);
+    await expect(at(page, "draftDry"), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (Not sent: dry run)").toContainText("Not sent: dry run");
+    await expect(at(page, "dryLetter"), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (absent before Send)").toHaveCount(0);
+    await page.keyboard.press("Meta+Enter");
+    await expect(at(page, "dryLetter"), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E").toHaveCount(1);
+    expect(await waitingN(), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (still waiting)").toBe(before);
+    await page.keyboard.press("e");
+    await expect.poll(waitingN, { message: "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (after E: one less)" }).toBe(before - 1);
+    expect((await app.journal.calls("messaging")).length, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (no send in the journal)").toBe(0);
+    await page.reload();
+    expect(await waitingN(), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (after a reload)").toBe(before - 1);
+    const rows = await plant.sql("select value from app_state where key = $1", ["x.inbox"]);
+    expect(rows[0].value.d.c.dragos.status, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: answered)").toBe("done");
+    expect(rows[0].value.d.c.dragos.replies.length, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: the dry-run message)").toBe(1);
+  });
+
+  await step("J16#5", async () => {
+    MSG = "J16: expected: the person is in the need";
+    // signed J16.5: the application is a row of the group "New people" (screen-inbox.js:138)
+    await go(at(page, "application"));
+    await expect(at(page, "noNeedChip"), "J16: expected: the person is in the need (the application has no need yet)").toBeVisible();
+    await expect(at(page, "cvCard"), "J16: expected: the person is in the need (the CV of petra-quillane-cv.pdf)").toBeVisible();
+    await go(at(page, "noNeedChip"));
+    await expect(at(page, "sampleAnswer").first(), "J16: expected: the person is in the need (Sample answer line beside the fit)").toContainText("Sample answer");
+    await page.keyboard.press("a");
+    await expect(at(page, "needOption"), "J16: expected: the person is in the need (the open needs)").not.toHaveCount(0);
+    await go(at(page, "addOk"));
+    await expect(at(page, "profileNeeds").first(), "J16: expected: the person is in the need (In 1 need)").toContainText("In 1 need");
+    await expect(page.locator(".o01ib-pp"), "J16: expected: the person is in the need (Data engineer)").toContainText("Data engineer");
+    await page.reload();
+    await expect(page.locator(".o01ib-pp, .o01ib-nc"), "J16: expected: the person is in the need (after a reload)").toContainText("Data engineer");
+    const rows = await plant.sql("select value from app_state where key = 'data'");
+    const person = rows[0].value.d.people.find((p) => p.name === "Petra Quillane");
+    expect(["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"], "J16: expected: the person is in the need (data home data: her stage is one of the six words)").toContain(person.stage);
+  });
+
+  await step("J16#6", async () => {
+    MSG = "J16: expected: every conversation listed";
+    // the other waiting reply is answered as in J16#4 (U, mod Enter, E), Q11
+    await go(page.locator('[data-s-th="esra"]'));
+    await page.keyboard.press("u");
+    await page.keyboard.press("Meta+Enter");
+    await page.keyboard.press("e");
+    await page.keyboard.press("Escape");
+    await expect(at(page, "readingZone"), "J16: expected: every conversation listed (nobody waits on you)").toHaveText(/Nobody waits on you|wait on you/);
+    await expect(at(page, "seeEvery"), "J16: expected: every conversation listed (See every thread)").toBeVisible();
+    await go(at(page, "seeEvery"));
+    await expect(at(page, "rows"), "J16: expected: every conversation listed (the 10 planted threads)").toHaveCount(10);
+  });
+});

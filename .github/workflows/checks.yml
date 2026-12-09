@@ -1,0 +1,199 @@
+# The public checks (J3.6, R-014). They run on every push and every pull request, from this repository or from a copy,
+# and read no stored value of the repository: no job names one, the token is read-only, and checkout keeps no
+# credential. Connectors are checked against their recorded, invented answers; AI steps run on the canned runner.
+# The database is a Postgres of the job itself: user "app", trust sign-in, no password.
+name: public checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATABASE_URL: postgres://app@127.0.0.1:54329/app_test
+
+jobs:
+  list:
+    name: list the connectors and AI steps
+    runs-on: ubuntu-latest
+    outputs:
+      kinds: ${{ steps.list.outputs.kinds }}
+      steps: ${{ steps.list.outputs.steps }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: list
+        run: node .github/scripts/list-checks.mjs matrix >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: the settings file is valid
+        run: node server/settings/check.mjs
+      - name: the nine connectors load
+        run: node server/server.mjs --check
+      - name: the rules of docs/CONTRACT.md
+        run: node scripts/check-policies.mjs
+      - name: the tests of these checks and of the export
+        run: node --test .github/tests/*.test.mjs
+
+  server-tests:
+    name: server tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  journeys:
+    name: click tests (journeys)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run journeys
+
+  contracts:
+    name: contract tests (${{ matrix.kind }})
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(needs.list.outputs.kinds) }}
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_DB: app_test
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["54329:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: every connector of the kind, and its fixture
+        env:
+          KIND: ${{ matrix.kind }}
+        run: node .github/scripts/list-checks.mjs contracts "$KIND"
+
+  cases:
+    name: case tests (${{ matrix.step }})
+    needs: list
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        step: ${{ fromJSON(needs.list.outputs.steps) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: the step's folder, its input format and its cases (canned runner, no key)
+        env:
+          STEP: ${{ matrix.step }}
+        run: npm run cases -- "$STEP"
+
+  markers:
+    name: private-marker scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: every class at 0 (the public patterns, and the invented test patterns for the firm classes)
+        env:
+          MS_FIRM_PATTERNS: scan/fixtures/test-firm-patterns.json
+        run: node scripts/scan-markers.mjs --classes all --list
+
+  secret-scan:
+    name: secret scanner
+    runs-on: ubuntu-latest
+    env:
+      GITLEAKS_VERSION: 8.21.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: fetch gitleaks (a pinned release, checked against its checksum file)
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION"
+          tarball="gitleaks_$GITLEAKS_VERSION"_linux_x64.tar.gz
+          curl -sSfL -o "$RUNNER_TEMP/$tarball" "$base/$tarball"
+          curl -sSfL -o "$RUNNER_TEMP/checksums.txt" "$base/gitleaks_$GITLEAKS_VERSION"_checksums.txt
+          (cd "$RUNNER_TEMP" && grep " $tarball\$" checksums.txt | sha256sum --check --strict)
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+      - name: no secret in any commit of the branch
+        run: '"$RUNNER_TEMP/gitleaks" git --config .gitleaks.toml --redact --no-banner --exit-code 1 .'

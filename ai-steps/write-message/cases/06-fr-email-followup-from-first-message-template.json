@@ -1,0 +1,11 @@
+{
+  "note": "Step 2 written from a first-message template, email: greeting, one clause back, the first question; the introduction, the sectors and the second request are dropped.",
+  "input": {
+    "language": "fr", "step": 2, "channel": "email",
+    "template": { "case": "general", "text": "Bonjour {firstName},\n\nJe suis Business Manager et j'ai vu votre profil. Nous travaillons avec des clients dans l'énergie, le retail et l'industrie. Seriez-vous ouvert à un court appel ? Si oui, envoyez-moi votre CV et vos disponibilités.\n\n{signature}" },
+    "person": { "firstName": "Elric", "lastName": "Mavendor", "headline": "Consultant SAP FI/CO", "currentRole": "SAP FI/CO Consultant", "currentCompany": null },
+    "role": null, "sector": null, "criteria": ["SAP FI/CO", "Français et néerlandais"],
+    "signature": "Bram Tolvaneer\nBusiness Manager", "today": "2026-11-19"
+  },
+  "expected": { "language": "fr", "subject": "Suite à mon précédent message", "text": "Bonjour Elric,\n\nJe reviens vers vous suite à mon précédent message. Seriez-vous ouvert à un court appel ?" }
+}

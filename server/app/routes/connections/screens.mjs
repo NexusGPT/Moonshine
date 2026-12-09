@@ -1,0 +1,58 @@
+/* The four screen reads of connected accounts (thin: identity, one use case, the envelope). */
+
+import { PRODUCTS } from "../../../../src/contracts/index.mjs";
+import {
+  connectionsReadSchema, connectSigninReadSchema, connectionsTeamReadSchema, connectionHistoryReadSchema,
+} from "../../../../src/contracts/screens/api-connections.mjs";
+import { readConnections, readConnectSignin, readConnectionsTeam, readConnectionHistory } from "../../usecases/connections/index.mjs";
+import { deps } from "./_deps.mjs";
+import { requireMember, isoNow } from "./_http.mjs";
+
+/** The drawing's short account names (`&a=li|rec|ol`) and the product names. */
+const SHORT = { li: "LinkedIn", rec: "LinkedIn Recruiter", ol: "Outlook", sn: "LinkedIn" };
+function productOf(ctx, fallback) {
+  const raw = ctx.query.get("product") ?? ctx.query.get("a");
+  if (raw === null) return fallback;
+  const product = SHORT[raw] ?? raw;
+  if (!PRODUCTS.includes(product)) ctx.fail("invalid", `Unknown account "${raw}"; known: ${PRODUCTS.join(", ")}`, "product");
+  return product;
+}
+
+const envelope = (schema, screen, data) => schema.parse({ screen, at: isoNow(deps.now()), data });
+
+export const routes = [
+  {
+    method: "GET", path: "/api/screens/connections",
+    handler: async (ctx) => {
+      const me = await requireMember(ctx); if (!me) return;
+      return envelope(connectionsReadSchema, "connections", await readConnections(ctx.db, { memberId: me.member.id, env: deps.env }));
+    },
+  },
+  {
+    method: "GET", path: "/api/screens/connect-signin",
+    handler: async (ctx) => {
+      const me = await requireMember(ctx); if (!me) return;
+      const product = productOf(ctx, "LinkedIn");
+      return envelope(connectSigninReadSchema, "connect-signin", await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: deps.env }));
+    },
+  },
+  {
+    method: "GET", path: "/api/screens/connections-team",
+    handler: async (ctx) => {
+      const me = await requireMember(ctx); if (!me) return;
+      const data = await readConnectionsTeam(ctx.db, { memberId: me.member.id, teamId: me.team?.id ?? null, env: deps.env });
+      return envelope(connectionsTeamReadSchema, "connections-team", data);
+    },
+  },
+  {
+    method: "GET", path: "/api/screens/connection-history",
+    handler: async (ctx) => {
+      const me = await requireMember(ctx); if (!me) return;
+      const connectionId = ctx.query.get("connection");
+      const product = productOf(ctx, "LinkedIn Recruiter");
+      const data = await readConnectionHistory(ctx.db, { memberId: me.member.id, teamId: me.team?.id ?? null, connectionId, product, now: deps.now() });
+      if (!data) return ctx.fail("not-found", "No such account in your team", "connection");
+      return envelope(connectionHistoryReadSchema, "connection-history", data);
+    },
+  },
+];

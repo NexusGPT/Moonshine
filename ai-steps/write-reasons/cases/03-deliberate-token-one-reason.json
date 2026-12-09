@@ -1,0 +1,20 @@
+{
+  "note": "invented test data: a 'New criterion' token stands on one reason; it is quoted whole",
+  "input": {
+    "needTitle": "Maintenance planner",
+    "criteria": [
+      { "id": "plan", "name": "Planning", "kind": "must", "text": "Plans maintenance work.", "levels": ["Has planned small stops", "Has planned a full plant shutdown"] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["plan"], "weak": [], "new": ["SAP PM"], "text": "knows the planning module" },
+      { "kind": "no", "good": [], "weak": ["plan"], "new": [], "text": "too far" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [],
+    "added": [
+      { "name": "SAP PM", "kind": "nice", "text": "Has used the SAP PM module to plan maintenance work.", "why": "A recruiter turned this into a criterion on purpose.", "from": ["SAP PM"] }
+    ]
+  }
+}

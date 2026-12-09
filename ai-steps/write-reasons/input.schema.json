@@ -1,0 +1,60 @@
+{
+  "description": "Input of the step write-reasons: one hiring need's criteria and every reason recorded for it (the body of POST /api/v3/ai-reasons, cut to the fields the model reads). No field about a person.",
+  "type": "object",
+  "properties": {
+    "needTitle": { "type": "string", "maxLength": 200 },
+    "criteria": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "kind": { "type": "string", "enum": ["must", "nice"] },
+          "text": { "type": "string", "maxLength": 2000 },
+          "levels": {
+            "type": "array",
+            "maxItems": 11,
+            "items": {
+              "oneOf": [
+                { "type": "string", "maxLength": 300 },
+                {
+                  "type": "object",
+                  "properties": {
+                    "s": { "type": "integer", "minimum": 1, "maximum": 10 },
+                    "t": { "type": "string", "maxLength": 300 }
+                  },
+                  "required": ["s", "t"],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": ["id", "name", "kind", "text", "levels"],
+        "additionalProperties": false
+      }
+    },
+    "reasons": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["yes", "no"], "description": "yes = Select, no = Skip" },
+          "good": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 80 } },
+          "weak": { "type": "array", "maxItems": 40, "items": { "type": "string", "maxLength": 80 } },
+          "new": { "type": "array", "maxItems": 10, "items": { "type": "string", "maxLength": 200 } },
+          "text": { "type": "string", "maxLength": 1000 }
+        },
+        "required": ["kind", "good", "weak", "new", "text"],
+        "additionalProperties": false
+      }
+    },
+    "today": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+  },
+  "required": ["needTitle", "criteria", "reasons", "today"],
+  "additionalProperties": false
+}

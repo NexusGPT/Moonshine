@@ -1,0 +1,87 @@
+{
+  "note": "invented: kind must from the screen, two languages in French, one shared source, two proposals",
+  "input": {
+    "today": "2026-12-09",
+    "kind": "must",
+    "text": "Néerlandais et anglais indispensables"
+  },
+  "expected": {
+    "proposals": [
+      {
+        "name": "Speaks Dutch",
+        "source": "Néerlandais et anglais indispensables",
+        "formula": {
+          "type": "must",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "flag",
+              "key": null,
+              "secs": [
+                "lang"
+              ],
+              "groups": [
+                {
+                  "words": [
+                    "dutch",
+                    "nederlands",
+                    "neerlandais",
+                    "flemish",
+                    "vlaams"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": null,
+              "min": null,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      },
+      {
+        "name": "Speaks English",
+        "source": "Néerlandais et anglais indispensables",
+        "formula": {
+          "type": "must",
+          "gate": null,
+          "mix": null,
+          "parts": [
+            {
+              "kind": "calc",
+              "measure": "flag",
+              "key": null,
+              "secs": [
+                "lang"
+              ],
+              "groups": [
+                {
+                  "words": [
+                    "english",
+                    "engels",
+                    "anglais"
+                  ],
+                  "not": null
+                }
+              ],
+              "join": null,
+              "steps": null,
+              "min": null,
+              "only": null,
+              "ask": null,
+              "levels": null
+            }
+          ],
+          "rules": null
+        }
+      }
+    ],
+    "left_out": []
+  }
+}

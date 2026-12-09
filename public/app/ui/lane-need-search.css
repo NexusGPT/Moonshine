@@ -1,0 +1,30 @@
+/* need-search: a search started on a need's Searches tab stays in the need (screen-need-search.js). Every class starts with o01nsx-.
+   The hosted screens keep their own look; the host only removes what belongs to their full page (the New search side column, the ways under its box). */
+.scr.o01nsx-in{height:auto;min-height:0;overflow:visible;display:block;position:static}
+/* step 1: New search's box in its read state inside the need's card, under the card's own head */
+.o01nsx-s1{gap:0}
+.o01nsx-s1 .o01nt-sxh{display:flex;align-items:center;gap:10px}
+.o01nsx-h1 .o01s{display:block;padding:0;max-width:none}
+.o01nsx-h1 .o01s>.o01sa,.o01nsx-h1 .o01sm>:not(.o01box){display:none}
+.o01nsx-h1 .o01sm{display:block;padding:0;max-width:none;width:auto}
+.o01nsx-h1 .o01box{border:0;box-shadow:none;padding:6px 0 0;background:transparent;border-radius:0}
+.o01nsx-h1 .o01box.read{padding:6px 0 0}
+/* a start window over the need: only the window shows; shell.js lifts it to the top layer, its backdrop darkens and blurs the whole window */
+.o01nsx-hw .o01s>.o01sm,.o01nsx-hw .o01s>.o01sa{display:none}
+.o01nsx-hw .o01s{display:contents}
+.o01nsx-hw.auto .o01ov{visibility:hidden}
+.o01nsx-hw.auto .o01ov::backdrop{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* step 2: the line with the link back and Full screen, then the page of the search */
+.o01nsx-bar{display:flex;align-items:center;gap:8px;margin:2px 0 12px;min-height:28px}
+.o01nsx-lnk{display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:4px 6px 4px 2px;border-radius:8px;color:var(--ink2,#475467);font:inherit;font-size:14px;cursor:pointer;transition:background .14s var(--ease,ease),color .14s var(--ease,ease)}
+.o01nsx-lnk:hover{background:var(--hover,#f2f4f7);color:var(--ink,#101828)}
+.o01nsx-lnk .ic{width:15px;height:15px}
+.o01nsx-lnk .cnt{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--soft,#f2f4f7);font-size:12px;color:var(--ink3,#667085)}
+.o01nsx-fs .ic{width:13px;height:13px}
+.o01nsx-h2 .o01sr-one{padding:0;max-width:none}
+/* "Back to the need" on the full page, first in the head */
+.o01nsx-back{flex:none;align-self:center}
+.o01nsx-back .ic{width:14px;height:14px}
+.o01s .o01nsx-back{margin:0 0 12px;align-self:flex-start}
+/* at 1280 the head of a search has no room for the words: the button keeps its icon, its name stays its label (drawing s2-full-1280) */
+@media (max-width:1320px){.o01sr-hd2 .o01nsx-back>span{display:none}.o01sr-hd2 .o01nsx-back{width:36px;padding:0;justify-content:center}}

@@ -1,0 +1,143 @@
+/* State of the screens under public/app: one JSON document per key, in table app_state.
+
+   GET  /api/v3/state        -> { docs: { <key>: <value> }, me: { userId, email } }
+   PUT  /api/v3/state/:key   body { value } -> { ok: true, key }
+
+   The table is created when absent (create table if not exists) at the server's start, once per database
+   object (crm-copy/schema.mjs ensureState); nothing else in the database changes. Who may call: a signed-in person or the app's own token
+   (server/app/identity/caller.mjs). A key is 1 to 80 characters: a to z, 0 to 9, dot,
+   dash, underscore. A document is JSON under the router's 1 MB body limit.
+
+   Test scope: ?scope=<name> (a to z, 0 to 9, dash, 1 to 20 characters) on GET and PUT keeps a separate set of
+   documents for tests. PUT writes the row "@<name>/<key>"; GET returns only that scope's rows, under their bare
+   keys. Without scope, GET skips every row starting "@" (no normal key can start with "@"), so a test run never
+   changes or shows up in the normal documents. No schema change.
+
+   Two writers: GET also answers { at: { <key>: <version> } }, the version being updated_at as text. A PUT may send
+   { value, base }: base is the version the page read (null when it read none). The write happens only when the row
+   is still at that version; otherwise 409 { error: { code: "conflict" }, current: { value, at } } and nothing changes.
+   The answer of a write carries the new version { ok, key, at }. A PUT without base writes as before (last writer wins).
+   GET /api/v3/state/:key -> { key, value, at } for one key (404 not-found when there is none). Both honour ?scope.
+
+   The clients' logo pictures (crm-copy/client-logos.mjs): the rows "client-logo.<id>" are written by the
+   logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
+   leaves them out, so their pictures are never read); GET and PUT of such a key answer 403 forbidden and change nothing. */
+
+import { resolveCaller } from "../../identity/caller.mjs";
+import { ensureState } from "../../crm-copy/schema.mjs";
+
+const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+/* The page's store.js sends gen (its code's generation, store.js GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
+   documents that point at needs by place) that carries a base (every page since the two-writers change does) and no gen, or one below MIN_GEN, is
+   refused 426 upgrade-required and writes nothing: the older store.js keeps the key unsaved and tries again every 5 s until the tab is reloaded.
+   A PUT without base keeps last-writer-wins, as before. MIN_GEN and store.js GEN change together. */
+export const MIN_GEN = 1;
+export const GUARDED = Object.freeze(["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]);
+export const refuseOld = (key, body) => GUARDED.includes(key) && !!body && body.base !== undefined && !(Number.isInteger(body.gen) && body.gen >= MIN_GEN);
+const SCOPE = /^[a-z0-9-]{1,20}$/;
+/** Scope names this route refuses: their rows are the server's own documents. */
+export const SERVER_SCOPES = Object.freeze(["server"]);
+const PREFIX = /^[a-z0-9._-]{1,80}$/;
+/* The rows of the logo loader (crm-copy/client-logos.mjs PREFIX): never answered, read or written here. */
+export const LOADER_ONLY = "client-logo.";
+const loaderOnly = (ctx, key) => { if (key.startsWith(LOADER_ONLY)) ctx.fail("forbidden", "a client-logo key is written by the logo loader only", "key"); };
+/* The key documents of the connectors (usecases/connections/connector-keys.mjs): server-only, by bare key or "@server/" name. */
+export const SERVER_ONLY = Object.freeze(["connector-keys", "provider-keys"]);
+const serverOnly = (ctx, key) => { if (SERVER_ONLY.includes(key.replace(/^@server\//, ""))) ctx.fail("forbidden", "the keys of the connectors stay on the server", "key"); };
+/* The two statements of the list read: a scope's rows, or the normal rows; neither carries a loader row. */
+export const LIST_SCOPED = `select key, value, updated_at::text as at from app_state where left(key, length($1)) = $1 and substr(key, length($1) + 1, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
+export const LIST_NORMAL = `select key, value, updated_at::text as at from app_state where left(key, 1) <> '@' and left(key, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
+
+/* The key prefixes of ?skip, or []. */
+function skipOf(ctx) {
+  const s = ctx.query ? ctx.query.get("skip") : null;
+  if (s == null || s === "") return [];
+  const list = s.split(",");
+  if (list.length > 10 || !list.every((x) => PREFIX.test(x))) ctx.fail("invalid", "skip is up to 10 key prefixes, comma separated: a to z, 0 to 9, dot, dash, underscore", "skip");
+  return list;
+}
+
+/* The row prefix of the request's scope, or "" for the normal documents. */
+function scopeOf(ctx) {
+  const s = ctx.query ? ctx.query.get("scope") : null;
+  if (s == null || s === "") return "";
+  if (!SCOPE.test(s)) ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
+  if (SERVER_SCOPES.includes(s)) ctx.fail("invalid", "the scope server holds the server's own documents: use another scope name", "scope");
+  return "@" + s + "/";
+}
+/* The table is made at the server's start (crm-copy/schema.mjs prepareTables); a request before that work ended waits for it once. */
+/* On a GET too: create-if-not-exists of the start's own table, housekeeping a foreign page gains nothing from (no row, no call). */
+const ensure = ensureState;
+
+async function caller(ctx) {
+  const c = await resolveCaller(ctx);
+  if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
+  if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
+  return { userId: c.userId ?? null, email: c.email ?? null };
+}
+
+export const routes = [
+  {
+    method: "GET",
+    path: "/api/v3/state",
+    handler: async (ctx) => {
+      const me = await caller(ctx);
+      const pre = scopeOf(ctx);
+      const skip = skipOf(ctx);
+      await ensure(ctx.db);
+      const { rows } = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
+      const docs = {}, at = {};
+      for (const r of rows) { const k = r.key.slice(pre.length); if (skip.some((x) => k.startsWith(x))) continue; docs[k] = r.value; at[k] = r.at; }
+      return { docs, at, me };
+    },
+  },
+  {
+    method: "GET",
+    path: "/api/v3/state/:key",
+    handler: async (ctx) => {
+      await caller(ctx);
+      const key = String(ctx.params.key || "");
+      serverOnly(ctx, key);
+      if (!KEY.test(key)) ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
+      loaderOnly(ctx, key);
+      const pre = scopeOf(ctx);
+      await ensure(ctx.db);
+      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [pre + key])).rows[0];
+      if (!cur) ctx.fail("not-found", "no document under this key");
+      return { key, value: cur.value, at: cur.at };
+    },
+  },
+  {
+    method: "PUT",
+    path: "/api/v3/state/:key",
+    handler: async (ctx) => {
+      const me = await caller(ctx);
+      const key = String(ctx.params.key || "");
+      serverOnly(ctx, key);
+      if (!KEY.test(key)) ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
+      loaderOnly(ctx, key);
+      const pre = scopeOf(ctx);
+      const body = await ctx.readJson();
+      if (!body || body.value === undefined) ctx.fail("invalid", "value is required", "value");
+      if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
+      if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: "this page runs an older version of Moonshine: reload the page to save", field: "gen" } }); return undefined; }
+      await ensure(ctx.db);
+      const row = [pre + key, JSON.stringify(body.value), me.userId ?? me.email ?? null];
+      if (body.base === undefined) { /* an old page: last writer wins, as before */
+        const { rows } = await ctx.db.query(
+          `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+           on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by returning updated_at::text as at`,
+          row,
+        );
+        return { ok: true, key, at: rows[0] ? rows[0].at : null };
+      }
+      const { rows } = body.base === null
+        ? await ctx.db.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at", row)
+        : await ctx.db.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4 returning updated_at::text as at", [...row, body.base]);
+      if (rows[0]) return { ok: true, key, at: rows[0].at };
+      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [pre + key])).rows[0];
+      ctx.json(409, { error: { code: "conflict", message: "the document changed since this page read it", field: "base" }, current: { value: cur ? cur.value : null, at: cur ? cur.at : null } });
+      return undefined;
+    },
+  },
+];

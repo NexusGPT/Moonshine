@@ -1,0 +1,157 @@
+{
+  "note": "Record numbers a journey test may use. Each test file owns one range and takes its numbers with ids.next() (journeys/lib/ids.mjs): no two files can hand out the same number. A seam spec adds its own entry under 'seams' (see journeys/seams/README.md). Check: node journeys/lib/ids-check.mjs",
+  "size": 10000,
+  "ranges": {
+    "SELF": {
+      "from": 900000,
+      "to": 909999,
+      "owner": "the runner's own self-test specs (journeys/lib/self-test)"
+    },
+    "J1": {
+      "from": 1010000,
+      "to": 1019999,
+      "owner": "journeys/specs/J1.spec.mjs"
+    },
+    "J2": {
+      "from": 1020000,
+      "to": 1029999,
+      "owner": "journeys/specs/J2.spec.mjs"
+    },
+    "J3": {
+      "from": 1030000,
+      "to": 1039999,
+      "owner": "journeys/specs/J3.spec.mjs"
+    },
+    "J4": {
+      "from": 1040000,
+      "to": 1049999,
+      "owner": "journeys/specs/J4.spec.mjs"
+    },
+    "J5": {
+      "from": 1050000,
+      "to": 1059999,
+      "owner": "journeys/specs/J5.spec.mjs"
+    },
+    "J6": {
+      "from": 1060000,
+      "to": 1069999,
+      "owner": "journeys/specs/J6.spec.mjs"
+    },
+    "J7": {
+      "from": 1070000,
+      "to": 1079999,
+      "owner": "journeys/specs/J7.spec.mjs"
+    },
+    "J8": {
+      "from": 1080000,
+      "to": 1089999,
+      "owner": "journeys/specs/J8.spec.mjs"
+    },
+    "J9": {
+      "from": 1090000,
+      "to": 1099999,
+      "owner": "journeys/specs/J9.spec.mjs"
+    },
+    "J10": {
+      "from": 1100000,
+      "to": 1109999,
+      "owner": "journeys/specs/J10.spec.mjs"
+    },
+    "J11": {
+      "from": 1110000,
+      "to": 1119999,
+      "owner": "journeys/specs/J11.spec.mjs"
+    },
+    "J12": {
+      "from": 1120000,
+      "to": 1129999,
+      "owner": "journeys/specs/J12.spec.mjs"
+    },
+    "J13": {
+      "from": 1130000,
+      "to": 1139999,
+      "owner": "journeys/specs/J13.spec.mjs"
+    },
+    "J14": {
+      "from": 1140000,
+      "to": 1149999,
+      "owner": "journeys/specs/J14.spec.mjs"
+    },
+    "J15": {
+      "from": 1150000,
+      "to": 1159999,
+      "owner": "journeys/specs/J15.spec.mjs"
+    },
+    "J16": {
+      "from": 1160000,
+      "to": 1169999,
+      "owner": "journeys/specs/J16.spec.mjs"
+    },
+    "J17": {
+      "from": 1170000,
+      "to": 1179999,
+      "owner": "journeys/specs/J17.spec.mjs"
+    },
+    "J18": {
+      "from": 1180000,
+      "to": 1189999,
+      "owner": "journeys/specs/J18.spec.mjs"
+    },
+    "J19": {
+      "from": 1190000,
+      "to": 1199999,
+      "owner": "journeys/specs/J19.spec.mjs"
+    },
+    "J20": {
+      "from": 1200000,
+      "to": 1209999,
+      "owner": "journeys/specs/J20.spec.mjs"
+    },
+    "J21": {
+      "from": 1210000,
+      "to": 1219999,
+      "owner": "journeys/specs/J21.spec.mjs"
+    },
+    "J22": {
+      "from": 1220000,
+      "to": 1229999,
+      "owner": "journeys/specs/J22.spec.mjs"
+    },
+    "J23": {
+      "from": 1230000,
+      "to": 1239999,
+      "owner": "journeys/specs/J23.spec.mjs"
+    },
+    "J24": {
+      "from": 1240000,
+      "to": 1249999,
+      "owner": "journeys/specs/J24.spec.mjs"
+    },
+    "J25": {
+      "from": 1250000,
+      "to": 1259999,
+      "owner": "journeys/specs/J25.spec.mjs"
+    },
+    "J26": {
+      "from": 1260000,
+      "to": 1269999,
+      "owner": "journeys/specs/J26.spec.mjs"
+    },
+    "J28": {
+      "from": 1280000,
+      "to": 1289999,
+      "owner": "journeys/specs/J28.spec.mjs"
+    },
+    "J29": {
+      "from": 1290000,
+      "to": 1299999,
+      "owner": "journeys/specs/J29.spec.mjs"
+    },
+    "J30": {
+      "from": 1300000,
+      "to": 1309999,
+      "owner": "journeys/specs/J30.spec.mjs"
+    }
+  },
+  "seams": {}
+}

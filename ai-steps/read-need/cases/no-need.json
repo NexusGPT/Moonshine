@@ -1,0 +1,14 @@
+{
+  "note": "invented: a thank-you e-mail that asks for nobody",
+  "input": {
+    "needText": "Hello, thank you for the call yesterday. I attach the signed contract. Kind regards, Corentin Valmaris, Sorrelune Systems",
+    "today": "2026-12-03"
+  },
+  "expected": {
+    "noNeed": true,
+    "title": null,
+    "criteria": [],
+    "conditions": [],
+    "questions": []
+  }
+}

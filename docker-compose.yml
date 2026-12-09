@@ -1,0 +1,39 @@
+# Moonshine on one machine: the app (Dockerfile) and a Postgres. Start it with `npm run up` (scripts/up.mjs): it makes
+# the secrets into .env on the first start (git ignores that file), starts both, runs the database steps and the sample
+# seed, and prints the address to open. No secret is written in this file: they come from .env.
+# The app listens on this machine only (127.0.0.1). Restart to apply a change of the settings file.
+
+services:
+  db:
+    image: postgres:17
+    env_file: .env # POSTGRES_PASSWORD
+    environment:
+      POSTGRES_USER: moonshine
+      POSTGRES_DB: moonshine
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "moonshine", "-d", "moonshine"]
+      interval: 2s
+      timeout: 5s
+      retries: 45
+
+  app:
+    build: .
+    env_file: .env # BETTER_AUTH_SECRET, APP_KEYS_SECRET, DATABASE_URL (to the db service)
+    environment:
+      PORT: ${MOONSHINE_PORT:-4000}
+      MOONSHINE_LISTEN: all
+      # The database of this file is the installation's own: its database steps may run on the host "db".
+      APP_MIGRATE_ALLOW_REMOTE: "1"
+      MOONSHINE_SETTINGS: ${MOONSHINE_SETTINGS:-moonshine.settings.yaml}
+      MOONSHINE_TEST_HOOKS: ${MOONSHINE_TEST_HOOKS:-0}
+      NODE_ENV: ${NODE_ENV:-production}
+    ports:
+      - "127.0.0.1:${MOONSHINE_PORT:-4000}:${MOONSHINE_PORT:-4000}"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:

@@ -1,0 +1,89 @@
+{
+  "_about": "Invented replies, written by hand in the shape the similar-people tool answers ({ success, statusCode, message, errors, data }). Nothing here was recorded from a live call: every person, handle and id is invented, the names come from sample/invented-names.json. An entry answers a call whose action is `action` and whose input holds every field of `match` (the first entry that fits wins); a call no entry fits gets the tool's own not-found refusal (lib/recorded.mjs).",
+  "replies": [
+    {
+      "action": "Search_People",
+      "match": { "keyword": "planner" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": {
+        "total": 3,
+        "people": [
+          { "urn": "ACoAInvented11", "publicIdentifier": "ysolde-vantreck-invented", "firstName": "Ysolde", "lastName": "Vantreck", "headline": "Invented maintenance planner", "location": "Ghent, Belgium" },
+          { "urn": "ACoAInvented12", "publicIdentifier": "corwin-halbeck-invented", "firstName": "Corwin", "lastName": "Halbeck", "headline": "Invented shutdown planner", "location": "Antwerp, Belgium" },
+          { "urn": "ACoAInvented13", "publicIdentifier": "neliah-brustor-invented", "firstName": "Neliah", "lastName": "Brustor", "headline": "Invented project planner", "location": "Lille, France" }
+        ]
+      } }
+    },
+    {
+      "action": "Search_People",
+      "match": {},
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": {
+        "total": 2,
+        "people": [
+          { "urn": "ACoAInvented14", "publicIdentifier": "tobiah-quellmar-invented", "firstName": "Tobiah", "lastName": "Quellmar", "headline": "Invented cost engineer", "location": "Brussels, Belgium" },
+          { "urn": "ACoAInvented15", "publicIdentifier": "liora-penhallow-invented", "firstName": "Liora", "lastName": "Penhallow", "headline": "Invented site manager", "location": "Liege, Belgium" }
+        ]
+      } }
+    },
+    {
+      "action": "Get_Full_Profile",
+      "match": { "urn": "ACoAInvented11" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": {
+        "publicIdentifier": "ysolde-vantreck-invented", "firstName": "Ysolde", "lastName": "Vantreck", "headline": "Invented maintenance planner",
+        "geo": { "city": "Ghent", "country": "Belgium", "full": "Ghent, Belgium" },
+        "profilePicture": "https://pictures.invalid/invented-11.jpg",
+        "fullPositions": [
+          { "title": "Maintenance planner", "companyName": "Talmerei", "start": { "year": 2021, "month": 3 }, "end": null },
+          { "title": "Junior planner", "companyName": "Brivane", "start": { "year": 2017, "month": 9 }, "end": { "year": 2021, "month": 2 } }
+        ],
+        "educations": [ { "schoolName": "Invented school of engineering", "degree": "Master", "fieldOfStudy": "Industrial engineering" } ],
+        "skills": [ "Maintenance planning", "Scheduling" ],
+        "languages": [ { "language": "Dutch", "proficiency": "Native or bilingual" }, { "language": "English", "proficiency": "Full professional" } ]
+      } }
+    },
+    {
+      "action": "Get_Full_Profile",
+      "match": { "urn": "ACoAInvented12" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": {
+        "publicIdentifier": "corwin-halbeck-invented", "firstName": "Corwin", "lastName": "Halbeck", "headline": "Invented shutdown planner",
+        "geo": { "city": "Antwerp", "country": "Belgium", "full": "Antwerp, Belgium" },
+        "fullPositions": [ { "title": "Shutdown planner", "companyName": "Lumenhal", "start": { "year": 2019 }, "end": null } ],
+        "educations": [],
+        "skills": [ "Turnaround planning" ],
+        "languages": []
+      } }
+    },
+    {
+      "action": "Get_Full_Profile",
+      "match": { "urn": "ACoAInvented14" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": {
+        "publicIdentifier": "tobiah-quellmar-invented", "firstName": "Tobiah", "lastName": "Quellmar", "headline": "Invented cost engineer",
+        "geo": { "full": "Brussels, Belgium" },
+        "fullPositions": [ { "title": "Cost engineer", "companyName": "Ostrelle", "start": { "year": 2020, "month": 1 }, "end": null } ],
+        "educations": [ { "schoolName": "Invented business school", "degree": null, "fieldOfStudy": "Finance" } ],
+        "skills": [ "Cost control" ],
+        "languages": [ { "language": "French", "proficiency": null } ]
+      } }
+    },
+    {
+      "action": "Similar",
+      "match": { "urn": "ACoAInvented11" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": [
+        { "urn": "ACoAInvented16", "publicIdentifier": "dariusz-feltrane-invented", "firstName": "Dariusz", "lastName": "Feltrane", "headline": "Invented planning engineer" },
+        { "urn": "ACoAInvented17", "publicIdentifier": "amaya-corvellin-invented", "firstName": "Amaya", "lastName": "Corvellin", "headline": "Invented maintenance scheduler" },
+        { "urn": "ACoAInvented18", "publicIdentifier": null, "firstName": "Bram", "lastName": "Tolvaneer", "headline": "" }
+      ] }
+    },
+    {
+      "action": "Similar",
+      "match": { "urn": "ACoAInvented14" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": [
+        { "urn": "ACoAInvented19", "publicIdentifier": "ines-vandaal-invented", "firstName": "Ines", "lastName": "Vandaal", "headline": "Invented estimator" }
+      ] }
+    },
+    {
+      "action": "Get_URN",
+      "match": { "username": "ysolde-vantreck-invented" },
+      "reply": { "success": true, "statusCode": 200, "message": "ok", "errors": null, "data": { "urn": "ACoAInvented11", "username": "ysolde-vantreck-invented" } }
+    }
+  ]
+}

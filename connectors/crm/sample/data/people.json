@@ -1,0 +1,15 @@
+{
+  "_format": "Invented data: the CRM's own part of the 10 invented people of sample/roster.json (their id, name, headline, e-mail and place are read from there). kind: consultant (works for the agency) or candidate. freeFrom: the day a consultant's mission ends (null: no end known). positions: the jobs, the current one first. Companies come from sample/invented-names.json.",
+  "people": {
+    "roster-1": { "kind": "consultant", "freeFrom": "2026-11-20", "skills": ["planning", "rail works", "scheduling software"], "positions": [{ "title": "Planner", "company": "Brivane", "from": "2021-03-01", "to": null }, { "title": "Junior planner", "company": "Ostrelle", "from": "2018-09-01", "to": "2021-02-28" }] },
+    "roster-2": { "kind": "consultant", "freeFrom": "2026-12-01", "skills": ["site supervision", "concrete", "tunnels"], "positions": [{ "title": "Site engineer", "company": "Lumenhal", "from": "2020-01-06", "to": null }] },
+    "roster-3": { "kind": "consultant", "freeFrom": "2026-12-30", "skills": ["cost control", "estimating", "hospitals"], "positions": [{ "title": "Cost engineer", "company": "Ostrelle", "from": "2019-05-01", "to": null }, { "title": "Estimator", "company": "Talmerei", "from": "2016-02-01", "to": "2019-04-30" }] },
+    "roster-4": { "kind": "consultant", "freeFrom": "2027-01-25", "skills": ["project management", "water works", "contracts"], "positions": [{ "title": "Project manager", "company": "Talmerei", "from": "2017-10-01", "to": null }] },
+    "roster-5": { "kind": "consultant", "freeFrom": "2027-03-15", "skills": ["contract management", "claims", "tenders"], "positions": [{ "title": "Contract manager", "company": "Sorrelune", "from": "2022-01-10", "to": null }] },
+    "roster-6": { "kind": "consultant", "freeFrom": null, "skills": ["planning", "industrial plants"], "positions": [{ "title": "Planning engineer", "company": "Kadenwyck", "from": "2023-04-03", "to": null }] },
+    "roster-7": { "kind": "candidate", "freeFrom": null, "skills": ["quantity surveying", "offices", "measurement"], "positions": [{ "title": "Quantity surveyor", "company": "Ibervane", "from": "2020-09-01", "to": null }] },
+    "roster-8": { "kind": "candidate", "freeFrom": null, "skills": ["structural design", "bridges"], "positions": [{ "title": "Design engineer", "company": "Brivane", "from": "2026-08-01", "to": null }, { "title": "Design engineer", "company": "Lumenhal", "from": "2019-01-07", "to": "2026-07-31" }] },
+    "roster-9": { "kind": "candidate", "freeFrom": null, "skills": ["tenders", "pricing"], "positions": [{ "title": "Tender manager", "company": "Lumenhal", "from": "2021-06-01", "to": null }] },
+    "roster-10": { "kind": "candidate", "freeFrom": null, "skills": ["safety", "food plants", "audits"], "positions": [{ "title": "Safety engineer", "company": "Ostrelle", "from": "2022-11-01", "to": null }] }
+  }
+}
