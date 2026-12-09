@@ -689,3 +689,7 @@ button.o01cal-later,.o01cal-dbl button.lnk{background:none;border:0;padding:0;fo
 .o01nn-c > .mh .o01nn-sync { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .o01nn-c > .mh [data-s-addwin] { margin-left: auto; }
 .o01nn-addn { margin-left: 8px; font-size: 12.5px; white-space: nowrap; }
+/* The pop-ups of the search card (A prompt, A Boolean, a similar profile): the layer itself darkens and blurs the window behind it, as the
+   other pop-ups of the app do on their backdrop. */
+.o01ov.o01nn-pop:popover-open { background: rgba(15,17,21,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.o01ov.o01nn-pop::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }

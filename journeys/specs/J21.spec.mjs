@@ -192,14 +192,15 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     expect(JSON.stringify(await doc("x.searches") ?? null), m + " (no search for N4 before)").not.toContain("Field sales lead in Antwerp");
     await hit(page.locator(sel("tabSearches")), m, "click");
     await hit(page.locator(sel("searchBox")), m, "fill", "Field sales lead in Antwerp, speaks Dutch");
-    const before = (await plant.sql("select key from app_state where key like '@server/people-run.%'")).length;
+    const before = (await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[^.]+$'")).length;
     await hit(page.locator(sel("runSearch")), m, "click"); // real entry: Run search opens the read box with the sentence; the run is the next click
     await expect(page.locator(sel("readBox")), m).toContainText("Antwerp");
     await hit(page.locator("[data-s-read] [data-s-go]"), m, "click"); // "Run the search" (drive-need-6a.mjs:116)
     await expect(page.getByText(/running/i).first(), m).toBeVisible();
-    await expect(page.locator(sel("row")).first(), m + " (people arrive)").toBeVisible();
+    // the people arrive in the search's own table inside the tab (screen-searches.js one(), drawn in the tab by screen-need-search.js)
+    await expect(page.locator('[data-tp="searches"] .o01tr[data-sr-person]').first(), m + " (people arrive)").toBeVisible();
     expect(JSON.stringify(await doc("x.searches")), m + " (x.searches holds the sentence and the schedule)").toContain("Antwerp, speaks Dutch");
-    const after = (await plant.sql("select key from app_state where key like '@server/people-run.%'")).length;
+    const after = (await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[^.]+$'")).length;
     expect(after - before, m + " (one run for the one click)").toBe(1);
   });
 

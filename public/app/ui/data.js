@@ -95,6 +95,16 @@ window.O01 = function (K) {
   const REAL = MODE.mode === "real", CRM = REAL && MODE.available === true;
   const NOCRM = "The CRM is not connected", noCrmWhy = () => REAL ? (MODE.reason ? String(MODE.reason) : NOCRM) : MODE.reason || null;
   if (REAL && !O01OWN()) { const keepP = K.P.filter(p => p && (p.src === "crm" || p.pdl)); K.P.length = 0; keepP.forEach(p => K.P.push(p)); } /* K.P is the kit's D.people: emptied in place of its invented people */
+  /* The sample agency's own people (the seed's lines of "data": id "sample-<n>" with a roster id) and its need (marked seed "sample" by
+     scripts/seed-sample.mjs) show only while the settings name the sample CRM connector. Under another CRM they are kept aside: shown in
+     no list, the people written back as read at every save of "data" (SASIDE, added by the people list's toJSON), never deleted. */
+  const sampleP = p => !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string", sampleN = n => !!n && n.seed === "sample";
+  let otherCrm = null; /* asked once, only when a sample line is held: the settings' CRM connector (GET /api/v3/boot/app, with the session) */
+  const OTHERCRM = () => { if (otherCrm === null) otherCrm = (() => { try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/boot/app", false); x.send();
+    const c = x.status === 200 ? JSON.parse(x.responseText).connectors : null; return !!(c && c.crm && c.crm.name && c.crm.name !== "sample"); } catch (e) { return false; } })(); return otherCrm; };
+  const SASIDE = [];
+  if (REAL && O01OWN() && K.P.some(sampleP) && OTHERCRM()) for (let i = K.P.length - 1; i >= 0; i--) if (sampleP(K.P[i])) SASIDE.unshift(K.P.splice(i, 1)[0]);
+  if (SASIDE.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...SASIDE]; } });
   let needs = (REAL ? [] : K.NEEDS()).map((n, i) => ({ ...n, clientTeam: CT[i % CT.length], submitted: SUB[i] || 0, last_run: (r => !n.last_run ? "today " + window.O01CLOCK.todayAt(250) : r ? "today " + window.O01CLOCK.todayAt(660 - (+r[1] * 60 + +r[2])) : n.last_run)(/^today (\d{1,2}):(\d{2})$/i.exec(n.last_run || "")) })); /* SAMPLE: a need without a last run gets one */
   /* SAMPLE: the first and the third client get two needs each. */
   const byT = t => needs.find(n => n.need === t), put = (t, client, team) => { const n = byT(t); if (n && client) { n.client = client; n.clientTeam = team; } };
@@ -159,7 +169,7 @@ window.O01 = function (K) {
   const sampleSearch0 = s => !!s && atPlace(s.need) == null && SSR.some(o => sameAs(s, o));
   const changed = (n, i) => (Array.isArray(n.people) && n.people.length > 0) || (Array.isArray(n.added) && n.added.length > 0) || !!(n.critOK && n.critOK.at) || (Array.isArray(n.gone) && n.gone.length > 0)
     || (SRAW || []).some(s => s && atPlace(s.need) === i && !sampleSearch0(s));
-  const HN = new Set(REAL && HIDE_SAMPLE ? needs.map((n, i) => pairNeed(n) && !changed(n, i) ? i : -1).filter(i => i >= 0) : []);
+  const HN = new Set(REAL && HIDE_SAMPLE ? needs.map((n, i) => (pairNeed(n) && !changed(n, i)) || (sampleN(n) && OTHERCRM()) ? i : -1).filter(i => i >= 0) : []);
   if (REAL && HN.size) needs = hideList(needs, (n, i) => HN.has(i));
   const UI = keep("ui", { open: 0 });
   const sum = k => needs.reduce((a, n) => a + (n[k] || 0), 0);
@@ -554,7 +564,7 @@ window.O01 = function (K) {
     /* the j-th line of an id from the end takes the j-th text of that id from the end (each line its own text) */
     const rawFrom = new Map(), rawOf = id => { const L = window.O01FOUNDRAWS && window.O01FOUNDRAWS.get(id); const j = rawFrom.get(id) || 0; rawFrom.set(id, j + 1); return L && L.length > j ? L[L.length - 1 - j] : window.O01FOUNDRAW.get(id); };
     for (let i = K.P.length - 1; i >= 0; i--) { const p = K.P[i]; if (p && p.xf && !(FOUND[p.id] && FOUND[p.id].person)) { K.P.splice(i, 1); const raw = rawOf(String(p.id)); FASIDE.unshift(raw ? JSON.parse(raw) : p); } }
-    const backJSON = () => { if (FASIDE.length || FKEEP.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...FASIDE, ...FKEEP]; } }); }; backJSON();
+    const backJSON = () => { if (FASIDE.length || FKEEP.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...FASIDE, ...FKEEP, ...SASIDE]; } }); }; backJSON();
     /* two or more lines of one id give ONE person: the first line, the others' marks laid over where it has none, a mark kept per need
        (a key per need) merged key by key; a line whose marks differ from the first's is also written back as read (FKEEP) */
     { const nth = new Map(), rawOfX = id => { const L = window.O01FOUNDRAWS && window.O01FOUNDRAWS.get(id), j = nth.get(id) || 0; nth.set(id, j + 1); return L && L.length > j ? L[j] : window.O01FOUNDRAW.get(id); };

@@ -80,12 +80,14 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
   await plant.doc("x.searches", [
     { id: sGhent, name: GHENT, src: "people search", ...sentence, need: 0, state: "Running", sched: "Weekly Monday 09:00", ok: OK, found: ghentPeople.length, pdlPeople: ghentPeople, runs: [["1 December 09:00", 8, 8], ["2 December 09:00", 8, 16], ["3 December 09:00", 8, 24]], fresh: 4, invented: true },
     { id: sCrm, name: CRMS, src: "CRM", need: 0, state: "Running", sched: "Once", found: crmLines.length, blines: crmLines, btotal: crmLines.length, bpage: 1, runs: [["1 December 09:00", 6, 6]], fresh: 0, invented: true },
-    { id: sRust, name: RUST, src: "people search", need: 0, state: "Running", ok: OK, found: 0, pdlPeople: [], runs: [], fresh: 0, invented: true },
+    // the Rust search with its fields as the page stores them (screen-searches.js fieldsOf): no sample person holds the skill Rust, so its run finds nobody (J11.6)
+    { id: sRust, name: RUST, src: "people search", need: 0, state: "Running", ok: OK, found: 0, pdlPeople: [], runs: [], fresh: 0, invented: true,
+      fields: { titles: { inc: ["Engineer"], exc: [], range: null }, loc: { inc: ["Antwerp Area, Belgium"], exc: [], range: null }, lang: { inc: ["Dutch"], exc: [], range: null }, skills: { inc: ["Rust"], exc: [], range: null } } },
   ]);
   for (const [run, search, taken] of [[r1, sGhent, 8], [r2, sGhent, 8], [r3, sGhent, 8], [rCrm, sCrm, 6], [rRust, sRust, 0]]) {
     await plant.state(`@server/people-run.${run}`, { v: 2, search, status: "done", taken, total: taken, pages: 1, docs: roster.slice(0, Math.min(taken, 10)), invented: true });
   }
-  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[^.]+$'"))[0].n);
   // the page's writer stores x.searches as { v, d: [...] } (store.js); the plant stores the bare list: read either
   const stored = async () => { const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value; return Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []; };
   const storedSearch = async (name) => (await stored()).find((s) => s?.name === name);
@@ -246,6 +248,7 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await sel(page, "loosen:go").click(); // "Loosen 2 and run"
     await expect.poll(runDocs, { message: M, timeout: 20000 }).toBe(before + 2); // the empty run and the loosened run
     await expect(sel(page, "results:person").first(), M).toBeVisible();
+    await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 20000 }); // the run ends by itself, as in J11.3, before the rows are counted
     expect(await sel(page, "results:person").count(), M).toBe(total); // as many people as the shown total (compare)
     expect(JSON.stringify((await storedSearch(RUST)) ?? {}), M).toMatch(/loosen/i); // x.searches: the search with the two loosenings
   });

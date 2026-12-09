@@ -32,12 +32,11 @@ import { createRequestHandler } from "./app/identity/gate.mjs";
 import { invitationCheck } from "./app/identity/invitations.mjs";
 import { FIXTURE } from "./connectors/kinds.mjs";
 import { startSchedule, stopSchedule } from "./app/schedule/index.mjs";
-import { seedSample } from "../scripts/seed-sample.mjs";
+import { seedSample, seedsFor } from "../scripts/seed-sample.mjs";
 import { createRequire } from "node:module";
 
 const pg = createRequire(import.meta.url)("pg");
 /** The sample connectors of the settings: the sample's documents are written for them on an empty database. */
-const usesSample = (s) => s?.connectors?.crm === "sample" || s?.connectors?.["people-search"] === "sample";
 
 const NO_DATABASE_SETTING = "database: no database is set: set DATABASE_URL to a Postgres database (postgres://<role>@<host>:<port>/<database>) and start again; the server does not start";
 const isTestConnector = (name) => name === FIXTURE || String(name).startsWith(FIXTURE + "-");
@@ -118,9 +117,10 @@ if (env.DATABASE_URL) {
     console.error(`[server] database steps not applied: ${code} ${e?.message ?? e}`);
     process.exit(1);
   }
-  /* The invented sample (scripts/seed-sample.mjs), when the settings pick the sample connectors: written once, on a
-     database that holds no page document; any later start writes nothing. A failure is logged; the start goes on. */
-  if (!CHECK_ONLY && usesSample(settings)) {
+  /* The invented sample agency (scripts/seed-sample.mjs), when the settings name the sample CRM connector: written once,
+     on a database that holds no page document; any later start writes nothing. Another CRM starts with its own people
+     and no sample. A failure is logged; the start goes on. */
+  if (!CHECK_ONLY && seedsFor(settings)) {
     const client = new pg.Client({ connectionString: env.DATABASE_URL });
     try {
       await client.connect();

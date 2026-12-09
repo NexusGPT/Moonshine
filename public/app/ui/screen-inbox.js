@@ -153,13 +153,11 @@
   /* a change of the Inbox is written at once, not at the store's next round: it is kept across a reload that comes right after */
   /* the open conversation of this tab, kept for a reload */
   const SEL = { get: () => { try { return sessionStorage.getItem("app.inbox.sel") || ""; } catch (e) { return ""; } }, put: v => { try { sessionStorage.setItem("app.inbox.sel", v || ""); } catch (e) { /* no session storage: a reload opens the list alone */ } } };
-  /* one write after the other: the save is asked once every write on its way answered (AppStore.flush with nothing waiting resolves
-     when the writes in flight end), so it carries the version the write before made and meets no conflict to merge */
-  let saving = Promise.resolve();
-  const keep = () => { const S = window.AppStore; if (typeof S.flush !== "function") return S.save("x.inbox");
-    saving = saving.then(() => S.flush()).then(() => { S.save("x.inbox"); return S.flush(); }).catch(e => console.info("[app inbox] save: " + (e && e.message || e))); };
+  /* the change is in the store's waiting set at once, so a page that goes away a moment later still sends it (store.js, pagehide);
+     the store writes one key after the other, each with the version the write before made */
+  const keep = () => window.AppStore.save("x.inbox");
   /* a dry-run reply and a done mark are written at once, not after the store's short wait: a reload right after keeps them */
-  const keepNow = () => { keep(); if (typeof window.AppStore.flush === "function") window.AppStore.flush(); };
+  const keepNow = () => { keep(); const S = window.AppStore; if (typeof S.flush === "function") S.flush().catch(e => console.info("[app inbox] save: " + (e && e.message || e))); };
   const archN = () => (TH || []).filter(t => DD && C(t).archived).length;
   /* ONE count of the people who wait for an answer, for every screen (Home, Dashboard, Inbox): conversations of the saved x.inbox
      with status "waiting", not snoozed, not archived. Read it with window.O01INBOX.waiting(K) (list: .waitingIds(K)). */

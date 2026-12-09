@@ -13,7 +13,7 @@
    "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
    database a person has used is never changed, and a sample a person has emptied comes not back.
    A file of sample/state is { key, v, d } (a page document: the page reads the envelope { v, d }, public/app/ui/store.js get) or
-   { key, value } (a server row, written as it is). A key "nameText" of a file is written as "name": a label that is not a person or a
+   { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.mjs would read as one.
 
    --database: a name (on postgres://atlas@127.0.0.1:54329) or a whole postgres address; without it, the environment's DATABASE_URL.
@@ -40,6 +40,10 @@ const LOCK = 7314260; /* one seeder at a time on a database */
 
 const named = (v) => (Array.isArray(v) ? v.map(named) : v && typeof v === "object"
   ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k === "nameText" ? "name" : k, named(x)])) : v);
+
+/** Whether a start writes the sample agency (its people, its need, its clients): only when the settings name the sample CRM
+    connector. Settings that name another CRM start with that CRM's own people and no sample. */
+export const seedsFor = (settings) => settings?.connectors?.crm === SAMPLE_CRM;
 
 /** The rows of the sample: [{ key, value }], in the order of the file names. */
 export function sampleRows(dir = STATE_DIR) {
@@ -99,7 +103,8 @@ async function seedCrm(db, file, requestsFile) {
 }
 
 async function seedOn(db, dir, crmFile, requestsFile) {
-  const rows = sampleRows(dir);
+  /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.js) */
+  const rows = sampleRows(dir).map((r) => r.key === "x.needs" && Array.isArray(r.value?.d) ? { ...r, value: { ...r.value, d: r.value.d.map((n) => ({ ...n, seed: SAMPLE_CRM })) } } : r);
   await db.query(STATE_SQL);
   await db.query("begin");
   try {

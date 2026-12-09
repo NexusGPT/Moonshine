@@ -49,8 +49,9 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     { crm_id: String(mobile), title: "Mobile developer", state: 5, company_id: String(co), description: "Mobile developer at Quessmoor Labs, based in Ghent. You write Kotlin for our apps. You speak Dutch and English." },
     { crm_id: String(store), title: "Store manager", state: 5, company_id: String(co), description: null },
   ]);
-  // two rules of contact: a person at a client ruled out; a person a colleague contacted in the last 30 days
-  await plant.doc("x.team", { rules: [{ text: "A person at a client we have ruled out" }, { text: "A person a colleague contacted in the last 30 days" }] });
+  // two rules of contact, in the shape the Team screen saves and the server reads (server/app/rules/contact-rules.mjs): a client list
+  // saved with a client (a person at a client ruled out); a wait of 30 days (a person a colleague contacted in the last 30 days)
+  await plant.doc("x.team", { rules: { wait: 30, cliEdited: true, clients: ["Quessmoor Labs"] } });
   const brief = { name: "quessmoor-store-brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% invented brief for journey J29: a store manager in Bruges with retail experience\n") };
   const searchDoc = async () => JSON.stringify((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? null);
   const toJobDescription = async (request, m, text = null) => {
@@ -84,11 +85,16 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("rules")), m).toContainText("Always left out");
     await expect(page.locator(sel("rules")), m).toContainText("A person at a client we have ruled out");
     await expect(page.locator(sel("rules")), m).toContainText("A person a colleague contacted in the last 30 days");
-    await expect(page.locator(".o01cnt, [data-s-counts]").first(), m + " (counts in the people search and the CRM)").toBeVisible();
+    // the live counts (screen-newneed.js cntHtml): the people search's count of the drafted search, asked for a number only, then the CRM's
+    await expect(page.locator("[data-s-counts]"), m + " (counts in the people search and the CRM)").toBeVisible();
+    await expect(page.locator("[data-s-count-ps]"), m + " (the people search's count, a number)").toHaveText(/^\d[\d,]*$/);
+    await expect(page.locator("[data-s-counts]"), m + " (the CRM's count)").toContainText("in the CRM");
     await expect(page.getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
     await expect(page.getByText("Past companies"), m + " (the other filters are closed before)").toHaveCount(0);
     await hit(page.locator(sel("more")), m, "click");
-    await expect(page.locator(".o01nn-xp.open"), m).toContainText("Past companies");
+    // the other filters open as rows of the card (screen-newneed.js SMORE), above the line that folds them again
+    await expect(page.locator(".o01nn-xp.open"), m).toBeVisible();
+    await expect(page.locator('[data-s-row="pastCompanies"]'), m).toContainText("Past companies");
     const doc = await searchDoc();
     for (const v of ["Ghent", "Dutch", "English", "Kotlin"]) expect(doc, m + " (x.searches holds the drafted search: " + v + ")").toContain(v);
   });

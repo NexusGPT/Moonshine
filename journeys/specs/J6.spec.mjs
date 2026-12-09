@@ -57,7 +57,9 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   // the team Payments of Sorrelune Systems and its weights live where the page reads a team's weights: the criteria of the team's newest need (plant.criteria)
   const pay = [["p1", "Data pipelines", 40], ["p2", "Cloud platforms", 40], ["p3", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }));
   await plant.doc("x.needs", await plant.criteria([mk(n1, "Data engineer", "Brivane Group", "Data platform"), mk(n2, "Backend developer", "Brivane Group", "Platform"), { ...mk(n3, "Payments analyst", "Sorrelune Systems", "Payments"), crit: pay }]));
-  await plant.doc("x.model", { teams: [{ client: "Sorrelune Systems", team: "Payments", weights: { "Data pipelines": 40, "Cloud platforms": 40, "Mentoring": 20 } }], intrinsics: ["Learns fast"] });
+  await plant.doc("x.model", { teams: [{ client: "Sorrelune Systems", team: "Payments", weights: { "Data pipelines": 40, "Cloud platforms": 40, "Mentoring": 20 } }] });
+  // the team's intrinsics live where the page writes them: x.spec._mine (public/app/ui/screen-criteria.js saveSpec, an intrinsic saved for the team)
+  await plant.doc("x.spec", { _mine: [{ id: "u1", mine: true, name: "Learns fast", ic: "sparkles", def: "Picks up a new tool or field in weeks (invented definition).", assess: ["Read how fast the person took up a new field (invented rule)"], keys: [] }] });
   // the tests share one database: the rows of this client another test planted go first, so one card shows
   await plant.clearClients(["Sorrelune Systems"]);
   await plant.rows("crm_company", [{ crm_id: String(co), name: "Sorrelune Systems", name_search: "sorrelune systems" }]);

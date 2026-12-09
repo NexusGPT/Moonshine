@@ -41,6 +41,7 @@ import { aiStandIn, serviceStandIn, listenLocal } from "./stand-ins.mjs";
 import { REPO } from "./repo-copy.mjs";
 import { githubCopy } from "./github.mjs";
 import { signInPart } from "./signin.mjs";
+import { slowContext } from "./slow.mjs";
 import { createServer } from "node:net";
 import { ensureEnv } from "../../scripts/up.mjs";
 
@@ -190,6 +191,7 @@ export async function buildApp({ env = process.env, context = null, browser = nu
      and on every context of app.secondPerson) and, when the server offers its opening, the server's clock;
      app.clock.set(null) puts both back. app.clock.runJob exists only when the server offers its opening. */
   const pageContexts = context ? [context] : [];
+  await slowContext(context, env);
   const installed = new WeakSet();
   let pageClockAt = null;
   const setPageClock = async (ctx, at) => {
@@ -248,6 +250,7 @@ export async function buildApp({ env = process.env, context = null, browser = nu
   if (browser) {
     app.secondPerson = async (account, options = {}) => {
       const ctx = await browser.newContext({ baseURL: url });
+      await slowContext(ctx, env);
       pageContexts.push(ctx);
       if (pageClockAt !== null) await setPageClock(ctx, pageClockAt);
       cleanups.unshift(async () => { await ctx.close().catch(() => {}); return `second person's context (${account}) closed`; });

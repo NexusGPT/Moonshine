@@ -60,6 +60,7 @@ const LOC = {
   reasonPop: ["css", "[data-rs-pop]", "reason.js|data-rs-pop", "people-sheet", true],
   reasonAll: ["css", "[data-rs-pop] [data-rs-all] input", "reason.js|data-rs-all", "people-sheet", true],
   dupMerge: ["css", "[data-pp-merge]", "screen-people.js:678|data-pp-merge", "people-dup", true],
+  dupPickCrm: ["css", '[data-pp-pick][data-side="b"]', "screen-people.js|data-pp-pick", "people-dup", true],
   dupSame: ["css", "[data-pp-dsame]", "screen-people.js:775|data-pp-dsame", "people-dup", true],
   dupPair: ["text", "Pair 1 of 2", "screen-people.js:670|Pair ", "people-dup", true],
   removeOk: ["css", "[data-pp-rmok]", "screen-people.js:691|data-pp-rmok", "people-sheet", true],
@@ -77,6 +78,7 @@ const LOC = {
 
 const M = (t) => `J20: expected: ${t}`;
 const SCORE1 = 87;
+const CRM_TITLE5 = "Lead contract manager (invented)";
 
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
@@ -94,8 +96,8 @@ async function plantHead({ plant, ids }) {
   // contact.workEmail: the mail the page sends to the doubles check (screen-people.js dMails); a CRM person with the same mail is the person's one line
   await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, contact: { workEmail: p.email }, years: 3 + i * 2,
     score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: i === 1 ? "Selected" : "Sourced", marks: { [n1]: i === 1 ? { stage: "Selected", score: SCORE1 } : {} } })) });
-  const crmPerson = (n, p) => ({ id: `candidate:${n}`, kind: "candidate", crm_id: String(n), first_name: p.firstName, last_name: p.lastName, title: p.headline, emails: [p.email], name_search: p.name.toLowerCase() });
-  await plant.rows("crm_person", [crmPerson(crm5, people[4]), crmPerson(crm8, people[7])]); // the duplicate pairs: a CRM person with the same e-mail
+  const crmPerson = (n, p, title = p.headline) => ({ id: `candidate:${n}`, kind: "candidate", crm_id: String(n), first_name: p.firstName, last_name: p.lastName, title, emails: [p.email], name_search: p.name.toLowerCase() });
+  await plant.rows("crm_person", [crmPerson(crm5, people[4], CRM_TITLE5), crmPerson(crm8, people[7])]); // the duplicate pairs: a CRM person with the same e-mail (P05's CRM record has another job title: a line to pick)
   return { n1, n2, people, crm5, crm8, run };
 }
 
@@ -237,6 +239,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await expect(L("dupPair"), m).toBeVisible();
     await expect(page.getByText(p[4].email).first(), m).toBeVisible(); // the reason: the same e-mail
     await expect(L("row").filter({ hasText: p[4].name }), m).toHaveCount(1);
+    await L("dupPickCrm").filter({ hasText: CRM_TITLE5 }).click(); // picks the CRM value of the job title line
+    await expect(L("dupPickCrm").filter({ hasText: CRM_TITLE5 }), m).toHaveClass(/on/);
     await L("dupMerge").click();
     await page.keyboard.press("Escape");
     await expect(L("row").filter({ hasText: p[4].name }), m).toHaveCount(1); // stands once, not twice
@@ -245,6 +249,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     expect(JSON.stringify(merged), m).toContain("merged"); // the pair decided "merged" by R1
     expect(JSON.stringify(merged), m).toContain("Ilse Marvent");
     expect(JSON.stringify(await peopleDoc()), m).toContain(String(head.crm5));
+    expect(JSON.stringify((await peopleDoc()).find((x) => x.id === p[4].id)), m).toContain(CRM_TITLE5); // the picked CRM value is kept
+    expect((await plant.sql("select count(*)::int as n from crm_person where id = $1 and removed_at is null", [`candidate:${head.crm5}`]))[0].n, m).toBe(1); // the CRM record stays
   });
 
   await step("J20#10", async () => {

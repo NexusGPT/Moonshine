@@ -360,11 +360,12 @@ test("D4 the three routes together: a link by address, a doubtful pair, the list
     const again = await call(empty, "POST", `${BASE}/doubles/check`, { body: { people } });
     assert.deepEqual(again, a, "a second run answers the same");
     assert.deepEqual((await empty.query("select distinct updated_by from app_state where left(key, 20) = '@server/crm-doubles.'")).rows.map((r) => r.updatedBy), ["u-invented"], "the rows say who wrote them: the signed-in person's id");
-    assert.equal((await empty.query(D_KEY)).rows[0].n, 2 + 2, "two links and two waiting pairs, none doubled");
+    assert.equal((await empty.query(D_KEY)).rows[0].n, 2 + 2 + 2, "two links, the two linked pairs that wait for a merge, two look-alike pairs: none doubled");
     const l = await call(empty, "POST", `${BASE}/doubles`, { body: { refs: ["p-3"] } });
     assert.deepEqual(sorted(l), ["available", "limit", "mode", "offset", "pairs", "total"]);
     assert.deepEqual([l.total, l.offset, l.limit, l.pairs.length, l.pairs.map((x) => x.ref)], [2, 0, 50, 2, ["p-3", "p-3"]]);
-    assert.deepEqual(sorted(l.pairs[0]), ["at", "copy", "employer", "pair", "ref", "why"]);
+    assert.deepEqual(sorted(l.pairs[0]), ["at", "copy", "employer", "linked", "pair", "ref", "why"]);
+    assert.equal(l.pairs[0].linked, false, "a look-alike pair is not linked before the recruiter answers");
     assertShape(assert, l.pairs[0].copy, "personLine", "pair.copy");
     assert.equal(l.pairs[0].employer, "Garrowby Foundry");
     const p0 = await call(empty, "POST", `${BASE}/doubles`, { body: { limit: 1, offset: 0 } }), p1 = await call(empty, "POST", `${BASE}/doubles`, { body: { limit: 1, offset: 1 } });

@@ -41,7 +41,9 @@
    create and drop scratch databases), JOURNEYS_DB_PREFIX (default ms_journeys_), JOURNEYS_PORT (default:
    a free port), JOURNEYS_OUT (folder of the runs; default the system temporary folder), JOURNEYS_KEEP=1
    (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT, JOURNEYS_MESSAGING=settings
-   (the settings' own messaging connector instead of the one a test can stop, step 4). */
+   (the settings' own messaging connector instead of the one a test can stop, step 4), JOURNEYS_CPU_SLOW=<rate> (every
+   page's CPU slowed <rate> times) and JOURNEYS_SAVE_DELAY_MS=<ms> (each page document write answered later): a journey
+   as on a slow machine (journeys/lib/slow.mjs; they reach the tests through the environment). */
 
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -55,6 +57,7 @@ import { safePort } from "./lib/parts.mjs";
 import { serviceStandIn } from "./lib/stand-ins.mjs";
 import { readJourneySource } from "../scripts/journey-steps.mjs";
 import { startControl } from "./lib/control.mjs";
+import { slowLine } from "./lib/slow.mjs";
 import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
@@ -167,6 +170,7 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
     const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(messaging ? { MOONSHINE_FIXTURE_MESSAGING_STATUS: messaging.url } : {}), ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
     app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
     say(`journeys: ${name}: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)${messaging ? `; messaging stand-in on ${messaging.url}` : ""}`);
+    if (slowLine()) say(`journeys: ${name}: as on a slow machine: ${slowLine()}`);
     // Runner part L1: the tests ask this address to restart the app on the same port and scratch database.
     control = await startControl({
       standIns: messaging ? { messaging } : {},

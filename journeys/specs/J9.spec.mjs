@@ -74,7 +74,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python and Airflow.\n%%EOF\n");
 
   const SENTENCE = "Data engineer in Ghent with Python and Airflow";
-  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[^.]+$'"))[0].n);
   const usageNow = async () => (await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key"));
   let runsBefore = 0;
   let usageBefore = [];
@@ -187,12 +187,12 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await app.restart();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // ends by itself
     await expect(sel(page, "results:person"), M).toHaveCount(10);
-    const names = (await sel(page, "results:person").allInnerTexts()).map((t) => t.split("\n")[0].trim());
+    const names = (await sel(page, "results:person").locator("b.nm .e").allInnerTexts()).map((t) => t.trim()); // the name cell (the row's first line is the avatar's initials)
     expect(new Set(names).size, M).toBe(10); // each name once
-    const runs = await plant.sql("select key, value from app_state where key like '@server/people-run.%'");
+    const runs = await plant.sql("select key, value from app_state where key ~ '^@server/people-run\\.[^.]+$'");
     expect(runs.length, M).toBe(runsBefore + 1);
     const run = runs.at(-1).value;
-    expect((run.docs ?? run.people ?? []).length, M).toBe(10);
+    expect((run.docs ?? []).reduce((n, d) => n + (Number(d?.n) || 0), 0), M).toBe(10); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.mjs savePeople)
     const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
     expect(JSON.stringify(found ?? {}).length, M).toBeGreaterThan(2);
     expect(JSON.stringify(await usageNow()), M).not.toBe(JSON.stringify(usageBefore)); // usage grew by one run's calls

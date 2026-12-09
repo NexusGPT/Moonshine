@@ -31,6 +31,7 @@
   /* Every other key loads at start exactly as before. */
   const LAZY = ["x.people-raw.", "needdoc-f.", "clientdoc-f.", "copy-logo."], loading = {}; /* "copy-logo.": the server's kept logo answers, one per client domain; no screen reads them, so they never ride along at start */
   let online = false, me = null, timer = null, lastError = OFF ? "store off" : null, waiters = [], inflight = 0;
+  const busy = new Set(), KEEPALIVE_MAX = 60000; let kaBytes = 0; /* busy: the keys whose write is on its way; kaBytes: the keepalive bodies in flight */
   let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
   /* The start read (lane perf-start, 6 Dec): ONE synchronous request, GET v3/boot (server/app/routes/v3/boot.mjs). Its top level is the state
      answer plus `status`; its parts `crm` (the mode question of data.js) and `signin` (who signs in, screen-welcome.js) wait on
@@ -126,10 +127,14 @@
   }
   function set(key, value, version) { docs[key] = value; if (version != null || !(key in ver)) ver[key] = version == null ? 1 : version; save(key); return value; }
   function save(key) { if (OFF || OLDER || !(key in docs)) return; delete OVR[key]; /* a save of the page's own list supersedes a body waiting (saveBody) */ dirty.add(key); clearTimeout(timer); timer = setTimeout(flush, 400); badge(); }
+  /* One write of a key at a time: a key whose write is on its way stays in the dirty set, and leaves once that write answered, with the
+     version it made (no conflict with itself). A change made meanwhile is therefore always in the dirty set, where pagehide finds it. */
   async function flush() {
     clearTimeout(timer);
+    let failed = false;
     for (const key of [...dirty]) {
-      dirty.delete(key);
+      if (busy.has(key)) continue;
+      dirty.delete(key); busy.add(key);
       inflight++; /* a write on its way: flush() waiters wait for it too (the key left the dirty set before the await) */
       try {
         let r = await put(key);
@@ -141,21 +146,31 @@
         if (r.status === 426) { OLDER = true; dirty.clear(); Object.keys(OVR).forEach(k => delete OVR[k]); clearTimeout(timer); online = false; lastError = OLDER_LINE; break; }
         if (!r.ok) throw new Error("the save answered " + r.status);
         delete OVR[key]; online = true; lastError = null;
-      } catch (e) { dirty.add(key); online = false; lastError = String((e && e.message) || e); break; }
-      finally { inflight--; }
+      } catch (e) { dirty.add(key); online = false; lastError = String((e && e.message) || e); failed = true; break; }
+      finally { inflight--; busy.delete(key); }
     }
     badge();
-    if (dirty.size) timer = setTimeout(flush, 5000);
+    /* a failed write tries again in 5 s; a key changed while its write was on its way leaves now (the store's short wait) */
+    if (failed) { clearTimeout(timer); timer = setTimeout(flush, 5000); }
+    else if ([...dirty].some(k => !busy.has(k))) { clearTimeout(timer); timer = setTimeout(flush, 400); }
     else if (!inflight) { const w = waiters; waiters = []; w.forEach(f => f()); } /* nothing dirty AND no write in flight */
   }
   /* One PUT with the version this page read; on success the page holds the new version. */
-  async function put(key) {
+  async function put(key, last) {
     /* run-chips (fourth read): for a key whose rule asks for it (rule.ids: x.needs), every item leaves with a uid: an item made without one (a need
        pushed by any path, a list read before uids) gets it here, before its first write; FRESH holds the uids given this way and at load */
     if (!OVR[key] && typeof rules[key] === "function" && rules[key].ids === true && Array.isArray(docs[key])) docs[key].forEach(x => { if (x && typeof x === "object" && !Array.isArray(x) && x[NID] == null) { x[NID] = uid(); FRESH.add(x[NID]); } });
-    const body = JSON.stringify({ value: OVR[key] || { v: ver[key], d: docs[key] }, base: key in at ? at[key] : null, gen: GEN }); /* OVR: a body given by saveBody, else the page's document */
-    /* the page is going away (pagehide): keepalive lets the write outlive the page; a browser takes at most 64 KB of such bodies in flight */
-    const r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body, ...(LEAVING && body.length < KEEPALIVE_MAX ? { keepalive: true } : {}) });
+    /* last: the page is going away while a write of this key is still on its way, whose new version this page will never read: the
+       newest document leaves without a base (the last writer wins). Whichever of the two reaches the database first, the newest stays:
+       the older write, coming second, meets a version it did not read and changes nothing. */
+    const value = OVR[key] || { v: ver[key], d: docs[key] }, body = JSON.stringify(last ? { value, gen: GEN } : { value, base: key in at ? at[key] : null, gen: GEN }); /* OVR: a body given by saveBody, else the page's document */
+    /* keepalive lets a write outlive the page (a reload, a closed tab, a write that started a moment before); a browser takes at most
+       64 KB of such bodies in flight, so a larger one, or one beyond what is left of that, leaves as a plain write */
+    const ka = body.length + kaBytes < KEEPALIVE_MAX;
+    if (ka) kaBytes += body.length;
+    let r;
+    try { r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body, ...(ka ? { keepalive: true } : {}) }); }
+    finally { if (ka) kaBytes -= body.length; }
     if (r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* no JSON body */ } if (j && j.at) at[key] = j.at; seen[key] = JSON.stringify(JSON.parse(body).value); }
     return r;
   }
@@ -280,12 +295,13 @@
   }
   /* J10.9: a save still waiting (the 0.4 s grouping) when the page goes away (a reload, a closed tab) was lost: flush() sent one key, awaited
      it, and the page was gone before the next; that write itself was cut ("aborted" in the server log). Now every waiting key leaves at once,
-     with keepalive. A write that fails stays waiting, for this page if it comes back (back and forward cache). */
-  var LEAVING = false, KEEPALIVE_MAX = 60000; /* var: read by put(), which may run before this line is reached */
-  const sendAll = () => { if (OFF || OLDER || !dirty.size) return; LEAVING = true; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
-    ks.forEach(k => { inflight++; put(k).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; }); }); };
+     with keepalive; a key whose write is still on its way leaves too (put, last). A write that fails stays waiting, for this page if it
+     comes back (back and forward cache). */
+  const sendAll = () => { if (OFF || OLDER || !dirty.size) return; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
+    ks.forEach(k => { const last = busy.has(k); inflight++; busy.add(k);
+      put(k, last).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; if (!last) busy.delete(k); }); }); };
   window.addEventListener("pagehide", sendAll);
-  window.addEventListener("pageshow", () => { LEAVING = false; if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
+  window.addEventListener("pageshow", () => { if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
   document.addEventListener("DOMContentLoaded", badge);
   window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, keys: () => Object.keys(docs) };
   /* The shared data of the kit (people, need, criteria, home figures) is one stored document. */

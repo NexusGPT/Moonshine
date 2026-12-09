@@ -217,6 +217,26 @@ test("5 a person of the copy marked removed is never linked, never proposed, and
   assert.deepEqual(links(await check([found("r-4", { linkedin: "https://www.linkedin.com/in/sigrun-x-6" })]), "r-4"), []);
 });
 
+test("4 a link by a shared mail is one line and waits on the list; 'two people' drops the link, 'the same person' merges it; the CRM line stays as it is", async () => {
+  await plant("candidate:9020", "Wendeline", "Arkhov", { mails: ["wendeline.a@arkhov-test.invalid"] });
+  await plant("candidate:9021", "Bertil", "Oyelaran", { mails: ["bertil.o@oyelaran-test.invalid"] });
+  const a = await check([found("m-1", { mails: ["wendeline.a@arkhov-test.invalid"] }), found("m-2", { mails: ["bertil.o@oyelaran-test.invalid"] })]);
+  assert.deepEqual([links(a, "m-1").map((l) => l.id), links(a, "m-2").map((l) => l.id)], [["candidate:9020"], ["candidate:9021"]]);
+  const list = await D.listPairs(db, { offset: 0, limit: 50, refs: ["m-1", "m-2"] });
+  assert.deepEqual(list.pairs.map((p) => [p.ref, p.copy.id, p.why, p.linked]), [["m-1", "candidate:9020", ["mail"], true], ["m-2", "candidate:9021", ["mail"], true]], "in the order of the refs");
+  await check([found("m-1", { mails: ["wendeline.a@arkhov-test.invalid"] })]);
+  assert.equal((await D.listPairs(db, { offset: 0, limit: 50, refs: ["m-1"] })).total, 1, "a second check keeps one pair");
+  await D.decidePair(db, list.pairs[0].pair, "same", BY);
+  await D.decidePair(db, list.pairs[1].pair, "two", BY);
+  assert.equal((await D.listPairs(db, { offset: 0, limit: 50, refs: ["m-1", "m-2"] })).total, 0);
+  const b = await check([found("m-1", { mails: ["wendeline.a@arkhov-test.invalid"] }), found("m-2", { mails: ["bertil.o@oyelaran-test.invalid"] })]);
+  assert.deepEqual([links(b, "m-1").map((l) => l.id), links(b, "m-2")], [["candidate:9020"], []], "merged stays one; two people are two lines");
+  assert.equal((await D.listPairs(db, { offset: 0, limit: 50, refs: ["m-1", "m-2"] })).total, 0, "never proposed again");
+  const d = (await db.query("select value from app_state where left(key, 22) = '@server/crm-doubles.d.' and value->>'copy' = 'candidate:9020'")).rows[0].value;
+  assert.deepEqual([d.decision, d.outcome], ["same", "merged"]);
+  assert.equal((await db.query("select count(*)::int as n from crm_person where id in ('candidate:9020', 'candidate:9021') and removed_at is null")).rows[0].n, 2);
+});
+
 test("6 the list is paged and counted: total is the whole list on every page, pages never repeat a pair, the last page is short, a page past the end is empty", async () => {
   for (let i = 0; i < 5; i++) await plant(`candidate:93${i}0`, `Pagewin${"abcde"[i]}`, "Lorrimer", { jobs: [{ company: "Pagination Hall" }] });
   await check(Array.from({ length: 5 }, (_, i) => found(`pg-${i}`, { name: `Lorrimer Pagewin${"abcde"[i]}`, employer: "Pagination Hall", linkedin: `https://www.linkedin.com/in/pg-person-${i}` })));
@@ -239,7 +259,7 @@ test("6 the list is paged and counted: total is the whole list on every page, pa
   const only = await D.listPairs(db, { offset: 0, limit: 50, refs: ["pg-1", "pg-3", "no-such-ref"] });
   assert.deepEqual([only.total, only.pairs.map((p) => p.ref).sort()], [2, ["pg-1", "pg-3"]]);
   const line = mine[0];
-  assert.deepEqual(Object.keys(line).sort(), ["at", "copy", "employer", "pair", "ref", "why"]);
+  assert.deepEqual(Object.keys(line).sort(), ["at", "copy", "employer", "linked", "pair", "ref", "why"]);
   assert.equal(line.employer, "Pagination Hall");
   assert.deepEqual(Object.keys(line.copy).sort(), ["availability", "city", "country", "doNotContact", "experience", "id", "kind", "languages", "linkedin", "linkedinFrom", "name", "owner", "removedAt", "short", "since", "skills", "state", "title", "updatedAt"]);
 });

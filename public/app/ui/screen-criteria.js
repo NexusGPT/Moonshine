@@ -866,7 +866,8 @@
   /* host = { add(o) -> "" or a refusal line, redraw() }; o = { name, desc, type "must" or "nice", w, parts, gate, mix, rules, lib }: the shape
      this page saves into X.model.rules, so the scale set there is the scale the created need has. One code: the picker, the editor, the scale. */
   window.O01CRPOP = {
-    open(K, X, host) { GK = K; XX = X; HOST = host; C.pop = { draft: null, isNew: false, pick: true, q: "", anim: true, host, added: 0, line: "" }; host.redraw(); setTimeout(() => { const q = document.querySelector('#view [data-cr-win] [data-fid="q"]'); if (q) q.focus(); }, 30); },
+    /* the team's intrinsics are read where this page writes them (spec._mine), also when the Criteria page was not drawn first */
+    open(K, X, host) { GK = K; XX = X; HOST = host; ((X.spec && X.spec._mine) || []).forEach(x => { if (x && x.id && !C.mine.some(y => y.id === x.id)) C.mine.push(jc(x)); }); C.pop = { draft: null, isNew: false, pick: true, q: "", anim: true, host, added: 0, line: "" }; host.redraw(); setTimeout(() => { const q = document.querySelector('#view [data-cr-win] [data-fid="q"]'); if (q) q.focus(); }, 30); },
     on: () => !!(C.pop && C.pop.host),
     html: (K, X) => { if (!(C.pop && C.pop.host)) return ""; GK = K; XX = X; const h = pop16(K, X); C.pop.anim = false; return h; },
     inside: el => !!(C.pop && C.pop.host && el && el.closest && el.closest(".o01cr-veil")),

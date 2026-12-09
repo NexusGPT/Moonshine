@@ -212,10 +212,25 @@
       DB.links = links; DB.v++; await dList(K); T.state._qk = undefined; REMOTE.query({ q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view }); again(K);
     } finally { DB.busy = false; }
   }
+  /* the values of a pair, line by line: [field, label, icon, the Moonshine value, the CRM value]; the e-mail is the reason of a link by mail, the same on both */
+  const dFields = (K, p, pr) => { const c = pr.copy || {}, pos = (p.positions || [])[0] || {};
+    return [["name", "Name", "user", p.name || "", c.name || ""], ["title", "Job title", "briefcase", pos.title || p.headline || "", c.title || ""], ["company", "Employer", "building-2", pos.company || "", pr.employer || ""], ["loc", "Location", "map-pin", K.city(p) || "", c.city || ""]]; };
+  /* a merge keeps the Moonshine person, takes the CRM link and the CRM value of each line picked "b"; the CRM record stays as it is */
+  async function dMerge(K, pr) {
+    const p = K.P.find(x => x && x.id === pr.ref); if (!p) return;
+    const b = data(K).crm.toPerson(pr.copy || {}), pk = Q.dup.pick;
+    dFields(K, p, pr).forEach(([f, , , , v]) => { if (pk[f] !== "b" || !v) return;
+      if (f === "name") { const w = v.trim().split(/\s+/); Object.assign(p, { name: v, short: v, initials: (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase() }); }
+      else if (f === "title") { p.headline = v; if (p.positions && p.positions[0]) p.positions[0].title = v; }
+      else if (f === "company") { if (p.positions && p.positions[0]) p.positions[0].company = v; else p.positions = [{ title: p.headline || null, company: v, from: null, to: "now" }]; }
+      else if (f === "loc") p.location = v; });
+    p.bo = b.bo; data(K).save("data"); return window.AppStore.flush(); /* the merge is written before the list is read again */
+  }
   async function dDecide(K, decision) {
     const pr = DB.pairs[Math.min(Q.dup.i, DB.pairs.length - 1)]; if (!pr) return; const r = await dPost("/decide", { pair: pr.pair, decision });
     DB.note = r.status === 404 || r.status === 409 ? "The list changed, so it was reloaded." : "";
-    if (decision === "same" && r.status === 200) DB.key = ""; await dList(K); Q.dup.i = 0; if (DB.key === "") await doublesLoad(K); again(K);
+    if (r.status === 200) { if (decision === "same") await dMerge(K, pr); DB.key = ""; K.toast(decision === "same" ? "Merged: one person now. The CRM stays as it is" : "Kept as two people. Moonshine will not ask again"); }
+    Q.dup.pick = {}; await dList(K); Q.dup.i = 0; if (DB.key === "") await doublesLoad(K); again(K);
   }
   /* the states a person cannot reach by a true event, for the owner's review: sample mode reads copystate=import | noanswer; real mode ignores it */
   if (COPY && OC.mode !== "real") { const cs = /[?&]copystate=(import|noanswer)(&|$)/.exec(location.search); if (cs && OC.sample) OC.sample.set(cs[1] === "import" ? "importing" : "noanswer"); }
@@ -376,7 +391,8 @@
   const really = r => { if (!r) return null; const hb = Date.parse(r.heartbeatAt || ""); return !isNaN(hb) && Date.now() - hb > STALE_MS ? null : r; };
   function newStatus(s0, redraw) {
     const was = CP.st && CP.st.run, r = really(s0.run), s = r === s0.run ? s0 : { ...s0, run: null, staleRun: s0.run }; CP.raw = s0; CP.st = s; if (s.syncedAt) CP.copyAt = s.syncedAt;
-    if (s0.run && !CP.poll) CP.poll = setInterval(() => { if (!document.querySelector(".o01pp-page") || !(CP.raw && CP.raw.run)) { clearInterval(CP.poll); CP.poll = 0; return; } OC.forget(); refresh(); }, 5000);
+    /* a running copy is read again every quarter second for its first 4 s (a short copy's end shows at once), every second up to 30 s, then every 5 s */
+    if (s0.run && !CP.poll) { CP.pollN = 0; CP.poll = setInterval(() => { if (!document.querySelector(".o01pp-page") || !(CP.raw && CP.raw.run)) { clearInterval(CP.poll); CP.poll = 0; return; } const n = ++CP.pollN; if (n > 16 && (n > 120 ? n % 20 : n % 4)) return; OC.forget(); refresh(); }, 250); }
     if (was && !s.run) { OC.forget(); T.state._qk = undefined; ask(T.state.q !== undefined ? { q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view } : CP.stt); }
     if (redraw) again(window.APP);
   }
@@ -807,20 +823,24 @@
     return sheetWrap(K, "w-pp-rm", `<span class="tile sm t-soft">${K.ic("trash-2")}</span><div class="o01pp-sht"><h2>Removed people</h2><small>${n ? plural(n, "person", "people") + ", gone from the CRM or removed in Moonshine" : "No one removed"}</small></div>`,
       n ? `<div class="o01pp-rml">${gp.map(p => `<div class="o01pp-rmr"><span class="av o01pp-avb" style="--s:34px">${K.esc(ini(p.name))}</span><span class="t"><b>${K.esc(p.name)}</b><small>${K.esc(p.title || "")}</small></span><span class="o01pp-rmw"><b>Gone from the CRM</b><small>Since ${K.esc(longDay(p.removedAt))}</small></span></div>`).join("")}${R.map(r => `<div class="o01pp-rmr">${K.av(r.p, 34)}<span class="t"><b>${K.esc(r.p.short)}</b><small>${K.esc(r.p.current || "")}</small></span><span class="o01pp-rmw"><b>${K.esc(r.why)}</b><small>By ${K.esc(r.by)}, ${K.esc(r.at)}</small></span><span class="o01pp-left num">${r.left} days left</span><button class="btn sm" data-pp-restore="${idx(K, r.p)}">${K.ic("undo-2")}Restore</button></div>`).join("")}</div>`
         : `<div class="o01pp-none"><span class="tile t-soft">${K.ic("circle-check")}</span><b>No one removed</b><small>A person the CRM no longer lists stays here and in the find, in grey</small></div>`,
-      `<span class="muted">${K.ic("info")}Removing leaves the CRM as it is</span><span class="sp"></span><button class="btn pri" data-pp-shut>Done</button>`);
+      `<span class="muted">${K.ic("info")}Removing leaves the CRM as it is</span><span class="sp"></span>${R.length ? `<button class="btn" data-pp-restore="all">${K.ic("undo-2")}Restore all ${R.length}</button>` : ""}<button class="btn pri" data-pp-shut>Done</button>`);
   }
   /* the doubtful pairs of the server: the searched person from the page (by ref), the person of the copy from the pair, the reason in words */
   function dupSheetServer(K) {
     const head = sub => `<span class="tile sm ${DB.pairs.length ? "" : "t-soft"}">${K.ic("copy")}</span><div class="o01pp-sht"><h2>Possible duplicate</h2><small>${sub}</small></div>`, done = `<span class="sp"></span><button class="btn pri" data-pp-shut>Done</button>`, note = DB.note ? `<p class="o01pp-dnote">${K.ic("info")}${K.esc(DB.note)}</p>` : "";
     if (!DB.pairs.length) return sheetWrap(K, "w-pp-dup", head("Moonshine checks every searched person against the CRM copy"), `${note}<div class="o01pp-none"><span class="tile t-soft">${K.ic("circle-check")}</span><b>No duplicates left</b><small>Searched people that share an address with the CRM are already one person</small></div>`, done);
-    const i = Math.min(Q.dup.i, DB.pairs.length - 1), pr = DB.pairs[i], c = pr.copy || {}, p = K.P.find(x => x && x.id === pr.ref) || {}, pos = (p.positions || [])[0] || {}, byHand = p.source === "manual" || (!p.pdl && !/^pdl-/.test(String(p.id || "")) && p.src !== "pdl"), why = (pr.why || []).includes("name") && (pr.why || []).includes("employer") ? "Same name and same employer, no shared address" : "Possible same person";
-    const F = [["Name", p.name || "Not stated", c.name], ["Job title", pos.title || "Not stated", c.title], ["Employer", pos.company || "Not stated", pr.employer], ["Location", K.city(p) || "Not stated", c.city]];
-    return sheetWrap(K, "w-pp-dup", head(`Pair ${i + 1} of ${DB.pairs.length}`) + `<span class="o01pp-pg"><button class="btn icon sm" data-pp-dnav="-1" ${i ? "" : "disabled"}>${K.ic("chevron-left")}</button><button class="btn icon sm" data-pp-dnav="1" ${i < DB.pairs.length - 1 ? "" : "disabled"}>${K.ic("chevron-right")}</button></span>`,
-      `<div class="o01pp-why"><span class="o01pp-like"><small>${K.esc(why)}</small></span></div>${note}
+    const i = Math.min(Q.dup.i, DB.pairs.length - 1), pr = DB.pairs[i], c = pr.copy || {}, p = K.P.find(x => x && x.id === pr.ref) || {}, byHand = p.source === "manual" || (!p.pdl && !/^pdl-/.test(String(p.id || "")) && p.src !== "pdl"), w = pr.why || [], pk = Q.dup.pick;
+    /* how likely: a shared address (a mail, the network's address) is the same person almost surely; a look-alike only maybe */
+    const sure = w.includes("mail") || w.includes("linkedin"), mail = w.includes("mail") ? dMails(p)[0] || "" : "";
+    const why = [...(w.includes("mail") ? [["Same e-mail", "mail"]] : []), ...(w.includes("linkedin") ? [[`Same ${window.APPSERVICE.search} profile`, "linkedin"]] : []), ...(w.includes("name") ? [["Same name", "user"]] : []), ...(w.includes("employer") ? [["Same employer", "building-2"]] : [])];
+    const cell = (f, side, v) => { const on = (pk[f] || "a") === side; return `<button class="o01pp-dv ${on ? "on" : ""}" data-pp-pick="${f}" data-side="${side}"><span class="o01pp-rd">${on ? K.ic("check") : ""}</span><span class="e">${K.esc(v || "Not stated")}</span></button>`; };
+    const line = ([f, l, ic, a, b]) => `<span class="o01pp-dl">${K.ic(ic)}${l}</span>${a === b ? `<div class="o01pp-dv same w2"><span class="o01pp-rd">${K.ic("equal")}</span><span class="e">${K.esc(a || "Not stated")}</span><em>Same on both</em></div>` : cell(f, "a", a) + cell(f, "b", b)}`;
+    return sheetWrap(K, "w-pp-dup", head(`Pair ${i + 1} of ${DB.pairs.length}. Pick the value to keep on each line`) + `<span class="o01pp-pg"><button class="btn icon sm" data-pp-dnav="-1" ${i ? "" : "disabled"}>${K.ic("chevron-left")}</button><button class="btn icon sm" data-pp-dnav="1" ${i < DB.pairs.length - 1 ? "" : "disabled"}>${K.ic("chevron-right")}</button></span>`,
+      `<div class="o01pp-why"><span class="o01pp-like"><b>${sure ? "Very likely" : "Maybe"}</b><small>the same person${sure ? "" : ", no shared address"}</small></span>${why.map(([t, ic]) => `<span class="chip sm">${K.ic(ic)}${t}</span>`).join("")}</div>${note}
        <div class="o01pp-dg"><span></span><div class="o01pp-dh"><span class="av o01pp-avb" style="--s:34px">${K.esc(ini(p.name))}</span><span class="t"><b>${byHand ? "Person of Moonshine" : "Searched person"}</b><small>${K.ic("search")}${byHand ? "Added by hand" : "Found by a search"}</small></span></div><div class="o01pp-dh b"><span class="av o01pp-avb" style="--s:34px">${K.esc(ini(c.name))}</span><span class="t"><b>CRM record</b><small>${K.ic("database")}${K.esc(String(c.id || "").split(":").pop())}</small></span></div>
-         ${F.map(([l, a, b]) => `<span class="o01pp-dl">${l}</span><div class="o01pp-dv"><span class="e">${K.esc(a)}</span></div><div class="o01pp-dv"><span class="e">${K.esc(b || "Not stated")}</span></div>`).join("")}</div>
-       <p class="o01pp-dnote">${K.ic("info")}"Same person" makes them one person. "Two people" keeps both and Moonshine will not ask again. The CRM stays as it is.</p>`,
-      `<button class="btn" data-pp-dtwo>${K.ic("x")}Two people</button><span class="sp"></span><button class="btn" data-pp-dnav="1" ${i < DB.pairs.length - 1 ? "" : "disabled"}>Skip</button><button class="btn pri" data-pp-dsame>${K.ic("link")}Same person</button>`);
+         ${dFields(K, p, pr).map(line).join("")}${mail ? line(["mail", "E-mail", "mail", mail, mail]) : ""}</div>
+       <p class="o01pp-dnote">${K.ic("info")}Merging keeps one person in Moonshine, with every need and the CRM link, and the values picked. "Two people" keeps both and Moonshine will not ask again. The CRM stays as it is.</p>`,
+      `<button class="btn" data-pp-dtwo>${K.ic("x")}Two people</button><span class="sp"></span><button class="btn" data-pp-dnav="1" ${i < DB.pairs.length - 1 ? "" : "disabled"}>Skip</button><button class="btn pri" data-pp-dsame data-pp-merge>${K.ic("merge")}Merge into one person</button>`);
   }
   const sheet = K => Q.sheet === "new" ? newSheet(K) : Q.sheet === "add" ? addSheet(K) : Q.sheet === "dup" ? (DB.ok ? dupSheetServer(K) : RL(K) ? dupSheetReal(K) : dupSheet(K)) : Q.sheet === "removed" ? (COPY ? removedSheetCopy(K) : removedSheet(K)) : Q.sheet === "rm" ? rmSheet(K) : "";
 

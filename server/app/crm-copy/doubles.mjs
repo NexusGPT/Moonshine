@@ -1,16 +1,19 @@
 /* Doubles: is a person found by a search of Moonshine the same person as a person of the CRM copy?
 
-   One person when the LinkedIn address or a mail is the same (a shared address). A pair that only looks alike (same name and same current
-   employer, no shared address) goes to a list for a recruiter, who answers "the same person" or "two people". Nothing is linked without a
-   shared address or that answer. Only the LinkedIn address, the mails, the name and the current employer are read: never a date of birth,
+   One line when the LinkedIn address or a mail is the same (a shared address); that pair also waits on the list for a recruiter, who
+   merges it ("same") or keeps two people ("two": the link is dropped). A pair that only looks alike (same name and same current
+   employer, no shared address) goes to the same list. Nothing is linked without a shared address or that answer; nothing of the CRM is
+   changed or removed by an answer. Only the LinkedIn address, the mails, the name and the current employer are read: never a date of birth,
    a civility, a picture or any other trait of a person.
 
    Kept in app_state (the table of routes/v3/state.mjs; no new table, no new column), rows whose key starts "@server/crm-doubles." (the
    screens' state never shows a key that starts with "@"): `<type>.<hash of an address, 24 hex>.<candidate|resource>-<CRM number>`.
      l  a link by address         { copy, via: "linkedin" | "mail", at }
-     p  a doubtful pair, waiting  { copy, ref, keys: [hashes of the searched person], why, at }   (one row per pair; removed when decided or linked)
-     d  a recruiter's decision    { copy, decision: "same" | "two", at }                          (one row per hash of the searched person)
-   A key holds a hash and a CRM number: never a name, a mail or an address. A row holds no name, no mail, no address.
+     p  a pair, waiting           { copy, ref, keys: [hashes of the searched person], why, linked?, at }   (one row per pair; removed when decided)
+          why ["name", "employer"] for a look-alike; ["mail"] or ["linkedin"] with linked true for a link by a shared address
+     d  a recruiter's decision    { copy, decision: "same" | "two", outcome: "merged" | "two people", by: the recruiter's name, at }
+                                  (one row per hash of the searched person)
+   A key holds a hash and a CRM number: never a name, a mail or an address. A row holds no name, mail or address of the person.
    The answer is the copy as it is now: a person of the copy marked removed is never linked and never proposed, whatever a row says.
    Log lines: the route, a code and counts (doublesLog). Statements hold no value: every value travels as a parameter.
 
@@ -192,11 +195,13 @@ export async function checkPeople(db, people, by) {
   const known = [...new Set([...shared.map((r) => r.id), ...stored.filter((r) => r.value.copy).map((r) => r.value.copy)])];
   const present = new Map((known.length ? (await db.query("select id, kind, crm_id from crm_person where id = any($1::text[]) and removed_at is null", [known])).rows : []).map((r) => [r.id, r]));
 
+  /* a recruiter's answer on this person and this person of the copy, or undefined */
+  const answerOf = (i, copy) => rowsOfPerson(i, "d").find((r) => r.value.copy === copy)?.value.decision;
   const linksOf = people.map((_, i) => {
     const out = new Map();
-    shared.forEach((r, j) => { if (r.i === i && !out.has(r.id)) out.set(r.id, live[j]); });
+    shared.forEach((r, j) => { if (r.i === i && !out.has(r.id) && answerOf(i, r.id) !== "two") out.set(r.id, live[j]); });
     for (const r of rowsOfPerson(i, "d")) if (r.value.decision === "same" && present.has(r.value.copy) && !out.has(r.value.copy)) out.set(r.value.copy, linkOf(present.get(r.value.copy), "decision"));
-    for (const r of rowsOfPerson(i, "l")) if (present.has(r.value.copy) && !out.has(r.value.copy)) out.set(r.value.copy, linkOf(present.get(r.value.copy), r.value.via));
+    for (const r of rowsOfPerson(i, "l")) if (present.has(r.value.copy) && !out.has(r.value.copy) && answerOf(i, r.value.copy) !== "two") out.set(r.value.copy, linkOf(present.get(r.value.copy), r.value.via));
     return [...out.values()];
   });
 
@@ -223,7 +228,14 @@ export async function checkPeople(db, people, by) {
     pairRows.push([key, { copy: r.id, ref: people[i].ref, keys: keys[i].hashes, why: WHY, at: now }]);
     doubtful.push({ i, id: r.id, pair: `${r.id}~${key.slice(PREFIX.length + 2, HEAD)}`, kind: r.kind, crmId: r.crmId });
   }));
-  const stale = people.flatMap((_, i) => (linksOf[i].length ? rowsOfPerson(i, "p").map((r) => r.key) : []));
+  /* a link by a shared address draws one line at once, and waits for a recruiter as a pair to merge: why "mail" or "linkedin", linked true */
+  linksOf.forEach((list, i) => list.forEach((l) => {
+    if (l.via === "decision" || answerOf(i, l.id)) return;
+    const waiting = rowsOfPerson(i, "p").find((x) => x.value.copy === l.id);
+    pairRows.push([waiting ? waiting.key : rowKey("p", keys[i].hashes[0], l.id), { copy: l.id, ref: people[i].ref, keys: keys[i].hashes, why: [l.via], linked: true, at: now }]);
+  }));
+  /* a linked person's look-alike pairs with another person of the copy leave the list */
+  const stale = people.flatMap((_, i) => rowsOfPerson(i, "p").filter((r) => linksOf[i].length && !linksOf[i].some((l) => l.id === r.value.copy)).map((r) => r.key));
   await Promise.all([insertRows(db, linkRows, by, false), insertRows(db, pairRows, by, true), stale.length ? db.query("delete from app_state where key = any($1::text[])", [stale]) : null]);
 
   const results = people.map((p, i) => ({ ref: p.ref, links: linksOf[i], doubtful: doubtful.filter((d) => d.i === i).map((d) => ({ pair: d.pair, id: d.id, kind: d.kind === "resource" ? "consultant" : "candidate", crmNumber: d.crmId, why: WHY })) }));
@@ -245,15 +257,21 @@ export async function listPairs(db, { offset, limit, refs }) {
   const from = `from app_state s join crm_person p on p.id = s.value->>'copy' and p.removed_at is null where ${where}`;
   const [{ rows: [c] }, { rows }] = await Promise.all([
     db.query(`select count(*) as n ${from}`, [refs]),
-    db.query(withFileLink(`select s.key, s.value, ${LINE_COLUMNS}, p.raw_technical #> '{attributes,references}' as refs ${from} order by s.value->>'at', s.key offset $2 limit $3`, true), [refs, offset, limit]), /* lane person-linkedin: + the file link of the lines answered (app_state is in this FROM) */
+    db.query(withFileLink(`select s.key, s.value, ${LINE_COLUMNS}, p.raw_technical #> '{attributes,references}' as refs ${from} order by array_position($1::text[], s.value->>'ref'), s.value->>'at', s.key offset $2 limit $3`, true), [refs, offset, limit]), /* lane person-linkedin: + the file link of the lines answered (app_state is in this FROM) */
   ]);
   const names = await namesOf(db, rows.map((r) => r.mainManagerId));
-  const pairs = rows.map((r) => ({ pair: `${r.value.copy}~${r.key.slice(PREFIX.length + 2, HEAD)}`, ref: r.value.ref, copy: personLine(r, names), employer: currentEmployer(r.refs), why: r.value.why, at: r.value.at }));
+  const pairs = rows.map((r) => ({ pair: `${r.value.copy}~${r.key.slice(PREFIX.length + 2, HEAD)}`, ref: r.value.ref, copy: personLine(r, names), employer: currentEmployer(r.refs), why: r.value.why, linked: r.value.linked === true, at: r.value.at }));
   doublesLog("list", "ok", { ms: since(t0), total: c.n, returned: pairs.length });
   return { total: c.n, offset, limit, pairs };
 }
 
 /* ---- decide: a recruiter's answer on one pair ---- */
+
+/** The name of the team member signed in as this account (member.identity), or null when there is none. */
+async function nameOfMember(db, by) {
+  if (!by || (await db.query("select to_regclass('member') as t")).rows[0].t === null) return null;
+  return (await db.query("select name from member where identity = $1 and identity_kind <> 'local-removed' order by id limit 1", [String(by)])).rows[0]?.name ?? null;
+}
 
 /** Records "same" or "two" for a pair that was proposed. -> { ok, pair, decision, already?, link? }. Throws NotPending (nobody proposed it, or the person is removed) or Conflict (answered the other way). */
 export async function decidePair(db, pair, decision, by) {
@@ -275,10 +293,10 @@ export async function decidePair(db, pair, decision, by) {
   }
   const row = mine(waiting, "p");
   if (!row || !person) throw fail("not-found", new NotPending());
-  const now = new Date().toISOString(), hashes = [...new Set([h, ...(row.value.keys ?? [])])];
+  const now = new Date().toISOString(), hashes = [...new Set([h, ...(row.value.keys ?? [])])], who = await nameOfMember(db, by);
   await db.transaction(async (tx) => {
     await tx.query(`insert into app_state (key, value, updated_by) select k, $2::jsonb, $3 from unnest($1::text[]) k on conflict (key) do nothing`,
-      [hashes.map((x) => rowKey("d", x, copyId)), JSON.stringify({ copy: copyId, decision, at: now }), by ?? null]);
+      [hashes.map((x) => rowKey("d", x, copyId)), JSON.stringify({ copy: copyId, decision, outcome: decision === "same" ? "merged" : "two people", by: who, at: now }), by ?? null]);
     /* this pair leaves the list; on "same" every other pair of this person leaves it too (the person is known now) */
     await tx.query("delete from app_state where key = any($1::text[]) or left(key, $3) = any($2::text[])",
       [hashes.map((x) => rowKey("p", x, copyId)), decision === "same" ? hashes.map((x) => prefixOf("p", x)) : [], HEAD]);
