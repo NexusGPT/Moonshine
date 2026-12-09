@@ -23,6 +23,8 @@ const LOC = {
   "sched:next": ".o01sr-nx .r span", // the next runs: screen-searches.js:1053
   "sched:save": "[data-sr-save]", // "Save the schedule": screen-searches.js:1055
   "results:person": ".o01tr[data-sr-person]", // the people of a search: screen-searches.js:1122, journeys/seed-drives/drive-search.mjs:128
+  "results:name": ".o01tr[data-sr-person] b.nm .e", // the name of a person of the table (the row's first line is the avatar's initials): screen-searches.js:1126
+  "results:nameIn": "b.nm .e", // the same, inside one row
   "results:panel": "aside.o01sr-pp", // the person beside the table: screen-searches.js:1638
   "results:panelNav": "aside.o01sr-pp [data-sr-nav]", // previous and next: screen-searches.js:1638
   "results:panelSkip": "aside.o01sr-pp [data-sr-skip]", // "Skip": screen-searches.js:1236
@@ -46,6 +48,11 @@ async function keyNumber(page, label) {
   return m ? Number(m[1] ?? m[2]) : NaN;
 }
 
+/** The people of the open search put in the need: the count of its "In the need" tab (screen-searches-cols.js bar), beside the person. */
+async function inNeedCount(page) {
+  return Number((await page.locator('#view [data-sr-seg="need"] small').first().innerText()).replace(/\D/g, ""));
+}
+
 const GHENT = "Data engineers Ghent";
 const CRMS = "CRM data people";
 const RUST = "Rust engineers in Bruges";
@@ -67,11 +74,13 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
   const DISTINCT = new Set([...ghentPeople.map((p) => p.id), ...crmLines.map((l) => l.id)]).size; // the people found, each counted once (M17, ruling of 9 December 2026)
   // the Ghent search as the page's writer stores a search with a sentence (screen.js addRead): way and text, at (the time it was made, from
   // which "every n months" counts) and its fields; the searches job (server/app/schedule/searches.mjs) searches with these fields
+  // its criteria confirmed as the page keeps a confirmation (data.js confirmSearch: ok = { at, by }), so Run now runs it at once (J11.3)
+  const OK = { at: "2026-12-01T09:00:00.000Z", by: "" };
   const sentence = { way: "sentence", text: GHENT, at: "2026-12-01T09:00:00.000Z", fields: { titles: { inc: ["Data engineer"], exc: [], range: null } } };
   await plant.doc("x.searches", [
-    { id: sGhent, name: GHENT, src: "people search", ...sentence, need: 0, state: "Running", sched: "Weekly Monday 09:00", critOK: { at: "1 December 2026" }, found: ghentPeople.length, pdlPeople: ghentPeople, runs: [["1 December 09:00", 8, 8], ["2 December 09:00", 8, 16], ["3 December 09:00", 8, 24]], fresh: 4, invented: true },
+    { id: sGhent, name: GHENT, src: "people search", ...sentence, need: 0, state: "Running", sched: "Weekly Monday 09:00", ok: OK, found: ghentPeople.length, pdlPeople: ghentPeople, runs: [["1 December 09:00", 8, 8], ["2 December 09:00", 8, 16], ["3 December 09:00", 8, 24]], fresh: 4, invented: true },
     { id: sCrm, name: CRMS, src: "CRM", need: 0, state: "Running", sched: "Once", found: crmLines.length, blines: crmLines, btotal: crmLines.length, bpage: 1, runs: [["1 December 09:00", 6, 6]], fresh: 0, invented: true },
-    { id: sRust, name: RUST, src: "people search", need: 0, state: "Running", critOK: { at: "1 December 2026" }, found: 0, pdlPeople: [], runs: [], fresh: 0, invented: true },
+    { id: sRust, name: RUST, src: "people search", need: 0, state: "Running", ok: OK, found: 0, pdlPeople: [], runs: [], fresh: 0, invented: true },
   ]);
   for (const [run, search, taken] of [[r1, sGhent, 8], [r2, sGhent, 8], [r3, sGhent, 8], [rCrm, sCrm, 6], [rRust, sRust, 0]]) {
     await plant.state(`@server/people-run.${run}`, { v: 2, search, status: "done", taken, total: taken, pages: 1, docs: roster.slice(0, Math.min(taken, 10)), invented: true });
@@ -147,20 +156,32 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await app.restart();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // it ends by itself
     expect(await runDocs(), M).toBe(before + 1); // one click, one run
-    const names = (await sel(page, "results:person").allInnerTexts()).map((t) => t.split("\n")[0].trim());
+    const names = (await sel(page, "results:name").allInnerTexts()).map((t) => t.trim());
     expect(names.length, M).toBeGreaterThan(0);
     expect(new Set(names).size, M).toBe(names.length); // every person once
-    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
-    expect(JSON.stringify(found ?? {}).length, M).toBeGreaterThan(2); // data home: x.found
+    // data home: the page keeps the run's people with the search (x.searches: its run, by the id of the run document); a person's record
+    // joins the found documents (x.found.<k>, data.js keepFound) when the person is put in the need, checked in J11#5
+    const runId = (await storedSearch(GHENT))?.run?.id;
+    expect(typeof runId, M).toBe("string");
+    expect(Number((await plant.sql(`select count(*)::int as n from app_state where key = '@server/people-run.${runId}'`))[0].n), M).toBe(1);
   });
 
   await step("J11#4", async () => {
     const M = "J11: expected: the person opens beside the table";
+    await sel(page, "home:searchesEntry").first().click(); // back on the list: J11#3 left the search open on its run
     await rowOf(page, GHENT).click(); // a click on the row
-    await expect(page.locator("#view").getByText(/All 8/).first(), M).toBeVisible(); // criteria chips on one line
+    // criteria chips on one line: the criteria line at rest ("All 8" of the seed is a search of 8 criteria; the line counts the search's own,
+    // here the planted job title: "Criteria 1", screen-searches-crit.js line()), every chip it shows on one row
+    const critLine = page.locator("#view [data-crit-line]:not([data-crit-open])");
+    await expect(critLine, M).toBeVisible();
+    await expect(critLine.locator(".o01sr-crl-t"), M).toContainText(/Criteria\s*1/);
+    await expect(critLine.locator(".o01sr-crl-g[data-cl='titles']"), M).toContainText("Data engineer");
+    const tops = await critLine.locator(".o01sr-crl-g:visible").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length, M).toBeGreaterThan(0);
+    expect(new Set(tops).size, M).toBe(1); // one line
     const first = sel(page, "results:person").first();
     await expect(first, M).toBeVisible(); // its people in the big table
-    firstPerson = (await first.innerText()).split("\n")[0].trim();
+    firstPerson = (await first.locator(LOC["results:nameIn"]).innerText()).trim();
     await expect(sel(page, "results:panel"), M).toHaveCount(0); // absent before the click
     await first.click();
     await expect(sel(page, "results:panel").filter({ hasText: firstPerson }), M).toBeVisible();
@@ -174,24 +195,40 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await expect(panel.getByText(/Add to the need/i).first(), M).toBeVisible();
     await expect(sel(page, "results:panelSkip"), M).toBeVisible();
     await expect(sel(page, "results:panelNav"), M).toHaveCount(2); // previous and next
-    putBefore = await keyNumber(page, "put in the need");
+    putBefore = await inNeedCount(page);
     expect(Number.isNaN(putBefore), M).toBe(false);
     await expect(sel(page, "results:person").filter({ hasText: firstPerson }).getByText(/in the need/i), M).toHaveCount(0); // absent before
     await page.keyboard.press("s"); // Add to the need (S)
+    // the add asks why, as every choice of a person does (the reason popup of J22.1, reason.js): one written reason, then save
+    const why = page.locator("[data-rs-pop] [data-rs-in]").first();
+    await expect(why, M).toBeVisible();
+    await expect(why, M).toHaveValue(""); // the key S opened it and is not typed into it
+    await why.fill("Builds data pipelines in the same stack");
+    await why.press("Enter"); // the reason of the one person: Enter saves it (reason.js)
+    const ok = page.locator("[data-rs-pop] [data-rs-ok]");
+    if (await ok.isVisible() && await ok.isEnabled()) await ok.click();
+    await expect(page.locator("[data-rs-pop]"), M).toHaveCount(0);
     await expect(panel.getByText(/In the need/i).first(), M).toBeVisible();
     await page.keyboard.press("Escape"); // the panel closes
     await expect(sel(page, "results:panel"), M).toHaveCount(0);
-    expect(await keyNumber(page, "put in the need"), M).toBe(putBefore + 1); // compare, before and after
+    await expect.poll(() => inNeedCount(page), { message: M }).toBe(putBefore + 1); // compare, before and after
     await page.reload();
     await expect(sel(page, "results:person").filter({ hasText: firstPerson }).first(), M).toBeVisible(); // reload check
-    // status home: the people document, app_state key "data": the person's stage and kept (public/app/ui/data.js:479 and :484), never the table pipeline_entry.
-    const data = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value ?? {};
-    const person = [];
-    const walk = (o) => { if (o && typeof o === "object") { if (o.name === firstPerson) person.push(o); Object.values(o).forEach(walk); } };
-    walk(data);
-    expect(person.some((p) => p.stage === "Sourced"), M).toBe(true); // the plan's stage word: the first step of the need's funnel (screen-need.js:76)
-    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
-    expect(JSON.stringify(found ?? {}), M).toContain(firstPerson); // x.found: marked put in the need
+    // x.found: the person of the search is kept once, by its id, in a found document x.found.<k> (data.js keepFound)
+    const found = (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'")).map((r) => r.value);
+    const doc = (v) => (v && typeof v === "object" && !Array.isArray(v) && v.d && typeof v.d === "object" ? v.d : v) || {};
+    const foundId = found.flatMap((v) => Object.entries(doc(v))).find(([, r]) => r?.person?.name === firstPerson || r?.person?.short === firstPerson)?.[0];
+    expect(typeof foundId, M).toBe("string");
+    // the need holds the person (x.needs: the need's added, screen-searches.js addPeople), never the table pipeline_entry
+    const addedOfNeed = async () => { const v = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+      return JSON.stringify((Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []).find((n) => n?.id === n1)?.added ?? []); };
+    await expect.poll(addedOfNeed, { message: M }).toContain(foundId);
+    // status home: the people document "data": the person's line carries no later step, so the person stands at the first step of the need's
+    // funnel, the plan's stage word "Sourced" (screen-need.js:76)
+    const lines = [];
+    const walk = (o) => { if (o && typeof o === "object") { if (String(o.id) === foundId && o.xf) lines.push(o); Object.values(o).forEach(walk); } };
+    walk((await plant.sql("select value from app_state where key = 'data'"))[0]?.value ?? {});
+    expect(lines.every((p) => p.stage == null || p.stage === "Sourced"), M).toBe(true);
   });
 
   await step("J11#6", async () => {

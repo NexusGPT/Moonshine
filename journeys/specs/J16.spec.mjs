@@ -175,9 +175,12 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     MSG = "J16: expected: every conversation listed";
     // the other waiting reply is answered as in J16#4 (U, mod Enter, E), Q11
     await go(page.locator('[data-s-th="esra"]'));
-    // each key waits for what the one before drew, as in J16#4: the draft, then its dry-run letter, then E marks it done
+    // each key waits for what the one before drew, as in J16#3 and J16#4: the draft's text in the box (U draws the box at once and
+    // fills it when the AI answer comes), then its dry-run letter, then E marks it done
     await page.keyboard.press("u");
     await expect(at(page, "draftDry"), "J16: expected: every conversation listed (the draft of the other reply)").toContainText("Not sent: dry run");
+    await expect(at(page, "sampleAnswer").first(), "J16: expected: every conversation listed (the draft of the other reply: Sample answer line)").toContainText("Sample answer");
+    await expect(at(page, "draftText"), "J16: expected: every conversation listed (the draft of the other reply: its text in the box)").toHaveValue(/\S/);
     await page.keyboard.press("Meta+Enter");
     await expect(at(page, "dryLetter"), "J16: expected: every conversation listed (the other reply as a dry run)").toHaveCount(1);
     await page.keyboard.press("e");

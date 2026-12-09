@@ -224,6 +224,8 @@
   const ago = iso => { const t = iso ? Date.parse(iso) : NaN; if (isNaN(t)) return ""; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " days ago"; };
   const dm = iso => { const t = new Date(iso); return isNaN(t) ? "" : t.toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
   const hm = iso => { const t = new Date(iso); return isNaN(t) ? "" : String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0"); };
+  /* the time of a copy as the tile shows it: the hour today, else the day and the hour */
+  const when = iso => { const t = new Date(iso); return isNaN(t) ? "" : (t.toDateString() === new Date().toDateString() ? "" : dm(iso) + " ") + hm(iso); };
   const ini = nm => String(nm || "").trim().split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
   const flat = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const bm = K => { if (CP.bmP !== K.P || CP.bmN !== K.P.length || CP.bmV !== DB.v) { CP.bmP = K.P; CP.bmN = K.P.length; CP.bmV = DB.v; CP.bm = new Map(K.P.filter(p => p && p.bo && p.bo.id).map(p => [p.bo.id, p])); DB.links.forEach((l, ref) => { const p = K.P.find(x => x && x.id === ref); if (p) CP.bm.set(l.id, p); }); } return CP.bm; };
@@ -391,7 +393,7 @@
     if (s.available === false) return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small>No import yet</small></div><button class="btn icon sm o01pp-sub" data-pp-sync data-tip="Sync now">${K.ic("refresh-cw")}</button></div>`;
     if (paused(s)) { const f = fullN(s); return `<div class="card o01pp-k o01pp-hide o01pp-pz" data-pp-copy data-pp-paused><span class="tile sm t-warn">${K.ic("pause")}</span><div class="o01pp-t"><b>Import paused</b>${f ? `<small data-pp-fulln data-tip="${fmt(f[0])} of ${fmt(f[1])} people of the CRM have their full record in Moonshine">${fmt(f[0])} of ${fmt(f[1])} full records</small>` : ""}<button class="btn xs o01pp-res" data-pp-resume>${K.ic("play")}Resume import</button></div></div>`; }
     if (fl) return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-warn">${K.ic("triangle-alert")}</span><div class="o01pp-t"><b>CRM</b><small ${CP.copyAt ? `data-tip="Copy of ${K.esc(dm(CP.copyAt) + " " + hm(CP.copyAt))}"` : ""}>No answer</small></div></div>`;
-    return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small data-tip="Copy made ${K.esc(dm(s.syncedAt) + " " + hm(s.syncedAt))}">${CP.sync === "busy" ? "Checking" : CP.sync === "done" ? "Up to date, just now" : s.syncedAt ? ago(s.syncedAt) : "Not yet"}</small></div><button class="btn icon sm o01pp-sub o01pp-spin ${CP.sync === "busy" ? "o01pp-spinning" : ""}" data-pp-sync data-tip="Sync now" title="Sync with the CRM now" aria-label="Sync with the CRM now">${K.ic("refresh-cw")}</button></div>`;
+    return `<div class="card o01pp-k o01pp-hide" data-pp-copy><span class="tile sm t-soft">${K.ic("database")}</span><div class="o01pp-t"><b>CRM</b><small data-tip="Copy made ${K.esc(s.syncedAt ? dm(s.syncedAt) + " " + hm(s.syncedAt) + ", " + ago(s.syncedAt) : "never")}">${CP.sync === "busy" ? "Checking" : CP.sync === "done" ? "Up to date, just now" : s.syncedAt ? "Copied " + when(s.syncedAt) : "Not yet"}</small></div><button class="btn icon sm o01pp-sub o01pp-spin ${CP.sync === "busy" ? "o01pp-spinning" : ""}" data-pp-sync data-tip="Sync now" title="Sync with the CRM now" aria-label="Sync with the CRM now">${K.ic("refresh-cw")}</button></div>`;
   }
   /*
      The second line counts the full records when the answer gives them: the stalled run's own counters, else counts.fullPeople of the copy. */
@@ -901,7 +903,7 @@
           else if (cz.hasAttribute("data-pp-dretry")) checkDups(K);
           else if (cz.hasAttribute("data-pp-resume")) { cz.disabled = true; OC.sync.start("manual").then(() => { OC.forget(); refresh(); }); }
           else if (cz.hasAttribute("data-pp-stop")) OC.sync.stop().then(() => { OC.forget(); refresh(); });
-          else if (OC.mode === "real") OC.sync.start("manual").then(() => { OC.forget(); refresh(); });
+          else if (OC.mode === "real") OC.sync.start("manual").then(r => { if (r && (r.available === false || (r.started === false && r.reason !== "already-running"))) K.toast("The copy did not start: " + (r.reason || "no answer")); OC.forget(); refresh(); }); /* a started run shows as the Importing tile, read again every 5 s until it ends; its end gives the tile the new time */
           else if (cz.hasAttribute("data-pp-sync")) { if (CP.sync === "busy") return; CP.sync = "busy"; again(K); const t0 = Date.now(); OC.forget(); OC.status().then(st => { setTimeout(() => { CP.sync = "done"; if (st && st.available !== false) { CP.st = st; if (st.syncedAt) CP.copyAt = st.syncedAt; } again(K); setTimeout(() => { CP.sync = null; again(K); }, 2500); }, Math.max(0, 1000 - (Date.now() - t0))); }); } /* a click always shows that something happens: the turning sign, Checking, Up to date, just now */
           else { OC.forget(); refresh(); }
           return; }

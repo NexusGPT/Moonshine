@@ -101,6 +101,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
   const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const p = head.people;
   const rowOf = (person) => L("row").filter({ hasText: person.name });
+  // the needs a row shows: the first need's chip, and "+N" whose tip names the others ("Also in ...", screen-people.js In needs)
+  const needsOf = async (person) => { const c = rowOf(person).first(); return (await c.count()) ? c.evaluate((r) => [r.innerText, ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map((e) => e.dataset.tip)].join(" ").replace(/\s+/g, " ")) : ""; };
   const peopleDoc = async () => (await stored("data"))?.d?.people ?? [];
   const reachPeople = async (m) => { await expect(L("sideMenuPeople"), m).toBeVisible(); await L("sideMenuPeople").click(); await expect(L("row").first(), m).toBeVisible(); };
   let dupTileBefore = null;
@@ -194,7 +196,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     const m = M("the add sheet opens");
     await page.keyboard.press("Escape");
     await expect(L("bulkNeed"), m).toHaveCount(0); // absent before the ticks
-    for (const i of [7, 8, 9]) await L("tick").nth(i).check(); // P08, P09, P10 (key x on a row does the same)
+    for (const i of [7, 8, 9]) await rowOf(p[i]).locator(LOC.tick[1]).check(); // P08, P09, P10 by name: the table does not keep the roster's order (key x on a row does the same)
     for (const b of ["bulkNeed", "bulkSeq", "bulkCrm", "bulkRemove", "bulkCsv"]) await expect(L(b), m).toBeVisible();
     await expect(L("bulkCrm"), m).toContainText("Add to the CRM"); // signed J20.7 (screen-people.js:585)
     await L("bulkNeed").click();
@@ -208,10 +210,10 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("statusSourced").click();
     await expect(L("addOk"), m).toContainText("Add 3 to Backend developer");
     await L("addOk").click();
-    for (const i of [7, 8, 9]) await expect(rowOf(p[i]), m).toContainText("Backend developer");
+    for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
     await page.reload();
     await L("sideMenuPeople").click();
-    for (const i of [7, 8, 9]) await expect(rowOf(p[i]), m).toContainText("Backend developer");
+    for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
     const doc = await peopleDoc(); // status home: the people document, stage and the mark per need
     for (const i of [7, 8, 9]) expect(JSON.stringify(doc.find((x) => x.id === p[i].id)), m).toContain(String(head.n2));
     expect(JSON.stringify(await stored("x.found")), m).toContain(p[7].id); // x.found: the three under N2
@@ -237,7 +239,7 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
 
   await step("J20#10", async () => {
     const m = M("the person is back in the table");
-    await L("tick").nth(9).check(); // P10
+    await rowOf(p[9]).locator(LOC.tick[1]).check(); // P10, by name
     await L("bulkRemove").click();
     await L("removeOk").click(); // confirms
     await expect(L("row").filter({ hasText: p[9].name }), m).toHaveCount(0);

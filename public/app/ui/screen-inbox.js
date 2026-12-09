@@ -601,11 +601,13 @@
     const t = tOf(Q.sel), X = data(K); if (!t) return;
     const p = K.P[t.p], n = needOf(t) || X.open, id = t.id;
     const fo = !!Q.focus; Q.ai = "wait"; Q.draft = true; again(K); /* fo: the box takes the focus again once the draft is in it */
+    /* what the person does while the draft is written wins: a text typed in the box stays, a reply sent meanwhile closes the draft */
+    const had = Q.text[id], sent = (C(t).replies || []).length, mine = () => Q.text[id] !== had || (C(t).replies || []).length !== sent; let late = false;
     const person = { name: p.name, headline: p.current, city: K.city(p), years: p.years_total, positions: (p.positions || []).slice(0, 3).map(x => ({ title: x.title, company: x.company, from: x.from, to: x.to })), lastMessage: (t.msgs.filter(m => m.by === "them").slice(-1)[0] || {}).t || "" };
     Promise.resolve().then(() => window.AppStore.ai("write-message", { person, need: { title: n.need, client: n.client }, step: { channel: CH[t.ch][0], intent: "reply" }, tone, language: langOf(t) }))
-      .then(r => { if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text"); Q.text[id] = r.text.trim(); (Q.smp = Q.smp || {})[id] = r.sample === true; if (Q.sel === id) Q.ai = "ok"; })
-      .catch(() => { Q.text[id] = t.draft ? t.draft.t : (Q.text[id] || ""); if (Q.sel === id) Q.ai = "fail"; })
-      .then(() => { if (Q.sel === id) { Q.draft = true; Q.focus = fo; again(K); } });
+      .then(r => { if ((late = mine())) return; if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text"); Q.text[id] = r.text.trim(); (Q.smp = Q.smp || {})[id] = r.sample === true; if (Q.sel === id) Q.ai = "ok"; })
+      .catch(() => { if ((late = mine())) return; Q.text[id] = t.draft ? t.draft.t : (Q.text[id] || ""); if (Q.sel === id) Q.ai = "fail"; })
+      .then(() => { if (Q.sel !== id) return; if (late) { if (Q.ai === "wait") { Q.ai = null; const w = document.querySelector("#view .o01ib-ain"); if (w) w.remove(); } return; } /* no redraw: the box keeps the focus */ Q.draft = true; Q.focus = fo; again(K); });
   }
   function act(K, el) {
     const d = el.dataset, t = Q.sel ? tOf(Q.sel) : null;

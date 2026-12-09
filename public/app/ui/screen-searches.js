@@ -480,7 +480,7 @@
           addRunPeople(K, i, j.people || [], false, j.runId || runId || S.runId); /* K1: a new run adds to what the search holds; it never replaces it */
           /* one counter while a run is going: the people of each page are listed at once and the run's own line counts; the old
              row-by-row read-out ("N of M read", grey rows, the chat's "Reading N of M profiles") ends with the first page */
-          if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); /* the page's people and the run's line, at once */
+          if (R.run && R.run.s === i && !TIMER) R.run = null; /* the read-out goes on through the rows that arrived (the run line: search, read, score) and ends by itself; F4: only this search's */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); /* the page's people and the run's line, at once */
           if (S.o01skStop === true) { S.o01skGo = false; S.runP.done = true; if (S.run) { S.run.status = "stopped"; S.run.running = false; } endState(S, "stopped"); put(K, S, ["run", "state"]); if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); return; } /* stopped meanwhile: the page that arrived stays */
           put(K, S, ["run"]);
           if (j.error) { S.o01skGo = false; R.run && (R.run.wait = false); return miss(j.outOfCredits ? { t: "credits", ...(j.source === "renidly" ? { v: "renidly" } : {}) } : { t: "run", msg: j.error }); }
@@ -488,7 +488,7 @@
           if (R.run && R.run.s === i) R.run.wait = false; S.o01skGo = false;
           { const z = zeroOf(S.runP); if (z) { S.pdlMiss = z; endState(S, "done"); put(K, S, ["pdlMiss", "found", "last", "state"]); if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); return; } } /* K5: nobody new; the list stays */
           if (!S.people.length) return miss({ t: "none" });
-          S.pdlMiss = null; endState(S, "done"); put(K, S, ["pdlMiss", "found", "last", "state"]); if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ /* the run is done: every person is listed at once, as one page was */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); })
+          S.pdlMiss = null; endState(S, "done"); put(K, S, ["pdlMiss", "found", "last", "state"]); if (R.run && R.run.s === i && !TIMER) R.run = null; /* the run is done: its read-out reads the listed rows to the end, then marks the new people */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); })
         .catch(() => { clearTimeout(to); if (S.o01skTok !== tok) return; S.o01skGo = false; if (R.run && R.run.s === i) R.run.wait = false; miss(late ? { t: "late" } : { t: "error", msg: "the server could not be reached" }); }); };
     const tok = {}; R.runTok = tok; S.o01skTok = tok; S.o01skStop = false; R.runGo = true; step(null);
   }
@@ -1438,7 +1438,8 @@
           if (p.pdl && S.at != null) savePdl(K, S);
           clearTimeout(tid); tid = setTimeout(() => { if (document.querySelector("#view .scr.v-o01-searches")) again(K); }, 60); }); }
       if (!window.__o01srOff) { window.__o01srOff = true;
-        document.addEventListener("click", e => { const b = e.target.closest("[data-sr-back]"); if (!b || !document.querySelector("#view .scr.v-o01-searches")) return;
+        /* the crumb "Searches" and a line of the side menu that opens Searches (the open need's "Next run") show the list */
+        document.addEventListener("click", e => { const b = e.target.closest("[data-sr-back], .side [data-go='o01-searches'], nav [data-go='o01-searches']"); if (!b || !document.querySelector("#view .scr.v-o01-searches")) return;
           stopTimer(); R.run = null; R.conf = false; R.sel = null; R.person = null; R.chg = 0; return K.redraw(); }); }
       const bw = root.querySelector(".o01bw");
       if (bw) { bw.scrollLeft = R.sl; const sc = () => bw.classList.toggle("o01scd", bw.scrollLeft > 2); sc(); bw.addEventListener("scroll", sc, { passive: true }); }
@@ -1577,6 +1578,7 @@
           if (!okOf(K, S)) { stopTimer(); R.run = null; R.sel = i; R.person = null; return K.redraw(); }
           if (M.real && S.src === "CRM") { R.sel = i; R.conf = false; R.person = null; (window.O01SO && window.O01SO.best(K, S) ? window.O01SO.run(K, S) : crmRun(K, S, 1)); return K.redraw(); }
           if (S.src === "Moonshine") { runApp(K, S); return again(K); }
+          if (R.sel == null && !still()) { R.sel = i; R.find = ""; R.tick = new Set(); } /* Run now on a row of the list opens the search on its run: the run line and the rows filling */
           if (R.sel == null) { R.busy.add(i); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: running now`); if (!still()) setTimeout(() => { R.busy.delete(i); S.last = clock(); put(K, S, ["last"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: run done, 0 new people`); }, 2400); return again(K); }
           R.person = null; startRun(K, i, 0); askPDL(K, i); return again(K); }
         if (d.srPause != null) { const S = M.L[+d.srPause]; S.paused = !S.paused; put(K, S, ["paused"]); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* a pause is kept at once, not after the store's pause between saves */ K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextRuns(S.f, 1)[0].toLowerCase()}`); return again(K); }
@@ -1638,9 +1640,9 @@
       if (R.sel != null) { stopTimer(); R.run = null; R.conf = false; R.sel = null; R.chg = 0; K.redraw(); return true; }
     },
     key(k, e, K) {
-      if (R.person != null && (k === "j" || k === "k")) { const b = document.querySelector(`aside.o01sr-pp [data-sr-nav="${k === "j" ? 1 : -1}"]`); if (b) { b.click(); return true; } }
-      if (R.person != null && k === "s") { const b = document.querySelector("aside.o01sr-pp footer [data-sr-add]"); if (b) { b.click(); return true; } }
-      if (R.person != null && k === "x") { const b = document.querySelector("aside.o01sr-pp [data-sr-skip]"); if (b) { b.click(); return true; } }
+      if (R.person != null && (k === "j" || k === "k")) { const b = document.querySelector(`aside.o01sr-pp [data-sr-nav="${k === "j" ? 1 : -1}"]`); if (b) { if (e && e.preventDefault) e.preventDefault(); b.click(); return true; } }
+      if (R.person != null && k === "s") { const b = document.querySelector("aside.o01sr-pp footer [data-sr-add]"); if (b) { if (e && e.preventDefault) e.preventDefault(); b.click(); return true; } }
+      if (R.person != null && k === "x") { const b = document.querySelector("aside.o01sr-pp [data-sr-skip]"); if (b) { if (e && e.preventDefault) e.preventDefault(); b.click(); return true; } }
     },
   });
   /* New search (screen.js), after "Run the search": open this search and run it at once (its place in X.searches) */

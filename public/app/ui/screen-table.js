@@ -204,7 +204,7 @@
       if (!S.q || rm()) return "";
       const B = base(K), out = [];
       C.filter(c => c.t === "enum").forEach(c => opts(K, c).forEach(o => { if (low(o).includes(low(S.q))) out.push({ c, op: "in", v: o, n: B.filter(p => [].concat(c.v(p)).map(String).includes(o)).length }); }));
-      C.filter(c => c.t === "text" || c.t === "list").forEach(c => { const n = B.filter(p => has(c.v(p), S.q)).length; if (n) out.push({ c, op: "has", v: S.q, n }); });
+      [colById(C, "name"), ...C].filter(c => c.t === "text" || c.t === "list").forEach(c => { const n = B.filter(p => has(c.v(p), S.q)).length; /* the Name column is kept apart from the others (colById): it is offered first */ if (n) out.push({ c, op: "has", v: S.q, n }); });
       const hits = rowsOf(K, C).length;
       return `<div class="o01nt-pop o01nt-menu o01nt-sg" data-t-sugg><button data-t-sugq>${K.ic("search")}<span>Find <b>${K.esc(S.q)}</b> in every column</span><em class="num">${hits}</em></button>
         ${out.length ? `<small class="h">Or filter</small>${out.slice(0, 6).map(s => `<button data-t-sug="${s.c.id}" data-op="${s.op}" data-v="${K.esc(s.v)}">${K.ic("list-filter")}<span><b>${K.esc(s.c.l)}</b> ${OPL[s.op]} <em>${K.esc(s.v)}</em></span><em class="num">${s.n}</em></button>`).join("")}` : ""}</div>`;

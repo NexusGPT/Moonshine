@@ -193,6 +193,8 @@ button.o01pp-k.warn .tile{background:#fdf0d5;color:#9a6200}
   .o01pp-lg{gap:7px;font-size:11px}.o01pp-lg i{display:none}}
 .o01pp-page .o01nt-mh .cntb{white-space:nowrap;flex:none}
 .o01pp-split .o01nt-vt em{display:none}
+/* up to 1360 px the six view tabs sit closer, as on the Clients page, so the general views fit beside the connector's at 1280 px */
+@media (max-width:1360px){.o01pp-page .o01nt-vt{margin-left:2px}.o01pp-page .o01nt-vt button{padding:0 7px;gap:5px}}
 .o01pp-gn{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--sub);white-space:nowrap;flex:none}
 .o01pp-gn .ic{width:13px;height:13px;color:var(--faint)}
 /* 4 Dec, fix-table: in the panel beside the list the name of a need wraps onto two lines instead of ending in "…" */
