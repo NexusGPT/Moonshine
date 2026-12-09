@@ -35,7 +35,7 @@ For each kind:
 - `key`: the key to use. A key typed on the Connections screen wins; else the environment's `MOONSHINE_KEY_<KIND>_<NAME>` (upper case, every other sign `_`; for `crm/folio`: `MOONSHINE_KEY_CRM_FOLIO`); else null. `env` holds the same: when a key is typed, `env.MOONSHINE_KEY_<KIND>_<NAME>` is that key, so a connector that reads its key from `env` gets it too. `typedKey()` answers the typed key, or is null.
 - A key typed in the Connect window and accepted by `connect.test({ key })` is kept sealed on the server, shown on the screen by its last 4 characters only, and never sent back to a browser. The server then calls your `create()` again with it, at once: every function of the contract (`listPeople`, ...) uses it from the next call, with no restart, and again after a restart.
 - An environment variable of your own (Folio: `MOONSHINE_FOLIO_URL`) still works; prefer `own` for a value that is not a secret.
-- `connect.needsKey`: the Connections card says "waits for its key" when the window draws a key box and there is no key. Set `connect: { needsKey: false, ... }` when the connector works without one (recorded replies).
+- `connect.needsKey`: the Connections card says "waits for its key" when the window draws a key box and there is no key. Set `connect: { needsKey: false, ... }` when the connector works without one (recorded replies). Set `connect: { needsKey: true, ... }` when it needs a key and its window has no key box (a folder copied from `connectors/crm/sample/`, whose window says no key is needed): the card then waits for its key, and the key typed in the card's key box reaches the connector.
 
 ## With no key, no outside call
 

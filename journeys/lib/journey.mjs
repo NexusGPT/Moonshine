@@ -10,13 +10,14 @@
              plant      sets a step's starting state on the scratch database (journeys/lib/plant.mjs)
              repoCopy   () => path of a fresh temporary copy of the repository, for a terminal step
    expect  Playwright's expect.
-   step    step("J3#4", async () => { ... })              the words come from the "does" column of docs/JOURNEYS.md
+   step    step("J3#4", async () => { ... })              the words come from the "does" column of docs/JOURNEYS.md (or journeys/steps.json)
            step("J3#4", "runs git push", async () => {})  the words given here win
            A step is a named block of the test. When it throws, the runner prints the journey number,
            the step number and the step's words (journeys/lib/reporter.mjs). */
 
 import { test as base, expect } from "@playwright/test";
-import { mkdirSync, rmSync, readFileSync, existsSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
+import { readJourneySource } from "../../scripts/journey-steps.mjs";
 import path from "node:path";
 import { allocator, keyOfSpec } from "./ids.mjs";
 import { makeRepoCopy, REPO } from "./repo-copy.mjs";
@@ -33,20 +34,13 @@ export function parseStepId(id) {
 }
 
 let wordsCache = null;
-/** The "does" words of every step of docs/JOURNEYS.md, keyed "J3#4". Empty when the file is absent. */
-export function signedWords(file = path.join(REPO, "docs", "JOURNEYS.md")) {
-  if (wordsCache?.file === file) return wordsCache.map;
-  const map = new Map();
-  if (existsSync(file)) {
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      const m = /^\| (J\d+)\.(\d+) \|/.exec(line);
-      if (!m) continue;
-      const cells = line.split(" | ");
-      const does = (cells[5] ?? "").replace(/\s*\?Q\d+/g, "").replace(/`/g, "").trim();
-      if (does) map.set(`${m[1]}#${m[2]}`, does);
-    }
-  }
-  wordsCache = { file, map };
+/** The "does" words of every step, keyed "J3#4": from docs/JOURNEYS.md when it is there, else from journeys/steps.json
+    (made from it by node scripts/journey-steps.mjs; a public copy holds only that file). Empty when neither is there. */
+export function signedWords(file = path.join(REPO, "docs", "JOURNEYS.md"), json = path.join(REPO, "journeys", "steps.json")) {
+  if (wordsCache?.file === file && wordsCache?.json === json) return wordsCache.map;
+  const source = readJourneySource({ md: file, json });
+  const map = new Map(Object.entries(source?.steps ?? {}));
+  wordsCache = { file, json, map };
   return map;
 }
 
@@ -54,7 +48,7 @@ export function signedWords(file = path.join(REPO, "docs", "JOURNEYS.md")) {
 export function stepTitle(id, words) {
   parseStepId(id);
   const w = words ?? signedWords().get(id);
-  if (!w) throw new Error(`step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in docs/JOURNEYS.md`);
+  if (!w) throw new Error(`step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in docs/JOURNEYS.md and run node scripts/journey-steps.mjs`);
   return `${id} ${w}`;
 }
 

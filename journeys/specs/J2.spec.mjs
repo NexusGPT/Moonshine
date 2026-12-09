@@ -72,7 +72,7 @@ function connectorSource(url, wrongShape, keyVar) {
     `const call = async (p, k = key) => { if (!k) return recorded[p]; const r = await fetch(base + p, { headers: { authorization: k } }); if (r.status === 404) throw new ConnectorError("not-found"); if (!r.ok) throw new ConnectorError("refused"); return r.json(); };`,
     `return {`,
     `  label: "talmerei",`,
-    `  connect: { test: async ({ key: typed } = {}) => { if (!(typed ?? key)) return { state: "failed", reason: "no key" }; try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
+    `  connect: { needsKey: true, test: async ({ key: typed } = {}) => { if (!(typed ?? key)) return { state: "failed", reason: "no key" }; try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
     `  listNeeds: async () => ({ items: (await call("/needs")).items, next: null }),`,
     `  getNeed: async ({ id }) => { const n = (await call("/needs")).items.find((x) => x.id === id); if (!n) throw new ConnectorError("not-found"); return n; },`,
     wrongShape ? `  listPeople: async () => (await call("/people")).items,` : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
@@ -134,14 +134,17 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // the recorded replies, in the CRM's own shape and keyed by request, that the connector answers from when it has no key
     mkdirSync(path.join(folder, "recorded"), { recursive: true });
     writeFileSync(path.join(folder, "recorded", "replies.json"), `${JSON.stringify({ "/needs": { items: NEEDS }, "/people": { items: PEOPLE } }, null, 2)}\n`);
-    writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n`);
+    // the row reads the key from an environment variable; it writes no key: the key arrives at J2#8 through the key box of Connections
     const script = "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));
-    const r = await runAsync("node", ["--env-file=.env", "--input-type=module", "-e", script, path.join(folder, "index.mjs")], { cwd: copy, env });
+    const callsBefore = st.standIn.calls().length;
+    const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.mjs")], { cwd: copy, env: { ...env, [st.keyVar]: KEY } });
     const names = (() => { try { return JSON.parse(r.stdout).items.map((p) => p.name); } catch { return []; } })();
     expect(names, msg).toEqual(PEOPLE.map((p) => p.name));
-    const status = git(copy, ["status", "--short"]).stdout;
-    expect(status.split("\n").some((l) => l.includes(".env")), msg).toBe(false);
+    expect(st.standIn.calls().slice(callsBefore).some((c) => c.path === "/people" && c.status === 200), msg).toBe(true);
+    expect(existsSync(path.join(copy, ".env")), msg).toBe(false);
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(d.parentPath ?? d.path, d.name));
+    expect(files.some((f) => readFileSync(f, "utf8").includes(KEY)), msg).toBe(false);
   });
 
   await step("J2#4", async () => {

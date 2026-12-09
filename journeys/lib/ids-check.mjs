@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /* Checks journeys/ids.json: every range is two whole numbers with from <= to, no key is written
-   twice, no two ranges overlap (the duplicates), every journey of docs/JOURNEYS.md has its range.
+   twice, no two ranges overlap (the duplicates), every journey of docs/JOURNEYS.md (or of journeys/steps.json where that
+   file is absent) has its range.
    With --used <file> (written by the allocator when JOURNEYS_IDS_USED is set), also checks that no
    number was handed out twice and that each lies in the range of its key.
    The last line is "ids-check: <n> ranges, <d> duplicates". Exit 0 when d is 0 and nothing else is wrong, else 1. */
 
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { readJourneySource } from "../../scripts/journey-steps.mjs";
 import path from "node:path";
 import { IDS_FILE, loadRanges } from "./ids.mjs";
 
@@ -42,13 +44,14 @@ for (let i = 1; i < sorted.length; i += 1) {
   }
 }
 
-// every journey of the signed list has its range
-const journeysFile = path.resolve(path.dirname(file), "..", "docs", "JOURNEYS.md");
-if (existsSync(journeysFile)) {
-  const heads = [...readFileSync(journeysFile, "utf8").matchAll(/^## (J\d+):/gm)].map((m) => m[1]);
+// every journey of the journey list has its range: docs/JOURNEYS.md when it is there, else journeys/steps.json
+const root = path.resolve(path.dirname(file), "..");
+const source = readJourneySource({ md: path.join(root, "docs", "JOURNEYS.md"), json: path.join(root, "journeys", "steps.json") });
+if (source) {
   const keys = new Set(ranges.map((r) => r.key));
-  for (const h of heads) if (!keys.has(h)) problems.push(`journey ${h} of docs/JOURNEYS.md has no range`);
-  console.log(`ids-check: ${heads.length} journeys in docs/JOURNEYS.md, each needs a range`);
+  const where = path.relative(root, source.from);
+  for (const h of source.heads) if (!keys.has(h)) problems.push(`journey ${h} of ${where} has no range`);
+  console.log(`ids-check: ${source.heads.length} journeys in ${where}, each needs a range`);
 }
 
 if (usedFile) {

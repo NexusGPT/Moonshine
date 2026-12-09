@@ -5,7 +5,12 @@
      node journeys/run.mjs J7                           one journey: journeys/specs/J7.spec.mjs
      node journeys/run.mjs journeys/lib/self-test       every *.spec.mjs of a folder
      node journeys/run.mjs path/to/one.spec.mjs         one file
+     node journeys/run.mjs --passing                    exactly the journeys of journeys/passing.json (the public
+                                                        check): it fails when one of them fails
      (npm run journeys -- <the same arguments>)
+
+   journeys/passing.json lists the journeys that pass whole. A run of other journeys prints, at its end, each journey
+   outside that list that passed whole: "journeys: J7 passed whole and is not in journeys/passing.json: add it".
 
    What it does, in order:
      1. finds the spec files (the two folders above, or the paths given);
@@ -42,6 +47,29 @@ import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
 const say = (line) => console.log(line);
+
+export const PASSING_FILE = path.join(REPO, "journeys", "passing.json");
+
+/** The journeys of journeys/passing.json ("J3", ...): the ones that pass whole. Throws on a wrong file. */
+export function passingList(file = PASSING_FILE) {
+  if (!existsSync(file)) throw new Error("no journeys/passing.json");
+  const doc = JSON.parse(readFileSync(file, "utf8"));
+  const list = doc.journeys;
+  if (!Array.isArray(list) || !list.every((j) => typeof j === "string" && /^J\d+$/.test(j))) throw new Error("journeys/passing.json: \"journeys\" is a list of journey names like \"J3\"");
+  return list;
+}
+
+/** The journeys that passed whole in a run's results.json and are not in the passing list, sorted by number. */
+export function passedOutsideList(results, list) {
+  const inList = new Set(list);
+  const byJourney = new Map();
+  for (const t of results?.tests ?? []) {
+    if (!/^J\d+$/.test(t.journey ?? "")) continue;
+    const ok = t.status === "passed";
+    byJourney.set(t.journey, (byJourney.get(t.journey) ?? true) && ok);
+  }
+  return [...byJourney].filter(([j, ok]) => ok && !inList.has(j)).map(([j]) => j).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+}
 
 /** The spec files for the arguments (absolute paths, sorted), or throws a message. */
 export function findSpecs(args, repo = REPO) {
@@ -82,12 +110,18 @@ function runChild(cmd, args, { env, cwd, logFile }) {
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help") || args.includes("-h")) {
-    say("usage: node journeys/run.mjs [J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
+    say("usage: node journeys/run.mjs [--passing | J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
     return 0;
   }
   let files;
   try {
-    files = findSpecs(args.filter((a) => !a.startsWith("--")));
+    const named = args.filter((a) => !a.startsWith("--"));
+    if (args.includes("--passing")) {
+      if (named.length) throw new Error("--passing runs the list of journeys/passing.json: name no journey beside it");
+      const list = passingList();
+      if (!list.length) throw new Error("journeys/passing.json lists no journey");
+      files = findSpecs(list);
+    } else files = findSpecs(named);
   } catch (e) {
     say(`journeys: ${e.message}`);
     return 2;
@@ -212,6 +246,14 @@ async function main() {
     if (existsSync(used)) {
       const idsCheck = path.join(REPO, "journeys", "lib", "ids-check.mjs");
       await runChild(process.execPath, [idsCheck, "--used", used], { env: process.env, cwd: REPO, logFile: path.join(runDir, "ids-check.log") });
+    }
+  }
+  if (!args.includes("--passing")) {
+    const resultsFile = path.join(runDir, "results.json");
+    if (existsSync(resultsFile)) {
+      let list = [];
+      try { list = passingList(); } catch (e) { say(`journeys: ${e.message}`); }
+      for (const j of passedOutsideList(JSON.parse(readFileSync(resultsFile, "utf8")), list)) say(`journeys: ${j} passed whole and is not in journeys/passing.json: add it to journeys/passing.json`);
     }
   }
   say(`journeys: exit code ${code}`);

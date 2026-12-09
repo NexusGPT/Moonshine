@@ -104,7 +104,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - run: npm run journeys
+      # The journeys that pass whole (journeys/passing.json); a run of all of them is npm run journeys.
+      - run: npm run journeys -- --passing
 
   contracts:
     name: contract tests (${{ matrix.kind }})

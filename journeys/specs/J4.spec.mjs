@@ -10,6 +10,7 @@ import { aiCasesStandIn } from "../lib/ai-cases-stand-in.mjs";
 import { existsSync, appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
+import { parseEnv } from "node:util";
 
 const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
 const L3 = "a signed-in person by cast account, through the app's own sign-in (app.signIn)";
@@ -49,6 +50,17 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   git(copy, ["init", "-q"]);
   git(copy, ["add", "-A"]);
   git(copy, ["commit", "-q", "-m", "the copy as cloned"]);
+  /* the job text of the first case of the step read-need (the text J4#8 pastes) */
+  const jobTextOf = () => {
+    const casesDir = path.join(copy, "ai-steps", "read-need", "cases");
+    const files = existsSync(casesDir) ? readdirSync(casesDir).sort() : [];
+    if (!files.length) return "";
+    const raw = readFileSync(path.join(casesDir, files[0]), "utf8");
+    try {
+      const doc = JSON.parse(raw);
+      return doc.input?.needText ?? doc.input?.text ?? doc.input?.jobText ?? doc.text ?? doc.jobText ?? (typeof doc.input === "string" ? doc.input : raw);
+    } catch { return raw; } /* a plain text case */
+  };
   const caseFiles = () => (existsSync(path.join(copy, STEP_DIR, "cases")) ? readdirSync(path.join(copy, STEP_DIR, "cases")).sort() : []);
 
   await step("J4#1", async () => {
@@ -85,7 +97,16 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(typeof app.standIn?.ai, `J4#4: needs the runner part L4: ${L4}`).toBe("function");
     // the model a builder picks, played on 127.0.0.1: it answers each case of the step with that case's expected answer (a prompt that works), any other text with the invented keywords
     const cases = caseFiles().map((f) => JSON.parse(readFileSync(path.join(copy, STEP_DIR, "cases", f), "utf8")));
-    st.standIn = await aiCasesStandIn({ key: KEY, model: "invented-model-j4", cases: { "write-keywords": cases }, answers: { "write-keywords": { keywords: KEYWORDS } } });
+    // any other text: an answer in the step's output format whose keywords are the test's; each "from" is copied letter for letter
+    // from the job text J4#8 pastes (the route drops an entry whose "from" is not in the text), every other key empty
+    const words = jobTextOf().split(/\s+/).filter(Boolean);
+    const other = {
+      plan: { reading: "Invented reading of the journey test J4.", mainFunction: null, objectOfWork: null },
+      noSearch: false, location: [], languages: [],
+      keywords: KEYWORDS.map((k, i) => ({ concept: k, fr: [k], nl: [k], en: [k], from: words.slice(i * 2, i * 2 + 2).join(" ") })),
+      pastCompanies: [], currentCompanies: [], schools: [], fieldsOfStudy: [], years: null, notes: [],
+    };
+    st.standIn = await aiCasesStandIn({ key: KEY, model: "invented-model-j4", cases: { "write-keywords": cases }, answers: { "write-keywords": other } });
     // The head comment of prompt.md "Set a real runner in the settings file" does not exist today (ai-steps/write-keywords/prompt.md starts with the prompt itself; finding 17 of HANDOFF.md).
     const head = readFileSync(promptFile, "utf8").split("\n").slice(0, 12).join("\n");
     expect(/set a real runner in the settings file/i.test(head), msg).toBe(true);
@@ -138,7 +159,10 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const head = readFileSync(settingsFile, "utf8").split("\n").filter((l) => l.startsWith("#")).join("\n");
     const start = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(head);
     expect(start, msg).toBeTruthy();
-    st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
+    // npm run up hands the copy's .env to the app it starts (scripts/up.mjs, --env-file .env); the runner's start reads .env.local only, so the step hands it the same names
+    const dotEnv = parseEnv(readFileSync(path.join(copy, ".env"), "utf8"));
+    expect(Object.keys(dotEnv).sort(), msg).toEqual([st.keyVar, st.urlVar].sort());
+    st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml"), env: dotEnv });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
   });
 
@@ -146,7 +170,8 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const msg = "J4: expected: New need opens";
     expect(typeof app.startCopy, `J4#7: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.signIn, `J4#7: needs the runner part L3: ${L3}`).toBe("function");
-    await app.signIn(page, "A0");
+    // the app of the copy, started at J4#6 with the direct runner (not the runner's own app)
+    await app.signIn(page, "A0", { url: st.started.url });
     await expect(page.getByText("Noor Example", { exact: true }).first(), msg).toBeVisible();
     // "Create new" button [data-s-new] and its menu item "Need" a[data-go=o01-newneed]: public/app/ui/screen.js:51 and 86; New need opens with the client search box [data-s-cq]: screen-newneed.js:360.
     await expect(page.locator("[data-s-cq]"), msg).toHaveCount(0);
@@ -159,15 +184,8 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const msg = "J4: expected: the keywords the \"write keywords\" step wrote";
     expect(typeof app.standIn?.ai, `J4#8: needs the runner part L4: ${L4}`).toBe("function");
     expect(typeof app.startCopy, `J4#8: needs the runner part L2: ${L2}`).toBe("function");
-    const casesDir = path.join(copy, "ai-steps", "read-need", "cases");
-    const files = existsSync(casesDir) ? readdirSync(casesDir).sort() : [];
-    expect(files.length > 0, msg).toBe(true);
-    const raw = readFileSync(path.join(casesDir, files[0]), "utf8");
-    let jobText = raw;
-    try {
-      const doc = JSON.parse(raw);
-      jobText = doc.input?.text ?? doc.input?.jobText ?? doc.text ?? doc.jobText ?? (typeof doc.input === "string" ? doc.input : raw);
-    } catch { /* a plain text case */ }
+    const jobText = jobTextOf();
+    expect(jobText.trim().length > 0 && !jobText.trim().startsWith("{"), msg).toBe(true);
     await expect(page.getByText(KEYWORDS[0]), msg).toHaveCount(0);
     // NEW NEED (public/app/ui/screen-newneed.js): "Next" is [data-s-next] (:344) and stays disabled until a client or "No client" is picked (:339): the row names no client, so the step picks
     // "No client" [data-s-pool] (:360, finding 14 of HANDOFF.md); tab Paste [data-s-tab="paste"] :402; job text box [data-s-jd] :406; the steps are Client, Job description, Criteria (STEPS :9).
@@ -178,8 +196,12 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     await page.locator("[data-s-next]").click();
     await expect(page.getByText("Criteria", { exact: true }).first(), msg).toBeVisible();
     for (const k of KEYWORDS) await expect(page.getByText(k).first(), msg).toBeVisible();
-    // the sample line of the canned runner: public/app/ui/ai-badge.js:11 starts "Sample answer:"; none may show under a real runner
-    await expect(page.getByText(/Sample answer/), msg).toHaveCount(0);
+    // the search card [data-s-scard] holds what write-keywords wrote: the test's keywords, and no sample line of the canned runner
+    // (public/app/ui/ai-badge.js:11 starts "Sample answer:"); read-need stays on the canned runner (J4.4 sets one step), so the
+    // Assessment criteria it drafted keep their own sample line
+    const searchCard = page.locator("[data-s-scard]");
+    for (const k of KEYWORDS) await expect(searchCard, msg).toContainText(k);
+    await expect(searchCard.getByText(/Sample answer/), msg).toHaveCount(0);
     await st.standIn.stop();
   });
 });
