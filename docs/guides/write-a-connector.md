@@ -63,6 +63,8 @@ A connector loaded with no settings of its own and no key answers every function
 
    To try it on another settings file, name the file in `MOONSHINE_SETTINGS` (absolute, or from the repository's root): `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/settings/check.mjs`. `MOONSHINE_SETTINGS=/path/settings-mine.yaml node server/server.mjs --check` loads the nine connectors, prints `connector crm/my-crm loaded: <label>` and stops; the plain start does not print the connectors. On a started server, `GET /connectors/crm/my-crm/connect-window.js` answers 200 only when the settings chose `my-crm`.
 
+Then, in the app: sign in as the administrator, open Setup › Connections, type the key on the CRM card and press Test. When the card says connected, press "Copy now": the card shows, per object (people, clients, needs), how many lines were read, written and failed, then the time of the last copy. People then lists your CRM's people. What the copy writes and when it marks a line removed: [docs/connectors/crm.md, "The copy"](../connectors/crm.md#the-copy).
+
 You changed no file outside your folder and the settings file.
 
 ## Your own tests

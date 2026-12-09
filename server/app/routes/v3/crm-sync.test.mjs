@@ -14,7 +14,7 @@ const { wireCrmExecute } = await import(pathToFileURL(path.join(here, "../../../
 let M = null, loadErr = null;
 try { M = await import(pathToFileURL(path.join(here, "crm-sync.mjs")).href); } catch (e) { loadErr = e; }
 const clock = virtualClock(); /* the pace of the engine and the quota of the fake run on this clock: no real waiting */
-if (M) M.setSyncClockForTests(clock);
+if (M) { M.setSyncClockForTests(clock); M.wireCrmSyncConnector(async () => null); } /* no CRM connector of the settings: the built-in wiring only */
 const need = () => { if (!M) throw new Error("routes/v3/crm-sync.mjs is missing: " + (loadErr && loadErr.message)); return M; };
 const route = (method, p) => need().routes.find((r) => r.method === method && r.path === p);
 const BASE = "/api/v3/crm-sync";

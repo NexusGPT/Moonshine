@@ -14,9 +14,9 @@
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
 
 import { test, expect, step } from "../lib/journey.mjs";
-import { crmWord } from "../../scripts/cut/words.mjs";
+import { crmWord } from "../lib/crm-word.mjs";
 
-const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found at run time as scripts/cut/words.mjs does; never written here
+const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found at run time (journeys/lib/crm-word.mjs); never written here
 
 /*LOC-BEGIN*/
 const LOC = {

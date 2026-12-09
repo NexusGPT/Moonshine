@@ -587,6 +587,15 @@
   }
 
   /* ---------------- the table ---------------- */
+  /* the list of the copy is asked again once the click has changed who is removed: the people of Moonshine only are drawn from that answer */
+  const reask = () => { if (COPY) setTimeout(() => { T.state._qk = undefined; REMOTE.query({ q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view }); }, 0); };
+  /* "Add to the CRM" on ticked people: the CRM write panel (crm-write.js) shows what it would write for one person, to read and change before
+     anything is written; it writes a record and starts no message. The next person's panel opens when the one before is closed. */
+  function crmQueue(K, ps) {
+    const W = window.AppCrmWrite; if (!W) { K.toast(NOW); return; } const left = ps.slice();
+    const next = () => { const p = left.shift(); if (!p) return; W.open(p); const wait = setInterval(() => { if (W.isOpen()) return; clearInterval(wait); next(); }, 300); };
+    next();
+  }
   const again = K => { const r = document.querySelector("#view .scr"); Q.top = r ? r.scrollTop : 0; keep(K); T.keep(); Q.keep = true; Q.quiet = !(COPY && (Q.pnNew || Q.shNew || CP.sync === "busy" || (T.state && T.state._pn))); K.redraw(); }; /* a redraw plays nothing (the page's quiet class), except the slide of a panel and the fade of a menu */
   /* Group by need or by client: a person in two needs shows in each of the two groups (one row per need), so a group never hides anyone. */
   function rows(K) {
@@ -617,7 +626,7 @@
     head: K => { const g = T.state.group; if (g !== "needs" && g !== "client") return ""; const ps = K.P.filter(p => !Q.removed.has(idx(K, p))), two = ps.filter(p => ms(K, p).length > 1).length;
       return `<span class="o01pp-gn" data-tip="A person in two ${g === "needs" ? "needs" : "clients"} shows in each group">${K.ic("info")}${plural(ps.length, "person", "people")}, ${two} shown twice</span>`; },
     roll: ps => { const K = window.APP, v = ps.map(p => bestM(K, p).sc).filter(x => x != null), avg = v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; return `${avg == null ? "" : `<span class="o01nt-ga">Average score<b class="num">${avg}</b></span>`}<span class="o01nt-gf">${faces(K, ps.map(real).slice(0, 4), 20, 4)}</span>`; },
-    bulk: K => COPY ? `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>` : `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>${data(K).real ? `<button class="btn sm" disabled data-tip="${NOW}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button>`}<button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>`,
+    bulk: K => COPY ? `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button><button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button><button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>` :`<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>${data(K).real ? `<button class="btn sm" disabled data-tip="${NOW}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button>`}<button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>`,
   });
   const ticked = K => COPY ? uniq([...T.state.tick].map(k => typeof k === "string" && k.includes(":") ? (ensureP(K, k) || {}).id : (K.P[pid(k)] || {}).id)).map(id => K.P.find(p => p.id === id)).filter(Boolean) : uniq([...T.state.tick].map(pid)).map(i => K.P[i]).filter(Boolean);
 
@@ -917,6 +926,8 @@
             const go = () => { const sq = enroll(K, ok); if (sq) { T.state.tick = new Set(); K.toast(`Not sent: dry run. ${plural(ids.length, "person", "people")} would start ${sq.name} from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); } };
             const RS = window.O01REASON, SQ = window.O01SEQ, L = SQ && typeof SQ.all === "function" ? SQ.all() || [] : [], sq = L.find(x => /run/i.test(String(x.state))) || L[0];
             if (RS && RS.askSeq && RS.askSeq(K, data(K), ok.map(i => K.P[i]), sq ? sq.name : "", go, () => again(K))) return; go(); }
+          else if (d.ppBulk === "crm" && COPY) { const nw = ps.filter(p => !inB(K, p)), there = ps.length - nw.length; if (there) K.toast(`${plural(there, "person", "people")} already in the CRM left out`); T.state.tick = new Set(); crmQueue(K, nw); }
+          else if (d.ppBulk === "rm" && COPY) { const mine = ps.filter(p => !inB(K, p)), there = ps.length - mine.length; if (there) K.toast(`${plural(there, "person", "people")} of the CRM stay: Moonshine removes no record of the CRM`); if (!mine.length) { again(K); return; } Q.rm = mine.map(p => idx(K, p)); Q.sheet = "rm"; }
           else if (d.ppBulk === "crm") { const nw = ps.filter(p => !inB(K, p)); nw.forEach(p => Q.crm.add(idx(K, p))); T.state.tick = new Set(); K.toast(`Sample: ${plural(nw.length, "record")} would be created in the CRM${ps.length - nw.length ? `, ${ps.length - nw.length} already there` : ""}. ${NOW}`); }
           else if (d.ppBulk === "rm") { Q.rm = ids; Q.sheet = "rm"; } }
         else if (d.ppSeq != null) { if (!data(K).canContact(K.P[+d.ppSeq])) { K.toast("Do not contact: no sequence for this person"); return; } { const go = () => { const sq = enroll(K, [+d.ppSeq]); if (sq) K.toast(`Not sent: dry run. In ${sq.name}: would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); }; const RS = window.O01REASON, SQ = window.O01SEQ, L = SQ && typeof SQ.all === "function" ? SQ.all() || [] : [], sq = L.find(x => /run/i.test(String(x.state))) || L[0]; /* reason-b (R4): as the ticked add */
@@ -942,8 +953,8 @@
         else if (t.hasAttribute("data-pp-merge") || t.hasAttribute("data-pp-notsame")) { const L = dupLeft(K), p = L[Math.min(Q.dup.i, L.length - 1)]; if (p) { Q.dup.done.add(idx(K, p)); if (t.hasAttribute("data-pp-merge")) { if (RL(K)) { const l = Q.bdp[p.id]; if (l) { p.bo = data(K).crm.toPerson(l).bo; delete Q.bdp[p.id]; data(K).save("data"); } } else Q.crm.add(idx(K, p)); }
           if (Q.last === "loaded") MY().dups[p.id] = { a: t.hasAttribute("data-pp-merge") ? "merged" : "not the same", keep: { ...Q.dup.pick }, rec: recId(K, p), at: new Date().toISOString() }; K.toast(t.hasAttribute("data-pp-merge") ? `Merged: ${p.short} is one person now` : "Kept as two people. Moonshine will not ask again"); } Q.dup.pick = {}; Q.dup.i = Math.min(Q.dup.i, Math.max(0, dupLeft(K).length - 1)); }
         else if (d.ppDupof != null) { const L = dupLeft(K); Q.dup.i = Math.max(0, L.indexOf(K.P[+d.ppDupof])); Q.sheet = "dup"; }
-        else if (d.ppRestore) { if (d.ppRestore === "all") { const n = Q.removed.size; Q.removed = new Map(); K.toast(`${plural(n, "person", "people")} restored`); } else { Q.removed.delete(+d.ppRestore); K.toast(`${K.P[+d.ppRestore].short} restored, back in every need`); } }
-        else if (t.hasAttribute("data-pp-rmok")) { Q.rm.forEach(i => Q.removed.set(i, { why: "Removed by you", by: "you", at: "today", left: 30 })); if (Q.rm.includes(Q.person)) { Q.person = null; Q.openKey = null; } K.toast(`${plural(Q.rm.length, "person", "people")} removed. Restore from Removed`); Q.rm = []; Q.sheet = null; T.state.tick = new Set(); }
+        else if (d.ppRestore) { reask(); if (d.ppRestore === "all") { const n = Q.removed.size; Q.removed = new Map(); K.toast(`${plural(n, "person", "people")} restored`); } else { Q.removed.delete(+d.ppRestore); K.toast(`${K.P[+d.ppRestore].short} restored, back in every need`); } }
+        else if (t.hasAttribute("data-pp-rmok")) { const by = (K.H && K.H.member) || "you"; Q.rm.forEach(i => Q.removed.set(i, { why: "Removed by you", by, at: "today", left: 30 })); reask(); if (Q.rm.includes(Q.person)) { Q.person = null; Q.openKey = null; } K.toast(`${plural(Q.rm.length, "person", "people")} removed. Restore from Removed`); Q.rm = []; Q.sheet = null; T.state.tick = new Set(); }
         again(K);
       });
       /* the form of "Add a person" keeps what is typed through each redraw; Enter adds */

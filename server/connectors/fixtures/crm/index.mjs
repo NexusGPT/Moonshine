@@ -23,6 +23,28 @@ const VIEWS = [
 const page = (items) => ({ items, next: null });
 const one = (list, id) => { const r = list.find((x) => x.id === id); if (!r) throw new ConnectorError("not-found"); return r; };
 
+/** A fixture CRM made with its own people, paged: { connector, people } (the list can be changed between two calls).
+    pageSize: the lines of one page of listPeople (the cursor `after` is the offset, as text); failPage: a page number (1, 2...)
+    whose listPeople throws ConnectorError "unavailable", or null. The clients and needs are the fixture's own. */
+export function createFixtureCrm({ people = PEOPLE, pageSize = 2, failPage = null } = {}) {
+  const held = { people: people.slice(), failPage };
+  const paged = (list, after) => {
+    const from = after ? Number(after) : 0, to = from + pageSize;
+    if (held.failPage && from / pageSize + 1 === held.failPage) throw new ConnectorError("unavailable");
+    return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
+  };
+  const connector = {
+    label: "Fixture CRM, paged",
+    connect: { test: async () => ({ state: "connected" }) },
+    listNeeds: async ({ state = "open" } = {}) => page(NEEDS.filter((n) => state === "all" || n.state === "open")),
+    getNeed: async ({ id }) => one(NEEDS, id),
+    listPeople: async ({ after } = {}) => paged(held.people, after),
+    getPerson: async ({ id }) => one(held.people, id),
+    listClients: async () => page(CLIENTS),
+  };
+  return { connector, held };
+}
+
 export default {
   label: "Fixture CRM",
   connect: { test: async ({ key } = {}) => (key === "wrong" ? { state: "failed", reason: "the key was refused" } : { state: "connected" }) },

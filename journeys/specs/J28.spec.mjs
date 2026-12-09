@@ -44,9 +44,9 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
     ...names.map((_, i) => i).filter((i) => ![2, 3].includes(i)).flatMap((i) => Array.from({ length: i + 1 }, (_, k) => req(i, k, `Invented request ${i}-${k}`)))]);
   // R1 works N1 at Brivane Group
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 0, int: 0 };
-  await plant.state("x.needs", { v: "1.2", d: [{ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 2, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 1, tone: "ink", col: "#0078d7" },
+  await plant.doc("x.needs", [{ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 2, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 1, tone: "ink", col: "#0078d7" },
     // signed J28.1: the side bar lists the clients of the needs the person works in the app; R1 also works N2 at Kadenwyck Foods SA
-    { need: "Store planner", client: "Kadenwyck Foods SA", found: 0, new: 0, kept: 0, contacted: 0, replied: 0, interview: 0, last_run: "not run yet", state: "draft", own: [me], closes: "31 December", team: "Retail", mine: true, clientTeam: "Retail", submitted: 0, i: 1, g: 0, domain: "kadenwyck-foods.example", week: 1, tone: "ink", col: "#0078d7" }] });
+    { need: "Store planner", client: "Kadenwyck Foods SA", found: 0, new: 0, kept: 0, contacted: 0, replied: 0, interview: 0, last_run: "not run yet", state: "draft", own: [me], closes: "31 December", team: "Retail", mine: true, clientTeam: "Retail", submitted: 0, i: 1, g: 0, domain: "kadenwyck-foods.example", week: 1, tone: "ink", col: "#0078d7" }]);
   const openNames = async () => (await at(page, "clientNames").allInnerTexts()).map((t) => t.trim());
 
   await step("J28#1", async () => {

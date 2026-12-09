@@ -63,7 +63,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people;
   const n1 = ids.next();
   const needUid = `need-${n1}`;
-  await plant.doc("x.needs", [{ uid: needUid, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found: 10, added: people.map((p) => p.id), note: "invented record for journey J8",
+  await plant.doc("x.needs", [{ uid: needUid, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found: 10, added: people.map((p, i) => ({ id: p.id, s: STAGES.indexOf(STAGE_OF[i]) })) /* each add carries its step (0 Sourced), as the page stores an add (screen-need.js stepN) */, note: "invented record for journey J8",
     people: people.map((p, i) => ({ id: p.id, name: p.name, score: SCORES[i], stage: STAGE_OF[i], years: YEARS[i], python: i < 6 ? "yes" : "no" })) }]);
   await plant.doc("ui.table", { views: ["All people", "Best matches", "To contact", "By status"] });
   await plant.data({ invented: true, people: people.map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
@@ -113,7 +113,9 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await expect(head("Skills"), m + " (no Skills header)").toHaveCount(0);
     await expect(page.locator(sel("gripCompany")), m).toBeVisible();
     await expect(page.locator(sel("ciTitle")), m).toBeVisible();
-    const g = await page.locator(sel("gripCompany")).boundingBox(), t = await page.locator(sel("ciTitle")).boundingBox();
+    // a person with a mouse scrolls the menu's line into the window before the drag: the menu opens low on the Need page and its Profile lines fall below a 720 px window
+    await page.locator(sel("gripCompany")).scrollIntoViewIfNeeded();
+    const g = await page.locator(sel("gripCompany")).boundingBox(), t =await page.locator(sel("ciTitle")).boundingBox();
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down(); await page.mouse.move(g.x + 5, t.y + 4, { steps: 6 }); await page.mouse.up(); // drag Company before Job title
     await page.keyboard.press("Escape");
     expect(await x(head("Company")), m + " (Company before Job title)").toBeLessThan(await x(head("Job title")));

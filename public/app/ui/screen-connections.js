@@ -177,16 +177,22 @@
     if (OFFLINE) { N.copy = { busy: false, line: "Sample: no server is asked, nothing was copied.", rows: null }; return redraw(); }
     const s = await post("/api/v3/crm-sync/start", { kind: "manual" });
     if (!(s.status === 200 && s.j && (s.j.started || s.j.reason === "already-running"))) { N.copy = { busy: false, line: s.j && s.j.available === false ? safeMsg(s.j.reason, "No CRM is connected.") : why(s, "The copy did not start."), rows: null }; return redraw(); }
-    const step = async () => {
-      let j = null; try { j = await getJson("/api/v3/crm-sync"); } catch (e) { N.copy = { busy: false, line: "The copy's progress could not be read.", rows: null }; return redraw(); }
-      const run = j.run || j.last, p = run && run.progress && typeof run.progress === "object" ? run.progress : {};
-      const per = p.objects && typeof p.objects === "object" ? p.objects : p;
-      const rows = Object.keys(per).filter(o => per[o] && typeof per[o] === "object" && ["read", "written", "failed"].some(x => Number.isFinite(+per[o][x]))).map(o => [o, +per[o].read || 0, +per[o].written || 0, +per[o].failed || 0]);
-      const counts = j.counts && typeof j.counts === "object" ? Object.entries(j.counts) : [];
-      if (j.run) { N.copy = { busy: true, line: "Copying", rows }; redraw(); setTimeout(step, 1000); return; }
-      N.copy = { busy: false, line: run ? `The last copy ${run.state || "ended"}` : "No copy has run yet.", rows, counts }; redraw();
-    };
-    step();
+    copyFollow();
+  }
+  /* the people first, then the clients and the needs, then any other object of the run */
+  const COPY_ORDER = ["people", "clients", "needs", "candidate", "resource", "company", "contact", "opportunity"];
+  /* GET /api/v3/crm-sync: the running run per object (asked again each second until it ends), else the counts and the time of the last copy */
+  async function copyFollow() {
+    let j = null; try { j = await getJson("/api/v3/crm-sync"); } catch (e) { N.copy = { busy: false, line: "The copy's progress could not be read.", rows: null }; return redraw(); }
+    if (j.available === false) { N.copy = { busy: false, line: safeMsg(j.reason, "No CRM is connected."), rows: null }; return redraw(); }
+    const run = j.run || j.last, p = run && run.progress && typeof run.progress === "object" ? run.progress : {};
+    const per = p.objects && typeof p.objects === "object" ? p.objects : p, rank = o => { const i = COPY_ORDER.indexOf(o); return i < 0 ? COPY_ORDER.length : i; };
+    const rows = Object.keys(per).filter(o => per[o] && typeof per[o] === "object" && ["read", "written", "failed"].some(x => Number.isFinite(+per[o][x]))).sort((a, b) => rank(a) - rank(b)).map(o => [o, +per[o].read || 0, +per[o].written || 0, +per[o].failed || 0]);
+    const counts = j.counts && typeof j.counts === "object" ? Object.entries(j.counts) : [];
+    if (j.run) { N.copy = { busy: true, line: "Copying", rows }; redraw(); setTimeout(copyFollow, 1000); return; }
+    const end = run && (run.endedAt || run.ended_at), said = { done: "ended", failed: "failed", stopped: "was stopped" };
+    const line = !run ? "No copy has run yet." : `The last copy ${said[run.state] || "ended"}${end ? " at " + when(end) : ""}${run.state === "failed" && p.reason ? ": " + safeMsg(p.reason, "no reason was given") : ""}`;
+    N.copy = { busy: false, line, rows, counts }; redraw();
   }
 
   /* ---------- the Team tab: one line per member of the signed-in person's team who signed in (GET /api/screens/team; an
@@ -264,9 +270,12 @@
       ${c.kind === "crm" && c.state === "connected" && can ? copyBlock(K) : ""}</div>`;
   }
   function copyBlock(K) {
+    /* the counts of the last copy are asked once when the card first shows */
+    if (!N.copy && !N.copyAsked && !OFFLINE) { N.copyAsked = true; setTimeout(copyFollow, 0); }
     const C = N.copy;
+    /* one line per object, each count with its word: People · Read 3 · Written 3 · Failed 0 */
     return `<div class="o01cx-copy"><button class="o01cx-btn" data-cx-copy ${C && C.busy ? "disabled" : ""}>${C && C.busy ? `<i class="o01cx-spin"></i>Copying` : `${K.ic("refresh-cw")}Copy now`}</button>${C ? `<span class="o01cx-cl" role="status">${K.esc(C.line)}</span>` : ""}
-      ${C && C.rows && C.rows.length ? `<div class="o01cx-ct"><span></span><b>Read</b><b>Written</b><b>Failed</b>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>${r}</i><i>${w}</i><i>${f}</i>`).join("")}</div>` : ""}
+      ${C && C.rows && C.rows.length ? `<div class="o01cx-ct" data-cx-copy-counts>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>Read ${r}</i><i>Written ${w}</i><i>Failed ${f}</i>`).join("")}</div>` : ""}
       ${C && !C.busy && C.counts && C.counts.length ? `<div class="o01cx-kv2">${C.counts.map(([o, n]) => `<span>${K.esc(cap1(o))}</span><b>${Number(n).toLocaleString("en")}</b>`).join("")}</div>` : ""}</div>`;
   }
   function strip(K, cards) {

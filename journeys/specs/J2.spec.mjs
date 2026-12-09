@@ -259,6 +259,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const card = page.locator('[data-cx-card="crm/talmerei"]'), row = page.locator('[data-cx-row="crm/talmerei"]');
     if (!(await card.count())) await row.click();
     await card.locator("[data-cx-copy]").click();
+    // waits for the end: the card says how the last copy ended, and when
+    await expect(card.locator(".o01cx-cl"), msg).toContainText(/the last copy/i, { timeout: 30_000 });
     await expect(card, msg).toContainText(/read[^0-9]*3/i);
     await expect(card, msg).toContainText(/written[^0-9]*3/i);
     await expect(card, msg).toContainText(/failed[^0-9]*0/i);
@@ -266,9 +268,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(st.cardTime !== "", msg).toBe(true);
     const runs = await st.db.sql("select * from crm_sync_run");
     expect(runs.length, msg).toBe(1);
-    const pick = (o, re) => Object.entries(o).find(([k]) => re.test(k))?.[1];
-    const num = (v) => (v && typeof v === "object" ? Number(v.people ?? 0) : Number(v));
-    expect([num(pick(runs[0], /read/i)), num(pick(runs[0], /written/i)), num(pick(runs[0], /failed/i))], msg).toEqual([3, 3, 0]);
+    // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.mjs)
+    const people = runs[0].progress?.objects?.people ?? {};
+    expect([people.read, people.written, people.failed].map(Number), msg).toEqual([3, 3, 0]);
+    expect(runs[0].state, msg).toBe("done");
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);
     const persons = await st.db.sql("select * from crm_person");
     expect(persons.length, msg).toBe(3);

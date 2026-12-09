@@ -80,6 +80,19 @@ The app reads them, for a signed-in person, at two addresses (reads only):
 
 The contract test runs `viewPeople()` on the first view `views()` answers, then on the id `no-such-view` (it must throw `not-found`). Examples: the sample connector `connectors/crm/sample/` (five views, `views.mjs`) and the fixture `server/connectors/fixtures/crm/` (two invented views); `connectors/crm/folio/` offers none.
 
+## The copy
+
+"Copy now" on the CRM card of Connections copies your CRM into Moonshine's own tables (`server/app/crm-copy/contract-copy.mjs`), so the People page and the client pages read the copy, not your CRM:
+
+- it calls `listPeople()`, `listClients()` and `listNeeds({ state: "open" })`, a page at a time, giving back each page's `next` as `after` until `next` is null;
+- people go to `crm_person`, clients to `crm_company`, open needs to `crm_opportunity`; only the fields of the contract's shapes are stored (a gender, a birth date or an age a connector answers is dropped);
+- a second copy writes the same lines again: nothing is doubled, only the times change;
+- a line your CRM no longer lists is marked removed, never deleted, and only when its whole list was read with no failed page;
+- a page that throws counts 1 failed for its object and ends that list; the copy goes on with the next object. A copy that read nothing ends "failed" with a plain reason;
+- the card shows, per object, read, written and failed, then the time of the last copy. Stop and start again resume at the cursor of the page reached.
+
+The log lines of the copy carry the object, counts and a code: never a name, an e-mail, a phone or a text of your CRM.
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
