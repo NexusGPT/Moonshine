@@ -111,6 +111,9 @@
   const PAL = ["#0078d7", "#4b5563", "#7cc4ea", "#aab2bd"];
   const clients = X => { const m = new Map(); X.needs.forEach(n => { if (!m.has(n.client)) m.set(n.client, { name: n.client, n0: n, col: n.col || PAL[m.size % 4], needs: [] }); m.get(n.client).needs.push(n); }); return [...m.values()]; };
   function crmOf(K, X, n, c) { /* people from CRM at each step: the first need counts its people, the others take a fifth (SAMPLE) */
+    if (RL() && per() === "week" && Array.isArray(n.added) && n.added.some(a => a && !isNaN(Date.parse(a.at)))) { /* this week: the dated adds of the last 7 days whose person came from the CRM */
+      const wk = Date.now() - 7 * 864e5, inW = n.added.filter(a => a && Date.parse(a.at) >= wk), crmP = a => { const p = K.P.find(q => q && (q.id === a.id || "id:" + q.id === a.id)); return !!(p && p.src === "crm"); };
+      return STEPS.map((_, i) => Math.min(c[i], inW.filter(a => crmP(a) && (+a.s || 0) >= i).length)); }
     if (RL()) { const ppl = peopleOf(K, n).filter(p => p.src === "crm"); return STEPS.map((_, i) => Math.min(c[i], ppl.filter(p => per() === "week" ? i === 0 : stepOf(K, n, p) >= i).length)); } /* real: the people of the need with src "crm" */
     if (n.i === 0 && per() === "d30") { const top = [...K.P].sort((a, b) => b.score - a.score), bo = p => top.indexOf(p) % 3 === 1; return STEPS.map((_, i) => K.P.filter(p => bo(p) && pst(K, p) >= i).length); }
     return c.map(v => Math.round(v * .2));

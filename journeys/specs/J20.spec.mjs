@@ -83,8 +83,10 @@ async function plantHead({ plant, ids }) {
   await plant.resetPageDocs();
   await dropFoundDocs(plant);
   const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
-  const need = (id, name, team, members) => ({ id, need: name, client: "Brivane Group", clientTeam: team, invented: true, crit: [crit("c1", "Python", 100)], members });
-  await plant.doc("x.needs", [need(n1, "Data engineer", "Data platform", people.map((p) => p.id)), need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])]);
+  /* the people of a need are its added entries { id, s } (s: the step, 0 Sourced), as People and the person page store them (screen-need.js addedOf) */
+  const need = (id, name, team, members) => ({ id, need: name, client: "Brivane Group", clientTeam: team, invented: true, crit: [crit("c1", "Python", 100)], critOK: { at: "2026-12-01T09:00:00Z", by: "Invented recruiter" } /* its criteria confirmed: a score shows (screen-people.js msAll) */, added: members.map((m) => (typeof m === "object" ? m : { id: m, s: 0 })) });
+  /* P02 is Selected on N1 with its score there (the step and score stored with the add: s 1, sc) */
+  await plant.doc("x.needs", [need(n1, "Data engineer", "Data platform", people.map((p, i) => (i === 1 ? { id: p.id, s: 1, sc: SCORE1 } : p.id))), need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])]);
   // contact.workEmail: the mail the page sends to the doubles check (screen-people.js dMails); a CRM person with the same mail is the person's one line
   await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, contact: { workEmail: p.email }, years: 3 + i * 2,
     score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: i === 1 ? "Selected" : "Sourced", marks: { [n1]: i === 1 ? { stage: "Selected", score: SCORE1 } : {} } })) });

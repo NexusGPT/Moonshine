@@ -205,7 +205,9 @@
     const dt = t.closest("[data-sb-dots]"); if (dt) { e.stopPropagation(); const ln = dt.closest(".o01cl-n"), x = ln && M.flatMap(c => c.needs).find(v => v.key === ln.dataset.sbN); if (x && window.O01NEEDCLOSE) window.O01NEEDCLOSE.menu(dt, x.n); return; } /* need-close r1 (C4) */
     if (t.closest("[data-sb-new]")) { const b = t.closest(".o01cl-b"); return newNeed(b ? b.dataset.sbB : null); }
     if (t.closest(".add")) { e.stopPropagation(); return newNeed(t.closest(".o01cl-c").dataset.sbC); }
-    const kk = t.closest(".o01cl-k[data-sb-arg]"); if (kk) return K.go(kk.dataset.sbGo, null, kk.dataset.sbArg); /* "To review": own link, so the first bar line that names the need page stays the plain one */
+    const kk = t.closest(".o01cl-k[data-sb-arg]"); if (kk) { let tb = null; try { tb = new URLSearchParams(kk.dataset.sbArg).get("tab"); } catch (e) { tb = null; } K.go(kk.dataset.sbGo, null, kk.dataset.sbArg);
+      /* the need page reads its tab from the address only on a need it was not showing: on the same need, the line's tab (People) is picked by its own tab button */
+      if (tb) requestAnimationFrame(() => { const b = document.querySelector(`.o01nt-tabs [data-s-tab="${CSS.escape(tb)}"]`); if (b && !b.classList.contains("on")) b.click(); }); return; } /* "To review": own link, so the first bar line that names the need page stays the plain one */
     if (t.closest('.o01cl-k[data-sb-k="replies"]') && X.open) window.O01INBOXNEED = X.open.i; /* the Inbox opens filtered on this need (the kit then follows the link) */
     if (t.closest(".o01cl-c .o01cl-lk")) return K.go("o01-client", null, "client=" + encodeURIComponent(t.closest(".o01cl-c").dataset.sbC)); /* 6 Dec: the tile and the NAME of a client open its page; only the arrow folds (sidebar-real r1) */
     if (t.closest(".o01cl-h b")) return K.go("o01-clients"); /* 6 Dec: the title of the group opens the list of all clients */
@@ -216,7 +218,7 @@
   host.addEventListener("scroll", e => { const sc = e.target; if (!sc.classList || !sc.classList.contains("o01cl-scr")) return; S.scroll = sc.scrollTop; clearTimeout(SB.st); SB.st = setTimeout(() => keep.put(S), 250); fade(sc); }, true);
   mini.addEventListener("click", () => { document.getElementById("app").classList.remove("collapsed"); if (window.APPSIDEBAR) window.APPSIDEBAR.keepCollapsed(false); });
   /* the collapsed side bar is kept for the person (x.ui sbCollapsed; sample mode: the tab's session) and applied at start */
-  window.APPSIDEBAR = { keepCollapsed(on) { try { if (X.real) { X.ui.sbCollapsed = !!on; X.save("ui"); } else sessionStorage.setItem("app.sidebar.collapsed", on ? "1" : "0"); } catch (e) { /* storage may be blocked: the bar then forgets at reload */ } } };
+  window.APPSIDEBAR = { keepCollapsed(on) { try { if (X.real) { X.ui.sbCollapsed = !!on; X.save("ui"); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* written at once, not after the store's pause: a reload right after keeps it */ } else sessionStorage.setItem("app.sidebar.collapsed", on ? "1" : "0"); } catch (e) { /* storage may be blocked: the bar then forgets at reload */ } } };
   try { const was = X.real ? !!X.ui.sbCollapsed : sessionStorage.getItem("app.sidebar.collapsed") === "1"; if (was) document.getElementById("app").classList.add("collapsed"); } catch (e) { /* nothing kept */ }
   ["click", "keyup"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest(".o01cl-c, .o01cl-h")) return; setTimeout(sync, 0); }));
   drawGroup();

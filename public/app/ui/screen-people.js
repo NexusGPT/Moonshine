@@ -1,7 +1,7 @@
 /* Moonshine version: People, the full people database of the firm, across every need (view o01-people).
    The table is window.O01TABLE (screen-table.js), the same table as the page of one need. This file gives it its columns and rows, and adds
    what the need table left to this page: possible duplicates with a merge review, and removed people with restore.
-   REAL: the ten people (name, photo, place, years, title, company, languages, skills, LinkedIn link), the need "Contract & Claim Manager" with
+   REAL: the ten people (name, photo, place, years, title, company, languages, skills, profile link), the need "Contract & Claim Manager" with
    each person's score and stage in it, the needs, clients, client teams and members of data.js.
    SAMPLE: who is in which other need and the score and status there, sources, CRM records, last messages, the duplicate records,
    the saved views.
@@ -80,6 +80,9 @@
     /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, window.O01NEEDPPL.who) is not in it */
     const aid = a => a && typeof a === "object" ? a.id : a, W = window.O01NEEDPPL, outOf = (n, p) => !!(W && p && Array.isArray(n.gone) && n.gone.includes(W.who(p)));
     X.needs.forEach(n => (n.added || []).forEach((a, j) => { const v = aid(a), i = v == null ? -1 : K.P.findIndex(p => p && (p.id === v || (W && W.who(p) === v))), m = Q.M.get(i); if (a && typeof a !== "object") a = { id: a }; if (m && !outOf(n, K.P[i]) && !m.some(x => x.n === n.i)) m.push({ n: n.i, s: a.s || 0, sc: a.sc == null ? null : a.sc, t: 30 + j, at: a.at || "Today" }); }));
+    /* real mode: also the people the need lists (n.people, by identity), as the need page reads them (window.O01NEEDPPL.of, one answer) */
+    if (X.real && W && typeof W.of === "function") X.needs.forEach(n => { let ppl = []; try { ppl = W.of(n).people || []; } catch (e) { ppl = []; }
+      ppl.forEach(p => { const i = K.P.indexOf(p), m = Q.M.get(i); if (!m || m.some(x => x.n === n.i)) return; m.push({ n: n.i, s: typeof W.step === "function" ? W.step(n, p) : 0, sc: null, t: 20, at: "Today" }); }); });
     return Q.M;
   }
   /* 4 Dec 09:55 (confirm/SPEC.md): a score in a need shows only once the assessment criteria of THAT need are confirmed (X.critOK(need)).
@@ -233,12 +236,32 @@
   const needPeople = (K, names) => [...bm(K)].filter(([, p]) => ms(K, p).some(m => names.includes(data(K).needs[m.n].need))).map(x => x[0]);
   const AV = [["On the bench", "bench", 0], ["Free within 30 days", "free60", 30], ["Free within 60 days", "free60", 60], ["Free within 90 days", "free60", 90]];
   const SORTS = { name: "name", state: "state", exp: "experience", loc: "town", owner: "owner", avail: "availability", upd: "updated" };
-  const VIEWS = [["all", "All people", "users"], ["consultants", "Consultants", "briefcase"], ["bench", "On the bench", "armchair"], ["free60", "Free within 60 days", "calendar-clock"], ["inneed", "In a need", "layers"], ["notcontacted", "Not contacted", "send"]];
+  /* The view tabs of the copy: the page's general views (All people, In a need, Not contacted) and, after "All people", one tab per
+     saved view the CRM connector offers (the boot read's app.crm.views, else GET /api/v3/crm/views; [] when it offers none).
+     A connector view with a general view's label is not drawn twice. The ids the copy's question knows (CVK) keep that question;
+     any other view reads its people from GET /api/v3/crm/view?id=, page after page (crmView below); a 404 there drops the tab. */
+  const GEN = [["all", "All people", "users"], ["inneed", "In a need", "layers"], ["notcontacted", "Not contacted", "send"]];
+  const CVK = { consultants: ["consultants", "briefcase"], bench: ["bench", "armchair"], "free-60": ["free60", "calendar-clock"], free60: ["free60", "calendar-clock"] };
+  const crmViews = () => { const b = window.APPBOOT && window.APPBOOT.app && window.APPBOOT.app.crm; let L = b && Array.isArray(b.views) ? b.views : null;
+    if (!L) { try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/crm/views", false); x.send(); L = x.status === 200 ? (JSON.parse(x.responseText).views || []) : []; } catch (e) { L = []; } }
+    const gl = new Set(GEN.map(g => g[1].toLowerCase()));
+    return L.filter(v => v && typeof v.id === "string" && typeof v.label === "string" && !gl.has(v.label.trim().toLowerCase())).map(v => CVK[v.id] ? [CVK[v.id][0], v.label, CVK[v.id][1]] : ["crm:" + v.id, v.label, "briefcase"]); };
+  const VIEWS = [GEN[0], ...crmViews(), GEN[1], GEN[2]];
+  /* the people of a connector view the copy's question does not know: their ids, read once, page after page; null while reading */
+  const CV = { ids: {}, busy: {} };
+  function crmView(K, vid) { const id = vid.slice(4); if (CV.ids[vid] || CV.busy[vid]) return CV.ids[vid] || null; CV.busy[vid] = true;
+    (async () => { const out = []; let after = null;
+      for (let i = 0; i < 50; i++) { const r = await fetch("/api/v3/crm/view?id=" + encodeURIComponent(id) + (after ? "&after=" + encodeURIComponent(after) : ""), { credentials: "same-origin" });
+        if (r.status === 404) { T.state.saved = T.state.saved.filter(v => v.id !== vid); if (T.state.view === vid) T.state.view = "all"; CV.busy[vid] = false; again(K); return; }
+        if (!r.ok) break; const j = await r.json(); (j.people || []).forEach(p => p && p.id != null && out.push(String(p.id))); after = j.next || null; if (!after) break; }
+      CV.ids[vid] = out; CV.busy[vid] = false; if (T.state.view === vid) { T.state._qk = undefined; REMOTE.query({ q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view }); } again(K); })().catch(() => { CV.ids[vid] = []; CV.busy[vid] = false; again(K); });
+    return null; }
   /* the state of the table (find, filters, view, sort) as the question the copy answers */
   function qOf(K, st) {
     const v = st.view, q = { removed: st.q ? "with" : "without" }; /* a person gone from CRM is a grey line only when a find reaches them: one number everywhere */
     if (v === "consultants" || v === "bench" || v === "free60") { q.view = v; if (v === "free60") q.withinDays = 60; if (!(st.sort || []).length) { q.sort = "availability"; q.dir = "asc"; } }
     if (v === "inneed") q.ids = needIds(K).slice(0, 200);
+    if (typeof v === "string" && v.startsWith("crm:")) q.ids = (crmView(K, v) || []).slice(0, 200); /* a connector view: its people, read from the connector */
     if (v === "notcontacted") { q.view = "notcontacted"; q.exceptIds = contactedIds(K).slice(0, 500); }
     if (st.q) q.q = st.q;
     (st.f || []).forEach(f => { const xs = [].concat(f.v);
@@ -317,7 +340,7 @@
     cN: () => CP.ready ? (impN() !== null ? impN() : CP.A.length + CP.total) : 0,
     count: () => fmt(REMOTE.cN()),
     of: () => CP.ready && filtered(CP.stt) ? ` of ${fmt(allCount(window.APP))}` : "",
-    viewCount(id) { const K = window.APP, v = CP.views0 || {}; const n = id === "all" ? (impN() !== null ? impN() : (v.all || 0) + nOnly(K)) : id === "inneed" ? inNeedPeople(K).length : id === "notcontacted" ? Math.round((v.notcontacted || 0) * ir(K, v)) + only(K).filter(p => furthest(K, p) < 2).length : Math.round((v[id] || 0) * ir(K, v)); return fmt(Math.min(n, id === "all" ? n : (impN() !== null ? impN() : n))); },
+    viewCount(id) { const K = window.APP, v = CP.views0 || {}; const n = id === "all" ? (impN() !== null ? impN() : (v.all || 0) + nOnly(K)) : id === "inneed" ? inNeedPeople(K).length : id === "notcontacted" ? Math.round((v.notcontacted || 0) * ir(K, v)) + only(K).filter(p => furthest(K, p) < 2).length : String(id).startsWith("crm:") ? (CV.ids[id] || []).length : Math.round((v[id] || 0) * ir(K, v)); return fmt(Math.min(n, id === "all" ? n : (impN() !== null ? impN() : n))); },
     gh: h => { const K = window.APP, a = h.__gh === "a", n = a ? CP.A.length : CP.total; return `<div class="o01nt-gh o01pp-gh" data-pp-gh="${h.__gh}" role="row"><span class="o01nt-ghi">${K.ic(a ? "cloud-off" : "database")}<b class="o01nt-gl">${a ? "In Moonshine only" : "In the CRM"}</b><span class="o01nt-gn num">${fmt(n)} ${n === 1 ? "person" : "people"}</span><small class="o01pp-ghs">${a ? "Not in the CRM, sorted apart" : "The CRM copy"}</small></span></div>`; },
     emptyTitle: () => CP.fail ? "The copy did not answer" : filtered(CP.stt) ? "No one matches" : EMPTY0[0],
     emptyText: () => CP.fail || (CP.stt.q ? `Nothing for “${CP.stt.q}” in the CRM copy` : filtered(CP.stt) ? "The filters leave no one in the CRM copy" : EMPTY0[1]),
@@ -702,7 +725,7 @@
       `<div class="o01nt-rml">${ps.map(p => `<span>${K.av(p, 22)}${K.esc(p.short)}</span>`).join("")}</div><p class="o01pp-dnote">${K.ic("info")}Their messages are kept and the CRM stays as it is. You can restore them for 30 days.</p>`,
       `<span class="sp"></span><button class="btn" data-pp-shut>Cancel</button><button class="btn o01nt-bad" data-pp-rmok>${K.ic("trash-2")}Remove ${ps.length}</button>`);
   }
-  /* Add a person by hand. "LinkedIn", "People search" and "A CV" fill the form with an invented person, labelled "sample":
+  /* Add a person by hand. The people search's profile, "People search" and "A CV" fill the form with an invented person, labelled "sample":
      those sources are not connected (no outside call). The person joins K.D.people with the keys of the people already there. */
   const SAMPLES = { linkedin: { name: "Lina Verbrugge", title: "Contract manager", company: "Brabant Rail Works", city: "Leuven, Belgium", link: "" },
     search: { name: "Tomas Delvaux", title: "Claims engineer", company: "Meuse Grid Services", city: "Namur, Belgium", link: "" },
@@ -908,8 +931,10 @@
           const addNow = () => { Q.add = A; const at = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }); n.added = n.added || [];
           /* the members read again here: a person of the CRM copy put into the list since (ensureP) has its entry */
           Q.M = null; const MM = members(K);
-          Q.add.ids.forEach(i => { if (!K.P[i]) return; let m = MM.get(i); if (!m) MM.set(i, m = []); if (m.some(x => x.n === n.i)) return; m.push({ n: n.i, s: Q.add.st, sc: null, t: 30 + c, at }); n.added.push({ id: K.P[i].id, s: Q.add.st, sc: null, at }); c++; });
-          if (c) data(K).save("needs");
+          Q.add.ids.forEach(i => { if (!K.P[i]) return; let m = MM.get(i); if (!m) MM.set(i, m = []); if (m.some(x => x.n === n.i)) return; m.push({ n: n.i, s: Q.add.st, sc: null, t: 30 + c, at }); n.added.push({ id: K.P[i].id, s: Q.add.st, sc: null, at });
+            /* the person's step on that need is kept on the person too (the people document, by the need's key: its id, else its place), as the need page keeps it */
+            const pp = K.P[i], nk = String(n.id != null ? n.id : data(K).needs.indexOf(n)); pp.o01st = pp.o01st && typeof pp.o01st === "object" && !Array.isArray(pp.o01st) ? pp.o01st : {}; pp.o01st[nk] = Q.add.st; c++; });
+          if (c) { data(K).save("needs"); data(K).save("data"); }
           Q.sheet = null; T.state.tick = new Set(); K.toast(`${plural(c, "person", "people")} added to ${n.need}. Not scored yet for this need`); };
           if (!ask.length) addNow(); else { RS.ask(K, data(K), n, ask, "yes", { sub: `${plural(ask.length, "person", "people")}, into the need ${n.need}` }).then(res => { if (!res) return again(K); res.forEach(r => RS.save(n, r.person, "yes", r.reason)); addNow(); again(K); }); return; } }
         else if (d.ppPick) Q.dup.pick[d.ppPick] = d.side;

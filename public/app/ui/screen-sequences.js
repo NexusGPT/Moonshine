@@ -1,5 +1,5 @@
-/* Moonshine version: Sequences (lane sequences, prefix o01sq-). A sequence is a set of timed contact steps: LinkedIn invitation, LinkedIn message,
-   InMail, email from Outlook. Every send is a dry run. Reference: the Juicebox sequences screens (list with numbers and a schedule chart,
+/* Moonshine version: Sequences (lane sequences, prefix o01sq-). A sequence is a set of timed contact steps: network invitation, network message,
+   paid message, email from the mailbox. Every send is a dry run. Reference: the Juicebox sequences screens (list with numbers and a schedule chart,
    create from a ready sequence, steps on the left and the message on the right, variables in the text, preview for one person).
    His finding on the first version: "Some screens/journeys are unfinished (e.g., start from template, clicking on a template, no way of
    knowing what to do here)". Here a ready sequence explains itself by its steps, a click shows its messages, and "Use this sequence"
@@ -151,7 +151,7 @@
 
   /* ---------- the connection state, as the Connections screen saves it (x.connections, read through window.O01CONN) ---------- */
   const ACC = { "LinkedIn": "li", "LinkedIn Recruiter": "li", "Outlook": "ol" }, ACCN = { li: window.APPSERVICE.networkCap, ol: window.APPSERVICE.emailCap }; /* the subject of "... is not connected" */
-  /* an account key ("LinkedIn", "Outlook") drawn as the label of its messaging channel; the paid seat keeps its words */
+  /* an account key (network or mailbox) drawn as the label of its messaging channel; the paid seat keeps its words */
   const SQL = f => f === "Outlook" ? window.APPSERVICE.emailName : f === "LinkedIn" ? window.APPSERVICE.networkName : f; /* after "Your" */
   const accOf = f => { const C = window.O01CONN; if (!C || typeof C.accounts !== "function") return null; try { return C.accounts().find(a => a.id === ACC[f]) || null; } catch (e) { return null; } };
   /* v3-connections: connected means live === true (a real account, not paused); a sample account reads "sample", never connected */

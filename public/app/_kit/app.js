@@ -1,5 +1,5 @@
 /*
-   Data: ../_data/data.js (10 real LinkedIn profiles). Each alternative sets its layout in alts.js and its look in skins.css. */
+   Data: ../_data/data.js (10 profiles of the people search). Each alternative sets its layout in alts.js and its look in skins.css. */
 (function () {
 "use strict";
 /* Kit start guard: a stored "data" document from real mode may hold no need, no Home figures or no person.
@@ -26,7 +26,7 @@ const ev = (p, c) => (p.evaluation.find(e => e.criterion === c) || {}).status ||
 const RULEDOUT = /^(Steven|Am[ée]lie|Kevin|Rietje)\b/;
 /* the words of the settings (ui/words.js). A person's stage is kept under a fixed KEY (KW.KEY); a screen draws KW.stageOf(key) */
 const KW = window.APPWORDS;
-/* a sample account's key ("LinkedIn", "Outlook") drawn as the label of its messaging channel (ui/words.js APPSERVICE) */
+/* a sample account's key (network or mailbox) drawn as the label of its messaging channel (ui/words.js APPSERVICE) */
 const SVN = n => n === "LinkedIn" ? window.APPSERVICE.networkHead : n === "Outlook" ? window.APPSERVICE.emailHead : n;
 const stage = p => p.skipped ? "Skipped" : !p.kept ? "To review" : (!p.stage || KW.key(p.stage) === KW.KEY.sourced) ? "Kept" : KW.key(p.stage);
 const STG = { "To review": ["info", "sparkles"], Kept: ["ink", "bookmark"], Contacted: ["sky", "send"], Replied: ["warn", "reply"], Interview: ["good", "video"], Skipped: ["mute", "minus"] };

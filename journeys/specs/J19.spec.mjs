@@ -62,7 +62,7 @@ function plantedData(roster) {
   D.people = roster.slice(0, 10).map((r, i) => {
     const p = D.people[i];
     return { ...p, id: r.id, name: r.name, short: r.name, headline: r.headline, current: `${r.headline} at ${r.company}`, initials: r.firstName[0] + r.lastName[0],
-      positions: [{ ...p.positions[0], title: r.headline, company: r.company, to: "now" }], score: SCORES[i], rank: i + 1, stage: i < 2 ? "Selected" : null, kept: i < 2, source: "Invented sample profile" };
+      positions: [{ ...p.positions[0], title: r.headline, company: r.company, to: "now" }], score: SCORES[i], rank: i + 1, stage: i < 2 ? "Selected" : null, kept: i < 2, source: "Invented sample profile", src: i === 4 ? "crm" : "found" }; /* P05 came from the CRM, the others from the people search */
   });
   return { v: win.DATA_VERSION || 1, d: D };
 }
@@ -76,18 +76,20 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
   await plant.data({ invented: true, people: D.people });
   /* stages over N1 (Selected P01, P02), N2 (Selected P05), N3 (none selected); this week: P01 from the people search, P05 from the CRM.
      The people of a need are its added entries { id, s } (s: the step, 1 Selected), as People and the person page store them (screen-need.js addedOf). */
-  const add = (ids, sel) => ids.map((k) => ({ id: roster[k].id, s: sel.includes(k) ? 1 : 0 }));
+  /* each add carries its date (x.found ← J1.2: when the person was found): P01 and P05 this week, the others three weeks ago */
+  const ago = (days) => new Date(Date.now() - days * 864e5).toISOString();
+  const add = (ids, sel, week = []) => ids.map((k) => ({ id: roster[k].id, s: sel.includes(k) ? 1 : 0, at: week.includes(k) ? ago(1) : ago(21) }));
   await plant.doc("x.needs", [
-    needOf(0, "Data engineer", "Brivane Group", r1, { found: 10, kept: 2, week: 1, own: [r1], added: add([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [0, 1]) }),
-    needOf(1, "Backend developer", "Brivane Group", r1, { found: 3, kept: 1, week: 1, own: [r1], added: add([4, 5, 6], [4]) }),
+    needOf(0, "Data engineer", "Brivane Group", r1, { found: 10, kept: 2, week: 1, own: [r1], added: add([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], [0, 1], [0]) }),
+    needOf(1, "Backend developer", "Brivane Group", r1, { found: 3, kept: 1, week: 1, own: [r1], added: add([4, 5, 6], [4], [4]) }),
     needOf(2, "Product analyst", "Ibervane NV", r2, { found: 4, kept: 0, own: [r2], added: add([6, 7, 8, 9], []) })]);
   /* 2 replies waiting (P04, P06 on N1): two conversations started on the person (x.inbox made, by identity, real mode) whose status is waiting
      (screen-inbox.js doc, madeAt and waitIds) */
   const c = (person) => ({ unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person, replies: [] });
   const made = (k) => ({ id: `nt-${k}-li-0`, p: k, ch: "li", need: 0, who: `id:${roster[k].id}`, mode: "real" });
   await plant.doc("x.inbox", { c: { "nt-3-li-0": c(3), "nt-5-li-0": c(5) }, made: [made(3), made(5)] });
-  await plant.state("x.team", { v: 1, d: { teams: ["Data platform"], members: [["m1", "Ilse Marvent", "IM"], ["m2", "Jodie Varn", "JV"], ["m3", "Bram Tollen", "BT"]].map(([id, nm, i], k) => ({ id, n: nm, i, role: k === 2 ? "Team lead" : "Member", team: "Data platform", active: true, target: 5, ind: [], kit: k })), invites: [], rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} }, seq: n } });
-  await plant.state("ui.dash", { v: 1, d: { by: {} } }); // the 7 default tiles: no layout chosen yet
+  await plant.doc("x.team", { teams: ["Data platform"], members: [["m1", "Ilse Marvent", "IM"], ["m2", "Jodie Varn", "JV"], ["m3", "Bram Tollen", "BT"]].map(([id, nm, i], k) => ({ id, n: nm, i, role: k === 2 ? "Team lead" : "Member", team: "Data platform", active: true, target: 5, ind: [], kit: k })), invites: [], rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} }, seq: n });
+  await plant.doc("ui.dash", { by: {} }); // the 7 default tiles: no layout chosen yet
   const funnel = async () => (await at(page, "funnelValues").allInnerTexts()).map(Number);
 
   await step("J19#1", async () => {

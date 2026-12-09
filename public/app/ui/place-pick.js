@@ -1,5 +1,5 @@
 /* One picker for every input marked data-o01pk: the Location field of a search's criteria
-   (screen-searches-crit.js) and of New need's search step (screen-newneed.js). Typing shows at most 8 of LinkedIn's own place names
+   (screen-searches-crit.js) and of New need's search step (screen-newneed.js). Typing shows at most 8 of the people search's own place names
    (window.O01PLACES, li-places.js): those with a word that starts with what was typed, compared without case and accents; the country first
    when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
    own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no

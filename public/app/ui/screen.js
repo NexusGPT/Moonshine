@@ -248,7 +248,7 @@
   const article = w => /^[aeiou]/i.test(w) ? "an" : "a";
   /* the compact menu: a header (the field's icon and short name), a few rows, the actions; items[] are the rows the keyboard walks */
   function menuHtml(K, X, s) {
-    const mo = B.menu; B.items = []; if (!mo) return ""; prep(X); /* the value lists of the fields (LinkedIn lists, live fields) */ const P = piecesOf(s), x = mo.a != null ? P.find(p => p.a === mo.a) : null; if (mo.a != null && !x) { B.menu = null; return ""; }
+    const mo = B.menu; B.items = []; if (!mo) return ""; prep(X); /* the value lists of the fields (the people search's lists, live fields) */ const P = piecesOf(s), x = mo.a != null ? P.find(p => p.a === mo.a) : null; if (mo.a != null && !x) { B.menu = null; return ""; }
     const k = x ? x.key : mo.k, f = fld(k), items = B.items, hl = (v, q) => q ? mk(K, v, q) : K.esc(v);
     const it = (act, ic, label, o = {}) => { const n = items.push({ act, ...o }) - 1; return `<button class="o01sl-mo${n === B.mi ? " act" : ""}" data-s-mo="${n}">${K.ic(ic)}<span>${o.html || K.esc(label)}</span>${o.tag ? `<small>${K.esc(o.tag)}</small>` : ""}${o.go ? K.ic("chevron-right", "go") : ""}</button>`; };
     const head = (ic, name, fam, q) => `<div class="o01sl-mh"><span class="o01sl-mt fam-${fam}">${K.ic(ic)}</span><b>${K.esc(name)}</b>${q ? `<span class="o01sl-mq">?</span>` : ""}</div>`;
@@ -394,14 +394,14 @@
       draw(false); if (ta.value.trim()) ask(); } };
   /*
      The settings of the window, kept by need in ui.search.sim[<the need's key, "_" for the general New search>] (a reload and a second opening show them):
-       seeds  [{ t: "p", id } a person of Moonshine | { t: "li", url } a pasted LinkedIn profile address | { t: "cv", name, size, st, f } a resume file]
+       seeds  [{ t: "p", id } a person of Moonshine | { t: "li", url } a pasted profile address of the people search | { t: "cv", name, size, st, f } a resume file]
               (null until a person changes them: sample mode starts from the need's first two people, as before; real mode from none)
        ed     { <part>: { add: [values], rm: [values] } }   the values a person added or removed, by part
        off    { <part>: true }                              a part not used ("Do not use keywords")
        depth  1 to 10 (the engine's DEPTH_MIN, DEPTH_MAX, server/app/similar/levels.mjs)   max  1 to window.O01RUNMAX (a search run's limit)
      The six parts come from the seeds by the code that reads a profile today: a person's own fields (location, languages, skills, positions' titles and
      industries, years_total: the shape of data.js toPerson); a resume's text by the sentence service (/api/v3/autocomplete), as the box reads a
-     sentence. A LinkedIn address is not read before a run: a part no seed gives says so; nothing is invented.
+     sentence. A profile address is not read before a run: a part no seed gives says so; nothing is invented.
      The cost line is the server's own estimate (POST /api/v3/similar/estimate, no paid call): "likely" and "ceiling" credits. ---- */
   const SPP = [["loc", "Location", "map-pin", "place"], ["lang", "Languages", "languages", "language"], ["key", "Keywords", "key-round", "keyword"], ["titles", "Job titles", "briefcase", "job title"], ["ind", "Industries", "factory", "industry"], ["years", "Years", "clock", "range of years"]];
   const SP_DEPTH = 4, SP_MAX = 100, SP_STEP = 10, SP_SEEDS = 5; /* depth as drawn; max as a search run with no maximum (docs/CONSTANTS.md row 18) */
@@ -435,7 +435,7 @@
     for (let k = 1; k <= 10; k++) { const n = 2 * k + 1; for (let j = 0; j < n; j++) { const off = Math.abs(j - (n - 1) / 2); o += `<circle class="lv ${k <= d ? "on" : ""}" data-k="${k}" style="--k:${k};--o:${off}" cx="${(cx + (j - (n - 1) / 2) * dx).toFixed(1)}" cy="${top + k * dy}" r="3.2"/>`; } }
     const my = top + d * dy + dy / 2; o += `<line class="mk" x1="6" x2="258" y1="${my}" y2="${my}"/><g class="pill" transform="translate(264 ${my - 10})"><rect width="54" height="20" rx="10"/><text x="27" y="14">Depth ${d}</text></g>`;
     return `<div class="o01sp-pop" data-sp-pyr role="dialog" aria-label="What depth means"><div class="o01sp-ph"><b>Depth</b><span>closest</span></div><svg class="o01sp-py" viewBox="0 0 320 ${top + 10 * dy + 14}" width="320" height="${top + 10 * dy + 14}" role="img" aria-label="A pyramid of ten levels. Your profiles are at the top; each level is wider.">${o}</svg><div class="o01sp-pf"><small>Each level is wider, and less close to your profiles.</small><span>widest</span></div></div>`; };
-  /* the seeds the server can start from: a LinkedIn address (pasted, or the person's own); a resume or a person with no address cannot */
+  /* the seeds the server can start from: a profile address (pasted, or the person's own); a resume or a person with no address cannot */
   const spOut = (K, s) => s.seeds.map(z => z.t === "li" ? { address: z.url } : z.t === "p" ? (p => p && spHandle(p.linkedin) ? { address: p.linkedin } : null)(spPerson(K, z.id)) : null);
   const spCostText = (K, s) => { const c = SPU.cost.ans, out = spOut(K, s), miss = out.filter(x => !x).length, f = fmt;
     const tail = miss ? ` ${miss === 1 ? "One profile" : f(miss) + " profiles"} cannot start the search on the server (no ${window.APPSERVICE.searchName} address).` : "";
@@ -511,8 +511,8 @@
   const bool = K => `<textarea class="o01ta code" data-s-bool spellcheck="false">${K.esc(M.bool)}</textarea><div class="o01lab">How Moonshine reads it</div><div data-s-boolread>${boolRead(K)}</div>`;
   const hsh = v => [...v].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
   /*
-     window.O01LISTS (lists.js) holds every list LinkedIn or Microsoft publish, each with its page and the day it was read.
-     A field with a list gets a typeahead over it; a field LinkedIn searches live (titles, companies, schools, skills) says so and shows
+     window.O01LISTS (lists.js) holds every list the people search publishes, each with its page and the day it was read.
+     A field with a list gets a typeahead over it; a field the people search searches live (titles, companies, schools, skills) says so and shows
      sample suggestions. REAL: the values and their sources. SAMPLE: the share of people per value, the live suggestions. */
   const LIVE = new Set(["titles", "comp", "pastco", "skills", "school", "degree", "field"]);
   const nrm = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -722,7 +722,7 @@
       text: R.text, way: R.way || "sentence", ...(R.when ? { when: { ...R.when } } : {}), at: d.toISOString(), need: X.sgFor && X.needs.includes(X.sgFor) ? X.needs.indexOf(X.sgFor) : X.openPlace(), fields, max: R.max || 100, ...(R.sim ? { sim: JSON.parse(JSON.stringify({ ...R.sim, max: R.max || R.sim.max })) } : {}),...(R.kg && R.kg.length ? { kg: JSON.parse(JSON.stringify(R.kg)) } : {}), kgl: (R.kgl || []).slice(), kgf: (R.kgf || []).slice(), kgo: JSON.parse(JSON.stringify(R.kgo || [])),
       fieldsFound: DET.map(x => x[0]).filter(l => fields[RID[l]] && fields[RID[l]].inc.length), ...(R.aiRead ? { aiRead: JSON.parse(JSON.stringify(R.aiRead)) } : {}), ...(R.employer ? { employer: R.employer } : {}), ...(bk && bk !== "candidates" ? { bkind: bk, ...(av.soon ? { bdays: av.days } : {}) } : {}) };
     X.searches.push(it); X.confirmSearch(it); X.save("searches"); return X.searches.length - 1; }
-  /* F6: the choice of the manual search per group (g.opt[g.oi], LinkedIn's "Current or past" list) as the search's when: current, past or any */
+  /* F6: the choice of the manual search per group (g.opt[g.oi], the people search's "Current or past" list) as the search's when: current, past or any */
   const manWhen = X => { const o = {}; X.groups.filter(g => (g.id === "titles" || g.id === "comp") && Array.isArray(g.opt)).forEach(g => { const t = String(g.opt[g.oi || 0] || "").toLowerCase(); o[g.id] = /current or past/.test(t) ? "any" : /past/.test(t) ? "past" : "current"; }); return o; };
   /* the label of Run search: while the AI reads the sentence (M.reading), a short waiting state */
   const runLabel = K => M.reading ? `${K.ic("loader-circle", "o01sl-spin")}Reading your sentence` : `${K.ic("play")}Run search${K.kbd("mod ↵")}`;
@@ -788,13 +788,13 @@
       root.addEventListener("mousedown", e => { if (T.open && !e.target.closest("[data-s-taw]")) { T.open = false; paint(); } if (e.target.closest(".o01sl-dd")) e.preventDefault(); });
       root.addEventListener("keydown", e => {
         const t = e.target;
-        /* similar-pop S1: a pasted LinkedIn profile address is a seed of its own; a name or an address of a person of Moonshine makes that person a seed */
+        /* similar-pop S1: a pasted profile address is a seed of its own; a name or an address of a person of Moonshine makes that person a seed */
         if (t.matches("[data-s-pq]") && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); const raw = t.value.trim(), v = nrm(raw), s = spS(K), h = spHandle(raw);
           if (s.seeds.length >= SP_SEEDS) return K.toast("Up to 5 profiles");
           const p = v && !h && K.P.find(x => nrm(x.short || "").includes(v) || nrm(x.name || "").includes(v)) || (h && K.P.find(x => x && spHandle(x.linkedin) && nrm(spHandle(x.linkedin)) === nrm(h)));
           if (p) { if (!s.seeds.some(z => z.t === "p" && z.id === p.id)) s.seeds.push({ t: "p", id: p.id }); }
           else if (h) { if (!s.seeds.some(z => z.t === "li" && nrm(spHandle(z.url)) === nrm(h))) s.seeds.push({ t: "li", url: /^https?:\/\//i.test(raw) ? raw : "https://" + raw.replace(/^\/+/, "") }); }
-          else return K.toast(v ? `Not a ${window.APPSERVICE.searchName} profile address (linkedin.com/in/...), and no person of Moonshine has this name` : `Paste a ${window.APPSERVICE.searchName} profile address`);
+          else return K.toast(v ? `Not a ${window.APPSERVICE.searchName} profile address (its address holds /in/ and a name), and no person of Moonshine has this name` : `Paste a ${window.APPSERVICE.searchName} profile address`);
           SPU.pq = ""; spSave(s); K.redraw(); return focusIn("[data-s-pq]"); }
         if (t.matches("[data-s-of]") && e.key === "Enter") { e.preventDefault(); e.stopPropagation(); const r = root.querySelector(".o01op:not([hidden])"); if (r) { const g = tg(), v = r.dataset.v; g.inc = g.inc.includes(v) ? g.inc.filter(x => x !== v) : g.one ? [v] : [...g.inc, v]; again(); const f = $("[data-s-of]"); if (f) f.focus(); } return; }
         if (!t.matches("[data-s-ta]")) return;

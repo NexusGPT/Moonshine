@@ -61,7 +61,7 @@
   /* The names of the outside services a screen draws, from the connectors of the boot answer: app.connectors[kind].label
      and app.messaging.channels [{ id, label }]. A screen never writes a service's name itself; it draws:
        APPSERVICE.search    the people-search connector's label (where people are found, its fields, its profile pages)
-       APPSERVICE.network   the label of the messaging channel "network" (invitations, messages, InMails, conversations)
+       APPSERVICE.network   the label of the messaging channel "network" (invitations, messages, paid messages, conversations)
        APPSERVICE.email     the label of the messaging channel "email" (the mailbox the emails go from)
        APPSERVICE.messaging the messaging connector's label (the service the accounts connect through)
      With no answer, or an answer with no label, neutral words: never an outside service's name. */

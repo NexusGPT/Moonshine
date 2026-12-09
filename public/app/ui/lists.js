@@ -1,4 +1,4 @@
-/* The value lists of the manual search, read from public LinkedIn and Microsoft pages on 2026-12-04. A list with no source is empty and says why. */
+/* The value lists of the manual search, read from the people search's public help and reference pages. A list with no source is empty and says why. */
 window.O01LISTS = {
  "ind": {
   "label": "Industries",

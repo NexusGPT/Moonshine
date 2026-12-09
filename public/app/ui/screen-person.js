@@ -5,7 +5,7 @@
    Address: index.html?view=o01-person&state=<loaded|open|conversations|none|missing>&p=<place of the person in K.P>.
    Which needs a person is in: the rule of the "In needs" column of People (screen-people.js, members()), plus X.needs[i].added (People and
    this screen write it, X.save("needs")); a need left here is kept in "ui.person" (out). No link from this page to the page of the person inside a need.
-   REAL: the person (photo, name, headline, place, years, employer, LinkedIn link, about, roles, education, skills, languages), the needs and
+   REAL: the person (photo, name, headline, place, years, employer, profile link, about, roles, education, skills, languages), the needs and
    clients, the status and the computed score in the need of data.js with its must-haves, results, weights and points (X.model), the notes
    written here (ui.person.notes), the channel picked (ui.person.ch), every add to a need.
    SAMPLE (marked "sample"): the CRM record, the messages, the team's earlier notes, the dates of the activity, the score in a need whose
@@ -285,11 +285,11 @@
     return { circle, loaded, failed, scan, url };
   })();
   PC.photo = PH;
-  /* A person whose LinkedIn address the page shows (CRM's own link, or a found
+  /* A person whose profile address the page shows (CRM's own link, or a found
      person's own link; never a link read from a file) gets ONE button "Get full info" in the header's button group, and in the People side panel
      (screen-people.js calls window.O01PFULL.panel). Its price shows before the click with the search list's cost line (the class o01rn-ln and the
      price list the search list read, O01SRP.RN.cost, record: 1 credit). A click asks POST /api/v3/person/full
-     { personId, linkedin, linkedinFrom, vendorId }: one request per person at a time. The block "From LinkedIn" sits first in the Profile tab,
+     { personId, linkedin, linkedinFrom, vendorId }: one request per person at a time. The block "From" the people search sits first in the Profile tab,
      beside the CRM's blocks (they stay as they are). Never shown: a picture, a birth date, an age, a gender. */
   const FX = (() => {
     const API = "/api/v3/person/full", st = new Map(), SEEN = new Map();
@@ -420,7 +420,7 @@
   const span = (f, t) => { const a = +f || 0, now = t === "now", b = now ? YEAR : +t || 0; if (!a && !b) return ""; if (!a) return String(b); if (!b) return String(a); const n = b - a; return `${a} to ${now ? "today" : b} · ${n < 1 ? "under 1 year" : plural(n, "year")}`; };
   function head(K, p) {
     const E = v => K.esc(dec(v)), pos = (p.positions || [])[0] || {};
-    /* person-download r1: the LinkedIn link says where it comes from (the copy's linkedinFrom: "crm" | "file" | null; no hint when absent) */
+    /* person-download r1: the profile link says where it comes from (the copy's linkedinFrom: "crm" | "file" | null; no hint when absent) */
     const cp = REAL(K) && p.bo && p.bo.id && B.copy[p.bo.id] && B.copy[p.bo.id].person || null, li = (cp && cp.linkedin) || p.linkedin || null;
     const lf = cp && cp.linkedinFrom !== undefined ? cp.linkedinFrom : p.linkedinFrom, liTip = lf === "crm" ? "From CRM" : lf === "file" ? "From their CV" : "";
     return `<section class="card o01pn-head"><div class="o01pn-ban"></div>

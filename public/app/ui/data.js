@@ -1,7 +1,7 @@
 /*
    Use: const X = window.O01(K);   K = window.APP.
    REAL: need 0 (the need of data.js), its four criteria, its ten people.
-   Sources of a search: LinkedIn and CRM. People Data Labs feeds LinkedIn. Earlier searches are always included.
+   Sources of a search: the people search and the CRM. Earlier searches are always included.
    SAMPLE: every other need, every team of a client, every search, week figure, task, CRM record and filter value. */
 /* The page's mode (the agreement of the page and the server, points 5 and 6). window.O01MODE = { mode, available, reason, unread }.
    - The store on (no nostore=1) and a person signed in (the start read of store.js did not answer 401): mode "real", whatever the
@@ -106,6 +106,9 @@ window.O01 = function (K) {
   needs = needs.map((n, i) => ({ n, i })).sort((a, b) => order.indexOf(a.n.client) - order.indexOf(b.n.client) || a.i - b.i)
     .map(({ n }, i) => { const g = order.indexOf(n.client); return { ...n, i, g, domain: DOM[g] || "", week: Math.max(1, Math.round((n.found || 0) * .2)), tone: ["ink", "blue", "soft"][g % 3], col: ["#0078d7", "#4b5563", "#7cc4ea", "#aab2bd"][g % 4] }; }); /* SAMPLE: week = people found this week */
   const SEEDN0 = needs; needs = keep("needs", needs);
+  /* n.i is a need's place in the list (the screens refer to a need by it): a stored need written by another hand may carry none, or
+     a copied one (two needs with i 0), so every need gets its own place here */
+  if (Array.isArray(needs)) needs.forEach((n, i) => { if (n && typeof n === "object") n.i = i; });
   /* They join
      the page's copy of the list only; nothing is written at load (a later save writes them, as it would the seed of an empty store). */
   if (!REAL && Array.isArray(needs) && !needs.length && SEEDN0.length) SEEDN0.forEach(n => needs.push(n));

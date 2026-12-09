@@ -622,7 +622,7 @@ html.still .o01cl-b,html.still .o01cl-c .chv,html.still .o01cl-c .add{transition
 .o01stl span.z,.o01stl span.z b{color:var(--faint);font-weight:400}
 .o01nh .o01lgo{width:40px;height:40px;border-radius:11px}
 
-/* ===== 4 Dec 01:44: the manual search with every field of LinkedIn Recruiter ===== */
+/* ===== the manual search with every field of the people search ===== */
 .o01man{min-height:540px}
 .o01man nav{overflow:auto;gap:0}
 .o01ff{flex:none;height:30px;margin-bottom:4px;background:#fff}

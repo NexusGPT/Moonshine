@@ -401,7 +401,7 @@ html.still .o01pp-page.quiet .o01pp-pn .o01cv-in{animation:none!important}
 .o01pp-page [data-t-row] .bc>.num.e{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .o01pp-page.o01nd.o01pp-fix>aside.o01pp-pn{position:sticky;top:0;align-self:start;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0 0;height:var(--pph,calc(100vh - 52px));max-height:none;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
 .o01pp-fix>aside.o01pp-pn .o01pp-rz{border-radius:0}
-/* contract 9: the LinkedIn mark of the panel */
+/* contract 9: the people search's mark of the panel */
 .o01pp-li{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:6px;color:#0a66c2;transition:background-color .15s var(--ease,cubic-bezier(.2,.8,.2,1))}
 .o01pp-li:hover{background:var(--blue-soft)}
 .o01pp-li .ic,.o01pp-li svg{width:14px;height:14px}
