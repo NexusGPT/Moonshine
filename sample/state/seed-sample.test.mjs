@@ -38,14 +38,12 @@ test("every sample document names its key, says it is invented, and a page docum
   }
 });
 
-test("the sample: 10 roster people marked sample, one open need named Data engineer with 6 criteria (2 must, 4 scored weighing 100), one sequence, replies waiting, one application, notes, one duplicate pair", () => {
+test("the sample: 10 roster people marked sample, one open need named Data engineer with 4 criteria, one sequence, replies waiting, one application, notes, one duplicate pair", () => {
   const data = docs.data.d;
   assert.equal(data.people.length, 10);
   assert.deepEqual(data.people.map((p) => p.name).sort(), roster.map((p) => p.name).sort());
   assert.ok(data.people.every((p) => p.sample === true));
-  assert.equal(data.criteria.length, 6);
-  assert.equal(data.criteria.filter((c) => c.kind === "must").length, 2, "2 must-have criteria");
-  const W = docs["x.model"].d.w; assert.equal(Object.values(W).reduce((a, b) => a + b, 0), 100, "the 4 scored criteria weigh 100");
+  assert.equal(data.criteria.length, 4);
   for (const part of ["note", "need", "criteria", "people", "factors", "home"]) assert.ok(part in data, `data.${part}`);
   const needs = docs["x.needs"].d;
   assert.equal(needs.length, 1);

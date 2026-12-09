@@ -52,16 +52,24 @@ const hit = async (loc, m, method, ...args) => { await (method === "setInputFile
 
 test("J6: Create a need", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people;
-  const [n1, n2, n3, oppA, oppB, co] = ids.take(6);
+  const [n1, n2, n3, oppA, oppB, co, ct] = ids.take(7);
   const mk = (id, title, client, team) => ({ uid: `need-${id}`, need: title, client, clientTeam: team, own: ["Ilse Marvent"], state: "searching", mine: true, found: 0, note: "invented record for journey J6" });
-  await plant.doc("x.needs", [mk(n1, "Data engineer", "Brivane Group", "Data platform"), mk(n2, "Backend developer", "Brivane Group", "Platform"), mk(n3, "Product analyst", "Ibervane NV", "Analytics")]);
+  // the team Payments of Sorrelune Systems and its weights live where the page reads a team's weights: the criteria of the team's newest need (plant.criteria)
+  const pay = [["p1", "Data pipelines", 40], ["p2", "Cloud platforms", 40], ["p3", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }));
+  await plant.doc("x.needs", await plant.criteria([mk(n1, "Data engineer", "Brivane Group", "Data platform"), mk(n2, "Backend developer", "Brivane Group", "Platform"), { ...mk(n3, "Payments analyst", "Sorrelune Systems", "Payments"), crit: pay }]));
   await plant.doc("x.model", { teams: [{ client: "Sorrelune Systems", team: "Payments", weights: { "Data pipelines": 40, "Cloud platforms": 40, "Mentoring": 20 } }], intrinsics: ["Learns fast"] });
-  await plant.rows("crm_company", [{ crm_id: `co-${co}`, name: "Sorrelune Systems", name_search: "sorrelune systems" }]);
+  // the tests share one database: the rows of this client another test planted go first, so one card shows
+  await plant.clearClients(["Sorrelune Systems"]);
+  await plant.rows("crm_company", [{ crm_id: String(co), name: "Sorrelune Systems", name_search: "sorrelune systems" }]);
+  // the team of a request is the department of its contact (server/app/crm-copy/read/open-requests.mjs)
+  await plant.rows("crm_contact", [{ crm_id: String(ct), company_id: String(co), first_name: "Saskia", last_name: "Ondervel", role: "Invented hiring manager", department: "Payments", state: 1 }]);
   // the job text holds 6 of the 8 fields: no place, no languages
   const jobText = "Platform engineer at Sorrelune Systems. Team: Payments. Python in production, 5 years of experience, a degree in engineering. Start in April, contract for one year, 4 days a week.";
+  // an open request: state 5 "Open" (0 and 5 are the open states of the CRM connector's codes; 1 is not open)
   await plant.rows("crm_opportunity", [
-    { crm_id: `opp-${oppA}`, title: "Platform engineer", state: 1, company_id: `co-${co}`, description: jobText },
-    { crm_id: `opp-${oppB}`, title: "Support engineer", state: 1, company_id: `co-${co}`, description: "Support engineer at Sorrelune Systems." },
+    // state 5: an open request of the CRM (OPEN_OPPORTUNITY_STATES, 0 and 5, of src/contracts/crm-connector.mjs)
+    { crm_id: String(oppA), title: "Platform engineer", state: 5, company_id: String(co), contact_id: String(ct), description: jobText },
+    { crm_id: String(oppB), title: "Support engineer", state: 5, company_id: String(co), contact_id: String(ct), description: "Support engineer at Sorrelune Systems." },
   ]);
   const needsStored = async () => (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
   const listLen = (d) => (Array.isArray(d) ? d : Array.isArray(d?.d) ? d.d : []).length;

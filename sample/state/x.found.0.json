@@ -18,7 +18,7 @@
     "contact": {
      "email": "ysolde.vantreck@example.test"
     },
-    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
+    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the nightly and scheduled loads, and keeps the data warehouse and its monitoring.",
     "positions": [
      {
       "title": "Planner",
@@ -72,7 +72,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 9,
-    "current": "Planner at Brivane"
+    "current": "Planner at Brivane",
+    "score": 99
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -93,7 +94,7 @@
     "contact": {
      "email": "corwin.halbeck@example.test"
     },
-    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
+    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and keeps the data warehouse and its monitoring.",
     "positions": [
      {
       "title": "Site engineer",
@@ -142,7 +143,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 7,
-    "current": "Site engineer at Lumenhal"
+    "current": "Site engineer at Lumenhal",
+    "score": 88
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -163,7 +165,7 @@
     "contact": {
      "email": "neliah.brustor@example.test"
     },
-    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
+    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and keeps the data warehouse and its monitoring.",
     "positions": [
      {
       "title": "Cost engineer",
@@ -211,7 +213,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 8,
-    "current": "Cost engineer at Ostrelle"
+    "current": "Cost engineer at Ostrelle",
+    "score": 90
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -286,7 +289,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 11,
-    "current": "Project manager at Talmerei"
+    "current": "Project manager at Talmerei",
+    "score": 82
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -307,7 +311,7 @@
     "contact": {
      "email": "saskia.ondervel@example.test"
     },
-    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
+    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly loads.",
     "positions": [
      {
       "title": "Contract manager",
@@ -356,7 +360,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 10,
-    "current": "Contract manager at Sorrelune"
+    "current": "Contract manager at Sorrelune",
+    "score": 64
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -377,7 +382,7 @@
     "contact": {
      "email": "elric.mavendor@example.test"
     },
-    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
+    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly loads.",
     "positions": [
      {
       "title": "Planning engineer",
@@ -425,7 +430,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 6,
-    "current": "Planning engineer at Kadenwyck"
+    "current": "Planning engineer at Kadenwyck",
+    "score": 61
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -500,7 +506,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 12,
-    "current": "Quantity surveyor at Ibervane"
+    "current": "Quantity surveyor at Ibervane",
+    "score": 46
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -570,7 +577,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 5,
-    "current": "Design engineer at Brivane"
+    "current": "Design engineer at Brivane",
+    "score": 43
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -639,7 +647,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 9,
-    "current": "Tender manager at Lumenhal"
+    "current": "Tender manager at Lumenhal",
+    "score": 45
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",
@@ -714,7 +723,8 @@
     ],
     "source": "Invented sample person",
     "years_total": 8,
-    "current": "Safety engineer at Ostrelle"
+    "current": "Safety engineer at Ostrelle",
+    "score": 45
    },
    "search": "Sample people search, exact title",
    "at": "2026-12-07T07:00:00.000Z",

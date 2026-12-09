@@ -42,9 +42,14 @@ const hit = async (loc, m, method, ...args) => { await (method === "setInputFile
 test("J7: From the needs list to one need and its people table", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people; // P01 to P10 are the roster's people in order
   const [n1, n2, n3] = ids.take(3);
-  // the real need record (screen-need.js:118 NEED_KEYS): need, client, clientTeam, closes, own, state, mine
-  const need = (id, title, client, team, found) => ({ uid: `need-${id}`, need: title, client, clientTeam: team, own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found, note: "invented record for journey J7" });
-  await plant.doc("x.needs", [need(n1, "Data engineer", "Brivane Group", "Data platform", 10), need(n2, "Backend developer", "Brivane Group", "Platform", 3), need(n3, "Product analyst", "Ibervane NV", "Analytics", 4)]);
+  // the real need record (screen-need.js:118 NEED_KEYS): need, client, clientTeam, closes, own, state, mine;
+  // own: the recruiters as the card draws them, a face { n: name, i: initials } (public/app/_kit/app.js:183)
+  const need = (id, title, client, team, found, extra = {}) => ({ uid: `need-${id}`, need: title, client, clientTeam: team, own: [{ n: "Ilse Marvent", i: "IM" }], closes: "2027-03-31", state: "searching", mine: true, found, note: "invented record for journey J7", ...extra });
+  // N1 holds P01 to P10, each with the step stored with the add (screen-need.js:410-412, a.s: 0 Sourced, 1 Selected, 2 Contacted):
+  // P03, P04 and P06 at Contacted, P02 and P05 at Selected, the five others at Sourced
+  const STEP_OF = [0, 1, 2, 2, 1, 2, 0, 0, 0, 0];
+  await plant.doc("x.needs", [need(n1, "Data engineer", "Brivane Group", "Data platform", 10, { added: people.slice(0, 10).map((p, i) => ({ id: p.id, s: STEP_OF[i] })) }), need(n2, "Backend developer", "Brivane Group", "Platform", 3), need(n3, "Product analyst", "Ibervane NV", "Analytics", 4)]);
+  await plant.data({ invented: true, people: people.slice(0, 10).map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
   await plant.doc("x.searches", [{ need: `need-${n1}`, sentence: "Data engineer in Ghent", schedule: "Weekly, Monday 09:00" }]);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async (p) => {
@@ -74,10 +79,13 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
   await step("J7#2", async () => {
     expect(typeof app.signIn, "J7#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))").toBe("function");
     const m = "J7: expected: the Need page opens";
-    for (const t of ["Brivane Group", "Data platform", "Ilse Marvent", "2027-03-31"]) await expect(card(), m).toContainText(t);
+    for (const t of ["Brivane Group", "Data platform", "2027-03-31"]) await expect(card(), m).toContainText(t);
+    // the recruiters: a face per recruiter, the name on its tip (public/app/_kit/app.js:183)
+    await expect(card().locator(".faces [data-tip=\"Ilse Marvent\"]"), m + " (the recruiter Ilse Marvent)").toHaveCount(1);
     await expect(card().locator(".o01fsvg"), m + " (the funnel of the card)").toBeVisible();
-    // N1's card counts equal the planted stages: Sourced 5, Contacted 3, Selected 2
-    for (const [s, n] of [[STAGES[0], 5], [STAGES[2], 3], [STAGES[1], 2]]) await expect(card(), m).toContainText(new RegExp(`${s}\\D{0,12}${n}|${n}\\D{0,12}${s}`));
+    // N1's card counts are the funnel of the planted steps: at each step, the people who reached it (Sourced 10, Selected 5, Contacted 3)
+    const reached = (k) => STEP_OF.filter((v) => v >= k).length;
+    for (const [s, n] of [[STAGES[0], reached(0)], [STAGES[2], reached(2)], [STAGES[1], reached(1)]]) await expect(card(), m).toContainText(new RegExp(`${s}\\D{0,12}${n}|${n}\\D{0,12}${s}`));
     await expect(page.locator(sel("needTitle")), m + " (the page is not open before the click)").toHaveCount(0);
     await hit(card(), m, "click");
     await expect(page.locator(sel("needTitle")), m).toBeVisible();

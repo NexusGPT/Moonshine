@@ -54,6 +54,7 @@ div.o01nn-st.later:hover{background:transparent;color:var(--faint)}
 .o01nn-tm:hover,.o01nn-rq:hover{background:var(--hover)}
 .o01nn-tm.on,.o01nn-rq.on{border-color:var(--blue-line);background:var(--blue-soft)}
 .o01nn-tm b,.o01nn-rq b{font:600 13px/1.2 var(--font);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01nn-tm small.o01nn-tw{white-space:normal;color:var(--ink)} /* the team's weights, from its newest need */
 .o01nn-tm.add{border-style:dashed;color:var(--sub)}
 .o01nn-tm.add b{color:var(--blue-ink)}
 .o01nn-tm.add .o01in{height:32px}

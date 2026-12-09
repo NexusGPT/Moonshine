@@ -55,7 +55,12 @@
   const NPPL = () => window.O01NEEDPPL && typeof window.O01NEEDPPL.of === "function" ? window.O01NEEDPPL : null;
   const stepOf = (K, n, p) => { const N = NPPL(); if (N) return N.step(n, p); const v = savedK(p, keyOf(n)); return v != null ? v : stg(K, p); };
   const peopleOf = (K, n) => { const N = NPPL(); if (N && n) return N.of(n).people.slice(); return Array.isArray(n.people) && K && K.P ? K.P.filter(p => n.people.includes(K.idx(p))) : []; };
-  const realCnt = (n, per) => { if (per === "week") return [+n.week || 0, 0, 0, 0, 0, 0]; if ((NPPL() || Array.isArray(n.people)) && KK) { const ppl = peopleOf(KK, n); return STEPS.map((_, i) => ppl.filter(p => stepOf(KK, n, p) >= i).length); } return KEYS.map(k => +n[k] || 0); };
+  /* this week: the need's added people whose add falls in the last 7 days, step by step; with no dated add, the need's own figure of
+     the week (people selected this week) at the step Selected */
+  const weekCnt = n => { const wk = Date.now() - 7 * 864e5, ad = Array.isArray(n.added) ? n.added.filter(a => a && typeof a === "object") : [], dated = ad.filter(a => !isNaN(Date.parse(a.at)));
+    if (!dated.length) { const w = +n.week || 0; return [w, w, 0, 0, 0, 0]; }
+    const inW = dated.filter(a => Date.parse(a.at) >= wk); return STEPS.map((_, i) => inW.filter(a => (+a.s || 0) >= i).length); };
+  const realCnt = (n, per) => { if (per === "week") return weekCnt(n); if ((NPPL() || Array.isArray(n.people)) && KK) { const ppl = peopleOf(KK, n); return STEPS.map((_, i) => ppl.filter(p => stepOf(KK, n, p) >= i).length); } return KEYS.map(k => +n[k] || 0); };
 
   /* ---- state of the screen ---- */
   const SZ = { s: [4, 1, "Small"], w: [8, 1, "Wide"], m: [4, 2, "Tall"], l: [8, 2, "Large"], x: [12, 2, "Full width"] };
@@ -93,7 +98,14 @@
   const exc = c => c.map((v, i) => Math.max(0, v - (c[i + 1] || 0)));
   const per = () => D.per === "q" ? "d30" : D.per;
   const perL = () => PER.find(p => p[0] === D.per)[1];
-  const team = K => K.T.members;
+  /* real mode: the members of the team document "x.team" (the Team screen's, read when that screen loaded), each { n, i }; the
+     signed-in person is the one of the same name. With no such member: the kit's team (the signed-in person alone) */
+  const team = K => { if (!RL() || !window.AppStore || typeof window.AppStore.get !== "function") return K.T.members;
+    let d = null; try { d = window.AppStore.get("x.team"); } catch (e) { d = null; }
+    const ms = d && Array.isArray(d.members) ? d.members.filter(m => m && m.n && m.active !== false) : [];
+    if (!ms.length) return K.T.members;
+    const me = window.O01ME, ini = s => String(s || "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+    return ms.map(m => ({ n: String(m.n), i: m.i || ini(m.n), me: !!(me && me.name === m.n), ind: [], rev: 0, rep: 0, int: 0 })); };
   const isOwn = (n, b) => !!b && (n.own || []).some(o => o === b || (o && o.n === b.n));
   const owned = (X, b) => X.needs.filter(n => isOwn(n, b));
   const PAL = ["#0078d7", "#4b5563", "#7cc4ea", "#aab2bd"];
@@ -251,7 +263,7 @@
       body = `<div class="o01ds-pls">${team(K).map((b, i) => { if (!WT[i]) return ""; const x = needs.find(y => y.need === WAITN[i]); if (!x) return ""; const ppl = x.i === 0 ? at(K, 3).slice(0, WT[i]) : [];
         return nrow(K, x, WT[i], "waiting", ppl.length ? `<div class="o01ds-pp">${ppl.map(q => prow(K, q, `<span class="o01ds-x muted">${WAITD[i]}</span>`)).join("")}</div>` : `<div class="o01ds-pz">${K.ic("linkedin")}${K.esc(AW.stage(3))} in ${window.APPSERVICE.search} ${WAITD[i]}, ${K.esc(b.n)} answers</div>`); }).join("")}${IBn != null && IBn !== own ? `<div class="o01ds-pz">${K.ic("inbox")}<a class="lnk" data-go="o01-inbox">All ${IBn} conversations that wait are in the Inbox${K.ic("arrow-right")}</a></div>` : ""}</div>`;
     } else if (k === "member") {
-      const b = team(K)[+a], mine = owned(X, b); ic = ""; title = youN(K, b) + (b.me ? " (you)" : ""); n = mine.length; subl = AW.role("recruiter") + " · " + b.ind.join(", ");
+      const b = team(K)[+a], mine = owned(X, b); ic = ""; title = youN(K, b) + (b.me ? " (you)" : ""); n = selOf(X, b, per()); /* the head counts the member's selected people of the period, as the tile beside it */ subl = AW.role("recruiter") + " · " + b.ind.join(", ");
       const WT = waits(K, X); body = `<div class="o01ds-pk">${[[selOf(X, b, p), "selected", perL().toLowerCase()], [WT[+a], "replies waiting", "now"], [memberC(X, b)[4] + "/5", "at interview", "of the needs"]].map(([v, l, s]) => `<span><b class="num">${v}</b><small>${l}</small><em>${s}</em></span>`).join("")}</div>
         <div class="o01lab">Needs<span class="cntb">${mine.length}</span></div><div class="o01ds-pls">${mine.map(x => nrow(K, x, cnt(x, p)[1], "selected", `<div class="o01ds-nf">${mini(x, cnt(x, p))}</div>`)).join("")}</div>
         ${WT[+a] && needs.find(y => y.need === WAITN[+a]) ? `<div class="o01lab">Waiting for ${K.esc(b.me ? "your" : "the member's")} answer</div>${(x => x.i === 0 ? `<div class="o01ds-pp solo">${at(K, 3).slice(0, 1).map(q => prow(K, q)).join("")}</div>` : `<div class="o01ds-pz">${K.ic("reply")}1 person on ${K.esc(x.need)}, ${WAITD[+a]}</div>`)(needs.find(y => y.need === WAITN[+a]))}` : ""}`;

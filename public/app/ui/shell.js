@@ -98,7 +98,7 @@
   const tag = (v, k) => v ? `<span class="sbt ${k}">${v}</span>` : "";
   const cTag = c => c.w ? tag(c.w, "b") : c.needs.length ? tag(c.needs.length, "q") : "";
   const kline = (id, go, ic, label, v, cls, arg) => `<a class="o01cl-k" data-sb-k="${id}" ${arg ? `data-sb-go="${go}" data-sb-arg="${arg}"` : `data-go="${go}"`}>${IC[ic]} ${label} <b class="${cls || ""}">${v}</b></a>`;
-  const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0)}${kline("run", "o01-searches", "run", "Next run", esc(run()))}</div>`;
+  const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0, "", "tab=people")}${kline("run", "o01-searches", "run", "Next run", esc(run()))}</div>`;
   /* need-close r1 (C4): the three dots of a need's line, shown on hover and on keyboard focus; the menu is the Needs page's own (screen-need.js O01NEEDCLOSE) */
   const sbDots = e => window.O01NEEDCLOSE ? `<button type="button" class="o01cl-dots" data-sb-dots aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${esc(e.n.need)}">${svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</button>` : "";
   const nline = (e, on) => `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;
@@ -214,7 +214,10 @@
     const nd = t.closest(".o01cl-n"); if (nd && window.O01NEED) window.O01NEED.open(nd.dataset.sbN); });
   host.addEventListener("keydown", e => { if (e.key !== "Enter" && e.key !== " ") return; if (e.target.closest("[data-sb-dots]")) return; /* need-close r1: the dots are a button */ const t = e.target.closest(".o01cl-lk, .o01cl-n"); if (!t || (e.key === " " && t.classList.contains("o01cl-lk"))) return; e.preventDefault(); t.click(); }); /* the arrow and the plus are buttons: Enter and Space are theirs */
   host.addEventListener("scroll", e => { const sc = e.target; if (!sc.classList || !sc.classList.contains("o01cl-scr")) return; S.scroll = sc.scrollTop; clearTimeout(SB.st); SB.st = setTimeout(() => keep.put(S), 250); fade(sc); }, true);
-  mini.addEventListener("click", () => { document.getElementById("app").classList.remove("collapsed"); });
+  mini.addEventListener("click", () => { document.getElementById("app").classList.remove("collapsed"); if (window.APPSIDEBAR) window.APPSIDEBAR.keepCollapsed(false); });
+  /* the collapsed side bar is kept for the person (x.ui sbCollapsed; sample mode: the tab's session) and applied at start */
+  window.APPSIDEBAR = { keepCollapsed(on) { try { if (X.real) { X.ui.sbCollapsed = !!on; X.save("ui"); } else sessionStorage.setItem("app.sidebar.collapsed", on ? "1" : "0"); } catch (e) { /* storage may be blocked: the bar then forgets at reload */ } } };
+  try { const was = X.real ? !!X.ui.sbCollapsed : sessionStorage.getItem("app.sidebar.collapsed") === "1"; if (was) document.getElementById("app").classList.add("collapsed"); } catch (e) { /* nothing kept */ }
   ["click", "keyup"].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest(".o01cl-c, .o01cl-h")) return; setTimeout(sync, 0); }));
   drawGroup();
   /* ---- the search at the top: needs first, then clients, then people, then what can be run (Enter opens the first line) ---- */

@@ -114,6 +114,7 @@
 .o01nt-cm{width:460px}
 .o01nt-ci{display:flex;align-items:center;border-radius:7px}
 .o01nt-ci>button{flex:1;min-width:0}
+.o01nt-ci.lock>button{cursor:default;opacity:1}.o01nt-ci .o01nt-lk{display:inline-flex;width:14px;height:14px;margin:0 6px;color:var(--faint)}
 .o01nt-grip{display:inline-grid;place-items:center;width:20px;height:24px;color:var(--faint);cursor:grab;opacity:0;transition:opacity .12s;flex:none}
 .o01nt-grip .ic{width:13px;height:13px}
 .o01nt-ci:hover .o01nt-grip{opacity:1}

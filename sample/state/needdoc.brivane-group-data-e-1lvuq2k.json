@@ -12,12 +12,12 @@
    {
     "id": "jp0",
     "t": "p",
-    "x": "You build and run the data pipelines that bring these sources together, in SQL and Python, and you keep the warehouse the reports read from. You have built data pipelines for at least three years."
+    "x": "You build and run the data pipelines that bring these sources together, in SQL and Python. You have built data pipelines for at least three years."
    },
    {
     "id": "jp1",
     "t": "p",
-    "x": "Work on engineering or construction data is a strong plus. You work in Dutch with the plant teams and in English with the client's group. The role is based in Ghent, two days a week on site."
+    "x": "Work on engineering or construction data counts most. You also run the scheduled loads and keep the warehouse the reports read from."
    },
    {
     "id": "crit",

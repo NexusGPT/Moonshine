@@ -186,9 +186,10 @@ button.o01pp-k.warn .tile{background:#fdf0d5;color:#9a6200}
 .o01pp-k.w .o01pp-steps .ic{display:none}
 
 @media (max-width:1360px){.o01pp-page .o01nt-q{width:200px}
-  .o01pp-page .o01nt-qfs>.o01nt-pw:nth-child(5){display:none}
-  .o01pp-strip{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) minmax(0,.9fr)}
-  .o01pp-strip .o01pp-gk,.o01pp-strip .o01pp-gs{display:none}
+  .o01pp-page .o01nt-qfs>.o01nt-pw:nth-child(n+6){display:none} /* five quick filters keep their place (the fifth is "Need" in the copy's list) */
+  /* the six tiles stay, narrower: none is hidden */
+  .o01pp-strip{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.75fr);gap:8px}
+  .o01pp-strip .o01pp-k{padding:10px 11px;gap:8px}
   .o01pp-lg{gap:7px;font-size:11px}.o01pp-lg i{display:none}}
 .o01pp-page .o01nt-mh .cntb{white-space:nowrap;flex:none}
 .o01pp-split .o01nt-vt em{display:none}

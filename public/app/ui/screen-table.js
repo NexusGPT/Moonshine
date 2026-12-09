@@ -59,6 +59,8 @@
       const db = pdb(); if (!db) return; const g0 = db[spec.id] && db[spec.id].gone;
       db[spec.id] = { f: clone(S.f), sort: clone(S.sort), group: S.group, hide: [...S.hide], order: [...S.order], wd: { ...S.wd }, view: S.view, coll: [...S.coll], gone: noPlaces() ? (g0 === undefined ? [] : g0) : [...S.gone], mine: clone(S.saved.filter(v => v.mine)) };
       STO.save("ui.table");
+      /* a table whose spec names its own store key (spec.store, e.g. "ui.people") also keeps its view and filters there, for the person */
+      if (spec.store) { const own = STO.get(spec.store, {}, 1); if (own && typeof own === "object") { own.view = S.view; own.f = clone(S.f); STO.save(spec.store); } }
     }
     function restore() {
       const db = pdb(), r = db && db[spec.id]; if (!r) return false;
@@ -183,7 +185,9 @@
         ${S.group ? `<footer><button class="btn xs" data-t-gall="1">Collapse all</button><button class="btn xs" data-t-gall="0">Expand all</button></footer>` : ""}</div>`;
     }
     function colsPop(K, C) {
-      return `<div class="o01cm o01nt-cm"><div class="cols">${[...new Set(C.map(c => c.g))].map(g => `<div class="g" data-t-cg="${K.esc(g)}"><small>${g}</small>${C.filter(c => c.g === g).map(c => `<div class="o01nt-ci ${S.hide.has(c.id) ? "" : "on"}" data-t-ci="${c.id}"><button data-t-col="${c.id}"><i class="ck">${K.ic("check")}</i><span>${K.esc(c.l)}</span></button><i class="o01nt-grip" data-t-grip="${c.id}" data-tip="Drag to move inside ${K.esc(g)}">${K.ic("grip-vertical")}</i></div>`).join("")}</div>`).join("")}</div>
+      /* spec.name.g: the group of the pinned name column; drawn first, the name ticked and locked (it always stays) */
+      const ng = spec.name.g ? `<div class="g" data-t-cg="${K.esc(spec.name.g)}"><small>${K.esc(spec.name.g)}</small><div class="o01nt-ci on lock" data-t-ci="name"><button disabled aria-disabled="true" data-tip="The name always stays"><i class="ck">${K.ic("check")}</i><span>${K.esc(spec.name.l)}</span></button><i class="o01nt-lk">${K.ic("lock")}</i></div></div>` : "";
+      return `<div class="o01cm o01nt-cm"><div class="cols">${ng}${[...new Set(C.map(c => c.g))].map(g => `<div class="g" data-t-cg="${K.esc(g)}"><small>${g}</small>${C.filter(c => c.g === g).map(c => `<div class="o01nt-ci ${S.hide.has(c.id) ? "" : "on"}" data-t-ci="${c.id}"><button data-t-col="${c.id}"><i class="ck">${K.ic("check")}</i><span>${K.esc(c.l)}</span></button><i class="o01nt-grip" data-t-grip="${c.id}" data-tip="Drag to move inside ${K.esc(g)}">${K.ic("grip-vertical")}</i></div>`).join("")}</div>`).join("")}</div>
         <footer><span class="muted">${K.ic("pin")}The name always stays</span><span class="sp"></span><button class="btn xs" data-t-wreset ${Object.keys(S.wd).length || S.order.length ? "" : "disabled"}>Reset order and widths</button><button class="btn xs" data-t-colall ${S.hide.size ? "" : "disabled"}>Show all</button></footer></div>`;
     }
     function editPop(K, C) {

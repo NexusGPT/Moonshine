@@ -34,6 +34,8 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
   const manager = `invented-manager-${n}`;
   // plant at the head: Ilse Marvent in the CRM copy with the e-mail of her sign-in, the manager of Kadenwyck and Lumenhal
   await plant.rows("crm_person", [{ id: `resource:${n}`, kind: "resource", crm_id: String(n), first_name: "Ilse", last_name: "Marvent", title: "Invented CRM manager", state: 1, emails: ["ilse@example.com"], name_search: "ilse marvent", main_manager_id: manager }]);
+  // the tests share one database: the rows of these clients another test planted go first, so each client shows once
+  await plant.clearClients(names);
   await plant.rows("crm_company", names.map((nm, i) => ({ crm_id: `${n}${i}`, name: nm, state: 1, town: "Ghent", main_manager_id: nm === "Kadenwyck Foods SA" || nm === "Lumenhal SAS" ? manager : `invented-other-${i}`, name_search: nm.toLowerCase() })));
   // open requests: 2 at Kadenwyck, 1 at Lumenhal, and one or more at every other client (more than eight clients with open requests); none started in the app
   const req = (company, k, title) => ({ crm_id: `${n}9${company}${k}`, title, state: 1, company_id: `${n}${company}`, main_manager_id: `invented-other-${company}` });

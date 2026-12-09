@@ -3,6 +3,7 @@
      await plant.state("x.needs", { ... })                                  one document of app_state (key, value)
      await plant.roster()                                                    the invented people of sample/roster.json
      await plant.sql("select count(*) from app_state")                       a read, to check what is stored
+     await plant.clearClients(["Sorrelune Systems"])                       removes the CRM copy's clients of these names first
    Every value goes in as a statement parameter, never into the statement text; table and column
    names must be plain lower-case names. Only the scratch database of the run is reached: the
    connection string is the one the runner passes (JOURNEYS_DATABASE_URL), never typed in a test.
@@ -197,6 +198,15 @@ export function plantFor(databaseUrl) {
         n += 1;
       }
       return n;
+    },
+    /** Removes the CRM copy's clients of these names and what hangs on them (their requests, contacts and actions):
+        the tests share one scratch database, so a test that plants a client by name first removes the rows of that
+        name another test planted. Answers the count of clients removed. */
+    async clearClients(names) {
+      const c = await connect();
+      const ids = "(select crm_id from crm_company where name = any($1::text[]))";
+      for (const t of ["crm_opportunity", "crm_contact", "crm_action"]) await c.query(`delete from ${t} where company_id in ${ids}`, [names]);
+      return (await c.query("delete from crm_company where name = any($1::text[])", [names])).rowCount;
     },
     /** Removes every page document (the keys pageVersions knows) from app_state: a test starts with none of the page
         documents another test planted (rule T3). Server documents (@server/...) and the tables stay. Answers the count. */

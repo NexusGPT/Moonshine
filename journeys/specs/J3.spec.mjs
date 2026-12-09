@@ -46,6 +46,7 @@ const walk = (root) => {
 const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Contributor", "-c", "user.email=contributor@example.com", ...args], { cwd, encoding: "utf8" });
 
 test("J3: send my change back", async ({ page, app, repoCopy }) => {
+  test.setTimeout(240_000); // J3#3 and J3#6 run the checks themselves
   const copy = repoCopy(); // "her own copy"
   const st = { remote: null, pushOut: "" };
 
@@ -68,6 +69,9 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
     expect(git(copy, ["branch", "--show-current"]).stdout.trim(), msg).toBe("improve-keywords");
     const status = git(copy, ["status", "--short"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(3));
     expect(status, msg).toEqual([PROMPT]);
+    // the change sits on the branch: committed, so the push of J3#4 carries it
+    expect(git(copy, ["commit", "-q", "-m", "Prefer the keywords a recruiter would type", "--", PROMPT]).status, msg).toBe(0);
+    expect(git(copy, ["diff", "--name-only", "HEAD~1", "HEAD"]).stdout.split("\n").filter(Boolean), msg).toEqual([PROMPT]);
   });
 
   await step("J3#3", async () => {
@@ -111,6 +115,8 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
     const msg = "J3: expected: every check is green: build, server tests, click tests, contract tests per connector kind, case tests per AI step, the private-marker scan, the secret scanner";
     expect(typeof app.github?.copy, `J3#6: needs the runner part L6: ${L6}`).toBe("function");
     await page.getByRole("tab", { name: /^checks/i }).or(page.getByText("Checks", { exact: true })).first().click();
+    // "waits for the end": no check queued or running any more
+    await expect(page.getByText(/\b(running|queued|pending)\b/i), msg).toHaveCount(0, { timeout: 150_000 });
     for (const name of CHECKS) {
       const row = page.locator("li, tr, div").filter({ hasText: new RegExp(name, "i") }).last();
       await expect(row, msg).toBeVisible();

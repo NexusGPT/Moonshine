@@ -703,7 +703,7 @@
   const T = window.O01TABLE({
     id: "need", title: "People", file: "people-contract-and-claim-manager",
     cols: columns,
-    name: { l: "Name", w: 236, v: p => String(p.short || ""), q: p => [p.name, p.short, window.APP ? window.APP.city(p) : ""].join(" "),
+    name: { l: "Name", g: "Person", w: 236, v: p => String(p.short || ""), q: p => [p.name, p.short, window.APP ? window.APP.city(p) : ""].join(" "),
       td: (p, rank) => { const K = window.APP, RKc = rankOf(K), R = REAL(), inB = R ? !!(p.bo && p.bo.id) : RKc.pos.get(p) % 3 === 1, fi = RKc.lp.has(p) ? RKc.lp.get(p) : -1, fresh = !R && fi > -1 && fi < ((data(K).open || {}).new || 5);
         return `<em class="o01nt-rk num" data-tip="Rank by score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}${fresh ? `<i class="o01new" data-tip="New since the last run"></i>` : ""}</b><small>${K.esc(K.city(p))}${p.years_total != null ? ` · ${p.years_total} years` : ""}</small></span><span class="pf">${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("linkedin")}</a>` : ""}${inB ? `<i data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}</span>${noContact(p) ? DNC(K) : ""}`; } },
     rows: K => rankOf(K).list.filter(p => Q.step == null || stp(K, p) >= Q.step).concat(Q.step == null ? rankOf(K).skipped : []),

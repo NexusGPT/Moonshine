@@ -306,6 +306,8 @@ window.O01 = function (K) {
       return { pt, key: pt.key, lines, levels, question, kind: c.must ? "must" : "nice", sig: hsh(JSON.stringify([question, levels, lines])).toString(36) + "." + lines.length }; });
   };
   const jsaved = (p, c, nk) => ((((p.judged || {})[nk] || {})[c.id]) || {});
+  /* the judge's reading of this criterion came from its canned sample (the line "Sample answer" is drawn beside it) */
+  window.O01JSAMPLE = (p, c) => { try { return !!(p && c && jsaved(p, c, needKey(openNeed())).sample); } catch (e) { return false; } };
   const jread = (p, c) => { /* the saved readings of this need that still match their signature */
     const parts = jparts(p, c); if (!parts.length) return null;
     const got = jsaved(p, c, needKey(openNeed())), out = {}; let missing = false;
@@ -335,7 +337,7 @@ window.O01 = function (K) {
         .then(a => {
           if (!a || a.available === false || a.stated === false || a.reading == null || !Number.isFinite(+a.reading)) { JTRIED.add(t.k); return; }
           const p = t.p; p.judged = p.judged || {}; const byN = p.judged[t.nk] = p.judged[t.nk] || {}, byC = byN[t.c.id] = byN[t.c.id] || {};
-          byC[t.j.key] = { sig: t.j.sig, reading: Math.max(0, Math.min(10, +a.reading)), at: new Date().toISOString() };
+          byC[t.j.key] = { sig: t.j.sig, reading: Math.max(0, Math.min(10, +a.reading)), at: new Date().toISOString() }; byC.sample = a.sample === true; /* the judge answered from its canned sample */
           model.decide(p);
           if (K.P.includes(p)) ST.save("data"); else ST.save("x.searches");
           try { window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: p.id } })); } catch (e) { /* no window event */ }

@@ -41,24 +41,27 @@ const hit = async (loc, m, method, ...args) => { await (method === "setInputFile
 test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
   const [co, mobile, store, n1] = ids.take(4);
   await plant.doc("x.needs", [{ uid: `need-${n1}`, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], state: "searching", mine: true, found: 0, note: "invented record for journey J29" }]);
-  // a client no other journey plants: the journeys share one scratch database, and a second client of the same name gives two cards
-  await plant.rows("crm_company", [{ crm_id: `co-${co}`, name: "Quessmoor Labs", name_search: "quessmoor labs" }]);
+  // a client no other journey plants: the journeys share one scratch database, and a second client of the same name gives two cards;
+  // CRM ids are numbers, as the copy's reads ask (opportunity:<number>, company:<number>: server/app/crm-copy/read/requests.mjs)
+  await plant.rows("crm_company", [{ crm_id: String(co), name: "Quessmoor Labs", name_search: "quessmoor labs" }]);
   // open requests: state 5 "Open" (OPPORTUNITY_STATE of the CRM connector's codes; 1 is "GO", a won request)
   await plant.rows("crm_opportunity", [
-    { crm_id: `opp-${mobile}`, title: "Mobile developer", state: 5, company_id: `co-${co}`, description: "Mobile developer at Quessmoor Labs, based in Ghent. You write Kotlin for our apps. You speak Dutch and English." },
-    { crm_id: `opp-${store}`, title: "Store manager", state: 5, company_id: `co-${co}`, description: null },
+    { crm_id: String(mobile), title: "Mobile developer", state: 5, company_id: String(co), description: "Mobile developer at Quessmoor Labs, based in Ghent. You write Kotlin for our apps. You speak Dutch and English." },
+    { crm_id: String(store), title: "Store manager", state: 5, company_id: String(co), description: null },
   ]);
   // two rules of contact: a person at a client ruled out; a person a colleague contacted in the last 30 days
   await plant.doc("x.team", { rules: [{ text: "A person at a client we have ruled out" }, { text: "A person a colleague contacted in the last 30 days" }] });
   const brief = { name: "quessmoor-store-brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% invented brief for journey J29: a store manager in Bruges with retail experience\n") };
   const searchDoc = async () => JSON.stringify((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? null);
-  const toJobDescription = async (request, m) => {
+  const toJobDescription = async (request, m, text = null) => {
     await page.goto("/app/ui/index.html");
     await hit(page.locator(sel("homeNew")), m, "click");
     await hit(page.locator(sel("createNeed")), m, "click");
     await hit(page.locator(sel("clientCard")).filter({ hasText: "Quessmoor Labs" }), m, "click");
     await hit(page.locator(sel("request")).filter({ hasText: request }).first(), m, "click");
     await hit(page.locator(sel("next")), m, "click"); // the Job description step
+    // the request is read from the CRM copy after the click (screen-newneed.js readReq): its text shows before the next step
+    if (text) await expect(page.locator("[data-s-jd]"), m + " (the job description of the request)").toHaveValue(new RegExp(text));
   };
   const chipOf = (field, value) => page.locator(`[data-s-row="${field}"] .chip`).filter({ hasText: value });
 
@@ -68,7 +71,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
 
   await step("J29#1", async () => {
     const m = "J29: expected: the other filters open";
-    await toJobDescription("Mobile developer", m);
+    await toJobDescription("Mobile developer", m, "write Kotlin");
     await hit(page.locator(sel("next")), m, "click"); // the Criteria step: the search is drafted from the job text
     for (const [field, value, words] of [["location", "Ghent", "based in Ghent"], ["languages", "Dutch", "speak Dutch"], ["languages", "English", "and English"], ["keywords", "Kotlin", "write Kotlin"]]) {
       await expect(chipOf(field, value), m + " (" + value + ")").toHaveCount(1);
@@ -158,7 +161,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
   await step("J29#6", async () => {
     const m = "J29: expected: the search is replaced";
     // signed J29.6: "Or start over from" › "A prompt" on the card of a drafted search (a need with a job description, as in J29.1)
-    await toJobDescription("Mobile developer", m);
+    await toJobDescription("Mobile developer", m, "write Kotlin");
     await hit(page.locator(sel("next")), m, "click"); // the Criteria step: the search is drafted from the job text
     await expect(page.locator(sel("popLayer")), m + " (absent before the pick)").toHaveCount(0);
     await hit(page.locator(sel("searchCard")).locator('[data-s-pop="jd"]'), m, "click"); // "A prompt" (screen-newneed.js:505)

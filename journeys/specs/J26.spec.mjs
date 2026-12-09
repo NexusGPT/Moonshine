@@ -14,6 +14,7 @@
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
 
 import { test, expect, step } from "../lib/journey.mjs";
+import { createHash } from "node:crypto";
 
 /*LOC-BEGIN*/
 const LOC = {
@@ -67,7 +68,8 @@ async function plantHead({ plant, ids }) {
   ];
   for (const f of files) {
     const b64 = f.bytes.toString("base64");
-    await plant.state(`@server/person-file.${f.id}`, { person: `candidate:${crm4}`, name: f.name, type: f.type, size: f.bytes.length, sha: "invented", at: f.at, pieces: 1 });
+    // the server gives a file only when its bytes match its size and sha256 (server/app/files/person-files.mjs readPersonFile)
+    await plant.state(`@server/person-file.${f.id}`, { person: `candidate:${crm4}`, name: f.name, type: f.type, size: f.bytes.length, sha: createHash("sha256").update(f.bytes).digest("hex"), at: f.at, pieces: 1 });
     await plant.state(`@server/person-file.${f.id}.p0`, { d: b64 });
   }
   return { n1, p4, crm4, files };

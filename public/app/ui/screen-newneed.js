@@ -137,7 +137,16 @@
   /* A pair
      client and team counts only when a need of the invented data holds it, never a need made in Moonshine (its CRM id, or made on this page: O01NEEDMADE). */
   const sampleNeed = n => n && !n.boId && !(window.O01NEEDMADE && window.O01NEEDMADE.has(n));
+  /* the weights of a client team in the app's own data: the scored criteria of the team's newest need (the last one of X.needs for that client and
+     team), with that need's weights, as the client page's Teams tab shows them; null when that need holds no weighted criterion */
+  const teamW = (X, client, team) => { if (!X || !client || !team || typeof X.critOf !== "function" || !Array.isArray(X.needs)) return null; let n = null; X.needs.forEach(x => { if (x && x.client === client && x.clientTeam === team) n = x; }); if (!n) return null;
+    let list = []; try { const w = n === X.open && X.model && X.model.S ? X.model.S.w || {} : (n.cr && n.cr.S && n.cr.S.w) || {}; list = X.critOf(n).filter(c => c && !c.must && +w[c.id] > 0).map(c => ({ name: c.name, w: Math.round(+w[c.id]) })); } catch (e) { list = []; }
+    return list.length ? { need: n, list } : null; };
+  const twText = tw => tw.list.map(x => `${x.name} ${x.w}%`).join(" · ");
   const calOf = (X, client, team) => {
+    if ((XR || (X && X.real === true)) && client) { const tw = teamW(X, client, team); if (tw) return { k: "team", ic: "users-round", t: `Weights of the ${team} team`, s: `From ${tw.need.need}, the newest need of this team`, list: tw.list };
+      const ot = teamsOf(X, client).find(x => x !== team && teamW(X, client, x)), ow = ot ? teamW(X, client, ot) : null;
+      if (ow) return { k: "client", ic: "building-2", t: `Weights of ${client}`, s: `This team has none yet. Taken from ${ot}`, list: ow.list }; }
     if (XR || (X && X.real === true) || !client) return { k: "none", ic: "circle-dashed", t: "No weights yet", s: client ? `Nothing calibrated for ${client}` : "No client: calibrate or set them by hand" };
     const own = X.needs.filter(n => n.client === client && sampleNeed(n)).map(n => n.clientTeam);
     if (team && TW[team] && own.includes(team)) return { k: "team", ic: "users-round", t: `Weights of the ${team} team`, s: `Calibrated on ${TW[team]}` };
@@ -238,7 +247,10 @@
     if (S.pool || !S.client) return { k: "none", ic: "circle-dashed", t: "No weights yet", s: "No client: calibrate or set them by hand" };
     return calOf(X, S.client, S.team); 
   }
-  function loadWeights(X) { const s = wsrc({ ...X }), k = s.k === "hand" ? "team" : s.k, base = WSET[k]; S.w = {}; const sc = S.ac.filter(c => !c.must); sc.forEach(c => { S.w[c.id] = base[c.id] != null ? base[c.id] : 0; }); norm(); }
+  function loadWeights(X) { const s = wsrc({ ...X }), k = s.k === "hand" ? "team" : s.k, base = WSET[k]; S.w = {}; const sc = S.ac.filter(c => !c.must);
+    /* the weights of the app's own data (s.list: the team's newest need) go to the criteria of the same name; the others start at 0 */
+    const byName = s.list ? new Map(s.list.map(x => [String(x.name).trim().toLowerCase(), x.w])) : null;
+    sc.forEach(c => { const v = byName ? byName.get(String(c.name).trim().toLowerCase()) : base[c.id]; S.w[c.id] = v != null ? v : 0; }); norm(); }
   /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js window.O01CRPOP), shared. A criterion it adds
      carries its rule (how Moonshine checks it, its scale from 0 to 10, or the least to pass), which create() hands to X.addCrit: the created need has it. */
   function winHost(K) { return { redraw: () => again(K), add: o => {
@@ -354,8 +366,8 @@
     const pool = `<div class="o01nn-cl pool ${S.pool ? "on" : ""}" data-s-pool><span class="tile lg t-soft">${K.ic("users")}</span><span class="t"><b>No client</b><small>People for the pool</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>`;
     const other = S.client && !cOf(X, S.client) && !(XR && RC.list.some(x => x.name === S.client)) && !S.pool ? `<div class="o01nn-cl on" data-s-client="${K.esc(S.client)}">${logo(K, X, S.client, "lg")}<span class="t"><b>${K.esc(S.client)}</b><small>${S.req != null ? "From the CRM request" : "Typed by hand"}</small></span><span class="o01nn-ok">${K.ic("check")}</span></div>` : "";
     const tms = S.client && !S.pool ? teamsOf(X, S.client) : [], c = cOf(X, S.client);
-    const trow = t => { const nn = c ? c.needs.filter(n => n.clientTeam === t && X.needOpen(n)) : [], w = TW[t] ? ["good", "scale", `Team weights, ${TW[t]}`] : c && c.teams.some(x => TW[x]) ? ["mute", "building-2", `Uses the weights of ${S.client}`] : ["warn", "circle-dashed", "No weights yet"];
-      return `<div class="o01nn-tm ${S.team === t ? "on" : ""}" data-s-team="${K.esc(t)}"><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("users-round")}</span><span class="t"><b>${K.esc(t)}</b><small>${nn.length ? nn.map(n => K.esc(n.need)).join(", ") : (S.teams[S.client] || []).includes(t) ? "New team, kept in Moonshine" : "No open need"}</small></span>${K.pill(w[2], w[0], w[1])}</div>`; };
+    const trow = t => { const tw = XR ? teamW(X, S.client, t) : null, cw = XR && !tw && tms.some(x => teamW(X, S.client, x)); const nn = c ? c.needs.filter(n => n.clientTeam === t && X.needOpen(n)) : [], w = tw ? ["good", "scale", `Weights of the ${t} team`] : cw ? ["mute", "building-2", `Weights of ${S.client}`] : TW[t] ? ["good", "scale", `Team weights, ${TW[t]}`] : c && c.teams.some(x => TW[x]) ? ["mute", "building-2", `Uses the weights of ${S.client}`] : ["warn", "circle-dashed", "No weights yet"];
+      return `<div class="o01nn-tm ${S.team === t ? "on" : ""}" data-s-team="${K.esc(t)}"><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("users-round")}</span><span class="t"><b>${K.esc(t)}</b><small>${nn.length ? nn.map(n => K.esc(n.need)).join(", ") : (S.teams[S.client] || []).includes(t) ? "New team, kept in Moonshine" : "No open need"}</small>${tw ? `<small class="o01nn-tw" data-tip="${K.esc("From " + tw.need.need + ", the newest need of this team")}">${K.esc(twText(tw))}</small>` : ""}</span>${K.pill(w[2], w[0], w[1])}</div>`; };
     const none = `<div class="o01nn-tm ${S.team == null ? "on" : ""}" data-s-team=""><i class="o01nn-rd"></i><span class="tile sm t-soft">${K.ic("building-2")}</span><span class="t"><b>The whole client</b><small>No team of the client named</small></span>${c && c.teams.some(x => TW[x]) ? K.pill(`Uses the weights of ${S.client}`, "mute", "building-2") : K.pill("No weights yet", "warn", "circle-dashed")}</div>`;
     const reqs = XR ? reqRows(K, X, "sm") : (S.carry ? `<div class="o01nn-rq on" data-nn-carry><i class="o01nn-rd"></i>${logo(K, X, S.carry.c, "sm")}<span class="t"><b>${K.esc(S.carry.t)}</b><small>${K.esc(S.carry.c)} · from the CRM · paste its job description in the next step</small></span></div>` : "") + X.crm.map((b, i) => b.on ? "" : `<div class="o01nn-rq ${S.req === i ? "on" : ""}" data-s-req="${i}"><i class="o01nn-rd"></i>${logo(K, X, b.c, "sm")}<span class="t"><b>${K.esc(b.t)}</b><small>${K.esc(b.c)} · ${K.esc(sdate(b.d))} <span class="o01nn-smp" data-tip="From the CRM: sample until the CRM is connected">sample</span></small></span>${i === X.crm.findIndex(x => !x.on) ? K.pill("New", "info") : ""}</div>`).join("");
     return `<div class="o01nn-body">

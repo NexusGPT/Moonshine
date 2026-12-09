@@ -354,6 +354,8 @@ const zoneHTML = () => A.table === "split" ? splitHTML() : S.tview === "board" ?
 const names = ps => ps.map(p => p.short).join(", ").replace(/, ([^,]*)$/, " and $1");
 
 /* ---------- command palette, shortcuts sheet, popovers, toast ---------- */
+/* the side bar's collapse (its button and the key [): the choice is kept for the person (ui/shell.js APPSIDEBAR) */
+const sbCollapse = () => { const on = $("#app").classList.toggle("collapsed"); if (window.APPSIDEBAR) window.APPSIDEBAR.keepCollapsed(on); };
 const soon = () => toast(FULL ? "Not drawn yet in this design" : "This screen comes in the next round");
 const CMDS = () => [
   ["Go to", "Home", "house", "G H", () => go("home")], ["Go to", "People", "users", "G P", () => go("people")], ...(A.dash ? [["Go to", "Dashboard", "layout-dashboard", "G D", () => go("dash")]] : []),
@@ -483,7 +485,7 @@ document.addEventListener("click", e => {
   if ((el = cl("[data-scope]"))) { S.scope = el.dataset.scope; return drawView(); }
   if ((el = cl("[data-act]"))) { const a = el.dataset.act;
     if (a === "cmd") return toggleCmd(true); if (a === "help") return toggleHelp(); if (a === "closepeek") { S.peek = null; return drawPeek(); }
-    if (a === "collapse") return $("#app").classList.toggle("collapsed"); if (a === "undo") return undo(); if (a === "new") return FULL ? go("need") : toast("New need: drawn in the next round");
+    if (a === "collapse") return sbCollapse(); if (a === "undo") return undo(); if (a === "new") return FULL ? go("need") : toast("New need: drawn in the next round");
     if (a === "clearf") { S.filters = []; return drawView(); }
     if (a === "saveview") { const n = S.extraViews.length + 1; S.extraViews.push({ id: "v" + n, name: "My view " + n, fs: [...VIEWS().find(v => v.id === S.tab).fs, ...S.filters] }); S.tab = "v" + n; S.filters = []; toast("View saved for your team"); return drawView(); }
     if (a === "addf") { const f = $("#ff").value; closePop(); return addFilter({ f, op: $("#fo").value, v: FF[f].type === "num" ? +$("#fv").value : $("#fv").value }); }
@@ -513,7 +515,7 @@ document.addEventListener("keydown", e => {
   switch (k) {
     case "g": seq = "g"; clearTimeout(seqT); seqT = setTimeout(() => (seq = ""), 900); break;
     case "/": e.preventDefault(); if (o01) { if (S.view !== "o01-people") go("o01-people"); break; } if (S.view !== "people") go("people"); $("#q") && $("#q").focus(); break;
-    case "?": toggleHelp(); break; case "c": if (o01) { go("o01-newneed"); break; } FULL ? go("need") : toast("New need: drawn in the next round"); break; case "[": $("#app").classList.toggle("collapsed"); break;
+    case "?": toggleHelp(); break; case "c": if (o01) { go("o01-newneed"); break; } FULL ? go("need") : toast("New need: drawn in the next round"); break; case "[": sbCollapse(); break;
     case "j": case "ArrowDown": e.preventDefault(); move(1); break; case "k": case "ArrowUp": e.preventDefault(); move(-1); break;
     case "Enter": if (S.view === "people" && cur) openPeek(idx(cur)); break;
     case "y": if (S.view === "people" && cur) keep(idx(cur)); break; case "n": if (o01) { go("o01-newneed"); break; } if (S.view === "people" && cur) skip(idx(cur)); break; /* app: N = New need on every screen without its own N */ case "z": undo(); break;

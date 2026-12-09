@@ -546,10 +546,10 @@
     if (!x.real) return `<div class="o01pn-cb"><p class="o01pn-none o01pn-pad">The criteria of this need are not in Moonshine yet: its score is a sample.</p></div>`;
     const wd = w => `<small class="o01pn-hw" data-tip="${K.esc(HOWTIP[w] || w)}">${w}</small>`;
     const must = M.musts.map(c => { const r = M.read(p, c), w = how0(r), nj = w === "not judged yet", y = r.status !== "not_met";
-      return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}</span><span></span><span></span>${nj ? `<span class="pill t-mute">${K.ic("circle-help")}Open</span>` : `<span class="pill t-${y ? "good" : "bad"}">${K.ic(y ? "check" : "x")}${y ? "Yes" : "No"}</span>`}</div>`; }).join("");
+      return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}${w === "judged by the decision model" && window.O01JSAMPLE && window.O01JSAMPLE(p, c) && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}</span><span></span><span></span>${nj ? `<span class="pill t-mute">${K.ic("circle-help")}Open</span>` : `<span class="pill t-${y ? "good" : "bad"}">${K.ic(y ? "check" : "x")}${y ? "Yes" : "No"}</span>`}</div>`; }).join("");
     const tw = M.scored.reduce((a, c) => a + M.S.w[c.id], 0) || 1, pts = M.scored.map(c => M.pts(p, c));
     const sc = M.scored.map((c, j) => { const r = M.read(p, c), w = how0(r), nj = w === "not judged yet";
-      return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}</span><span class="num o01pn-v">${nj ? "–" : r.v}<small>/10</small></span><span class="num o01pn-w">${M.S.w[c.id]}%</span><b class="num o01pn-p">+${pts[j].toFixed(1)}</b></div>`; }).join("");
+      return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}${w === "judged by the decision model" && window.O01JSAMPLE && window.O01JSAMPLE(p, c) && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}</span><span class="num o01pn-v">${nj ? "–" : r.v}<small>/10</small></span><span class="num o01pn-w">${M.S.w[c.id]}%</span><b class="num o01pn-p">+${pts[j].toFixed(1)}</b></div>`; }).join("");
     const sum = pts.reduce((a, v) => a + v, 0);
     return `<div class="o01pn-cb"><div class="o01pn-lab"><b>Must-haves</b><span class="sp"></span><small class="muted">Out only on a No</small></div>${must}
       <div class="o01pn-lab"><b>Scored criteria</b><span class="sp"></span><small class="muted">result · weight · points</small></div>${sc}

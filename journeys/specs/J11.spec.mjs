@@ -74,7 +74,8 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await plant.state(`@server/people-run.${run}`, { v: 2, search, status: "done", taken, total: taken, pages: 1, docs: roster.slice(0, Math.min(taken, 10)), invented: true });
   }
   const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
-  const stored = async () => ((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? []);
+  // the page's writer stores x.searches as { v, d: [...] } (store.js); the plant stores the bare list: read either
+  const stored = async () => { const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value; return Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []; };
   const storedSearch = async (name) => (await stored()).find((s) => s?.name === name);
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
   let firstPerson = "";
@@ -93,11 +94,12 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     await expect(rowOf(page, GHENT).getByText(/Weekly/), M).toBeVisible(); // schedule
     await expect(rowOf(page, GHENT).getByText(String(FOUND.ghent)), M).toBeVisible(); // found
     await expect(rowOf(page, GHENT).getByText(/Running/), M).toBeVisible();
-    await expect(rowOf(page, GHENT).getByText(/Paused/), M).toHaveCount(0); // absent before the act
+    // the state is the row's pill "Paused" (its next-run line reads "Paused by you" too): the pill's exact word
+    await expect(rowOf(page, GHENT).getByText("Paused", { exact: true }), M).toHaveCount(0); // absent before the act
     await rowOf(page, GHENT).locator(LOC["searches:pause"]).click();
-    await expect(rowOf(page, GHENT).getByText(/Paused/), M).toBeVisible();
+    await expect(rowOf(page, GHENT).getByText("Paused", { exact: true }), M).toBeVisible();
     await page.reload();
-    await expect(rowOf(page, GHENT).getByText(/Paused/), M).toBeVisible(); // reload check
+    await expect(rowOf(page, GHENT).getByText("Paused", { exact: true }), M).toBeVisible(); // reload check
     await rowOf(page, GHENT).locator(LOC["searches:pause"]).click(); // resume
     await expect(rowOf(page, GHENT).getByText(/Running/), M).toBeVisible();
     await page.reload();

@@ -321,7 +321,7 @@
           ${c.subj ? `<label class="o01sq-sj"><small>Subject</small><input data-sq-subj value="${K.esc(x.subj || "")}"></label>` : ""}
           <div class="o01sq-vb"><small>Insert</small>${VARS.map(([k, l]) => `<button data-sq-var="${k}">${K.ic("braces")}${l}</button>`).join("")}</div>
           <div class="o01sq-tx" contenteditable="true" data-sq-tx spellcheck="false">${rich(K, x.b)}</div>
-          <div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span><button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div></div></div>
+          ${Q.ai && Q.ai.i === i && Q.ai.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span><button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div></div></div>
         <footer><button class="btn" data-sq-back>${K.ic("arrow-left")}All steps</button><span class="sp"></span><button class="btn ${x.ok ? "on" : ""}" data-sq-ok>${K.ic(x.ok ? "check-check" : "check")}${x.ok ? "Checked" : "Mark as checked"}</button><button class="btn pri" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></footer></section></div>`;
   }
 
@@ -411,7 +411,7 @@
       if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text");
       const gen = t => { let v = String(t); const f = K.first(p), c = String(pos(p).company || "").trim(); if (f) v = v.split(f).join("{first}"); if (c) v = v.split(c).join("{company}"); return v; };
       x.b = gen(r.text).slice(0, CH[x.ch].max || 5000); if (CH[x.ch].subj && r.subject) x.subj = gen(r.subject); x.ok = false; x.ai = true;
-      Q.ai = { i, note: "" }; sv(); K.toast("Written by AI. Check it: every send stays a dry run");
+      Q.ai = { i, note: "", sample: r.sample === true }; sv(); K.toast("Written by AI. Check it: every send stays a dry run");
     } catch (e) { Q.ai = { i, note: "AI not reached: sample shown" }; }
     if (seq() === s && (Q.mode === "step" || Q.mode === "preview")) again(K);
   }

@@ -576,7 +576,7 @@
   const dupLeft = K => DUPS(K).filter(p => !Q.dup.done.has(idx(K, p)) && !Q.removed.has(idx(K, p)));
   const T = window.O01TABLE({
     oneLabel: true, /* labels-two: a group that shows one column has one label, as on the Clients list (screen-table.js head) */
-    id: "people", title: "People", file: "app-people",
+    id: "people", title: "People", file: "app-people", store: "ui.people", /* the view and filters kept for the person, also in ui.people */
     cols: COPY ? colsCopy : columns,
     remote: COPY ? REMOTE : undefined, afterFill: COPY ? () => { fitChips(); rollNums(); settle(); paintMarks(); phScan(); } : undefined, afterSlide: COPY ? () => { fitChips(); paintMarks(); phScan(); } : undefined, banner: COPY ? banner : undefined, rowCls: COPY ? (p => isL(p) && p.removedAt ? "o01pp-gone" : "") : undefined,
     name: COPY ? nameCopy : { l: "Name", w: 284, v: p => String(p.short || ""), q: p => [p.name, p.short, window.APP ? window.APP.city(p) : ""].join(" "),
@@ -906,7 +906,9 @@
           /* reason-b (R3): the need is named: "Why Selected?" first for the people it adds who have no saved "yes" on it; Save stores, then adds; Cancel adds nobody */
           const RS = window.O01REASON, A = { ...Q.add, ids: [...Q.add.ids] }, ask = RS ? RS.noYes(n, A.ids.filter(i => { const m = M.get(i); return m && !m.some(x => x.n === n.i); }).map(i => K.P[i])) : [];
           const addNow = () => { Q.add = A; const at = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" }); n.added = n.added || [];
-          Q.add.ids.forEach(i => { const m = M.get(i); if (!m || m.some(x => x.n === n.i)) return; m.push({ n: n.i, s: Q.add.st, sc: null, t: 30 + c, at }); n.added.push({ id: K.P[i].id, s: Q.add.st, sc: null, at }); c++; });
+          /* the members read again here: a person of the CRM copy put into the list since (ensureP) has its entry */
+          Q.M = null; const MM = members(K);
+          Q.add.ids.forEach(i => { if (!K.P[i]) return; let m = MM.get(i); if (!m) MM.set(i, m = []); if (m.some(x => x.n === n.i)) return; m.push({ n: n.i, s: Q.add.st, sc: null, t: 30 + c, at }); n.added.push({ id: K.P[i].id, s: Q.add.st, sc: null, at }); c++; });
           if (c) data(K).save("needs");
           Q.sheet = null; T.state.tick = new Set(); K.toast(`${plural(c, "person", "people")} added to ${n.need}. Not scored yet for this need`); };
           if (!ask.length) addNow(); else { RS.ask(K, data(K), n, ask, "yes", { sub: `${plural(ask.length, "person", "people")}, into the need ${n.need}` }).then(res => { if (!res) return again(K); res.forEach(r => RS.save(n, r.person, "yes", r.reason)); addNow(); again(K); }); return; } }

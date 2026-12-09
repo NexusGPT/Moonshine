@@ -944,7 +944,7 @@
 
   /* ---------------- small parts ---------------- */
   const stPill = (K, S, i) => R.busy.has(i) || (R.run && R.sel === i) ? `<span class="pill t-info o01sr-runp"><i class="o01sr-spin"></i>Running</span>`
-    : S.paused ? K.pill("Paused", "mute", "pause") : S.state === "No result" ? K.pill("No result", "warn", "circle-alert") : S.state === "Done" ? K.pill("Done", "mute", "circle-check") : `<span class="pill t-good"><i class="live"></i>Scheduled</span>`;
+    : S.paused ? K.pill("Paused", "mute", "pause") : S.state === "No result" ? K.pill("No result", "warn", "circle-alert") : S.state === "Done" ? K.pill("Done", "mute", "circle-check") : S.state === "Running" ? `<span class="pill t-good"><i class="live"></i>Running</span>` : `<span class="pill t-good"><i class="live"></i>Scheduled</span>`; /* "Running": a search kept running (not paused), as stored */
   const dots = (K, f) => `<span class="o01sr-wk" data-tip="${f.rep === "week" ? "Days of the week it runs" : "It runs " + (f.rep === "once" ? "once" : "every " + UNIT[f.rep][0])}">${DAY.map((d, i) => `<i class="${f.rep === "week" ? f.days.includes(i) ? "on" : "" : f.rep === "day" || f.rep === "hour" ? "on" : ""}">${d[0]}</i>`).join("")}</span>`;
   const spark = (K, S) => { const R = RUNS(S.runs), m = Math.max(1, ...R.map(r => r[1])); return `<span class="o01sr-sp">${R.map(r => `<i style="--h:${Math.max(.08, r[1] / m)}" class="${r[1] ? "" : "z"}" data-tip="${K.esc(r[0])}: ${r[1]} new"></i>`).join("")}</span>`; };
 
@@ -954,7 +954,8 @@
     const n = X.open, LS = M.L.map((S, i) => [S, i]).filter(([S]) => !S.archived), ppl = new Set(); LS.forEach(([S]) => S.people.forEach(p => ppl.add(p)));
     const all = [...ppl], nb = all.filter(p => p && p.bo).length, inN = all.filter(p => inNeed(K, p)).length, narc = M.L.filter(S => S.archived).length;
     const nx = LS.map(([S]) => S).filter(S => !S.paused && S.f.rep !== "once").map(S => nextRuns(S.f, 1)[0]).filter(Boolean)[0] || "None";
-    const kp = [["People found", all.length, "users", `${nb} also in the CRM`], ["Searches", LS.length, "search", LS.length ? "Of this need" : "No search yet"], ["Put in the need", inN, "bookmark", `of ${all.length} found`], ["Next run", nx, "clock", "Every search of this need"]];
+    const nwT = new Set(); LS.forEach(([S]) => S.people.forEach(p => { try { if (p && S.isNew && S.isNew(p)) nwT.add(p); } catch (e) { /* not told: not new */ } })); /* new today: the people a search marks new (the blue dot of a search), each once */
+    const kp = [["People found", all.length, "users", `${nb} also in the CRM`], ["New today", nwT.size, "sparkles", "Marked with a blue dot"], ["Put in the need", inN, "bookmark", `of ${all.length} found`], ["Next run", nx, "clock", "Every search of this need"]];
     const row = (S, i) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
         <span class="tile t-soft o01sr-src ${S.cls || S.k}">${K.ic(S.ic)}</span>
         <span class="o01sr-nm"><span class="o01sr-nmr"><b title="${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}">${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</b>${latestOf(M) === S ? `<i class="o01sr-ait o01sr-latest" data-sr-latest>latest</i>` : ""}</span><small>${S.sentence && !S.named ? "From a sentence · " : ""}${S.crit.slice(0, 4).map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", "))).join(" · ")}</small></span>
@@ -1578,7 +1579,7 @@
           if (S.src === "Moonshine") { runApp(K, S); return again(K); }
           if (R.sel == null) { R.busy.add(i); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: running now`); if (!still()) setTimeout(() => { R.busy.delete(i); S.last = clock(); put(K, S, ["last"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: run done, 0 new people`); }, 2400); return again(K); }
           R.person = null; startRun(K, i, 0); askPDL(K, i); return again(K); }
-        if (d.srPause != null) { const S = M.L[+d.srPause]; S.paused = !S.paused; put(K, S, ["paused"]); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextRuns(S.f, 1)[0].toLowerCase()}`); return again(K); }
+        if (d.srPause != null) { const S = M.L[+d.srPause]; S.paused = !S.paused; put(K, S, ["paused"]); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* a pause is kept at once, not after the store's pause between saves */ K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextRuns(S.f, 1)[0].toLowerCase()}`); return again(K); }
         if (d.srSched != null) { const S = M.L[+d.srSched]; R.sched = +d.srSched; R.draft = { ...S.f, days: [...(S.f.days || [0])], dom: S.f.dom || 1 }; return again(K); }
         if (d.srRep) { const f = R.draft; f.rep = d.srRep; if (f.rep === "once") f.date = f.date || "Monday 7 December"; if (f.rep === "week" && !f.days.length) f.days = [0]; f.dom = f.dom || 1; return again(K); }
         if (d.srN) { R.draft.n = Math.max(1, Math.min(12, R.draft.n + +d.srN)); return again(K); }

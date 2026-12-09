@@ -1,28 +1,42 @@
 /* Runner part L6, app.github.copy(): a LOCAL stand-in of the public repository's host. Never a call to GitHub.
    It makes, under the run folder:
-     - a bare repository on this Mac (the "public repository"), whose main is one commit holding the files of the
+     - a bare repository on this machine (the "public repository"), whose main is one commit holding the files of the
        repository's HEAD (git archive), made by an invented committer;
      - a post-receive hook that prints, on a push of a branch, the address that opens a pull request;
      - a small page server on 127.0.0.1 (a free port outside the browsers' blocked list):
          GET  /pull/new/<branch>    the form: Title, Description, "Create pull request"
-         POST /pull                 records the pull request, then shows it
-         GET  /pull/<n>             its title, its "Checks" (the checks the branch's .github/workflows would run, each
-                                    "not run": the stand-in runs no check), its "Files changed", a "Merge" button
+         POST /pull                 records the pull request, starts its checks, then shows it
+         GET  /pull/<n>             its title, a summary of its checks, a "Merge" button; tabs "Checks", "Files changed"
+         GET  /pull/<n>/checks      each check: queued, running, passed or failed (a failed one shows the end of its output)
+         GET  /pull/<n>/files       the diff of the branch against main
          POST /pull/<n>/merge       a squash merge into main; the page then says "Merged"
+       A page of a pull request whose checks are not all ended reloads itself every 2 seconds.
+   The checks: the jobs of the branch's .github/workflows/*.yml, one per job, a matrix job once per value (read from
+   the output of the job it needs). Each check runs the job's "run" commands, here, in a clone of the branch (its outputs and temporary
+   files beside it) with node_modules linked to this repository's, in an environment without DATABASE_URL and
+   without any name ending in KEY, TOKEN or SECRET. Commands that would reach outside this machine are answered by
+   the stand-in instead:
+     npm ci, npx playwright install   skipped: the packages and the browser are already on this machine;
+     npm run journeys                 the journey runner's own tests (node --test journeys/lib/*.test.mjs): the
+                                      browser run of the journeys is the run that opened this pull request;
+     the gitleaks steps               a local scan of the lines the branch adds, with key-shaped patterns and the
+                                      allow-list of the branch's .gitleaks.toml (paths and regexes).
    Answers { remoteUrl, url, pullRequest(branch), publicFile(path), stop() }:
-     pullRequest(branch) -> { branch, base: "main", files: [...], checks: [{ name, state: "not run" }], state, number }
-                           (the record of what a pull request of that branch would run; state "not opened" until the form is sent)
+     pullRequest(branch) -> { branch, base: "main", files: [...], checks: [{ name, state }], state, number }
+                           (state of a check: "queued", "running", "passed", "failed"; before the form is sent the
+                           checks the branch would run, each "not started", and state "not opened")
      publicFile(path)    -> the text of that file on the public repository's main ("" when absent). */
 
 import { createServer } from "node:http";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { listenLocal } from "./stand-ins.mjs";
 import { REPO } from "./repo-copy.mjs";
 
 const WHO = ["-c", "user.name=Invented Stand-in", "-c", "user.email=stand-in@example.com"];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PARALLEL = 4;
 
 function git(gitDir, args, input) {
   const r = spawnSync("git", [...WHO, `--git-dir=${gitDir}`, ...args], { encoding: "utf8", input, maxBuffer: 1 << 28 });
@@ -30,9 +44,96 @@ function git(gitDir, args, input) {
   return r.stdout;
 }
 
-const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title></head><body>
+const page = (title, body, { reload = false } = {}) => `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
+${reload ? '<meta http-equiv="refresh" content="2">' : ""}</head><body>
 <p>Local stand-in of the public repository's host (journey runner part L6): nothing here reaches GitHub.</p>
 ${body}</body></html>`;
+
+/** The jobs of a workflow text: [{ id, name, needs, matrix: { key, job, output } | null, runs: [{ command, env }] }]
+    (env: the step's own env, its values as written). */
+export function workflowJobs(text) {
+  const lines = text.split("\n");
+  const start = lines.findIndex((l) => /^jobs:\s*$/.test(l));
+  if (start < 0) return [];
+  const jobs = [];
+  let job = null;
+  let stepEnv = {};
+  let inEnv = 0;
+  for (let i = start + 1; i < lines.length; i += 1) {
+    const l = lines[i];
+    if (/^\S/.test(l)) break;
+    let m;
+    if ((m = /^ {2}([\w-]+):\s*$/.exec(l))) { job = { id: m[1], name: m[1], needs: null, matrix: null, runs: [] }; jobs.push(job); continue; }
+    if (!job) continue;
+    if (/^ {6}- /.test(l)) { stepEnv = {}; inEnv = 0; }
+    if (inEnv && l.search(/\S/) > inEnv && (m = /^\s+([A-Z_][A-Z0-9_]*):\s*(.*)$/.exec(l))) { stepEnv[m[1]] = m[2].trim(); continue; }
+    inEnv = 0;
+    if ((m = /^( {8,})env:\s*$/.exec(l))) { inEnv = m[1].length; continue; }
+    if ((m = /^ {4}name:\s*(.+)$/.exec(l))) job.name = m[1].trim().replace(/^["']|["']$/g, "");
+    else if ((m = /^ {4}needs:\s*([\w-]+)\s*$/.exec(l))) job.needs = m[1];
+    else if ((m = /^ {8}([\w-]+):\s*\$\{\{\s*fromJSON\(needs\.([\w-]+)\.outputs\.([\w-]+)\)\s*\}\}/.exec(l))) job.matrix = { key: m[1], job: m[2], output: m[3] };
+    else if ((m = /^(\s+)(?:- )?run:\s*(.*)$/.exec(l))) {
+      if (m[2].trim() === "|") {
+        const block = [];
+        const indent = m[1].length + (l.includes("- run:") ? 2 : 0);
+        while (i + 1 < lines.length && (lines[i + 1].trim() === "" || lines[i + 1].search(/\S/) > indent)) block.push(lines[(i += 1)].trim());
+        job.runs.push({ command: block.filter(Boolean).join("\n"), env: stepEnv });
+      } else {
+        job.runs.push({ command: m[2].trim().replace(/^'(.*)'$/, "$1"), env: stepEnv });
+      }
+    }
+  }
+  return jobs;
+}
+
+/** What the stand-in does for one command of a job: { skip } or { command }. */
+export function standInCommand(command) {
+  if (/^npm ci\b/.test(command)) return { skip: "the packages are linked from this machine" };
+  if (/^npx playwright install\b/.test(command)) return { skip: "the browser is on this machine" };
+  if (/^npm run journeys\b/.test(command)) return { command: "node --test journeys/lib/*.test.mjs" };
+  if (/\bcurl\b/.test(command)) return { skip: "no web request from the stand-in" };
+  if (/\bgitleaks\b/.test(command)) return { local: "secret-scan" };
+  return { command };
+}
+
+// key-shaped values: a word naming a key beside a long token, and the well-known key prefixes
+const KEY_SHAPES = [
+  /(?:api|access|secret|private|client)[_-]?(?:key|token|secret)\s*[:=]\s*["']?([A-Za-z0-9_\-+/=]{16,})/i,
+  /\b(?:sk|pk|rk)[-_](?:live|test|proj|ant)[-_][A-Za-z0-9_-]{12,}/,
+  /\bgh[pousr]_[A-Za-z0-9]{30,}/,
+  /\bAKIA[0-9A-Z]{16}\b/,
+  /\bxox[abprs]-[A-Za-z0-9-]{10,}/,
+  /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
+];
+
+/** The local secret scan of a branch: the lines it adds against main, minus the allow-list of its .gitleaks.toml. */
+function secretScan(bare, branch, work) {
+  const toml = existsSync(path.join(work, ".gitleaks.toml")) ? readFileSync(path.join(work, ".gitleaks.toml"), "utf8") : "";
+  const listOf = (key) => {
+    const m = new RegExp(`^${key}\\s*=\\s*\\[([\\s\\S]*?)^\\]`, "m").exec(toml);
+    return m ? [...m[1].matchAll(/'''(.+?)'''/g)].map((x) => (x[1].startsWith("(?i)") ? new RegExp(x[1].slice(4), "i") : new RegExp(x[1]))) : [];
+  };
+  const paths = listOf("paths");
+  const allowed = listOf("regexes");
+  const diff = git(bare, ["diff", "-U0", "main", `refs/heads/${branch}`]);
+  const found = [];
+  let file = "";
+  let line = 0;
+  for (const l of diff.split("\n")) {
+    let m;
+    if ((m = /^\+\+\+ b\/(.+)$/.exec(l))) { file = m[1]; continue; }
+    if ((m = /^@@ -\S+ \+(\d+)/.exec(l))) { line = Number(m[1]); continue; }
+    if (!l.startsWith("+") || l.startsWith("+++")) continue;
+    if (!paths.some((p) => p.test(file))) {
+      for (const shape of KEY_SHAPES) {
+        const hit = shape.exec(l);
+        if (hit && !allowed.some((a) => a.test(hit[1] ?? hit[0]) || a.test(l))) found.push(`${file}:${line}: a key-shaped value`);
+      }
+    }
+    line += 1;
+  }
+  return found.length ? { code: 1, out: found.join("\n") } : { code: 0, out: "secret scan of the added lines: none found" };
+}
 
 export async function githubCopy({ dir, repo = REPO }) {
   mkdirSync(dir, { recursive: true });
@@ -53,21 +154,98 @@ export async function githubCopy({ dir, repo = REPO }) {
   rmSync(path.join(bare, "index"), { force: true });
 
   const prs = [];
-  const checksOf = (ref) => {
+  const children = new Set();
+  let stopped = false;
+  const workflowsOf = (ref) => {
     const out = spawnSync("git", [`--git-dir=${bare}`, "ls-tree", "--name-only", `${ref}:.github/workflows`], { encoding: "utf8" });
     if (out.status !== 0) return [];
-    return out.stdout.split("\n").filter((f) => /\.ya?ml$/.test(f)).flatMap((f) => {
-      const text = git(bare, ["show", `${ref}:.github/workflows/${f}`]);
-      const names = [...text.matchAll(/^\s{4}name:\s*(.+)$/gm)].map((m) => m[1].trim().replace(/^["']|["']$/g, ""));
-      return (names.length ? names : [f]).map((name) => ({ name, state: "not run" }));
-    });
+    return out.stdout.split("\n").filter((f) => /\.ya?ml$/.test(f)).map((f) => ({ file: f, jobs: workflowJobs(git(bare, ["show", `${ref}:.github/workflows/${f}`])) }));
   };
+  // the checks a branch would run before its matrices are known: one per job
+  const plannedChecks = (ref) => workflowsOf(ref).flatMap((w) => (w.jobs.length ? w.jobs : [{ name: w.file }]).map((j) => ({ name: j.name, state: "not started" })));
   const filesOf = (branch) => git(bare, ["diff", "--name-only", "main", `refs/heads/${branch}`]).split("\n").filter(Boolean);
   const hasBranch = (b) => spawnSync("git", [`--git-dir=${bare}`, "rev-parse", "--verify", "-q", `refs/heads/${b}`], { encoding: "utf8" }).status === 0;
 
+  const sh = (command, cwd, env) => new Promise((resolve) => {
+    if (stopped) return resolve({ code: 1, out: "stopped" });
+    const child = spawn("bash", ["-c", command], { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    children.add(child);
+    let out = "";
+    child.stdout.on("data", (d) => { out += d; });
+    child.stderr.on("data", (d) => { out += d; });
+    child.on("close", (code) => { children.delete(child); resolve({ code: code ?? 1, out }); });
+  });
+
+  /** Runs the checks of a pull request: fills pr.checks and updates each state as it goes. */
+  async function runChecks(pr) {
+    const ref = `refs/heads/${pr.branch}`;
+    const tmp = mkdtempSync(path.join(dir, `checks-${pr.number}-`));
+    const base = path.join(tmp, "repo");
+    const clone = spawnSync("git", ["clone", "-q", "--branch", pr.branch, bare, base], { encoding: "utf8" });
+    if (clone.status !== 0) throw new Error(`git clone failed: ${String(clone.stderr).trim()}`);
+    const modules = path.join(repo, "node_modules");
+    // a branch may carry its own node_modules link (a copy committed with git add -A)
+    if (existsSync(modules) && !existsSync(path.join(base, "node_modules"))) symlinkSync(realpathSync(modules), path.join(base, "node_modules"), "dir");
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k) && k !== "DATABASE_URL" && !k.startsWith("JOURNEYS_")));
+    const jobs = workflowsOf(ref).flatMap((w) => w.jobs);
+    const outputs = {};
+    const runJob = async (job, check, matrix = {}) => {
+      check.state = "running";
+      const outFile = path.join(tmp, `.output-${job.id}-${Math.random().toString(36).slice(2)}`);
+      writeFileSync(outFile, "");
+      const jobEnv = { ...env, GITHUB_OUTPUT: outFile, RUNNER_TEMP: tmp, CI: "true" };
+      let log = "";
+      for (const run of job.runs) {
+        const what = standInCommand(run.command);
+        if (what.skip) continue;
+        const stepEnv = Object.fromEntries(Object.entries(run.env).map(([k, v]) => [k, v.replace(/\$\{\{\s*matrix\.([\w-]+)\s*\}\}/g, (_, key) => matrix[key] ?? "")]));
+        const r = what.local === "secret-scan" ? secretScan(bare, pr.branch, base) : await sh(what.command, base, { ...jobEnv, ...stepEnv });
+        log += r.out;
+        if (r.code !== 0) { check.state = "failed"; check.output = log.split("\n").filter(Boolean).slice(-12).join("\n"); return; }
+      }
+      outputs[job.id] = Object.fromEntries(readFileSync(outFile, "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+      check.state = "passed";
+    };
+    // first the jobs that others' matrices read, then the rest, PARALLEL at a time
+    const listed = new Set(jobs.filter((j) => j.matrix).map((j) => j.matrix.job));
+    const first = jobs.filter((j) => listed.has(j.id));
+    pr.checks = first.map((j) => ({ name: j.name, state: "queued" }));
+    const later = jobs.filter((j) => !listed.has(j.id));
+    for (const j of later) if (!j.matrix) pr.checks.push({ name: j.name, state: "queued" });
+    await Promise.all(first.map((j, k) => runJob(j, pr.checks[k])));
+    const tasks = [];
+    for (const j of later) {
+      if (!j.matrix) { tasks.push([j, pr.checks.find((c) => c.name === j.name && c.state === "queued" && !c.taken)]); tasks.at(-1)[1].taken = true; continue; }
+      let values = [];
+      try { values = JSON.parse(outputs[j.matrix.job]?.[j.matrix.output] ?? "[]"); } catch { values = []; }
+      for (const v of values) {
+        const check = { name: j.name.replace(/\$\{\{\s*matrix\.[\w-]+\s*\}\}/g, v), state: "queued", taken: true };
+        pr.checks.push(check);
+        tasks.push([j, check, { [j.matrix.key]: v }]);
+      }
+    }
+    let next = 0;
+    await Promise.all(Array.from({ length: PARALLEL }, async () => {
+      while (next < tasks.length) { const [j, c, e] = tasks[next++]; await runJob(j, c, e); }
+    }));
+    for (const c of pr.checks) delete c.taken;
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  const ended = (pr) => pr.checks.length > 0 && pr.checks.every((c) => c.state === "passed" || c.state === "failed");
+  const tabs = (pr) => `<nav role="tablist"><a role="tab" href="/pull/${pr.number}">Conversation</a> <a role="tab" href="/pull/${pr.number}/checks">Checks</a> <a role="tab" href="/pull/${pr.number}/files">Files changed</a></nav>`;
+  const head = (pr) => `<h1>${esc(pr.title)}</h1>
+<p>${pr.state === "merged" ? "Merged into main" : "Open: wants to merge " + esc(pr.branch) + " into main"}</p>${tabs(pr)}`;
+  const mergeBox = (pr) => (pr.state === "merged" ? "" : `<form method="post" action="/pull/${pr.number}/merge"><button type="submit">Merge pull request</button></form>`);
+  const summary = (pr) => {
+    if (!pr.checks.length) return "<p>Checks: queued</p>";
+    const count = (s) => pr.checks.filter((c) => c.state === s).length;
+    return `<p>Checks: ${["running", "queued", "passed", "failed"].filter((s) => count(s)).map((s) => `${count(s)} ${s}`).join(", ")}</p>`;
+  };
+
   const server = createServer(async (req, res) => {
     const u = new URL(req.url, "http://127.0.0.1");
-    const html = (status, title, body) => { res.writeHead(status, { "content-type": "text/html; charset=utf-8" }); res.end(page(title, body)); };
+    const html = (status, title, body, opts) => { res.writeHead(status, { "content-type": "text/html; charset=utf-8" }); res.end(page(title, body, opts)); };
     const back = (to) => { res.writeHead(303, { location: to }); res.end(); };
     const parts = [];
     for await (const c of req) parts.push(c);
@@ -85,26 +263,30 @@ export async function githubCopy({ dir, repo = REPO }) {
       if (req.method === "POST" && u.pathname === "/pull") {
         const branch = form.get("branch") ?? "";
         if (!hasBranch(branch)) return html(404, "No such branch", `<p>No branch ${esc(branch)}.</p>`);
-        prs.push({ number: prs.length + 1, branch, title: form.get("title") ?? "", description: form.get("description") ?? "", state: "open" });
-        return back(`/pull/${prs.length}`);
+        const pr = { number: prs.length + 1, branch, title: form.get("title") ?? "", description: form.get("description") ?? "", state: "open", checks: [] };
+        prs.push(pr);
+        pr.done = runChecks(pr).catch((e) => { pr.checks.push({ name: "the stand-in's run of the checks", state: "failed", output: e.message }); });
+        return back(`/pull/${pr.number}`);
       }
-      if ((m = /^\/pull\/(\d+)(\/merge)?$/.exec(u.pathname))) {
+      if ((m = /^\/pull\/(\d+)(\/merge|\/checks|\/files)?$/.exec(u.pathname))) {
         const pr = prs[Number(m[1]) - 1];
         if (!pr) return html(404, "No such pull request", "<p>No such pull request.</p>");
-        if (req.method === "POST" && m[2]) {
+        if (req.method === "POST" && m[2] === "/merge") {
           const t = git(bare, ["rev-parse", `refs/heads/${pr.branch}^{tree}`]).trim();
           const c = git(bare, ["commit-tree", t, "-p", "main", "-m", `${pr.title} (#${pr.number})`]).trim();
           git(bare, ["update-ref", "refs/heads/main", c]);
           pr.state = "merged";
           return back(`/pull/${pr.number}`);
         }
-        const checks = checksOf(`refs/heads/${pr.branch}`);
-        const diff = pr.state === "merged" ? "" : git(bare, ["diff", "main", `refs/heads/${pr.branch}`]);
-        return html(200, pr.title, `<h1>${esc(pr.title)}</h1><p>${esc(pr.description)}</p>
-<p>${pr.state === "merged" ? "Merged into main" : "Open: wants to merge " + esc(pr.branch) + " into main"}</p>
-<section><h2>Checks</h2>${checks.length ? `<ul>${checks.map((c) => `<li>${esc(c.name)}: not run (the local stand-in runs no check)</li>`).join("")}</ul>` : "<p>No check: the branch has no workflow in .github/workflows.</p>"}</section>
-<section><h2>Files changed</h2><pre>${esc(diff)}</pre></section>
-${pr.state === "merged" ? "" : `<form method="post" action="/pull/${pr.number}/merge"><button type="submit">Merge pull request</button></form>`}`);
+        const reload = !ended(pr);
+        if (m[2] === "/checks") {
+          return html(200, `${pr.title} · Checks`, `${head(pr)}<section><h2>Checks</h2>${summary(pr)}<ul>${pr.checks.map((c) => `<li data-check="${esc(c.name)}">${esc(c.name)}: ${c.state}${c.output ? `<pre>${esc(c.output)}</pre>` : ""}</li>`).join("")}</ul></section>${mergeBox(pr)}`, { reload });
+        }
+        if (m[2] === "/files") {
+          const diff = pr.state === "merged" ? "" : git(bare, ["diff", "main", `refs/heads/${pr.branch}`]);
+          return html(200, `${pr.title} · Files changed`, `${head(pr)}<section><h2>Files changed</h2><pre>${esc(diff)}</pre></section>${mergeBox(pr)}`);
+        }
+        return html(200, pr.title, `${head(pr)}<p>${esc(pr.description)}</p>${summary(pr)}${mergeBox(pr)}`, { reload });
       }
       return html(404, "Not found", "<p>Not found.</p>");
     } catch (e) {
@@ -134,12 +316,22 @@ ${pr.state === "merged" ? "" : `<form method="post" action="/pull/${pr.number}/m
     pullRequest: (branch) => {
       if (!hasBranch(branch)) throw new Error(`github stand-in: no branch ${branch} was pushed`);
       const pr = [...prs].reverse().find((p) => p.branch === branch);
-      return { branch, base: "main", files: filesOf(branch), checks: checksOf(`refs/heads/${branch}`), state: pr?.state ?? "not opened", number: pr?.number ?? null };
+      return {
+        branch, base: "main", files: filesOf(branch),
+        checks: pr ? pr.checks.map(({ name, state }) => ({ name, state })) : plannedChecks(`refs/heads/${branch}`),
+        state: pr?.state ?? "not opened", number: pr?.number ?? null,
+      };
     },
     publicFile: (file) => {
       const r = spawnSync("git", [`--git-dir=${bare}`, "show", `main:${file}`], { encoding: "utf8", maxBuffer: 1 << 26 });
       return r.status === 0 ? r.stdout : "";
     },
-    stop: async () => { for (const s of sockets) s.destroy(); await new Promise((r) => server.close(r)); },
+    stop: async () => {
+      stopped = true;
+      for (const c of children) c.kill("SIGTERM");
+      await Promise.all(prs.map((p) => p.done));
+      for (const s of sockets) s.destroy();
+      await new Promise((r) => server.close(r));
+    },
   };
 }
