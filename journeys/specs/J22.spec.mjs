@@ -224,7 +224,9 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     const weight = changes.filter({ hasText: /weight/i }).first();
     await expect(weight, m).toBeVisible();
     proposed = (await weight.innerText()).match(/(\d+)/g)?.pop();
+    const weightName = (await weight.locator(".ned-sug-t b").innerText()).trim();
     const refused = changes.filter({ hasText: /new criterion/i }).first();
+    const refusedName = (await refused.locator(".ned-sug-t b").innerText()).trim();
     await hit(refused.locator("[data-ned-sugno]"), m, "click");
     await hit(weight.locator("[data-ned-sugok]"), m, "click");
     await expect(page.getByText(new RegExp(`${proposed}`)).first(), m).toBeVisible();
@@ -232,7 +234,14 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.getByText(new RegExp(`${proposed}`)).first(), m).toBeVisible(); // the reload check
     const stored = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
     const mine = (Array.isArray(stored) ? stored : stored.d).find((n) => n.uid === needUid);
-    expect(JSON.stringify(mine.criteria), m + " (x.needs holds the accepted weight)").toContain(String(proposed));
-    expect(JSON.stringify(mine.criteria), m + " (the refused change is not applied)").not.toMatch(/new criterion/i);
+    // where the page keeps a need's criteria (journeys/lib/plant.mjs criteria): n.cr { ids, so, S.w } on the need, each criterion whole in x.spec._add
+    const cid = { "Data pipelines": "c1", "Cloud platforms": "c2", Mentoring: "c3" }[weightName];
+    expect(cid, m + " (the weight line names a criterion of the need)").toBeTruthy();
+    expect(Number(mine.cr?.S?.w?.[cid]), m + " (x.needs holds the accepted weight)").toBe(Number(proposed));
+    expect(Object.values(mine.cr.S.w).reduce((a, v) => a + Number(v), 0), m + " (the weights still total 100)").toBe(100);
+    const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value;
+    const added = ((spec?.d ?? spec)?._add ?? []).filter((c) => (mine.cr.ids ?? []).includes(c.id)).map((c) => c.name);
+    expect(added, m + " (the refused change is not applied)").not.toContain(refusedName);
+    expect(mine.cr.ids, m + " (the refused change is not applied)").toHaveLength(3);
   });
 });

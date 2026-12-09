@@ -80,15 +80,23 @@
     }, 600);
   }
 
+  /* The weight rule: a reason names a criterion by a token or by a word of the criterion's name in its own words (4 letters or more,
+     a final "s" aside), once per reason. Named good in a Select or weak in a Skip, the criterion decided the choice: STEP points; named
+     the other way: half a step back. The weights are then put back to 100 and the one criterion that moves most (3 points or more)
+     is proposed: accepting it spreads the rest over the others in their own proportions (setWeight). */
+  const STEP = 10;
+  const stems = t => new Set(String(t || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/[^a-z0-9]+/).filter(w => w.length >= 4).map(w => w.replace(/s$/, "")));
   function weightLines(id, list) {
     const m = M(), sc = m.crit.filter(c => !c.must); if (!sc.length) return [];
-    const cnt = {}; sc.forEach(c => { cnt[c.id] = { good: 0, weak: 0, d: 0 }; });
-    list.forEach(ch => { (ch.reason.good || []).forEach(k => { const o = cnt[k]; if (!o) return; o.good++; o.d += ch.kind === "yes" ? 1 : -.5; }); (ch.reason.weak || []).forEach(k => { const o = cnt[k]; if (!o) return; o.weak++; o.d += ch.kind === "no" ? 1 : -.5; }); });
+    const cnt = {}, nm = {}; sc.forEach(c => { cnt[c.id] = { good: 0, weak: 0, d: 0 }; nm[c.id] = stems(c.name); });
+    list.forEach(ch => { const r = ch.reason || {}, said = stems(r.text), good = new Set(r.good || []), weak = new Set(r.weak || []);
+      sc.forEach(c => { if (good.has(c.id) || weak.has(c.id)) return; if ([...said].some(w => nm[c.id].has(w))) (ch.kind === "yes" ? good : weak).add(c.id); });
+      good.forEach(k => { const o = cnt[k]; if (!o) return; o.good++; o.d += ch.kind === "yes" ? STEP : -STEP / 2; }); weak.forEach(k => { const o = cnt[k]; if (!o) return; o.weak++; o.d += ch.kind === "no" ? STEP : -STEP / 2; }); });
     const raw = sc.map(c => Math.max(5, (m.S.w[c.id] || 0) + cnt[c.id].d)), tot = raw.reduce((a, b) => a + b, 0) || 1, exact = raw.map(v => v * 100 / tot);
     const to = exact.map(Math.floor); let left = 100 - to.reduce((a, b) => a + b, 0); exact.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { to[i]++; left--; } });
     const out = []; sc.forEach((c, i) => { const from = m.S.w[c.id] || 0, o = cnt[c.id]; if (Math.abs(to[i] - from) < 3) return;
       out.push({ key: `w:${c.id}:${list.length}`, id: c.id, name: c.name, from, to: to[i], good: o.good, weak: o.weak, why: o.good + o.weak ? `Named good in ${o.good} ${o.good === 1 ? "reason" : "reasons"}, weak in ${o.weak}` : "Never named in a reason" }); });
-    return out;
+    return out.sort((a, b) => Math.abs(b.to - b.from) - Math.abs(a.to - a.from)).slice(0, 1);
   }
   function proposals(needId) {
     const id = nkey(needId), list = load(id), skip = new Set(decKeys(id)), a = ai[id] || { state: "none", texts: [], added: [] };

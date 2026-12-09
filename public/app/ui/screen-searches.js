@@ -421,8 +421,9 @@
   const simOf = (K, S) => { const it = itemOf(K, S); return it && it.sim && Array.isArray(it.sim.seeds) ? it.sim : null; };
   const SIM_MAX = 500, SIM_POLL = 1500, SIM_COUNTRIES = new Set(["belgium", "france", "netherlands", "luxembourg", "germany", "united kingdom", "spain", "italy", "switzerland", "ireland", "portugal", "poland"]);
   const simHandle = u => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
-  /* the seeds the route takes: a profile address of the people search, pasted or the person's own; a resume or a person with no address cannot start it */
-  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && simHandle(p.linkedin) ? { address: p.linkedin } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
+  /* the seeds the route takes: a person as { id } (with the person's own profile address when there is one), as the window sends them
+     (screen.js spOut); a pasted address as { address }; a resume cannot start it */
+  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: String(p.id), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
     const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()), t = loc.filter(v => !SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.split(",")[0].trim()).filter(Boolean);

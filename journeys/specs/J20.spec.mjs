@@ -57,6 +57,8 @@ const LOC = {
   needCard: ["css", "[data-pp-to]", "screen-people.js:284|data-pp-to", "people-sheet", true],
   statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.js:650|data-pp-ast", "people-sheet", true],
   addOk: ["css", "[data-pp-addok]", "screen-people.js:651|data-pp-addok", "people-sheet", true],
+  reasonPop: ["css", "[data-rs-pop]", "reason.js|data-rs-pop", "people-sheet", true],
+  reasonAll: ["css", "[data-rs-pop] [data-rs-all] input", "reason.js|data-rs-all", "people-sheet", true],
   dupMerge: ["css", "[data-pp-merge]", "screen-people.js:678|data-pp-merge", "people-dup", true],
   dupSame: ["css", "[data-pp-dsame]", "screen-people.js:775|data-pp-dsame", "people-dup", true],
   dupPair: ["text", "Pair 1 of 2", "screen-people.js:670|Pair ", "people-dup", true],
@@ -82,6 +84,8 @@ async function plantHead({ plant, ids }) {
   // the sample agency's page documents (its people document, its found people, its need) give way to the planted ten
   await plant.resetPageDocs();
   await dropFoundDocs(plant);
+  // the sample CRM's people (the same ten, same e-mails, raw_list.connector "sample") give way too: the two CRM persons planted below are the only doubles
+  await plant.sql("delete from crm_person where raw_list ->> 'connector' = 'sample'");
   const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
   /* the people of a need are its added entries { id, s } (s: the step, 0 Sourced), as People and the person page store them (screen-need.js addedOf) */
   const need = (id, name, team, members) => ({ id, need: name, client: "Brivane Group", clientTeam: team, invented: true, crit: [crit("c1", "Python", 100)], critOK: { at: "2026-12-01T09:00:00Z", by: "Invented recruiter" } /* its criteria confirmed: a score shows (screen-people.js msAll) */, added: members.map((m) => (typeof m === "object" ? m : { id: m, s: 0 })) });
@@ -210,13 +214,19 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("statusSourced").click();
     await expect(L("addOk"), m).toContainText("Add 3 to Backend developer");
     await L("addOk").click();
+    // the add asks why per person first, as every choice of a person does (the reason pop-up of J22.1, reason.js): one reason for all, then Enter saves
+    await L("reasonAll").fill("Same backend stack as the need");
+    await page.keyboard.press("Enter");
+    await expect(L("reasonPop"), m).toHaveCount(0);
     for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
     await page.reload();
     await L("sideMenuPeople").click();
     for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
     const doc = await peopleDoc(); // status home: the people document, stage and the mark per need
     for (const i of [7, 8, 9]) expect(JSON.stringify(doc.find((x) => x.id === p[i].id)), m).toContain(String(head.n2));
-    expect(JSON.stringify(await stored("x.found")), m).toContain(p[7].id); // x.found: the three under N2
+    // the need's own people: N2's added entries in x.needs hold the three (the single document "x.found" is read by the page, never written; it keeps only what a search found)
+    const n2 = ((await stored("x.needs"))?.d ?? []).find((n) => n.id === head.n2);
+    for (const i of [7, 8, 9]) expect(JSON.stringify(n2?.added ?? []), m).toContain(p[i].id);
   });
 
   await step("J20#9", async () => {

@@ -270,26 +270,45 @@ function keep(key, answer) {
   if (cache.size > 200) cache.delete(cache.keys().next().value);
 }
 
+/** The stems of the words of a text: folded, 4 letters or more, a final "s" taken off. */
+const stemsOf = (t) => new Set(fold(String(t ?? "")).split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4).map((w) => w.replace(/s$/, "")));
+
 /**
  * A sample answer (the canned runner: the first case of the step, written for another need) names criteria this need does not
- * have, so every text would be dropped as an unknown id and the reasons card would never show. When the answer is a sample and
- * none of its texts names a criterion of this need, each text is put on this need's own criteria, the most ticked first (then
- * the need's order), and quotes the reasons that tick it. Never used for a model's answer.
+ * have and quotes words its reasons do not hold, so every proposal would be dropped and the reasons card would never show.
+ * When the answer is a sample:
+ * - when none of its texts names a criterion of this need, each text is put on this need's own criteria, the most named first
+ *   (a reason names a criterion by a tick or by a word of the criterion's name in its own words; then the need's order), and
+ *   quotes the reasons that name it;
+ * - when none of the quotes of a new criterion stands in the reasons, it quotes the reasons whose own words name no criterion.
+ * Never used for a model's answer.
  */
 export function mapSampleTexts(out, body) {
-  if (!isObj(out) || !Array.isArray(out.texts) || !out.texts.length) return out;
+  if (!isObj(out)) return out;
   const crit = Array.isArray(body?.need?.criteria) ? body.need.criteria : [];
+  if (!crit.length) return out;
   const ids = new Set(crit.map((c) => c.id));
-  if (!crit.length || out.texts.some((t) => isObj(t) && ids.has(t.id))) return out;
   const reasons = Array.isArray(body.reasons) ? body.reasons : [];
-  const ticks = (id) => reasons.filter((r) => [...(r.good ?? []), ...(r.weak ?? [])].includes(id));
-  const order = crit.map((c, i) => ({ c, i, n: ticks(c.id).length })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.c);
-  const texts = out.texts.slice(0, order.length).map((t, i) => {
-    if (!isObj(t)) return t;
-    const c = order[i];
-    return { ...t, id: c.id, from: ticks(c.id).map((r) => String(r.text ?? "").trim()).filter(Boolean).slice(0, 3) };
-  });
-  return { ...out, texts };
+  const words = (r) => stemsOf(r.text);
+  const nameStems = new Map(crit.map((c) => [c.id, stemsOf(c.name)]));
+  const names = (r, id) => [...(r.good ?? []), ...(r.weak ?? [])].includes(id) || [...words(r)].some((w) => nameStems.get(id).has(w));
+  const quotes = (rs) => [...new Set(rs.map((r) => String(r.text ?? "").trim()).filter(Boolean))];
+  let texts = out.texts;
+  if (Array.isArray(texts) && texts.length && !texts.some((t) => isObj(t) && ids.has(t.id))) {
+    const order = crit.map((c, i) => ({ c, i, n: reasons.filter((r) => names(r, c.id)).length })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.c);
+    texts = texts.slice(0, order.length).map((t, i) => {
+      if (!isObj(t)) return t;
+      const c = order[i];
+      return { ...t, id: c.id, from: quotes(reasons.filter((r) => names(r, c.id))).slice(0, 3) };
+    });
+  }
+  let added = out.added;
+  const said = fold(reasons.map((r) => r.text ?? "").join(" \n "));
+  if (Array.isArray(added) && added.length) {
+    const own = quotes(reasons.filter((r) => ![...words(r)].some((w) => [...nameStems.values()].some((s) => s.has(w))))).slice(0, L.from);
+    added = added.map((a) => (isObj(a) && !(Array.isArray(a.from) && a.from.some((w) => typeof w === "string" && said.includes(fold(w).trim()))) ? { ...a, from: own } : a));
+  }
+  return { ...out, texts, added };
 }
 
 const unavailable = (reason) => ({ available: false, texts: [], added: [], reason, sample: false });

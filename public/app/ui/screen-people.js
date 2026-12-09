@@ -535,6 +535,8 @@
     const pr = CP.person && CP.person.person && CP.person.person.id === id ? CP.person.person : null, L = pr || CP.byId.get(id); if (!L) return null;
     const p = data(K).crm.add(L); if (!p) return null; const my = MY(); my.added = (my.added || []).filter(x => x.id !== p.id).concat([JSON.parse(JSON.stringify(p))]); saveAdded(); Q.M = null; return p;
   }
+  /* the person of Moonshine a line of the copy stands for: the person the line is drawn for (same CRM record, or a double linked by e-mail), else a new entry made from the line */
+  const personOf = (K, id) => bm(K).get(id) || ensureP(K, id);
   function openCopy(K, id) {
     if (CP.cen === id) { CP.cen = null; Q.openKey = null; return; }
     CP.cen = id; Q.openKey = id; Q.person = null; Q.pnNew = true; const L = CP.byId.get(id); CP.person = { loading: true, id };
@@ -630,7 +632,7 @@
     roll: ps => { const K = window.APP, v = ps.map(p => bestM(K, p).sc).filter(x => x != null), avg = v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; return `${avg == null ? "" : `<span class="o01nt-ga">Average score<b class="num">${avg}</b></span>`}<span class="o01nt-gf">${faces(K, ps.map(real).slice(0, 4), 20, 4)}</span>`; },
     bulk: K => COPY ? `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button><button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button><button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>` :`<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>${data(K).real ? `<button class="btn sm" disabled data-tip="${NOW}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button>`}<button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>`,
   });
-  const ticked = K => COPY ? uniq([...T.state.tick].map(k => typeof k === "string" && k.includes(":") ? (ensureP(K, k) || {}).id : (K.P[pid(k)] || {}).id)).map(id => K.P.find(p => p.id === id)).filter(Boolean) : uniq([...T.state.tick].map(pid)).map(i => K.P[i]).filter(Boolean);
+  const ticked = K => COPY ? uniq([...T.state.tick].map(k => typeof k === "string" && k.includes(":") ? (personOf(K, k) || {}).id : (K.P[pid(k)] || {}).id)).map(id => K.P.find(p => p.id === id)).filter(Boolean) : uniq([...T.state.tick].map(pid)).map(i => K.P[i]).filter(Boolean);
 
   /* ---------------- the strip above the table ---------------- */
   function strip(K) {
@@ -897,7 +899,7 @@
         if (e.target.closest(".o01ck,a[href]")) return;
         const cz = e.target.closest("[data-pp-sync],[data-pp-stop],[data-pp-retry],[data-pp-resume],[data-pp-full],[data-pp-dretry],[data-pp-dsame],[data-pp-dtwo]");
         if (cz && !(cz.hasAttribute("data-pp-full") && cz.dataset.arg)) { const z = cz.dataset;
-          if (z.ppFull) { e.stopPropagation(); const p = ensureP(K, z.ppFull); if (p) { cz.dataset.go = "o01-person"; cz.dataset.arg = "p=" + idx(K, p); cz.click(); } return; }
+          if (z.ppFull) { e.stopPropagation(); const p = personOf(K, z.ppFull); if (p) { cz.dataset.go = "o01-person"; cz.dataset.arg = "p=" + idx(K, p); cz.click(); } return; }
           e.stopPropagation();
           if (cz.hasAttribute("data-pp-dsame") || cz.hasAttribute("data-pp-dtwo")) dDecide(K, cz.hasAttribute("data-pp-dsame") ? "same" : "two");
           else if (cz.hasAttribute("data-pp-dretry")) checkDups(K);
@@ -935,7 +937,7 @@
         else if (d.ppSeq != null) { if (!data(K).canContact(K.P[+d.ppSeq])) { K.toast("Do not contact: no sequence for this person"); return; } { const go = () => { const sq = enroll(K, [+d.ppSeq]); if (sq) K.toast(`Not sent: dry run. In ${sq.name}: would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); }; const RS = window.O01REASON, SQ = window.O01SEQ, L = SQ && typeof SQ.all === "function" ? SQ.all() || [] : [], sq = L.find(x => /run/i.test(String(x.state))) || L[0]; /* reason-b (R4): as the ticked add */
           if (RS && RS.askSeq && RS.askSeq(K, data(K), [K.P[+d.ppSeq]], sq ? sq.name : "", go, () => again(K))) return; go(); } }
         else if (d.ppCrm != null) { if (RL(K)) return; Q.crm.add(+d.ppCrm); K.toast(`Sample: ${K.first(K.P[+d.ppCrm])} would be added to the CRM as record ${recId(K, K.P[+d.ppCrm])}. ${NOW}`); }
-        else if (d.ppAddone != null) { let i = +d.ppAddone; if (isNaN(i)) { const q = ensureP(K, d.ppAddone); if (!q) return; i = idx(K, q); } const p = K.P[i], ON = openList(K), f = ON.find(n => !ms(K, p).some(m => m.n === n.i)) || ON[0]; Q.add = { ids: [i], to: f ? f.i : 0, st: 1 }; Q.sheet = "add"; } /* PICKER: an open need (open-rule) */
+        else if (d.ppAddone != null) { let i = +d.ppAddone; if (isNaN(i)) { const q = personOf(K, d.ppAddone); if (!q) return; i = idx(K, q); } const p = K.P[i], ON = openList(K), f = ON.find(n => !ms(K, p).some(m => m.n === n.i)) || ON[0]; Q.add = { ids: [i], to: f ? f.i : 0, st: 1 }; Q.sheet = "add"; } /* PICKER: an open need (open-rule) */
         else if (d.ppTo != null) Q.add.to = +d.ppTo;
         else if (d.ppAst != null) Q.add.st = +d.ppAst;
         else if (t.hasAttribute("data-pp-addok")) { const n = data(K).needs[Q.add.to], M = members(K); let c = 0; if (!n) { Q.sheet = null; again(K); return; }
@@ -986,5 +988,5 @@
   /* review-fix-c (C6), additive: the same person panel for another screen's list (the client page's Candidates); rec = the copy's answer for id. The People page's own state is put back as it was. */
   window.O01PEOPLE.panelFor = (K, id, rec) => { const s = [CP.cen, CP.person, CP.pcF, CP.pcH, Q.pnNew]; CP.cen = id; CP.person = rec || { loading: true, id }; Q.pnNew = false;
     try { return panelCopy(K); } finally { [CP.cen, CP.person, CP.pcF, CP.pcH, Q.pnNew] = s; } };
-  window.O01PEOPLE.placeFor = (K, id, rec) => { const s = CP.person; CP.person = rec; try { const p = ensureP(K, id); return p ? idx(K, p) : -1; } finally { CP.person = s; } }; /* the person's place for the full page (o01-person&p=), as the panel's own "Full profile" */
+  window.O01PEOPLE.placeFor = (K, id, rec) => { const s = CP.person; CP.person = rec; try { const p = personOf(K, id); return p ? idx(K, p) : -1; } finally { CP.person = s; } }; /* the person's place for the full page (o01-person&p=), as the panel's own "Full profile" */
 })();

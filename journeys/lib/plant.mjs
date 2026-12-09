@@ -175,6 +175,9 @@ export function plantFor(databaseUrl) {
     if (!client) {
       const { Client } = pgModule();
       client = new Client({ connectionString: databaseUrl });
+      /* a connection the server ends (the runner drops the scratch database at the end) is let go: the next call connects again */
+      const own = client;
+      own.on("error", () => { if (client === own) client = null; });
       await client.connect();
     }
     return client;

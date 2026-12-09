@@ -104,7 +104,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
   };
   const SIXTH = STAGES[5]; // the sixth step of the funnel ("Submitted"); the plan says "Placed"
-  const hasFilter = async (loc) => loc.evaluate((e) => { const c = getComputedStyle(e); return `${c.backdropFilter} ${c.webkitBackdropFilter} ${c.filter}`; });
+  const hasFilter = async (loc) => loc.evaluate((e) => { const c = getComputedStyle(e), b = getComputedStyle(e, "::backdrop"); return `${c.backdropFilter} ${c.webkitBackdropFilter} ${c.filter} ${b.backdropFilter} ${b.webkitBackdropFilter} ${b.backgroundColor}`; }); // the app's popup layer (.o01ov) is lifted into the top layer by shell.js and blurs and darkens on its ::backdrop (screen.css), as J22 reads it
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.
@@ -168,10 +168,11 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     expect((n.cr?.so ?? []).reduce((a, id) => a + Number(n.cr.S?.w?.[id] ?? 0), 0), m + " (the weights total 100)").toBe(100);
   });
 
+  const BRIEF_CLIENT = '[data-tp="brief"] [data-s-client]'; // the client card of the Brief tab (the Notes tab draws the same card in its rail: screen-need.js:1035, :1097)
   await step("J21#3", async () => {
     const m = "J21: expected: the client card shows the new client";
-    await expect(page.locator("[data-s-client]"), m + " (the card said Kadenwyck Foods SA before)").toContainText("Kadenwyck Foods SA");
-    await expect(page.locator("[data-s-client]"), m).not.toContainText("Ostrelle SA");
+    await expect(page.locator(BRIEF_CLIENT), m + " (the card said Kadenwyck Foods SA before)").toContainText("Kadenwyck Foods SA");
+    await expect(page.locator(BRIEF_CLIENT), m).not.toContainText("Ostrelle SA");
     await hit(page.locator(sel("newClient")), m, "click");
     await expect(page.locator(sel("clientPop")), m).toBeVisible();
     expect(await hasFilter(page.locator(".o01ov, [data-s-clpop]").first()), m + " (the page behind is darkened and blurred)").toMatch(/blur/);
@@ -179,7 +180,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("clientTeam")), m, "fill", "Retail");
     await hit(page.locator(sel("clientOk")), m, "click");
     await expect(page.locator(sel("clientPop")), m + " (the pop-up is gone)").toHaveCount(0);
-    await expect(page.locator("[data-s-client]"), m).toContainText("Ostrelle SA");
+    await expect(page.locator(BRIEF_CLIENT), m).toContainText("Ostrelle SA");
+    await expect.poll(async () => (await needsDoc())?.client, { message: m + " (x.needs holds the new client; the store writes it grouped, about 0.4 s later)", timeout: 5000 }).toBe("Ostrelle SA");
     const n = await needsDoc();
     expect(n.client, m + " (x.needs holds the new client)").toBe("Ostrelle SA");
     expect(n.clientTeam, m).toBe("Retail");

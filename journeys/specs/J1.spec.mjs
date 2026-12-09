@@ -161,7 +161,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     let jobText = raw;
     try {
       const doc = JSON.parse(raw);
-      jobText = doc.input?.text ?? doc.input?.jobText ?? doc.text ?? doc.jobText ?? (typeof doc.input === "string" ? doc.input : raw);
+      jobText = doc.input?.needText ?? doc.input?.text ?? doc.input?.jobText ?? doc.text ?? doc.jobText ?? (typeof doc.input === "string" ? doc.input : raw);
     } catch { /* a plain text case */ }
     // NEW NEED (public/app/ui/screen-newneed.js): client card [data-s-client="<name>"] :350; "Next" button [data-s-next] labelled "Next: job description" :344; tab Paste [data-s-tab="paste"] :402;
     // job text box [data-s-jd] :406; found fields are <mark> inside [data-s-hl] :284 and :406; name box [data-s-title] ("Name of the need") :404.

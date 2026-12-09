@@ -1,0 +1,27 @@
+{
+  "note": "invented test data: the sample answer of the canned runner (the first case). One idea sharpens a criterion in three reasons; three Skips name the terms of the offer, which no criterion holds, and become one new criterion",
+  "input": {
+    "needTitle": "Site manager",
+    "criteria": [
+      { "id": "plan", "name": "Site planning", "kind": "nice", "text": "Plans the work of a building site week by week.", "levels": [] },
+      { "id": "safe", "name": "Safety rules", "kind": "must", "text": "Applies the safety rules of a building site.", "levels": [] }
+    ],
+    "reasons": [
+      { "kind": "yes", "good": ["plan"], "weak": [], "new": [], "text": "planning of three sites at once" },
+      { "kind": "yes", "good": ["plan"], "weak": [], "new": [], "text": "weekly planning shown in the interview" },
+      { "kind": "no", "good": [], "weak": ["plan"], "new": [], "text": "no planning of their own" },
+      { "kind": "no", "good": [], "weak": [], "new": [], "text": "wants to work from home only" },
+      { "kind": "no", "good": [], "weak": [], "new": [], "text": "salary far above the range" },
+      { "kind": "no", "good": [], "weak": [], "new": [], "text": "will not travel to the sites" }
+    ],
+    "today": "2026-12-09"
+  },
+  "expected": {
+    "texts": [
+      { "id": "plan", "level": null, "add": "Plans several sites at once, week by week, and made the planning themselves.", "why": "Three reasons separate people by the planning they made themselves.", "from": ["planning of three sites", "weekly planning", "no planning of their own"] }
+    ],
+    "added": [
+      { "name": "Terms of the offer", "kind": "nice", "text": "Accepts the place of work, the travel and the salary range of the offer.", "why": "Three Skips name the terms of the offer, which no criterion holds.", "from": ["work from home only", "salary far above the range", "will not travel"] }
+    ]
+  }
+}

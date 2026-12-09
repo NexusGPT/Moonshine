@@ -33,9 +33,9 @@
     { id: "title", l: "Job title", ic: "briefcase", to: "Job titles", re: /\b((?:[a-z&]+ ){0,3}(?:managers?|engineers?|planners?|advisors?|controllers?|analysts?|directors?|buyers?))\b/gi, max: 1, add: ["Contract manager"] },
     { id: "client", l: "Client", ic: "building-2", to: "Matched in the CRM" },
     { id: "years", l: "Years of experience", ic: "clock", to: "Years of experience", re: new RegExp(`\\b((?:at least |minimum )?${NUM}\\+? (?:to ${NUM} )?years?(?: or more)?)`, "gi"), add: ["5+ years"] },
-    { id: "ind", l: "Industry", ic: "factory", to: "Industries", re: /\b(infrastructure|energy|rail|grid|utilities|construction|civil works)\b/gi, add: ["Infrastructure"] },
-    { id: "key", l: "Keywords", ic: "text-search", to: "Keywords", re: /\b(contract management|claim management|procurement|tenders?|planning|primavera|fidic|safety|cost control)\b/gi, add: ["contract management"] },
-    { id: "deg", l: "Degree", ic: "graduation-cap", to: "A must-have", re: /\b(master|bachelor|doctorate|phd)\b/gi, add: ["Master"] },
+    { id: "ind", l: "Industry", ic: "factory", to: "Industries", re: /\b(infrastructure|energy|rail|grid|utilities|construction|civil works|payments|banking|finance|fintech|insurance|software|telecoms?|healthcare|retail|logistics)\b/gi, add: ["Infrastructure"] },
+    { id: "key", l: "Keywords", ic: "text-search", to: "Keywords", re: /\b(contract management|claim management|procurement|tenders?|planning|primavera|fidic|safety|cost control|python|java|kotlin|sql|javascript|typescript|scala|spark|kafka|kubernetes|docker|terraform)\b/gi, add: ["contract management"] },
+    { id: "deg", l: "Degree", ic: "graduation-cap", to: "A must-have", re: /\b(master|bachelor|doctorate|phd|degree|diploma)\b/gi, add: ["Master"] },
     { id: "loc", l: "Location", ic: "map-pin", to: "Locations", re: /\b(belgium|brussels|antwerp|ghent|li[eè]ge|flanders|wallonia|luxembourg)\b/gi, add: ["Belgium", "Brussels"] },
     { id: "lang", l: "Languages", ic: "languages", to: "Spoken languages", re: /\b(french|dutch|english|german)\b/gi, add: ["French", "Dutch"] },
   ];
@@ -109,7 +109,8 @@
     p.then(r => {
       if (!r || typeof r !== "object" || S.jd !== text) throw new Error("no reading");
       if (r.title && !S.titled) S.title = String(r.title);
-      const f = r.fields || {}; S.fpres = {}; Object.entries(AIF).forEach(([id, k]) => { const v = f[k]; S.fpres[id] = Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0; });
+      /* the fields a real reading found replace the local reader's; a sample answer (no AI model set) read no text: the local reader's stay */
+      const f = r.fields || {}; S.fpres = r.sample === true ? null : {}; if (S.fpres) Object.entries(AIF).forEach(([id, k]) => { const v = f[k]; S.fpres[id] = Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0; });
       const hand = S.ac.filter(c => c.isNew), hw = Object.fromEntries(hand.filter(c => !c.must).map(c => [c.id, S.w[c.id] || 0])); /* crit-add F2: the criteria added by hand while the drafting ran stay */
       if (XR && !(Array.isArray(r.criteria) && r.criteria.length)) { S.ac = [...hand]; S.w = { ...hw }; norm(); S.drafted = false; }
       if (Array.isArray(r.criteria) && r.criteria.length) {
@@ -933,15 +934,55 @@
     const f = S.srch ? sFields(S.srch) : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
     const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
     S.frun = { busy: true, source: "", found: 0, err: null };
-    fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria }) })
+    Object.assign(s, { runKey: "nn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), runCrit: body.criteria }); X.save("searches");
+    fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria, key: s.runKey }) })
       .then(r => r.ok ? r.json() : r.json().catch(() => null).then(j => { throw new Error((j && j.error && j.error.message) || "The people search did not answer"); }))
       .then(j => { if (!j || !j.runId) throw new Error("The people search did not answer");
         const ppl = Array.isArray(j.people) ? j.people.filter(Boolean) : [];
         Object.assign(s, { runId: j.runId, run: { id: j.runId }, state: j.status === "done" ? "Done" : "Running", found: (j.progress && +j.progress.found) || ppl.length, last: new Date().toISOString() }); X.save("searches");
-        if (ppl.length && typeof window.O01NEEDADD === "function") window.O01NEEDADD(n, ppl, { search: s.name, s: at });
-        S.frun = { busy: false, source: String(j.source || ""), found: s.found, err: j.error ? String(j.error) : null }; })
+        S.frun = { busy: false, source: String(j.source || ""), found: s.found, err: j.error ? String(j.error) : null };
+        return runAdd(K, X, n, s, at, ppl); })
       .catch(e => { S.frun = { busy: false, source: "", found: 0, err: String((e && e.message) || "The people search did not answer") }; })
       .then(() => { if (S.created) keepMade(); redraw(K); });
+  }
+  /* runAdd: the people of the first run join the need (O01NEEDADD); the search is marked runIn so they are added once.
+     The open need page or New need is drawn again with them. */
+  function runAdd(K, X, n, s, at, ppl) {
+    return Promise.all(ppl.map(p => runPerson(K, X, p, s.name))).then(qs => { qs = qs.filter(Boolean);
+      if (qs.length && typeof window.O01NEEDADD === "function") window.O01NEEDADD(n, qs, { search: s.name, s: at });
+      s.runIn = true; X.save("searches");
+      if (document.querySelector("#view .o01nn")) again(K); else if (qs.length && document.querySelector("#view .scr.v-o01-need")) K.redraw(); });
+  }
+  /* runBack: a page that was left (a reload) before the first run answered reads that run and adds its people to the need, once:
+     by the run id kept on the search (GET /api/v3/people-search/run/:id), else by the click key of the start, which answers the
+     same run (POST /api/v3/people-search/run with the same criteria and key: no second run). */
+  function runBack(K, X) {
+    const at = S.madeAt, s = at != null && Array.isArray(X.searches) ? X.searches[at] : null;
+    if (!XR || !s || !(s.runId || s.runKey) || s.runIn || S.back) return;
+    const n = X.needs.find(x => x && x.i === s.need) || X.needs[s.need] || null; if (!n) return;
+    S.back = true;
+    const ask = s.runId ? fetch("/api/v3/people-search/run/" + encodeURIComponent(s.runId), { credentials: "same-origin" })
+      : fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: s.runCrit, key: s.runKey }) });
+    ask.then(r => r.ok ? r.json() : null)
+      .then(j => { if (!j || !j.runId) return; const ppl = Array.isArray(j.people) ? j.people.filter(Boolean) : [];
+        if (!s.runId) Object.assign(s, { runId: j.runId, run: { id: j.runId }, state: j.status === "done" ? "Done" : "Running", found: (j.progress && +j.progress.found) || ppl.length, last: new Date().toISOString() });
+        if (!S.frun || S.frun.busy) S.frun = { busy: false, source: String(j.source || ""), found: s.found || ppl.length, err: j.error ? String(j.error) : null };
+        return runAdd(K, X, n, s, at, ppl); })
+      .catch(() => null).then(() => { S.back = false; });
+  }
+  /* runPerson: one person of a run (the server's shape, people-connector.mjs personOf) as a person of the page, a Promise of it or null.
+     A person the page already holds is that person: the same id, or the sample person whose roster id the sample people search answers.
+     Anyone else is kept as a found record (X.keepFound), with the run's fields in the page's shape. */
+  function runPerson(K, X, p, search) {
+    if (!p || p.id == null) return Promise.resolve(null);
+    const id = String(p.id), had = K.P.find(q => q && (String(q.id) === id || (p.source === "sample" && q.roster === id)));
+    if (had) return Promise.resolve(had);
+    if (typeof X.keepFound !== "function") return Promise.resolve(null);
+    const name = String(p.name || ""), parts = name.split(/\s+/).filter(Boolean), exp = Array.isArray(p.experience) ? p.experience : [];
+    const q = { id, pdl: true, name, short: name, initials: parts.slice(0, 2).map(w => w[0].toUpperCase()).join(""), headline: p.headline || "", location: p.location || "",
+      current: [p.title, p.company].filter(Boolean).join(" at "), company: p.company || "", skills: Array.isArray(p.skills) ? p.skills : [], languages: Array.isArray(p.languages) ? p.languages : [],
+      positions: exp.map(e => ({ title: e.title || "", company: e.company || "", from: e.from || null, to: e.to || null })), education: Array.isArray(p.education) ? p.education : [] };
+    return X.keepFound(q, { search }).catch(() => null);
   }
   /* "the sample people search", "the people search": the run's connector named in the screens' word */
   const onSearch = src => `the ${src && !/\s/.test(src) && src === src.toLowerCase() ? src + " " : ""}${window.APPSERVICE.searchName}`;
@@ -954,7 +995,7 @@
     const rec = [["building-2", "Client", S.pool ? "No client, for the pool" : [S.client, S.team].filter(Boolean).join(" · ")], ["file-text", "Job description", S.req != null && S.tab === "crm" ? `From CRM, ${S.jd.trim().split(/\s+/).length} words` : `${S.jd.trim().split(/\s+/).length} words`],
       ["list-checks", "Criteria", `${S.sc.reduce((a, g) => a + g.inc.length + g.exc.length, 0)} search values · ${S.ac.filter(c => c.must).length} must-haves · ${sc.length} scored`], ["scale", "Weights", src.t], ["calendar-clock", "Schedule", sentence()]];
     return `<div class="o01nn-dn">
-      <section class="card o01nn-hero o01nn-in" style="--i:1"><span class="o01nn-big">${K.ic("check")}</span><div class="t"><h2>The need is created</h2><small>${K.esc(S.title || "New need")} · ${K.esc(S.pool ? "for the pool" : [S.client, S.team].filter(Boolean).join(" · "))} · saved in Moonshine</small></div><span class="sp"></span>
+      <section class="card o01nn-hero o01nn-in" style="--i:1"><span class="o01nn-big">${K.ic(S.saving ? "loader" : "check")}</span><div class="t"><h2>${S.saving ? "Saving the need" : "The need is created"}</h2><small>${K.esc(S.title || "New need")} · ${K.esc(S.pool ? "for the pool" : [S.client, S.team].filter(Boolean).join(" · "))} · ${S.saving ? "being saved in Moonshine" : "saved in Moonshine"}</small></div><span class="sp"></span>
         <button class="btn" data-s-again>${K.ic("plus")}Another need</button>${S.cal === "now" && top.length ? `<button class="btn" data-go="o01-need">Open the need${K.ic("arrow-right")}</button><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button>` : `<button class="btn pri" data-go="o01-need">Open the need${K.ic("arrow-right")}</button>`}</section>
       <div class="o01nn-body">
         <div class="o01nn-col">
@@ -1010,6 +1051,7 @@
           Object.assign(S, { client: String(pk.client), team: tm, pool: false, req: null, reqObj: null, boId: null, place: null, tab: "paste", tpl: null, file: false, jd: "", title: "", titled: false, wby: null, reqNoText: false, ac: XR ? [] : S.ac, w: XR ? {} : S.w, drafted: false }); loadWeights(X); } }
       if (!BODY[st]) st = "start";
       if (S.reopen) { S.reopen = false; if (S.created && st !== "done") { st = "done"; setTimeout(() => K.setState("done"), 0); } } /* a reload after Create: the done step of the need just made */
+      if (st === "done" && S.created) runBack(K, X); /* a first run the page left before it answered */
       S.max = Math.max(S.max, at(st));
       const offer = S.offer && st === "start" ? `<p class="o01rf-draft" data-rf-draft>${K.ic("file-clock")}<span>You started a need: <b>${K.esc(S.offer.title)}</b></span><button class="btn xs" data-rf-continue>Continue</button><button class="btn xs" data-rf-discard>Discard</button></p>` : "";
       const out = `<div class="o01 o01nn ${S.quiet ? "quiet" : ""} ${S.swap ? "swap" : ""}" data-step="${st}">${offer}${head(K, X, st)}${stepper(K, st)}${BODY[st](K, X)}${foot(K, X, st)}${st === "criteria" ? popHtml(K, X) + askHtml(K) + (window.O01CRPOP ? window.O01CRPOP.html(K, X) : "") : ""}</div>`; if (st !== "done") persist(); return out;
@@ -1081,7 +1123,10 @@
         /* renidly-run A8: "Run the search now" opens the need's first search on the Searches screen and starts its run there (window.O01SRGO, as the need page's Run now) */
         if (t.hasAttribute("data-s-runnow")) { const at = S.madeAt, s = at != null ? X.searches[at] : null; if (!s) return K.toast("The first search was not found");
           if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function") X.confirmSearch(s, X.needs[s.need]); if (window.O01SRGO) window.O01SRGO(at); K.go("o01-searches", null, "s=" + at); return K.setState("one"); }
-        if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X); K.toast(`${n.need} created and saved`); firstRun(K, X, n); } return go(STEPS[i + 1][0]); }
+        if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X);
+          /* the done step says "The need is created" once the store has written it; the first run starts then */
+          if (XR && window.AppStore && typeof window.AppStore.flush === "function") { S.saving = true; window.AppStore.flush().then(() => { S.saving = false; K.toast(`${n.need} created and saved`); firstRun(K, X, n); redraw(K); }); }
+          else { K.toast(`${n.need} created and saved`); firstRun(K, X, n); } } return go(STEPS[i + 1][0]); }
         if (t.hasAttribute("data-s-back")) return go(STEPS[Math.max(0, i - 1)][0]);
         if (d.sStep) return go(d.sStep);
         if (d.sClient != null) { if (S.client !== d.sClient || S.pool) { S.client = d.sClient; S.pool = false; if (S.carry) { S.carry = null; S.boId = null; S.place = null; } const ts = teamsOf(X, S.client); S.team = ts[0] || null; if (curReq(X) && curReq(X).c !== S.client) { S.req = null; S.reqObj = null; S.boId = null; S.place = null; S.reqNoText = false; S.reqErr = null; } if (S.req == null && S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X);

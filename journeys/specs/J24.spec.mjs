@@ -15,6 +15,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { crmWord } from "../lib/crm-word.mjs";
+import { CAST } from "../lib/signin.mjs";
 
 const CRM_WORD = () => crmWord(process.cwd()); // the CRM product's word, found at run time (journeys/lib/crm-word.mjs); never written here
 
@@ -200,7 +201,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_sync_run"))[0].n, { message: m, timeout: 60000 }).toBe(before + 1);
     await expect.poll(async () => (await plant.sql("select state from crm_sync_run order by started_at desc limit 1"))[0].state, { message: m, timeout: 60000 }).toBe("done");
     const [last] = await plant.sql("select started_by, ended_at, progress from crm_sync_run order by started_at desc limit 1");
-    expect(last.started_by, m).toBe("R1"); // started by R1
+    expect(["R1", CAST.R1.email], m).toContain(last.started_by); // started by R1: its id (the built-in copy) or its e-mail (the copy through a CRM connector, routes/v3/crm-sync.mjs)
     expect(last.ended_at, m).not.toBeNull();
     expect(Object.keys(last.progress ?? {}).length, m).toBeGreaterThan(0); // per-object counts
     const shown = (await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? [];
