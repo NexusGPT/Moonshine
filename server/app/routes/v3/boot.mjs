@@ -61,14 +61,14 @@ async function readState(ctx, { pre, skip }) {
   return { docs, at, me };
 }
 
-/* The person part: the caller's own name (typed at sign-up) and team name, read by the caller's own identity; nulls when
+/* The person part: the caller's own name (typed at sign-up), team name and role in that team ("member" or "partner", the team lead), read by the caller's own identity; nulls when
    there is no member row or no team (and with no session: the state part's refusal) */
 async function personPart(ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the person");
-  if (!c.userId || !ctx.db) return { name: null, team: null };
-  try { const p = await readPersonByIdentity(ctx.db, String(c.userId)); return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null }; }
-  catch (e) { if (e?.pgCode === NO_TABLE) return { name: null, team: null }; throw e; }
+  if (!c.userId || !ctx.db) return { name: null, team: null, role: null };
+  try { const p = await readPersonByIdentity(ctx.db, String(c.userId)); return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null, role: p.role }; }
+  catch (e) { if (e?.pgCode === NO_TABLE) return { name: null, team: null, role: null }; throw e; }
 }
 
 /* One part: { status, body } as its own route would answer it (the router's error shape on a refusal). */

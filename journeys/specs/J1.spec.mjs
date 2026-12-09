@@ -73,15 +73,19 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       people: (await state.db.sql("select value from app_state where key = 'data'"))[0]?.value,
       needs: (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value,
       clients: (await state.db.sql("select count(*)::int as n from crm_company"))[0].n,
+      contacts: (await state.db.sql("select count(*)::int as n from crm_contact"))[0].n,
       sequences: (await state.db.sql("select value from app_state where key = 'x.sequences'"))[0]?.value,
     });
-    const listOf = (v) => (Array.isArray(v) ? v : (v?.people ?? v?.needs ?? v?.sequences ?? v?.items ?? []));
+    // a page document is stored in the envelope the page reads, { v, d } (public/app/ui/store.js get); the sequences document is { list, ... }
+    const listOf = (v) => { const d = v && typeof v === "object" && "d" in v ? v.d : v; return Array.isArray(d) ? d : (d?.people ?? d?.needs ?? d?.list ?? d?.items ?? []); };
     const c = await counts();
     const people = listOf(c.people);
     expect(people.length, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(10);
     expect(people.every((p) => p && (p.sample === true || p.isSample === true || p.sampleMark)), "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(true);
     expect(listOf(c.needs).length, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(1);
-    expect(c.clients, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(3);
+    // the signed step: "invented clients with contacts" in the database
+    expect(c.clients, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBeGreaterThan(0);
+    expect(c.contacts, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBeGreaterThan(0);
     expect(listOf(c.sequences).length, "J1: expected: terminal prints the app's address (the cut tree has no start command)").toBe(1);
     state.countsAtStart = { people: people.length, needs: listOf(c.needs).length, clients: c.clients, sequences: listOf(c.sequences).length };
 
@@ -175,7 +179,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
   await step("J1#6", async () => {
     expect(typeof app.startCopy, `J1#6: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     const needsBefore = (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
-    const listOf = (v) => (Array.isArray(v) ? v : (v?.needs ?? v?.items ?? []));
+    const listOf = (v) => { const d = v && typeof v === "object" && "d" in v ? v.d : v; return Array.isArray(d) ? d : (d?.needs ?? d?.items ?? []); };
     expect(listOf(needsBefore).length, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(1);
     const runsBefore = (await state.db.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n;
     // Criteria step: "Next" [data-s-next] (screen-newneed.js:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.js:11);

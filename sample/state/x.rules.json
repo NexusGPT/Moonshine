@@ -141,6 +141,46 @@
      ]
     }
    ]
+  },
+  "c5": {
+   "parts": [
+    {
+     "kind": "calc",
+     "measure": "found",
+     "secs": [
+      "about",
+      "exp",
+      "skills"
+     ],
+     "groups": [
+      {
+       "words": [
+        "warehouse"
+       ]
+      },
+      {
+       "words": [
+        "scheduled",
+        "nightly"
+       ]
+      }
+     ],
+     "steps": [
+      {
+       "at": 0,
+       "s": 0
+      },
+      {
+       "at": 1,
+       "s": 6
+      },
+      {
+       "at": 2,
+       "s": 10
+      }
+     ]
+    }
+   ]
   }
  }
 }

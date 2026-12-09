@@ -30,10 +30,14 @@ const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 /* The page's store.js sends gen (its code's generation, store.js GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
    documents that point at needs by place) that carries a base (every page since the two-writers change does) and no gen, or one below MIN_GEN, is
    refused 426 upgrade-required and writes nothing: the older store.js keeps the key unsaved and tries again every 5 s until the tab is reloaded.
-   A PUT without base keeps last-writer-wins, as before. MIN_GEN and store.js GEN change together. */
-export const MIN_GEN = 1;
+   A PUT without base keeps last-writer-wins, as before. MIN_GEN and store.js GEN change together.
+   Generation 2: "data" (the people and the found people's lines) is refused too when its save names a generation below MIN_GEN: a page of
+   generation 1 merges two kept lines of one found person into one when it saves "data" and loses the second line's marks. A save of "data"
+   that names no generation is read as before (GUARDED_GEN: the keys refused by the generation they name, not by its absence). */
+export const MIN_GEN = 2;
 export const GUARDED = Object.freeze(["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]);
-export const refuseOld = (key, body) => GUARDED.includes(key) && !!body && body.base !== undefined && !(Number.isInteger(body.gen) && body.gen >= MIN_GEN);
+export const GUARDED_GEN = Object.freeze(["data"]);
+export const refuseOld = (key, body) => !!body && body.base !== undefined && (GUARDED.includes(key) ? !(Number.isInteger(body.gen) && body.gen >= MIN_GEN) : GUARDED_GEN.includes(key) && Number.isInteger(body.gen) && body.gen < MIN_GEN);
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 /** Scope names this route refuses: their rows are the server's own documents. */
 export const SERVER_SCOPES = Object.freeze(["server"]);

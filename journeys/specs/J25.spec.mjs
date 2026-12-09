@@ -22,7 +22,7 @@ const LOC = {
   tabTeams: { sel: '.o01cl2-menu [data-cl2-tab="teams"]', src: "public/app/ui/screen-client.js:123", screen: "o01-client", pre: [] },
   tabActivity: { sel: '.o01cl2-menu [data-cl2-tab="activity"]', src: "public/app/ui/screen-client.js:123", screen: "o01-client", pre: [] },
   tabContacts: { sel: '.o01cl2-menu [data-cl2-tab="contacts"]', src: "public/app/ui/screen-client.js:123", screen: "o01-client", pre: [] },
-  panelBody: { sel: ".o01cl2-panel", src: "public/app/ui/screen-client.js", screen: "o01-client", pre: [] },
+  panelBody: { sel: ".o01cl2-panel.on", src: "public/app/ui/screen-client.js (one panel per tab; the open tab's panel has the class on)", screen: "o01-client", pre: [] },
   tileRelationship: { sel: '[data-cl2-tile="relationship"]', src: "public/app/ui/screen-client.js:197 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)", screen: "o01-client", pre: [] },
   tileAcceptance: { sel: '[data-cl2-tile="acceptance"]', src: "public/app/ui/screen-client.js:198 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)", screen: "o01-client", pre: [] },
   tilePlaced: { sel: '[data-cl2-tile="placed"]', src: "public/app/ui/screen-client.js:200 (drawn from the CRM copy through /api/v3/copy, which answers 401 without a sign-in: the sample mode draws none, listed)", screen: "o01-client", pre: [] },
@@ -54,14 +54,20 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
     { crm_id: `${n}1`, name: names.a, state: 1, town: "Ghent", expertise_area: "Software", main_manager_id: manager, name_search: names.a.toLowerCase() },
     { crm_id: `${n}2`, name: names.b, state: 1, town: "Antwerp", expertise_area: "Software", main_manager_id: manager, name_search: names.b.toLowerCase() },
     { crm_id: `${n}3`, name: names.c, state: 1, town: "Leuven", expertise_area: "Food", main_manager_id: manager, name_search: names.c.toLowerCase() }]);
-  const contacts = Array.from({ length: 7 }, (_, i) => ({ crm_id: `${n}${10 + i}`, company_id: `${n}1`, first_name: roster[i].firstName, last_name: roster[i].lastName, role: "Invented contact", email: `contact${i}@example.com`, state: 1, main_manager_id: manager }));
+  // the Teams tab lists the teams the contacts state (crm_contact.department: server/app/crm-copy/read/client.mjs:64)
+  const contacts = Array.from({ length: 7 }, (_, i) => ({ crm_id: `${n}${10 + i}`, company_id: `${n}1`, first_name: roster[i].firstName, last_name: roster[i].lastName, role: "Invented contact", department: "Data platform", email: `contact${i}@example.com`, state: 1, main_manager_id: manager }));
   await plant.rows("crm_contact", contacts);
   await plant.rows("crm_opportunity", [{ crm_id: `${n}20`, title: "Data engineer", state: 1, company_id: `${n}1`, main_manager_id: manager, active_positionings: 5 }, { crm_id: `${n}21`, title: "Backend developer", state: 1, company_id: `${n}1`, main_manager_id: manager, active_positionings: 2 }]);
-  await plant.rows("crm_positioning", [1, 2, 3, 4, 5].map((k) => ({ crm_id: `${n}3${k}`, person_id: `candidate:${n}${k}`, opportunity_id: `${n}20`, state: k <= 2 ? 2 : k === 3 ? 3 : 1 })));
+  // placed now: an accepted proposal (state 2) whose mission ends after today (server/app/crm-copy/read/client.mjs:72): the first one
+  const inSixtyDays = new Date(Date.now() + 60 * 864e5).toISOString().slice(0, 10);
+  await plant.rows("crm_positioning", [1, 2, 3, 4, 5].map((k) => ({ crm_id: `${n}3${k}`, person_id: `candidate:${n}${k}`, opportunity_id: `${n}20`, state: k <= 2 ? 2 : k === 3 ? 3 : 1, ...(k === 1 ? { end_date: inSixtyDays } : {}) })));
   await plant.rows("crm_action", [{ crm_id: `${n}40`, type_of: 1, about_kind: "company", about_id: `${n}1`, company_id: `${n}1`, body: "Invented call about the data platform", action_date: stamp, main_manager_id: manager }]);
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 0, int: 0 };
   const need = (i, title) => ({ need: title, client: names.a, found: 10, new: 0, kept: 2, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i, g: i, domain: "brivane-group.example", week: 1, tone: "ink", col: "#0078d7" });
-  await plant.state("x.needs", { v: "1.2", d: [need(0, "Data engineer"), need(1, "Backend developer")] }); // N1 and N2
+  // the criteria and weights of the team Data platform, kept with its needs as the page stores them (plant.criteria)
+  const crit = [["c1", "Data pipelines", 50], ["c2", "Cloud platforms", 30], ["c3", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }));
+  const needs = await plant.criteria([need(0, "Data engineer"), need(1, "Backend developer")].map((x) => ({ ...x, crit })));
+  await plant.state("x.needs", { v: "1.2", d: needs }); // N1 and N2
   await plant.state("x.inbox", { v: 1, d: { c: { dragos: { unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person: 3, replies: [] } } } });
 
   await step("J25#1", async () => {
@@ -123,7 +129,8 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
   await step("J25#5", async () => {
     MSG = "J25: expected: every line of the card";
     await go(at(page, "tabContacts"));
-    const lines = at(page, "contactsCard").locator(".o01cl2-rows > *");
+    // the first lines are in .o01cl2-rows, the others in .o01cl2-xtra, shown when it has the class open (screen-client.js:154, fold :274)
+    const lines = at(page, "contactsCard").locator(".o01cl2-rows > *, .o01cl2-xtra.open .in > *");
     await expect(lines, "J25: expected: every line of the card (3 lines before the unfold)").toHaveCount(3);
     await go(at(page, "contactsFold"));
     await expect(lines, MSG).toHaveCount(7);

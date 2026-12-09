@@ -43,7 +43,7 @@
       const r = x.status === 200 ? JSON.parse(x.responseText) : null, st = r && typeof r.status === "number" ? r.status : x.status;
       startStatus = st;
       if (r && r.crm && r.signin) window.APPBOOT = { crm: r.crm, signin: r.signin };
-      if (st === 200 && r) { Object.assign(stored, r.docs || {}); Object.assign(at, r.at || {}); for (const k in stored) seen[k] = JSON.stringify(stored[k]); me = r.me ? { ...r.me, ...(r.person && r.person.status === 200 && r.person.body ? { name: r.person.body.name, team: r.person.body.team } : {}) } : null; online = true; } /* the person part: the name and the team */
+      if (st === 200 && r) { Object.assign(stored, r.docs || {}); Object.assign(at, r.at || {}); for (const k in stored) seen[k] = JSON.stringify(stored[k]); me = r.me ? { ...r.me, ...(r.person && r.person.status === 200 && r.person.body ? { name: r.person.body.name, team: r.person.body.team, role: r.person.body.role } : {}) } : null; online = true; } /* the person part: the name and the team */
       else lastError = "the state answered " + st;
     } catch (e) { lastError = String((e && e.message) || e); }
   }
@@ -225,7 +225,7 @@
   const OVR = {};
   function saveBody(key, value) { if (OFF || OLDER || !(key in docs) || !value || typeof value !== "object") return; OVR[key] = JSON.parse(JSON.stringify(value)); dirty.add(key); clearTimeout(timer); timer = setTimeout(flush, 400); badge(); }
   const readCopy = key => { if (!(key in seen)) return null; let v = null; try { v = JSON.parse(seen[key]); } catch (e) { return null; } return v && typeof v === "object" && v.v === ver[key] ? v : null; };
-  const GEN = 1;
+  const GEN = 2; /* the generation of this code, sent with every save; server/app/routes/v3/state.mjs MIN_GEN changes with it */
   let OLDER = false; const OLDER_LINE = "This tab runs an older Moonshine. Reload to keep working."; 
   const NID = "uid", uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
   function keepById(base, mine, theirs, idOf) {

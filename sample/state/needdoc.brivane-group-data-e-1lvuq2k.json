@@ -1,0 +1,34 @@
+{
+ "_format": "Invented data: a document of the sample agency, written into table app_state by scripts/seed-sample.mjs on an empty database. The sample need's own document (public/app/ui/need-doc.js): its job text in paragraphs, the criteria block and the notes block.",
+ "key": "needdoc.brivane-group-data-e-1lvuq2k",
+ "v": 1,
+ "d": {
+  "blocks": [
+   {
+    "id": "job",
+    "t": "job",
+    "x": "Brivane Group is looking for a data engineer for its plant data team in Ghent. The team keeps the data of three plants: the project costs, the schedules and the site reports, read by the engineers every morning."
+   },
+   {
+    "id": "jp0",
+    "t": "p",
+    "x": "You build and run the data pipelines that bring these sources together, in SQL and Python, and you keep the warehouse the reports read from. You have built data pipelines for at least three years."
+   },
+   {
+    "id": "jp1",
+    "t": "p",
+    "x": "Work on engineering or construction data is a strong plus. You work in Dutch with the plant teams and in English with the client's group. The role is based in Ghent, two days a week on site."
+   },
+   {
+    "id": "crit",
+    "t": "crit"
+   },
+   {
+    "id": "notes",
+    "t": "notes"
+   }
+  ],
+  "notes": [],
+  "files": []
+ }
+}

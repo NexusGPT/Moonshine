@@ -276,8 +276,8 @@
     const p = K.P[t.p], d = t.draft, own = C(t).own, txt = Q.text[t.id] != null ? Q.text[t.id] : Q.draft && d ? d.t : "";
     const to = t.ch === "ol" ? `Reply by ${window.APPSERVICE.email}` : t.ch === "web" ? `Reply by ${window.APPSERVICE.email}, to the address of the form` : "Reply on " + (t.ch === "rec" ? "LinkedIn Recruiter" : window.APPSERVICE.network);
     if (own != null && own !== ME) return `<div class="o01ib-cp ro">${K.ic("lock")}<span>${K.esc(bN(K, own))} holds this thread. You can read it.</span><button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button><button class="btn sm pri" data-s-nt="${t.p}">${K.ic("plus")}New thread</button></div>`;
-    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? "AI not reached: sample shown" : Q.ai === "ok" ? "Written by Moonshine AI" : "";
-    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${d ? d.why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>` : ""}
+    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? "AI not reached: sample shown" : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : "Written by Moonshine AI") : ""; /* a sample answer is not the AI's own: its line says so below */
+    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${d ? d.why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
       ${Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
@@ -530,7 +530,7 @@
     Q.ai = "wait"; Q.draft = true; again(K);
     const person = { name: p.name, headline: p.current, city: K.city(p), years: p.years_total, positions: (p.positions || []).slice(0, 3).map(x => ({ title: x.title, company: x.company, from: x.from, to: x.to })), lastMessage: (t.msgs.filter(m => m.by === "them").slice(-1)[0] || {}).t || "" };
     Promise.resolve().then(() => window.AppStore.ai("write-message", { person, need: { title: n.need, client: n.client }, step: { channel: CH[t.ch][0], intent: "reply" }, tone, language: langOf(t) }))
-      .then(r => { if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text"); Q.text[id] = r.text.trim(); if (Q.sel === id) Q.ai = "ok"; })
+      .then(r => { if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text"); Q.text[id] = r.text.trim(); (Q.smp = Q.smp || {})[id] = r.sample === true; if (Q.sel === id) Q.ai = "ok"; })
       .catch(() => { Q.text[id] = t.draft ? t.draft.t : (Q.text[id] || ""); if (Q.sel === id) Q.ai = "fail"; })
       .then(() => { if (Q.sel === id) { Q.draft = true; again(K); } });
   }

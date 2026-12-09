@@ -17,6 +17,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { readFileSync } from "node:fs";
+import { dropFoundDocs } from "../lib/plant-j20.mjs";
 
 /*LOC-BEGIN*/
 const LOC = {
@@ -78,10 +79,14 @@ const SCORE1 = 87;
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
   const n1 = ids.next(), n2 = ids.next(), crm5 = ids.next(), crm8 = ids.next(), run = ids.next();
+  // the sample agency's page documents (its people document, its found people, its need) give way to the planted ten
+  await plant.resetPageDocs();
+  await dropFoundDocs(plant);
   const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
   const need = (id, name, team, members) => ({ id, need: name, client: "Brivane Group", clientTeam: team, invented: true, crit: [crit("c1", "Python", 100)], members });
   await plant.doc("x.needs", [need(n1, "Data engineer", "Data platform", people.map((p) => p.id)), need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])]);
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, years: 3 + i * 2,
+  // contact.workEmail: the mail the page sends to the doubles check (screen-people.js dMails); a CRM person with the same mail is the person's one line
+  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, contact: { workEmail: p.email }, years: 3 + i * 2,
     score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: i === 1 ? "Selected" : "Sourced", marks: { [n1]: i === 1 ? { stage: "Selected", score: SCORE1 } : {} } })) });
   const crmPerson = (n, p) => ({ id: `candidate:${n}`, kind: "candidate", crm_id: String(n), first_name: p.firstName, last_name: p.lastName, title: p.headline, emails: [p.email], name_search: p.name.toLowerCase() });
   await plant.rows("crm_person", [crmPerson(crm5, people[4]), crmPerson(crm8, people[7])]); // the duplicate pairs: a CRM person with the same e-mail
@@ -106,8 +111,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await reachPeople(m); // side menu Sourcing > People
     await expect(L("row"), m).toHaveCount(10); // the tile "people" equals the table's rows (compare)
     await expect(L("tilePeople"), m).toBeVisible();
-    const tile = /(\d+)\s+people in Moonshine/.exec(await page.locator("#view").innerText());
-    expect(tile && Number(tile[1]), m).toBe(10); // compare: the tile and the rows
+    // compare: the tile and the rows; the tile's number rolls up to its value (screen-people.js rollNums), so it is read until it settles
+    await expect(page.locator("[data-pp-total]"), m).toHaveText("10");
     for (const t of ["tileDup", "tileRemoved"]) await expect(L(t), m).toBeVisible();
     for (const t of ["tileCrm", "tileFurthest"]) await expect(L(t).first(), m).toBeVisible();
     await expect(L("qValue"), m).toHaveCount(0); // absent before the click

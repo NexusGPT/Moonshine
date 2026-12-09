@@ -27,20 +27,101 @@
    "tone": "ink",
    "week": 2,
    "uid": "smpneed1",
-   "people": ["id:sample-1", "id:sample-2", "id:sample-3", "id:sample-4", "id:sample-5", "id:sample-6", "id:sample-7", "id:sample-8", "id:sample-9", "id:sample-10"],
-   "added": [
-    { "id":"id:sample-1", "s": 4, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-2", "s": 3, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-3", "s": 3, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-4", "s": 2, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-5", "s": 1, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-6", "s": 1, "at": "2026-12-01T07:00:00Z" },
-    { "id":"id:sample-7", "s": 0, "at": "2026-12-08T07:00:00Z" },
-    { "id":"id:sample-8", "s": 0, "at": "2026-12-08T07:00:00Z" },
-    { "id":"id:sample-9", "s": 0, "at": "2026-12-08T07:00:00Z" },
-    { "id":"id:sample-10", "s": 0, "at": "2026-12-08T07:00:00Z" }
+   "people": [
+    "id:sample-1",
+    "id:sample-2",
+    "id:sample-3",
+    "id:sample-4",
+    "id:sample-5",
+    "id:sample-6",
+    "id:sample-7",
+    "id:sample-8",
+    "id:sample-9",
+    "id:sample-10"
    ],
-   "sample": true
+   "added": [
+    {
+     "id": "id:sample-1",
+     "s": 4,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-2",
+     "s": 3,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-3",
+     "s": 3,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-4",
+     "s": 2,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-5",
+     "s": 1,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-6",
+     "s": 1,
+     "at": "2026-12-01T07:00:00Z"
+    },
+    {
+     "id": "id:sample-7",
+     "s": 0,
+     "at": "2026-12-08T07:00:00Z"
+    },
+    {
+     "id": "id:sample-8",
+     "s": 0,
+     "at": "2026-12-08T07:00:00Z"
+    },
+    {
+     "id": "id:sample-9",
+     "s": 0,
+     "at": "2026-12-08T07:00:00Z"
+    },
+    {
+     "id": "id:sample-10",
+     "s": 0,
+     "at": "2026-12-08T07:00:00Z"
+    }
+   ],
+   "sample": true,
+   "cr": {
+    "ids": [
+     "c1",
+     "c2",
+     "c3",
+     "c4",
+     "c5",
+     "c6"
+    ],
+    "so": [
+     "c3",
+     "c4",
+     "c5",
+     "c6"
+    ],
+    "S": {
+     "w": {
+      "c3": 20,
+      "c4": 15,
+      "c5": 50,
+      "c6": 15
+     },
+     "neutral": 3,
+     "from": "team"
+    }
+   },
+   "critOK": {
+    "at": "2026-12-02T09:00:00Z",
+    "by": "Sample agency"
+   }
   }
  ]
 }

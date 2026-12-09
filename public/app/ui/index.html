@@ -26,7 +26,7 @@ else if (window.AppStore && !window.AppStore.off && window.APPBOOT && window.APP
   if (WD && WD.access === "first sign-in") { document.documentElement.style.visibility = "hidden"; location.replace("/app/welcome/index.html#team"); }
 }
 /* a page the browser kept in its memory (Back after a sign-out) is read again, so the gate asks the server once more */
-window.addEventListener("pageshow", function (e) { if (e.persisted && window.AppStore && !window.AppStore.off) location.reload(); });</script><script src="words.js"></script><script src="../_kit/brand.js"></script><script src="ai-badge.js"></script><script src="../_vendor/lucide.min.js"></script>
+window.addEventListener("pageshow", function (e) { if (e.persisted && window.AppStore && !window.AppStore.off) location.reload(); });</script><script src="words.js"></script><script src="../_kit/brand.js"></script><script src="ai-badge.js"></script><script src="ai-sample-line.js"></script><script src="../_vendor/lucide.min.js"></script>
 <script src="../_kit/alts.js"></script><script src="../_kit/routes.js"></script>
 <script src="../_kit/tip.js"></script>
 <script src="logos/index.js"></script>

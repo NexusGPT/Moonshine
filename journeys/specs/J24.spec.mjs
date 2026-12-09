@@ -26,7 +26,9 @@ const LOC = {
   find: ["css", "[data-t-q]", "screen-table.js:118|data-t-q", "people", true],
   count: ["css", "[data-t-count]", "screen-table.js:349|data-t-count", "people", true],
   match: ["css", "[data-t-row] mark", "screen-table.js:107|mark", "people", true],
-  tileSources: ["text", "Sources", "screen-people.js:600|Sources", "people", true],
+  tileSources: ["text", "Sources", "screen-people.js:612|Sources", "people", true],
+  sourcesLine: ["css", ".o01pp-strip .o01pp-src1", "screen-people.js:611|o01pp-src1", "people", true], // the sources on the count tile; the Sources tile is hidden below 1360 px (lane-people.css:191)
+  copyTime: ["css", "[data-pp-copy] small[data-tip]", "screen-people.js:373|data-pp-copy", "people", true], // the copy tile; its tip names the time of the last copy
   sync: ["css", "[data-pp-sync]", "screen-people.js:356|data-pp-sync", "people", true],
   syncLine: ["css", "[data-pp-total]", "screen-people.js:284|data-pp-total", "people", true],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.js:284|data-t-view", "people", true],
@@ -35,6 +37,10 @@ const LOC = {
   viewFree: ["css", '[data-t-view="free60"]', "screen-people.js:284|data-t-view", "people", true],
   viewInNeed: ["css", '[data-t-view="inneed"]', "screen-people.js:284|data-t-view", "people", true],
   viewNotContacted: ["css", '[data-t-view="notcontacted"]', "screen-people.js:284|data-t-view", "people", true],
+  viewsMore: ["css", '[data-t-menu="vmore"]', "screen-table.js:113|data-t-menu=\"vmore\"", "people", true],
+  quickFilter: ["css", ".o01nt-qfs .o01nt-qf", "screen-table.js:219|o01nt-qf", "people", true],
+  quickValue: ["css", "[data-t-qv]", "screen-table.js:137|data-t-qv", "people", true],
+  reasonIn: ["css", "[data-rs-pop] [data-rs-in]", "reason.js:130|data-rs-in", "people-sheet", true],
   chip: ["css", ".o01nt-fc", "screen-table.js:228|o01nt-fc", "people", true],
   panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
   addToNeed: ["css", "aside.o01pp-pn [data-pp-addone]", "screen-people.js:538|data-pp-addone", "people-panel", true],
@@ -56,15 +62,17 @@ async function plantHead({ plant, ids }) {
   await plant.doc("x.needs", [{ id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", invented: true, crit: [crit("c1", "Python", 100)] }]);
   await plant.data({ invented: true, people: people.map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
   const today = new Date().toISOString().slice(0, 10), in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
-  const person = (n, kind, first, last, title, email, availability) => ({ id: `${kind}:${n}`, kind, crm_id: String(n), first_name: first, last_name: last, title, emails: [email],
-    availability, real_availability: availability, state: 1, name_search: `${first} ${last}`.toLowerCase() });
+  // state of a consultant: 1 on the bench, 2 on a mission (RESOURCE_STATE of the CRM connector's codes)
+  const person = (n, kind, first, last, title, email, availability, state = 1) => ({ id: `${kind}:${n}`, kind, crm_id: String(n), first_name: first, last_name: last, title, emails: [email],
+    availability, real_availability: availability, state, name_search: `${first} ${last}`.toLowerCase() });
   await plant.rows("crm_person", [
     person(yara, "resource", "Yara", "Pellinor", "Consultant", "yara.pellinor@example.test", today),
-    person(tomas, "resource", "Tomas", "Grenwald", "Consultant", "tomas.grenwald@example.test", in30),
+    person(tomas, "resource", "Tomas", "Grenwald", "Consultant", "tomas.grenwald@example.test", in30, 2),
     person(mira, "candidate", people[0].firstName, people[0].lastName, people[0].headline, people[0].email, null),
   ]);
   await plant.rows("crm_positioning", [{ crm_id: String(pos), person_id: `resource:${yara}`, opportunity_id: String(ids.next()), state: 1, comments: "Interview with Brivane Group" }]);
-  await plant.rows("crm_action", [{ crm_id: String(act), type_of: 1, about_kind: "resource", about_id: `resource:${yara}`, body: "Interview with Brivane Group", action_date: new Date() }]);
+  // an action is about a person by its kind and its plain crm_id (server/app/crm-copy/read/person.mjs:57)
+  await plant.rows("crm_action", [{ crm_id: String(act), type_of: 1, about_kind: "resource", about_id: String(yara), body: "Interview with Brivane Group", action_date: new Date() }]);
   await plant.rows("crm_sync_run", [{ id: `run-${run}`, kind: "nightly", started_by: "journey-plant", started_at: todayAt(7), ended_at: todayAt(8), state: "done", progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } } }]);
   return { n1, people, yara, tomas, mira, run };
 }
@@ -85,9 +93,11 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("sideMenuPeople").click();
     await expect(rowOf(YARA), m).toBeVisible(); // every person of the CRM copy and of the searches
     await expect(rowOf(TOMAS), m).toBeVisible();
-    await expect(L("tileSources"), m).toBeVisible();
-    await expect(page.locator("#view"), m).toContainText("08:00"); // the tile's time of the last copy (compare with the planted run)
-    await expect(rowOf(MIRA), m).toHaveCount(1); // Mira Talvesk listed once (M38)
+    await expect(L("tileSources").or(L("sourcesLine")).filter({ visible: true }).first(), m).toContainText(/CRM/); // the sources: the Sources tile, or its line on the count tile when the window is narrow
+    await expect(L("copyTime"), m).toHaveAttribute("data-tip", /08:00/); // the tile's time of the last copy (compare with the planted run)
+    // P01 of the CRM copy has its own line, beside P01 of the searches (signed J24.1: every person of the CRM copy and of the searches; two records with one e-mail are merged on the duplicates tile, J20)
+    await expect(L("row").and(page.locator(`[data-t-row="candidate:${head.mira}"]`)), m).toHaveCount(1);
+    await expect(rowOf(MIRA).first(), m).toBeVisible();
     const before = await L("row").count();
     await L("find").fill("Pell");
     await expect(L("row"), m).toHaveCount(1);
@@ -107,13 +117,32 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
 
   await step("J24#3", async () => {
     const m = M("the view and filters kept for the person");
-    for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"]) await expect(L(v), m).toBeVisible();
+    // each view is a tab, or, when the tabs do not fit the width, an entry of "More" (screen-table.js:111, vMore)
+    for (const v of ["viewAll", "viewConsultants", "viewBench", "viewFree", "viewInNeed", "viewNotContacted"]) {
+      const id = LOC[v][1].match(/"(.+)"/)[1];
+      const tab = page.locator(`.o01nt-vt [data-t-view="${id}"]`);
+      if (await tab.isVisible()) continue;
+      await L("viewsMore").click();
+      await expect(page.locator(`[data-t-vmi="${id}"]`), m).toBeVisible();
+      await L("viewsMore").click();
+      await expect(page.locator(`[data-t-vmi="${id}"]`), m).toHaveCount(0);
+    }
     await expect(rowOf(TOMAS), m).toBeVisible();
     await L("viewBench").click();
     await expect(L("viewBench"), m).toHaveClass(/on/);
     await expect(rowOf(YARA), m).toBeVisible();
     await expect(rowOf(TOMAS), m).toHaveCount(0);
+    // a quick filter: the filter set is shown as a chip and can be removed (a view sets no filter chip: screen-table.js:228 draws S.f)
+    await expect(L("chip"), m).toHaveCount(0);
+    await L("quickFilter").first().click();
+    await expect(L("quickValue").first(), m).toBeVisible();
+    await L("quickValue").first().click();
+    await page.keyboard.press("Escape");
     await expect(L("chip").first(), m).toBeVisible(); // the filters shown, removable
+    await L("chip").first().locator("[data-t-fx]").click();
+    await expect(L("chip"), m).toHaveCount(0);
+    // the page writes its documents 0.4 s after the last change (store.js save): the reload waits for the stored view
+    await expect.poll(async () => JSON.stringify(await stored("ui.table") ?? null), { message: m }).toMatch(/"view":"bench"/);
     await page.reload();
     await L("sideMenuPeople").click();
     await expect(L("viewBench"), m).toHaveClass(/on/); // kept for the person
@@ -128,11 +157,11 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await rowOf(YARA).locator(LOC.rowName[1]).first().click();
     await expect(L("panel"), m).toContainText(YARA);
     await expect(L("panel"), m).toContainText("Interview with Brivane Group"); // the CRM history
-    await expect(L("addToNeed"), m).toBeVisible();
+    await expect(L("addToNeed").first(), m).toBeVisible(); // the panel has "Add to a need" in its body and in its footer
     await expect(L("panel"), m).not.toContainText("Open in the CRM"); // signed J24.4: "Open in the CRM" is on the person's full page (screen-person.js:484)
     expect(await L("panel").innerText(), m).not.toMatch(new RegExp(CRM_WORD(), "i")); // never the product's name
     await expect(L("needCard"), m).toHaveCount(0);
-    await L("addToNeed").click();
+    await L("addToNeed").first().click();
     await expect(L("needCard").first(), m).toBeVisible();
   });
 
@@ -142,6 +171,11 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("needCard").filter({ hasText: "Data engineer" }).click();
     await L("statusSourced").click();
     await L("addOk").click();
+    // the add asks "Why Selected?" for a person with no saved yes on the need (screen-people.js:906, reason.js): a reason, then Save
+    await expect(L("reasonIn").first(), m).toBeVisible();
+    await L("reasonIn").first().fill("Knows the data platform (invented reason)");
+    await L("reasonIn").first().press("Enter"); // Enter saves a valid reason (the Save button's key)
+    await expect(page.locator("[data-rs-pop]"), m).toHaveCount(0);
     await expect(L("panelNeed").filter({ hasText: "Data engineer" }), m).toContainText("Sourced");
     await page.reload();
     await L("sideMenuPeople").click();

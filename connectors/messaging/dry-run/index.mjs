@@ -1,5 +1,5 @@
 /* The dry-run messaging connector (kind "messaging", name "dry-run"): the default. It connects without a key and sends
-   nothing, ever: a message, an invitation, an InMail and a mail each answer state "dry-run" and write a dry-run record
+   nothing, ever: a network message, an invitation, a paid message and an e-mail each answer state "dry-run" and write a dry-run record
    of what would have been sent. No request leaves this machine; no switch turns real sending on here (a connector for
    an outside service does that behind its own switch). Contract: server/connectors/contracts/messaging.mjs; guide:
    docs/connectors/messaging.md. From the seed's send gate (connectors/messaging/unipile/lib/send-gate.mjs, gateSend):
@@ -20,15 +20,17 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.mjs";
 
 /* The four channels, [id, label]. Written as pairs: scripts/check-policies.mjs (service-names) reads each
-   `label: "..."` of an index.mjs as the name of an outside service, and these labels are plain words of the screens. */
+   `label: "..."` of an index.mjs as the name of an outside service, and these labels are plain words of the screens.
+   The ids are the page's (public/app/ui/words.js reads "network" and "email"); a label written as a phrase ("a ...", "an ...")
+   is read by the page as no name, so the screens draw their neutral words. */
 export const CHANNELS = Object.freeze([
-  ["message", "a message"],
+  ["network", "a network message"],
   ["invitation", "an invitation"],
-  ["inmail", "an InMail"],
-  ["email", "a mail"],
+  ["paid", "a paid message"],
+  ["email", "an e-mail"],
 ].map(([id, label]) => Object.freeze({ id, label })));
 /* the channels that carry a subject */
-const WITH_SUBJECT = new Set(["inmail", "email"]);
+const WITH_SUBJECT = new Set(["paid", "email"]);
 const KEEP = 500;
 
 const filled = (v) => typeof v === "string" && v.trim() !== "";

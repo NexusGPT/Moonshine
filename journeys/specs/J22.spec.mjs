@@ -57,14 +57,25 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   const [p05, p06, p07, p08, p09, p10] = people.slice(4);
   const n1 = ids.next();
   const needUid = `need-${n1}`;
-  await plant.doc("x.needs", [{ uid: needUid, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found: 10, added: people.map((p) => p.id), note: "invented record for journey J22",
-    criteria: [{ name: "Data pipelines", weight: 50 }, { name: "Cloud platforms", weight: 30 }, { name: "Mentoring", weight: 20 }],
-    people: people.map((p, i) => ({ id: p.id, name: p.name, score: SCORES[i], stage: i < 4 ? (i < 2 ? STAGES[1] : STAGES[2]) : STAGES[0], readings: { "Data pipelines": i % 2 ? "weak" : "good", "Cloud platforms": i === 8 ? "weak" : "good", "Mentoring": "good" } })) }]);
-  await plant.data({ invented: true, people: people.map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
+  /* the need as the page stores one: its people by id in "added", each with the step stored with the add (a.s: P01 and P02
+     Selected, P03 and P04 Contacted, the others Sourced; screen-need.js:410-412), its criteria where the page's writer keeps them */
+  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
+  await plant.doc("x.needs", await plant.criteria([{ uid: needUid, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found: 10, note: "invented record for journey J22",
+    added: people.map((p, i) => ({ id: p.id, s: i < 2 ? 1 : i < 4 ? 2 : 0 })),
+    crit: [crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)],
+    critOK: { at: "2026-12-01T09:00:00.000Z", by: "Ilse Marvent" } }])); // the criteria confirmed, as confirmCrit stores it (data.js:465): the people are scored
+  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced" })) });
   const row = (p) => page.locator(sel("row")).filter({ hasText: p.name }).first();
   const popup = () => page.locator(sel("popup"));
   const panel = () => page.locator(sel("panel"));
-  const choices = async () => (await plant.sql("select key, value from app_state where key like $1 order by key", [`choices.${needUid}.%`]));
+  /* the page keys a need by its id, else "<client>|<need>" (screen-need.js:50, NKEY), and stores its choices under
+     "choices.<that key, lower case, every other sign a dash>.<n>" (reason.js:25-26 and :34) */
+  const choiceKey = "Brivane Group|Data engineer".toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+  // the choices stored for the need, one entry per choice: a document holds up to 50 of them, in the envelope { v, d: [...] }
+  const choices = async () => (await plant.sql("select key, value from app_state where key ~ $1 order by key", [`^choices\\.${choiceKey.replace(/[.]/g, "\\.")}\\.[0-9]+$`]))
+    .flatMap((r) => (Array.isArray(r.value?.d) ? r.value.d : []).map((c) => ({ key: r.key, value: c })));
+  // waits until the database holds n choices: the page's store writes 0.4 s after the last change (store.js:7)
+  const stored = (n, msg) => expect.poll(async () => (await choices()).length, { message: msg }).toBe(n);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async (p) => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
@@ -74,7 +85,10 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Data engineer" }).first();
   const tick = (p, m) => hit(row(p).locator("[data-t-tick]"), m, "check");
-  const openSkip = async (p, m) => { await tick(p, m); await hit(page.locator(sel("bulkSkip")), m, "click"); }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
+  /* "Mark as selected" keeps the ticks (data-s-keep, screen-table.js:492) and a reload keeps them too (ui.table): the bar's "Clear"
+     drops them first, so the skip is of this one person only */
+  const untick = async (m) => { const clear = page.locator("[data-t-untick]"); if (await clear.count()) await hit(clear.first(), m, "click"); await expect(page.locator(".o01tb.ppl [data-t-tick]:checked"), m).toHaveCount(0); };
+  const openSkip = async (p, m) => { await untick(m); await tick(p, m); await hit(page.locator(sel("bulkSkip")), m, "click"); }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
   let proposed = null;
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
@@ -102,7 +116,11 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(save, m + " (Save is off until each line has a reason)").toBeDisabled();
     await hit(page.locator(sel("popupAll")), m, "fill", "Strong pipeline work"); // "Same reason for all"
     await expect(save, m).toBeEnabled();
-    await save.click();
+    // the typed words open the menu of criteria over Save (Escape there cancels the pop-up, reason.js:182); Save's own key, Enter in the
+    // reason line, saves (reason.js:151)
+    await page.keyboard.press("Enter");
+    await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
+    await stored(2, m + " (two choices stored)");
     for (const p of [p05, p06]) await expect(row(p).locator(".o01stt"), m).toHaveText(STAGES[1]);
     await hit(row(p05).locator(".who .t"), m, "click");
     await expect(panel(), m + " (compare: the side panel says Selected too)").toContainText(STAGES[1]);
@@ -120,10 +138,14 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     expect((await choices()).length, m + " (2 choices before)").toBe(2);
     await openSkip(p10, m);
     await expect(popup(), m).toContainText(p10.name);
-    await hit(page.locator(sel("popupAll")), m, "fill", "Too junior for the team");
-    await hit(page.locator(sel("popupSave")), m, "click");
-    await expect(row(p10).locator(sel("skipPill")), m).toBeVisible();
+    // one person: the pop-up draws that person's line only ("Same reason for all" comes with two or more, reason.js:171)
+    await hit(page.locator(sel("popupIn")), m, "fill", "Too junior for the team");
+    await expect(page.locator(sel("popupSave")), m).toBeEnabled();
+    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
+    await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
+    await expect(row(p10).locator(".o01stt"), m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.js:326)").toContainText("Skipped");
     await expect(row(p10), m).toContainText(/skipped/i);
+    await stored(3, m + " (a third choice)");
     const found = await choices();
     expect(found.length, m + " (a third choice)").toBe(3);
     expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Too junior for the team");
@@ -132,15 +154,22 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   await step("J22#3", async () => {
     const m = "J22: expected: the reason names criteria good or weak, and own words";
     await openSkip(p09, m);
-    await hit(page.locator(sel("popupAll")), m, "fill", "Wants remote only");
+    // typing in the reason line offers the criteria of the need; a picked criterion becomes a token and empties the line (reason.js:142-144),
+    // so the own words are typed after the pick
+    await hit(page.locator(sel("popupIn")), m, "fill", "Cloud");
     await expect(page.locator(sel("popupMenu")), m + " (the criteria of the need, good or weak for P09)").not.toHaveCount(0);
     await expect(page.locator("[data-rs-menu]"), m).toContainText("Cloud platforms");
     await expect(page.locator("[data-rs-menu]"), m).toContainText(/New criterion/);
-    await expect(page.locator(".o01ov [data-ai-badge], .o01ov .ai-note").or(page.getByText("Sample answer: no AI is connected")).first(), m + " (the sample-answer line)").toBeVisible();
+    // the sample-answer line: the app's one copy is AiBadge.badge (ai-badge.js:13, data-ai-sample), in the pop-up or its menu
+    await expect(page.locator("[data-rs-pop] [data-ai-sample]").or(page.getByText("Sample answer: no AI is connected")).first(), m + " (the sample-answer line)").toBeVisible();
     await hit(page.locator(sel("popupMenu")).filter({ hasText: "Cloud platforms" }), m, "click");
     await expect(page.locator(sel("popupToken")), m).toContainText("Cloud platforms");
-    await hit(page.locator(sel("popupSave")), m, "click");
-    const mine = (await choices()).map((c) => JSON.stringify(c.value)).find((t) => t.includes("Wants remote only"));
+    await hit(page.locator(sel("popupIn")), m, "fill", "Wants remote only");
+    await expect(page.locator(sel("popupSave")), m).toBeEnabled();
+    await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
+    await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
+    await stored(4, m + " (the skip of P09 stored)");
+    const mine =(await choices()).map((c) => JSON.stringify(c.value)).find((t) => t.includes("Wants remote only"));
     expect(mine, m + " (the skip of P09 is stored with the own words)").toBeTruthy();
     expect(mine, m).toContain("Cloud platforms");
     expect(mine.toLowerCase(), m).toContain("weak");
@@ -157,6 +186,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.locator("aside.o01pn .o01rs-tk"), m).toContainText("Data pipelines");
     await page.keyboard.press("Enter");
     await expect(panel(), m + " (the next person opens)").toContainText(p08.name);
+    await stored(before + 1, m + " (one more choice)");
     const found = await choices();
     expect(found.length, m + " (one more choice)").toBe(before + 1);
     expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Data pipelines");
@@ -172,6 +202,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await hit(page.locator("[data-pf-rs] [data-rs-in]"), m, "fill", "Salary above the range");
     await page.keyboard.press("Enter");
     await expect(page.locator(".o01pf-who"), m).toContainText(/skipped/i);
+    await stored(before + 1, m + " (one more choice)");
     const found = await choices();
     expect(found.length, m + " (one more choice)").toBe(before + 1);
     expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Salary above the range");

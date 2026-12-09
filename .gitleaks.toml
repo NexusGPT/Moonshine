@@ -29,4 +29,6 @@ regexes = [
   '''^companyFounded$''',
   # a made-up key of one earlier commit of a test, before it carried the word invented
   '''^flo_live_9Kx2Lm8Rt4Vb7Nc3Kd6Hs1Pw5Zy0Ae$''',
+  # an invented password of one earlier commit of a click test
+  '''^vantreck-jar-0421$''',
 ]

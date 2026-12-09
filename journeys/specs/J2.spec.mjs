@@ -7,7 +7,7 @@
 import { test, expect, step } from "../lib/journey.mjs";
 import { plantFor } from "../lib/plant.mjs";
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 
 const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
@@ -19,6 +19,8 @@ const PEOPLE = [
   { id: "p22", name: "Quillon Varga", headline: "Site engineer", email: "quillon.varga@example.com", location: "Leuven", skills: ["sites"], positions: [], history: [] },
   { id: "p23", name: "Quillon Feltrane", headline: "Cost engineer", email: "quillon.feltrane@example.com", location: "Brussels", skills: ["costs"], positions: [], history: [] },
 ];
+
+const NEEDS = [{ id: "n21", title: "Site engineer", client: { id: "c1", name: "Talmerei Systems" }, state: "open", openedOn: null, owner: null, description: null }];
 
 function section(md, headingRe) {
   const lines = md.split("\n");
@@ -39,28 +41,42 @@ const firstCommand = (text) => {
   const span = /`([^`\n]+)`/.exec(text);
   return span ? span[1].trim() : "";
 };
+/* A command in its own process, awaited without blocking this one: the CRM stand-in answers from this process. */
+const runAsync = (cmd, args, { cwd, env, timeout = 120_000 }) => new Promise((resolve) => {
+  const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "", stdout = "";
+  child.stdout.on("data", (c) => { out += c; stdout += c; });
+  child.stderr.on("data", (c) => { out += c; });
+  const timer = setTimeout(() => child.kill("SIGTERM"), timeout);
+  child.once("close", (code) => { clearTimeout(timer); resolve({ out, stdout, code }); });
+});
 const run = (cwd, command, extraEnv = {}) => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
-  const r = spawnSync("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv }, encoding: "utf8", timeout: 120_000 });
-  return { out: `${r.stdout ?? ""}${r.stderr ?? ""}`, code: r.status };
+  return runAsync("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv } });
 };
 const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
 
-/** The source of the agency's connector folder: the five functions read the stand-in. wrongShape: listPeople answers a bare list. */
-function connectorSource(url, wrongShape) {
+/** The source of the agency's connector folder, as the CRM guide says: create({ env }) answers the connector, the key comes
+    from the environment variable keyVar or from connect.test({ key }); the five functions read the stand-in. wrongShape:
+    listPeople answers a bare list. */
+function connectorSource(url, wrongShape, keyVar) {
   return [
     `// Invented connector of the agency Talmerei Systems (journey test J2). Reads the stand-in at ${url}.`,
+    `import { ConnectorError } from "../../../server/connectors/errors.mjs";`,
     `const base = ${JSON.stringify(url)};`,
-    `const call = async (p) => { const r = await fetch(base + p, { headers: { authorization: process.env.TALMEREI_CRM_KEY ?? "" } }); if (!r.ok) throw Object.assign(new Error("refused"), { code: "refused" }); return r.json(); };`,
-    `export default {`,
+    `export default function create({ env = process.env } = {}) {`,
+    `let key = env.${keyVar} ?? "";`,
+    `const call = async (p, k = key) => { const r = await fetch(base + p, { headers: { authorization: k } }); if (r.status === 404) throw new ConnectorError("not-found"); if (!r.ok) throw new ConnectorError("refused"); return r.json(); };`,
+    `return {`,
     `  label: "talmerei",`,
-    `  connect: { test: async () => { try { await call("/people"); return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
-    `  listNeeds: async () => ({ items: [], next: null }),`,
-    `  getNeed: async () => { throw Object.assign(new Error("not-found"), { code: "not-found" }); },`,
+    `  connect: { test: async ({ key: typed } = {}) => { try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
+    `  listNeeds: async () => ({ items: (await call("/needs")).items, next: null }),`,
+    `  getNeed: async ({ id }) => { const n = (await call("/needs")).items.find((x) => x.id === id); if (!n) throw new ConnectorError("not-found"); return n; },`,
     wrongShape ? `  listPeople: async () => (await call("/people")).items,` : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
-    `  getPerson: async ({ id }) => (await call("/people")).items.find((p) => p.id === id),`,
+    `  getPerson: async ({ id }) => { const p = (await call("/people")).items.find((x) => x.id === id); if (!p) throw new ConnectorError("not-found"); return p; },`,
     `  listClients: async () => ({ items: [{ id: "c1", name: "Talmerei Systems", site: null, own: true }], next: null }),`,
     `};`,
+    `}`,
     ``,
   ].join("\n");
 }
@@ -106,13 +122,16 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#3", async () => {
     const msg = "J2: expected: the five functions call the agency's CRM; the key file is ignored by git";
     expect(typeof app.standIn?.service, `J2#3: needs the runner part L5: ${L5}`).toBe("function");
-    st.standIn = await app.standIn.service("crm", { key: KEY, people: PEOPLE });
-    st.keyVar = (/\b[A-Z][A-Z0-9_]*_KEY\b/.exec(st.guide) ?? [""])[0];
+    st.standIn = await app.standIn.service("crm", { key: KEY, people: PEOPLE, needs: NEEDS });
+    // the guide names the key's variable as a form, for example `MOONSHINE_KEY_CRM_<NAME>`: <NAME> is the folder's name in upper case
+    const form = /`([A-Z][A-Z0-9_]*)<NAME>`/.exec(st.guide);
+    st.keyVar = form ? `${form[1]}TALMEREI` : "";
     expect(st.keyVar !== "", msg).toBe(true);
-    writeFileSync(path.join(folder, "index.mjs"), connectorSource(st.standIn.url, false));
+    writeFileSync(path.join(folder, "index.mjs"), connectorSource(st.standIn.url, false, st.keyVar));
     writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n`);
     const script = "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
-    const r = spawnSync("node", ["--env-file=.env", "--input-type=module", "-e", script, path.join(folder, "index.mjs")], { cwd: copy, encoding: "utf8", env: { ...process.env, TALMEREI_CRM_KEY: KEY } });
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));
+    const r = await runAsync("node", ["--env-file=.env", "--input-type=module", "-e", script, path.join(folder, "index.mjs")], { cwd: copy, env });
     const names = (() => { try { return JSON.parse(r.stdout).items.map((p) => p.name); } catch { return []; } })();
     expect(names, msg).toEqual(PEOPLE.map((p) => p.name));
     const status = git(copy, ["status", "--short"]).stdout;
@@ -127,9 +146,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // "set in moonshine.settings.yaml, under connectors:   crm: talmerei", exit 0, or "<n> of <m> fail", exit 1 (scripts/test-connector.mjs:19-24).
     const readmeOfFolder = path.join(folder, "README.md");
     expect(existsSync(readmeOfFolder), msg).toBe(true);
-    const command = firstCommand(section(readFileSync(readmeOfFolder, "utf8"), /test it/i));
-    expect(command !== "", msg).toBe(true);
-    const good = run(copy, command, { [st.keyVar]: KEY });
+    // the README was copied from the sample's folder: its command names the sample; the builder types the agency's folder
+    const command = firstCommand(section(readFileSync(readmeOfFolder, "utf8"), /test it/i)).replace(/\bcrm sample\b/, "crm talmerei");
+    expect(command, msg).toMatch(/crm talmerei/);
+    const good = await run(copy, command, { [st.keyVar]: KEY });
     expect(good.out, msg).toMatch(/pass/i);
     expect(good.out, msg).toMatch(/all pass/);
     expect(good.out, msg).toMatch(/crm:\s*talmerei/);
@@ -137,8 +157,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // a second copy of the folder whose list function answers a wrong shape
     const wrong = path.join(copy, "connectors", "crm", "talmerei-wrong");
     cpSync(folder, wrong, { recursive: true });
-    writeFileSync(path.join(wrong, "index.mjs"), connectorSource(st.standIn.url, true));
-    const bad = run(copy, command.replace(/talmerei/g, "talmerei-wrong"), { [st.keyVar]: KEY });
+    writeFileSync(path.join(wrong, "index.mjs"), connectorSource(st.standIn.url, true, st.keyVar));
+    const bad = await run(copy, command.replace(/talmerei/g, "talmerei-wrong"), { [st.keyVar]: KEY });
     expect(bad.out, msg).toMatch(/FAIL[^\n]*listPeople/);
     expect(bad.code, msg).not.toBe(0);
     rmSync(wrong, { recursive: true, force: true });
@@ -175,13 +195,15 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = "J2: expected: Connections opens";
     expect(typeof app.startCopy, `J2#7: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.signIn, `J2#7: needs the runner part L3: ${L3}`).toBe("function");
-    await app.signIn(page, "A0");
-    await expect(page.getByText("Noor Example", { exact: true }).first(), msg).toBeVisible();
+    // the app of the copy, started at J2#6 (not the runner's own app); the person chip [data-me-menu] shows a signed-in Home
+    await app.signIn(page, "A0", { url: st.started.url });
+    await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     // side menu: group "Setup" with the items Connections and Team (public/app/_kit/routes.js:14, a[data-go="o01-connections"]); the Connections screen draws one row [data-cc-row] per provider
     // (public/app/ui/screen-connections.js:394), so no row is on Home and rows are on the screen.
-    await expect(page.locator("[data-cc-row]"), msg).toHaveCount(0);
+    // the Connections screen draws one tile [data-cx-tile] per connector of the settings (public/app/ui/screen-connections.js, strip())
+    await expect(page.locator("[data-cx-tile]"), msg).toHaveCount(0);
     await page.locator('a[data-go="o01-connections"]').click();
-    await expect(page.locator("[data-cc-row]").first(), msg).toBeVisible();
+    await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
   });
 
   await step("J2#8", async () => {

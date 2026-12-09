@@ -41,20 +41,22 @@ const hit = async (loc, m, method, ...args) => { await (method === "setInputFile
 test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
   const [co, mobile, store, n1] = ids.take(4);
   await plant.doc("x.needs", [{ uid: `need-${n1}`, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], state: "searching", mine: true, found: 0, note: "invented record for journey J29" }]);
-  await plant.rows("crm_company", [{ crm_id: `co-${co}`, name: "Lumenhal SAS", name_search: "lumenhal sas" }]);
+  // a client no other journey plants: the journeys share one scratch database, and a second client of the same name gives two cards
+  await plant.rows("crm_company", [{ crm_id: `co-${co}`, name: "Quessmoor Labs", name_search: "quessmoor labs" }]);
+  // open requests: state 5 "Open" (OPPORTUNITY_STATE of the CRM connector's codes; 1 is "GO", a won request)
   await plant.rows("crm_opportunity", [
-    { crm_id: `opp-${mobile}`, title: "Mobile developer", state: 1, company_id: `co-${co}`, description: "Mobile developer at Lumenhal SAS, based in Ghent. You write Kotlin for our apps. You speak Dutch and English." },
-    { crm_id: `opp-${store}`, title: "Store manager", state: 1, company_id: `co-${co}`, description: null },
+    { crm_id: `opp-${mobile}`, title: "Mobile developer", state: 5, company_id: `co-${co}`, description: "Mobile developer at Quessmoor Labs, based in Ghent. You write Kotlin for our apps. You speak Dutch and English." },
+    { crm_id: `opp-${store}`, title: "Store manager", state: 5, company_id: `co-${co}`, description: null },
   ]);
   // two rules of contact: a person at a client ruled out; a person a colleague contacted in the last 30 days
   await plant.doc("x.team", { rules: [{ text: "A person at a client we have ruled out" }, { text: "A person a colleague contacted in the last 30 days" }] });
-  const brief = { name: "lumenhal-store-brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% invented brief for journey J29: a store manager in Bruges with retail experience\n") };
+  const brief = { name: "quessmoor-store-brief.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% invented brief for journey J29: a store manager in Bruges with retail experience\n") };
   const searchDoc = async () => JSON.stringify((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? null);
   const toJobDescription = async (request, m) => {
     await page.goto("/app/ui/index.html");
     await hit(page.locator(sel("homeNew")), m, "click");
     await hit(page.locator(sel("createNeed")), m, "click");
-    await hit(page.locator(sel("clientCard")).filter({ hasText: "Lumenhal SAS" }), m, "click");
+    await hit(page.locator(sel("clientCard")).filter({ hasText: "Quessmoor Labs" }), m, "click");
     await hit(page.locator(sel("request")).filter({ hasText: request }).first(), m, "click");
     await hit(page.locator(sel("next")), m, "click"); // the Job description step
   };
@@ -166,7 +168,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     expect(layer.bg, m + " (and darkened)").toMatch(/rgba/);
     await hit(page.locator(".o01sheet textarea").first(), m, "fill", "Store manager in Bruges with retail experience");
     await hit(page.locator('.o01sheet input[type="file"]'), m, "setInputFiles", brief);
-    await expect(page.locator(".o01sheet"), m).toContainText("lumenhal-store-brief.pdf");
+    await expect(page.locator(".o01sheet"), m).toContainText("quessmoor-store-brief.pdf");
     await expect(page.locator(".o01sheet"), m + " (the filters detected)").toContainText(/Bruges/);
     await expect(page.locator(".o01sheet").getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
     await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");

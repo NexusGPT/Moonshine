@@ -70,6 +70,8 @@ const NEED = "Data engineer", CLIENT = "Brivane Group", N3NAME = "Product analys
 const QUESTION = "Has the person built data pipelines in production?";
 const SCALE = [[1, "One pipeline named, no detail (invented text)"], [3, "Pipelines built for one team (invented text)"],
   [5, "Pipelines run in production for one team (invented text)"], [7, "Pipelines run in production for several teams (invented text)"], [10, "Owns the platform of pipelines of a company (invented text)"]];
+/* R1 on the need, as the page keeps a need's members (n.own, the signed-in one marked me: data.js:55, :463) */
+const R1OWN = { n: "Ilse Marvent", i: "IM", me: true };
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 
 /** Plants the head of the journey (invented records). */
@@ -79,11 +81,11 @@ async function plantHead({ plant, ids }) {
   const calc = (words, steps) => ({ kind: "calc", measure: "found", groups: [{ words }], steps: steps.map(([at, s]) => ({ at, s })) });
   const judged = { kind: "read", secs: ["exp"], ask: QUESTION, levels: SCALE.map(([s, t]) => ({ s, t })) };
   const crit = (id, name, w, must, part) => ({ id, name, must: !!must, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] , rule: { parts: [part], gate: "all", mix: "avg", rules: [] } });
-  const need1 = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, added: people.map((p) => p.id), critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
+  const need1 = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, own: [R1OWN], added: people.map((p) => p.id), critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
     crit: [crit("m1", "Python in production", 0, true, { ...calc(["python"], [[0, 0], [1, 10]]), min: 1 }), crit("m2", "Works in Dutch", 0, true, { ...calc(["dutch"], [[0, 0], [1, 10]]), min: 1 }),
       crit("c1", "Data pipelines", 50, false, judged), crit("c2", "Cloud platforms", 30, false, calc(["cloud", "aws"], [[0, 0], [1, 5], [2, 10]])), crit("c3", "Mentoring", 20, false, calc(["mentor", "coach"], [[0, 0], [1, 6], [2, 10]]))],
     spec: { _mine: [{ id: "u0", mine: true, name: "Learns fast", def: "Picks up new tools quickly (invented definition)", assess: [], keys: [], must: false }] } };
-  const need3 = { id: n3, need: N3NAME, client: N3CLIENT, clientTeam: "Analytics", invented: true, critOK: null,
+  const need3 = { id: n3, need: N3NAME, client: N3CLIENT, clientTeam: "Analytics", invented: true, own: [R1OWN], added: people.slice(6, 10).map((p) => p.id), critOK: null,
     crit: [crit("m1", "Works with SQL daily", 0, true, { ...calc(["sql"], [[0, 0], [1, 10]]), min: 1 }), crit("c1", "Dashboards", 60, false, calc(["dashboard"], [[0, 0], [1, 10]])), crit("c2", "Stakeholders", 40, false, calc(["stakeholder"], [[0, 0], [1, 10]]))] };
   await plant.doc("x.needs", await plant.criteria([need1, need3])); // the criteria where the page's writer stores them
   await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, email: p.email, score: SCORES[i], stage: "Sourced" })) });
@@ -93,14 +95,20 @@ async function plantHead({ plant, ids }) {
 test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
   const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
-  /** The entry a person has today to the criteria list of a need: the need in the side bar, "Calibrate", then "Stop". */
+  /** The entry a person has today to the criteria list of a need: the need in the side bar (its client's group opened
+      with the arrow when it is closed, shell.js:179), "Calibrate", then "Stop" when the 10 choices open. */
   const reachList = async (sbKey, msg) => {
+    const client = sbKey === "sbNeedN3" ? N3CLIENT : CLIENT;
+    const closed = page.locator(`.side .o01cl-c[data-sb-c="${client}"] [data-sb-tg][aria-expanded="false"]`);
+    if (await closed.count()) await closed.click();
     await expect(L(sbKey), msg).toBeVisible();
     await L(sbKey).click();
     await expect(L("calibrate").first(), msg).toBeVisible();
     await L("calibrate").first().click();
-    await expect(L("stop"), msg).toBeVisible();
-    await L("stop").click();
+    if (sbKey !== "sbNeedN3") { // the 10 choices open only on a need whose criteria are confirmed (screen-need.js:440)
+      await expect(L("stop"), msg).toBeVisible();
+      await L("stop").click();
+    }
     await expect(L("addCriterion"), msg).toBeVisible();
   };
   const openWindow = async (name, msg) => {
@@ -111,7 +119,11 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await L("edit").click(); // the window of the criterion
     await expect(L("win"), msg).toBeVisible();
   };
+  /** Waits until the page's store has written every change it holds (store.js groups the writes 0.4 s after the last change). */
+  const written = () => page.evaluate(() => window.AppStore.flush());
   const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  /** The documents that hold the criteria of the needs (docs/DATA-MAP.md): the needs, the criteria's texts and their rules. */
+  const criteriaDocs = async () => ({ needs: await stored("x.needs"), spec: await stored("x.spec"), rules: await stored("x.rules") });
   const deepFind = (doc, test2) => { const out = []; const walk = (o) => { if (o && typeof o === "object") { if (test2(o)) out.push(o); Object.values(o).forEach(walk); } }; walk(doc); return out; };
   const levelsOf = (doc, text) => deepFind(doc, (o) => Array.isArray(o.levels) && o.levels.some((l) => l && l.t === text)).map((o) => o.levels.map((l) => l.s).sort((a, b) => a - b));
 
@@ -171,12 +183,13 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("win"), m).toHaveCount(0);
     await expect(L("note"), m).toContainText("Data pipelines");
     await expect(L("note"), m).toContainText("is saved");
+    await written();
     await page.reload();
     await reachList("sbNeed", m);
     await openWindow("Data pipelines", m);
     await L("tab").filter({ hasText: "Judged" }).click();
     expect(await L("levelInput").evaluateAll((els) => els.map((e) => Number(e.dataset.j))), m).toEqual([1, 5, 7, 8, 10]);
-    const doc = await stored("x.needs"); // data home: the need's rules in x.needs, level 8 with its text
+    const doc = await criteriaDocs(); // data home: the need's rules in x.rules, level 8 with its text
     expect(levelsOf(doc, "Has run pipelines for several teams").some((s) => s.join(",") === "1,5,7,8,10"), m).toBe(true);
     await L("close").click();
   });
@@ -230,6 +243,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("note"), m).toContainText("Explains clearly");
     await expect(L("note"), m).toContainText("is added");
     await expect(L("rowNice"), m).toHaveCount(4);
+    await written();
     await page.reload();
     await reachList("sbNeed", m);
     await expect(L("rowAny").filter({ hasText: "Explains clearly" }), m).toBeVisible();
@@ -237,7 +251,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("savedCriterion").filter({ hasText: "Explains clearly" }), m).toBeVisible(); // among the team's saved criteria
     await expect(L("savedCriterion").filter({ hasText: "Explains clearly" }).locator(".o01cr-yours"), m).toBeVisible();
     await page.keyboard.press("Escape");
-    const doc = await stored("x.needs"); // data home: the need's spec (_mine, _add) in x.needs; level 6 with its text
+    const doc = await criteriaDocs(); // data home: the spec (_mine, _add) in x.spec; level 6 with its text in x.rules
     expect(deepFind(doc, (o) => o.name === "Explains clearly" && o.mine === true).length, m).toBeGreaterThan(0);
     expect(levelsOf(doc, "Explains a design to a client alone").some((s) => s.includes(6)), m).toBe(true);
   });
@@ -267,7 +281,8 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await L("peopleBack").first().click(); // the people of the need
     await L("needTabPeople").click();
     await expect(L("columnHead").filter({ hasText: "Explains clearly" }), m).toBeVisible(); // the same name as in the list
-    const doc = await stored("x.needs");
+    await written();
+    const doc = await criteriaDocs(); // the criterion of the need in x.spec._add
     const added = deepFind(doc, (o) => o.name === "Explains clearly" && typeof o.id === "string" && o.mine !== true);
     expect(added.length, m).toBeGreaterThan(0);
     expect(JSON.stringify(await stored("data")), m).toContain(added[0].id); // data home: the readings under the new criterion (people[].judged)
@@ -284,8 +299,13 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await L("peopleBack").first().click();
     await L("needTabPeople").click();
     await expect(L("rowRing"), m).toHaveCount(4); // a score for each of the 4 people
+    await written();
     const doc = await stored("x.needs"); // data home: N3 confirmed by R1 with a date (critOK)
     expect(JSON.stringify(doc), m).toContain("Ilse Marvent");
-    expect(JSON.stringify(await stored("data")), m).toContain(String(head.n3));
+    /* N3 itself carries the confirmation; its criteria are computed ones, so the scores are computed on the page and no
+       reading of a judged part is written (screen-criteria.js:1062, data.js:465) */
+    const n3 = deepFind(doc, (o) => o.id === head.n3 && o.need === N3NAME)[0];
+    expect(n3?.critOK?.by, m).toBe("Ilse Marvent");
+    expect(Number.isNaN(Date.parse(n3?.critOK?.at ?? "")), m).toBe(false);
   });
 });

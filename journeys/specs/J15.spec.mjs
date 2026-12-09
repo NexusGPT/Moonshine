@@ -93,6 +93,9 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
   const WAIT_TEXT = "Wait 3 days, once the invitation is accepted";
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
   // plant at the head (rule T3): the people, the need, the sequence S1 with its 10 enrolments, the reply of P04, the daily limit
+  /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json; read at load, data.js:526-531) would join
+     the planted people of N1 as ten more people; the planted world holds only P01 to P10 */
+  await plant.sql("delete from app_state where key = 'x.found' or key like 'x.found.%'");
   await plant.state("data", plantedData(roster, "Data engineer"));
   await plant.state("x.needs", { v: "1.2", d: [need1(me)] });
   await plant.state("x.sequences", { v: 1, d: {
@@ -133,7 +136,9 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
 
   await step("J15#3", async () => {
     MSG = "J15: expected: the step editor";
-    await expect(page.getByText(WAIT_TEXT), "J15: expected: the step editor (the timeline holds the wait)").toBeVisible();
+    // the wait line draws "Wait <b>3 days</b>" and its condition in its own <em> (screen-sequences.js:253)
+    const [waitWords, waitCond] = WAIT_TEXT.split(", ");
+    await expect(at(page, "wait").filter({ hasText: waitWords }).locator("em"), "J15: expected: the step editor (the timeline holds the wait)").toHaveText(new RegExp(`^${waitCond}$`, "i"));
     await expect(at(page, "editor"), "J15: expected: the step editor (absent before Edit)").toHaveCount(0);
     await go(at(page, "editStep2"));
     await expect(at(page, "editor"), "J15: expected: the step editor").toHaveCount(1);
@@ -150,8 +155,14 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     await expect(at(page, "days"), "J15: expected: the step with its new wait").toHaveText("4 days");
     await expect(at(page, "stepList").first(), "J15: expected: the step with its new wait (Wait 4 days in the list of steps)").toContainText("4 days");
     expect(Number(await at(page, "charCount").first().innerText()), "J15: expected: the step with its new wait (the character count grows)").toBeGreaterThan(before);
+    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
-    await expect(at(page, "stepList").first(), "J15: expected: the step with its new wait (after a reload)").toContainText("4 days");
+    // a reload draws the list of sequences: the sequence is opened again (row, expand) and its timeline read
+    await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
+    await go(at(page, "expand").first());
+    await expect(at(page, "wait").nth(0), "J15: expected: the step with its new wait (after a reload)").toContainText("Wait 4 days");
+    await go(at(page, "editStep2")); // back in the editor of step 2, where J15.5 begins
+    await expect(at(page, "editor"), "J15: expected: the step with its new wait (the editor again)").toHaveCount(1);
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     const s1 = rows[0].value.d.list.find((s) => s.id === seqId);
     expect(s1.steps[1].d, "J15: expected: the step with its new wait (data home x.sequences: wait 4)").toBe(4);
@@ -183,7 +194,12 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     await expect(page.locator("[data-sq-pp].on"), "J15: expected: the person shows \"Stopped by you\"").toContainText("Stopped by you");
     await go(at(page, "filterStop"));
     await expect(at(page, "personRow"), "J15: expected: the person shows \"Stopped by you\" (the filter Stopped lists P04 and P06)").toHaveCount(2);
+    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
+    // a reload draws the list of sequences: the sequence and its tab People are opened again
+    await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
+    await go(at(page, "expand").first());
+    await go(at(page, "tabPeople"));
     await expect(page.locator("[data-sq-pp]", { hasText: P[5].name }), "J15: expected: the person shows \"Stopped by you\" (after a reload)").toContainText("Stopped by you");
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     expect(rows[0].value.d.runs[seqId][P[5].id].stopped, "J15: expected: the person shows \"Stopped by you\" (data home x.sequences: P06 stopped)").toBe(true);
@@ -226,8 +242,9 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
     await page.keyboard.type("Invented reason");
     await go(page.locator("[data-rs-pop] [data-rs-ok]"));
     await expect(at(page, "personRow"), "J15: expected: the people are in the sequence, every send a dry run").toHaveCount(8);
-    await app.clock.runJob("sequence-sends"); // the first step goes today: the sends run now, every one a dry run
+    await app.clock.runJob("sequences"); // the job of the due steps (server/app/schedule/index.mjs:17): the sends run now, every one a dry run
     expect((await app.journal.calls("messaging")).length, "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)").toBe(0);
+    await page.evaluate(() => window.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     const mine = rows[0].value.d.list.find((s) => s.id !== seqId);
     expect(rows[0].value.d.enrolled[mine.id].length, "J15: expected: the people are in the sequence, every send a dry run (data home x.sequences: 8 people)").toBe(8);

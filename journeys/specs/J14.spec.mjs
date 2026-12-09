@@ -31,13 +31,13 @@ const LOC = {
   expand: ["css", 'aside.o01pn.person [data-go="o01-profile"]', "screen-need.js:325|data-go=\"o01-profile\"", "need-panel", true],
   who: ["css", ".o01pf-who h1", "screen-profile.js:89|o01pf-who", "profile", true],
   scoreCard: ["css", ".o01pf-sc", "screen-profile.js:93|o01pf-sc", "profile", true],
-  tabScore: ["css", '[data-pf-tab="score"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabActivity: ["css", '[data-pf-tab="activity"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabMessages: ["css", '[data-pf-tab="messages"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabCrm: ["css", '[data-pf-tab="crm"]', "screen-profile.js:93|data-pf-tab", "profile", true],
-  tabNotes: ["css", '[data-pf-tab="notes"]', "screen-profile.js:93|data-pf-tab", "profile", true],
+  tabScore: ["css", '.tab[data-pf-tab="score"]', "screen-profile.js:93|data-pf-tab", "profile", true], // .tab: the score card of the head carries data-pf-tab="score" too
+  tabActivity: ["css", '.tab[data-pf-tab="activity"]', "screen-profile.js:93|data-pf-tab", "profile", true],
+  tabMessages: ["css", '.tab[data-pf-tab="messages"]', "screen-profile.js:93|data-pf-tab", "profile", true],
+  tabCrm: ["css", '.tab[data-pf-tab="crm"]', "screen-profile.js:93|data-pf-tab", "profile", true],
+  tabNotes: ["css", '.tab[data-pf-tab="notes"]', "screen-profile.js:93|data-pf-tab", "profile", true],
   stepRow: ["css", "[data-sb-step]", "screen-profile.js:412|data-sb-step", "profile", true],
-  critOpen: ["css", "[data-sb-open]", "screen-profile.js:436|data-sb-open", "profile", true],
+  critOpen: ["css", ".sb-h[data-sb-open]", "screen-profile.js:436|data-sb-open", "profile", true], // .sb-h: a client line of the side bar carries data-sb-open too (shell.js:179)
   see: ["css", ".sb-see[data-pf-pick]", "screen-profile.js:406|sb-see", "profile", true],
   markClear: ["css", ".o01pf-mb [data-pf-pick]", "screen-profile.js:132|o01pf-mb", "profile", true],
   hit: ["css", ".o01pf-prof .o01pf-hit", "screen-profile.js:116|o01pf-hit", "profile", true],
@@ -70,13 +70,32 @@ const NOTE = "Asked for a call on Tuesday";
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
   const n1 = ids.next(), seq = ids.next(), thread = ids.next();
-  const crit = (id, name, w, must) => ({ id, name, must: !!must, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
+  /* The criteria as the page stores them (plant.criteria), confirmed, each with a computed rule on the profile's words: the
+     page computes every score from these rules (data.js computed, decide.js calc), so the words of each profile give its score:
+     P01 to P03 all three scored criteria (100), P04 "Data pipelines" and "Cloud platforms" (50 + 30 = 80), the others less. */
+  const found = (words) => ({ kind: "calc", measure: "found", groups: [{ words }], steps: [{ at: 0, s: 0 }, { at: 1, s: 10 }] });
+  const crit = (id, name, w, must, words) => ({ id, name, must: !!must, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [],
+    scale: Array.from({ length: 11 }, (_, n) => [n, `${name}: level ${n} (invented text)`, ""]), // the levels as the sample's stored criteria carry them (sample/state/x.spec.json)
+    rule: { parts: [{ ...found(words), ...(must ? { min: 1 } : {}) }], gate: "all", mix: "avg", rules: [] } });
   const need = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, added: people.map((p) => p.id),
-    crit: [crit("m1", "Python in production", 0, true), crit("m2", "Works in Dutch", 0, true), crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)] };
+    own: [{ n: "Ilse Marvent", i: "IM", me: true }], critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
+    crit: [crit("m1", "Python in production", 0, true, ["python"]), crit("m2", "Works in Dutch", 0, true, ["dutch"]), crit("c1", "Data pipelines", 50, false, ["pipeline", "pipelines"]),
+      crit("c2", "Cloud platforms", 30, false, ["cloud"]), crit("c3", "Mentoring", 20, false, ["mentor", "mentoring"])] };
   const p4 = people[3];
-  await plant.doc("x.needs", [need]);
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: i === 3 ? "Contacted" : "Sourced", bo: false,
-    about: i === 3 ? "Built data pipelines for two teams (invented). Moved a data pipeline to production (invented)." : "Invented profile text.",
+  const aboutOf = (i) => (i === 3 ? "Built data pipelines for two teams in Python (invented). Moved a data pipeline to production on a cloud platform; works in Dutch (invented)."
+    : i < 3 ? "Python and Dutch; pipeline work on a cloud platform; mentoring of juniors (invented)."
+      : i < 6 ? "Python and Dutch; pipeline work; mentoring of juniors (invented)." : "Python and Dutch; pipeline work (invented).");
+  await plant.doc("x.needs", await plant.criteria([need]));
+  /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json) would join the planted need in the place of
+     the sample need: N1's people are the ten planted ones only */
+  await plant.sql("delete from app_state where key = 'x.found' or key like 'x.found.%'");
+  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: i === 3 ? "Replied" : "Sourced", kept: i === 3, bo: false, // P04 kept and stopped on the reply (the stage keys: words.js:39-40; app.js:31)
+    about: aboutOf(i),
+    /* the two team notes on P04 where the Person page reads and writes them: p.pf[<place of the need>].notes in "data"
+       (screen-profile.js:31-35, :253, :368), each { t, at, by: { userId, email } } */
+    ...(i === 3 ? { pf: { 0: { st: null, out: false, seq: null, bo: false, draft: null, sent: [], act: [], notes: [
+      { t: "Spoke with him in 2025 for another role (invented note)", at: "2026-12-02T10:05:00Z", by: { userId: null, email: "jodie@example.com" } },
+      { t: "Dutch to check before we present (invented note)", at: "2026-12-03T10:05:00Z", by: { userId: null, email: "jodie@example.com" } }] } } } : {}),
     judged: { [n1]: { c1: { v: i === 3 ? 7 : 5, passages: i === 3 ? ["Built data pipelines for two teams", "Moved a data pipeline to production"] : [] } } } })) });
   await plant.doc("x.inbox", { [p4.id]: { id: thread, need: n1, seq: { id: seq, name: "Data engineer first contact", done: 2, stoppedOnReply: true },
     replies: [{ from: p4.name, text: "Thanks, I am open to a call next week", at: "2026-12-08T09:00:00Z" }], draft: null, dry: [] } });

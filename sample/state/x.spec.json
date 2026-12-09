@@ -147,6 +147,151 @@
      ""
     ]
    ]
+  },
+  "c5": {
+   "type": "Tools",
+   "ic": "workflow",
+   "def": "Runs data jobs on a schedule and keeps a data warehouse the teams read from.",
+   "assess": [
+    "Look for scheduled loads or nightly jobs in the roles",
+    "A warehouse the reports read from counts in full"
+   ],
+   "keys": [
+    "scheduled",
+    "nightly",
+    "warehouse",
+    "loads"
+   ],
+   "scale": [
+    [
+     0,
+     "None",
+     ""
+    ],
+    [
+     1,
+     "Has read about it",
+     ""
+    ],
+    [
+     2,
+     "A course",
+     ""
+    ],
+    [
+     3,
+     "One script",
+     ""
+    ],
+    [
+     4,
+     "Some scheduled scripts",
+     ""
+    ],
+    [
+     5,
+     "Scheduled jobs in one role",
+     ""
+    ],
+    [
+     6,
+     "Scheduled jobs and a small warehouse",
+     ""
+    ],
+    [
+     7,
+     "Runs the loads of a team",
+     ""
+    ],
+    [
+     8,
+     "Runs the loads and the warehouse",
+     ""
+    ],
+    [
+     9,
+     "Built the warehouse",
+     ""
+    ],
+    [
+     10,
+     "Built and leads it",
+     ""
+    ]
+   ]
+  },
+  "c6": {
+   "type": "Location",
+   "ic": "map-pin",
+   "def": "Lives within an hour of the client's plant in Ghent.",
+   "assess": [
+    "Read the town of the profile",
+    "Ghent and the towns around it count in full"
+   ],
+   "keys": [
+    "Ghent",
+    "Gent",
+    "Aalst",
+    "Bruges",
+    "Antwerp"
+   ],
+   "scale": [
+    [
+     0,
+     "Abroad",
+     ""
+    ],
+    [
+     1,
+     "Far abroad",
+     ""
+    ],
+    [
+     2,
+     "Abroad, near the border",
+     ""
+    ],
+    [
+     3,
+     "Two hours or more",
+     ""
+    ],
+    [
+     4,
+     "About two hours",
+     ""
+    ],
+    [
+     5,
+     "About ninety minutes",
+     ""
+    ],
+    [
+     6,
+     "About an hour",
+     ""
+    ],
+    [
+     7,
+     "Under an hour",
+     ""
+    ],
+    [
+     8,
+     "Half an hour",
+     ""
+    ],
+    [
+     9,
+     "Next town",
+     ""
+    ],
+    [
+     10,
+     "In Ghent",
+     ""
+    ]
+   ]
   }
  }
 }

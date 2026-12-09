@@ -239,7 +239,8 @@
       const lv = (c.levels || []).map(l => ({ n: Math.round(+l.score), t: String(l.text || "").trim() })).filter(l => l.n >= 0 && l.n <= 10 && l.t);
       if (lv.length) d.lv.forEach(l => { const near = lv.reduce((b, x) => Math.abs(x.n - l.n) < Math.abs(b.n - l.n) ? x : b); l.t = near.t; });
       if (+c.weight > 0) a.w = Math.max(5, Math.min(50, Math.round(+c.weight <= 1 ? +c.weight * 100 : +c.weight)));
-      d.src = lv.length ? "Drafted by the AI from the need and your sentence" : "Rules from the AI, levels: sample"; done();
+      d.sample = r.sample === true; /* ai-sample-line: a sample answer is never said to be the AI's own */
+      d.src = d.sample ? "Drafted from the need and your sentence" : lv.length ? "Drafted by the AI from the need and your sentence" : "Rules from the AI, levels: sample"; done();
     }).catch(() => { d.src = "AI not reached: sample shown"; done(); });
   }
   /* The other weights shrink in proportion, the total stays 100. */
@@ -266,7 +267,7 @@
     const kind = `<div class="o01seg"><button class="${a.kind === "scored" ? "on" : ""}" data-s-akind="scored">Scored 0 to 10</button><button class="${a.kind === "must" ? "on" : ""}" data-s-akind="must">Must-have</button></div>`;
     const empty = a.way === "intr" ? ["Pick an intrinsic or create one", "Its definition, its rules and its five levels open here. You edit them before you add it."] : ["Name it and say what you look for", "Moonshine drafts the definition, the rules and the five levels of the scale. You edit them before you add it."];
     const right = !d ? `<div class="o01ade o01cr-emp">${K.ic("wand-sparkles")}<b>${empty[0]}</b><small>${empty[1]}</small><div class="o01cr-gh">${["Definition", "How Moonshine assesses it", "Scale from 0 to 10", "Weight in the score"].map((l, i) => `<div><b>${l}</b><i style="width:${[78, 60, 88, 46][i]}%"></i></div>`).join("")}</div></div>` : `
-      <div class="o01adh"><span class="tile ${d.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(d.ic)}</span><div class="t"><input class="o01adn" data-s-aedn value="${K.esc(d.name)}" spellcheck="false"><small>${K.esc(d.type)} · ${K.esc(d.src)}</small></div>${kind}</div>
+      <div class="o01adh"><span class="tile ${d.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(d.ic)}</span><div class="t"><input class="o01adn" data-s-aedn value="${K.esc(d.name)}" spellcheck="false"><small>${K.esc(d.type)} · ${K.esc(d.src)}</small>${d.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}</div>${kind}</div>
       <div class="o01cr-in" data-s-edit="draft">${steps(K, m, d, top, true, a.kind === "must")}</div>
       ${a.kind === "must" ? "" : `<div class="o01cr-wt"><div class="o01cr-sh"><b>Weight in the score</b></div><div class="o01adwt"><label class="o01yw"><input type="range" min="5" max="50" step="1" value="${a.w}" data-s-aw><b class="num">${a.w}%</b></label>
         <div class="o01wbar">${spread(m, a.w).map(([c, v, nv], i) => `<span class="s${i % 4}" style="flex:${nv}" data-tip="${K.esc(c.name)}: ${v}% today, ${nv}% after"><em>${K.esc(c.name)}</em><strong class="num">${nv}%</strong></span>`).join("")}<span class="new" style="flex:${a.w}" data-tip="The new criterion"><em>${K.esc(d.name)}</em><strong class="num">${a.w}%</strong></span></div></div></div>`}`;
@@ -491,7 +492,7 @@
   const ckSeen = ps => { if ((Array.isArray(ps) ? ps : []).some(p => p && p.check && typeof p.check === "object")) C.ckOn = true; };
   const GENMARK = `<em class="o01cr-smp" data-cr-genmark data-tip="The AI did not write it: fixed rules wrote this one">sample: written by fixed rules</em>`;
   /* Who wrote the formula: "ai", "fixed" (the sample mark), "wait" (the AI is writing), "none" (the AI built nothing, with its reason). */
-  const genMark = c => c.genBy === "ai" ? `<em class="o01cr-smp" data-cr-genmark data-tip="Written by the AI from your words. Check every part">written by the AI</em>`
+  const genMark = c => c.genBy === "ai" && !c.sample ? `<em class="o01cr-smp" data-cr-genmark data-tip="Written by the AI from your words. Check every part">written by the AI</em>`
     : c.genBy === "wait" ? `<em class="o01cr-smp" data-cr-genmark>${C.ckOn ? "Moonshine is writing and checking the formula" : "Moonshine is writing the formula"}</em>`
     : c.genBy === "none" ? `<em class="o01cr-smp" data-cr-genmark data-tip="${gesc(c.genWhy || "")}">the AI wrote nothing: ${gesc(c.genWhy || "no reason given")}</em>` : GENMARK;
   /* Ask the AI (POST ai/write-formula { sentence, kind }); the fixed rules stand in when it is not available or fails, and with nostore=1. */
@@ -504,7 +505,7 @@
     AppStore.ai("write-formula", { sentence: tx, kind: D.type || null }).then(r => {
       ckSeen(r && r.proposals); D.check = r && Array.isArray(r.proposals) && r.proposals[0] && r.proposals[0].check ? r.proposals[0].check : null;
       if (r && r.available && r.formula && Array.isArray(r.formula.parts)) {
-        const f = r.formula; D.parts = f.parts.map(normPart); D.mix = f.mix || "avg"; D.gate = f.gate || "all"; D.rules = f.rules || []; if (f.type === "must" || f.type === "nice") D.type = f.type; if (!D.name.trim() && r.name) D.name = r.name; D.genBy = "ai";
+        const f = r.formula; D.parts = f.parts.map(normPart); D.mix = f.mix || "avg"; D.gate = f.gate || "all"; D.rules = f.rules || []; if (f.type === "must" || f.type === "nice") D.type = f.type; if (!D.name.trim() && r.name) D.name = r.name; D.genBy = "ai"; D.sample = r.sample === true;
       } else if (r && r.available) { D.genBy = "none"; D.genWhy = r.reason || ""; }
       else fixed();
     }).catch(() => fixed()).then(() => { if (C.pop && C.pop.draft === D) { C.pop.tab = 0; rp(K, X); } });
@@ -533,7 +534,7 @@
         <div class="g5-gen"><button class="cb pri" data-a="gen" data-gen>${gic("sparkles")}${c.parts.length ? "Write the formula again" : "Write the formula"}</button><small>Moonshine writes the formula from your words</small></div>
         ${typeG(c)}
         <div class="g5-ft"><b>Formula</b><small>${c.gen ? "written from your words" : "this is how Moonshine computes the criterion"}</small>${c.gen ? genMark(c) : ""}</div>
-        <div class="fml" data-live="formula">${formulaH(c)}</div>${c.gen && c.genBy === "ai" ? ckLine(c.check) : ""}
+        <div class="fml" data-live="formula">${formulaH(c)}</div>${c.gen && c.genBy === "ai" ? ckLine(c.check) : ""}${c.gen && c.genBy === "ai" && c.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
         ${C.pop.isNew ? "" : notes16(K, X, c0)}
       </div><div class="g5-R">
         <div class="g5-ft"><b>How Moonshine computes it</b><small>one part at a time</small></div>
@@ -713,13 +714,13 @@
     if (st === "proposed") {
       const kept = R.props.filter(p => !p.removed).length;
       return `${head}<div class="rb-two"><div class="rb-L">${box(11, "tall")}<div class="rb-act">${propose("Propose rules again", false)}</div></div>
-        <div class="rb-R"><div class="rb-rh"><b>Rules Moonshine found</b><span class="cntb">${R.props.length}</span></div>
+        <div class="rb-R"><div class="rb-rh"><b>Rules Moonshine found</b><span class="cntb">${R.props.length}</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
           <div class="rb-list" data-rb-scroll>${R.props.map(rbLine).join("")}
             ${R.left.length ? `<div class="rb-left" data-rb-left><div class="rb-lh">Left out</div>${R.left.map(x => `<div class="rb-lo" data-rb-lo>${gic("minus")}<span class="e"><b>${gesc(x.source)}</b>: ${gesc(x.reason)}</span></div>`).join("")}</div>` : ""}</div></div></div>
         <footer class="rb-ft"><span class="muted">A rule counts only once it is added to the need.</span><span class="sp"></span><button class="cb" data-rb-close>Cancel</button><button class="cb pri" data-rb-add ${kept ? "" : "disabled"}>${gic("plus")}Add ${kept} ${kept === 1 ? "rule" : "rules"} to the need</button></footer>`;
     }
     const msg = st === "working" ? `<div class="rb-msg" data-rb-msg>${gic("loader-circle")}<span>Moonshine is reading your text.</span></div><div class="rb-sk" aria-hidden="true"><i></i><i></i><i></i></div>`
-      : st === "nothing" ? `<div class="rb-msg" data-rb-msg>${gic("info")}<span>${gesc(R.reason || "Moonshine found no requirement in this text.")} Write what a person must have, or what would be a plus.</span></div>`
+      : st === "nothing" ? `<div class="rb-msg" data-rb-msg>${gic("info")}<span>${gesc(R.reason || "Moonshine found no requirement in this text.")} Write what a person must have, or what would be a plus.</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`
       : st === "notsetup" ? `<div class="rb-msg" data-rb-msg>${gic("circle-alert")}<span>Moonshine could not propose rules: it is not set up, or it gave no answer. Your text is kept.</span><span class="sp"></span><button class="cb sm" data-rb-hand>${gic("plus")}Add one by hand</button></div>` : "";
     const btn = st === "working" ? propose("Reading your text", true, true) : propose(st === "notsetup" ? "Try again" : "Propose rules", true);
     return `${head}${box(st === "empty" ? 9 : 7)}${msg}<div class="rb-act">${btn}</div>`;
@@ -740,7 +741,7 @@
     R.st = "working"; R.scroll = 0; rbRedraw(K, X);
     AppStore.ai("write-formula", { text: tx, kind: null }).then(a => {
       if (!a || a.available === false) { R.st = "notsetup"; return; }
-      ckSeen(a.proposals);
+      ckSeen(a.proposals); R.sample = a.sample === true;
       R.props = (Array.isArray(a.proposals) ? a.proposals : []).filter(p => p && p.formula && Array.isArray(p.formula.parts) && p.formula.parts.length).map((p, i) => ({
         id: "p" + (i + 1), name: String(p.name || p.source || "New criterion").slice(0, 120), source: String(p.source || ""), type: p.formula.type === "must" ? "must" : "nice",
         parts: p.formula.parts.map(normPart), mix: p.formula.mix || "avg", gate: p.formula.gate || "all", rules: Array.isArray(p.formula.rules) ? p.formula.rules : [], w: mk16("", "nice", []).w, open: false, removed: false, check: p.check && typeof p.check === "object" ? p.check : null }));

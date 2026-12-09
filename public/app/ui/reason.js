@@ -66,7 +66,7 @@
       try {
         const r = await fetch("/api/v3/ai-reasons", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: { title: n.need, criteria: m.crit.map(c => ({ id: c.id, name: c.name, kind: c.must ? "must" : "nice", text: c.def || "", levels: (c.scale || []).map(l => ({ s: l[0], t: String(l[1] || "") })) })) }, reasons: list.map(c => ({ kind: c.kind, good: c.reason.good, weak: c.reason.weak, new: c.reason.new, text: c.reason.text })) }) });
         const j = r.ok ? await r.json() : null;
-        ai[id] = !j ? { state: "failed", texts: [], added: [] } : j.available === false ? { state: "none", texts: [], added: [] } : { state: "ready", texts: Array.isArray(j.texts) ? j.texts : [], added: Array.isArray(j.added) ? j.added : [] };
+        ai[id] = !j ? { state: "failed", texts: [], added: [] } : j.available === false ? { state: "none", texts: [], added: [] } : { state: "ready", texts: Array.isArray(j.texts) ? j.texts : [], added: Array.isArray(j.added) ? j.added : [], sample: j.sample === true };
       } catch (e) { ai[id] = { state: "failed", texts: [], added: [] }; }
       emit("proposals", id);
     }, 600);
@@ -85,7 +85,7 @@
   function proposals(needId) {
     const id = nkey(needId), list = load(id), skip = new Set(decKeys(id)), a = ai[id] || { state: "none", texts: [], added: [] };
     const key = (t, o, i) => `${t}:${o.id || o.name || i}:${list.length}`;
-    return { n: list.length, reasons: list.filter(c => valid(c.reason)).length, state: a.state,
+    return { n: list.length, reasons: list.filter(c => valid(c.reason)).length, state: a.state, sample: a.state === "ready" && a.sample === true && !!((a.texts || []).length || (a.added || []).length), /* the line only beside an answer that shows */
       weights: weightLines(id, list).filter(w => !skip.has(w.key)),
       texts: (a.texts || []).map((t, i) => { const c = M().crit.find(x => x.id === t.id) || {}; return { key: key("t", t, i), id: t.id, name: c.name || t.id, level: t.level, add: t.add, why: t.why, from: t.from || [] }; }).filter(t => !skip.has(t.key)),
       added: (a.added || []).map((t, i) => ({ key: key("a", t, i), name: t.name, kind: "nice", text: t.text, why: t.why, from: t.from || [] })).filter(t => !skip.has(t.key)) };

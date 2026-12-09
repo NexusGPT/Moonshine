@@ -53,7 +53,8 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
     // signed J28.1: the clients of the needs R1 works in the app (shell.js:121-122), and no other client: no CRM matching, no eight busiest
-    await expect.poll(openNames, { message: MSG }).toEqual(["Brivane Group", "Kadenwyck Foods SA"]);
+    // the signed step names the clients, not their order: the names are compared sorted
+    await expect.poll(async () => (await openNames()).sort(), { message: MSG }).toEqual(["Brivane Group", "Kadenwyck Foods SA"]);
     await expect(at(page, "groupTitle"), "J28: expected: the client unfolds (the group title Clients)").toHaveText(/Clients/);
     await expect(at(page, "kadBody"), "J28: expected: the client unfolds (absent before the click: Kadenwyck Foods SA is folded)").toHaveAttribute("data-sb-b", "Kadenwyck Foods SA");
     await expect(at(page, "kad"), "J28: expected: the client unfolds (folded before the arrow)").toHaveAttribute("data-exp", "false");
@@ -70,6 +71,8 @@ test("J28: See my true clients in the side bar", async ({ page, app, ids, plant 
     await at(page, "kad").hover();
     await expect(at(page, "kadPlus"), MSG).toBeVisible();
     await at(page, "kadPlus").hover();
+    // the page writes x.ui 0.4 s after the last change (store.js save): the reload waits for the stored open clients
+    await expect.poll(async () => JSON.stringify((await plant.sql("select value from app_state where key = 'x.ui'"))[0]?.value?.d?.sbOpen ?? null), { message: MSG }).toContain("Kadenwyck Foods SA");
     await page.reload();
     await expect(at(page, "kad"), MSG).toHaveAttribute("data-exp", "true");
     const stored = (await plant.sql("select value from app_state where key = 'x.ui'"))[0]?.value?.d;

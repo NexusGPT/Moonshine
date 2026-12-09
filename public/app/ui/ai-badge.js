@@ -8,7 +8,7 @@
      place(el, answer)     puts the badge right after the element that shows the answer (once) */
 (function (root) {
   "use strict";
-  const SAMPLE_LINE = "Sample answer: no AI model is set for this step. Set one in moonshine.settings.yaml to get a real answer.";
+  const SAMPLE_LINE = "Sample answer: no AI is connected.";
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const badge = (answer) => (answer && answer.sample === true ? `<p class="ai-sample" data-ai-sample>${esc(SAMPLE_LINE)}</p>` : "");
   function place(el, answer) {

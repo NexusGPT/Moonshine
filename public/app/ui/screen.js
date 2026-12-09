@@ -32,7 +32,16 @@
     ];
     return `<section class="o01k">${rows.map(([l, v, icn, sub, sp, go], i) => `<a class="card hov o01kp" data-go="${go}" style="--i:${i}"><span class="tile sm t-soft">${K.ic(icn)}</span><span class="tx"><small>${l}</small><b class="num">${v}</b></span><span class="rt">${X.real ? "" : spark(sp)}<em>${X.real && (i === 2 || i === 3) ? "" : sub}</em></span></a>`).join("")}</section>`; /* real mode: no drawn trend and no drawn note */
   }
+  /* REAL: the weeks drawn from the needs' own people: a person added to a need and selected (step 1 or further) counts in the week
+     of the add's date; the last eight weeks, the newest last. One story with the funnel beside it. */
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const weeksOfNeeds = X => { const W8 = 8, wk = 7 * 864e5, now = Date.now(), n0 = new Date(now - (now % 864e5)), cnt = Array(W8).fill(0);
+    (X.needs || []).forEach(n => (Array.isArray(n.added) ? n.added : []).forEach(a => { if (!a || typeof a !== "object" || !(+a.s >= 1)) return; const t = Date.parse(a.at); if (isNaN(t)) return;
+      const back = Math.floor((now - t) / wk); if (back >= 0 && back < W8) cnt[W8 - 1 - back]++; }));
+    const labels = cnt.map((_, i) => { const d = new Date(n0.getTime() - (W8 - 1 - i) * wk); return `${d.getDate()} ${MON[d.getMonth()]}`; });
+    return { labels, linkedin: cnt, app: cnt.map(() => 0), recent: 4 }; };
   function weekly(K, X) {
+    if (X.real && !X.weeks.linkedin.some((v, i) => v + (X.weeks.app[i] || 0) > 0)) { const own = weeksOfNeeds(X); if (own.linkedin.some(v => v > 0)) X = Object.assign(Object.create(X), { weeks: own }); }
     if (X.real && !X.weeks.linkedin.some((v, i) => v + (X.weeks.app[i] || 0) > 0)) return `<div class="card o01card" style="--i:4"><div class="mh"><h3>People selected per week</h3></div>${EMPTY(K, "users", "No person selected yet. The weeks fill in as people are selected in a need.", "")}</div>`;
     const w = X.weeks, days = HOME().days || 30, rc = days === 7 ? 1 : w.recent, tot = w.linkedin.map((v, i) => v + w.app[i]), mx = Math.max(...tot), from = tot.length - rc;
     const add = a => a.reduce((x, y) => x + y, 0), now = add(tot.slice(from)), prev = add(tot.slice(Math.max(0, from - rc), from)), d = prev ? Math.round((now - prev) / prev * 100) : 0;
@@ -170,7 +179,7 @@
     const key = String(text).slice(0, 200) + text.length;
     if (M.ai && M.ai.key === key) return;
     M.ai = { key, found: foundOf(text), off: false, wait: true };
-    const ok = j => { if (M.ai.key !== key) return; const f = (j && j.fields) || {}; M.ai = { key, found: DET.map(d => d[0]).filter(l => has(f[AIF[l]])), off: false }; done(); };
+    const ok = j => { if (M.ai.key !== key) return; const f = (j && j.fields) || {}; M.ai = { key, found: DET.map(d => d[0]).filter(l => has(f[AIF[l]])), off: false, sample: !!j && j.sample === true }; done(); };
     const bad = () => { if (M.ai.key !== key) return; M.ai = { key, found: foundOf(text), off: true }; done(); };
     setTimeout(() => { if (M.ai && M.ai.key === key && M.ai.wait) bad(); }, 40000); /* no answer in 40 s (writer-wait W6, docs/CONSTANTS.md row 27): the local check, with the note */
     try { window.AppStore.ai("read-need", { text }).then(ok, bad); } catch (e) { bad(); }
@@ -270,6 +279,7 @@
     if (window.AppStore.off) { S.st = "notsetup"; return repaint(); } /* nostore=1: no call, as on the Criteria screen */
     S.st = "working"; repaint();
     window.AppStore.ai("write-formula", { text, kind: null }).then(a => { if (!a || a.available === false) { S.st = "notsetup"; return; }
+      S.sample = a.sample === true;
       S.props = (Array.isArray(a.proposals) ? a.proposals : []).filter(p => p && p.formula && Array.isArray(p.formula.parts) && p.formula.parts.length).map(p => ({ name: String(p.name || p.source || "New criterion").slice(0, 120), source: String(p.source || ""), must: p.formula.type === "must",
         type: p.formula.type === "must" ? "must" : "nice", parts: JSON.parse(JSON.stringify(p.formula.parts)), mix: p.formula.mix || "avg", gate: p.formula.gate || "all", rules: Array.isArray(p.formula.rules) ? JSON.parse(JSON.stringify(p.formula.rules)) : [] }));
       S.reason = String(a.reason || ""); S.st = S.props.length ? "proposed" : "nothing"; }).catch(() => { S.st = "notsetup"; }).then(() => { if (CW[where] === S) repaint(); }); };
@@ -277,7 +287,7 @@
   /* the proposals for review: must-haves (a gate) and nice-to-haves (their weight once added), the confirm button */
   const cwReview = (K, X, where) => { const S = CW[where], mu = S.props.filter(p => p.must), ni = S.props.filter(p => !p.must), share = ni.length ? Math.round(100 / (X.model.scored.length + ni.length)) : 0;
     const row = (p, r) => `<div class="o01sl-cr-pr"><span>${K.esc(p.name)}</span>${r}</div>`;
-    return `<div class="o01sl-cr-rv" data-s-cwrv="${where}"><div class="o01sl-cr-rh"><b>Proposed from your sentence</b><button class="o01sl-cr-x" data-s-cwx="${where}" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>
+    return `<div class="o01sl-cr-rv" data-s-cwrv="${where}"><div class="o01sl-cr-rh"><b>Proposed from your sentence</b><button class="o01sl-cr-x" data-s-cwx="${where}" aria-label="Close" data-tip="Close">${K.ic("x")}</button></div>${S.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
       ${mu.length ? `<small class="o01sl-cr-sh">Must-haves</small>${mu.map(p => row(p, `<span class="o01sl-cr-gate">gate</span>`)).join("")}` : ""}
       ${ni.length ? `<small class="o01sl-cr-sh">Nice-to-haves</small>${ni.map(p => row(p, `<em class="num">${share}%</em>`)).join("")}` : ""}
       <div class="o01sl-cr-ft"><a class="lnk" data-go="o01-criteria">Edit on the Criteria screen</a><span class="sp"></span><button class="btn pri sm" data-s-cwok="${where}">${K.ic("check")}Confirm ${S.props.length} ${S.props.length === 1 ? "criterion" : "criteria"}</button></div></div>`; };
@@ -317,7 +327,7 @@
       ${miss.length ? `<div class="o01add">${K.ic("corner-down-right")}<span>Add ${miss[0][0].toLowerCase()}</span>${ADD[miss[0][0]].map(v => `<button class="chip sm" data-s-add="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>` : `<div class="o01add ok">${K.ic("check-check")}<span>Moonshine has what it needs for a first search</span></div>`}`;
   }
   /* the six fields of a pasted job description: found or missing, read by the AI (read-need), the local check when it is not reached */
-  const jdChecks = K => { const f = (M.ai && M.ai.found) || [], w = M.ai && M.ai.wait; return `<div class="o01chips">${DET.map(([l, icn]) => { const v = f.includes(l); return `<span class="o01chip ${v ? "on" : ""}">${K.ic(v ? "check" : icn)}<b>${l}</b><em>${v ? "found" : "not said"}</em></span>`; }).join("")}<span class="o01loc" ${M.ai && M.ai.off ? "data-s-ainote" : ""}>${K.ic(M.ai && M.ai.off ? "info" : "sparkles")}${M.ai && M.ai.off ? "AI not reached: sample shown" : w ? "Moonshine is reading the text" : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : "Read by the agent of this search"}</span></div>`; };
+  const jdChecks = K => { const f = (M.ai && M.ai.found) || [], w = M.ai && M.ai.wait; return `${M.ai && !M.ai.off && !w && M.ai.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01chips">${DET.map(([l, icn]) => { const v = f.includes(l); return `<span class="o01chip ${v ? "on" : ""}">${K.ic(v ? "check" : icn)}<b>${l}</b><em>${v ? "found" : "not said"}</em></span>`; }).join("")}<span class="o01loc" ${M.ai && M.ai.off ? "data-s-ainote" : ""}>${K.ic(M.ai && M.ai.off ? "info" : "sparkles")}${M.ai && M.ai.off ? "AI not reached: sample shown" : w ? "Moonshine is reading the text" : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : M.ai && M.ai.sample ? "Sample reading" : "Read by the agent of this search"}</span></div>`; };
   const fileRow = K => `<div class="o01file"><span class="tile sm t-soft">${K.ic(M.file.ic)}</span><span class="t"><b>${K.esc(M.file.name)}</b><small>${K.esc(M.file.meta)}</small></span>${K.pill("Read", "good", "check")}<button class="btn icon sm" data-s-nofile data-tip="Remove">${K.ic("x")}</button></div>`;
   const TRY = ["Claim managers in Brussels or Antwerp, 8+ years in rail or energy, FIDIC, Dutch", "Contract engineers in Belgium with 5 to 10 years in construction, French", "Senior contract managers who worked at a grid operator, Dutch and English"];
   const WAYS = [["similar", "Find similar", "users", "From up to 5 profiles or a CV"], ["jd", "Job description", "file-text", "From CRM, pasted or uploaded"], ["boolean", "Boolean", "braces", "Write the expression yourself"], ["manual", "Select manually", "sliders-horizontal", "Every search criterion, one by one"]];
@@ -729,7 +739,7 @@
       if (st !== M.last) { M.last = st; if (way(st) === "manual") { M.grp = MST[st] || M.openGrp || "titles"; M.openGrp = null; M.ff = ""; M.sec = new Set(["main", (X.groups.find(g => g.id === M.grp) || {}).sec]); tReset(st in TAQ ? M.grp : null, TAQ[st] || "", st in TAQ); } }
       return `<div class="o01 o01s"><div class="o01sm">${K.arg("from") === "need" ? `<button type="button" class="btn o01nsx-back" data-nsx-back aria-label="Back to the need" data-tip="Back to the need's Searches tab">${K.ic("minimize-2")}<span>Back to the need</span></button>` : ""}
           <!-- round 2, A4 (lead's drawing 28 new-search): no head of the need above the box; the breadcrumb names the need -->
-          <div class="o01box ${M.read && !file ? "read" : ""} ${M.reading ? "reading" : ""}" style="--i:1">${M.read && !file && window.O01SREAD ? window.O01SREAD.box(K, X, M.read, [["LinkedIn", "linkedin"], ["CRM", "database"]].filter(([l]) => M.src.has(l))) : ""}<div class="o01q"><div class="o01hl" data-s-hl aria-hidden="true">${mirror(K, file ? M.fq : M.q)}</div><textarea data-s-q rows="2" spellcheck="false" placeholder="${file ? "Add a sentence to narrow it" : "Describe who you are looking for: a job title, a place, years…"}">${K.esc(file ? M.fq : M.q)}</textarea></div>
+          ${M.read && !file && !M.reading && M.read.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01box ${M.read && !file ? "read" : ""} ${M.reading ? "reading" : ""}" style="--i:1">${M.read && !file && window.O01SREAD ? window.O01SREAD.box(K, X, M.read, [["LinkedIn", "linkedin"], ["CRM", "database"]].filter(([l]) => M.src.has(l))) : ""}<div class="o01q"><div class="o01hl" data-s-hl aria-hidden="true">${mirror(K, file ? M.fq : M.q)}</div><textarea data-s-q rows="2" spellcheck="false" placeholder="${file ? "Add a sentence to narrow it" : "Describe who you are looking for: a job title, a place, years…"}">${K.esc(file ? M.fq : M.q)}</textarea></div>
             ${file && M.file ? fileRow(K) : ""}
             <div data-s-checks>${checks(K, X, file)}</div>
             <div class="o01bx"><button class="btn icon sm" data-s-file data-tip="Add a file: a need, a job description or a profile">${K.ic("paperclip")}</button><span class="muted">Search in</span>${[["LinkedIn", "linkedin"], ["CRM", "database"]].map(([l, i]) => `<button class="chip o01src ${M.src.has(l) ? "on" : ""}" data-s-src="${l}">${K.ic(i)}${l === "CRM" ? "CRM" : window.APPSERVICE.searchHead}</button>`).join("")}<button class="o01sl-av" data-s-av ${M.src.has("CRM") ? "" : "hidden"} data-tip="Availability in the CRM">${K.esc(avLabel(AV()))}${K.ic("chevron-down")}</button><span class="o01prev" data-tip="People found by an earlier search of the firm are always in the results">${K.ic("history")}Earlier searches always included</span><span class="sp"></span>
@@ -935,9 +945,9 @@
         const tm = setTimeout(() => fin(readOf(X, s, null, "late")), AIW_MS);
         if (window.AppStore.off) return fin(readOf(X, s, null, "box"));
         const READ_MAX = 1000; /* SENTENCE_MAX of server/app/routes/v3/ai-read-search.mjs */
-        const old = () => s.trim().length > READ_MAX ? fin(readOf(X, s, null, "fail")) : window.AppStore.ai("read-search", { sentence: s }).then(b => fin(b && b.available === true ? readOf(X, s, b, "read") : readOf(X, s, null, "fail")), () => fin(readOf(X, s, null, "fail")));
+        const old = () => s.trim().length > READ_MAX ? fin(readOf(X, s, null, "fail")) : window.AppStore.ai("read-search", { sentence: s }).then(b => fin(b && b.available === true ? { ...readOf(X, s, b, "read"), sample: b.sample === true } : readOf(X, s, null, "fail")), () => fin(readOf(X, s, null, "fail")));
         const tooLong = e => { const m = /^sentence is at most (\d+) characters$/.exec(String(e && e.message || "")); if (!m) return false; const r = readOf(X, s, null, "fail"); r.aiRead = { ok: false, tooLong: { n: s.trim().length, max: +m[1] } }; fin(r); return true; };
-        try { window.AppStore.ai("write-search", { sentence: s }).then(a => { if (over) return; if (a && a.available === true && a.fields && typeof a.fields === "object") return fin(readOf(X, s, a, "write")); return old(); }, e => { if (!over && !tooLong(e)) old(); }); } catch (e) { old(); } };
+        try { window.AppStore.ai("write-search", { sentence: s }).then(a => { if (over) return; if (a && a.available === true && a.fields && typeof a.fields === "object") return fin({ ...readOf(X, s, a, "write"), sample: a.sample === true }); return old(); }, e => { if (!over && !tooLong(e)) old(); }); } catch (e) { old(); } };
       root.addEventListener("click", e => { const rb = e.target.closest("[data-s-run]"); if (!rb) return;
         if (M.reading) { e.preventDefault(); e.stopPropagation(); return; }
         const st = K.state(), s = String(M.q || "");

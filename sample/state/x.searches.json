@@ -11,7 +11,8 @@
    "found": 10,
    "fresh": 4,
    "state": "Scheduled",
-   "need": 0
+   "need": 0,
+   "text": "Data engineers in Ghent with 3 years of data pipelines, SQL and Python, Dutch and English"
   },
   {
    "nameText": "CRM, people placed before",
@@ -21,7 +22,8 @@
    "found": 2,
    "fresh": 0,
    "state": "Done",
-   "need": 0
+   "need": 0,
+   "text": "People placed before by the agency as data engineers or data analysts"
   }
  ]
 }

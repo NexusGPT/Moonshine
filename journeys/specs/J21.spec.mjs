@@ -19,9 +19,9 @@ const L = {
   tabPeople:    ['role=tab[name=/^People/]', V, "drive-need-6a.mjs; the tab a person sees"],
   tabSearches:  ['role=tab[name=/^Searches/]', V, "drive-need-6a.mjs; the tab a person sees"],
   tabNotes:     ['role=tab[name=/^Notes/]', V, "drive-need-6a.mjs; the tab a person sees"],
-  startCrm:     ['[data-s-start="crm"]', V, "screen-need.js:993", EMPTY],
-  startPaste:   ['[data-s-start="paste"]', V, "screen-need.js:993", EMPTY],
-  startWrite:   ['[data-s-start="write"]', V, "screen-need.js:993", EMPTY],
+  startCrm:     ['.ned-start[data-way="crm"]', V, "need-doc.js:627", EMPTY],
+  startPaste:   ['.ned-start[data-way="paste"]', V, "need-doc.js:627", EMPTY],
+  startWrite:   ['.ned-start[data-way="write"]', V, "need-doc.js:627", EMPTY],
   editor:       ["#view .ned-t[contenteditable]", V, "drive-need-6a.mjs", "after: the document is started (typing)"],
   critRow:      [".ned-cr", V, "drive-need-doc.mjs:ned-cr"],
   critStep:     [".ned-cr [data-ned-stp]", V, "drive-need-doc.mjs:ned-stp"],
@@ -90,7 +90,11 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const big = { name: "kadenwyck-big.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(6 * 1024 * 1024, 7) };
   const doc = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const needsDoc = async () => { const v = await doc("x.needs"); return (Array.isArray(v) ? v : v?.d ?? []).find((n) => n.uid === needUid); };
-  const needdoc = async () => JSON.stringify(await doc(`needdoc.${n4}`) ?? null);
+  /* the key of the need's document as the page names it (need-doc.js:74-77): "needdoc." + san(the need's id, else "<client>|<title>") */
+  const pageHash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+  const san = (s) => { const t = String(s), c = t.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, ""); return (c.length > 24 || /[^a-z0-9_-]/.test(t) ? (c.slice(0, 20) + "-" + pageHash(t)) : c) || "x"; };
+  const docId = (n) => san(n.id != null ? n.id : `${n.client}|${n.need}`);
+  const needdoc = async () => { const n = await needsDoc(); return JSON.stringify((n && await doc(`needdoc.${docId(n)}`)) ?? null); };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
   const stepHome = async (p) => {
@@ -282,7 +286,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     expect(chooser2, m).not.toBeNull();
     await chooser2.setFiles(big);
     await expect(page.getByText(/5 MB at most/).first(), m + " (the 6 MB file is refused)").toBeVisible();
-    const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [`needdoc-f.${n4}.%`]);
+    const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [`needdoc-f.${docId(await needsDoc())}.%`]); // need-doc.js:77, chunkKey
     expect(pieces.length, m + " (the pieces of the file are stored)").toBeGreaterThan(0);
     const joined = pieces.map((p) => (typeof p.value === "string" ? p.value : p.value?.d ?? "")).join("");
     expect(Buffer.from(joined, "base64").length, m + " (their joined length equals the file's size)").toBe(brief.buffer.length);

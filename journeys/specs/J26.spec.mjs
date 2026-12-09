@@ -21,7 +21,7 @@ const LOC = {
   row: ["css", ".o01pp-page .o01tb.ppl [data-t-row]", "screen-people.js:270|o01pp-page", "people", true],
   rowName: ["css", ".who .t", "journeys/seed-drives/drive-people.mjs:47|.who .t", "people", true],
   panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
-  panelFull: ["css", 'aside.o01pp-pn .btn.pri[data-go="o01-person"]', "screen-people.js:612|data-go=\"o01-person\"", "people-panel", true],
+  panelFull: ["css", 'aside.o01pp-pn [aria-label="Full profile"]', "screen-people.js:546,624|aria-label=\"Full profile\"", "people-panel", true], // an icon button: its words are its label and tip
   main: ["css", ".o01pn-main", "screen-person.js:239|o01pn-main", "person", true],
   filesWord: ["text", "Files", "screen-person.js:88|Files", "person", true],
   fileLine: ["css", ".o01pn-main [data-fl-open]", "screen-person.js:124|data-fl-open", "person", true],
@@ -86,12 +86,13 @@ test("J26: Read a person's resume and files on the profile", async ({ page, app,
     const m = M("the viewer opens");
     await expect(L("sideMenuPeople"), m).toBeVisible();
     await L("sideMenuPeople").click();
-    const row = L("row").filter({ hasText: head.p4.name });
+    // the CRM copy's line of P04 (its files are the CRM's); the sample agency's searches list a person of the same name on lines of their own
+    const row = L("row").and(page.locator(`[data-t-row="candidate:${head.crm4}"]`));
     await expect(row, m).toBeVisible();
     await expect(L("main"), m).toHaveCount(0);
     await row.locator(LOC.rowName[1]).first().click(); // a click on the person
     await expect(L("panel"), m).toContainText(head.p4.name);
-    await expect(L("panelFull"), m).toContainText("Full profile"); // signed J26.1: "Full profile" in the panel; the files are on the full page
+    await expect(L("panelFull"), m).toHaveAttribute("title", "Full profile"); // signed J26.1: "Full profile" in the panel; the files are on the full page
     await L("panelFull").click();
     await expect(L("main"), m).toBeVisible();
     await expect(L("fileLine"), m).toHaveCount(2); // the block "Files" with the two files

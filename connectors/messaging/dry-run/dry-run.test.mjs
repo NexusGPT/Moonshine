@@ -33,10 +33,10 @@ function networkGuard() {
 }
 
 const CHANNELS = [
-  { id: "message", label: "a message" },
+  { id: "network", label: "a network message" },
   { id: "invitation", label: "an invitation" },
-  { id: "inmail", label: "an InMail" },
-  { id: "email", label: "a mail" },
+  { id: "paid", label: "a paid message" },
+  { id: "email", label: "an e-mail" },
 ];
 
 test("the kind's contract tests all pass, connect-window included, and the network guard counts 0 sockets", async () => {
@@ -54,7 +54,7 @@ test("the kind's contract tests all pass, connect-window included, and the netwo
   assert.deepEqual(guard.opened, [], "sockets opened during the contract tests");
 });
 
-test("channels() answers the four channels with their labels: a message, an invitation, an InMail, a mail", async () => {
+test("channels() answers the four channels with the page's ids and plain labels: a network message, an invitation, a paid message, an e-mail", async () => {
   const c = await create();
   assert.deepEqual(await c.channels({}), CHANNELS);
 });
@@ -86,10 +86,10 @@ test("a send on each of the four channels answers dry-run, writes one dry-run re
   }
 });
 
-test("an InMail and a mail keep their subject in the record; a message and an invitation have none", async () => {
+test("a paid message and an e-mail keep their subject in the record; a network message and an invitation have none", async () => {
   const c = await create();
-  await c.send({ channel: "inmail", to: "lotte.brandsma@example.test", text: "Invented InMail.", subject: "An invented subject" });
-  await c.send({ channel: "message", to: "lotte.brandsma@example.test", text: "Invented message.", subject: "dropped" });
+  await c.send({ channel: "paid", to: "lotte.brandsma@example.test", text: "Invented paid message.", subject: "An invented subject" });
+  await c.send({ channel: "network", to: "lotte.brandsma@example.test", text: "Invented message.", subject: "dropped" });
   assert.deepEqual(c.records().map((r) => r.subject), ["An invented subject", null]);
 });
 
@@ -114,7 +114,7 @@ test("a channel outside the four, an empty address or an empty text is refused w
 
 test("listThreads() answers no conversation: a dry run sends nothing, so nothing comes back", async () => {
   const c = await create();
-  await c.send({ channel: "message", to: "ines.vandaal@example.test", text: "Invented." });
+  await c.send({ channel: "network", to: "ines.vandaal@example.test", text: "Invented." });
   assert.deepEqual(await c.listThreads({}), { threads: [] });
 });
 
@@ -127,7 +127,7 @@ test("connect.test() needs no key: connected, with a key typed or not", async ()
 
 test("two connectors keep their own records; the records are copies", async () => {
   const a = await create(), b = await create();
-  await a.send({ channel: "message", to: "ines.vandaal@example.test", text: "Invented." });
+  await a.send({ channel: "network", to: "ines.vandaal@example.test", text: "Invented." });
   assert.equal(b.records().length, 0);
   a.records()[0].text = "changed";
   assert.equal(a.records()[0].text, "Invented.");

@@ -73,7 +73,7 @@ test("B2 a signed-in person: the three parts equal what the three routes answer"
   assert.ok("data" in b.body.docs && !("x.people-raw.r1" in b.body.docs), "skip leaves the prefix out");
   assert.deepEqual(b.body.me, { userId: "u-invented-boot", email: "ines.vandaal@example.test" });
   assert.equal(b.body.person.status, 200, "the person part answers a signed-in person");
-  assert.deepEqual(Object.keys(b.body.person.body).sort(), ["name", "team"], "the person part holds the name and the team name");
+  assert.deepEqual(Object.keys(b.body.person.body).sort(), ["name", "role", "team"], "the person part holds the name, the role and the team name");
 });
 
 test("B3 who may read: a signed-out caller gets each part's own refusal, never a document", async () => {

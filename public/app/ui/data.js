@@ -48,7 +48,9 @@ if (window.O01MODE.mode === "real") {
   const m = window.AppStore && window.AppStore.me && window.AppStore.me(), em = m && m.email ? String(m.email) : "";
   const nm = m && m.name ? String(m.name) : em ? em.split("@")[0].split(/[._-]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(" ") : (m && m.userId ? "Signed-in person" : "Not signed in");
   /* the start read names the person (the name typed at sign-up) and the team; the e-mail gives a name only when it does not */
-  window.O01ME = { name: nm, named: !!(m && m.name), email: em || null, role: null, team: m && m.team ? String(m.team) : null, id: null };
+  /* the role the server holds for the person in that team: "partner" is the team lead, "member" the recruiter (the settings' words) */
+  const rk = m && m.role === "partner" ? "lead" : m && m.role === "member" ? "recruiter" : null;
+  window.O01ME = { name: nm, named: !!(m && m.name), email: em || null, role: rk && window.APPWORDS ? window.APPWORDS.role(rk) : null, team: m && m.team ? String(m.team) : null, id: null };
   if (window.DATA) { if (!O01OWN()) window.DATA.need = null; window.DATA.home = { ...(window.DATA.home || {}), member: nm }; } /* no sample need: the AI panel names none */
 }
 const O01INI = n => String(n || "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
@@ -63,6 +65,8 @@ if (window.O01MODE.mode === "real" && window.TEAM && Array.isArray(window.TEAM.m
    leave too; a real need's criteria are the ones added to the model (New need, the Criteria screen, X.addCrit), kept in spec._add. */
 if (window.O01MODE.mode === "real" && !O01OWN() && window.DATA && Array.isArray(window.DATA.criteria)) window.DATA.criteria.length = 0;
 window.O01FOUNDRAW = new Map(window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people) ? window.DATA.people.filter(p => p && p.xf && p.id != null).map(p => [String(p.id), JSON.stringify(p)]) : []);
+/* every line of a found id as read, in order (O01FOUNDRAW keeps the last line's text only): two lines of one id each keep their own text */
+window.O01FOUNDRAWS = new Map(); if (window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people)) window.DATA.people.forEach(p => { if (p && p.xf && p.id != null) { const k = String(p.id); if (!window.O01FOUNDRAWS.has(k)) window.O01FOUNDRAWS.set(k, []); window.O01FOUNDRAWS.get(k).push(JSON.stringify(p)); } });
 if (window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people)) window.DATA.people.forEach(p => { if (p && (p.xf || O01OWN())) ["positions", "languages", "skills", "education", "evaluation", "to_check"].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); });
 /* A people document of the database that a sample-mode page saved earlier still holds the built-in sample people (ids "sample-<n>"):
    in real mode they leave too; a stored person that is not an object leaves. */
@@ -540,11 +544,17 @@ window.O01 = function (K) {
   /* N1: a found person's line of "data" whose record is missing is kept aside, byte for byte as read, and written back at every save of "data"
      (the people list's toJSON adds them at its end); such a person is shown in no list and counted nowhere. A load never drops a stored line. */
   const FASIDE = [], FEXTRA = [];
+  const FKEEP = []; /* a second line of one id whose marks differ from the first line's: written back as read, so no mark is lost */
   if (REAL && FOUND) {
-    for (let i = K.P.length - 1; i >= 0; i--) { const p = K.P[i]; if (p && p.xf && !(FOUND[p.id] && FOUND[p.id].person)) { K.P.splice(i, 1); const raw = window.O01FOUNDRAW.get(String(p.id)); FASIDE.unshift(raw ? JSON.parse(raw) : p); } }
-    if (FASIDE.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...FASIDE]; } });
-    { const first = new Map(); for (let i = 0; i < K.P.length; i++) { const p = K.P[i]; if (!p || !p.xf || p.id == null) continue; const id = String(p.id), f = first.get(id);
-        if (!(FOUND[id] && FOUND[id].person)) continue; if (!f) { first.set(id, p); continue; } Object.keys(p).forEach(k => { if (!(k in f)) f[k] = p[k]; }); const raw = window.O01FOUNDRAW.get(id); FEXTRA.push(raw ? JSON.parse(raw) : p); K.P.splice(i, 1); i--; } }
+    /* the j-th line of an id from the end takes the j-th text of that id from the end (each line its own text) */
+    const rawFrom = new Map(), rawOf = id => { const L = window.O01FOUNDRAWS && window.O01FOUNDRAWS.get(id); const j = rawFrom.get(id) || 0; rawFrom.set(id, j + 1); return L && L.length > j ? L[L.length - 1 - j] : window.O01FOUNDRAW.get(id); };
+    for (let i = K.P.length - 1; i >= 0; i--) { const p = K.P[i]; if (p && p.xf && !(FOUND[p.id] && FOUND[p.id].person)) { K.P.splice(i, 1); const raw = rawOf(String(p.id)); FASIDE.unshift(raw ? JSON.parse(raw) : p); } }
+    const backJSON = () => { if (FASIDE.length || FKEEP.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...FASIDE, ...FKEEP]; } }); }; backJSON();
+    /* two or more lines of one id give ONE person: the first line, the others' marks laid over where it has none, a mark kept per need
+       (a key per need) merged key by key; a line whose marks differ from the first's is also written back as read (FKEEP) */
+    { const nth = new Map(), rawOfX = id => { const L = window.O01FOUNDRAWS && window.O01FOUNDRAWS.get(id), j = nth.get(id) || 0; nth.set(id, j + 1); return L && L.length > j ? L[j] : window.O01FOUNDRAW.get(id); };
+      const first = new Map(); for (let i = 0; i < K.P.length; i++) { const p = K.P[i]; if (!p || !p.xf || p.id == null) continue; const id = String(p.id), f = first.get(id);
+        if (!(FOUND[id] && FOUND[id].person)) continue; if (!f) { first.set(id, p); rawOfX(id); continue; } const plain = v => v && typeof v === "object" && !Array.isArray(v), clash = Object.keys(p).some(k => k !== "id" && k in f && (plain(f[k]) && plain(p[k]) ? Object.keys(p[k]).some(j => j in f[k] && JSON.stringify(f[k][j]) !== JSON.stringify(p[k][j])) : JSON.stringify(f[k]) !== JSON.stringify(p[k]))); Object.keys(p).forEach(k => { if (!(k in f)) f[k] = p[k]; else if (plain(f[k]) && plain(p[k])) Object.keys(p[k]).forEach(j => { if (!(j in f[k])) f[k][j] = p[k][j]; }); }); const raw = rawOfX(id); FEXTRA.push(raw ? JSON.parse(raw) : p); if (clash) FKEEP.push(raw ? JSON.parse(raw) : p); K.P.splice(i, 1); i--; } backJSON(); }
     const at = new Map(); K.P.forEach((p, i) => { if (p && p.xf) at.set(String(p.id), i); });
     Object.keys(FOUND).forEach(id => { const r = FOUND[id]; if (!r || typeof r !== "object" || !r.person) return; const i = at.get(id);
       if (i != null) K.P[i] = mkFound(id, r, K.P[i]); else if (!K.P.some(p => p && !p.xf && p.pdl && String(p.id) === id)) K.P.push(mkFound(id, r)); });

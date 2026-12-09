@@ -7,7 +7,6 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { plantFor } from "../lib/plant.mjs";
-import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -17,7 +16,6 @@ const L2 = "start an app from a repoCopy() with that copy's settings file and it
 const L5 = "stand-in outside services on 127.0.0.1 for the connectors the settings name (app.standIn.service)";
 const WANT = { name: "Lumenhal Talent", colour: "#2f6f4e", logo: "brand/lumenhal-logo.svg", recruiter: "Sourcer", lead: "Desk lead", days: 9 };
 const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#2f6f4e"/></svg>\n';
-const sha = (s) => createHash("sha256").update(String(s).toLowerCase()).digest("hex");
 
 const section = (md, headingRe) => {
   const lines = md.split("\n");
@@ -121,29 +119,33 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const msg = "J5: expected: Home opens with the agency's name, logo and colour";
     expect(typeof app.startCopy, `J5#5: needs the runner part L2: ${L2}`).toBe("function");
     await page.goto(st.started.url);
-    // WELCOME: today public/app/ui/screen-welcome.js:60-96 is the Nexus first sign-in (name and unit, [data-w-create]); it shows no agency name, no logo from the settings, no e-mail and
-    // no password box and no "Create the first account" (local accounts and the settings brand: a part not built yet; finding 12 of HANDOFF.md). The row's words are kept.
-    await expect(page.getByText(WANT.name).first(), msg).toBeVisible();
-    await expect(page.locator("img").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
-    await page.getByLabel(/name/i).first().fill(account.name);
-    await page.getByLabel(/e-?mail/i).fill(account.email);
-    await page.getByLabel(/password/i).first().fill(password);
-    await expect(page.getByText(account.name, { exact: true }), msg).toHaveCount(0);
+    // WELCOME (public/app/welcome/welcome.js): the brand of the settings in #pname and #mark; the fields name, email, password;
+    // after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
+    await expect(page.locator("#pname"), msg).toHaveText(WANT.name);
+    await expect(page.locator("#mark img"), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
+    await page.locator("input[name=name]").fill(account.name);
+    await page.locator("input[name=email]").fill(account.email);
+    await page.locator("input[name=password]").fill(password);
     await page.getByRole("button", { name: "Create the first account" }).click();
-    await expect(page.getByText(account.name, { exact: true }).first(), msg).toBeVisible();
-    await expect(page.getByText(WANT.name).first(), msg).toBeVisible();
-    await expect(page.locator("img").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
+    await page.locator("input[name=team]").fill("Lumenhal Talent team");
+    await page.getByRole("button", { name: `Open ${WANT.name}` }).click();
+    // HOME: the brand of the side menu (public/app/_kit/app.js: img.logo and [data-brand-name]) and the person chip [data-me-menu]
+    await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
+    await expect(page.locator("[data-brand-name]").first(), msg).toHaveText(WANT.name);
+    await expect(page.locator("img.logo").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
     const accent = () => page.evaluate(() => [...document.querySelectorAll("*")].some((e) => {
       const s = getComputedStyle(e);
       return [s.backgroundColor, s.color, s.borderTopColor].includes("rgb(47, 111, 78)");
     }));
     await expect.poll(accent, { message: msg }).toBe(true);
     await page.reload();
-    await expect(page.getByText(account.name, { exact: true }).first(), msg).toBeVisible();
-    const rows = await st.db.sql("select value from app_state where key = $1", [`@server/account.${sha(account.email)}`]);
-    expect(rows.length, msg).toBe(1);
-    expect(rows[0].value.role, msg).toBe("administrator");
-    expect(JSON.stringify(rows[0].value).includes(password), msg).toBe(false);
+    await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
+    // the account: the sign-in library's "user" row, the administrator; the password is never kept as typed
+    const users = await st.db.sql('select administrator from "user" where email = $1', [account.email]);
+    expect(users.length, msg).toBe(1);
+    expect(users[0].administrator, msg).toBe(true);
+    const kept = await st.db.sql('select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1', [account.email]);
+    expect(kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)), msg).toBe(true);
   });
 
   await step("J5#6", async () => {
@@ -151,18 +153,18 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     expect(typeof app.startCopy, `J5#6: needs the runner part L2: ${L2}`).toBe("function");
     await expect(page.getByText(WANT.name).first(), msg).toBeVisible();
     await expect(page.locator("img").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
-    // side menu: group "Setup" > "Team": a[data-go="o01-team"] (public/app/_kit/routes.js:14). The Team screen draws one row [data-s-mem] per member (public/app/ui/screen-team.js:137).
-    await expect(page.locator("[data-s-mem]"), msg).toHaveCount(0);
+    // side menu: group "Setup" > "Team": a[data-go="o01-team"]. Signed in, the Team screen draws one row [data-ta-row] per person of the team (public/app/ui/screen-team.js, line()).
+    await expect(page.locator("[data-ta-row]"), msg).toHaveCount(0);
     await page.locator('a[data-go="o01-team"]').click();
-    await expect(page.locator("[data-s-mem]").first(), msg).toBeVisible();
+    await expect(page.locator("[data-ta-row]").first(), msg).toBeVisible();
   });
 
   await step("J5#7", async () => {
     const msg = "J5: expected: the rule cards hold the values of the settings";
     expect(typeof app.startCopy, `J5#7: needs the runner part L2: ${L2}`).toBe("function");
-    // member row [data-s-mem] (screen-team.js:137); tab "Rules of contact" [data-s-tab="rules"] (:119); the rule card [data-rule="wait"] "Wait before a second contact" (:232) and the
+    // the person's row [data-ta-row] with its role word [data-ta-rolew] (screen-team.js, line()); tab "Rules of contact" [data-s-tab="rules"] (:119); the rule card [data-rule="wait"] "Wait before a second contact" (:232) and the
     // line "Second contact after N days" (:186, :291) hold the days.
-    const row = page.locator("[data-s-mem]").filter({ hasText: account.name });
+    const row = page.locator("[data-ta-row]").filter({ hasText: account.name });
     await expect(row, msg).toContainText(WANT.lead);
     await expect(page.locator('[data-rule="wait"]'), msg).toHaveCount(0);
     await page.locator('[data-s-tab="rules"]').first().click();

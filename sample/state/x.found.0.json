@@ -18,7 +18,7 @@
     "contact": {
      "email": "ysolde.vantreck@example.test"
     },
-    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Planner",
@@ -93,7 +93,7 @@
     "contact": {
      "email": "corwin.halbeck@example.test"
     },
-    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Site engineer",
@@ -163,7 +163,7 @@
     "contact": {
      "email": "neliah.brustor@example.test"
     },
-    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Cost engineer",
@@ -232,7 +232,7 @@
     "contact": {
      "email": "tobiah.quellmar@example.test"
     },
-    "summary": "Project manager at Talmerei with 11 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Project manager at Talmerei with 11 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Keeps the data warehouse of the site reports and its scheduled loads.",
     "positions": [
      {
       "title": "Project manager",
@@ -307,7 +307,7 @@
     "contact": {
      "email": "saskia.ondervel@example.test"
     },
-    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
     "positions": [
      {
       "title": "Contract manager",
@@ -377,7 +377,7 @@
     "contact": {
      "email": "elric.mavendor@example.test"
     },
-    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
     "positions": [
      {
       "title": "Planning engineer",

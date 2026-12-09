@@ -1,6 +1,7 @@
 /* J13 · Calibrate the weights with ten choices (docs/JOURNEYS.md J13.1 to J13.4; rows: docs/test-plan/tests-criteria-people.md).
    Signed in: R1 (L3); current need N1 "Data engineer" at Brivane Group: weights "Data pipelines" 50, "Cloud platforms" 30, "Mentoring" 20.
    Planted at the head: P02 with Mentoring 10 and the rest lower than P01's, so weights that favour Mentoring put P02 above P01;
+   each criterion computed from the skills the person lists (WORDS below);
    profiles of P01 to P10 (the ten invented people of sample/roster.json, in order). Everything is invented.
    Red first today: J13#1, "J13: expected: the criteria behind the choice" (the page draws its own sample need).
 
@@ -45,15 +46,27 @@ const NEED = "Data engineer", CLIENT = "Brivane Group";
 const WEIGHTS = { "Data pipelines": 50, "Cloud platforms": 30, "Mentoring": 20 };
 // The planted Mentoring of P01 to P10 (P02 has 10, every other person has less than P01's 6).
 const MENTORING = [6, 10, 5, 5, 4, 4, 3, 3, 2, 1];
+// The planted values of the two other criteria: with 50/30/20, P01 is first (8.4) and P02 second (8.1).
+const PIPELINES = [9, 8, 7, 7, 6, 6, 5, 5, 4, 3], CLOUD = [9, 7, 7, 6, 6, 5, 5, 4, 4, 3];
+/* Each criterion is computed by the decision model (decide.js calc, measure "found"): the number of its ten skill words
+   found in the person's skills is its value, 0 to 10. A person with value v lists the first v words. */
+const WORDS = { c1: ["airflow", "dbt", "spark", "kafka", "flink", "beam", "dagster", "luigi", "nifi", "prefect"],
+  c2: ["aws", "azure", "gcp", "terraform", "kubernetes", "docker", "lambda", "bigquery", "redshift", "snowflake"],
+  c3: ["coach", "mentor", "tutor", "guide", "trainer", "buddy", "sponsor", "advisor", "teacher", "counsel"] };
+const ruleOf = (id) => ({ parts: [{ kind: "calc", measure: "found", secs: ["skills"], groups: WORDS[id].map((w) => ({ words: [w] })),
+  steps: Array.from({ length: 11 }, (_, s) => ({ at: s, s })) }], gate: "all", mix: "avg", rules: [] });
+const skillsOf = (i) => [...WORDS.c1.slice(0, PIPELINES[i]), ...WORDS.c2.slice(0, CLOUD[i]), ...WORDS.c3.slice(0, MENTORING[i])];
 
+/* N1 with its criteria confirmed by R1 (critOK) and R1 on the need (n.own, the signed-in one marked me: data.js:55, :463):
+   "Calibrate" opens the 10 choices only on a confirmed need (screen-need.js:440) */
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
   const n1 = ids.next();
-  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
-  const need = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, added: people.map((p) => p.id),
+  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [], rule: ruleOf(id) });
+  const need = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, own: [{ n: "Ilse Marvent", i: "IM", me: true }], critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" }, added: people.map((p) => p.id),
     crit: [crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)], calib: { picks: [] } };
   await plant.doc("x.needs", await plant.criteria([need])); // the criteria where the page's writer stores them
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email,
+  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, skills: skillsOf(i),
     score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: "Sourced", full: true, judged: { [n1]: { c3: { v: MENTORING[i] } } } })) });
   return { n1, people };
 }
@@ -63,7 +76,8 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
   const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
   const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const needOf = (doc) => (doc?.d ?? doc ?? []).find?.((n) => n.id === head.n1);
-  const weightsOf = (n) => Object.fromEntries((n?.crit ?? []).filter((c) => !c.must).map((c) => [c.name, c.w ?? n?.S?.w?.[c.id]]));
+  /* the need's own weights, where the page keeps them: n.cr.S.w by criterion id (data.js:246-248); the criteria's names from n.crit */
+  const weightsOf = (n) => Object.fromEntries((n?.crit ?? []).filter((c) => !c.must).map((c) => [c.name, n?.cr?.S?.w?.[c.id]]));
   const mentoringOf = (name) => { const i = head.people.findIndex((p) => name.includes(p.name)); return i < 0 ? -1 : MENTORING[i]; };
   let before0 = null;
 
@@ -130,6 +144,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     const sum = (await L("rowWeight").allInnerTexts()).map(Number);
     expect(sum.reduce((x, y) => x + y, 0), m).toBe(100);
     expect(sum, m).toEqual(Object.keys(WEIGHTS).map((n) => pairs[n][1]));
+    await page.evaluate(() => window.AppStore.flush()); // the page's writes are out (store.js groups them 0.4 s after the last change)
     await page.reload();
     const after = needOf(await stored("x.needs")); // data home: the need's own weights equal the after values; its calib.picks hold the ten choices
     expect(Object.values(weightsOf(after)), m).toEqual(Object.keys(WEIGHTS).map((n) => pairs[n][1]));

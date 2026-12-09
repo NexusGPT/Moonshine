@@ -29,6 +29,8 @@ test("every sample document names its key, says it is invented, and a page docum
     assert.match(j._format ?? "", /invented/i, `${f}: _format says the data is invented`);
     if (j.key.startsWith("@server/")) { assert.ok(j.value && typeof j.value === "object", `${f}: a server row holds value`); continue; }
     /* x.found.<k> is read by a built key (data.js: ST.get("x.found." + k, null, XV)), at the version of every keep() of data.js */
+    /* needdoc.<key> is read by a built key too (need-doc.js: ST.get("needdoc." + san(id), seed, 1)), at version 1 */
+    if (/^needdoc\.[a-z0-9_-]+$/.test(j.key)) { assert.equal(j.v, 1, `${f}: version of a need's document`); assert.ok(j.d && Array.isArray(j.d.blocks), `${f}: blocks`); continue; }
     const asked = /^x\.found\.\d+$/.test(j.key) ? "x.needs" : j.key;
     assert.ok(pv.has(asked), `${f}: the page reads no document ${j.key}`);
     assert.deepEqual(j.v, pv.get(asked), `${f}: version`);
@@ -36,12 +38,14 @@ test("every sample document names its key, says it is invented, and a page docum
   }
 });
 
-test("the sample: 10 roster people marked sample, one open need named Data engineer with 4 criteria, one sequence, replies waiting, one application, notes, one duplicate pair", () => {
+test("the sample: 10 roster people marked sample, one open need named Data engineer with 6 criteria (2 must, 4 scored weighing 100), one sequence, replies waiting, one application, notes, one duplicate pair", () => {
   const data = docs.data.d;
   assert.equal(data.people.length, 10);
   assert.deepEqual(data.people.map((p) => p.name).sort(), roster.map((p) => p.name).sort());
   assert.ok(data.people.every((p) => p.sample === true));
-  assert.equal(data.criteria.length, 4);
+  assert.equal(data.criteria.length, 6);
+  assert.equal(data.criteria.filter((c) => c.kind === "must").length, 2, "2 must-have criteria");
+  const W = docs["x.model"].d.w; assert.equal(Object.values(W).reduce((a, b) => a + b, 0), 100, "the 4 scored criteria weigh 100");
   for (const part of ["note", "need", "criteria", "people", "factors", "home"]) assert.ok(part in data, `data.${part}`);
   const needs = docs["x.needs"].d;
   assert.equal(needs.length, 1);

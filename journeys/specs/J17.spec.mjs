@@ -1,49 +1,44 @@
 /* J17: Connect my accounts and repair one that stopped (docs/JOURNEYS.md J17; rows: docs/test-plan/tests-outreach-team.md).
-   Written before the connectors and their Connect windows exist: today the Connections screen draws its own sample accounts
-   (LinkedIn, Outlook, CRM, people search) and no window holds a key box, so J17#1 is red at "the cards say connected".
+   The Connections screen draws one tile and one card per connector of the settings file (GET /api/v3/connections); a
+   connector that waits for its key has a card with its key box, Test and Connect (its own window, connect-kit.js).
    Every locator carries its source line; a part not built yet says so in its src. */
 import { test, expect, step } from "../lib/journey.mjs";
 
 // LOC-BEGIN
-const SHEET_LI = ['[data-cn-connect="li"]'];
 const LOC = {
-  menuConnections: { sel: '.side .nav a.ni[data-go="o01-connections"]', src: "public/app/ui/shell.js:16", screen: "o01-home", pre: [] },
-  cards: { sel: ".o01cn-card", src: "public/app/ui/screen-connections.js:474", screen: "o01-connections", pre: [] },
-  cardsOff: { sel: ".o01cn-card.off", src: "journeys/seed-drives/drive-connections.mjs:29", screen: "o01-connections&state=connect", pre: [] },
-  crmCardOk: { sel: '.o01cn-card[data-cn-acc="bd"].ok', src: "journeys/seed-drives/drive-connections.mjs:29", screen: "o01-connections", pre: [] },
-  connectLi: { sel: '[data-cn-connect="li"]', src: "journeys/seed-drives/drive-connections.mjs:31", screen: "o01-connections&state=connect", pre: ["key:Escape"] },
-  connectOl: { sel: '[data-cn-connect="ol"]', src: "journeys/seed-drives/drive-connections.mjs:31", screen: "o01-connections&state=connect", pre: ["key:Escape"] },
-  connectPd: { sel: '[data-cn-connect="pd"]', src: "public/app/ui/screen-connections.js:405 (the sample draws no People search card with a Connect button: four cards LinkedIn, LinkedIn, Outlook, CRM; listed)", screen: "o01-connections&state=connect", pre: ["key:Escape"] },
-  sheet: { sel: ".o01cn-sheet", src: "journeys/seed-drives/drive-connections.mjs:29", screen: "o01-connections&state=connect", pre: [] },
-  keyBox: { sel: "[data-cn-key]", src: "not built: the Connect window each connector draws with a key box (public/app/_kit/connect-kit.js, docs/connectors/connect-window.md)", screen: "o01-connections", pre: ['[data-cn-connect="li"]'] },
-  windowTest: { sel: "[data-cn-wtest]", src: "not built: the Test button of a connector's own window", screen: "o01-connections", pre: ['[data-cn-connect="li"]'] },
-  windowState: { sel: "[data-cn-wstate]", src: "not built: the state line of a connector's own window", screen: "o01-connections", pre: ['[data-cn-connect="li"]'] },
-  done: { sel: "[data-cn-done]", src: "journeys/seed-drives/drive-connections.mjs:35", screen: "o01-connections&state=connect", pre: ["key:Escape","[data-cn-connect=\"ol\"]",".o01cn-sheet footer [data-cn-next]",".o01cn-sheet footer [data-cn-next]"] },
-  cardFresh: { sel: ".o01cn-card.fresh", src: "journeys/seed-drives/drive-connections.mjs:35", screen: "o01-connections&state=connect", pre: ["key:Escape","[data-cn-connect=\"ol\"]",".o01cn-sheet footer [data-cn-next]",".o01cn-sheet footer [data-cn-next]","[data-cn-done]"] },
-  workNow: { sel: "[data-cc-count]", src: "journeys/seed-drives/drive-connections.mjs:39", screen: "o01-connections", pre: [] },
-  today: { sel: ".o01cn-today", src: "journeys/seed-drives/drive-connections.mjs:41", screen: "o01-connections", pre: [] },
-  testBanner: { sel: ".o01cn-ban.run", src: "journeys/seed-drives/drive-connections.mjs:38", screen: "o01-connections", pre: ["key:t"] },
-  testLines: { sel: ".o01cn-tl", src: "journeys/seed-drives/drive-connections.mjs:40", screen: "o01-connections", pre: ["key:t"] },
-  toast: { sel: ".toast, #toast", src: "journeys/seed-drives/drive-connections.mjs:39", screen: "o01-connections", pre: [] },
-  todayEvent: { sel: ".o01cn-today .o01cn-evr b", src: "journeys/seed-drives/drive-connections.mjs:41", screen: "o01-connections", pre: [] },
-  banBad: { sel: ".o01cn-ban.bad", src: "journeys/seed-drives/drive-connections.mjs:40 (shown by the sample's own state \"down\", not by a stopped account)", screen: "o01-connections&state=failing", pre: [] },
-  cardDown: { sel: ".o01cn-card.down", src: "journeys/seed-drives/drive-connections.mjs:38", screen: "o01-connections&state=failing", pre: [] },
-  waits: { sel: ".o01cn-w.dn", src: "journeys/seed-drives/drive-connections.mjs:45", screen: "o01-connections&state=failing", pre: [] },
-  repair: { sel: ".o01cn-ban [data-cn-repair]", src: "journeys/seed-drives/drive-connections.mjs:41", screen: "o01-connections&state=failing", pre: [] },
-  repairNext: { sel: ".o01cn-sheet footer [data-cn-next]", src: "journeys/seed-drives/drive-connections.mjs:47", screen: "o01-connections&state=failing", pre: [".o01cn-ban [data-cn-repair]"] },
-  repairWhy: { sel: ".o01cn-why b", src: "journeys/seed-drives/drive-connections.mjs:47", screen: "o01-connections&state=failing", pre: [".o01cn-ban [data-cn-repair]"] },
-  repairResults: { sel: ".o01cn-pane .o01cn-res > div", src: "journeys/seed-drives/drive-connections.mjs:38", screen: "o01-connections&state=failing", pre: [".o01cn-ban [data-cn-repair]",".o01cn-sheet footer [data-cn-next]"] },
-  cardFixed: { sel: ".o01cn-card.fixed", src: "journeys/seed-drives/drive-connections.mjs:45", screen: "o01-connections&state=failing", pre: [".o01cn-ban [data-cn-repair]",".o01cn-sheet footer [data-cn-next]",".o01cn-sheet footer [data-cn-next]","[data-cn-done]"] },
-  histLi: { sel: '[data-cn-hist="li"]', src: "journeys/seed-drives/drive-connections.mjs:51", screen: "o01-connections", pre: [] },
-  heatRows: { sel: ".o01cn-heat .o01cn-hr:not(.ax)", src: "journeys/seed-drives/drive-connections.mjs:51", screen: "o01-connections", pre: ["[data-cn-hist=\"li\"]"] },
-  events: { sel: "[data-cn-ev]", src: "journeys/seed-drives/drive-connections.mjs:51", screen: "o01-connections", pre: ["[data-cn-hist=\"li\"]"] },
-  eventStopped: { sel: '[data-cn-ev]:has-text("Stopped")', src: "journeys/seed-drives/drive-connections.mjs:51", screen: "o01-connections", pre: ["[data-cn-hist=\"li\"]"] },
-  eventPanel: { sel: "aside.o01cn-pn", src: "journeys/seed-drives/drive-connections.mjs:54", screen: "o01-connections", pre: ["[data-cn-hist=\"li\"]","[data-cn-ev]:has-text(\"Stopped\")"] },
-  tabTeam: { sel: '[data-cn-tab="team"]', src: "journeys/seed-drives/drive-connections.mjs:56", screen: "o01-connections", pre: [] },
-  signInNotBuilt: { sel: "app.signIn", src: "not built: sign-in (runner part L3, docs/TEST-PLAN.md)", screen: "none", pre: [] },
+  menuConnections: { sel: ".side .nav [data-go=\"o01-connections\"]", src: "public/app/ui/shell.js:14", screen: "o01-home", pre: [] },
+  tiles: { sel: "[data-cx-tile]", src: "public/app/ui/screen-connections.js:179 (one tile per connector of the settings file)", screen: "o01-connections", pre: [] },
+  tileOf: { sel: (kind) => `[data-cx-tile^="${kind}/"]`, src: "public/app/ui/screen-connections.js:179 (aria-label \"<kind>: <state>\")", screen: "o01-connections", pre: [] },
+  attnCard: { sel: (kind) => `[data-cx-card^="${kind}/"]`, src: "public/app/ui/screen-connections.js:161 (a connector that waits for its key or failed)", screen: "o01-connections", pre: [] },
+  keyBox: { sel: (kind) => `[data-cx-key^="${kind}/"]`, src: "public/app/ui/screen-connections.js:166", screen: "o01-connections", pre: [] },
+  cardTest: { sel: (kind) => `[data-cx-test^="${kind}/"]`, src: "public/app/ui/screen-connections.js:167", screen: "o01-connections", pre: [] },
+  cardConnect: { sel: (kind) => `[data-cx-connect^="${kind}/"]`, src: "public/app/ui/screen-connections.js:167 (opens the connector's own window, connect-kit.js)", screen: "o01-connections", pre: [] },
+  windowFrame: { sel: "[data-ck-veil]", src: "public/app/_kit/connect-kit.js (the kit's pop-up frame)", screen: "o01-connections", pre: [] },
+  windowTest: { sel: "[data-ck-veil] button:has-text(\"Test\")", src: "public/app/_kit/connect-kit.js testButton", screen: "o01-connections", pre: [] },
+  sheet: { sel: "[data-ck-veil]", src: "public/app/_kit/connect-kit.js", screen: "o01-connections", pre: [] },
+  workNow: { sel: ".o01cx-right .o01cx-card:has(.o01cx-lab:text-is(\"What works now\")) .o01cx-kv", src: "public/app/ui/screen-connections.js:198", screen: "o01-connections", pre: [] },
+  today: { sel: ".o01cx-right .o01cx-card:has(.o01cx-lab:text-is(\"Today\"))", src: "public/app/ui/screen-connections.js:199", screen: "o01-connections", pre: [] },
+  testBanner: { sel: "[data-cx-all][disabled]", src: "public/app/ui/screen-connections.js:211 (\"Testing N of M\" while Test all runs)", screen: "o01-connections", pre: ["key:t"] },
+  testLines: { sel: "[data-cx-test][disabled], [data-cx-all][disabled]", src: "public/app/ui/screen-connections.js:167, :211 (the checks running per card)", screen: "o01-connections", pre: ["key:t"] },
+  toast: { sel: "#toast", src: "public/app/_kit/app.js:374", screen: "o01-connections", pre: [] },
+  todayEvent: { sel: ".o01cx-hist .o01cx-ev", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
+  banBad: { sel: ".o01cx-st.bad", src: "public/app/ui/screen-connections.js:179 (a failed connector's tile; no banner of what waits on today's screen)", screen: "o01-connections", pre: [] },
+  cardDown: { sel: ".o01cx-attn .o01cx-chip.bad", src: "public/app/ui/screen-connections.js:161 (the failed card)", screen: "o01-connections", pre: [] },
+  waits: { sel: "not built: abilities marked \"Waits\" (What works now says the kind's state only)", src: "public/app/ui/screen-connections.js:198", screen: "o01-connections", pre: [] },
+  repair: { sel: "[data-cx-repair]", src: "not built: no Repair on today's screen (screen-connections.js)", screen: "o01-connections", pre: [] },
+  repairNext: { sel: "[data-cx-repair-next]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
+  repairWhy: { sel: "[data-cx-repair-why]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
+  repairResults: { sel: "[data-cx-repair-res]", src: "not built: the three repair steps", screen: "o01-connections", pre: [] },
+  cardFixed: { sel: "[data-cx-repair-done]", src: "not built: the card repaired", screen: "o01-connections", pre: [] },
+  done: { sel: "[data-cx-repair-done]", src: "not built: Done of the repair steps", screen: "o01-connections", pre: [] },
+  histLi: { sel: "[data-cx-history]", src: "public/app/ui/screen-connections.js:211", screen: "o01-connections", pre: [] },
+  heatRows: { sel: "[data-cx-heat]", src: "not built: the hourly checks of 7 days per account", screen: "o01-connections", pre: [] },
+  events: { sel: "[data-cx-ev]", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
+  eventStopped: { sel: "[data-cx-ev]:has-text(\"Stopped\")", src: "public/app/ui/screen-connections.js:200", screen: "o01-connections", pre: [] },
+  eventPanel: { sel: "aside.o01cx-evp", src: "public/app/ui/screen-connections.js:201", screen: "o01-connections", pre: [] },
 };
 // LOC-END
-const at = (page, k) => page.locator(LOC[k].sel);
+const at = (page, k, arg) => page.locator(typeof LOC[k].sel === "function" ? LOC[k].sel(arg) : LOC[k].sel);
 let MSG = "";
 // every wait for a screen element is inside an expect() with the row's message (rule T14), also the one before a click or a fill
 const go = async (loc) => { await expect(loc, MSG).toBeVisible(); await loc.click(); };
@@ -63,24 +58,26 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     if (typeof app.signIn === "function") await app.signIn(page, "R1");
     else await page.goto("/app/ui/index.html");
     await go(at(page, "menuConnections"));
-    await expect(at(page, "cardsOff"), "J17: expected: the cards say connected (before: messaging and people search not connected)").not.toHaveCount(0);
-    await expect(at(page, "crmCardOk"), "J17: expected: the cards say connected (the CRM set for the installation)").toHaveCount(1);
+    const ACCOUNTS = ["messaging", "people-search"]; // the accounts a recruiter connects
+    const saysConnected = (kind) => at(page, "tileOf", kind).and(page.locator("[aria-label$=\": Connected\"]"));
+    await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
+    for (const kind of ACCOUNTS) await expect(saysConnected(kind), "J17: expected: the cards say connected (before: messaging and people search not connected)").toHaveCount(0);
+    await expect(saysConnected("crm"), "J17: expected: the cards say connected (the CRM set for the installation)").toHaveCount(1);
     await expect(at(page, "sheet"), "J17: expected: the cards say connected (absent before Connect)").toHaveCount(0);
-    await go(at(page, "connectLi"));
-    // the window the connector draws: a key box, Test and a state line (a part not built yet: red today)
-    await expect(at(page, "keyBox"), SAYS_CONNECTED).toHaveCount(1);
-    await expect(at(page, "windowTest"), SAYS_CONNECTED).toBeVisible();
-    await expect(at(page, "windowState"), SAYS_CONNECTED).toBeVisible();
-    await put(page.locator("[data-cn-key]"), "invented-key-0000");
-    await go(at(page, "windowTest"));
-    await go(at(page, "done"));
-    await go(at(page, "connectPd"));
-    await put(page.locator("[data-cn-key]"), "invented-key-0001");
-    await go(at(page, "windowTest"));
-    await go(at(page, "done"));
-    await expect(page.locator(".o01cn-card.ok"), SAYS_CONNECTED).toHaveCount(3);
+    for (const [i, kind] of ACCOUNTS.entries()) {
+      // the card of the connector: its key box, Test, and Connect, which opens the connector's own window (a key box, Test, a state line)
+      await expect(at(page, "keyBox", kind), SAYS_CONNECTED).toBeVisible();
+      await expect(at(page, "cardTest", kind), SAYS_CONNECTED).toBeVisible();
+      await go(at(page, "cardConnect", kind));
+      await expect(at(page, "windowFrame"), SAYS_CONNECTED).toBeVisible();
+      const windowKey = at(page, "windowFrame").locator("input[type=password]");
+      if (await windowKey.count()) await put(windowKey, `invented-key-000${i}`);
+      await go(at(page, "windowTest"));
+      await expect(at(page, "windowFrame"), SAYS_CONNECTED).toHaveCount(0);
+      await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
+    }
     await page.reload();
-    await expect(page.locator(".o01cn-card.ok"), SAYS_CONNECTED).toHaveCount(3);
+    for (const kind of ACCOUNTS) await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
     const d = await stored();
     expect(["ok", "fresh", "fixed"], "J17: expected: the cards say connected (data home x.connections: messaging connected)").toContain(d.accounts.li.state);
     expect(["ok", "fresh", "fixed"], "J17: expected: the cards say connected (data home x.connections: people search connected)").toContain(d.accounts.pd.state);
@@ -88,7 +85,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
 
   await step("J17#2", async () => {
     MSG = "J17: expected: the test starts";
-    await expect(at(page, "cards"), "J17: expected: the test starts (one card per account)").toHaveCount(4);
+    for (const kind of ["messaging", "people-search", "crm"]) await expect(at(page, "tileOf", kind), "J17: expected: the test starts (one card per account)").toHaveCount(1);
     await expect(at(page, "workNow").first(), "J17: expected: the test starts (What works now)").toBeVisible();
     await expect(at(page, "today"), "J17: expected: the test starts (Today)").toBeVisible();
     await expect(at(page, "testBanner"), "J17: expected: the test starts (absent before T)").toHaveCount(0);
@@ -101,7 +98,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     expect(typeof app.journal?.calls, "J17#3: needs the runner part L9: the journal of the outside calls the server made, per connector").toBe("function");
     await expect(at(page, "testLines"), "J17: expected: a toast at the end (the checks running per card)").not.toHaveCount(0);
     await expect(at(page, "testBanner"), "J17: expected: a toast at the end (the test ends by itself)").toHaveCount(0, { timeout: 15000 });
-    await expect(at(page, "toast").first(), "J17: expected: a toast at the end").toContainText("checks passed");
+    await expect(at(page, "toast").first(), "J17: expected: a toast at the end").toContainText("tested: all connected");
     await expect(at(page, "todayEvent").first(), "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)").toContainText("Nothing was sent");
     expect((await app.journal.calls("messaging")).length, "J17: expected: a toast at the end (no send in the journal)").toBe(0);
     const d = await stored();

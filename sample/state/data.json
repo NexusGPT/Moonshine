@@ -41,6 +41,20 @@
     "factor": "Languages",
     "label": "Dutch and English",
     "short": "Dutch and English"
+   },
+   {
+    "id": "c5",
+    "kind": "nice",
+    "factor": "Tools",
+    "label": "Runs scheduled data jobs and keeps a data warehouse",
+    "short": "Schedulers and a warehouse"
+   },
+   {
+    "id": "c6",
+    "kind": "nice",
+    "factor": "Location",
+    "label": "Lives within an hour of Ghent",
+    "short": "Near Ghent"
    }
   ],
   "people": [
@@ -63,7 +77,7 @@
     "contact": {
      "email": "ysolde.vantreck@example.test"
     },
-    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Planner",
@@ -137,6 +151,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "met",
+      "evidence": "Keeps the nightly loads and the warehouse of the plant."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Ghent."
      }
     ],
     "score": 91,
@@ -166,7 +190,7 @@
     "contact": {
      "email": "corwin.halbeck@example.test"
     },
-    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Site engineer",
@@ -235,6 +259,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "met",
+      "evidence": "Built the scheduled loads of the cost reports."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Antwerp."
      }
     ],
     "score": 84,
@@ -264,7 +298,7 @@
     "contact": {
      "email": "neliah.brustor@example.test"
     },
-    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and the data warehouse the reports read from.",
     "positions": [
      {
       "title": "Cost engineer",
@@ -332,6 +366,16 @@
       "criterion": "c4",
       "status": "not_stated",
       "evidence": "No language stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "met",
+      "evidence": "Runs the weekly loads of the project data."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Brussels."
      }
     ],
     "score": 80,
@@ -363,7 +407,7 @@
     "contact": {
      "email": "tobiah.quellmar@example.test"
     },
-    "summary": "Project manager at Talmerei with 11 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Project manager at Talmerei with 11 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Keeps the data warehouse of the site reports and its scheduled loads.",
     "positions": [
      {
       "title": "Project manager",
@@ -437,6 +481,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "probable",
+      "evidence": "Schedules the site reports' data jobs."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Leuven."
      }
     ],
     "score": 73,
@@ -466,7 +520,7 @@
     "contact": {
      "email": "saskia.ondervel@example.test"
     },
-    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
     "positions": [
      {
       "title": "Contract manager",
@@ -535,6 +589,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "probable",
+      "evidence": "Some scheduled jobs, no warehouse."
+     },
+     {
+      "criterion": "c6",
+      "status": "not_stated",
+      "evidence": "No town stated near Ghent."
      }
     ],
     "score": 69,
@@ -564,7 +628,7 @@
     "contact": {
      "email": "elric.mavendor@example.test"
     },
-    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+    "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly reports.",
     "positions": [
      {
       "title": "Planning engineer",
@@ -632,6 +696,16 @@
       "criterion": "c4",
       "status": "not_stated",
       "evidence": "No language stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "probable",
+      "evidence": "A few scheduled scripts."
+     },
+     {
+      "criterion": "c6",
+      "status": "not_stated",
+      "evidence": "No town stated near Ghent."
      }
     ],
     "score": 64,
@@ -737,6 +811,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "not_stated",
+      "evidence": "No scheduled jobs named."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Mechelen."
      }
     ],
     "score": 58,
@@ -837,6 +921,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "not_stated",
+      "evidence": "No scheduled jobs named."
+     },
+     {
+      "criterion": "c6",
+      "status": "met",
+      "evidence": "Lives in Bruges."
      }
     ],
     "score": 52,
@@ -936,6 +1030,16 @@
       "criterion": "c4",
       "status": "met",
       "evidence": "Dutch and English stated."
+     },
+     {
+      "criterion": "c5",
+      "status": "not_stated",
+      "evidence": "No scheduled jobs named."
+     },
+     {
+      "criterion": "c6",
+      "status": "not_stated",
+      "evidence": "No town stated near Ghent."
      }
     ],
     "score": 46,
@@ -1039,6 +1143,16 @@
       "criterion": "c4",
       "status": "probable",
       "evidence": "English stated; Dutch likely from the place of work."
+     },
+     {
+      "criterion": "c5",
+      "status": "not_stated",
+      "evidence": "No scheduled jobs named."
+     },
+     {
+      "criterion": "c6",
+      "status": "not_stated",
+      "evidence": "No town stated near Ghent."
      }
     ],
     "score": 41,
