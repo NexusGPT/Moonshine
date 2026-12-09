@@ -95,6 +95,14 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     // entry: side menu Setup > Team (shell.js:14); signed in as L1 Bram Tollen through the runner's sign-in once it exists (L3)
     if (typeof app.signIn === "function") await app.signIn(page, "L1");
     else await page.goto("/app/ui/index.html");
+    /* The signed-in Team screen reads the people of the team from the server's members and memberships (GET /api/screens/team),
+       not from x.team: R1 and R2 are planted there, in the team the sign-in made (signed J18.1: "the members" of the team). */
+    const teamRow = (await plant.sql("select id from team where not sample order by id limit 1"))[0];
+    expect(teamRow, "J18: expected: the member beside the list (a team made by the sign-in)").toBeTruthy();
+    for (const [id, nm] of [["member-plant-r1", "Ilse Marvent"], ["member-plant-r2", "Jodie Varn"]]) {
+      await plant.sql("insert into member (id, identity, identity_kind, name, unit, sample) values ($1, $2, 'nexus', $3, null, false) on conflict (id) do nothing", [id, `${id}-identity`, nm]);
+      await plant.sql("insert into membership (id, member_id, team_id, role, effective_from, sample) values ($1, $2, $3, 'member', current_date, false) on conflict (id) do nothing", [`mem-${id}`, id, teamRow.id]);
+    }
     await go(at(page, "menuTeam"));
     await expect(at(page, "figures"), "J18: expected: the member beside the list (5 figures)").toHaveCount(5);
     // the planted members are in the list (red today: the page draws its own sample team)
@@ -176,6 +184,8 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await expect(at(page, "bringPanel"), "J18: expected: the person is back in the need (the person beside the rules)").toHaveCount(1);
     await put(at(page, "reason"), "Left that client in November");
     await expect(at(page, "broughtBack"), "J18: expected: the person is back in the need (absent before B)").toHaveCount(0);
+    /* the reason is typed in a field, where B is a letter: Escape leaves the field (public/app/_kit/app.js: Escape while typing blurs), then B */
+    await page.keyboard.press("Escape");
     await page.keyboard.press("b");
     await expect(at(page, "broughtBack"), MSG).toHaveCount(1);
     await expect(at(page, "backRow"), MSG).toHaveCount(1);

@@ -135,6 +135,8 @@
 .o01pf-s.o01pf-hit{background:#f5f9fe;box-shadow:0 0 0 1px var(--blue-line)}
 .o01pf-r.o01pf-hit.o01pf-cur,.o01pf-lg>.o01pf-hit.o01pf-cur{background:#e3effa;box-shadow:0 0 0 1px var(--blue)}
 .o01pf-s.o01pf-hit.o01pf-cur{background:#eef6fd;box-shadow:0 0 0 1px var(--blue)}
+.o01pf-ps.o01pf-hit{background:#eef6fd;border-radius:3px;box-shadow:0 0 0 1px var(--blue-line);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.o01pf-ps.o01pf-hit.o01pf-cur{background:#e3effa;box-shadow:0 0 0 1px var(--blue)}
 
 /* the right column */
 .o01pf-side{position:sticky;top:0;display:flex;flex-direction:column;min-height:0;max-height:calc(100vh - 110px);overflow:hidden;animation:o01side .3s var(--ease)}

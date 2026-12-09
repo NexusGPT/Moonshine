@@ -210,25 +210,26 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const msg = "J2: expected: the key box shows only the key's last 4 characters; the CRM card says \"connected\"";
     expect(typeof app.standIn?.service, `J2#8: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#8: needs the runner part L2: ${L2}`).toBe("function");
-    // CARD = the row [data-cc-row] of the provider (screen-connections.js:394, state word in [data-cc-state]); key box input[data-cc-key] aria-label "API key of <name>" with button [data-cc-save] (:392),
-    // test button [data-cc-test] (:388, :421). Today the rows are a fixed list of providers (probe: out/probe-results.json); a row named by the settings ("talmerei") and the words
-    // "waits for its key" are a part not built yet (finding 15 of HANDOFF.md): the row's words are kept.
-    const card = page.locator("[data-cc-row]").filter({ hasText: "talmerei" });
-    await expect(card, msg).toContainText("waits for its key");
+    // CARD = the card [data-cx-card="crm/talmerei"] of the connector the settings name (public/app/ui/screen-connections.js card()): its kind and
+    // name, its state in words (chip), key box input[data-cx-key], [data-cx-test] (Test keeps a key the connector accepts). A connected connector is
+    // one row [data-cx-row] under "Connected"; a click on the row opens its card in place, the key box then shows "•••• <last 4>".
+    const card = page.locator('[data-cx-card="crm/talmerei"]'), row = page.locator('[data-cx-row="crm/talmerei"]');
+    await expect(card, msg).toContainText(/waits for its key/i);
     await expect(card, msg).toContainText("CRM");
     const bodies = [];
     page.on("response", (r) => { bodies.push(r.text().catch(() => "")); });
-    await card.locator("[data-cc-key]").fill(KEY);
-    await card.locator("[data-cc-save]").click();
-    await card.locator("[data-cc-test]").click();
-    await expect(card, msg).toContainText("connected");
-    await expect(card, msg).not.toContainText("waits for its key");
-    const shown = await card.locator("[data-cc-key]").inputValue().catch(async () => (await card.textContent()) ?? "");
+    await card.locator("[data-cx-key]").fill(KEY);
+    await card.locator("[data-cx-test]").click();
+    await expect(row, msg).toContainText(/connected/i);
+    await row.click();
+    await expect(card, msg).toContainText(/connected/i);
+    await expect(card, msg).not.toContainText(/waits for its key/i);
+    const shown = (await card.locator("[data-cx-key]").getAttribute("placeholder")) ?? "";
     expect(shown.includes("7f3a") && !shown.includes("invented"), msg).toBe(true);
     expect((await Promise.all(bodies)).some((b) => b.includes(KEY)), msg).toBe(false);
     for (const word of st.productWords) expect(((await card.textContent()) ?? "").toLowerCase(), msg).not.toContain(word);
     await page.reload();
-    await expect(card, msg).toContainText("connected");
+    await expect(row, msg).toContainText(/connected/i);
     const keys = (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value;
     const text = JSON.stringify(keys ?? {});
     expect(text.includes("talmerei") && !text.includes(KEY), msg).toBe(true);
@@ -244,9 +245,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(typeof app.startCopy, `J2#9: needs the runner part L2: ${L2}`).toBe("function");
     const before = (await st.db.sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
-    // "Copy now" is not drawn by today's Connections screen (probe: 0 found): a part not built yet, finding 15 of HANDOFF.md
-    const card = page.locator("[data-cc-row]").filter({ hasText: "talmerei" });
-    await card.getByRole("button", { name: /copy now/i }).click();
+    // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.js copyBlock())
+    const card = page.locator('[data-cx-card="crm/talmerei"]'), row = page.locator('[data-cx-row="crm/talmerei"]');
+    if (!(await card.count())) await row.click();
+    await card.locator("[data-cx-copy]").click();
     await expect(card, msg).toContainText(/read[^0-9]*3/i);
     await expect(card, msg).toContainText(/written[^0-9]*3/i);
     await expect(card, msg).toContainText(/failed[^0-9]*0/i);

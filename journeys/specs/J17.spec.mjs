@@ -99,7 +99,8 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await expect(at(page, "testLines"), "J17: expected: a toast at the end (the checks running per card)").not.toHaveCount(0);
     await expect(at(page, "testBanner"), "J17: expected: a toast at the end (the test ends by itself)").toHaveCount(0, { timeout: 15000 });
     await expect(at(page, "toast").first(), "J17: expected: a toast at the end").toContainText("tested: all connected");
-    await expect(at(page, "todayEvent").first(), "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)").toContainText("Nothing was sent");
+    // the line of the message check (the tests of Test all end in any order, so it is not always the newest line)
+    await expect(at(page, "todayEvent").filter({ hasText: "Messaging" }).first(), "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)").toContainText("Nothing was sent");
     expect((await app.journal.calls("messaging")).length, "J17: expected: a toast at the end (no send in the journal)").toBe(0);
     const d = await stored();
     expect(d.log.length, "J17: expected: a toast at the end (data home x.connections: a check per card)").toBeGreaterThan(0);

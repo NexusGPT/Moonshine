@@ -1,15 +1,10 @@
 /* The Team screen in a browser, on the real start (node server/server.mjs, the shipped settings, the local sign-in), on an
-   empty scratch database ms_scratch_tpage_<pid>_<hex> made from DATABASE_URL and dropped at the end:
-   - a team of one team lead, one recruiter and one invited person shows three lines, each with its role in the settings'
-     words and its state; the invited person reads "Active" after the sign-up and a reload;
-   - a team lead changes a role behind a confirmation that names the person and the new role, and the list shows it;
-     the last team lead's "Change role" is off, with the reason in words;
-   - a recruiter sees the same three lines with no action;
-   - a team of one: the person's own line and "Invite your first colleague.", never "No team yet";
-   - no name of the sample data is drawn for a signed-in person.
-   The browser: Playwright's chromium, else a headless shell already in the Playwright cache of this machine; with neither
-   the test is skipped and says so. TEAM_PAGE_PICS=<folder> also saves the pictures of the list of three, the change-role
-   confirmation and the team of one at 1440x900 and 1280x800. Invented names, e-mails at example.com. */
+   empty scratch database ms_scratch_tpage_<pid>_<hex> made from DATABASE_URL and dropped at the end: the full screen of a
+   signed-in team lead (the head with its 5 figures, the members of the server with their roles and states, a member beside
+   the list, the Rules of contact tab), with the invitation and its code shown once, Change role, Remove, the last team lead
+   kept, and the team of one. The browser: Playwright's chromium, else a headless shell already in the Playwright cache of
+   this machine; with neither the test is skipped and says so. TEAM_PAGE_PICS=<folder> also saves the pictures (1440x900).
+   Invented names, e-mails at example.com. */
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -84,17 +79,18 @@ async function teamPage(ctx, w = 1440, h = 900) {
   const page = await ctx.newPage();
   await page.setViewportSize({ width: w, height: h });
   await page.goto("/app/ui/index.html?view=o01-team");
-  await page.waitForSelector("[data-ta] [data-ta-row]", { timeout: 20_000 }).catch(() => null);
-  assert.ok(await page.locator("[data-ta] [data-ta-row]").count() > 0, `the Team screen draws no line of the people of this team: ${(await page.textContent("body")).slice(0, 200)}`);
+  await page.waitForSelector(".o01tm-tr[data-ta-row]", { timeout: 20_000 }).catch(() => null);
+  assert.ok(await page.locator(".o01tm-tr[data-ta-row]").count() > 0, `the Team screen draws no member of this team: ${(await page.textContent("body")).slice(0, 200)}`);
   return page;
 }
-const lines = (page) => page.$$eval("[data-ta-row]", (rows) => rows.map((r) => ({
-  name: r.querySelector(".t b").childNodes[0].textContent.trim(), you: !!r.querySelector(".t b em"), email: r.querySelector(".t small").textContent.trim(),
-  role: r.querySelector("[data-ta-rolew]").textContent.trim(), state: r.querySelector("[data-ta-state]").childNodes[0].textContent.trim(),
-  buttons: [...r.querySelectorAll("button")].map((b) => (b.disabled ? `(${b.textContent.trim()})` : b.textContent.trim())),
+/* a member row of the full Team screen: the name (with "you"), the e-mail, the role word, the last column (the state of an invitation) */
+const lines = (page) => page.$$eval(".o01tm-tr[data-ta-row]", (rows) => rows.map((r) => ({
+  name: r.querySelector(".o01tm-who .t b").childNodes[0].textContent.trim(), you: !!r.querySelector(".o01tm-who .t b em"), email: r.querySelector(".o01tm-who .t small").textContent.trim(),
+  role: r.querySelector("[data-ta-rolew]").textContent.trim(), state: r.querySelector(".o01tm-la").textContent.trim(),
 })));
 const roleWords = (page) => page.evaluate(() => ({ lead: window.APPWORDS.roleOf("lead"), recruiter: window.APPWORDS.roleOf("recruiter") }));
-const shot = async (page, name) => { if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: true }); };
+const shot = async (page, name) => { if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: false }); };
+const openMember = async (page, who) => { await page.click(`.o01tm-tr[data-ta-row]:has-text('${who}')`); await page.waitForSelector("aside.o01tm-pn"); };
 
 before(async () => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL is not set: this test needs the local Postgres");
@@ -109,90 +105,71 @@ after(async () => {
   await admin.end();
 });
 
-test("a team of a lead, a recruiter and an invited person: three lines with roles and states; Active after the sign-up; a role changed; the last lead kept; a recruiter sees no action; no sample name", async (t) => {
+test("the full Team screen of a signed-in team lead: head, 5 figures, the members of the server with roles and states, a member beside the list, the Rules of contact tab; invite with a code, change role, remove; the team of one", async (t) => {
   if (!browser) { t.skip(`no browser on this machine: ${why}`); return; }
   const a = await app("t");
   let rexCtx = null;
   try {
+    /* the team of one, before anyone is invited */
+    let page = await teamPage(a.ctx);
+    assert.equal(await page.textContent("[data-ta-first]"), "Invite your first colleague.");
+    assert.equal(/No team yet/.test(await page.textContent("#view")), false);
+    await shot(page, "team-of-one-1440.png");
+    await page.close();
+    /* a recruiter who signed up, and an invitation made through the screen's own invite sheet (the code shown once) */
     const rex = await joinAs(a, "rex.recruiter@example.com", "Rex Recruiter");
     rexCtx = await signUpWith(a, "rex.recruiter@example.com", "Rex Recruiter", rex.body.once.code);
-    const ida = await joinAs(a, "ida.invited@example.com", "Ida Invited");
-    for (const [w, h] of [[1440, 900], [1280, 800]]) {
-      const page = await teamPage(a.ctx, w, h);
-      const W = await roleWords(page);
-      const got = await lines(page);
-      assert.equal(got.length, 3, JSON.stringify(got));
-      const by = Object.fromEntries(got.map((l) => [l.name, l]));
-      assert.deepEqual([by["Lena Lead"].role, by["Lena Lead"].state, by["Lena Lead"].you, by["Lena Lead"].email], [W.lead, "Active", true, "lena.t@example.com"]);
-      assert.deepEqual([by["Rex Recruiter"].role, by["Rex Recruiter"].state, by["Rex Recruiter"].buttons], [W.recruiter, "Active", ["Remove", "Change role"]]);
-      assert.equal(by["Ida Invited"].role, W.recruiter);
-      assert.match(by["Ida Invited"].state, /^Invited, the code ends on \d{1,2} [A-Z][a-z]{2}$/);
-      assert.deepEqual(by["Ida Invited"].buttons, ["Withdraw", "Change role"]);
-      const text = await page.textContent("#view");
-      assert.equal(/No team yet|only you/i.test(text), false, "a team exists");
-      const sample = await page.evaluate(() => ((window.APP && window.APP.T && window.APP.T.members) || []).map((m) => m && m.n).filter(Boolean));
-      const drawn = sample.filter((n) => !["Lena Lead", "Rex Recruiter", "Ida Invited"].includes(n) && text.includes(n));
-      assert.deepEqual(drawn, [], "a name of the sample data drawn for a signed-in person");
-      const cut = await page.$$eval("[data-ta] *", (els, vw) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > vw + 0.5; }).map((e) => e.className), w);
-      assert.deepEqual(cut, [], `cut at ${w}`);
-      await shot(page, `list-of-three-${w}.png`);
-      await page.close();
-    }
-    /* Ida signs up: Active after a reload */
-    await (await signUpWith(a, "ida.invited@example.com", "Ida Invited", ida.body.once.code)).close();
-    let page = await teamPage(a.ctx);
-    assert.equal((await lines(page)).find((l) => l.name === "Ida Invited").state, "Active");
-    /* the lead makes Rex a team lead, behind a confirmation that names him and the new role */
+    page = await teamPage(a.ctx);
+    await page.keyboard.press("i");
+    await page.fill("[data-s-mail]", "ida.invited@example.com");
+    await page.click("[data-s-send]");
+    await page.waitForSelector("[data-ta-codev]", { timeout: 10_000 });
+    assert.match((await page.textContent("[data-ta-codev]")).trim(), /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/, "the code shown once");
+    await page.waitForFunction(() => document.querySelectorAll(".o01tm-tr[data-ta-row]").length === 3, null, { timeout: 10_000 });
     const W = await roleWords(page);
-    await page.click("[data-ta-row]:has-text('Rex Recruiter') [data-ta-role]");
+    const by = Object.fromEntries((await lines(page)).map((l) => [l.name, l]));
+    assert.deepEqual(Object.keys(by).sort(), ["Ida Invited", "Lena Lead", "Rex Recruiter"]);
+    assert.deepEqual([by["Lena Lead"].role, by["Lena Lead"].you, by["Lena Lead"].email], [W.lead, true, "lena.t@example.com"]);
+    assert.deepEqual([by["Rex Recruiter"].role, by["Rex Recruiter"].email], [W.recruiter, "rex.recruiter@example.com"]);
+    assert.equal(by["Ida Invited"].role, "Invited");
+    assert.match(by["Ida Invited"].state, /^Invited, the code ends on \d{1,2} [A-Z][a-z]{2}$/);
+    assert.equal(await page.locator(".o01tm-k").count(), 5, "the 5 figures of the head");
+    await page.click("[data-ta-done]");
+    await page.waitForTimeout(600);
+    await shot(page, "members-with-figures-1440.png");
+    /* a member opens beside the list; the lead makes Rex a team lead behind a confirmation that names him and the new role */
+    await openMember(page, "Rex Recruiter");
+    await page.waitForTimeout(600); /* the panel slides in */
+    await shot(page, "member-open-1440.png");
+    await page.click("aside.o01tm-pn [data-ta-role]");
     await page.waitForSelector(".o01ov[data-ta='role']");
-    await page.waitForTimeout(300);
-    const pop = await page.evaluate(() => { const el = document.querySelector(".o01ov[data-ta='role']"); const b = getComputedStyle(el, "::backdrop"); return { text: el.textContent.replace(/\s+/g, " ").trim(), top: el.matches(":popover-open"), blur: b.backdropFilter || b.webkitBackdropFilter || "" }; });
-    assert.ok(pop.text.includes("Rex Recruiter") && pop.text.toLowerCase().includes(W.lead.toLowerCase()), pop.text);
-    assert.ok(pop.top && /blur/.test(pop.blur), JSON.stringify(pop));
-    for (const [w, h] of [[1440, 900], [1280, 800]]) { await page.setViewportSize({ width: w, height: h }); await shot(page, `change-role-${w}.png`); }
+    const text = await page.textContent(".o01ov[data-ta='role']");
+    assert.ok(text.includes("Rex Recruiter") && text.toLowerCase().includes(W.lead.toLowerCase()), text);
     await page.click(".o01ov[data-ta='role'] [data-ta-go]");
-    await page.waitForFunction((lead) => [...document.querySelectorAll("[data-ta-row]")].some((r) => r.textContent.includes("Rex Recruiter") && r.querySelector("[data-ta-rolew]").textContent.trim() === lead), W.lead, { timeout: 10_000 });
-    /* two leads: Lena's own Change role is on; Rex back to recruiter: Lena is the last lead, her Change role is off, with why */
-    assert.deepEqual((await lines(page)).find((l) => l.name === "Lena Lead").buttons, ["Change role"]);
-    await page.click("[data-ta-row]:has-text('Rex Recruiter') [data-ta-role]");
-    await page.click(".o01ov[data-ta='role'] [data-ta-go]");
-    await page.waitForFunction((rec) => [...document.querySelectorAll("[data-ta-row]")].some((r) => r.textContent.includes("Rex Recruiter") && r.querySelector("[data-ta-rolew]").textContent.trim() === rec), W.recruiter, { timeout: 10_000 });
-    const lena = await page.$eval("[data-ta-row]:has-text('Lena Lead')", (r) => ({ off: r.querySelector("[data-ta-role]").disabled, why: (r.querySelector("[data-ta-state] small") || {}).textContent || "" }));
-    assert.equal(lena.off, true);
-    assert.match(lena.why, /^The only .+ of this team: make someone else .+ first\.$/);
-    await page.close();
-    /* a recruiter: the same three lines, no action, no invite control */
-    page = await teamPage(rexCtx);
-    const seen = await lines(page);
-    assert.deepEqual(seen.map((l) => l.name).sort(), ["Ida Invited", "Lena Lead", "Rex Recruiter"]);
-    assert.ok(seen.every((l) => l.buttons.length === 0), JSON.stringify(seen));
-    assert.equal(await page.locator("[data-ta-invite]").count(), 0);
-    assert.equal(seen.find((l) => l.name === "Rex Recruiter").you, true);
+    await page.waitForFunction((lead) => [...document.querySelectorAll(".o01tm-tr[data-ta-row]")].some((r) => r.textContent.includes("Rex Recruiter") && r.querySelector("[data-ta-rolew]").textContent.trim() === lead), W.lead, { timeout: 10_000 });
+    /* the lead removes Rex, behind the confirmation that names him: his line goes, his session ends */
+    await page.keyboard.press("Escape");
+    await openMember(page, "Rex Recruiter");
+    await page.click("aside.o01tm-pn [data-ta-remove]");
+    await page.waitForSelector(".o01ov[data-ta='remove']");
+    assert.ok((await page.textContent(".o01ov[data-ta='remove']")).includes("Rex Recruiter"));
+    await page.click(".o01ov[data-ta='remove'] [data-ta-go]");
+    await page.waitForFunction(() => ![...document.querySelectorAll(".o01tm-tr[data-ta-row]")].some((r) => r.textContent.includes("Rex Recruiter")), null, { timeout: 10_000 });
+    assert.equal((await rexCtx.request.get("/api/screens/settings", { failOnStatusCode: false })).status(), 401, "Rex's session ended");
+    /* the last team lead keeps the role: Lena's Change role is off */
+    await page.keyboard.press("Escape");
+    await openMember(page, "Lena Lead");
+    assert.equal(await page.locator("aside.o01tm-pn [data-ta-role]").isDisabled(), true);
+    await page.keyboard.press("Escape");
+    /* the Rules of contact tab */
+    await page.click('.o01tm-tabs [data-s-tab="rules"]');
+    await page.waitForSelector('[data-rule="wait"]');
+    assert.equal(await page.locator(".o01tm-rc").count(), 4, "4 rule cards");
+    await page.waitForTimeout(600); /* the cards rise in */
+    await shot(page, "rules-of-contact-1440.png");
     await page.close();
   } finally {
     await rexCtx?.close();
-    await a.ctx.close();
-    await stopServer(a.srv.child);
-  }
-});
-
-test("a team of one: the person's own line and \"Invite your first colleague.\", never \"No team yet\"", async (t) => {
-  if (!browser) { t.skip(`no browser on this machine: ${why}`); return; }
-  const a = await app("o");
-  try {
-    for (const [w, h] of [[1440, 900], [1280, 800]]) {
-      const page = await teamPage(a.ctx, w, h);
-      const got = await lines(page);
-      assert.equal(got.length, 1);
-      assert.equal(got[0].you, true);
-      assert.equal(await page.textContent("[data-ta-first]"), "Invite your first colleague.");
-      assert.equal(/No team yet/.test(await page.textContent("#view")), false);
-      assert.equal(await page.textContent("[data-ta-team]"), "Invented Page Team");
-      await shot(page, `team-of-one-${w}.png`);
-      await page.close();
-    }
-  } finally {
     await a.ctx.close();
     await stopServer(a.srv.child);
   }

@@ -79,8 +79,15 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   // x.inbox keeps only the state of each conversation (screen-inbox.js:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
   const answered = { unread: false, own: 0, status: "answered", snooze: null, archived: false, need: 0, added: false, replies: [] };
   const waiting = (person) => ({ ...answered, status: "waiting", person });
+  // the messages of the three waiting conversations (signed J16.3: the reply, an earlier contact by a colleague; J16.5: the application with its CV)
+  const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
+  const dragosMsgs = [{ by: 1, at: ago(400), t: `Hello ${P04.firstName}, a client looks for a data engineer. Open to talk?` }, { by: "them", at: ago(390), t: "Not now, thank you." },
+    { by: 0, at: ago(30), t: `Hello ${P04.firstName}, Brivane Group is looking for a Data engineer. Open to a short call?` }, { by: "them", at: ago(5), t: "Is it a fixed role, and how many days in the office?" }];
+  const esraMsgs = [{ by: 0, at: ago(28), t: `Hello ${P06.firstName}, Brivane Group is looking for a Data engineer. Open to a call?` }, { by: "them", at: ago(3), t: "Happy to talk. Thursday or Friday morning works for me." }];
+  const fahdMsgs = [{ by: "them", at: ago(2), t: "Hello, I apply for data roles. My CV is attached." }];
   await plant.state("x.inbox", { v: 1, d: { c: {
-    dragos: waiting(3), esra: waiting(5), fahd: { ...waiting(2), own: null, need: null }, amelie: { ...answered, person: 8 }, bernard: { ...answered, person: 1 }, steven: { ...answered, person: 9 },
+    dragos: { ...waiting(3), msgs: dragosMsgs }, esra: { ...waiting(5), msgs: esraMsgs },
+    fahd: { ...waiting(2), own: null, need: null, msgs: fahdMsgs, application: { via: "Website form", at: ago(2), file: ["petra-quillane-cv.pdf, 2 pages", "180 KB"] } }, amelie: { ...answered, person: 8 }, bernard: { ...answered, person: 1 }, steven: { ...answered, person: 9 },
     kevin: { ...answered, person: 4 }, ronny: { ...answered, person: 6 }, reginald: { ...answered, person: 0 }, rietje: { ...answered, person: 7, own: 1 } } } });
 
   const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
@@ -92,8 +99,9 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     await go(at(page, "menuInbox"));
     await expect(at(page, "list"), "J16: expected: the waiting rows (the list)").toBeVisible();
     // the two waiting people are the planted P04 and P06 (red today: the page draws its own sample people)
-    await expect(page.locator(".o01ib-pg", { hasText: P04.name }), "J16: expected: the waiting rows").toHaveCount(1);
-    await expect(page.locator(".o01ib-pg", { hasText: P06.name }), "J16: expected: the waiting rows (P06)").toHaveCount(1);
+    // one list, one row per conversation (signed J16.1); each planted person holds one conversation
+    await expect(at(page, "rows").filter({ hasText: P04.name }), "J16: expected: the waiting rows").toHaveCount(1);
+    await expect(at(page, "rows").filter({ hasText: P06.name }), "J16: expected: the waiting rows (P06)").toHaveCount(1);
     await expect(at(page, "yourTurn").filter({ hasText: "Your turn" }), "J16: expected: the waiting rows (waiting on you 2)").toHaveCount(2);
     // signed J16.1: no figures on top; the waiting rows are reached by the filter "Turn" › "My turn" (screen-inbox.js:185)
     await go(at(page, "turnMenu"));
@@ -103,7 +111,7 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
 
   await step("J16#2", async () => {
     MSG = "J16: expected: the conversation opens beside the list";
-    const names = await page.locator(".o01ib-pg .l1 b").allInnerTexts();
+    const names = await page.locator(".o01ib-lw .o01ib-r[data-s-th] .l1 b").allInnerTexts();
     expect(names.indexOf(P04.name), "J16: expected: the conversation opens beside the list (P04, the longest wait, first)").toBeLessThan(names.indexOf(P06.name));
     await expect(at(page, "conversation"), "J16: expected: the conversation opens beside the list (absent before the click)").toHaveCount(0);
     await go(at(page, "rows").first());

@@ -583,6 +583,17 @@
 .o01cx-copy{margin-top:12px;display:grid;gap:8px}.o01cx-copy>.o01cx-btn{justify-self:start}.o01cx-cl{color:var(--sub);font-size:12.5px}
 .o01cx-ct{display:grid;grid-template-columns:1fr repeat(3,70px);gap:4px 10px;font-size:12.5px}.o01cx-ct b{font-weight:600;color:var(--sub);font-size:11.5px}.o01cx-ct i{font-style:normal;font-variant-numeric:tabular-nums;text-align:left}
 .o01cx-kv2{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.5px}.o01cx-kv2 span{color:var(--sub)}
+/* an own account the hourly check found stopped: the banner, the red card, what waits, Repair in a pop-up, the hourly checks of 7 days */
+.o01cx-ban{display:flex;align-items:center;gap:10px;background:var(--bad-soft);border:1px solid var(--bad-line);color:var(--bad);border-radius:12px;padding:10px 14px}.o01cx-ban .ic{width:17px;height:17px;flex:none}.o01cx-ban span{color:var(--text)}
+.o01cx-attn-g .o01cx-card.o01cx-down,.o01cx-card.o01cx-down{background:var(--bad-soft);border:1px solid var(--bad-line);border-radius:12px;padding:14px 16px}
+.o01cx-stops{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}.o01cx-stops b{font-size:12.5px;width:100%}
+.o01cx-stops span{display:inline-flex;gap:6px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12.5px}.o01cx-stops i{font-style:normal;color:var(--sub);font-size:11.5px}
+.o01cx-waits{color:var(--bad)}
+.o01cx-veil{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.o01cx-rep{width:420px;max-width:calc(100vw - 32px);box-shadow:var(--sh-lg);display:grid;gap:12px}.o01cx-rep header{display:flex;align-items:center;gap:8px}.o01cx-rep header b{flex:1;font-size:15px}.o01cx-rep p{margin:0}.o01cx-rep .o01cx-btn{justify-self:start}
+.o01cx-steps{margin:0;padding:0 0 0 18px;display:grid;gap:4px;color:var(--faint);font-size:13px}.o01cx-steps .on{color:var(--text);font-weight:600}.o01cx-steps .done{color:var(--good)}
+.o01cx-heat{display:grid;gap:4px;margin-bottom:10px}.o01cx-heat small{color:var(--sub);font-size:11.5px}.o01cx-heat span{display:grid;grid-template-columns:repeat(24,1fr);gap:1px}
+.o01cx-heat i{height:6px;border-radius:1px;background:var(--inset)}.o01cx-heat i.good{background:var(--good)}.o01cx-heat i.bad{background:var(--bad)}
 /* narrow: one column; the strip is 3 by 3; the key box wraps so Test is always whole */
 @media (max-width:1100px){.o01cx-cols{flex-direction:column;align-items:stretch}.o01cx-right{width:auto}.o01cx-evp{position:static;width:auto;margin-top:10px;box-shadow:var(--sh)}}
 @media (max-width:700px){.o01cx{padding:16px 14px 40px}.o01cx-head h3{font-size:21px}.o01cx-strip{grid-template-columns:repeat(3,1fr)}.o01cx-key{flex-wrap:wrap}.o01cx-in-k{flex:1 1 100%}

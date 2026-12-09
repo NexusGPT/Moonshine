@@ -17,13 +17,23 @@
   const JUMP = [["about", "About"], ["exp", "Experience"], ["edu", "Education"], ["cert", "Licenses"], ["skills", "Skills"], ["lang", "Languages"]];
   const dec = s => String(s == null ? "" : s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
   const pc = v => Math.round(v * 100), yn = r => r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes";
-  /* The passages a criterion looks at. SAMPLE rule of this drawing: the build marks what the decision model actually read. */
-  const HITS = {
+  /* The passages a criterion looks at, when its rule names no word. SAMPLE rule of this drawing. */
+  const HITS0 = {
     c1: { sec: ["edu"], words: ["master", "postgraduate", "engineer", "ingénieur", "msc", "bachelor", "licence", "degree", "diploma", "mba", "law", "droit"] },
     c2: { sec: ["exp"], words: ["contract", "claim", "procurement", "purchasing", "commercial", "tender", "buyer", "acquisti", "contratti"] },
     c3: { sec: ["exp", "about"], words: ["infrastructure", "rail", "grid", "epc", "civil", "fidic", "construction", "energy", "power", "tunnel", "road", "water", "renewable", "substation", "building"] },
     c4: { sec: ["lang", "about"], words: ["french", "dutch", "français", "francais", "nederlands", "néerlandais", "francese", "olandese", "bilingual", "flemish"] },
     i1: { sec: ["exp", "about"], words: ["negotiat", "settle", "dispute", "claim", "variation", "arbitration", "procurement", "commercial"] },
+  };
+  /* The passages of a criterion from its rule (X.model.ruleOf): the sections its parts read (none named: every section; "cur" is the
+     current role, in Experience) and the words of its groups, leaving out a "not" group; "=" and a stem's "*" are dropped. */
+  const SECS = ["about", "exp", "edu", "cert", "skills", "lang"];
+  const hitsOf = (K, cid) => {
+    const M = cid && data(K).model, c = M && M.crit.find(x => x.id === cid), rule = c && M.ruleOf ? M.ruleOf(c) : null, parts = (rule && rule.parts || []).filter(pt => pt && pt.kind !== "read");
+    const words = [...new Set(parts.flatMap(pt => (pt.groups || []).filter(g => g && !g.not).flatMap(g => g.words || [])).map(w => String(w).replace(/^=|\s*\*\s*$/g, "").trim().toLowerCase()).filter(Boolean))];
+    if (!words.length) return HITS0[cid] || null;
+    const named = parts.flatMap(pt => pt.secs || []).map(k => k === "cur" ? "exp" : k), sec = parts.some(pt => !(pt.secs || []).length) || !named.length ? SECS : [...new Set(named)];
+    return { sec, words };
   };
   /* What to check with the person, per criterion. SAMPLE wording of this drawing. */
   const ASK = { c1: "Ask for the exact degree and the year", c2: "Ask how many of those years were on claims", c3: "Ask which projects were rail, grid or civil works", c4: "Switch to Dutch for part of the first call", i1: "Ask for one claim settled alone, and its amount" };
@@ -49,12 +59,32 @@
   const sub = K => K.P.find(p => K.stage(p) === "Interview");
   const pst0 = (K, p) => { const s = K.stage(p); return p === sub(K) ? 5 : s === "Interview" ? 4 : s === AW.KEY.replied ? 3 : s === AW.KEY.contacted ? 2 : s === "Kept" ? 1 : 0; };
   const pst = (K, p) => { const r = rec(K, p); return r.out ? -1 : r.st != null ? r.st : pst0(K, p); };
-  /* Real mode (REAL-MODE.md, 4 Dec): X.real is set by data.js when the server reads the firm's CRM. Then no invented value is shown:
+  /* Real mode (REAL-MODE.md): X.real is set by data.js when the server reads the firm's CRM. Then no invented value is shown:
      "In the CRM" is the person's own CRM record (p.bo), the CRM tab shows that record and its history, notes are only those typed in Moonshine,
-     no write to CRM is offered, and a person marked "Do not contact" gets no draft, no sequence and no send. Sample mode is unchanged. */
+     a write to the CRM is offered only when the CRM connector can write (below), and a person marked "Do not contact" gets no draft, no sequence and no send. Sample mode is unchanged. */
   const RL = K => !!data(K).real;
   const canC = (K, p) => { const X = data(K); return !X.canContact || X.canContact(p) !== false; };
   const NOW_OFF = "Writing to the CRM is not on yet";
+  /* Writing a person to the CRM (real mode): GET /api/v3/crm/write says whether the CRM connector can write ({ enabled, reason }), asked once
+     per page load; "Add to the CRM" is on only then. A click posts one candidate record; the answer { written, crmId } (or 409 { exists, crmId })
+     becomes the person's own CRM record p.bo, saved with "data". */
+  const CW = "/api/v3/crm/write";
+  const cwOn = () => !!(S.cw && S.cw.enabled), cwWhy = () => S.cw && S.cw.reason ? S.cw.reason : NOW_OFF;
+  const cwAsk = K => { if (S.cw) return; S.cw = { enabled: false, reason: NOW_OFF, wait: true };
+    fetch(CW, { headers: { accept: "application/json" } }).then(r => r.json().then(b => [r, b]).catch(() => [r, null])).then(([r, b]) => { S.cw = r.ok && b && typeof b.enabled === "boolean" ? { enabled: b.enabled, reason: String(b.reason || "") || NOW_OFF } : { enabled: false, reason: NOW_OFF }; })
+      .catch(() => { S.cw = { enabled: false, reason: NOW_OFF }; }).finally(() => { if (S.cw.enabled && document.querySelector(".o01pf-page")) again(K); }); };
+  const cwFields = p => { const pos = (p.positions || [])[0] || {}, o = { name: dec(p.name), title: dec(pos.title || p.headline), company: dec(pos.company), place: dec(p.location), linkedin: p.linkedin };
+    Object.keys(o).forEach(k => { if (o[k] == null || String(o[k]).trim() === "") delete o[k]; }); return o; };
+  function cwWrite(K, p) {
+    if (!cwOn() || S.cwBusy) return; S.cwBusy = true; again(K);
+    const body = { kind: "candidate", person: { id: String(p.id != null ? p.id : K.idx(p)), name: dec(p.name) || null, linkedin: p.linkedin || null, crmId: null }, fields: cwFields(p), leftOut: [] };
+    fetch(CW, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) }).then(r => r.json().catch(() => ({})).then(b => [r, b || {}])).then(([r, b]) => {
+      if ((r.status === 200 && b.written === true || r.status === 409 && b.exists === true) && b.crmId != null) {
+        p.bo = { id: String(b.crmId), kind: "candidate", since: now(), state: { label: "Candidate" } }; log(K, p, ["database", "mute", "Added to the CRM", "By you, record created", "Just now"]); AppStore.flush();
+        S.tab = "crm"; K.toast(`${K.first(p)} added to the CRM`); return; }
+      K.toast(b.available === false ? String(b.reason || NOW_OFF) : `The CRM did not take the record (${r.status})`);
+    }).catch(() => K.toast("The server did not answer")).finally(() => { S.cwBusy = false; if (document.querySelector(".o01pf-page")) again(K); });
+  }
   const inB = (K, p) => RL(K) ? !!(p && p.bo && p.bo.id) : rec(K, p).bo || ranked(K).indexOf(p) % 3 === 1 || pst(K, p) >= 5;
   const me = n => n.own.find(b => b.me) || n.own[0];
   /* fix2: a marked passage lands just under the section links, whose height grows when the marked-passages bar takes its own line. */
@@ -95,22 +125,25 @@
         <button class="btn pri" data-pf-select ${s >= 1 || X.needClosed(X.open) ? "disabled" : ""}>${K.ic(s >= 1 ? "check" : "bookmark")}${s >= 1 ? K.esc(STEPS[1]) : "Select"}${s >= 1 ? "" : K.kbd("S")}</button>
         <button class="btn" data-pf-skip ${s < 0 || X.needClosed(X.open) ? "disabled" : ""}>${K.ic("minus")}Skip${K.kbd("X")}</button>
         ${canC(K, p) ? "" : "<!--"}<button class="btn" data-pf-seq>${K.ic("workflow")}${sq != null ? "In the sequence " + K.esc(SEQS[sq][0]) : s >= 2 ? `In the sequence ${window.APPSERVICE.networkHead} first touch` : "Add to a sequence"}</button>${canC(K, p) ? "" : "-->"}
-        ${X.real && !b ? `<button class="btn" disabled data-tip="${NOW_OFF}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn" data-pf-crm ${b ? "data-pf-tab=\"crm\"" : ""}>${K.ic(b ? "external-link" : "database")}${b ? "CRM record" : "Add to the CRM"}</button>`}
+        ${X.real && !b ? (cwAsk(K), `<button class="btn" ${cwOn() && !S.cwBusy ? "data-pf-crm" : `disabled data-tip="${K.esc(S.cwBusy ? "Writing to the CRM" : cwWhy())}"`}>${K.ic(S.cwBusy ? "loader" : "database")}Add to the CRM</button>`) : `<button class="btn" data-pf-crm ${b ? "data-pf-tab=\"crm\"" : ""}>${K.ic(b ? "external-link" : "database")}${b ? "CRM record" : "Add to the CRM"}</button>`}
         <span class="sp"></span>${also.length ? `<div class="o01pf-also"><small>Also in</small>${also.map(o => `<span class="o01pf-on" data-pf-need="${X.needs.indexOf(o.n)}" data-tip="${K.esc(o.n.need + ", " + o.n.client + ": " + o.st.toLowerCase() + (o.sc == null ? ", no score yet" : ", score " + o.sc) + ". Sample: open this need")}">${window.O01LOGO(K, o.n, "xs")}<span class="e">${K.esc(o.n.need)}</span>${o.cl ? `<span class="pill t-${o.cl.tone === "ink" ? "ink" : "mute"}" data-pf-closed>${K.esc(o.cl.text)}</span>` : o.sc == null ? "" : `<b class="num">${o.sc}</b>`}</span>`).join("")}</div>` : ""}</div>${S.rs && S.rs.pi === S.pi ? `<div class="o01rs-hb ${S.rs.fresh ? "rise" : ""}" data-pf-rs><div data-pf-rsline></div><button class="btn sm" data-pf-rsundo>Undo</button><button class="btn pri sm" data-pf-rssave disabled>Save<span class="kbds"><kbd>↵</kbd></span></button></div>` : ""}</section>`;
   }
 
   /* ---------------- the LinkedIn profile, in its own structure ---------------- */
   const span = (f, t) => { const a = +f || 0, now = t === "now", b = now ? YEAR : +t || 0; if (!a && !b) return ""; if (!a) return String(b); if (!b) return String(a); const n = b - a; return `${a} to ${now ? "today" : b} · ${n < 1 ? "under 1 year" : n === 1 ? "1 year" : n + " years"}`; };
   function marker(K, cid) {
-    const plain = s => K.esc(dec(s)); if (!cid || !HITS[cid]) return { hl: plain, has: () => false };
-    const ws = HITS[cid].words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
+    const plain = s => K.esc(dec(s)), H = hitsOf(K, cid); if (!H) return { hl: plain, has: () => false };
+    const ws = H.words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).sort((a, b) => b.length - a.length);
     const re = new RegExp("(^|[^\\p{L}\\p{N}])((?:" + ws.join("|") + ")\\p{L}*)", "giu"), te = new RegExp("(^|[^\\p{L}\\p{N}])(?:" + ws.join("|") + ")", "iu");
     return { hl: s => plain(s).replace(re, (x, a, b) => `${a}<mark class="o01pf-mk">${b}</mark>`), has: s => te.test(dec(s)) };
   }
   function profile(K, p) {
-    const cid = S.pick, H = HITS[cid] || { sec: [] }, M = marker(K, cid), hl = M.hl, E = v => K.esc(dec(v)), ini = s => E(((s || "?").trim()[0] || "?").toUpperCase()), on = k => H.sec.includes(k);
+    const cid = S.pick, H = hitsOf(K, cid) || { sec: [] }, M = marker(K, cid), hl = M.hl, E = v => K.esc(dec(v)), ini = s => E(((s || "?").trim()[0] || "?").toUpperCase()), on = k => H.sec.includes(k);
     const more = k => S.more.has(k), none = `<p class="o01pf-none">Not on this profile</p>`;
-    const text = (k, s, n, cl) => !s ? "" : `<p class="o01pf-tx ${more(k) || s.length <= n ? "" : cl}">${hl(s)}</p>${s.length > n ? `<a class="o01pf-more" data-pf-more="${k}">${more(k) ? "Show less" : "See more"}</a>` : ""}`;
+    /* in About each sentence with a word of the criterion is one marked passage */
+    const ps = s => dec(s).split(/(?<=[.!?])\s+/).map(t => M.has(t) ? `<span class="o01pf-ps o01pf-hit">${hl(t)}</span>` : hl(t)).join(" ");
+    const about = p.summary || p.about;
+    const text = (k, s, n, cl) => !s ? "" : `<p class="o01pf-tx ${more(k) || s.length <= n ? "" : cl}">${k === "about" && on("about") ? ps(s) : hl(s)}</p>${s.length > n ? `<a class="o01pf-more" data-pf-more="${k}">${more(k) ? "Show less" : "See more"}</a>` : ""}`;
     const gs = []; (p.positions || []).forEach((x, i) => { const g = gs[gs.length - 1]; if (g && x.company && g.co === x.company) g.r.push([x, i]); else gs.push({ co: x.company, r: [[x, i]] }); });
     const rhit = x => on("exp") && M.has([x.title, x.industry, x.description].join(" "));
     const role = ([x, i], inG) => `<div class="o01pf-r ${rhit(x) ? "o01pf-hit" : ""}" data-pf-r="exp:${i}"><b>${hl(x.title)}</b>${inG ? "" : `<small class="o01pf-co">${E(x.company || "")}${x.industry ? ` · ${E(x.industry)}` : ""}</small>`}<small>${[span(x.from, x.to), x.location].filter(Boolean).map(E).join(" · ")}</small>${text("exp:" + i, x.description, 260, "cl3")}</div>`;
@@ -121,7 +154,7 @@
     const sec = (id, t, n, body, hit) => `<section class="card o01pf-s ${hit ? "o01pf-hit" : ""}" data-sec="${id}"><h3>${t}${n ? `<span class="cntb">${n}</span>` : ""}</h3>${body || none}</section>`;
     const jump = `<nav class="o01pf-jump">${JUMP.map(([id, l]) => `<button data-pf-jump="${id}">${l}</button>`).join("")}<span class="sp"></span>${cid ? markBar(K, cid) : `<span class="o01pf-jh" data-tip="Pick a criterion to mark its passages">${K.ic("mouse-pointer-click")}<span>Pick a criterion to mark its passages</span></span>`}</nav>`;
     return `<div class="o01pf-prof">${jump}
-      ${sec("about", "About", 0, text("about", p.summary, 360, "cl5"), on("about") && M.has(p.summary))}
+      ${sec("about", "About", 0, text("about", about, 360, "cl5"))}
       ${sec("exp", "Experience", (p.positions || []).length, exp)}
       ${sec("edu", "Education", (p.education || []).length, edu)}
       ${sec("cert", "Licenses and certifications", (p.certifications || []).length, cert)}
@@ -192,10 +225,25 @@
     ];
     return `<div class="o01pf-lab"><b>Activity in this need</b><span class="cntb">${ev.length}</span></div><ol class="o01pf-tl">${ev.map(([ic, t, a, s, d], j) => `<li class="${j < rec(K, p).act.length ? "new" : ""}"><span class="o01pf-dot t-${t}">${K.ic(ic)}</span><div><b>${a}</b><small>${s}</small></div><time>${d}</time></li>`).join("")}</ol>`;
   }
-  const cmpBox = (K, p, i, draft) => `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by Moonshine</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : "Write a message with Moonshine AI"}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${window.APPSERVICE.networkName}">${K.ic("linkedin")}<span>From your ${window.APPSERVICE.networkName}</span></span></div><textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves Moonshine${S.aiNoMsg === i ? ` · <b class="o01pf-ain" data-pf-aino>${AINO}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
+  const cmpBox = (K, p, i, draft) => `<div class="o01pf-cmp"><div class="o01pf-cmh">${K.ic("sparkles")}<span>Draft by Moonshine</span><span class="sp"></span>${langSw(K, p)}<button class="btn icon sm" data-pf-write aria-label="Write a message" data-tip="${S.aiBusy === i ? "Writing" : "Write a message with Moonshine AI"}">${K.ic(S.aiBusy === i ? "loader" : "wand-sparkles")}</button><span class="chip sm o01pf-from" data-tip="From your ${window.APPSERVICE.networkName}">${K.ic("linkedin")}<span>From your ${window.APPSERVICE.networkName}</span></span></div><textarea data-pf-draft rows="3">${K.esc(draft)}</textarea>${S.draftSample && S.draft != null && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01pf-cmf"><small class="muted">${K.ic("flask-conical")}Dry run: nothing leaves Moonshine${S.aiNoMsg === i || (S.draftSample && S.draft) ? ` · <b class="o01pf-ain" data-pf-aino>${AINO}</b>` : ""}</small><span class="sp"></span><button class="btn sm pri" data-pf-send>${K.ic("send")}Send</button></div></div>`;
+  /* The person's conversation in the saved document x.inbox: the entry under the person's id ({ seq: { name, done, stoppedOnReply },
+     replies: [{ from, text, at }], dry: [{ t, at }] }), or an entry of the Inbox's own list (c) made with this person (who "id:<p.id>"). */
+  const inbox = () => { const I = window.O01INBOX, K = window.APP; try { if (I && I.waitingIds && K) I.waitingIds(K); } catch (e) { /* the Inbox draws its own error */ } return window.AppStore.get("x.inbox", () => ({ c: {} }), 1); };
+  const threadOf = p => { const D = p && p.id != null ? inbox() : null; if (!D || typeof D !== "object") return null;
+    const t = D[p.id] && typeof D[p.id] === "object" && Array.isArray(D[p.id].replies) ? D[p.id] : Object.values(D.c || {}).find(x => x && x.who === "id:" + p.id && Array.isArray(x.replies)); return t || null; };
+  function thread(K, p, th, draft) {
+    const f = K.esc(K.first(p)), q = th.seq || {}, done = Math.max(0, +q.done || 0), dry = Array.isArray(th.dry) ? th.dry : [];
+    const msgs = [...th.replies.filter(r => r && r.text).map(r => ({ them: true, t: r.text, at: r.at })), ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: x.at }))].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
+    const steps = Array.from({ length: done }, (_, j) => `<span class="on" data-tip="Step ${j + 1}: done"><i>${K.ic("check")}</i></span>`).concat(q.stoppedOnReply ? [`<span class="x" data-tip="Stopped on the reply"><i>${K.ic("minus")}</i></span>`] : []);
+    return `${q.name ? `<div class="o01pf-seqh" data-pf-thseq><span class="tile sm t-soft">${K.ic("workflow")}</span><span class="t"><b>${K.esc(q.name)}</b><small>${plural(done, "step")} done${q.stoppedOnReply ? ", stopped on the reply" : ""}</small></span><div class="o01pf-stp">${steps.join("<u></u>")}</div></div>` : ""}
+      <div class="o01pf-th">${msgs.map(m => m.them ? `<div class="o01pf-msg them">${K.av(p, 26)}<div><p>${K.esc(m.t)}</p><small>${K.esc(when(m.at))}</small></div></div>`
+        : `<div class="o01pf-msg me dry"><p>${K.esc(m.t)}</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}</small></div>`).join("") || `<div class="o01pf-empty">${K.ic("message-square-dashed")}<b>No message with ${f} yet</b></div>`}</div>
+      ${cmpBox(K, p, K.idx(p), draft)}`;
+  }
   function messages(K, X, p) {
     const i = K.idx(p), s0 = pst0(K, p), n = X.open, f = K.esc(K.first(p)), pos = (p.positions || [])[0] || {}, R0 = rec(K, p), sent = R0.sent.map(x => typeof x === "string" ? x : x.t);
     if (!canC(K, p)) return `<div class="o01pf-empty" data-pf-dnc>${K.ic("ban")}<b>Do not contact</b><small>The CRM marks ${f} as "Do not contact". Moonshine offers no message, sequence or send for this person.</small></div>`;
+    const th = threadOf(p); if (th) return thread(K, p, th, S.draft != null ? S.draft : th.draft != null ? th.draft : R0.draft != null ? R0.draft : "");
     if (X.real && s0 >= 2) return `<div class="o01pf-th">${sent.map(t => `<div class="o01pf-msg me dry"><p>${K.esc(t)}</p><small>${K.ic("flask-conical")}Not sent: dry run. Would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}</small></div>`).join("") || `<div class="o01pf-empty">${K.ic("message-square-dashed")}<b>No message in Moonshine yet</b><small>Messages sent from Moonshine show here.</small></div>`}</div>${s0 >= 3 ? cmpBox(K, p, i, S.draft != null ? S.draft : R0.draft != null ? R0.draft : "") : ""}`;
     if (s0 < 2 && R0.seq == null) return `<div class="o01pf-empty">${K.ic("message-square-dashed")}<b>No message yet</b><small>Add ${f} to a sequence. Each step is shown here before it goes.</small><button class="btn pri" data-pf-seq>${K.ic("workflow")}Add to a sequence</button></div>`;
     /* a real person in a sequence: only what is stored for them; no step has written a message yet, so the plain empty state */
@@ -239,9 +287,11 @@
   function realCrm(K, X, p) {
     const E = v => K.esc(dec(v)), pos = (p.positions || [])[0] || {}, bo = p.bo || null;
     const f = (l, v) => `<div><small>${l}</small><b class="e" data-tip="${K.esc(String(v).replace(/<[^>]+>/g, ""))}">${v}</b></div>`, ns = "Not stated";
-    if (!bo || !bo.id) return `<div class="o01pf-bh"><span class="tile t-soft">${K.ic("database")}</span><span class="t"><b>Not in the CRM</b><small>This person came from outside the CRM</small></span></div>
-      <div class="o01pf-bn">${K.ic("info")}<span>${NOW_OFF}. A person found in ${window.APPSERVICE.search} stays in Moonshine only.</span></div>
-      <button class="btn pri o01pf-wide" disabled data-tip="${NOW_OFF}">${K.ic("plus")}Add to the CRM</button>`;
+    if (!bo || !bo.id) { cwAsk(K); const fs = cwFields(p), on = cwOn() && !S.cwBusy;
+      return `<div class="o01pf-bh"><span class="tile t-soft">${K.ic("database")}</span><span class="t"><b>Not in the CRM yet</b><small>Moonshine would create this candidate record</small></span></div>
+      <div class="o01pf-bf pre">${f("Name", E(fs.name || ns))}${f("Current title", E(fs.title || ns))}${f("Company", E(fs.company || ns))}${f("Place", E(fs.place || ns))}${f("Source", `${window.APPSERVICE.searchHead}, via Moonshine`)}</div>
+      ${cwOn() ? "" : `<div class="o01pf-bn">${K.ic("info")}<span>${K.esc(cwWhy())}. A person found in ${window.APPSERVICE.search} stays in Moonshine only.</span></div>`}
+      <button class="btn pri o01pf-wide" ${on ? "data-pf-crm" : `disabled data-tip="${K.esc(S.cwBusy ? "Writing to the CRM" : cwWhy())}"`}>${K.ic(S.cwBusy ? "loader" : "plus")}Add to the CRM</button>`; }
     const num = String(bo.id).split(":").pop(), st = bo.state && bo.state.label ? bo.state.label : ns, since = DAYF(bo.since), kind = bo.kind === "consultant" ? "Consultant" : bo.kind === "candidate" ? "Candidate" : ns;
     const h = S.hist[bo.id]; if (!h) loadHist(K, bo.id);
     const hist = !h || h.st === "wait" ? `<p class="muted o01pf-hw">${K.ic("loader")}Reading the history in the CRM</p>`
@@ -252,17 +302,34 @@
       <div class="o01pf-bf">${f("Name", E(p.name || ns))}${f("Current title", E(pos.title || p.headline || ns))}${f("Company", E(pos.company || ns))}${f("Place", E(K.city(p) || p.location || ns))}${f("Languages", (p.languages || []).length ? (p.languages || []).length + " listed" : ns)}${f("Source", "CRM")}${f("Availability", K.esc(bo.availability != null && bo.availability !== "" ? String(bo.availability) : ns))}${f("Owner", K.esc(bo.owner && bo.owner.name ? bo.owner.name : ns))}${f("Status in the CRM", K.esc(st))}</div>
       <div class="o01pf-lab"><b>History in the CRM</b></div>${hist}`;
   }
+  /* The team notes on a person live in the document ui.person, field notes, under the key the Person page uses (nkey there: in real mode
+     the CRM id or "id:<p.id>", else the place in K.P), each { t, at, by }; an entry under the plain p.id and the older notes kept on the
+     person (p.pf, rec().notes) are read too. by is a name, or { userId, email, name } of the person who wrote it. */
+  const UPN = () => { const d = window.AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1); d.notes = d.notes && typeof d.notes === "object" ? d.notes : {}; return d; };
+  const nkey = (K, p) => !data(K).real ? K.idx(p) : p.bo && p.bo.id ? p.bo.id : p.id != null && p.id !== "" ? "id:" + p.id : "place:" + K.idx(p);
+  const ini2 = s => String(s || "?").split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+  const isMe = by => { const m = window.AppStore && AppStore.me(); if (!m || !by || typeof by !== "object") return false; return by.userId != null && m.userId != null ? String(by.userId) === String(m.userId) : !!by.email && !!m.email && String(by.email).toLowerCase() === String(m.email).toLowerCase(); };
+  const author = (n, by) => { if (by == null) return me(n);
+    if (typeof by === "string") { const b = n.own.find(o => o.n === by); return b || { n: by, i: ini2(by) }; }
+    if (isMe(by)) return me(n);
+    const mail = String(by.email || "").toLowerCase(), team = ((window.TEAM || {}).members || []).concat(n.own), b = team.find(o => o && (by.name ? o.n === by.name : mail && String(o.email || "").toLowerCase() === mail));
+    const nm = b ? b.n : by.name || (mail ? mail.split("@")[0] : "A colleague"); return b ? { ...b, me: false } : { n: nm, i: ini2(nm) }; };
+  const notesOf = (K, X, p) => { const D = UPN().notes, seen = new Set(), out = [];
+    [...(D[nkey(K, p)] || []), ...(p.id != null && String(p.id) !== String(nkey(K, p)) ? D[p.id] || [] : []), ...rec(K, p).notes].forEach(x => {
+      const t = typeof x === "string" ? x : x && (x.t || x.text); if (!t) return; const k = t + "|" + (x.at || ""); if (seen.has(k)) return; seen.add(k);
+      const by = x && typeof x === "object" ? x.by : null, at = x && x.at; out.push({ w: author(X.open, by), t, at, d: at ? when(at) : "Just now" }); });
+    return out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || ""))); };
   function notes(K, X, p) {
-    const i = K.idx(p), n = X.open, own = n.own, a = own[0], b = own[1] || own[0], mine = rec(K, p).notes;
+    const i = K.idx(p), n = X.open, own = n.own, a = own[0], b = own[1] || own[0], mine = notesOf(K, X, p);
     const base = X.real ? [] : [[b, `Spoke 10 minutes with ${K.first(p)} in 2023 for another role. Clear French. Dutch to check before we present.`, "2 December, 10:05"], [a, "Ask the notice period first. The client wants someone from January.", "1 December, 16:40"]];
     const empty = X.real && !mine.length ? `<div class="o01pf-empty">${K.ic("sticky-note")}<b>No note yet</b><small>Notes typed here are seen by the team. Nothing is read from the CRM.</small></div>` : "";
-    const all = [...mine.map(x => [me(n), typeof x === "string" ? x : x.t, x.at ? when(x.at) : "Just now", true]), ...base];
+    const all = [...mine.map(x => [x.w, x.t, x.d, true]), ...base];
     return `<div class="o01pf-cmp note"><textarea data-pf-note rows="2" placeholder="Write a note for the team"></textarea><div class="o01pf-cmf"><small class="muted">${K.ic("users-round")}Seen by the ${K.esc(n.team)} team</small><span class="sp"></span><button class="btn sm pri" data-pf-addnote>${K.ic("plus")}Add the note</button></div></div>
       <div class="o01pf-lab"><b>Notes</b><span class="cntb" data-pf-nn>${all.length}</span></div>
       ${empty}<div class="o01pf-notes">${all.map(([w, t, d, nw]) => `<div class="o01pf-note ${nw ? "new" : ""}">${K.bfaces([w], 26)}<div><div class="o01pf-h"><b>${K.esc(w.n)}${w.me ? " (you)" : ""}</b><time>${d}</time></div><p>${K.esc(t)}</p></div></div>`).join("")}</div>`;
   }
   function side(K, X, p) {
-    const i = K.idx(p), s0 = pst0(K, p), cnt = X.real ? { messages: rec(K, p).sent.length, notes: rec(K, p).notes.length, activity: 0 } : { messages: s0 >= 3 ? 3 + rec(K, p).sent.length : s0 >= 2 ? 2 : rec(K, p).seq != null ? 1 : 0, notes: 2 + rec(K, p).notes.length, activity: 0 };
+    const i = K.idx(p), s0 = pst0(K, p), th = threadOf(p), cnt = th ? { messages: th.replies.length + (Array.isArray(th.dry) ? th.dry.length : 0), notes: notesOf(K, X, p).length + (X.real ? 0 : 2), activity: 0 } : X.real ? { messages: rec(K, p).sent.length, notes: notesOf(K, X, p).length, activity: 0 } : { messages: s0 >= 3 ? 3 + rec(K, p).sent.length : s0 >= 2 ? 2 : rec(K, p).seq != null ? 1 : 0, notes: 2 + notesOf(K, X, p).length, activity: 0 };
     const body = S.tab === "activity" ? activity(K, X, p) : S.tab === "messages" ? messages(K, X, p) : S.tab === "crm" ? crm(K, X, p) : S.tab === "notes" ? notes(K, X, p) : scoreTab(K, X, p);
     return `<aside class="card o01pf-side"><div class="tabs o01pf-tabs">${TABS.map(([id, l, ic]) => `<button class="tab ${S.tab === id ? "on" : ""}" data-pf-tab="${id}">${K.ic(ic)}${l}${cnt[id] ? `<span class="cnt">${cnt[id]}</span>` : ""}${id === "crm" && inB(K, p) ? `<i class="o01pf-tdot"></i>` : ""}</button>`).join("")}</div><div class="o01pf-pane t-${S.tab}" data-pf-pane>${body}</div></aside>`;
   }
@@ -289,7 +356,7 @@
   function rsSave(K, p) { const r = S.rs, L = S.rsLine, RS = window.O01REASON; if (!r || !L || !RS || !RS.valid(L.get())) return; RS.save(data(K).open, p, r.kind, L.get()); S.rs = null;
     if (r.kind === "yes") { setStatus(K, p, 1); K.toast(`${K.first(p)} selected for this need, with your reason`); again(K); } else { setStatus(K, p, -1); K.toast(`${K.first(p)} skipped, with your reason. Next person`); if (!move(K, 1)) again(K); } }
   const cur = K => { const R = ranked(K); return K.P[S.pi] || R[0]; };
-  function move(K, d) { const R = ranked(K), i = R.indexOf(cur(K)), j = Math.max(0, Math.min(R.length - 1, i + d)); if (j === i) return false; S.pi = K.idx(R[j]); S.pick = null; S.menu = false; S.draft = null; S.more = new Set(); again(K, { fresh: true }); return true; }
+  function move(K, d) { const R = ranked(K), i = R.indexOf(cur(K)), j = Math.max(0, Math.min(R.length - 1, i + d)); if (j === i) return false; S.pi = K.idx(R[j]); S.pick = null; S.menu = false; S.draft = null; S.more = new Set(); S.hello = true; again(K, { fresh: true }); return true; }
 
   reg("o01-profile", {
     title: "Person", icon: "user", nav: "o01-need",
@@ -351,7 +418,7 @@
           const RS = window.O01REASON, n = data(K).open; RS.ask(K, data(K), n, [p], "yes", { sub: `1 person, into the sequence ${SEQS[S.sq][0]}` }).then(res => { if (!res) return again(K); res.forEach(r => RS.save(n, r.person, "yes", r.reason)); if (pst(K, p) < 1) setStatus(K, p, 1);
             S.rsOk = true; try { const b = document.querySelector("[data-pf-sqok]"); if (b) b.click(); } finally { S.rsOk = false; } }); return; }
         if (t.hasAttribute("data-pf-sqok")) { rec(K, p, 1).seq = S.sq; S.sheet = false; log(K, p, ["workflow", "mute", `Added to the sequence ${SEQS[S.sq][0]}`, "By you. Step 1 waits: dry run", "Just now"]); S.tab = "messages"; K.toast(`Not sent: dry run. Would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); again(K); return; }
-        if (t.hasAttribute("data-pf-crm")) { if (inB(K, p)) { S.tab = "crm"; again(K); return; } rec(K, p, 1).bo = true; log(K, p, ["database", "mute", "Added to the CRM", "By you, record created. Sample: the CRM is not connected", "Just now"]); S.tab = "crm"; K.toast(`${K.first(p)} added to the CRM: sample, the CRM is not connected`); again(K); return; }
+        if (t.hasAttribute("data-pf-crm")) { if (inB(K, p)) { S.tab = "crm"; again(K); return; } if (RL(K)) { cwWrite(K, p); return; } rec(K, p, 1).bo = true; log(K, p, ["database", "mute", "Added to the CRM", "By you, record created. Sample: the CRM is not connected", "Just now"]); S.tab = "crm"; K.toast(`${K.first(p)} added to the CRM: sample, the CRM is not connected`); again(K); return; }
         /* v3: the AI routes. A failed call keeps the drawn sample on screen with the note AINO; the screen never waits on it. */
         const done = () => { S.aiBusy = null; if (cur(K) === p && document.querySelector(".o01pf-page")) again(K); };
         if (t.hasAttribute("data-pf-hist")) { if (p.bo && p.bo.id) { loadHist(K, p.bo.id); const pn = root.querySelector("[data-pf-pane]"); if (pn) { const tt = pn.scrollTop; pn.innerHTML = realCrm(K, data(K), p); if (K.icons) K.icons(); pn.scrollTop = tt; } } return; }
@@ -367,8 +434,9 @@
         if (t.hasAttribute("data-pf-need")) { const X = data(K), j = +d.pfNeed; if (X.needs[j]) { X.ui.open = j; X.open = X.needs[j]; X.save("ui"); K.go("o01-need"); } return; }
         if (t.hasAttribute("data-pf-bopen")) { K.toast("Sample: the CRM is not connected, so the record does not open"); return; }
         if (t.hasAttribute("data-pf-more")) { if (!S.more.delete(d.pfMore)) S.more.add(d.pfMore); again(K); return; }
-        if (t.hasAttribute("data-pf-send")) { const ta = root.querySelector("[data-pf-draft]"), v = ta ? ta.value.trim() : ""; if (!v) return; const r = rec(K, p, 1); r.sent.push({ t: v, at: now() }); r.draft = ""; S.draft = ""; log(K, p, ["send", "sky", "Reply written", "Not sent: dry run", "Just now"]); K.toast(`Not sent: dry run. Would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); again(K); const pn = document.querySelector("[data-pf-pane]"); if (pn) pn.scrollTop = pn.scrollHeight; return; }
-        if (t.hasAttribute("data-pf-addnote")) { const ta = root.querySelector("[data-pf-note]"), v = ta ? ta.value.trim() : ""; if (!v) { if (ta) ta.focus(); return; } const m = window.AppStore && AppStore.me(); rec(K, p, 1).notes.unshift({ t: v, at: now(), by: m ? { userId: m.userId || null, email: m.email || null } : null }); put(K); K.toast("Note added for the team"); again(K); return; }
+        if (t.hasAttribute("data-pf-send")) { const ta = root.querySelector("[data-pf-draft]"), v = ta ? ta.value.trim() : ""; if (!v) return; const r = rec(K, p, 1), th = threadOf(p);
+          if (th) { (th.dry = Array.isArray(th.dry) ? th.dry : []).push({ t: v, at: now(), dry: true }); th.draft = null; window.AppStore.save("x.inbox"); window.AppStore.flush(); } else r.sent.push({ t: v, at: now() }); r.draft = ""; S.draft = ""; log(K, p, ["send", "sky", "Reply written", "Not sent: dry run", "Just now"]); K.toast(`Not sent: dry run. Would go from your ${window.APPSERVICE.networkName} at ${window.O01CLOCK.todayIn(10)}`); again(K); const pn = document.querySelector("[data-pf-pane]"); if (pn) pn.scrollTop = pn.scrollHeight; return; }
+        if (t.hasAttribute("data-pf-addnote")) { const ta = root.querySelector("[data-pf-note]"), v = ta ? ta.value.trim() : ""; if (!v) { if (ta) ta.focus(); return; } const m = window.AppStore && AppStore.me(), D = UPN().notes, nk = nkey(K, p); (D[nk] = Array.isArray(D[nk]) ? D[nk] : []).unshift({ t: v.slice(0, 2000), at: now(), by: m ? { userId: m.userId || null, email: m.email || null, name: m.name || null } : null }); AppStore.save("ui.person"); AppStore.flush(); K.toast("Note added for the team"); again(K); return; }
       });
       root.addEventListener("input", e => { if (e.target.matches("[data-pf-draft]")) { S.draft = e.target.value; rec(K, cur(K), 1).draft = S.draft; put(K); } });
     },

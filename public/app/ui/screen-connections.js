@@ -17,9 +17,10 @@
 
   /* ---------- the accounts other screens read (window.O01CONN), unchanged in what they answer ---------- */
   const ST = window.AppStore;
+  /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
   const SEED = () => ({
     accounts: {
-      li: { kind: "linkedin", state: "ok", real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } },
+      li: { kind: "linkedin", state: ST && !ST.off ? "off" : "ok", real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } },
       ol: { kind: "outlook", state: "ok", real: false, paused: false, lim: [300, 0, 0], rules: { spread: true, wait: true } },
       bd: { kind: "crm", state: "ok", real: false, paused: false, lim: [5000, 0, 0], rules: { spread: true, wait: true } },
       pd: { kind: "people", state: "off", real: false, paused: false, lim: [50, 0, 0], rules: { spread: true, wait: true } },
@@ -72,6 +73,30 @@
   function safeMsg(m, fallback) { const t = String(m || "").trim(); if (!t || SECRETY.test(t)) { if (t) console.info("[app connections] " + t); return fallback; } return t; }
   const cap1 = s => { const t = String(s || ""); return t ? t[0].toUpperCase() + t.slice(1) : t; };
   const keyOf = c => c.kind + "/" + c.name;
+  /* A person's own accounts in x.connections: messaging (li) and the people search (pd). Their card says the account's own state
+     over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes. */
+  const OWN = { "messaging": "li", "people-search": "pd" };
+  /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
+  const doc = () => { const d = ST && !OFFLINE ? ST.get("x.connections", SEED, 1) : CD; if (!d.accounts) d.accounts = SEED().accounts; return d; };
+  const ownOf = c => OWN[c.kind] && doc().accounts[OWN[c.kind]] || null;
+  /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
+     line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
+  const view = c => { const a = ownOf(c); if (a && a.state === "down") return { ...c, state: "stopped", reason: a.reason || "the hourly check could not reach the account", downAt: a.downAt || null }; return a && a.state === "off" && c.state === "connected" ? { ...c, state: "not connected" } : c; };
+  /* what waits while an own account is stopped */
+  const WAITS = { "messaging": ["Messages", "Replies"], "people-search": ["Searches"] };
+  const cardsNow = () => (N.cards || []).map(view);
+  function logOwn(c, ev, t) { const D = doc(); D.log = Array.isArray(D.log) ? D.log : []; D.log.unshift({ at: new Date().toISOString(), id: OWN[c.kind] || null, kind: c.kind, name: c.name, ev, t }); D.log.length = Math.min(D.log.length, 400); }
+  /* a passed test or Connect of an own account connects it; every test is one line of the log; saved in x.connections */
+  function keepOwn(c, ok, how) {
+    const a = ownOf(c);
+    if (a && ok && a.state === "down") { a.state = "ok"; delete a.reason; logOwn(c, "repair", `Repaired: ${c.kindWords || c.kind}`); }
+    if (a && ok) a.state = "ok";
+    logOwn(c, how, `${cap1(c.kindWords || c.kind)} ${how === "connect" ? "connected" : "tested"}: ${ok ? "connected" : "failed"}`);
+    /* written at once: the screen says connected only once x.connections holds it */
+    if (!ST || OFFLINE) return Promise.resolve();
+    ST.save("x.connections");
+    return ST.flush().catch(e => console.info("[app connections] save: " + (e && e.message || e)));
+  }
   const N = { cards: null, me: null, err: "", busy: {}, msg: {}, open: null, ev: null, all: null, copy: null, asked: false };
   /* the sample of ?nostore=1: invented, as the picked page draws it */
   const SAMPLE = () => [
@@ -105,6 +130,7 @@
     if (OFFLINE) { await new Promise(r => setTimeout(r, 300)); N.busy[k] = null; N.msg[k] = { ok: false, t: "Sample: no server is asked, nothing was tested." }; return redraw(); }
     const r = await post(`${API}/${encodeURIComponent(c.kind)}/${encodeURIComponent(c.name)}/test`, key ? { key } : {});
     N.busy[k] = null;
+    if (r.status === 200 && r.j) await keepOwn(c, r.j.state === "connected", "test");
     if (r.status === 200 && r.j && r.j.state === "connected") N.msg[k] = { ok: true, t: r.j.last4 ? `Connected. The kept key ends in ${r.j.last4}.` : "Connected." };
     else if (r.status === 200 && r.j) N.msg[k] = { ok: false, t: "Not connected: " + safeMsg(r.j.reason, "the test failed") + "." };
     else if (r.status === 0) N.msg[k] = { ok: false, t: "Moonshine's server does not answer. Check that it runs, then try again." };
@@ -114,24 +140,33 @@
   async function testAll(K) {
     if (N.all || !N.cards) return;
     const list = N.cards.filter(c => (c.can || []).includes("test"));
-    if (!list.length) { K.toast(safeMsg(N.me && N.me.reason, "Only an admin of the firm can test the connectors.")); return; }
+    if (!list.length) { K.toast("No connector of the settings has a test."); return; }
     N.all = { done: 0, of: list.length }; redraw();
     for (const c of list) { await test(c, ""); N.all.done++; redraw(); }
-    const failed = N.cards.filter(c => c.state === "failed").length;
+    const failed = cardsNow().filter(c => c.state === "failed").length;
     N.all = null; K.toast(failed ? `${list.length} tested: ${failed} failed` : `${list.length} tested: all connected`); redraw();
   }
   /* the connector's own Connect window, in the kit's pop-up frame */
   let kitP = null;
   const kit = () => window.ConnectKit ? Promise.resolve(window.ConnectKit) : (kitP = kitP || new Promise((res, rej) => { const s = document.createElement("script"); s.src = "../_kit/connect-kit.js"; s.onload = () => res(window.ConnectKit); s.onerror = () => rej(new Error("the window kit did not load")); document.head.appendChild(s); }));
-  async function connect(c) {
+  async function connect(c, then) {
     const k = keyOf(c);
     try {
       const ck = await kit();
       const mod = await import(`/connectors/${encodeURIComponent(c.kind)}/${encodeURIComponent(c.name)}/connect-window.js`);
       const st = c.state === "connected" ? "connected" : c.state === "failed" ? "failed" : "not-connected";
       N.win = k;
-      ck.open(mod, { kind: c.kind, name: c.name, state: { state: st, last4: c.last4 || null }, brand: window.APPBRAND || {},
-        done: a => { N.win = null; if (a && a.result === "connected") N.msg[k] = { ok: true, t: "Connected through its window." }; else if (a && a.result === "failed") N.msg[k] = { ok: false, t: "Not connected: " + safeMsg(a.reason, "the window says it failed") + "." }; load(); } });
+      let fr = null;
+      fr = ck.open(mod, { kind: c.kind, name: c.name, state: { state: st, last4: c.last4 || null }, brand: window.APPBRAND || {},
+        done: a => {
+          N.win = null;
+          /* a window that answered closes; its answer is kept for the person's own account */
+          if (a && a.result !== "closed" && fr && fr.close) fr.close();
+          let kept = Promise.resolve();
+          if (a && a.result === "connected") { kept = keepOwn(c, true, "connect"); N.msg[k] = { ok: true, t: "Connected through its window." }; }
+          else if (a && a.result === "failed") { kept = keepOwn(c, false, "connect"); N.msg[k] = { ok: false, t: "Not connected: " + safeMsg(a.reason, "the window says it failed") + "." }; }
+          kept.then(() => { if (then) then(a); return load(); });
+        } });
     } catch (e) { N.msg[k] = { ok: false, t: "Its Connect window could not open here." }; console.info("[app connections] window: " + (e && e.message || e)); redraw(); }
   }
   /* "Copy now" on the CRM card: POST /api/v3/crm-sync/start, then the run's progress per object until it ends, then the last counts */
@@ -154,20 +189,23 @@
   }
 
   /* ---------- drawing ---------- */
-  const STATE = { "connected": ["good", "Connected"], "waits for its key": ["warn", "Waits for its key"], "failed": ["bad", "Failed"] };
-  const TILE = { "connected": ["", "Connected"], "waits for its key": ["warn", "Waits"], "failed": ["bad", "Failed"] };
+  const STATE = { "connected": ["good", "Connected"], "waits for its key": ["warn", "Waits for its key"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
+  const TILE = { "connected": ["", "Connected"], "waits for its key": ["warn", "Waits"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
   const chip = (K, c) => { const s = STATE[c.state] || ["plain", cap1(c.state)]; return `<span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span>`; };
   const when = v => { const d = v ? new Date(v) : null; if (!d || isNaN(d)) return ""; const t = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); return d.toDateString() === new Date().toDateString() ? t : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" }) + " " + t; };
   const lineOf = c => c.state === "failed" ? "The last test failed" : c.testedAt ? `Tested ${when(c.testedAt)}` : c.label || "";
   function card(K, c, attn) {
     const k = keyOf(c), m = N.msg[k], busy = N.busy[k], can = (c.can || []).includes("test");
-    const reason = c.state === "failed" ? `The last test failed: ${safeMsg(c.reason, "no reason was given")}.` : c.state === "waits for its key" ? "This connector waits for its key. Paste it below and press Test." : c.last4 ? `Connected with the key that ends in ${c.last4}.` : "Connected.";
-    return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}" data-cx-card="${K.esc(k)}">
+    /* the key box takes a key for the administrator only (can "put-key"); for every other person it stays shut */
+    const typer = (c.can || []).includes("put-key") || !!(N.me && N.me.admin), shut = busy || !typer;
+    const reason = c.state === "stopped" ? `Stopped${c.downAt ? " at " + when(c.downAt) : ""}: ${safeMsg(c.reason, "the hourly check could not reach the account")}.` : c.state === "failed" ? `The last test failed: ${safeMsg(c.reason, "no reason was given")}.` : c.state === "waits for its key" ? "This connector waits for its key. Paste it below and press Test." : c.state === "not connected" ? "Your own account is not connected yet. Press Connect: its window tests it and connects it." : c.last4 ? `Connected with the key that ends in ${c.last4}.` : "Connected.";
+    return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}${c.state === "stopped" ? " o01cx-down" : ""}" data-cx-card="${K.esc(k)}">
       <div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>
       <p class="o01cx-why">${K.esc(reason)}</p>
-      ${can ? `<div class="o01cx-key"><label class="o01cx-in-k">${K.ic("key-round")}<input type="password" autocomplete="off" spellcheck="false" data-cx-key="${K.esc(k)}" aria-label="Key of ${K.esc(c.kindWords || c.kind)}" placeholder="${c.last4 ? "•••• " + K.esc(String(c.last4).slice(-4)) : "Paste the key"}" ${busy ? "disabled" : ""}></label>
+      ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
+      ${can ? `<div class="o01cx-key"><label class="o01cx-in-k">${K.ic("key-round")}<input type="password" autocomplete="off" spellcheck="false" data-cx-key="${K.esc(k)}" aria-label="Key of ${K.esc(c.kindWords || c.kind)}" placeholder="${c.last4 ? "•••• " + K.esc(String(c.last4).slice(-4)) : typer ? "Paste the key" : "The administrator types the key"}" ${shut ? "disabled" : ""}></label>
         <button class="o01cx-btn" data-cx-test="${K.esc(k)}" ${busy ? "disabled" : ""}>${busy === "test" ? `<i class="o01cx-spin"></i>Testing` : "Test"}</button><button class="o01cx-btn pri" data-cx-connect="${K.esc(k)}" ${busy ? "disabled" : ""}>Connect</button></div>
-        <p class="o01cx-note">The key stays on the server. This page shows only its last 4 characters.</p>`
+        <p class="o01cx-note">${typer ? "The key stays on the server. This page shows only its last 4 characters." : "Only the administrator types a key. Test and Connect use the key the server keeps."}</p>`
       : `<p class="o01cx-note">${K.esc(safeMsg(N.me && N.me.reason, "Only an admin of the firm can change a key here."))}</p>`}
       ${m ? `<p class="o01cx-msg ${m.ok ? "ok" : "no"}" role="status">${K.esc(m.t)}</p>` : ""}
       ${c.kind === "crm" && c.state === "connected" && can ? copyBlock(K) : ""}</div>`;
@@ -190,33 +228,70 @@
   function events(cards) {
     const out = [];
     cards.forEach(c => {
-      if (c.testedAt) out.push({ at: c.testedAt, c, t: c.state === "failed" ? `${cap1(c.kindWords || c.kind)} tested: failed` : `${cap1(c.kindWords || c.kind)} tested: connected`, d: c.state === "failed" ? safeMsg(c.reason, "no reason was given") : (c.last4 ? `The key that ends in ${c.last4} works.` : "The connector answered.") });
+      /* the dry-run messaging sends nothing, its test neither: the line says so */
+      const dry = c.kind === "messaging" && c.name === "dry-run" ? ". A dry run: Nothing was sent" : "";
+      if (c.testedAt) out.push({ at: c.testedAt, c, t: c.state === "failed" ? `${cap1(c.kindWords || c.kind)} tested: failed` : `${cap1(c.kindWords || c.kind)} tested: connected${dry}`, d: c.state === "failed" ? safeMsg(c.reason, "no reason was given") : (c.last4 ? `The key that ends in ${c.last4} works.` : "The connector answered.") });
       if (c.typedAt) out.push({ at: c.typedAt, c, t: `${cap1(c.kindWords || c.kind)}: a key was kept`, d: `Typed on this page. It ends in ${c.last4 || "····"}.` });
     });
+    /* the stops and repairs of the person's own accounts, from the log of x.connections */
+    const since = Date.now() - 7 * 864e5;
+    (doc().log || []).forEach(l => { const c = l && cards.find(x => OWN[x.kind] === l.id); if (!c || !(l.ev === "stop" || l.ev === "repair") || new Date(l.at) < since) return;
+      out.push({ at: l.at, c, t: l.ev === "stop" ? `Stopped: ${c.kindWords || c.kind}` : `Repaired: ${c.kindWords || c.kind}`, d: l.ev === "stop" ? safeMsg(l.reason, "the hourly check could not reach the account") : "Connected again; the test passed." }); });
     return out.filter(e => !isNaN(new Date(e.at))).sort((a, b) => new Date(b.at) - new Date(a.at)).slice(0, 40);
+  }
+  /* the hourly checks of 7 days, one row per own account that has any: one cell per hour, passed, stopped or not checked */
+  function heat(K, cards) {
+    const log = doc().log || [], now = Date.now(), H = 36e5;
+    return cards.filter(c => OWN[c.kind] && log.some(l => l && l.id === OWN[c.kind] && (l.ev === "check" || l.ev === "stop"))).map(c => {
+      const cell = Array(168).fill("");
+      log.forEach(l => { if (!l || l.id !== OWN[c.kind] || !(l.ev === "check" || l.ev === "stop")) return; const i = 167 - Math.floor((now - new Date(l.at)) / H); if (i >= 0 && i < 168) cell[i] = l.ev === "stop" || l.ok === false ? "bad" : cell[i] || "good"; });
+      return `<div class="o01cx-heat" data-cx-heat="${K.esc(keyOf(c))}" aria-label="Hourly checks of 7 days: ${K.esc(c.kindWords || c.kind)}"><small>${K.esc(cap1(c.kindWords || c.kind))}</small><span>${cell.map(x => `<i class="${x}"></i>`).join("")}</span></div>`;
+    }).join("");
   }
   function right(K, cards) {
     const by = k => cards.find(c => c.kind === k);
     const today = cards.filter(c => c.testedAt && new Date(c.testedAt).toDateString() === new Date().toDateString());
     const ev = events(cards), sel = N.ev != null ? ev[N.ev] : null;
     return `<div class="o01cx-right">
-      <section class="o01cx-card"><div class="o01cx-lab">What works now</div>${WORKS.filter(([k]) => by(k)).map(([k, l]) => `<div class="o01cx-kv"><span>${l}</span><b>${K.esc((STATE[by(k).state] || [0, cap1(by(k).state)])[1])}</b></div>`).join("")}</section>
+      <section class="o01cx-card"><div class="o01cx-lab">What works now</div>${WORKS.filter(([k]) => by(k)).map(([k, l]) => `<div class="o01cx-kv"><span>${l}</span><b${by(k).state === "stopped" ? ` class="o01cx-waits" data-cx-waits` : ""}>${K.esc(by(k).state === "stopped" ? "Waits" : (STATE[by(k).state] || [0, cap1(by(k).state)])[1])}</b></div>`).join("")}</section>
       <section class="o01cx-card"><div class="o01cx-lab">Today</div><div class="o01cx-kv"><span>Tested today</span><b>${today.length}</b></div><div class="o01cx-kv"><span>Passed</span><b>${today.filter(c => c.state === "connected").length}</b></div><div class="o01cx-kv"><span>Waiting</span><b>${cards.filter(c => c.state === "waits for its key").length}</b></div></section>
-      <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${ev.length ? ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("") : `<p class="o01cx-none">No test yet. Test all runs one test per connector.</p>`}
+      <section class="o01cx-card o01cx-hist" id="o01cx-hist" tabindex="-1" aria-label="History"><div class="o01cx-lab">History</div>${heat(K, cards)}${ev.length ? ev.map((e, i) => `<button class="o01cx-ev ${N.ev === i ? "on" : ""}" data-cx-ev="${i}"><time>${K.esc(when(e.at))}</time><span>${K.esc(e.t)}</span></button>`).join("") : `<p class="o01cx-none">No test yet. Test all runs one test per connector.</p>`}
         ${sel ? `<aside class="o01cx-evp" role="dialog" aria-label="${K.esc(sel.t)}"><header><b>${K.esc(sel.t)}</b><button class="o01cx-x" data-cx-evx aria-label="Close">${K.ic("x")}</button></header><p>${K.esc(sel.d)}</p><small>${K.esc(when(sel.at))} · ${K.esc(sel.c.kindWords || sel.c.kind)} · ${K.esc(sel.c.name)}</small></aside>` : ""}</section></div>`;
+  }
+  /* the banner of an own account the hourly check found stopped: what waits, and Repair */
+  function banner(K, cards) {
+    return cards.filter(c => c.state === "stopped").map(c => `<div class="o01cx-ban" role="alert">${K.ic("triangle-alert")}<span><b>${K.esc(cap1(c.kindWords || c.kind))} stopped${c.downAt ? " at " + K.esc(when(c.downAt)) : ""}.</b> Waits until it is repaired: ${K.esc((WAITS[c.kind] || []).join(", ").toLowerCase())}.</span><span class="o01cx-sp"></span><button class="o01cx-btn pri" data-cx-repair="${K.esc(keyOf(c))}">Repair</button></div>`).join("");
+  }
+  /* Repair, three steps in a pop-up: 1 connect again (the connector's own window), 2 the test runs by itself, 3 what waited runs now */
+  function repairBox(K) {
+    const R = N.rep, c = R && cardsNow().find(x => keyOf(x) === R.k);
+    if (!c) return "";
+    const steps = ["Connect again", "The test runs by itself", "What waited runs now"];
+    const body = R.step === 1 ? `<p data-cx-repair-why>${K.esc(cap1(c.kindWords || c.kind))} stopped: ${K.esc(safeMsg(c.reason, "the hourly check could not reach the account"))}. Connect it again in its own window.</p><button class="o01cx-btn pri" data-cx-repair-next>Connect again</button>`
+      : R.step === 2 ? `<p>${R.res ? "" : `<i class="o01cx-spin"></i> `}The test of ${K.esc(c.kindWords || c.kind)} runs by itself.</p>${R.res ? `<p class="o01cx-msg ${R.res.ok ? "ok" : "no"}" data-cx-repair-res role="status">${K.esc(R.res.t)}</p>${R.res.ok ? `<button class="o01cx-btn pri" data-cx-repair-next>Next</button>` : `<button class="o01cx-btn" data-cx-repair-again>Connect again</button>`}` : ""}`
+      : `<p>These work again from now:</p><div class="o01cx-stops">${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Runs now</i></span>`).join("")}</div><button class="o01cx-btn pri" data-cx-repair-done>Done</button>`;
+    return `<div class="o01cx-veil" data-cx-veil><div class="o01cx-card o01cx-rep" role="dialog" aria-modal="true" aria-label="Repair ${K.esc(c.kindWords || c.kind)}"><header><b>Repair ${K.esc(c.kindWords || c.kind)}</b><button class="o01cx-x" data-cx-repair-x aria-label="Close">${K.ic("x")}</button></header>
+      <ol class="o01cx-steps">${steps.map((t, i) => `<li class="${i + 1 === R.step ? "on" : i + 1 < R.step ? "done" : ""}">${K.esc(t)}</li>`).join("")}</ol>${body}</div></div>`;
+  }
+  function repairNext() {
+    const R = N.rep, c = R && cardsNow().find(x => keyOf(x) === R.k);
+    if (!c) return;
+    if (R.step === 1) return connect(c, a => { if (!a || a.result !== "connected") return; R.step = 2; R.res = null; redraw();
+      return test(c, "").then(() => { const v = cardsNow().find(x => keyOf(x) === R.k); R.res = v && v.state === "connected" ? { ok: true, t: "Connected: the test passed." } : { ok: false, t: (N.msg[R.k] && N.msg[R.k].t) || "The test did not pass." }; redraw(); }); });
+    if (R.step === 2) { R.step = 3; return redraw(); }
   }
   function page(K) {
     if (!N.cards) return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
-    const cards = N.cards, attn = cards.filter(c => c.state !== "connected"), ok = cards.filter(c => c.state === "connected");
+    const cards = cardsNow(), attn = cards.filter(c => c.state !== "connected"), ok = cards.filter(c => c.state === "connected");
     return `<div class="o01cx">
       <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}, as named in the settings file${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
         <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all ${N.all ? "disabled" : ""}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
-      ${strip(K, cards)}
+      ${banner(K, cards)}${strip(K, cards)}
       <div class="o01cx-cols"><div class="o01cx-left">
         ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => card(K, c, true)).join("")}</section>` : ""}
         <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
-      </div>${right(K, cards)}</div></div>`;
+      </div>${right(K, cards)}</div>${repairBox(K)}</div>`;
   }
 
   reg("o01-connections", {
@@ -228,9 +303,9 @@
     mount(root, K) {
       if (N.keep) { root.scrollTop = N.top; N.keep = false; }
       root.addEventListener("click", e => {
-        const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy]");
+        const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
-        const d = t.dataset, find = k => (N.cards || []).find(c => keyOf(c) === k);
+        const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);
         if (d.cxTest) { const f = root.querySelector(`[data-cx-key="${CSS.escape(d.cxTest)}"]`), v = f ? f.value.trim() : ""; if (f) f.value = ""; const c = find(d.cxTest); if (c) test(c, v); return; }
         if (d.cxConnect) { const c = find(d.cxConnect); if (c) connect(c); return; }
         if (d.cxRow) { N.open = N.open === d.cxRow ? null : d.cxRow; return redraw(); }
@@ -240,6 +315,10 @@
         if (t.hasAttribute("data-cx-evx")) { N.ev = null; return redraw(); }
         if (d.cxTile) { const c = find(d.cxTile); if (!c) return; if (c.state === "connected") { N.open = d.cxTile; redraw(); } const el = document.querySelector(`[data-cx-card="${CSS.escape(d.cxTile)}"]`) || document.querySelector(`[data-cx-row="${CSS.escape(d.cxTile)}"]`); if (el) el.scrollIntoView({ block: "nearest" }); return; }
         if (t.hasAttribute("data-cx-copy")) return copyNow();
+        if (d.cxRepair) { N.rep = { k: d.cxRepair, step: 1, res: null }; return redraw(); }
+        if (t.hasAttribute("data-cx-repair-next")) return repairNext();
+        if (t.hasAttribute("data-cx-repair-again")) { N.rep.step = 1; return repairNext(); }
+        if (t.hasAttribute("data-cx-repair-x") || t.hasAttribute("data-cx-repair-done")) { N.rep = null; return redraw(); }
       });
       root.addEventListener("keydown", e => { const t = e.target; if (e.key === "Enter" && t.matches && t.matches("[data-cx-key]")) { e.preventDefault(); const b = root.querySelector(`[data-cx-test="${CSS.escape(t.dataset.cxKey)}"]`); if (b) b.click(); } });
     },
@@ -250,6 +329,7 @@
     if (e.key !== "Escape" || !document.querySelector(".scr.v-o01-connections")) return;
     const veil = document.querySelector("[data-ck-veil]");
     if (veil) { const x = veil.querySelector(".ck-close"); if (x) { e.preventDefault(); e.stopImmediatePropagation(); x.click(); } return; }
+    if (N.rep) { e.preventDefault(); e.stopImmediatePropagation(); N.rep = null; redraw(); return; }
     if (N.ev != null) { e.preventDefault(); e.stopImmediatePropagation(); N.ev = null; redraw(); return; }
     if (N.open && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) { e.preventDefault(); e.stopImmediatePropagation(); N.open = null; redraw(); }
   }, true);

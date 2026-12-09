@@ -416,9 +416,9 @@ test("cards C1: one card per connector of the settings, with its kind, name, lab
   assert.deepEqual(r.body.cards.map((c) => c.kind), ["crm", "people-search", "messaging", "file-reading", "typing-suggestions", "company-logos", "sign-in", "scheduled-jobs", "ai-steps"]);
   const crm = cardsOf(r).crm;
   assert.deepEqual([crm.name, crm.label, crm.kindWords, crm.state, crm.source, crm.last4], ["fixture", "Fixture CRM", "CRM", "waits for its key", null, null]);
-  assert.deepEqual(crm.can, [], "a member may not type a key nor test");
+  assert.deepEqual(crm.can, ["test"], "a member may test, not type a key");
   const a = await ask(await serve(fakeDb()), "GET", "/api/v3/connections");
-  assert.deepEqual(cardsOf(a).crm.can, ["test"], "an admin may test from the window");
+  assert.deepEqual(cardsOf(a).crm.can, ["test", "put-key"], "an admin may test and type a key from the window");
 });
 
 test("cards C2: with only the environment copy the card is connected and its source reads 'environment'; no key in the answer", async () => {
@@ -490,7 +490,7 @@ test("window W2: a call for another connector or kind answers 404; a function th
   assert.equal(r.status, 403, "the crm window may not call the messaging connector");
 });
 
-test("window W3: a window call is a POST of an admin; a member answers 403 and nobody signed in 401", async () => {
+test("window W3: a typed key is a POST of an admin; a member who types one answers 403 and nobody signed in 401", async () => {
   const base = await serve(fakeDb());
   assert.equal((await call(base, "crm", "fixture", "test", { user: MEMBER, body: { key: TYPED_CRM } })).status, 403);
   const anon = await fetch(base + "/api/v3/connections/crm/fixture/test", { method: "POST" });

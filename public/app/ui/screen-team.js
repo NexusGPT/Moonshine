@@ -80,20 +80,38 @@
   /* "You" is the person the sidebar shows (the kit prints K.H.member in .side .me). The kit marks one member me: that member is shown under that name. */
   const meName = K => String((K.H && K.H.member) || "").trim();
   const ini = n => String(n || "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase();
+  /* A signed-in person: the people of the team are the server's (GET /api/screens/team, read by O01TLIST below), in the shape of the
+     team document's members; the screen's other parts (the needs, the sequences, the rules) still come from the page's documents.
+     Not read yet: no member, and the read is asked once; when it answers, the screen draws again. */
+  const TL = () => window.O01TLIST;
+  let askedServer = false;
+  const dayOf = (iso) => { const t = Date.parse(iso || ""); return isNaN(t) ? "" : new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short" }); };
+  function serverMembers() {
+    const d = TL() && TL().state().data;
+    if (!d) { if (TL() && !askedServer) { askedServer = true; TL().reread(); } return []; }
+    return d.members.map((m) => ({ id: m.memberId, n: m.name, i: ini(m.name), role: m.role === "partner" ? "lead" : "recruiter", team: d.team.name,
+      active: m.access === "active" || m.access == null, target: m.role === "partner" ? 0 : (m.week && Number.isInteger(m.week.interviewTarget) ? m.week.interviewTarget : 5),
+      ind: (m.industries || []).map((x) => x.industry), me: m.memberId === d.viewer.memberId, email: m.email || "", access: m.access || "active", ends: m.inviteEndsAt || null, server: true }));
+  }
+  const serverTeam = () => { const d = TL() && TL().state().data; return d || null; };
+  const docMembers = () => (signedIn() ? serverMembers() : DOC.members);
   function members(K) {
     const X = data(K), T = K.T, kit = [{ ...T.partner, ind: [], rev: 0, rep: 0, int: 0, partner: true }, ...T.members];
     const seq = window.O01SEQ && typeof window.O01SEQ.byMember === "function" ? window.O01SEQ : null;
     const ON = X.openNeeds().map(o => o.n); /* open-rule: the open needs, worked out once per draw (NOW: load figures) */
-    return DOC.members.map((d, i) => {
+    return docMembers().map((d, i) => {
       const kb = d.kit != null ? kit[d.kit] || {} : {}, partner = W.roleKey(d.role) === "lead";
-      const me = !!meName(K) && (d.n === meName(K) || (!!kb.me && KITN.has(d.n))), b = { n: me ? meName(K) : d.n, i: me ? ini(meName(K)) : d.i, me, own: d.n, ind: d.ind || [], rev: kb.rev || 0, int: 0, partner, id: d.id, team: d.team, active: d.active !== false, target: d.target == null ? 5 : d.target };
+      const me = d.server ? d.me : !!meName(K) && (d.n === meName(K) || (!!kb.me && KITN.has(d.n)));
+      const b = { n: me && !d.server ? meName(K) : d.n, i: me && !d.server ? ini(meName(K)) : d.i, me, own: d.n, ind: d.ind || [], rev: kb.rev || 0, int: 0, partner, id: d.id, team: d.team, active: d.active !== false, target: d.target == null ? 5 : d.target, email: d.email || "" };
       const s = !X.real && d.kit != null && SAMPLE[d.kit] ? SAMPLE[d.kit] : { acc: [["warn", "Not connected yet"], ["none", "No seat"], ["warn", "Not connected yet"]], today: { inv: 0, msg: 0, inm: 0, mail: 0 }, week: [0, 0, 0, 0, 0], last: "Not signed in yet" };
       const acc = s.acc || K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
       const needs = partner ? ON : ON.filter(n => n.own.some(o => o.n === d.n));
       const sq = seq ? seq.byMember(d.n) : null;
       const c = sumCounts(K, needs), contacted = sq && sq.contacted != null ? sq.contacted : c[2];
       b.rep = sq && sq.replied != null ? sq.replied : c[3]; b.int = c[4];
-      return { b, i, d, role: W.roleOf(d.role), acc, today: s.today, week: s.week, last: b.active ? s.last : "Deactivated", needs, contacted, src: sq ? "sequences" : "needs", sends: s.week.reduce((a, v) => a + v, 0) };
+      /* a member of the server: the state of the invitation, else no activity the page can read yet (never a sample time) */
+      const last = d.server ? (d.access === "invited" ? "Invited, the code ends on " + dayOf(d.ends) : d.access === "ended" ? "Invitation ended" : "No activity read yet") : b.active ? s.last : "Deactivated";
+      return { b, i, d, role: W.roleOf(d.role), acc, today: s.today, week: s.week, last, needs, contacted, src: sq ? "sequences" : "needs", sends: s.week.reduce((a, v) => a + v, 0) };
     });
   }
   const SMP = { toString: () => window.O01X && window.O01X.real ? "" : `<span class="o01cn-smp" data-tip="Sample figure: no real source yet">sample</span>` }; /* real mode: no sample figure, so no mark */
@@ -127,15 +145,22 @@
   const dot = st => "o01tm-" + (st === "none" ? "no" : st);
   const accIcons = (K, m) => `<span class="o01tm-acc">${m.acc.map((a, j) => `<span class="o01tm-ai ${dot(a[0])}" data-tip="${ACC[j][0]}: ${K.esc(a[1])}">${K.ic(ACC[j][1])}<i></i></span>`).join("")}</span>`;
   const logos = (K, ns0, k = 3) => { const ns = ns0.filter((n, j) => ns0.findIndex(x => x.client === n.client) === j); return `<span class="o01tm-lgs">${ns.slice(0, k).map(n => window.O01LOGO(K, n, "sm")).join("")}${ns.length > k ? `<span class="o01tm-more num">+${ns.length - k}</span>` : ""}</span>`; };
-  const rolePill = m => !m.b.active ? `<span class="pill t-mute">Inactive</span>` : m.b.partner ? `<span class="pill t-ink">${window.APP.esc(W.role("lead"))}</span>` : `<span class="pill t-mute">${window.APP.esc(m.role)}</span>`;
+  const rolePill = m => m.d && m.d.access === "invited" ? `<span class="pill t-mute">Invited</span>` : m.d && m.d.access === "ended" ? `<span class="pill t-mute">Invitation ended</span>` : !m.b.active ? `<span class="pill t-mute">Inactive</span>` : m.b.partner ? `<span class="pill t-ink">${window.APP.esc(W.role("lead"))}</span>` : `<span class="pill t-mute">${window.APP.esc(m.role)}</span>`;
 
   /* ---------- the head of the screen ---------- */
+  /* The team's name and its team lead: the server's for a signed-in person, else the kit's. */
+  function teamHead(K, ms) {
+    const d = signedIn() ? serverTeam() : null;
+    if (!d) return K.T;
+    const lead = ms.find((m) => m.b.partner && m.d.access !== "invited") || ms.find((m) => m.b.partner) || { b: { n: "", i: "" } };
+    return { ...K.T, name: d.team.name, partner: { n: lead.b.n, i: lead.b.i } };
+  }
   function head(K, ms, slim) {
-    const T = K.T, X = data(K), sends = ms.reduce((a, m) => a + m.sends, 0), wk = DAYS.map((_, i) => ms.reduce((a, m) => a + m.week[i], 0));
+    const T = teamHead(K, ms), X = data(K), sends = ms.reduce((a, m) => a + m.sends, 0), wk = DAYS.map((_, i) => ms.reduce((a, m) => a + m.week[i], 0));
     const ON = X.openNeeds().map(o => o.n), all = sumCounts(K, ON), rep = all[3], itv = all[4], /* each need once, the shared count */ member = ms.filter(m => !m.b.partner && m.b.active).length, tgt = ms.reduce((a, m) => a + (m.b.active && !m.b.partner ? m.b.target : 0), 0);
     const seat = ms.reduce((a, m) => a + seats(m), 0), bad = ms.reduce((a, m) => a + accBad(m), 0), ro = atClient(K, clientList(K)).filter(x => !isBack(K, x.i)).length;
     const tile = (cls, ic, v, l, x, extra = "") => `<div class="o01tm-k ${cls}"><div class="o01tm-kh"><span class="tile sm t-soft">${K.ic(ic)}</span><small>${l}</small></div><div class="o01tm-kv"><b class="num">${v}</b>${x}</div>${extra}</div>`;
-    return `<header class="o01tm-hd"><span class="tile t-ink o01tm-mark">${K.esc(T.name[0])}</span><div class="tt"><h1>${K.esc(T.name)} team</h1><small>${K.bfaces([T.partner], 18)}${K.esc(W.role("lead"))} ${K.esc(T.partner.n)}<i></i>${member} members<i></i>${ON.length} open needs</small></div><span class="sp"></span>
+    return `<header class="o01tm-hd"><span class="tile t-ink o01tm-mark">${K.esc(T.name[0])}</span><div class="tt"><h1>${K.esc(T.name)}${/\bteam$/i.test(T.name) ? "" : " team"}</h1><small>${K.bfaces([T.partner], 18)}${K.esc(W.role("lead"))} ${K.esc(T.partner.n)}<i></i>${member} member${member === 1 ? "" : "s"}<i></i>${ON.length} open need${ON.length === 1 ? "" : "s"}</small></div><span class="sp"></span>
         <div class="o01seg o01tm-tabs">${[["members", "users-round", "Members", ms.length], ["rules", "shield-check", "Rules of contact", 4]].map(([id, ic, l, n]) => `<button class="${M.tab === id ? "on" : ""}" data-s-tab="${id}">${K.ic(ic)}${l}<em class="num">${n}</em></button>`).join("")}</div></header>
       ${slim ? "" : `<section class="card o01tm-ks">
         ${tile("o01tm-w", "send", sends, "Sends this week", `<span class="o01tm-ku">all accounts ${SMP}</span>`, bars(K, wk, "o01tm-kpi"))}
@@ -152,20 +177,27 @@
     if (!ns.length) return `<span class="o01tm-nd o01tm-nd2"><span class="muted">No need yet</span></span>`;
     return `<span class="o01tm-nd o01tm-nd2"><span class="t"><span class="o01tm-nl2">${nm(ns[0])}</span>${ns[1] ? `<span class="o01tm-nl2">${nm(ns[1])}${rest.length ? `<em class="o01tm-nmore num" data-tm-more data-tip="${K.esc(ns.map(n => n.need + ", " + n.client).join("; "))}">+${rest.length}</em>` : ""}</span>` : ""}</span></span>`;
   }
+  /* A team of one: the person's own line, then the line that asks for the first colleague (a team lead) */
+  function firstColleague(K, ms) {
+    const d = signedIn() ? serverTeam() : null;
+    if (!d || ms.length > 1) return "";
+    const lead = d.viewer.role === "partner" && d.viewer.canEdit;
+    return `<div class="o01tm-first" data-ta-first-row><span class="t"><b data-ta-first>Invite your first colleague.</b><small>${lead ? "They get a one-time code to sign up with their e-mail." : "A team lead invites the people of this team."}</small></span>${lead ? `<button class="btn pri sm" data-setstate="invite">${K.ic("user-plus")}Invite a member${K.kbd("I")}</button>` : ""}</div>`;
+  }
   function table(K, ms) {
     const sel = M.sel;
-    const row = m => `<div class="o01tm-tr ${sel === m.i ? "on" : ""} ${m.b.active ? "" : "o01tm-off"}" data-s-mem="${m.i}" style="--i:${m.i}">
-        <span class="o01tm-who">${K.bav(m.b, 34)}<span class="t"><b>${K.esc(m.b.n)}${m.b.me ? `<em>you</em>` : ""}</b><small>${m.b.team !== K.T.name ? "Team " + K.esc(m.b.team) + (m.b.ind.length ? " · " : "") : ""}${m.b.partner ? "Runs the team" : m.b.ind.map(K.esc).join(" · ")}</small></span></span>
-        <span>${rolePill(m)}</span>
+    const row = m => `<div class="o01tm-tr ${sel === m.i ? "on" : ""} ${m.b.active ? "" : "o01tm-off"}" data-s-mem="${m.i}"${m.d && m.d.server ? ` data-ta-row="${K.esc(m.d.id)}"` : ""} style="--i:${m.i}">
+        <span class="o01tm-who">${K.bav(m.b, 34)}<span class="t"><b>${K.esc(m.b.n)}${m.b.me ? `<em>you</em>` : ""}</b><small>${m.d && m.d.server ? K.esc(m.b.email) : `${m.b.team !== K.T.name ? "Team " + K.esc(m.b.team) + (m.b.ind.length ? " · " : "") : ""}${m.b.partner ? "Runs the team" : m.b.ind.map(K.esc).join(" · ")}`}</small></span></span>
+        <span data-ta-rolew>${rolePill(m)}</span>
         ${needCell(K, m)}
         <span class="o01tm-ac">${accIcons(K, m)}${accBad(m) ? `<small class="o01tm-bad">${K.esc(m.acc.find(a => a[0] === "bad" || a[0] === "warn")[1])}</small>` : `<small>${seats(m)} connected</small>`}</span>
         <span class="o01tm-wk">${bars(K, m.week)}<b class="num">${m.sends}</b></span>
         <span class="o01tm-n r num ${m.b.rep ? "" : "o01tm-z"}" data-tip="${m.contacted} people contacted, ${m.b.rep} replied, from the ${m.src} of the member">${m.b.rep || 0}</span>
         <span class="o01tm-iv">${m.b.partner || !m.b.target ? `<span class="muted">No target</span>` : `${K.stepsN(m.b.int || 0)}<b class="num">${m.b.int || 0}<small>/${m.b.target}</small></b>`}</span>
         <span class="o01tm-la ${m.last === "Now" ? "o01tm-now" : ""}">${m.last === "Now" ? `<i class="live"></i>` : ""}${K.esc(m.last)}</span></div>`;
-    return `<section class="card o01tm-tw"><div class="o01tm-tb">
+    return `${signedIn() && TL() ? TL().codeBox(K) : ""}<section class="card o01tm-tw"><div class="o01tm-tb">
         <div class="o01tm-tr o01tm-th"><span>Member</span><span>Role</span><span>Needs</span><span>Accounts</span><span>Sends this week ${SMP}</span><span class="r">Replies</span><span>Interviews</span><span>Last active</span></div>
-        ${ms.map(row).join("")}${DOC.invites.map((v, j) => `<div class="o01tm-tr o01tm-pr"><span class="tile sm t-soft">${K.ic("mail")}</span><span class="t"><b>${K.esc(v.mail)}</b><small>Invited as ${K.esc(W.roleOf(v.role))} · Not sent: dry run</small></span><span class="sp"></span><button class="btn xs" data-s-drop="${j}">Remove</button><button class="btn xs pri" data-s-add="${j}">${K.ic("user-plus")}Add to the team</button></div>`).join("")}</div>
+        ${ms.map(row).join("")}${firstColleague(K, ms)}${signedIn() ? "" : DOC.invites.map((v, j) => `<div class="o01tm-tr o01tm-pr"><span class="tile sm t-soft">${K.ic("mail")}</span><span class="t"><b>${K.esc(v.mail)}</b><small>Invited as ${K.esc(W.roleOf(v.role))} · Not sent: dry run</small></span><span class="sp"></span><button class="btn xs" data-s-drop="${j}">Remove</button><button class="btn xs pri" data-s-add="${j}">${K.ic("user-plus")}Add to the team</button></div>`).join("")}</div>
         <footer class="o01tm-tf"><span class="muted">${K.ic("info")}A member's accounts send only inside the rules of contact of the team.</span><span class="sp"></span><a class="lnk" data-s-tab="rules">See the rules${K.ic("arrow-right")}</a></footer></section>`;
   }
   function accBlock(K, m) {
@@ -178,9 +210,19 @@
     return m.needs.map(n => { const lead = n.own[0] && n.own[0].n === m.b.n;
       return `<div class="li o01tm-nr" data-go="o01-need">${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></span>${m.b.partner ? K.bfaces(n.own, 20) : `<span class="pill t-${lead ? "ink" : "mute"}">${lead ? "Lead" : "With"}</span>`}<span class="o01tm-fn num" data-tip="${K.esc(W.stage(0))}, ${K.esc(W.stage(2).toLowerCase())}, ${K.esc(W.stage(3).toLowerCase())}">${n.found}<i></i>${n.contacted}<i></i>${n.replied}</span></div>`; }).join("");
   }
+  /* A team lead's actions on a member of the server, done by O01TLIST (a popup that names the person, then the team action) */
+  function serverActs(K, m) {
+    const d = serverTeam();
+    if (!d || d.viewer.role !== "partner" || !d.viewer.canEdit) return "";
+    const leads = d.members.filter((x) => x.role === "partner" && x.access !== "ended").length;
+    const last = m.d.role === "lead" && leads <= 1;
+    const out = m.d.access === "active" ? (m.d.me ? "" : `<button class="btn" data-ta-remove="${K.esc(m.d.id)}">${K.ic("user-x")}Remove</button>`) : `<button class="btn" data-ta-withdraw="${K.esc(m.d.id)}">${K.ic("mail-x")}Withdraw</button>`;
+    const role = m.d.access === "ended" ? "" : `<button class="btn" data-ta-role="${K.esc(m.d.id)}" ${last ? "disabled" : ""} data-tip="${last ? "The only team lead of this team: make someone else team lead first." : "Change the role"}">${K.ic("user-cog")}Change role</button>`;
+    return role + out + (last ? `<small class="o01tm-last muted">The only ${K.esc(W.role("lead").toLowerCase())} of this team</small>` : "");
+  }
   function memberPanel(K, m, ms) {
     const wkTot = m.sends, fri = m.week[TODAY];
-    return `<aside class="o01pn o01tm-pn"><header>${K.bav(m.b, 42)}<div class="tt"><b>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</b><small>${K.esc(m.role)} · active${K.esc(m.last.toLowerCase())}</small></div>
+    return `<aside class="o01pn o01tm-pn"><header>${K.bav(m.b, 42)}<div class="tt"><b>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</b><small>${K.esc(m.role)} · ${m.d && m.d.server ? K.esc(m.last) : "active" + K.esc(m.last.toLowerCase())}</small></div>
         <button class="btn icon sm" data-s-nav="-1" data-tip="Previous  K">${K.ic("chevron-up")}</button><button class="btn icon sm" data-s-nav="1" data-tip="Next  J">${K.ic("chevron-down")}</button><button class="btn icon sm" data-s-full data-tip="Expand to the full page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pb">${M.manage ? manageBlock(K, m) : ""}
         <div class="o01lab">${m.b.partner ? "Needs of the team" : "Needs"}<span class="cntb">${m.needs.length}</span></div><div class="o01pl">${needRows(K, m)}</div>
@@ -190,7 +232,7 @@
           <div class="o01tm-wc">${bars(K, m.week, "o01tm-big")}<div class="o01tm-wl">${DAYS.map((d, i) => `<span class="${i === TODAY ? "o01tm-td" : ""}">${i === TODAY ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
           ${fri >= 40 ? `<p class="o01tm-hint">${K.ic("gauge")}Busiest day of the team today: ${fri} sends</p>` : ""}</div>
         <div class="o01lab">Accounts<span class="cntb">${seats(m)}</span></div><div class="o01pl o01tm-al">${accBlock(K, m)}</div></div>
-      <footer><button class="btn ${M.manage ? "on" : ""}" data-s-manage>${K.ic("user-cog")}Change the role</button><span class="sp"></span><button class="btn pri" data-s-full>${K.ic("maximize-2")}Open the full page</button></footer></aside>`;
+      <footer>${m.d && m.d.server ? serverActs(K, m) : `<button class="btn ${M.manage ? "on" : ""}" data-s-manage>${K.ic("user-cog")}Change the role</button>`}<span class="sp"></span><button class="btn pri" data-s-full>${K.ic("maximize-2")}Open the full page</button></footer></aside>`;
   }
   /* Edit a member: name, role, team (move or create), interview target, active. Each change is saved in "x.team" at once. */
   function manageBlock(K, m) {
@@ -204,7 +246,7 @@
   }
   function memberFull(K, m, ms) {
     const rules = [["gauge", "Daily limits", `${R.lim.inv} invitations, ${R.lim.msg} messages, ${R.lim.inm} InMails, ${R.lim.mail} emails`], ["hourglass", "Second contact", `after ${waitOf()} days without a reply`], ["building-2", "People at a client", `ruled out, ${clientList(K).length} clients`], ["users-round", "Already contacted by a colleague", WHO[R.who][0]]];
-    return `<div class="o01tm-full"><header class="o01tm-fh"><button class="btn sm" data-s-unfull>${K.ic("arrow-left")}Back to the members</button>${K.bav(m.b, 48)}<div class="tt"><h1>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</h1><small>${K.esc(m.role)} · ${K.esc(K.T.name)} team${m.b.ind && m.b.ind.length ? " · " + m.b.ind.map(K.esc).join(", ") : ""}</small></div><span class="sp"></span>${rolePill(m)}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
+    return `<div class="o01tm-full"><header class="o01tm-fh"><button class="btn sm" data-s-unfull>${K.ic("arrow-left")}Back to the members</button>${K.bav(m.b, 48)}<div class="tt"><h1>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</h1><small>${K.esc(m.role)} · ${K.esc(teamHead(K, ms).name)} team${m.b.ind && m.b.ind.length ? " · " + m.b.ind.map(K.esc).join(", ") : ""}</small></div><span class="sp"></span>${rolePill(m)}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01tm-fg">
         <section class="card o01tm-fc"><div class="mh"><h3>Sends this week</h3><span class="cntb">${m.sends}</span><span class="sp"></span><span class="muted">Monday to today</span></div>
           <div class="o01tm-wc o01tm-xl">${bars(K, m.week, "o01tm-xl")}<div class="o01tm-wl">${DAYS.map((d, i) => `<span class="${i === TODAY ? "o01tm-td" : ""}">${i === TODAY ? "Today" : d}<b class="num">${m.week[i]}</b></span>`).join("")}</div></div>
@@ -249,7 +291,7 @@
   function waitCard(K) {
     const ed = M.edit === "wait", d = ed ? M.draft : waitOf(), people = SENT.filter(([i]) => K.P[i]).map(([i, s]) => ({ p: K.P[i], s }));
     const waits = [...new Set([...WAITS, waitOf()])].sort((x, y) => x - y); /* the first value of the settings can be picked again */
-    const tl = `<div class="o01tm-tl"><span class="o01tm-tn">${K.ic("send")}<small>First message</small></span><span class="o01tm-tt">${Array.from({ length: 14 }, (_, i) => `<i class="${i < d ? "on" : ""}"></i>`).join("")}<b class="num">${d} days</b></span><span class="o01tm-tn">${K.ic("repeat-2")}<small>Second message</small></span><span class="o01tm-tx">${K.ic("reply")}<small>A reply stops it</small></span></div>`;
+    const tl = `<div class="o01tm-tl"><span class="o01tm-tn">${K.ic("send")}<small>First message</small></span> <span class="o01tm-tt">${Array.from({ length: 14 }, (_, i) => `<i class="${i < d ? "on" : ""}"></i>`).join("")}<b class="num">${d} days</b></span><span class="o01tm-tn">${K.ic("repeat-2")}<small>Second message</small></span><span class="o01tm-tx">${K.ic("reply")}<small>A reply stops it</small></span></div>`;
     const lines = people.map(({ p, s }) => `<div class="o01tm-mv">${K.av(p, 26)}<span class="t"><b>${K.esc(p.short)}</b><small>First message ${dayName(s)}</small></span><span class="o01tm-dt"><s>${plus(s, waitOf())}</s>${K.ic("arrow-right")}<b>${plus(s, d)}</b></span></div>`).join("");
     return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""}" data-rule="wait">${cardHead(K, "wait", "hourglass", "Wait before a second contact", `<small>Same person, any channel, any member.</small>`)}
       ${tl}
@@ -283,10 +325,10 @@
       <div class="o01pb">
         <div class="o01tm-why ${bk ? "o01tm-bk2" : ""}"><span class="tile ${bk ? "t-soft" : "t-bad"}">${K.ic(bk ? "undo-2" : "shield-x")}</span><div><b>${bk ? `Brought back for ${K.esc(M.scope ? "every need" : n.need)}` : "Ruled out: works at a client of the firm"}</b><small>${K.esc(pos.title || "")} at ${K.esc(c)}${pos.from ? `, since ${K.esc(String(pos.from))}` : ""}. Read from the profile today at ${window.O01CLOCK.todayAt(240)}.</small></div></div>
         <div class="o01lab">Where Moonshine found the person</div>
-        <div class="o01pl"><div class="li">${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(data(K).searches[0].name)}</small></span><span class="pill t-mute">${bk ? "In the table" : "Hidden"}</span></div></div>
+        <div class="o01pl"><div class="li">${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${(data(K).searches || [])[0] ? " · " + K.esc(data(K).searches[0].name) : ""}</small></span><span class="pill t-mute">${bk ? "In the table" : "Hidden"}</span></div></div>
         <div class="o01lab">Client of the firm</div>
-        <div class="o01pl"><div class="li">${logoOf(K, c, "sm")}<span class="t"><b>${K.esc(c)}</b><small>Client of team ${K.esc(K.T.name)}, in the CRM</small></span><span class="o01tm-rtag">${K.ic("lock")}Staff ruled out</span></div></div>
-        ${bk ? `<div class="o01tm-done">${K.ic("circle-check")}<span>Shown again in the people of <b>${K.esc(M.scope ? "every need" : n.need)}</b>, marked "brought back by ${K.esc(K.T.partner.n)}". The rule stays for everyone else.</span></div>`
+        <div class="o01pl"><div class="li">${logoOf(K, c, "sm")}<span class="t"><b>${K.esc(c)}</b><small>Client of team ${K.esc(teamHead(K, members(K)).name)}, in the CRM</small></span><span class="o01tm-rtag">${K.ic("lock")}Staff ruled out</span></div></div>
+        ${bk ? `<div class="o01tm-done">${K.ic("circle-check")}<span>Shown again in the people of <b>${K.esc(M.scope ? "every need" : n.need)}</b>, marked "brought back by ${K.esc(teamHead(K, members(K)).partner.n)}". The rule stays for everyone else.</span></div>`
           : `<div class="o01lab">Bring the person back</div>
         <div class="o01seg o01tm-sc">${["This need only", "Every need"].map((l, j) => `<button class="${M.scope === j ? "on" : ""}" data-s-scope="${j}">${l}</button>`).join("")}</div>
         <label class="o01tm-rsn"><span>Reason, kept with the person</span><textarea data-s-reason rows="2" placeholder="Example: the client agreed to a move"></textarea></label>
@@ -300,7 +342,7 @@
   /* ---------- invite ---------- */
   function inviteSheet(K, ms) {
     const X = data(K), ok = /\S+@\S+\.\S+/.test(M.mail);
-    return `<div class="o01ov" data-s-shut><div class="o01sheet o01tm-inv"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Invite a member to ${K.esc(K.T.name)}</h2><span class="sp"></span><button class="btn icon sm" data-s-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
+    return `<div class="o01ov" data-s-shut><div class="o01sheet o01tm-inv"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Invite a member to ${K.esc(teamHead(K, ms).name)}</h2><span class="sp"></span><button class="btn icon sm" data-s-shut data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01tm-ib"><div class="o01tm-il">
         <div class="o01lab">Work email</div><label class="o01in">${K.ic("mail")}<input data-s-mail type="email" placeholder="person2@example.com" value="${K.esc(M.mail)}"></label>
         <div class="o01lab">Role</div><div class="o01tm-roles">${[[W.role("recruiter"), "Runs needs, searches and sequences", "briefcase"], [W.role("lead"), "Also changes the team and its rules", "crown"]].map(([t, s, ic], j) => `<button class="o01tm-rl ${M.role === j ? "on" : ""}" data-s-role="${j}"><span class="tile sm ${M.role === j ? "t-ink" : "t-soft"}">${K.ic(ic)}</span><span class="t"><b>${K.esc(t)}</b><small>${s}</small></span><i class="o01tm-rd"></i></button>`).join("")}</div>
@@ -330,10 +372,8 @@
     title: "Team", icon: "users-round", nav: "o01-team",
     states: [["loaded", "Members"], ["member", "A member beside the list"], ["invite", "Invite a member"], ["rules", "Rules of contact"], ["rule-edit", "A rule being changed"], ["ruled-out", "A person ruled out, and the way back"]],
     crumbs: K => `<b>Team</b>${signedIn() ? "" : `<span class="cnote">${K.esc(K.T.name)}</span>`}`,
-    acts: K => signedIn() ? "" : `<button class="btn" data-setstate="rules">${K.ic("shield-check")}<span class="lbl">Rules of contact</span></button><button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`,
+    acts: K => signedIn() && !(serverTeam() && serverTeam().viewer.role === "partner" && serverTeam().viewer.canEdit) ? "" : `<button class="btn" data-setstate="rules">${K.ic("shield-check")}<span class="lbl">Rules of contact</span></button><button class="btn pri" data-setstate="invite">${K.ic("user-plus")}<span class="lbl">Invite a member</span>${K.kbd("I")}</button>`,
     html(K, st) {
-      /* a signed-in person (real mode): the one list of the people of this team, from the server (O01TLIST, below) */
-      if (signedIn() && window.O01TLIST) return `<div class="o01 o01rt-page">${window.O01TLIST.html(K)}</div>`;
       KK = K; if (st !== M.last) init(K, st);
       const ms = members(K), sel = M.sel != null ? ms[M.sel] : null;
       let body;
@@ -371,6 +411,13 @@
         else if (d.sScope != null) M.scope = +d.sScope;
         else if (t.hasAttribute("data-s-shut")) M.invite = false;
         else if (d.sRole != null) M.role = +d.sRole;
+        else if (t.hasAttribute("data-s-send") && signedIn() && TL()) {
+          M.invite = false; const mail = M.mail.trim(), role = M.role ? "lead" : "recruiter";
+          DOC.invites.push({ mail, role, needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep();
+          const name = mail.split("@")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || mail;
+          TL().invite({ name, email: mail, role: role === "lead" ? "partner" : "member" }).then((err) => { if (err) K.toast(err); });
+          K.toast("Not sent: dry run. Moonshine sends no e-mail: give " + mail + " the code shown once"); M.mail = "";
+        }
         else if (t.hasAttribute("data-s-send")) { M.invite = false; DOC.invites.push({ mail: M.mail, role: M.role ? "lead" : "recruiter", needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep(); K.toast("Not sent: dry run. The invitation would go to " + M.mail); M.mail = ""; }
         else if (d.sAdd != null) { const v = DOC.invites[+d.sAdd]; if (v) { DOC.seq = (DOC.seq || 0) + 1; const k = DOC.members.length; DOC.members.push({ id: "n" + Date.now().toString(36), n: "New member " + DOC.seq, i: "N" + DOC.seq, role: v.role, team: K.T.name, active: true, target: W.roleKey(v.role) === "lead" ? 0 : 5, ind: [], kit: null }); DOC.invites.splice(+d.sAdd, 1); keep(); M.sel = k; K.toast("Added to the team. Saved."); } }
         else if (d.sDrop != null) { DOC.invites.splice(+d.sDrop, 1); keep(); }
@@ -599,5 +646,20 @@
     const b = document.querySelector("[data-ta-invite]"); if (b) b.disabled = !(S.name.trim() && okMail()) || S.busy;
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches && e.target.matches("[data-ta-name],[data-ta-mail]")) { e.preventDefault(); invite(); } });
-  window.O01TLIST = { html, state: () => ({ data: S.data, code: S.code }), reread: read };
+  /** The full screen's invitation: the server's add-member; the code is kept for codeBox. Answers null, or the refusal in words. */
+  async function inviteWith({ name, email, role }) {
+    if (!S.data) await read();
+    if (!S.data) return "The team could not be read. Try again in a moment.";
+    try {
+      const j = await act("add-member", { name, email, teamId: S.data.viewer.teamId, industries: [], role });
+      S.code = { code: j.once && j.once.code, days: (j.once && j.once.days) || 7, name, mail: String(email).toLowerCase() }; S.copied = false;
+      await read();
+      return null;
+    } catch (e) { await read(); return e.message; }
+  }
+  const codeBox = (K) => (S.code ? `<div class="card o01ta-code o01tm-code" data-ta-code><div class="t"><b>Give this code to ${K.esc(S.code.name)}</b>
+      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. Moonshine shows it only now and sends no e-mail.</small>
+      <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>
+      <code data-ta-codev>${K.esc(S.code.code || "")}</code><button class="btn sm o01ta-copy" data-ta-copy aria-live="polite">${S.copied ? "Copied" : "Copy"}</button><button class="btn sm" data-ta-done>Done</button></div>` : "");
+  window.O01TLIST = { html, state: () => ({ data: S.data, code: S.code }), reread: read, invite: inviteWith, codeBox };
 })();

@@ -26,7 +26,8 @@ import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connect
 /* The cards of the connectors of the settings (usecases/connections/connector-keys.mjs), next to the providers above:
    GET  /api/v3/connections                       -> also { cards: [Card] }, Card = { kind, kindWords, name, label,
           state: "connected" | "waits for its key" | "failed", reason?, source: "typed" | "environment" | null, last4, can }
-   POST /api/v3/connections/:kind/:name/:fn       admin; a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
+   POST /api/v3/connections/:kind/:name/:fn       test without a key: every signed-in person (card can ["test"]); a typed key
+          or any other function: admin (card can ["test", "put-key"]); a call of a Connect window (public/app/_kit/connect-kit.js ctx.call),
           forwarded to connect[fn] of the connector the settings chose for that kind; any other connector or kind answers
           404, a function that is not a connect function 403. A window may name itself in the header x-connect-window "<kind>/<name>": a call for another answers 403.
           test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4. */
@@ -136,7 +137,7 @@ async function cardsOf(ctx, a) {
   catch (err) { console.error(`${LOG} req=${ctx.requestId} the connectors of the settings did not load (${err?.name ?? "fault"})`); return []; }
   try {
     if (dbUsable(ctx)) await ensureState(ctx.db);
-    return await readCards({ db: dbUsable(ctx) ? ctx.db : null, connectors, can: a.admin ? ["test"] : [] });
+    return await readCards({ db: dbUsable(ctx) ? ctx.db : null, connectors, can: a.admin ? ["test", "put-key"] : ["test"] });
   } catch (err) { console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`); ctx.fail("unavailable", "the stored keys could not be read: the database did not answer"); }
 }
 async function one(ctx, id, a) {
@@ -160,13 +161,16 @@ export const routes = [
     method: "POST",
     path: "/api/v3/connections/:kind/:name/:fn",
     handler: async (ctx) => {
-      const who = await writer(ctx);
+      const c = await reader(ctx);
       const kind = String(ctx.params.kind || ""), name = String(ctx.params.name || ""), fn = String(ctx.params.fn || "");
+      const body = (await ctx.readJson()) || {};
+      /* a test with the key the server uses now: every signed-in person; a typed key or another connect function: the admin */
+      const typed = body && typeof body === "object" && typeof body.key === "string" && body.key.trim() !== "";
+      const who = fn === "test" && !typed ? String(c.userId ?? c.via) : await writer(ctx);
       if (!dbUsable(ctx)) ctx.fail("unavailable", "the keys cannot be kept on this server: it has no database");
       const connectors = await connectorsOf();
       if (!KINDS.includes(kind) || connectors[kind]?.name !== name) ctx.fail("not-found", `${kind}/${name} is not a connector the settings chose`, "name");
       const from = ctx.req.headers[WINDOW_HEADER];
-      const body = (await ctx.readJson()) || {};
       try {
         await ensureState(ctx.db);
         const r = await windowCall({ db: ctx.db, connectors, kind, name, fn, body, by: who, from: typeof from === "string" ? from : null });

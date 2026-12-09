@@ -75,12 +75,19 @@ test("another connector's name, or a kind that is not one, answers 404 and calls
   assert.equal(calls.length, 0);
 });
 
-test("no session answers 401; a member who may not change connections 403; another origin 403; nothing is called", async () => {
+test("no session answers 401; a member who types a key 403; another origin 403; nothing is called", async () => {
   calls.length = 0;
   assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { session: null, body: {} })).status, 401);
-  assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { session: "inv-session-member", body: {} })).status, 403);
+  assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { session: "inv-session-member", body: { key: "invented-member-key-0001" } })).status, 403);
   assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { origin: "http://inv-other.example.com", body: {} })).status, 403);
   assert.equal(calls.length, 0);
+});
+
+test("a member tests a connector with the key the server uses now: the test runs", async () => {
+  calls.length = 0;
+  const r = await send("POST", "/api/v3/connections/people-search/fixture/test", { session: "inv-session-member", body: {} });
+  assert.equal(r.status, 200);
+  assert.equal(calls.length, 1);
 });
 
 test("a GET of the address answers 404 or 405 and calls nothing", async () => {

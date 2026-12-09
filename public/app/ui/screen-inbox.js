@@ -28,7 +28,8 @@
     if (TH) return TH;
     /* real mode (docs/CRM-MAP.md, "Everything real"): no invented conversation is shown; and with no open need (the first day) there is nothing to write about.
        Both give an empty list: the screen draws its calm empty state and O01INBOX.waiting(K) answers 0. */
-    const X0 = data(K); if (X0.real || !X0.open) { TH = []; return TH; }
+    const X0 = data(K); if (X0.real) { TH = stored(K, X0); return TH; }
+    if (!X0.open) { TH = []; return TH; }
     const X = X0, P = K.P, B = K.T.members, me = meFirst(K), col = String(B[1].n).split(" ")[0], n0 = X.open, cl = n0.client, nt = n0.need;
     const ten = X.needs.find(n => n.need === "Bid Manager") || X.needs[1];
     const f = i => K.first(P[i]), co = i => String(((P[i].positions || [])[0] || {}).company || "your company").trim();
@@ -93,6 +94,39 @@
     ];
     return TH;
   }
+  /* real mode: the conversations of the saved x.inbox, one thread per entry whose person is on the page. The person is the one
+     whose id the entry stored (`who`, as whoOf below), else the entry's place in K.P (`person`). Each message keeps its writer
+     (`by`: "them", or a place in K.T.members), its day and its time (an ISO time, or "HH:MM" with the day written as "8 December").
+     The channel is the stored one ("msg" the messaging channel, "mail" e-mail, or a key of CH). Nothing invented is added. */
+  const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const msOf = m => { const a = String(m.at || ""); if (/^\d{4}-\d\d-\d\dT/.test(a)) return Date.parse(a);
+    const y = new Date().getFullYear(), t = Date.parse(`${m.day || ""} ${y} ${a}`); return t > Date.now() ? Date.parse(`${m.day || ""} ${y - 1} ${a}`) : t; };
+  const dayLabel = (ms, d) => { if (!Number.isFinite(ms)) return d || ""; const x = new Date(ms), n = new Date(), k = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(x.getFullYear(), x.getMonth(), x.getDate())) / 864e5);
+    return k === 0 ? "Today" : k === 1 ? "Yesterday" : `${x.getDate()} ${MON[x.getMonth()]}`; };
+  const hhmm = (ms, a) => Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : String(a || "");
+  const ageOf = ms => { if (!Number.isFinite(ms)) return ""; const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : Math.floor(m / 1440) + (m < 2880 ? " day" : " days"); };
+  const chKey = c => CH[c] ? c : c === "mail" ? "ol" : "li";
+  function stored(K, X) {
+    const D = window.AppStore.get("x.inbox", () => ({ c: {} }), 1), E = D && D.c && typeof D.c === "object" ? D.c : {};
+    const ids = new Map(); K.P.forEach((p, i) => { const w = whoOf(p); if (w != null && !ids.has(w)) ids.set(w, i); });
+    const out = [];
+    Object.keys(E).forEach(id => {
+      const e = E[id]; if (!e || typeof e !== "object") return;
+      const p = e.who != null ? ids.get(e.who) : Number.isInteger(e.person) && K.P[e.person] ? e.person : undefined; if (p == null) return;
+      const ms = [], all = (Array.isArray(e.msgs) ? e.msgs : []).filter(m => m && typeof m.t === "string").map(m => ({ m, w: msOf(m) }));
+      let last = null; all.forEach(({ m, w }, i) => { const d = dayLabel(w, m.day); if (d && d !== last) { ms.push({ day: d }); last = d; }
+        ms.push({ by: m.by === "them" ? "them" : Number.isInteger(m.by) ? m.by : 0, at: hhmm(w, m.at), t: m.t, ...(i === 0 && e.application && e.application.file ? { file: e.application.file } : {}) }); });
+      const lt = all.slice(-1)[0], th = all.filter(x => x.m.by === "them").slice(-1)[0], since = th ? th.w : NaN, n = e.need != null ? X.needs[e.need] || null : null;
+      const app = e.application && typeof e.application === "object" ? e.application : null, ch = chKey(e.ch), wait = e.status === "waiting";
+      out.push({ id, p, ch, real: true, ans: app ? String(app.via || "Application") : th ? "Reply" : "Sent", ...(app ? { kind: "app" } : {}), need: n, own: Number.isInteger(e.own) ? e.own : null, wait, unread: !!e.unread,
+        time: lt ? (dayLabel(lt.w, lt.m.day) === "Today" ? hhmm(lt.w, lt.m.at) : dayLabel(lt.w, lt.m.day)) : "", age: wait ? ageOf(since) : "", since, msgs: ms,
+        why: [["Answers the last reply", th ? "the last message of the person" : "the thread so far"], [n ? "Names the next step of the need" : "Asks for the CV", n ? n.need : "to read it against a need"]],
+        next: wait ? [app ? "Add to a need" : "Answer the reply", app ? "Nobody took this application yet" : "The person waits on an answer", "Today"] : ["Nothing to answer", "Answered", "Done"] });
+    });
+    /* the waiting threads first, the longest wait first; then the others, the latest first */
+    const key = t => t.wait ? (Number.isFinite(t.since) ? t.since : Infinity) : Infinity;
+    return out.sort((a, b) => (a.wait === b.wait ? 0 : a.wait ? -1 : 1) || (a.wait ? key(a) - key(b) : 0));
+  }
 
   /* ---------------- state of the screen ---------------- */
   /* the saved document "x.inbox": one entry per conversation, by id. It holds what a person does to a conversation:
@@ -117,6 +151,8 @@
     return DD; };
   const C = t => DD.c[t.id] || (DD.c[t.id] = { unread: !!t.unread, own: t.own, status: t.wait ? "waiting" : "answered", snooze: null, archived: false, need: t.need ? t.need.i : null, added: false, person: null, replies: [] });
   const keep = () => window.AppStore.save("x.inbox");
+  /* a dry-run reply and a done mark are written at once, not after the store's short wait: a reload right after keeps them */
+  const keepNow = () => { keep(); if (typeof window.AppStore.flush === "function") window.AppStore.flush(); };
   const archN = () => (TH || []).filter(t => DD && C(t).archived).length;
   /* ONE count of the people who wait for an answer, for every screen (Home, Dashboard, Inbox): conversations of the saved x.inbox
      with status "waiting", not snoozed, not archived. Read it with window.O01INBOX.waiting(K) (list: .waitingIds(K)). */
@@ -276,8 +312,8 @@
     const p = K.P[t.p], d = t.draft, own = C(t).own, txt = Q.text[t.id] != null ? Q.text[t.id] : Q.draft && d ? d.t : "";
     const to = t.ch === "ol" ? `Reply by ${window.APPSERVICE.email}` : t.ch === "web" ? `Reply by ${window.APPSERVICE.email}, to the address of the form` : "Reply on " + (t.ch === "rec" ? "LinkedIn Recruiter" : window.APPSERVICE.network);
     if (own != null && own !== ME) return `<div class="o01ib-cp ro">${K.ic("lock")}<span>${K.esc(bN(K, own))} holds this thread. You can read it.</span><button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button><button class="btn sm pri" data-s-nt="${t.p}">${K.ic("plus")}New thread</button></div>`;
-    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? "AI not reached: sample shown" : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : "Written by Moonshine AI") : ""; /* a sample answer is not the AI's own: its line says so below */
-    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${d ? d.why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
+    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? (t.real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown") : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : "Written by Moonshine AI") : ""; /* a sample answer is not the AI's own: its line says so below */
+    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${(d || t).why ? (d || t).why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
       ${Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
@@ -336,6 +372,27 @@
     Q.nt = null; Q.sel = id; Q.open.add(n.p); Q.draft = false; Q.ai = null; Q.focus = true; Q.jump = true; Q.fx = { kind: "new", id }; again(K);
   }
 
+  /* ---------------- the fit of an application (a stored conversation): the AI step "fit an applicant to a need" ---------------- */
+  /* POST /api/v3/ai/inbox { kind: "application" }: the lines are the person's messages and the label of the CV; the needs are the open
+     needs with their criteria, named by place ("n<k>", "c<k>"). Asked once per conversation; the answer (or the failure) is kept in FIT. */
+  const FIT = {};
+  const fitAsk = (K, X, t) => {
+    const lines = t.msgs.filter(m => m.by === "them" && m.t).map(m => m.t).concat(t.msgs.filter(m => m.file).map(m => "CV: " + m.file.join(", ")));
+    const crit = (X.model && X.model.crit || []).slice(0, 12).map((cr, k) => ({ id: "c" + (k + 1), kind: cr.must ? "must" : "nice", question: String(cr.name), levels: cr.must ? [] : [{ s: 1, t: "Not shown" }, { s: 10, t: "Fully shown" }] }));
+    const open = X.openNeeds().map(o => o.n).slice(0, 5);
+    FIT[t.id] = { wait: true };
+    Promise.resolve().then(() => window.AppStore.ai("inbox", { kind: "application", lines, needs: crit.length ? open.map((n, k) => ({ id: "n" + (k + 1), title: n.need, criteria: crit })) : [] }))
+      .then(r => { const k = r && r.need ? +String(r.need.id).slice(1) - 1 : -1; FIT[t.id] = { need: open[k] || null, score: r ? r.score : null, reason: r && r.reason || "", sample: !!(r && r.sample) }; })
+      .catch(e => { FIT[t.id] = { fail: String((e && e.message) || e) }; })
+      .then(() => { if (Q.sel === t.id && Q.prof) again(K); });
+  };
+  function fitLine(K, X, t) {
+    const f = FIT[t.id]; if (!f) fitAsk(K, X, t);
+    const g = FIT[t.id] || {};
+    const say = g.wait ? "Moonshine reads the application…" : g.fail ? "The AI step was not reached: the reading below is the app's own." : g.need ? `The app fits this person to one open need: ${g.need.need}${g.score != null ? `, ${g.score}/10` : ""}.${g.reason ? " " + g.reason : ""}` : `The app fits this person to no open need.${g.reason ? " " + g.reason : ""}`;
+    return `<p class="muted o01ib-pm" role="status">${K.esc(say)}</p>${g.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`;
+  }
+
   /* ---------------- the profile (right): the person, the needs with a score, the facts ---------------- */
   function profile(K, X, t) {
     const p = K.P[t.p], n = needOf(t), M = X.model, c = C(t), prop = !n && t.kind && X.needOpen(X.open) ? X.open : null, rn = n || prop, real = rn && rn.i === X.open.i;
@@ -349,7 +406,7 @@
     const alsoRows = also.length ? `<div class="o01ib-al">${also.map(m => { const x = X.needs[m.n]; return `<div class="o01ib-ar">${LG(K, x, "xs")}<span class="t"><b>${K.esc(x.need)}</b><small>${K.esc(x.client)}</small></span>${cPill(K, x)}<b class="num">${m.nc || m.sc == null ? "No score yet" : m.sc}</b></div>`; }).join("")}</div>` : "";
     const needBlock = n ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3><div class="o01ib-nd"><button class="o01ib-nh" data-s-crit aria-expanded="${Q.crit}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(window.APPWORDS.stageOf(K.stage(p)))}${c.added ? " · added today" : ""}</small></span>${cPill(K, n)}${real ? K.ring(p, 38) : ""}${K.ic(Q.crit ? "chevron-down" : "chevron-right")}</button>${Q.crit ? crit : ""}</div>${alsoRows}`
       : also.length ? `<h3 class="o01ib-ph">In ${kN} need${kN > 1 ? "s" : ""}</h3>${alsoRows}<p class="muted o01ib-pm">This thread is not attached to a need yet.</p><div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div>`
-      : `<h3 class="o01ib-ph">${prop ? "Not in a need yet. Could fit" : "Not in a need yet"}</h3>${prop ? `<div class="o01ib-nd fit"><div class="o01ib-nh">${LG(K, prop, "")}<span class="t"><b>${K.esc(prop.need)}</b><small>${K.esc(prop.client)} · ${K.esc(prop.clientTeam)}</small></span>${K.ring(p, 38)}</div>${crit}
+      : `<h3 class="o01ib-ph">${prop ? "Not in a need yet. Could fit" : "Not in a need yet"}</h3>${prop ? `<div class="o01ib-nd fit"><div class="o01ib-nh">${LG(K, prop, "")}<span class="t"><b>${K.esc(prop.need)}</b><small>${K.esc(prop.client)} · ${K.esc(prop.clientTeam)}</small></span>${K.ring(p, 38)}</div>${t.real ? fitLine(K, X, t) : ""}${crit}
           <div class="o01ib-fa"><button class="btn pri sm" data-s-add>${K.ic("plus")}Add to a need${K.kbd("A")}</button><button class="btn sm" data-s-decline ${c.status === "declined" ? "disabled" : ""}>${K.ic("x")}Not now</button>${c.own == null ? `<small class="muted o01ib-fn">Every member sees it until someone takes it.</small>` : ""}</div></div>`
         : `<p class="muted o01ib-pm">${c.status === "declined" ? "Not now." : "Add this person to a need to read the profile against its criteria."}</p>`}`;
     return `<aside class="card o01ib-pp ${Q.slide ? "in" : ""}" aria-label="Profile of ${K.esc(p.short)}"><header>${K.av(p, 44)}<span class="tt"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small><small class="pl">${K.ic("map-pin")}${K.esc(K.city(p))} · ${p.years_total} years</small></span>
@@ -380,11 +437,11 @@
     html(K, st) {
       const X = data(K); threads(K); doc(K); const T = TH.filter(x => !C(x).archived);
       if (!TH.length) { Q.last = st; Q.sel = null; Q.sheet = false; Q.draft = false; Q.prof = false; return none(K); } /* the first day: nothing to list yet */
-      if (st !== Q.last) { Q.last = st; Object.assign(Q, { sel: { thread: "dragos", draft: "dragos", application: "fahd", beside: "dragos", newthread: "dragos" }[st] || null, turn: st === "filter" || st === "empty" ? "me" : "all", who: null, open: new Set(), menu: null, beside: st === "beside" ? "dragos-li" : null, nt: st === "newthread" ? { p: 3, ch: "ol", need: X.open.i } : null, list: false, fx: null, osel: null, ch: "all", need: null, q: "", draft: st === "draft", text: {}, done: new Set(st === "empty" ? T.filter(t => t.wait).map(t => t.id) : []), sheet: false, pick: null, fmenu: false, hmenu: false, more: false, prof: st === "thread" || st === "application", crit: true, sec: { thr: true, det: true, next: true, hist: true }, lt: 0, st: null, keep: false, ai: null, auto: true, slide: false }); }
+      if (st !== Q.last) { Q.last = st; Object.assign(Q, { sel: { thread: "dragos", draft: "dragos", application: "fahd", beside: "dragos", newthread: "dragos" }[st] || null, turn: st === "filter" || st === "empty" ? "me" : "all", who: null, open: new Set(), menu: null, beside: st === "beside" ? "dragos-li" : null, nt: st === "newthread" ? { p: 3, ch: "ol", need: X.open.i } : null, list: false, fx: null, osel: null, ch: "all", need: null, q: "", draft: st === "draft", text: {}, done: new Set(st === "empty" ? T.filter(t => t.wait).map(t => t.id) : []), sheet: false, pick: null, fmenu: false, hmenu: false, more: false, prof: st === "thread" || st === "application", crit: true, sec: { thr: true, det: true, next: true, hist: true }, lt: 0, st: null, keep: false, ai: null, auto: !X.real, slide: false }); }
       /* 6 Dec (side bar, "Replies waiting" of a need): the desk opens filtered on that need (window.O01INBOXNEED = the need's place, read once) */
       if (window.O01INBOXNEED != null) { const ni = +window.O01INBOXNEED; window.O01INBOXNEED = null; if (XX.needs[ni]) { Q.need = ni; Q.turn = "all"; } }
       const rows = (Q.turn === "arch" ? TH.filter(x => C(x).archived) : T.filter(inTurn)).filter(x => chOk(x) && ndOk(x) && whoOk(x));
-      /* the desk opens on the first conversation that waits on the reader; a conversation the reader closed stays closed */
+      /* the sample desk opens on the first conversation that waits on the reader (signed in, the list opens alone until a row is picked); a conversation the reader closed stays closed */
       if (Q.auto) { Q.auto = false; if (!Q.sel) { const f = rows.find(x => grpOf(x) === "me"); Q.sel = f ? f.id : null; } }
       const t = Q.sel ? tOf(Q.sel) : null; if (t && C(t).unread) { C(t).unread = false; keep(); }
       /* the person of the thread just opened is unfolded once; a fold by hand stays */
@@ -498,7 +555,9 @@
       const t = tOf(Q.sel); if (!t) return;
       if (k === "p") { Q.prof = !Q.prof; Q.slide = Q.prof; if (Q.prof) Q.fx = { kind: "side" }; again(K); return true; }
       if (k === "b") { const o = threadsOf(t.p).filter(x => x.id !== t.id); if (o.length) { Q.beside = Q.beside ? null : o[0].id; Q.prof = false; if (Q.beside) Q.fx = { kind: "side" }; again(K); return true; } }
-      if (k === "u" && t.draft && (C(t).own == null || C(t).own === ME)) { e.preventDefault(); /* the key puts the draft in the box; it is not typed into it */ Q.draft = true; Q.focus = true; again(K); return true; }
+      if (k === "u" && (t.draft || t.real) && (C(t).own == null || C(t).own === ME)) { e.preventDefault(); /* the key puts the draft in the box; it is not typed into it */
+        if (t.real) { Q.focus = true; suggest(K, "friendly"); return true; } /* a stored conversation: the draft of the AI step "write a message" */
+        Q.draft = true; Q.focus = true; again(K); return true; }
       if (k === "r") { const ta = document.querySelector("#view [data-s-text]"); if (ta) { e.preventDefault(); ta.focus(); return true; } }
       if (k === "e") { done(K); return true; }
       if (k === "a" && isNew(t)) { Q.sheet = true; Q.pick = data(K).open.i; again(K); return true; }
@@ -514,7 +573,7 @@
     const t = tOf(Q.sel); if (!t) return;
     const ta = document.querySelector("#view [data-s-text]"), v = (ta ? ta.value : Q.text[t.id] || "").trim(); if (!v) { K.toast("Write a message first"); return; }
     /* a dry run: the text is kept in the conversation with the signed line; nothing leaves Moonshine */
-    (C(t).replies = C(t).replies || []).push({ t: v, ch: t.ch, day: "Today", note: dry(t.ch) }); keep();
+    (C(t).replies = C(t).replies || []).push({ t: v, ch: t.ch, day: "Today", note: dry(t.ch) }); keepNow();
     Q.draft = false; Q.ai = null; delete Q.text[t.id]; Q.jump = true; Q.fx = { kind: "sent" }; again(K);
   }
   /* the person of an application joins the people when new: same keys as the people already there, saved with X.save("data") */
@@ -527,12 +586,12 @@
   function suggest(K, tone) {
     const t = tOf(Q.sel), X = data(K); if (!t) return;
     const p = K.P[t.p], n = needOf(t) || X.open, id = t.id;
-    Q.ai = "wait"; Q.draft = true; again(K);
+    const fo = !!Q.focus; Q.ai = "wait"; Q.draft = true; again(K); /* fo: the box takes the focus again once the draft is in it */
     const person = { name: p.name, headline: p.current, city: K.city(p), years: p.years_total, positions: (p.positions || []).slice(0, 3).map(x => ({ title: x.title, company: x.company, from: x.from, to: x.to })), lastMessage: (t.msgs.filter(m => m.by === "them").slice(-1)[0] || {}).t || "" };
     Promise.resolve().then(() => window.AppStore.ai("write-message", { person, need: { title: n.need, client: n.client }, step: { channel: CH[t.ch][0], intent: "reply" }, tone, language: langOf(t) }))
       .then(r => { if (!r || typeof r.text !== "string" || !r.text.trim()) throw new Error("no text"); Q.text[id] = r.text.trim(); (Q.smp = Q.smp || {})[id] = r.sample === true; if (Q.sel === id) Q.ai = "ok"; })
       .catch(() => { Q.text[id] = t.draft ? t.draft.t : (Q.text[id] || ""); if (Q.sel === id) Q.ai = "fail"; })
-      .then(() => { if (Q.sel === id) { Q.draft = true; again(K); } });
+      .then(() => { if (Q.sel === id) { Q.draft = true; Q.focus = fo; again(K); } });
   }
   function act(K, el) {
     const d = el.dataset, t = Q.sel ? tOf(Q.sel) : null;
@@ -552,7 +611,7 @@
   }
   function done(K) {
     const t = tOf(Q.sel); if (!t || !waits(t)) return;
-    C(t).status = "done"; keep(); Q.done.add(t.id); const nx = (TH || []).find(x => !C(x).archived && waits(x) && turnOf(x) === "me" && chOk(x) && ndOk(x) && inTurn(x) && whoOk(x)); /* the next thread that waits on the reader, never a colleague's */
+    C(t).status = "done"; keepNow(); Q.done.add(t.id); const nx = (TH || []).find(x => !C(x).archived && waits(x) && turnOf(x) === "me" && chOk(x) && ndOk(x) && inTurn(x) && whoOk(x)); /* the next thread that waits on the reader, never a colleague's */
     Q.sel = nx ? nx.id : null; Q.draft = false; Q.ai = null; Q.jump = true; again(K); K.toast(`${K.P[t.p].short}: done.${nx ? " Next conversation open." : ""}`);
   }
   function addOk(K) {
