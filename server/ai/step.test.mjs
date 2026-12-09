@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { readStep, runStep } from "./step.mjs";
+import { readStep, runStep, promptText } from "./step.mjs";
 import { createChatStub } from "./fixtures/chat-stub.mjs";
 import { createFixtureRunner } from "../connectors/fixtures/ai-steps/index.mjs";
 import { loadSettings } from "../settings/load.mjs";
@@ -72,4 +72,13 @@ test("the protected-attribute lint passes the fixtures and stops on the planted 
   const bad = run(["server/connectors/lint-inputs.mjs", "server/connectors/fixtures/lint-planted"]);
   assert.equal(bad.code, 1);
   assert.match(bad.lines.join("\n"), /person\.gender is a protected field/);
+});
+
+test("the head comment of a prompt.md is dropped: no step prompt carries it, and a comment later in the text stays", () => {
+  assert.equal(promptText("<!-- for the editor -->\n\n<!-- two -->\nYou read.\n<!-- kept -->\n"), "You read.\n<!-- kept -->\n");
+  assert.equal(promptText("You read."), "You read.");
+  for (const name of ["write-keywords", "read-need", "judge-profile"]) {
+    const p = readStep(name).prompt;
+    assert.ok(!p.includes("Set a real runner") && !p.startsWith("<!--"), name);
+  }
 });

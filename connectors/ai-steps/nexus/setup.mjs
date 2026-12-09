@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { readStep } from "../../../server/ai/step.mjs";
+import { readStep, promptText } from "../../../server/ai/step.mjs";
 import { KEY_VAR, BASE_VAR, taskVar, settingOf, callTasks } from "./client.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
@@ -27,7 +27,7 @@ export function planTasks() {
     .map((name) => {
       const base = { step: name, name: `moonshine-${name}`, variable: taskVar(name), folder: `ai-steps/${name}/` };
       const missing = FILES.filter((f) => !existsSync(path.join(STEPS, name, f)));
-      if (missing.length) return { ...base, prompt: readFileSync(path.join(STEPS, name, "prompt.md"), "utf8"), inputSchema: null, outputSchema: null, cases: 0, missing };
+      if (missing.length) return { ...base, prompt: promptText(readFileSync(path.join(STEPS, name, "prompt.md"), "utf8")), inputSchema: null, outputSchema: null, cases: 0, missing };
       const s = readStep(name);
       return { ...base, prompt: s.prompt, inputSchema: s.inputSchema, outputSchema: s.outputSchema, cases: s.cases.length, missing: [] };
     });

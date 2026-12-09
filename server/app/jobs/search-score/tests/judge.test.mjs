@@ -6,7 +6,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { runStep } from "../../../../ai/step.mjs";
+import { runStep, promptText } from "../../../../ai/step.mjs";
 import { judgeProfile, JudgeError, JUDGE_STEP } from "../judge.mjs";
 
 const CASE = JSON.parse(readFileSync(new URL("../../../../../ai-steps/judge-profile/cases/07-sparse-profile-all-open.json", import.meta.url), "utf8"));
@@ -30,7 +30,7 @@ test("the runner gets the step's folder: its prompt and output schema", async ()
   const connector = { run: async (r) => { req = r; return { output: CASE.expected, sample: true }; } };
   const ev = await judgeProfile({ runStep: (s, i) => runStep(s, i, { settings: {}, connector }), ctx: CTX, person: PERSON, asOf: ASOF });
   assert.equal(req.step, "judge-profile");
-  assert.equal(req.prompt, readFileSync(new URL("../../../../../ai-steps/judge-profile/prompt.md", import.meta.url), "utf8"));
+  assert.equal(req.prompt, promptText(readFileSync(new URL("../../../../../ai-steps/judge-profile/prompt.md", import.meta.url), "utf8")));
   assert.deepEqual(req.input, CASE.input);
   assert.equal(ev.sample, true, "a sample answer carries sample: true");
 });

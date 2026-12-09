@@ -1,5 +1,5 @@
 /* An AI step is a folder (docs/ai-steps.md):
-     prompt.md            the prompt, in words
+     prompt.md            the prompt, in words; a head comment <!-- ... --> is for the person who edits it and is dropped (promptText)
      input.schema.json    the JSON schema of the input (no protected field: server/connectors/lint-inputs.mjs)
      output.schema.json   the JSON schema of the output
      cases/*.json         { input, expected } (an optional "note"), one file per case; the canned runner replays them
@@ -31,12 +31,16 @@ export function readStep(name) {
   return readStepDir(dir, name);
 }
 
+/** The prompt of a prompt.md: the file without its head comments (<!-- ... --> before the first word, for the person who edits
+    the file) and the blank lines after them. A comment never reaches a runner or a model. */
+export const promptText = (raw) => String(raw).replace(/^﻿?(?:\s*<!--[\s\S]*?-->)+\s*/, "");
+
 /** A step folder at any path (a scratch copy too), read as readStep reads ai-steps/<name>/. */
 export function readStepDir(dir, name = path.basename(dir)) {
   if (!existsSync(dir)) throw new StepError(name, `no folder ${dir}`);
   const read =(f) => { const p = path.join(dir, f); if (!existsSync(p)) throw new StepError(name, `no ${f} in its folder`); return readFileSync(p, "utf8"); };
   const json = (f) => { try { return JSON.parse(read(f)); } catch (e) { if (e instanceof StepError) throw e; throw new StepError(name, `${f} is not JSON: ${e.message}`); } };
-  const prompt = read("prompt.md");
+  const prompt = promptText(read("prompt.md"));
   const inputSchema = json("input.schema.json");
   const outputSchema = json("output.schema.json");
   const protectedFields = lintJsonSchema(inputSchema, [], { pictures: true });

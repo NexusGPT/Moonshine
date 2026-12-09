@@ -1,0 +1,42 @@
+{
+  "_format": "Invented data: the clients of the sample agency and their contacts, written once by scripts/seed-sample.mjs into the CRM copy's tables crm_company and crm_contact (state: 0 prospect, 1 client). Company names come from sample/invented-names.json names, contact names from its people; mailboxes are on example.test. Nothing here names a real company or a real person.",
+  "companies": [
+    {
+      "crmId": "sample-company-1",
+      "name": "Brivane Group",
+      "state": 1,
+      "town": "Lyon",
+      "country": "France",
+      "website": "https://brivane.example.test",
+      "sector": "Data and software",
+      "contacts": [
+        { "crmId": "sample-contact-1", "firstName": "Maelis", "lastName": "Drovanek", "role": "Head of data", "department": "Team North", "email": "maelis.drovanek@brivane.example.test", "town": "Lyon", "country": "France" },
+        { "crmId": "sample-contact-2", "firstName": "Oskarn", "lastName": "Telbrisse", "role": "Talent partner", "department": "Team North", "email": "oskarn.telbrisse@brivane.example.test", "town": "Lyon", "country": "France" }
+      ]
+    },
+    {
+      "crmId": "sample-company-2",
+      "name": "Lumenhal SAS",
+      "state": 1,
+      "town": "Nantes",
+      "country": "France",
+      "website": "https://lumenhal.example.test",
+      "sector": "Construction",
+      "contacts": [
+        { "crmId": "sample-contact-3", "firstName": "Ferelith", "lastName": "Ambrecourt", "role": "Works director", "department": "Works", "email": "ferelith.ambrecourt@lumenhal.example.test", "town": "Nantes", "country": "France" }
+      ]
+    },
+    {
+      "crmId": "sample-company-3",
+      "name": "Ostrelle SA",
+      "state": 0,
+      "town": "Lille",
+      "country": "France",
+      "website": null,
+      "sector": "Engineering",
+      "contacts": [
+        { "crmId": "sample-contact-4", "firstName": "Joryn", "lastName": "Kastelvar", "role": "Hiring desk", "department": null, "email": "hiring.ostrelle@example.test", "town": "Lille", "country": "France" }
+      ]
+    }
+  ]
+}

@@ -15,7 +15,7 @@ body{font-family:Inter,ui-sans-serif,-apple-system,"Segoe UI",sans-serif;color:v
 @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-3%,2%)}40%{transform:translate(2%,-3%)}60%{transform:translate(-2%,-2%)}80%{transform:translate(3%,3%)}100%{transform:translate(0,0)}}
 .mote{position:absolute;z-index:-1;width:5px;height:5px;border-radius:50%;background:radial-gradient(circle,#ffe6a8 0%,rgba(242,179,61,.75) 40%,rgba(242,179,61,0) 72%);filter:blur(.4px);opacity:0;animation:rise linear infinite}
 @keyframes rise{0%{transform:translate3d(0,0,0) scale(.6);opacity:0}12%{opacity:.9}70%{opacity:.55}100%{transform:translate3d(var(--dx),-260px,0) scale(1.15);opacity:0}}
-.brand{display:flex;align-items:center;gap:11px;font-weight:650;font-size:19px;letter-spacing:-.025em}.brand svg,.brand img{width:30px;height:30px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:650;font-size:19px;letter-spacing:-.025em}.brand svg,.brand img{width:30px;height:30px}.brand .lockup svg{width:auto;height:36px}
 .say{margin-top:auto;font-size:clamp(30px,3.25vw,50px);line-height:1.04;font-weight:650;letter-spacing:-.04em;max-width:11.5em;text-wrap:balance}
 .say em{font-style:normal;color:var(--moon)}
 .facts{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.facts .glass{border-radius:999px;font-size:13.5px;font-weight:600;letter-spacing:-.005em;padding:10px 16px 10px 13px;display:inline-flex;align-items:center;gap:9px;cursor:default;transition:transform .35s var(--ease),box-shadow .35s}.facts .glass:hover{transform:translateY(-2px) scale(1.03)}.facts svg{width:15px;height:15px;stroke:#ffd98a;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 5px rgba(242,179,61,.6))}

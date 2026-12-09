@@ -1,10 +1,12 @@
 # brand/: the product's mark and your agency's logo
 
-- `mark-24.svg`: the Jar, the full form, for 24 px and up (a black line #141414, a yellow crescent #F2B33D inside).
-- `mark-16.svg`: the Jar, the small form, for 16 px (the jar filled, the moon a full disc, nothing under 2 px).
-- The word beside the mark is the product's name in Inter, weight 650.
+- `moonshine.svg`: the logo file: the mark, then the word "Moonshine", in black.
+- `mark-24.svg` and `mark-16.svg`: the mark alone (the first shape of the logo file) in a square box, for 24 px and up and for 16 px.
+- `lockup.svg`: the mark and the word, in a box cut to the drawing, for a page head or a document.
+- On a dark picture the same shapes are drawn in white.
+- In the app the word beside the mark is the product's name from the settings, in Inter, weight 650.
 
-The screens draw the mark through `public/app/_kit/brand.js` (the same two drawings); the files here are the source.
+The screens draw the mark through `public/app/_kit/brand.js` (the same drawing); the files here are the source.
 
 ## Your own name, logo and colour
 

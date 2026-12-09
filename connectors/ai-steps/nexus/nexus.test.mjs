@@ -5,6 +5,7 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { promptText } from "../../../server/ai/step.mjs";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
@@ -260,7 +261,7 @@ test("makeTasks posts one task per step to /v1/tasks and answers their ids; a ta
     assert.ok(calls.every((c) => c.method === "POST" && c.path === "/v1/tasks" && c.auth === `Bearer ${KEY}`));
     const one = calls.find((c) => c.body.name === "moonshine-judge-profile");
     assert.deepEqual(Object.keys(one.body).sort(), ["inputSchema", "name", "outputSchema", "prompt"]);
-    assert.equal(one.body.prompt, readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8"));
+    assert.equal(one.body.prompt, promptText(readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8")));
     assert.deepEqual(one.body.inputSchema, readyPlan().find((t) => t.step === "judge-profile").inputSchema);
   } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
 });

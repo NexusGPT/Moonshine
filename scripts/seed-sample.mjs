@@ -2,7 +2,9 @@
 /* node scripts/seed-sample.mjs [--database <name or postgres address>] [--report]
    Writes the invented sample of the agency (sample/state/*.json: every person, company, address and message is invented) into the
    table app_state, once, on an empty database: the need with its 4 criteria, its searches and found people, one sequence with
-   enrolments, the Inbox's threads with replies and one application, notes, one duplicate pair and the Home figures.
+   enrolments, the Inbox's threads with replies and one application, notes, one duplicate pair and the Home figures. In the same
+   transaction it writes the invented clients and their contacts (sample/crm/clients.json) into the CRM copy's tables crm_company and
+   crm_contact, where the copy's reads (the clients list, the client cards of New need) find them; a database without those tables gets none.
 
    Once: the documents are written only when app_state holds no page document (no key that does not start with "@") and no mark
    "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
@@ -13,16 +15,19 @@
 
    --database: a name (on postgres://atlas@127.0.0.1:54329) or a whole postgres address; without it, the environment's DATABASE_URL.
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
-   Prints "seed-sample: wrote <n> documents" or "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
+   Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <n> clients and <m> contacts into the CRM copy", or
+   "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
    Also used by the start: import { seedSample } from "./seed-sample.mjs"; await seedSample(db) with a pg Pool or Client. */
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
+import { plain } from "../server/app/crm-copy/common.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
+export const CRM_FILE = path.join(ROOT, "sample", "crm", "clients.json");
 export const MARK = "@server/sample-seeded";
 const BY = "seed-sample";
 const LOCK = 7314260; /* one seeder at a time on a database */
@@ -42,12 +47,42 @@ export function sampleRows(dir = STATE_DIR) {
 }
 
 /** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }. */
-export async function seedSample(pool, { dir = STATE_DIR } = {}) {
+export async function seedSample(pool, { dir = STATE_DIR, crmFile = CRM_FILE } = {}) {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
   const lent = typeof pool.totalCount === "number" ? await pool.connect() : null, db = lent ?? pool;
-  try { return await seedOn(db, dir); } finally { lent?.release(); }
+  try { return await seedOn(db, dir, crmFile); } finally { lent?.release(); }
 }
-async function seedOn(db, dir) {
+
+/** The clients and contacts of the sample (sample/crm/clients.json) as rows of crm_company and crm_contact: { companies, contacts }. */
+export function crmRows(file = CRM_FILE) {
+  const j = JSON.parse(readFileSync(file, "utf8"));
+  const companies = [], contacts = [];
+  for (const c of j.companies ?? []) {
+    const domain = c.website ? new URL(c.website).hostname : null;
+    companies.push({ crm_id: c.crmId, name: c.name, state: c.state ?? null, town: c.town ?? null, country: c.country ?? null, website: c.website ?? null,
+      domain, domain_source: domain ? "website" : null, expertise_area: c.sector ?? null, raw: { sample: true }, name_search: plain(c.name) });
+    for (const k of c.contacts ?? []) contacts.push({ crm_id: k.crmId, company_id: c.crmId, first_name: k.firstName ?? null, last_name: k.lastName ?? null,
+      role: k.role ?? null, department: k.department ?? null, email: k.email ?? null, town: k.town ?? null, country: k.country ?? null, raw: { sample: true } });
+  }
+  return { companies, contacts };
+}
+/* Writes them into the CRM copy's tables (made by the database steps); a database without those tables gets none. */
+async function seedCrm(db, file) {
+  const { rows: [t] } = await db.query("select to_regclass('crm_company') is not null and to_regclass('crm_contact') is not null as held");
+  if (!t.held) return { companies: 0, contacts: 0 };
+  const { companies, contacts } = crmRows(file);
+  await db.query(`insert into crm_company (crm_id, name, state, town, country, website, domain, domain_source, expertise_area, raw, name_search, crm_created_at, crm_updated_at)
+    select crm_id, name, state, town, country, website, domain, domain_source, expertise_area, raw, name_search, now(), now()
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, name text, state int, town text, country text, website text, domain text, domain_source text, expertise_area text, raw jsonb, name_search text)
+    on conflict (crm_id) do nothing`, [JSON.stringify(companies)]);
+  await db.query(`insert into crm_contact (crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, crm_created_at, crm_updated_at)
+    select crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, now(), now()
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, company_id text, first_name text, last_name text, role text, department text, email text, town text, country text, raw jsonb)
+    on conflict (crm_id) do nothing`, [JSON.stringify(contacts)]);
+  return { companies: companies.length, contacts: contacts.length };
+}
+
+async function seedOn(db, dir, crmFile) {
   const rows = sampleRows(dir);
   await db.query(STATE_SQL);
   await db.query("begin");
@@ -58,8 +93,9 @@ async function seedOn(db, dir) {
     const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map((r) => r.key) } }];
     await db.query("insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
       [all.map((r) => r.key), all.map((r) => JSON.stringify(r.value)), BY]);
+    const crm = await seedCrm(db, crmFile);
     await db.query("commit");
-    return { wrote: rows.length };
+    return { wrote: rows.length, ...crm };
   } catch (e) { await db.query("rollback").catch(() => {}); throw e; }
 }
 
@@ -91,6 +127,7 @@ async function main(argv) {
     await db.connect();
     const r = await seedSample(db);
     console.log(r.wrote ? `seed-sample: wrote ${r.wrote} documents` : `seed-sample: wrote nothing (${r.why})`);
+    if (r.wrote) console.log(`seed-sample: wrote ${r.companies} clients and ${r.contacts} contacts into the CRM copy`);
     if (argv.includes("--report")) console.log(await report(db));
     return 0;
   } catch (e) {

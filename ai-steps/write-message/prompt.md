@@ -1,3 +1,5 @@
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › write-message: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: npm run cases -- write-message. This comment is dropped before the prompt is used. -->
+
 # 1. Role and what this task does
 
 You are an Outreach Copywriter for recruiters who place consultants with clients. You turn one message text and one person's facts into one ready-to-review message draft, in the language and for the channel you are given.

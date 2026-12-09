@@ -2,9 +2,9 @@
    It runs after ui/words.js (window.APPBRAND, from the boot answer: { name, logo, colour, accent }) and before the kit.
 
    window.APPMARK
-     svg(size)     the Jar (docs/DESIGN.md "The name mark"): 24, the full form (a #141414 line, a #F2B33D crescent inside),
-                   for 24 px and up; 16, the small form (the jar filled, the moon a full disc, nothing under 2 px).
-                   The same drawings as brand/mark-24.svg and brand/mark-16.svg (brand/tests/brand.test.mjs keeps them equal).
+     svg(size, fill) the product's mark, the first shape of brand/moonshine.svg, in a square box: 24 and up, or 16. Black, or the
+                   fill given (white on a dark picture). The same drawings as brand/mark-24.svg and brand/mark-16.svg
+                   (brand/tests/brand.test.mjs keeps them equal).
      draw(root)    fills every empty [data-brand-mark] under root with the mark ([data-brand-mark="16"]: the small form).
      apply()       the page: its title is the brand's name; the brand's colour is the kit's accent (--brand, --blue and
                    its tones; the accent, when the settings name one, is --brand-accent); the page icon is the brand's
@@ -13,12 +13,11 @@
    draws only the mark, and draws it again whenever the kit draws a new empty place for it. */
 (function (root) {
   "use strict";
-  const INK = "#141414", MOON = "#F2B33D";
-  const FORMS = {
-    24: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><g transform="scale(0.75)"><defs><mask id="ms-moon-24"><rect width="32" height="32" fill="#fff"/><circle cx="18.2" cy="17.6" r="4.3" fill="#000"/></mask></defs><rect x="11" y="3.4" width="10" height="4.4" rx="1.5" stroke="${INK}" stroke-width="2.2"/><path d="M10.6 7.9h10.8c1.8 1.6 3.1 3.5 3.1 6.1v10.4a4.1 4.1 0 0 1-4.1 4.1h-8.8a4.1 4.1 0 0 1-4.1-4.1V14c0-2.6 1.3-4.5 3.1-6.1z" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/><circle cx="15.4" cy="19.6" r="5.2" fill="${MOON}" mask="url(#ms-moon-24)"/></g></svg>`,
-    16: `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="1.25" width="6" height="2.75" rx="0.75" fill="${INK}"/><path d="M5.3 3.95h5.4c.9.8 1.55 1.75 1.55 3.05v5.2a2.05 2.05 0 0 1-2.05 2.05H5.8a2.05 2.05 0 0 1-2.05-2.05V7c0-1.3.65-2.25 1.55-3.05z" fill="${INK}"/><circle cx="8" cy="9.75" r="2.25" fill="${MOON}"/></svg>`,
-  };
-  const svg = (size) => FORMS[Number(size) < 24 ? 16 : 24];
+  const INK = "#000", MOON = "#F2B33D";
+  const MARK = "m110.5 223.8-60.32 38.34v-14.11l50.01-31.41c0.1249-0.1873 0.06244-0.4371-0.1249-0.562l-39.4-21.6-57.13 31.78v60l54.51 31.53 53.57-34.65v-58.88c0-0.3746-0.6868-0.6244-1.124-0.4371zm-66.37 78.74-34.22-19.67v-52.95l50.64-29.6 29.72 16.61-46.14 28.35v57.26z";
+  const BOX = "-6.42 192.115 128 128";
+  const form = (n, fill) => `<svg xmlns="http://www.w3.org/2000/svg" width="${n}" height="${n}" viewBox="${BOX}" aria-hidden="true"><path d="${MARK}" fill="${fill || INK}"/></svg>`;
+  const svg = (size, fill) => form(Number(size) < 24 ? 16 : 24, fill);
   const brand = () => root.APPBRAND || { name: "", logo: null, colour: null, accent: null };
 
   function draw(where) {
@@ -59,7 +58,7 @@
       const st = doc.createElement("style");
       st.id = "ms-brand-style";
       st.textContent = "[data-brand-name]{font-family:Inter,system-ui,sans-serif;font-weight:650;letter-spacing:-.025em}"
-        + "[data-brand-mark]{display:inline-flex;align-items:center;justify-content:center;flex:none}[data-brand-mark] svg{display:block}";
+        + "[data-brand-mark]{display:inline-flex;align-items:center;justify-content:center;flex:none;background:none;border-radius:0}[data-brand-mark] svg{display:block;width:100%;height:100%}";
       head.appendChild(st);
     }
     draw();

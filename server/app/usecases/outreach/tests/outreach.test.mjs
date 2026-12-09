@@ -19,7 +19,7 @@ import { createAppRouter } from "../../../router.mjs";
 import { loadState } from "../../../seed/index.mjs";
 import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.mjs";
 import { startWriteMessageDouble } from "./_write-message-double.mjs";
-import { StepError } from "../../../../ai/step.mjs";
+import { StepError, promptText } from "../../../../ai/step.mjs";
 import { useStepRunner } from "../write-step.mjs";
 import { readOutreach } from "../read-outreach.mjs";
 import { readOutreachSend } from "../read-outreach-send.mjs";
@@ -260,7 +260,7 @@ describe("api-outreach", () => {
       const r = await call("POST", "/api/actions/write-message-draft", { body: { personIds: [P.matheo], needId: NEED, templateId: null, channel: "LinkedIn" } });
       assert.equal(r.status, 200, JSON.stringify(r.body));
       assert.equal(nexus.calls[0].step, "write-message");
-      assert.equal(nexus.calls[0].prompt, readFileSync(path.resolve(HERE, "../../../../../ai-steps/write-message/prompt.md"), "utf8"));
+      assert.equal(nexus.calls[0].prompt, promptText(readFileSync(path.resolve(HERE, "../../../../../ai-steps/write-message/prompt.md"), "utf8")));
       const id = r.body.changes.find((c) => c.record === "message-draft").id;
       assert.equal((await one("select sample from message_draft where id = $1", [id])).sample, true);
     } finally { await nexus.close(); nexus = null; }

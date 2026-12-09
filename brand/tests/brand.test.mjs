@@ -1,5 +1,5 @@
 /* The name mark and the brand of the settings (invented data only: the agency "Test Agency" and its plain logo are made up).
-   - brand/mark-24.svg (the full form, from 24 px) and brand/mark-16.svg (the small form) hold the colours of docs/DESIGN.md
+   - brand/moonshine.svg is the logo file; brand/mark-24.svg, brand/mark-16.svg and brand/lockup.svg are cut from it
      "The name mark": a black line #141414 and a yellow moon #F2B33D; the small form has no stroke under 2 px.
    - public/app/_kit/brand.js draws the same mark into the kit's [data-brand-mark], and applies the boot answer's name
      (page title), logo (the page icon) and colour (the kit's accent) to the page.
@@ -37,26 +37,29 @@ function render(alt, app = APP) {
 const execGit = (args) => spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
 const settle = (w) =>new Promise((r) => w.setTimeout(r, 0));
 
-test("brand/mark-24.svg: the full form, a black line and a yellow crescent, 24 px", () => {
-  const svg = read("brand/mark-24.svg");
-  assert.match(svg, /^<svg [^>]*viewBox="0 0 24 24"/);
-  assert.match(svg, /width="24" height="24"/);
-  assert.deepEqual([...new Set(attrs(svg, "stroke"))], [INK], "every line is #141414");
-  assert.ok(attrs(svg, "fill").includes(MOON), "the moon is #F2B33D");
-  assert.match(svg, /<mask /, "the moon is a crescent: a disc with a disc cut out");
+test("brand/moonshine.svg is the logo file: the mark, then the word, in black", () => {
+  const svg = read("brand/moonshine.svg");
+  assert.match(svg, /viewBox="0 0 512 512"/);
+  assert.deepEqual([...new Set(attrs(svg, "fill"))], ["#000"], "one colour");
+  assert.equal((svg.match(/<(path|circle|rect)\b/g) || []).length, 11, "the mark and the ten shapes of the word");
 });
 
-test("brand/mark-16.svg: the small form, the jar filled, the moon a full disc, nothing under 2 px", () => {
-  const svg = read("brand/mark-16.svg");
-  assert.match(svg, /^<svg [^>]*viewBox="0 0 16 16"/);
-  assert.ok(attrs(svg, "fill").includes(INK) && attrs(svg, "fill").includes(MOON), "a #141414 jar and a #F2B33D moon");
-  for (const w of attrs(svg, "stroke-width")) assert.ok(Number(w) >= 2, `a stroke of ${w} px`);
-  assert.equal(attrs(svg, "stroke").filter((s) => s !== "none").length, 0, "the small form is filled, not drawn in line");
-  assert.doesNotMatch(svg, /<mask /, "the moon is a full disc");
-  /* the jar body runs from x 3.75 to 12.25 and down to y 14.25: the dark ring around the moon is 2 px or more on every side */
-  const [cx, cy, r] = ["cx", "cy", "r"].map((a) => Number(attrs(svg, a)[0]));
-  assert.ok(cx - r - 3.75 >= 2 && 12.25 - (cx + r) >= 2 && 14.25 - (cy + r) >= 2, `the moon at ${cx},${cy} r ${r} leaves less than 2 px of jar`);
-  assert.ok(2 * r >= 4, "the moon is at least 4 px across");
+test("brand/mark-24.svg and brand/mark-16.svg: the mark alone, the first shape of the logo file, in a square box", () => {
+  const first = /<path d="([^"]+)"/.exec(read("brand/moonshine.svg"))[1];
+  for (const n of [24, 16]) {
+    const svg = read(`brand/mark-${n}.svg`);
+    assert.match(svg, new RegExp(`^<svg [^>]*width="${n}" height="${n}"`));
+    assert.equal(/<path d="([^"]+)"/.exec(svg)[1], first, "the same drawing as the logo file's mark");
+    const [, , w, h] = /viewBox="([^"]+)"/.exec(svg)[1].split(" ").map(Number);
+    assert.equal(w, h, "a square box");
+    assert.deepEqual(attrs(svg, "fill"), ["#000"]);
+  }
+});
+
+test("brand/lockup.svg: the logo file's shapes in a box cut to the drawing", () => {
+  const shapes = (s) => (s.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || []);
+  assert.deepEqual(shapes(read("brand/lockup.svg")), shapes(read("brand/moonshine.svg")));
+  assert.match(read("brand/lockup.svg"), /viewBox="0 190 512 132"/);
 });
 
 test("brand.js draws the same two forms as the files", () => {
@@ -65,9 +68,9 @@ test("brand.js draws the same two forms as the files", () => {
   assert.equal(w.APPMARK.svg(16), read("brand/mark-16.svg").trim());
 });
 
-test("no other picture sits in brand/: the two forms only (no firm logo)", () => {
+test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", () => {
   const pics = execGit(["ls-files", "--others", "--cached", "--exclude-standard", "brand"]).filter((f) => /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(f));
-  assert.deepEqual(pics.sort(), ["brand/mark-16.svg", "brand/mark-24.svg"]);
+  assert.deepEqual(pics.sort(), ["brand/lockup.svg", "brand/mark-16.svg", "brand/mark-24.svg", "brand/moonshine.svg"]);
 });
 
 test("the kit with brand.js and the boot answer: the name, the mark, the title, the colour, the page icon", async () => {
@@ -78,7 +81,7 @@ test("the kit with brand.js and the boot answer: the name, the mark, the title, 
     assert.deepEqual([...doc.querySelectorAll(`${where} [data-brand-name]`)].map((n) => n.textContent), ["Test Agency"]);
     const marks = [...doc.querySelectorAll(`${where} [data-brand-mark]`)];
     assert.ok(marks.length >= 1, `a mark place in ${where}`);
-    for (const m of marks) assert.ok(m.querySelector("svg") && m.innerHTML.includes(MOON), `the mark is drawn in ${where}`);
+    for (const m of marks) assert.ok(m.querySelector("svg") && m.innerHTML.includes("m110.5 223.8"), `the mark is drawn in ${where}`);
     assert.equal(doc.title, "Test Agency");
     assert.equal(doc.documentElement.style.getPropertyValue("--blue"), "#336699", "the settings colour is the kit's accent");
     assert.equal(doc.documentElement.style.getPropertyValue("--brand"), "#336699");

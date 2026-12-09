@@ -17,7 +17,7 @@ import { createDatabase } from "../../db/index.mjs";
 import { createAppRouter } from "../../router.mjs";
 import { loadState } from "../../seed/index.mjs";
 import { mockReadNeed } from "../../../../journeys/fixtures/mock-nexus.mjs";
-import { runStep, StepError } from "../../../ai/step.mjs";
+import { runStep, StepError, promptText } from "../../../ai/step.mjs";
 import { useStepRunner } from "./_deps.mjs";
 import {
   needReadSchema, needCriteriaReadSchema, needsReadSchema, needPageReadSchema, clientReadSchema,
@@ -211,7 +211,7 @@ describe("api-need", () => {
     assert.equal((await rows("select deadline from need where id = $1", [needId]))[0].deadline, "2026-12-11");
     const stepCalls = seen.filter((r) => r.step === "read-need");
     assert.equal(stepCalls.length, 1, "one run of the step read-need");
-    assert.equal(stepCalls[0].prompt, readFileSync(path.resolve(HERE, "../../../../ai-steps/read-need/prompt.md"), "utf8"), "the step's own folder");
+    assert.equal(stepCalls[0].prompt, promptText(readFileSync(path.resolve(HERE, "../../../../ai-steps/read-need/prompt.md"), "utf8")), "the step's own folder");
     assert.deepEqual(Object.keys(stepCalls[0].input).sort(), ["needText", "today"]);
     assert.equal((await rows("select count(*)::int as n from criterion where need_id = $1 and sample", [needId]))[0].n, 0, "the runner's own answer is no sample");
 

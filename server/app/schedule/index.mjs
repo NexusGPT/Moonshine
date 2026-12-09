@@ -7,12 +7,14 @@
    createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of
      docs/CONTRACT.md "Job function". It never throws: a failure is { ok: false, note }.
    startSchedule(deps) starts the scheduled-jobs connector of the settings with the three jobs, each every
-     settings.timer.every_minutes; stopSchedule() stops it. The outside caller's address is
+     settings.timer.every_minutes, on the server's clock (test-hooks now: the real time unless a test clock is set), and under
+     the test opening (MOONSHINE_TEST_HOOKS=1) registers each job so a test can run it at once; stopSchedule() stops it. The outside caller's address is
      routes/schedule/jobs.mjs (POST /api/schedule/<job>). */
 
 import { runCrmCopy } from "./crm-copy.mjs";
 import { runSearches } from "./searches.mjs";
 import { runSequences } from "./sequences.mjs";
+import { hooksOn, registerJob, now as hooksNow } from "../test-hooks/hooks.mjs";
 
 export const JOB_NAMES = Object.freeze(["crm-copy", "searches", "sequences"]);
 const LOG = "[app:schedule]";
@@ -48,7 +50,10 @@ export async function startSchedule(deps) {
   await stopSchedule();
   const timer = connectorOf(deps.connectors, "scheduled-jobs");
   const everyMinutes = deps.settings?.timer?.every_minutes ?? 5;
-  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes })), run: createRunner(deps) });
+  const run = createRunner({ now: hooksNow, ...deps });
+  /* under the test opening a test can run each job at once (test-hooks runJob), the same run the timer calls */
+  if (hooksOn()) for (const name of JOB_NAMES) registerJob(name, () => run(name));
+  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes })), run });
   started = timer;
   return out;
 }

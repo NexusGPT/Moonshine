@@ -27,10 +27,8 @@
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
   /* ---- the left half: as drawn ---- */
-  let uid = 0;
-  const cres = (id, cx, cy, r, ox, oy, or, fill) => '<defs><mask id="' + id + '"><rect width="32" height="32" fill="#fff"/><circle cx="' + ox + '" cy="' + oy + '" r="' + or + '" fill="#000"/></mask></defs><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="' + fill + '" mask="url(#' + id + ')"/>';
-  const jar = (ink, moon) => '<svg viewBox="0 0 32 32" style="color:' + ink + '" aria-hidden="true"><rect x="11" y="3.4" width="10" height="4.4" rx="1.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M10.6 7.9h10.8c1.8 1.6 3.1 3.5 3.1 6.1v10.4a4.1 4.1 0 0 1-4.1 4.1h-8.8a4.1 4.1 0 0 1-4.1-4.1V14c0-2.6 1.3-4.5 3.1-6.1z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>' + cres("j" + (++uid), 15.4, 19.6, 5.2, 18.2, 17.6, 4.3, moon) + '</svg>';
-  $("mark").innerHTML = jar("#ffffff", "#F2B33D"); $("mark").style.display = "inline-flex";
+  const mark = (fill) => '<svg viewBox="-6.42 192.115 128 128" aria-hidden="true"><path d="m110.5 223.8-60.32 38.34v-14.11l50.01-31.41c0.1249-0.1873 0.06244-0.4371-0.1249-0.562l-39.4-21.6-57.13 31.78v60l54.51 31.53 53.57-34.65v-58.88c0-0.3746-0.6868-0.6244-1.124-0.4371zm-66.37 78.74-34.22-19.67v-52.95l50.64-29.6 29.72 16.61-46.14 28.35v57.26z" fill="' + fill + '"/></svg>';
+  $("mark").innerHTML = mark("#ffffff"); $("mark").style.display = "inline-flex";
   const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!still) {
     const M = $("motes");
@@ -174,6 +172,13 @@
     /* the accent of the settings file colours what the design draws in the moon colour (the words "your own.", the dots, the bars, the ring) */
     if (brand && /^#[0-9a-fA-F]{6}$/.test(String(brand.accent || ""))) document.documentElement.style.setProperty("--moon", brand.accent);
     if (brand && brand.logo) $("mark").innerHTML = '<img src="' + esc(brand.logo) + '" alt="">';
+    /* the product's own name with no logo of the settings: the whole logo of brand/lockup.svg (the mark and the word), white on the photograph */
+    if (brand && !brand.logo && brand.name === "Moonshine") {
+      try {
+        const r = await fetch("/brand/lockup.svg");
+        if (r.ok) { $("mark").innerHTML = (await r.text()).split('fill="#000"').join('fill="#fff"'); $("mark").classList.add("lockup"); $("pname").hidden = true; }
+      } catch (e) { /* the mark and the name stay */ }
+    }
     $("ver").textContent = hz.body && hz.body.version ? "Version " + hz.body.version : "Version";
     if (wel.status !== 200 || !wel.body) { W.info = null; W.refusal = NO_ANSWER; draw("signin"); W.state = "boot"; return; }
     W.info = wel.body;
