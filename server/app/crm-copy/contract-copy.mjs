@@ -13,8 +13,10 @@
                contract's shapes are stored: no gender, no birth date, no age, whatever a connector answers.
      one line  `insert ... on conflict do update`: a second copy of the same CRM changes only the times.
      removed   a line of this connector the CRM no longer lists gets removed_at, never deleted, and only when its whole list was read
-               in this run with no failed page; a line that comes back gets removed_at emptied. Lines of the sample the start seeded
-               (and of another connector) are never marked.
+               in this run with no failed page; a line that comes back gets removed_at emptied. Lines of another connector are never
+               marked. The sample the start seeds is the sample connector's own lines (raw.connector "sample", scripts/seed-sample.mjs):
+               a copy over the sample connector finds them as its lines; the first whole list of another CRM marks the sample's
+               invented lines of that object removed (and, with the clients, the sample contacts of those clients). No line is deleted.
      failed    a page that throws, or answers outside the contract's shape, counts 1 failed for its object and ends that list (its next
                cursor is unknown); a line outside the person, client or need shape counts 1 failed. The run goes on with the next
                object. A run that read nothing and had a failed page ends "failed" with a plain reason; it never loops on a page.
@@ -34,6 +36,7 @@ import { searchSql } from "./upsert.mjs";
 export const STALE_HEARTBEAT_SECONDS = 60;
 export const OPEN_STATE = 5;
 export const OBJECTS = ["people", "clients", "needs"];
+export const SAMPLE_CONNECTOR = "sample"; /* the sample CRM connector's name in the settings (connectors/crm/sample) */
 
 /** Each object: the connector's function, its input, the table, its key and the raw column that names the connector. */
 export const LISTS = {
@@ -68,6 +71,19 @@ export function needRow(n, connector) {
 const ROW = { people: personRow, clients: clientRow, needs: needRow };
 /* a field outside the shape (a gender, a birth date, an age) is dropped, never stored */
 const LINE = { people: personShape.strip(), clients: clientShape.strip(), needs: needShape.strip() };
+
+/** Every line of one object of a connector, read page after page and checked as a run checks them: the rows a run writes.
+    A page that throws ends the read with that error; a line outside the shape is left out. */
+export async function linesOf(c, object, name) {
+  const L = LISTS[object], rows = [];
+  let after = null;
+  do {
+    const page = await c[L.fn]({ ...L.args, ...(after ? { after } : {}) });
+    for (const item of page.items) { const ok = LINE[object].safeParse(item); if (ok.success) rows.push(ROW[object](ok.data, name)); }
+    after = typeof page.next === "string" && page.next ? page.next : null;
+  } while (after);
+  return rows;
+}
 
 /** The columns each object writes (beside its key, synced_at and removed_at). */
 const COLS = {
@@ -130,6 +146,15 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     return r.rowCount;
   }
 
+  /** Marks removed the invented lines of the sample connector the start seeded (raw.connector "sample") once another CRM's whole
+      list of the object was read: the lists then show that CRM's lines only. With the clients go the sample contacts of those
+      clients. Nothing is deleted: a later copy over the sample connector brings its lines back. */
+  async function hideSample(tx, object) {
+    const L = LISTS[object];
+    if (object === "clients") await tx.query(`update crm_contact set removed_at = now() where removed_at is null and raw ->> 'sample' = 'true' and company_id in (select crm_id from crm_company where raw ->> 'connector' = $1)`, [SAMPLE_CONNECTOR]);
+    await tx.query(`update ${L.table} set removed_at = now() where removed_at is null and ${L.raw} ->> 'connector' = $1`, [SAMPLE_CONNECTOR]);
+  }
+
   /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
   async function step(id) {
     const run = await loadRun(id);
@@ -170,7 +195,7 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     await db.transaction(async (tx) => {
       if (rows.length) { await tx.query(upsertSql(object), [JSON.stringify(rows)]); p.written += rows.length; }
       if (listDone) {
-        if (p.pagesFailed === 0) p.removed += await markRemoved(tx, object, id);
+        if (p.pagesFailed === 0) { p.removed += await markRemoved(tx, object, id); if (name !== SAMPLE_CONNECTOR) await hideSample(tx, object); }
         else lg(object, "list-incomplete", { read: p.read });
       }
       stillRunning = await save(tx, id, listDone ? nextObject() : { object, after: got.next, pages: cursor.pages + 1 }, progress);

@@ -1,23 +1,23 @@
 {
-  "_format": "Invented data: the open requests (CRM opportunities) of the sample agency's clients, written once by scripts/seed-sample.mjs into the CRM copy's table crm_opportunity (state: 0 lead, 5 open). Each request names a client and a contact of sample/crm/clients.json by its crmId. Nothing here names a real company or a real person.",
+  "_format": "Invented data: the open requests (CRM opportunities) of the sample agency's clients, the open needs of the sample CRM connector (connectors/crm/sample/data/clients.json) under the same ids and titles: scripts/seed-sample.mjs writes their reference, contact, place and area onto the copied request in crm_opportunity (state: 0 lead, 5 open). Each request names a client and a contact of sample/crm/clients.json by its crmId. Nothing here names a real company or a real person.",
   "requests": [
     {
-      "crmId": "sample-request-1",
+      "crmId": "need-brivane-1",
       "reference": "REQ-0001",
       "title": "Senior data engineer",
       "state": 5,
-      "companyId": "sample-company-1",
+      "companyId": "client-brivane",
       "contactId": "sample-contact-1",
       "place": "Lyon",
       "expertiseArea": "Data and software",
       "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English."
     },
     {
-      "crmId": "sample-request-2",
+      "crmId": "need-lumenhal-1",
       "reference": "REQ-0002",
       "title": "Site works manager",
       "state": 5,
-      "companyId": "sample-company-2",
+      "companyId": "client-lumenhal",
       "contactId": "sample-contact-3",
       "place": "Nantes",
       "expertiseArea": "Construction",

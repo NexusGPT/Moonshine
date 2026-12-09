@@ -27,7 +27,7 @@ const LOC = {
   "search:run": "[data-s-run]", // "Run search": drive-search-all.mjs:40, screen-need.js:1017
   "similar:sheet": ".o01sheet.w-similar", // screen.js:611 (class "o01sheet w-<way>")
   "jd:sheet": ".o01sheet.w-jd", // screen.js:611
-  "jd:crmRow": "[data-s-crm]", // the CRM requests of the sheet: screen.js:477
+  "jd:crmRow": "[data-s-crm], [data-s-boreq]", // the CRM requests of the sheet: the sample's rows, and a signed-in person's rows read from the copy of the CRM (screen.js boRows)
   "boolean:sheet": ".o01sheet.w-boolean", // screen.js:611
   "boolean:expr": "[data-s-bool]", // the expression: screen.js:488
   "crit:confirm": "[data-c-run]", // "Confirm and search", only when the need's criteria are not confirmed: public/app/ui/screen-searches.js:1261
@@ -66,9 +66,11 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   await plant.doc("x.searches", [
     { id: s3, name: "Product analysts", src: "people search", need: 1, found: 4, fresh: 0, state: "Done", people: n3People, invented: true },
   ]);
-  await plant.rows("crm_opportunity", [{ crm_id: String(crmId), title: "Platform engineer", description: "Invented request: platform engineer at Brivane Group.", state: 1 }]);
+  const coId = ids.next(); // the request's client: the copy lists a request only with a client it holds (server/app/crm-copy/read/open-requests.mjs)
+  await plant.rows("crm_company", [{ crm_id: String(coId), name: "Brivane Group", name_search: "brivane group" }]);
+  await plant.rows("crm_opportunity", [{ crm_id: String(crmId), title: "Platform engineer", description: "Invented request: platform engineer at Brivane Group.", state: 0, company_id: String(coId) }]); // state 0: an open request (OPEN_OPPORTUNITY_STATES)
   const folder = mkdtempSync(path.join(app.runDir ?? os.tmpdir(), "j9-files-"));
-  const pdf = path.join(folder, "ghent-data-engineer.pdf"); // the invented file of the head (today's paperclip attaches its own sample file)
+  const pdf = path.join(folder, "ghent-data-engineer.pdf"); // the invented file of the head, given to the paperclip's file chooser at J9#2
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python and Airflow.\n%%EOF\n");
 
   const SENTENCE = "Data engineer in Ghent with Python and Airflow";
@@ -108,7 +110,9 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   await step("J9#2", async () => {
     const M = "J9: expected: the sentence again";
     await expect(sel(page, "file:row"), M).toHaveCount(0); // absent before the act
+    const chooser = page.waitForEvent("filechooser"); // the paperclip opens the file chooser of this computer (signed J9.2)
     await sel(page, "search:paperclip").click(); // drive-search.mjs:43
+    await (await chooser).setFiles(pdf); // the invented file of the head
     await expect(sel(page, "file:row"), M).toHaveCount(1);
     await expect(sel(page, "file:row").getByText("ghent-data-engineer.pdf"), M).toBeVisible(); // the invented file of the head
     await sel(page, "file:remove").click(); // drive-search.mjs:44
@@ -165,7 +169,8 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     expect(await runDocs(), M).toBe(runsBefore + 1);
     await page.reload();
     await expect(page.locator("#view").getByText(/Spark/).first(), M).toBeVisible(); // reload check
-    const searches = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? [];
+    const stored = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
+    const searches = Array.isArray(stored) ? stored : Array.isArray(stored?.d) ? stored.d : []; // the page stores its documents as { v, d } (plant.mjs)
     const mine = searches.find((s) => JSON.stringify(s).includes("Spark"));
     expect(mine, M).toBeTruthy();
     expect(JSON.stringify(mine), M).not.toContain("Airflow");

@@ -3,9 +3,11 @@
    Writes the invented sample of the agency (sample/state/*.json: every person, company, address and message is invented) into the
    table app_state, once, on an empty database: the need with its 4 criteria, its searches and found people, one sequence with
    enrolments, the Inbox's threads with replies and one application, notes, one duplicate pair and the Home figures. In the same
-   transaction it writes the invented clients and their contacts (sample/crm/clients.json) and their open requests (sample/crm/requests.json)
-   into the CRM copy's tables crm_company, crm_contact and crm_opportunity, where the copy's reads (the clients list, the client cards and
-   the open requests of New need) find them; a database without those tables gets none.
+   transaction it writes the sample CRM (connectors/crm/sample) into the CRM copy's tables: its people, clients and open requests as
+   the rows "Copy now" writes over that connector (crm_person, crm_company, crm_opportunity: same ids, same shapes), then, on those ids,
+   the clients' town, country and sector and their contacts (sample/crm/clients.json, crm_contact) and the requests' reference, contact,
+   place and area (sample/crm/requests.json), columns the copy does not write. The copy's reads (People, the clients list, the client
+   cards and the open requests of New need) find them; a database without those tables gets none.
 
    Once: the documents are written only when app_state holds no page document (no key that does not start with "@") and no mark
    "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
@@ -16,7 +18,7 @@
 
    --database: a name (on postgres://atlas@127.0.0.1:54329) or a whole postgres address; without it, the environment's DATABASE_URL.
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
-   Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <n> clients, <m> contacts and <k> open requests into the CRM copy", or
+   Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <p> people, <n> clients, <m> contacts and <k> open requests into the CRM copy", or
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
    Also used by the start: import { seedSample } from "./seed-sample.mjs"; await seedSample(db) with a pg Pool or Client. */
 
@@ -24,7 +26,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
-import { plain } from "../server/app/crm-copy/common.mjs";
+import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.mjs";
+import { createSample } from "../connectors/crm/sample/index.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
@@ -32,6 +35,7 @@ export const CRM_FILE = path.join(ROOT, "sample", "crm", "clients.json");
 export const REQUESTS_FILE = path.join(ROOT, "sample", "crm", "requests.json");
 export const MARK = "@server/sample-seeded";
 const BY = "seed-sample";
+export const SAMPLE_CRM = SAMPLE_CONNECTOR; /* the copy's lines carry it (raw.connector) */
 const LOCK = 7314260; /* one seeder at a time on a database */
 
 const named = (v) => (Array.isArray(v) ? v.map(named) : v && typeof v === "object"
@@ -55,46 +59,43 @@ export async function seedSample(pool, { dir = STATE_DIR, crmFile = CRM_FILE, re
   try { return await seedOn(db, dir, crmFile, requestsFile); } finally { lent?.release(); }
 }
 
-/** The clients and contacts of the sample (sample/crm/clients.json) as rows of crm_company and crm_contact: { companies, contacts }. */
-export function crmRows(file = CRM_FILE) {
-  const j = JSON.parse(readFileSync(file, "utf8"));
+/** The columns of the sample files the copy does not write, keyed by the sample CRM's ids: the clients' town, country and sector
+    and their contacts (sample/crm/clients.json), the open requests' reference, contact, place and area (sample/crm/requests.json). */
+export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
+  const j = JSON.parse(readFileSync(file, "utf8")), r = JSON.parse(readFileSync(requestsFile, "utf8"));
   const companies = [], contacts = [];
   for (const c of j.companies ?? []) {
-    const domain = c.website ? new URL(c.website).hostname : null;
-    companies.push({ crm_id: c.crmId, name: c.name, state: c.state ?? null, town: c.town ?? null, country: c.country ?? null, website: c.website ?? null,
-      domain, domain_source: domain ? "website" : null, expertise_area: c.sector ?? null, raw: { sample: true }, name_search: plain(c.name) });
+    companies.push({ crm_id: c.crmId, town: c.town ?? null, country: c.country ?? null, expertise_area: c.sector ?? null });
     for (const k of c.contacts ?? []) contacts.push({ crm_id: k.crmId, company_id: c.crmId, first_name: k.firstName ?? null, last_name: k.lastName ?? null,
       role: k.role ?? null, department: k.department ?? null, email: k.email ?? null, town: k.town ?? null, country: k.country ?? null, raw: { sample: true } });
   }
-  return { companies, contacts };
+  const requests = (r.requests ?? []).map((x) => ({ crm_id: x.crmId, reference: x.reference ?? null, contact_id: x.contactId ?? null, place: x.place ?? null, expertise_area: x.expertiseArea ?? null }));
+  return { companies, contacts, requests };
 }
 
-/** The open requests of the sample (sample/crm/requests.json) as rows of crm_opportunity. */
-export function requestRows(file = REQUESTS_FILE) {
-  const j = JSON.parse(readFileSync(file, "utf8"));
-  return (j.requests ?? []).map((r) => ({ crm_id: r.crmId, reference: r.reference ?? null, title: r.title, state: r.state, company_id: r.companyId,
-    contact_id: r.contactId ?? null, place: r.place ?? null, expertise_area: r.expertiseArea ?? null, description: r.description ?? null, raw: { sample: true } }));
-}
-
-/* Writes them into the CRM copy's tables (made by the database steps); a database without those tables gets none. */
+/* Writes the sample CRM into the CRM copy's tables (made by the database steps); a database without those tables gets none.
+   The people, clients and open requests are the rows "Copy now" writes over the sample connector (contract-copy.mjs linesOf and
+   upsertSql, connector name "sample"): same ids, same shapes, so a copy afterwards finds each line and doubles none. */
 async function seedCrm(db, file, requestsFile) {
-  const { rows: [t] } = await db.query("select to_regclass('crm_company') is not null and to_regclass('crm_contact') is not null and to_regclass('crm_opportunity') is not null as held");
-  if (!t.held) return { companies: 0, contacts: 0, requests: 0 };
-  const { companies, contacts } = crmRows(file);
-  const requests = requestRows(requestsFile);
-  await db.query(`insert into crm_company (crm_id, name, state, town, country, website, domain, domain_source, expertise_area, raw, name_search, crm_created_at, crm_updated_at)
-    select crm_id, name, state, town, country, website, domain, domain_source, expertise_area, raw, name_search, now(), now()
-    from jsonb_to_recordset($1::jsonb) as x(crm_id text, name text, state int, town text, country text, website text, domain text, domain_source text, expertise_area text, raw jsonb, name_search text)
-    on conflict (crm_id) do nothing`, [JSON.stringify(companies)]);
+  const { rows: [t] } = await db.query(`select ${["crm_person", "crm_company", "crm_contact", "crm_opportunity"].map((n) => `to_regclass('${n}') is not null`).join(" and ")} as held`);
+  if (!t.held) return { people: 0, companies: 0, contacts: 0, requests: 0 };
+  const crm = createSample();
+  const n = {};
+  for (const object of OBJECTS) {
+    const rows = await linesOf(crm, object, SAMPLE_CRM);
+    if (rows.length) await db.query(upsertSql(object), [JSON.stringify(rows)]);
+    n[object] = rows.length;
+  }
+  const x = crmExtras(file, requestsFile);
+  await db.query(`update crm_company c set town = x.town, country = x.country, expertise_area = x.expertise_area
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, town text, country text, expertise_area text) where c.crm_id = x.crm_id`, [JSON.stringify(x.companies)]);
   await db.query(`insert into crm_contact (crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, crm_created_at, crm_updated_at)
     select crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, now(), now()
     from jsonb_to_recordset($1::jsonb) as x(crm_id text, company_id text, first_name text, last_name text, role text, department text, email text, town text, country text, raw jsonb)
-    on conflict (crm_id) do nothing`, [JSON.stringify(contacts)]);
-  await db.query(`insert into crm_opportunity (crm_id, reference, title, state, company_id, contact_id, place, expertise_area, description, raw, crm_created_at, crm_updated_at)
-    select crm_id, reference, title, state, company_id, contact_id, place, expertise_area, description, raw, now(), now()
-    from jsonb_to_recordset($1::jsonb) as x(crm_id text, reference text, title text, state int, company_id text, contact_id text, place text, expertise_area text, description text, raw jsonb)
-    on conflict (crm_id) do nothing`, [JSON.stringify(requests)]);
-  return { companies: companies.length, contacts: contacts.length, requests: requests.length };
+    on conflict (crm_id) do nothing`, [JSON.stringify(x.contacts)]);
+  await db.query(`update crm_opportunity o set reference = x.reference, contact_id = x.contact_id, place = x.place, expertise_area = x.expertise_area
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, reference text, contact_id text, place text, expertise_area text) where o.crm_id = x.crm_id`, [JSON.stringify(x.requests)]);
+  return { people: n.people, companies: n.clients, contacts: x.contacts.length, requests: n.needs };
 }
 
 async function seedOn(db, dir, crmFile, requestsFile) {
@@ -142,7 +143,7 @@ async function main(argv) {
     await db.connect();
     const r = await seedSample(db);
     console.log(r.wrote ? `seed-sample: wrote ${r.wrote} documents` : `seed-sample: wrote nothing (${r.why})`);
-    if (r.wrote) console.log(`seed-sample: wrote ${r.companies} clients, ${r.contacts} contacts and ${r.requests} open requests into the CRM copy`);
+    if (r.wrote) console.log(`seed-sample: wrote ${r.people} people, ${r.companies} clients, ${r.contacts} contacts and ${r.requests} open requests into the CRM copy`);
     if (argv.includes("--report")) console.log(await report(db));
     return 0;
   } catch (e) {

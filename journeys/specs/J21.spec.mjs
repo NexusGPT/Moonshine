@@ -162,8 +162,10 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(older.page.getByText(/your copy is old|older copy|out of date/i).first(), m + " (the older tab is told)").toBeVisible();
     expect(await needdoc(), m).toContain("calls on retail chains");
     const n = await needsDoc();
-    expect(JSON.stringify(n.criteria), m + " (x.needs holds the new criterion)").toContain("Has sold to retail chains");
-    expect(n.criteria.reduce((a, c) => a + Number(c.weight), 0), m + " (the weights total 100)").toBe(100);
+    // a need's criteria as the page stores them (journeys/lib/plant.mjs criteria): n.cr { ids, so, S.w } on the need, each criterion whole in x.spec._add
+    const added = ((await doc("x.spec"))?.d?._add ?? []).filter((c) => (n.cr?.ids ?? []).includes(c.id));
+    expect(JSON.stringify(added.map((c) => c.name)), m + " (x.needs holds the new criterion)").toContain("Has sold to retail chains");
+    expect((n.cr?.so ?? []).reduce((a, id) => a + Number(n.cr.S?.w?.[id] ?? 0), 0), m + " (the weights total 100)").toBe(100);
   });
 
   await step("J21#3", async () => {

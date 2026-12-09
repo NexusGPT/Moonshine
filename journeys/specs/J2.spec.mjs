@@ -273,7 +273,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect([people.read, people.written, people.failed].map(Number), msg).toEqual([3, 3, 0]);
     expect(runs[0].state, msg).toBe("done");
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);
-    const persons = await st.db.sql("select * from crm_person");
+    const persons = await st.db.sql("select * from crm_person where removed_at is null"); // the lines the lists show
     expect(persons.length, msg).toBe(3);
     for (const p of PEOPLE) expect(JSON.stringify(persons), msg).toContain(p.name);
   });

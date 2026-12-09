@@ -1,8 +1,8 @@
 {
-  "_format": "Invented data: the clients of the sample agency and their contacts, written once by scripts/seed-sample.mjs into the CRM copy's tables crm_company and crm_contact (state: 0 prospect, 1 client). Company names come from sample/invented-names.json names, contact names from its people; mailboxes are on example.test. Nothing here names a real company or a real person.",
+  "_format": "Invented data: the clients of the sample agency and their contacts, the clients of the sample CRM connector (connectors/crm/sample/data/clients.json) under the same ids: scripts/seed-sample.mjs writes their town, country and sector onto the copied client and their contacts into crm_contact (state: 0 prospect, 1 client, kept here; the copy writes 1). Company names come from sample/invented-names.json names, contact names from its people; mailboxes are on example.test. Nothing here names a real company or a real person.",
   "companies": [
     {
-      "crmId": "sample-company-1",
+      "crmId": "client-brivane",
       "name": "Brivane Group",
       "state": 1,
       "town": "Lyon",
@@ -15,7 +15,7 @@
       ]
     },
     {
-      "crmId": "sample-company-2",
+      "crmId": "client-lumenhal",
       "name": "Lumenhal SAS",
       "state": 1,
       "town": "Nantes",
@@ -27,7 +27,7 @@
       ]
     },
     {
-      "crmId": "sample-company-3",
+      "crmId": "client-ostrelle",
       "name": "Ostrelle SA",
       "state": 0,
       "town": "Lille",

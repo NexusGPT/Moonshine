@@ -79,7 +79,7 @@ async function visit(page, base, signIn) {
   await page.locator(".o01bx [data-s-run]").click();
   await expect(page.locator(".o01box.read")).toBeVisible({ timeout: 30000 });
   at.P6 = await count(`#view ${LINE}`);
-  at.words = (await page.locator(`${LINE} span`).first().textContent().catch(() => "")) || "";
+  at.words = (await count(`${LINE} span`)) ? (await page.locator(`${LINE} span`).first().textContent()) || "" : ""; // no line (a model): nothing to read, no wait on a missing element
   return at;
 }
 

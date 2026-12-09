@@ -70,7 +70,9 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
   await plant.doc("x.needs", [
     { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: all.length, added: plant.roster().people.map((p) => p.id), people: all.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", kept: true, invented: true })), invented: true },
   ]);
-  await plant.data({ invented: true, people: plant.roster().people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced" })) });
+  // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position
+  await plant.data({ invented: true, people: plant.roster().people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced",
+    linkedin: `https://www.linkedin.com/in/invented-${p.id}`, location: p.location, languages: ["Dutch", "English"], skills: ["Python", "Airflow"], positions: [{ title: p.headline, company: p.company, to: "now" }] })) });
   await plant.doc("x.ui", { open: 0 });
   await plant.rows("crm_person", [{ id: `candidate:${crmId}`, kind: "candidate", crm_id: String(crmId), first_name: "Yara", last_name: "Pellinor", title: "Data engineer", town: "Ghent", name_search: "yara pellinor" }]);
   await plant.doc("x.team", {
@@ -125,8 +127,9 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     expect(removedValue.length, M).toBeGreaterThan(0);
     await sel(page, "similar:valueRemove").first().click(); // drive-similar-pop.mjs:96
     await expect(sel(page, "similar:value").filter({ hasText: removedValue }), M).toHaveCount(0); // gone from the part
-    const kw = findKey(await lastSearch(), "keywords") ?? findKey(await lastSearch(), "key");
-    expect(JSON.stringify(kw ?? []), M).not.toContain(removedValue); // x.searches: the part without it
+    const kwNow = async () => { const s = await lastSearch(); return findKey(s, "keywords") ?? findKey(s, "key"); };
+    // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write; the part is there, without the value
+    await expect.poll(async () => { const kw = await kwNow(); return Array.isArray(kw) && !JSON.stringify(kw).includes(removedValue); }, { message: M, timeout: 5000 }).toBe(true); // x.searches: the part without it
   });
 
   await step("J30#3", async () => {
@@ -140,7 +143,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:info").click();
     const lit = await sel(page, "similar:levelDot").evaluateAll((els) => new Set(els.map((e) => e.getAttribute("data-k"))).size);
     expect(lit, M).toBe(4); // 4 levels lit
-    expect(findKey(await lastSearch(), "depth"), M).toBe(4); // x.searches: depth 4
+    await expect.poll(async () => findKey(await lastSearch(), "depth"), { message: M, timeout: 5000 }).toBe(4); // x.searches: depth 4 (the store's grouped write)
   });
 
   await step("J30#4", async () => {
@@ -160,7 +163,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     expect(Number((/(\d+)/.exec(totalLine) ?? [])[1]), M).toBe(40); // the foot shows the cap
     const shown = Number((/total\D*(\d+(?:[.,]\d+)?)/i.exec(costLine) ?? [])[1]?.replace(",", "."));
     expect(shown, M).toBeCloseTo(40 * cost, 5); // total = cap times the cost of one profile
-    expect(findKey(await lastSearch(), "max") ?? findKey(await lastSearch(), "cap"), M).toBe(40); // x.searches: cap 40
+    await expect.poll(async () => { const s = await lastSearch(); return findKey(s, "max") ?? findKey(s, "cap"); }, { message: M, timeout: 5000 }).toBe(40); // x.searches: cap 40 (the store's grouped write)
   });
 
   await step("J30#5", async () => {

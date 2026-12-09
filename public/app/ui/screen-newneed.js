@@ -50,9 +50,14 @@
   const KEEP = ["max", "client", "team", "pool", "req", "q", "teams", "tab", "jd", "file", "tpl", "title", "titled", "sc", "scFor", "ac", "w", "wby", "cal", "src", "first", "rep", "n", "unit", "days", "time", "until", "ai", "fpres", "pick", "reqObj", "boId", "place", "reqNoText", "closes", "srchFor", "dtouch"];
   const DR = () => window.AppStore ? window.AppStore.get("ui.newneed", { d: null }, 1) : { d: null };
   function persist() { if (S.created || S.offer || !window.AppStore) return; /* review-fix-a N2: an offered draft is kept as it is until Continue or Discard */ const dr = DR(), d = {}; KEEP.forEach(k => { const v = S[k]; d[k] = v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v; }); dr.d = JSON.parse(JSON.stringify(d)); window.AppStore.save("ui.newneed"); }
-  function restore() { const d = DR().d; if (!d || typeof d !== "object") return; KEEP.forEach(k => { if (d[k] !== undefined) S[k] = k === "src" || k === "days" ? new Set(d[k]) : d[k]; }); }
+  function restore() { const d = DR().d; if (!d || typeof d !== "object") return; KEEP.forEach(k => { if (d[k] !== undefined) S[k] = k === "src" || k === "days" ? new Set(d[k]) : d[k]; });
+    if (d.made && typeof d.made === "object") Object.assign(S, { created: true, reopen: true, madeAt: d.made.at != null ? d.made.at : null, frun: d.made.frun && !d.made.frun.busy ? d.made.frun : null }); }
+  /* once the need is created the draft holds what the done step shows, marked `made`: a reload on this screen draws the done step again;
+     any other opening of New need clears it (offerOf offers no made draft) */
+  function keepMade() { if (!window.AppStore) return; const d = {}; KEEP.forEach(k => { const v = S[k]; d[k] = v instanceof Set ? [...v] : k === "ai" && v === "busy" ? null : v; });
+    d.made = { at: S.madeAt != null ? S.madeAt : null, frun: S.frun || null }; DR().d = JSON.parse(JSON.stringify(d)); window.AppStore.save("ui.newneed"); }
   /* review-fix-a N2: the draft offered on opening, when it holds something a person chose (a title, a client, a text, a request, a criterion) */
-  function offerOf() { const d = DR().d; if (!d || typeof d !== "object") return null; const has = !!(String(d.title || "").trim() || d.client || String(d.jd || "").trim() || d.reqObj || d.boId || (Array.isArray(d.ac) && d.ac.length));
+  function offerOf() { const d = DR().d; if (!d || typeof d !== "object" || d.made) return null; const has = !!(String(d.title || "").trim() || d.client || String(d.jd || "").trim() || d.reqObj || d.boId || (Array.isArray(d.ac) && d.ac.length));
     return has ? { title: String(d.title || "").trim() || "Untitled" } : null; }
   /* takeover-a: the view the page was loaded with, read once when this file runs (before any key or button changes the address) */
   const LOADVIEW = (() => { try { return new URL(location.href).searchParams.get("view") === "o01-newneed"; } catch (e) { return false; } })();
@@ -85,7 +90,7 @@
       if (X.spec && S.ac.some(c => Array.isArray(c.lv))) X.save("spec");
       M.S.from = "hand"; X.save("model"); M.apply(); X.confirmCrit(n);
     }
-    S.created = true; clearDraft();
+    S.created = true; keepMade();
     return n;
   }
 
@@ -478,7 +483,9 @@
     const nar = opt.length ? `<div class="o01nn-knar" data-knarrow><small>Narrow with</small>${opt.filter(i => !KU.open.has(i)).map(i => { const g = s.keywords[i], nm = kwName(g);
       return `<span class="o01nn-kof" data-kof="${i}"><button class="o01nn-kofn" data-kreq="${i}" data-tip="${E(g.from ? "From the job description: " + g.from : "Require this group")}" aria-label="Require ${E(nm)}">${K.ic("plus")}${E(nm)} <em class="num">· ${kwOf(g).length}</em></button><button class="o01nn-kofc" data-kopen="${i}" aria-label="Open ${E(nm)} to edit its words" aria-expanded="false" data-tip="Edit its words">${K.ic("chevron-down")}</button></span>`; }).join("")}</div>${opt.filter(i => KU.open.has(i)).map(i => row(i, true, 0)).join("")}` : "";
     const newg = s.keywords.length < KG_ALL ? `<button class="o01sr-v add o01nn-knew" data-knew>${K.ic("plus")}New group</button>` : "";
-    return `<div class="o01nn-kb" data-kblock>${req.length ? req.map((i, n) => row(i, false, n)).join("") : `<span class="o01nn-nonejd">Not in the job description</span>`}<div class="o01nn-kfoot">${newg}</div>${nar}</div>`;
+    /* the words of the job description behind the groups, required and offered, as the other rows show theirs */
+    const from = [...new Set([...req, ...opt].map(i => String(s.keywords[i].from || "").trim()).filter(Boolean))].map(t => `<small class="o01nn-q">“${E(t)}”</small>`).join("");
+    return `<div class="o01nn-kb" data-kblock>${req.length ? req.map((i, n) => row(i, false, n)).join("") + from : `<span class="o01nn-nonejd">Not in the job description</span>`}<div class="o01nn-kfoot">${newg}</div>${nar}</div>`;
   }
   const sNorm = o => { const a = v => Array.isArray(v) ? v.filter(x => x != null && x !== "") : [], vals = v => a(v).map(x => typeof x === "string" ? { value: x, from: "" } : { value: String(x.value || ""), from: String(x.from || "") }).filter(x => x.value);
     const y = o && o.years; return { location: vals(o && o.location), languages: a(o && o.languages).map(x => typeof x === "string" ? { value: x, level: null, from: "" } : { value: String(x.value || ""), level: x.level ? String(x.level) : null, from: String(x.from || "") }).filter(x => x.value),
@@ -863,10 +870,11 @@
   function calibrate(K, X) {
     CL.K = K; const R = calR(), sc = calSc(), ppl = calPeople(K);
     const hand = `<button class="btn sm" data-cal-hand>${K.ic("sliders-horizontal")}Set the weights by hand</button>`;
-    const line = (ic, t, btn) => `<div class="o01nn-bnone o01cal-state" data-cal-state>${K.ic(ic)}<span>${t}</span>${btn}</div>`;
+    /* with no choices on screen the step still offers "Calibrate later": the weights as they are, then the schedule */
+    const line = (ic, t, btn) => `<div class="o01nn-bnone o01cal-state" data-cal-state>${K.ic(ic)}<span>${t}</span>${btn}<button class="o01cal-later" data-cal-later>Calibrate later</button></div>`;
     let main;
     if (sc.length < 2) main = line("scale", sc.length ? "Calibration weighs two scored criteria or more. This need has one." : "This need has no scored criterion yet.", hand);
-    else if (XR && (CL.busy || CL.key !== calKey())) main = `<div class="o01nn-bnone o01cal-wait" data-cal-wait>${K.ic("loader")}<span>Finding people in your database</span></div>`;
+    else if (XR && (CL.busy || CL.key !== calKey())) main = `<div class="o01nn-bnone o01cal-wait" data-cal-wait>${K.ic("loader")}<span>Finding people in your database</span><span data-cal-state><button class="o01cal-later" data-cal-later>Calibrate later</button></span></div>`;
     else if (XR && CL.err) main = line("cloud-off", K.esc(CL.err), hand);
     else if (XR && CL.few && !CL.wide) main = line("users", `${CL.few.n} ${CL.few.n === 1 ? "person" : "people"} with a CV ${CL.few.n === 1 ? "matches" : "match"} this need.${CL.few.more >= 2 ? ` ${CL.few.more} match without a CV.` : ""}`, CL.few.more >= 2 ? `<button class="btn sm" data-cal-wide>${K.ic("users")}Use people without a CV too</button>` : hand);
     const skipped = R.skipped ? `<p class="o01cal-skp muted" data-cal-skipped>${K.ic("clock")}<span>Calibration skipped for now. The weights stay as set by hand.</span></p>` : "";
@@ -880,8 +888,9 @@
     const h = root.querySelector("[data-cal-dock]"); if (h) calDock(K, X).mount(h);
     if (root.__cal) return; root.__cal = 1;
     root.addEventListener("click", e => {
-      const t = e.target.closest("[data-cal-hand],[data-cal-wide]"); if (!t || t.disabled) return;
+      const t = e.target.closest("[data-cal-hand],[data-cal-wide],[data-cal-state] [data-cal-later]"); if (!t || t.disabled) return;
       if (t.hasAttribute("data-cal-hand")) return go("criteria");
+      if (t.hasAttribute("data-cal-later")) { calReset(); if (CL.dock) { CL.dock.destroy(); CL.dock = null; } S.pick.skipped = true; S.cal = "later"; persist(); return go("schedule"); }
       if (t.hasAttribute("data-cal-wide")) { CL.wide = true; calStart(K, X, true); }
     });
   }
@@ -915,6 +924,29 @@
       </aside></div>`;
   }
 
+  /* First run "Now": the created need's search starts on the people search at once (POST /api/v3/people-search/run, people-run.mjs).
+     The run's id is kept with the search, so the Searches screen goes on with it; the people of its first pages join the need (O01NEEDADD).
+     S.frun: { busy, source, found, err } for the done step. Sample mode (no session): nothing is asked. */
+  function firstRun(K, X, n) {
+    const at = S.madeAt, s = at != null ? X.searches[at] : null;
+    if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
+    const f = S.srch ? sFields(S.srch) : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
+    const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
+    S.frun = { busy: true, source: "", found: 0, err: null };
+    fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria }) })
+      .then(r => r.ok ? r.json() : r.json().catch(() => null).then(j => { throw new Error((j && j.error && j.error.message) || "The people search did not answer"); }))
+      .then(j => { if (!j || !j.runId) throw new Error("The people search did not answer");
+        const ppl = Array.isArray(j.people) ? j.people.filter(Boolean) : [];
+        Object.assign(s, { runId: j.runId, run: { id: j.runId }, state: j.status === "done" ? "Done" : "Running", found: (j.progress && +j.progress.found) || ppl.length, last: new Date().toISOString() }); X.save("searches");
+        if (ppl.length && typeof window.O01NEEDADD === "function") window.O01NEEDADD(n, ppl, { search: s.name, s: at });
+        S.frun = { busy: false, source: String(j.source || ""), found: s.found, err: j.error ? String(j.error) : null }; })
+      .catch(e => { S.frun = { busy: false, source: "", found: 0, err: String((e && e.message) || "The people search did not answer") }; })
+      .then(() => { if (S.created) keepMade(); redraw(K); });
+  }
+  /* "the sample people search", "the people search": the run's connector named in the screens' word */
+  const onSearch = src => `the ${src && !/\s/.test(src) && src === src.toLowerCase() ? src + " " : ""}${window.APPSERVICE.searchName}`;
+  const srcWord = s => s === "CRM" ? "CRM" : window.APPSERVICE.searchName; /* the two sources: the CRM and the people search */
+
   /* the end: the need exists and its first search runs */
   function done(K, X) {
     draftSearch(K, X);
@@ -926,11 +958,13 @@
         <button class="btn" data-s-again>${K.ic("plus")}Another need</button>${S.cal === "now" && top.length ? `<button class="btn" data-go="o01-need">Open the need${K.ic("arrow-right")}</button><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button>` : `<button class="btn pri" data-go="o01-need">Open the need${K.ic("arrow-right")}</button>`}</section>
       <div class="o01nn-body">
         <div class="o01nn-col">
-          <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(s => s === "CRM" ? "CRM" : s).join(" and ")}</span></div>
+          ${S.frun ? `<section class="card o01nn-c o01nn-in" style="--i:2" data-s-frun><div class="mh"><h3>First search</h3>${S.frun.busy ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Starting</span>` : S.frun.err && !S.frun.source ? `<span class="pill t-mute">${K.ic("cloud-off")}Not run</span>` : `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>`}<span class="sp"></span><span class="muted">Started today ${hm(new Date())}</span></div>
+            ${S.frun.busy ? bmsg(K, "loader", `The first search starts on ${K.esc(onSearch(""))}`) : S.frun.err && !S.frun.source ? bmsg(K, "cloud-off", `${K.esc(S.frun.err)}. Open the need and run its search from Searches.`) : bmsg(K, "search", `The first search runs on ${K.esc(onSearch(S.frun.source))}: <b class="num">${S.frun.found}</b> found so far. They show under People on the need.`)}</section>` :
+          `<section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(srcWord).join(" and ")}</span></div>
             ${!top.length ? bmsg(K, "search", S.first === "now" ? "The search has not run on this need yet. Press Run the search now: its people show here, and under People on the need, as they are found." : "The search has not run on this need yet. Its people show here, and under People on the need, once it runs.") : `<div class="o01nn-pr">${S.src.has("LinkedIn") ? `<div><span class="tile sm t-soft">${K.ic("search")}</span><span class="t"><b>${window.APPSERVICE.searchHead}</b><small class="num">312 of ${fmt(li)} profiles read</small></span><i class="o01nn-pg"><u style="--w:${Math.round(312 / li * 100)}%"></u></i><b class="num">${top.length - 1} found</b></div>` : ""}
               ${S.src.has("CRM") ? `<div><span class="tile sm t-soft">${K.ic("database")}</span><span class="t"><b>CRM</b><small class="num">${fmt(bo)} of ${fmt(bo)} read</small></span><i class="o01nn-pg done"><u style="--w:100%"></u></i><b class="num">1 found</b></div>` : ""}</div>
             <div class="o01lab">Found so far, best score first</div>
-            <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short)}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic(i === 1 ? "database" : "search")}</span>${K.ring(p, 30)}</div>`).join("")}</div>`}</section>
+            <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short)}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic(i === 1 ? "database" : "search")}</span>${K.ring(p, 30)}</div>`).join("")}</div>`}</section>`}
         </div>
         <aside class="o01nn-col">
           ${S.cal === "now" ? (top.length ? `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-ink">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Two profiles at a time, from the people of this first search</small></span><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button></section>`
@@ -957,7 +991,7 @@
          page draws it, so `boot` was true on every first opening.) */
       /* takeover-a: a reload ON this screen (the page was LOADED with view=o01-newneed: LOADVIEW, read when this file ran) restores the draft at once,
          as before; any other first opening (key N, the button) offers it. drive-newneed-calib K9 needs the reload to keep the picks. */
-      if (!S.init) { init(K, X); if (LOADVIEW && boot && !window.O01NNPICK) { S.offer = null; restore(); } else { S.offer = !window.O01NNPICK ? offerOf() : null; if (!S.offer) clearDraft(); } } else if (!here && !window.O01NNPICK) { init(K, X); S.created = false; S.offer = offerOf(); RB.done = false; RB.list = []; } /* N2: the draft is offered, not cleared and not shown */
+      if (!S.init) { init(K, X); if (LOADVIEW && boot && !window.O01NNPICK) { S.offer = null; restore(); } else { S.offer = !window.O01NNPICK ? offerOf() : null; if (!S.offer) clearDraft(); } } else if (!here && !window.O01NNPICK) { init(K, X); S.created = false; S.offer = offerOf(); if (!S.offer && (DR().d || {}).made) clearDraft(); RB.done = false; RB.list = []; } /* N2: the draft is offered, not cleared and not shown */
       if (window.O01NNPICK) { const pk = window.O01NNPICK; window.O01NNPICK = null; init(K, X); S.created = false;
         if (XR && pk.id) { Object.assign(S, { req: 0, reqObj: { t: pk.t || "", c: pk.c || "", d: pk.d || "", id: pk.id, place: pk.place || null, on: false }, boId: pk.id, place: pk.place || null, pool: false, client: pk.c || null, team: null, title: pk.t || "", titled: false, tab: "crm", tpl: null, file: false, jd: "", reqNoText: false, wby: null, ac: [], w: {}, drafted: false }); loadWeights(X); setTimeout(() => readReq(K, X, pk.id), 0); }
         else if (!XR && pk.sample != null && X.crm[pk.sample]) { const r = pk.sample, bq = X.crm[r]; Object.assign(S, { req: r, pool: false, client: bq.c, team: teamsOf(X, bq.c)[0] || null, jd: reqText(K, r), tab: "crm", tpl: null, file: false, title: bq.t, titled: false, wby: null }); loadWeights(X); }
@@ -975,6 +1009,7 @@
           const tm = pk.team ? String(pk.team) : null; if (tm && !teamsOf(X, String(pk.client)).includes(tm)) { const l = (S.teams[String(pk.client)] = S.teams[String(pk.client)] || []); if (!l.includes(tm)) l.push(tm); }
           Object.assign(S, { client: String(pk.client), team: tm, pool: false, req: null, reqObj: null, boId: null, place: null, tab: "paste", tpl: null, file: false, jd: "", title: "", titled: false, wby: null, reqNoText: false, ac: XR ? [] : S.ac, w: XR ? {} : S.w, drafted: false }); loadWeights(X); } }
       if (!BODY[st]) st = "start";
+      if (S.reopen) { S.reopen = false; if (S.created && st !== "done") { st = "done"; setTimeout(() => K.setState("done"), 0); } } /* a reload after Create: the done step of the need just made */
       S.max = Math.max(S.max, at(st));
       const offer = S.offer && st === "start" ? `<p class="o01rf-draft" data-rf-draft>${K.ic("file-clock")}<span>You started a need: <b>${K.esc(S.offer.title)}</b></span><button class="btn xs" data-rf-continue>Continue</button><button class="btn xs" data-rf-discard>Discard</button></p>` : "";
       const out = `<div class="o01 o01nn ${S.quiet ? "quiet" : ""} ${S.swap ? "swap" : ""}" data-step="${st}">${offer}${head(K, X, st)}${stepper(K, st)}${BODY[st](K, X)}${foot(K, X, st)}${st === "criteria" ? popHtml(K, X) + askHtml(K) + (window.O01CRPOP ? window.O01CRPOP.html(K, X) : "") : ""}</div>`; if (st !== "done") persist(); return out;
@@ -1046,7 +1081,7 @@
         /* renidly-run A8: "Run the search now" opens the need's first search on the Searches screen and starts its run there (window.O01SRGO, as the need page's Run now) */
         if (t.hasAttribute("data-s-runnow")) { const at = S.madeAt, s = at != null ? X.searches[at] : null; if (!s) return K.toast("The first search was not found");
           if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function") X.confirmSearch(s, X.needs[s.need]); if (window.O01SRGO) window.O01SRGO(at); K.go("o01-searches", null, "s=" + at); return K.setState("one"); }
-        if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X); K.toast(`${n.need} created and saved`); } return go(STEPS[i + 1][0]); }
+        if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X); K.toast(`${n.need} created and saved`); firstRun(K, X, n); } return go(STEPS[i + 1][0]); }
         if (t.hasAttribute("data-s-back")) return go(STEPS[Math.max(0, i - 1)][0]);
         if (d.sStep) return go(d.sStep);
         if (d.sClient != null) { if (S.client !== d.sClient || S.pool) { S.client = d.sClient; S.pool = false; if (S.carry) { S.carry = null; S.boId = null; S.place = null; } const ts = teamsOf(X, S.client); S.team = ts[0] || null; if (curReq(X) && curReq(X).c !== S.client) { S.req = null; S.reqObj = null; S.boId = null; S.place = null; S.reqNoText = false; S.reqErr = null; } if (S.req == null && S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X);
@@ -1089,7 +1124,7 @@
         if (d.sDay != null) { const v = +d.sDay; S.days.has(v) ? S.days.delete(v) : S.days.add(v); if (!S.days.size) { S.days.add(v); K.toast("Keep at least one day"); } return again(K); }
         if (d.sDays) { S.days = new Set(d.sDays.split("").map(Number)); return again(K); }
         if (d.sTset) { S.time = d.sTset; return again(K); }
-        if (t.hasAttribute("data-s-again")) { S.swap = true; init(K, X); S.created = false; S.ai = null; S.fpres = null; S.pick = null; S.allf = false; return K.setState("start"); }
+        if (t.hasAttribute("data-s-again")) { S.swap = true; init(K, X); clearDraft(); S.created = false; S.frun = null; S.ai = null; S.fpres = null; S.pick = null; S.allf = false; return K.setState("start"); }
         if (t.hasAttribute("data-s-read")) return readJd(K, X);
         if (t.hasAttribute("data-s-redraft")) return readJd(K, X); /* crit-add r2 (b): hand rows stay (F2), the drafted rows are replaced */
         if (t.hasAttribute("data-s-cnew")) { const v = S.q.trim(); if (!v) return; S.client = v; S.pool = false; S.team = null; S.req = null; S.q = ""; if (S.tab === "crm") S.tab = "paste"; S.wby = null; loadWeights(X); return again(K); }

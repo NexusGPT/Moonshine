@@ -188,7 +188,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     for (const t of ["Sorrelune Systems", "Payments", "Learns fast", "Antwerp"]) expect(JSON.stringify(mine), m).toContain(t);
     const searches = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
     expect(JSON.stringify(searches), m + " (the search: Saturday 12:00)").toMatch(/Saturday[^]*12:00|12:00[^]*Saturday/);
-    const runs = await plant.sql("select key from app_state where key like '@server/people-run.%'");
+    const runs = await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'");
     expect(runs.length, m + " (one run per source: people search and CRM, not two each)").toBe(2);
     await page.reload();
     await expect(page.locator(sel("needTitle")).or(page.locator(sel("done"))).first(), m).toContainText("Platform engineer, Payments");

@@ -155,9 +155,22 @@
   /* A need is asked about (count, notes) before its document is mounted: the sample need is then known from its name, and the mode from the app. */
   const sampleNow = () => !(window.O01X && window.O01X.real);
   const needOf = (id, need) => need || (typeof id === "string" && id.includes("|") ? { client: id.split("|")[0], need: id.split("|").slice(1).join("|") } : undefined);
+  /* Two tabs on one document (AppStore.rule, run when a save meets a newer one): a block changed by this tab AND by the newer save keeps
+     the newer save's version; every other block merges as the store merges. The tabs that show the document are told. */
+  const ruled = new Set();
+  function staleRule(id, key) {
+    if (ruled.has(key) || typeof ST.rule !== "function") return; ruled.add(key);
+    ST.rule(key, (base, mine, theirs) => {
+      if (!mine || !theirs || !Array.isArray(mine.blocks) || !Array.isArray(theirs.blocks)) return;
+      const was = new Map((base && Array.isArray(base.blocks) ? base.blocks : []).map(b => [b && b.id, JSON.stringify(b)])), T = new Map(theirs.blocks.map(b => [b && b.id, b]));
+      let lost = 0;
+      mine.blocks.forEach((b, i) => { const t = b && T.get(b.id); if (!t) return; const ts = JSON.stringify(t); if (ts !== JSON.stringify(b) && ts !== was.get(b.id) && JSON.stringify(b) !== was.get(b.id)) { mine.blocks[i] = JSON.parse(ts); lost++; } });
+      if (lost) return () => (mounted.get(san(id)) || []).forEach(i => i.stale());
+    });
+  }
   function docFor(id, need, sample) {
     const key = keyOf(id); let d; need = needOf(id, need);
-    if (ST) d = ST.get(key, () => seedDoc(sample, need), 1);
+    if (ST) { d = ST.get(key, () => seedDoc(sample, need), 1); staleRule(id, key); }
     else { if (!mem.has(key)) mem.set(key, seedDoc(sample, need)); d = mem.get(key); }
     return repair(d);
   }
@@ -1181,6 +1194,9 @@
       tickNote(nid, i) { const n = d.notes.find(x => x.id === nid), t = n && n.todos && n.todos[i]; if (!t || ro) return null; t.c = !t.c; touch(); paintNotes(); if (V && V.it && V.it.pseudo) refreshVAp(); return !!t.c; },
       openNoteRec(nid, slot) { openV("note:" + nid, slot); },
       noteAdded(n) { noteAnim = n.id; paintNotes(); fire("note"); },
+      /* another tab saved this document first and changed the blocks this tab changed: their text is kept, drawn again here, and the person told */
+      stale() { [...rows.keys()].forEach(bid => { const b = byId(bid); if (b) replaceRow(b); else removeRow(bid); }); sync(); paintNotes();
+        notice("Your copy is old: another tab saved this document first. Its text is shown; your change to the same lines was not kept."); },
       destroy() { if (dirty) commit(); closeV(true); teardownV(false); cleanup.forEach(f => f()); cleanup.length = 0; host.classList.remove("ned-host"); delete host.dataset.nedViewer; host.innerHTML = ""; },
       redrawCrit, refresh() { jobSeed(); paintNotes(); redrawCrit(); }, recChanged(bid, fresh) { if (fresh) sync(true); else redrawRec(bid); },
     };

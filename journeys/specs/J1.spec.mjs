@@ -190,7 +190,8 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const needsBefore = (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
     const listOf = (v) => { const d = v && typeof v === "object" && "d" in v ? v.d : v; return Array.isArray(d) ? d : (d?.needs ?? d?.items ?? []); };
     expect(listOf(needsBefore).length, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(1);
-    const runsBefore = (await state.db.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n;
+    // a run is the key RUN_KEY_RE of server/app/routes/v3/people-run.mjs; its people documents (<run>.p0, ...) are not runs
+    const runsBefore = (await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n;
     // Criteria step: "Next" [data-s-next] (screen-newneed.js:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.js:11);
     // The row and this test take the screen's words since the signature. Weights are the range inputs input[data-s-w] (screen-newneed.js:678), their total in [data-s-wsum] (:693).
     // Criteria are drawn once "Read the text" is clicked (the signed step starts with it).
@@ -211,13 +212,19 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const needsAfter = (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
     const after = listOf(needsAfter);
     expect(after.length, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(2);
-    const mine = after.find((n) => n.name === state.needName || n.title === state.needName);
+    // a need of x.needs keeps its name in "need" and its criteria in "cr": { ids, so (the scored ones), S: { w: weight by id } } (sample/state/x.needs.json)
+    // "Read the text" gives the need the title of the reading when the person typed none (screen-newneed.js readJd): the new need is the one not there before
+    const had = new Set(listOf(needsBefore).map((n) => n.uid ?? n.need));
+    const mine = after.find((n) => !had.has(n.uid ?? n.need));
     expect(mine, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeTruthy();
+    state.needName = mine.need ?? mine.name ?? mine.title;
     const crit = mine.criteria ?? mine.spec?.criteria ?? [];
-    expect(crit.reduce((a, c) => a + Number(c.weight ?? 0), 0), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(100);
+    const w = mine.cr?.S?.w ?? {};
+    const total = crit.length ? crit.reduce((a, c) => a + Number(c.weight ?? 0), 0) : (mine.cr?.so ?? Object.keys(w)).reduce((a, id) => a + Number(w[id] ?? 0), 0);
+    expect(total, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(100);
     const searches = (await state.db.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
     expect(JSON.stringify(searches ?? {}), `J1: expected: "The need is created"; the first search runs on the sample people search`).toContain(state.needName);
-    const runsAfter = (await state.db.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n;
+    const runsAfter = (await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n;
     expect(runsAfter, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(runsBefore + 1);
   });
 

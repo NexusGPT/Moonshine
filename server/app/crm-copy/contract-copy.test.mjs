@@ -1,15 +1,19 @@
 // node --test server/app/crm-copy/contract-copy.test.mjs : the copy through the CRM contract, on the fixture CRM connector
-// (server/connectors/fixtures/crm createFixtureCrm) and a scratch database (ms_scratch_s6_crm_copy_engine_<pid>, dropped at the end).
-// DATABASE_URL names the Postgres server (its database is used only to create and drop the scratch one). Invented data only.
+// (server/connectors/fixtures/crm createFixtureCrm), and the seeded sample against a copy over the sample connector; scratch databases
+// <prefix>crm_copy_engine_<pid> and <prefix>crm_copy_engine_<pid>_seed, dropped at the end (prefix: JOURNEYS_DB_PREFIX, else ms_scratch_).
+// DATABASE_URL names the Postgres server (its database is used only to create and drop the scratch ones). Invented data only.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg from "pg";
 import { createDatabase } from "../db/index.mjs";
 import { createContractCopy } from "./contract-copy.mjs";
 import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
+import { createSample } from "../../../connectors/crm/sample/index.mjs";
+import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.mjs";
+import { up as applyDatabaseSteps } from "../migrations/runner.mjs";
 
 const SERVER = new URL(process.env.DATABASE_URL || "postgres://atlas@127.0.0.1:54329/postgres");
-const NAME = `ms_scratch_s6_crm_copy_engine_${process.pid}`;
+const NAME = `${process.env.JOURNEYS_DB_PREFIX || "ms_scratch_"}crm_copy_engine_${process.pid}`;
 const at = (db) => { const u = new URL(SERVER); u.pathname = `/${db}`; return u.href; };
 const admin = async (sql) => { const c = new pg.Client({ connectionString: at("postgres") }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };
 const PEOPLE = [
@@ -69,6 +73,30 @@ test("two pages of people are copied, a second run doubles nothing, a line gone 
   assert.equal(run.state, "failed", "a run that read nothing ends failed");
   assert.equal(run.progress.reason, "the CRM did not answer");
   for (const l of lines) assert.ok(!/Ines|Vandaal|Quillon|Ysolde|@example/.test(l), `no name or e-mail in a log line: ${l}`);
+});
+
+test("the seeded sample and a copy over the sample connector are one line each: the counts stay, no line is marked removed", async () => {
+  const name = `${NAME}_seed`;
+  await admin(`drop database if exists ${name} with (force)`); await admin(`create database ${name}`);
+  const one = createDatabase({ connectionString: at(name), applicationName: "contract-copy-test-seed" });
+  const raw = new pg.Client({ connectionString: at(name) });
+  try {
+    await applyDatabaseSteps({ connectionString: at(name) });
+    await raw.connect();
+    assert.ok((await seedSample(raw)).wrote > 0, "the seed writes on an empty database");
+    const counts = async () => (await raw.query(`select (select count(*)::int from crm_company) as clients, (select count(*)::int from crm_person) as people,
+      (select count(*)::int from crm_opportunity) as needs, (select count(*)::int from crm_company where removed_at is not null) + (select count(*)::int from crm_person where removed_at is not null)
+      + (select count(*)::int from crm_opportunity where removed_at is not null) as removed`)).rows[0];
+    const seeded = await counts();
+    assert.ok(seeded.clients > 0 && seeded.people > 0 && seeded.needs > 0, `the seed writes clients, people and open requests: ${JSON.stringify(seeded)}`);
+    const copy = createContractCopy({ db: one, name: SAMPLE_CRM, connector: createSample(), log: () => {} });
+    await copy.start({ kind: "manual" }); await copy.idle();
+    const run = (await raw.query("select state, progress from crm_sync_run order by started_at desc limit 1")).rows[0];
+    assert.equal(run.state, "done");
+    assert.deepEqual(await counts(), seeded, "after Copy now: the same counts and no line marked removed");
+  } finally {
+    await raw.end().catch(() => {}); await one.close(); await admin(`drop database if exists ${name} with (force)`);
+  }
 });
 
 test("stop and resume: the run resumes at the connector's cursor", async () => {

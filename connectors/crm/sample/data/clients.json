@@ -3,20 +3,20 @@
   "clients": [
     {
       "id": "client-brivane",
-      "name": "Brivane",
+      "name": "Brivane Group",
       "site": "https://brivane.example.test",
       "own": true,
       "contacts": [
         { "id": "contact-brivane-1", "role": "Head of projects", "email": "projects.brivane@example.test" }
       ],
       "requests": [
-        { "id": "need-brivane-1", "title": "Planner for a rail depot", "state": "open", "openedOn": "2026-11-02", "owner": "Ines Vandaal", "description": "Invented need: a planner for the works of a rail depot, from January, for nine months." },
+        { "id": "need-brivane-1", "title": "Senior data engineer", "state": "open", "openedOn": "2026-11-02", "owner": "Ines Vandaal", "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English." },
         { "id": "need-brivane-2", "title": "Design engineer, bridges", "state": "won", "openedOn": "2026-06-10", "owner": "Ines Vandaal", "description": "Invented need, filled in July." }
       ]
     },
     {
       "id": "client-lumenhal",
-      "name": "Lumenhal",
+      "name": "Lumenhal SAS",
       "site": "https://lumenhal.example.test",
       "own": true,
       "contacts": [
@@ -24,12 +24,12 @@
         { "id": "contact-lumenhal-2", "role": "Buyer", "email": "buying.lumenhal@example.test" }
       ],
       "requests": [
-        { "id": "need-lumenhal-1", "title": "Cost engineer for a hospital wing", "state": "open", "openedOn": "2026-11-20", "owner": "Quillon Varga", "description": "Invented need: cost control of a hospital wing under construction." }
+        { "id": "need-lumenhal-1", "title": "Site works manager", "state": "open", "openedOn": "2026-11-20", "owner": "Quillon Varga", "description": "Site works manager in Nantes. Leads two building sites from start to handover. Ten years of experience. French." }
       ]
     },
     {
       "id": "client-ostrelle",
-      "name": "Ostrelle",
+      "name": "Ostrelle SA",
       "site": null,
       "own": false,
       "contacts": [

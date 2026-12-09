@@ -63,7 +63,9 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     // the request is read from the CRM copy after the click (screen-newneed.js readReq): its text shows before the next step
     if (text) await expect(page.locator("[data-s-jd]"), m + " (the job description of the request)").toHaveValue(new RegExp(text));
   };
-  const chipOf = (field, value) => page.locator(`[data-s-row="${field}"] .chip`).filter({ hasText: value });
+  // the keywords row draws groups (screen-newneed.js kwBlock): a word of a required group is a .o01nn-kw; an offered group is one button
+  // .o01nn-kofn under "Narrow with" (the server's required-groups rule decides which). The other rows draw .chip
+  const chipOf = (field, value) => page.locator(`[data-s-row="${field}"] ${field === "keywords" ? ".o01nn-kw, [data-s-row=keywords] .o01nn-kofn" : ".chip"}`).filter({ hasText: value });
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
   // the assertion that asks for the part is the first line of step 2.

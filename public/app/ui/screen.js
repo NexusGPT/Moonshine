@@ -311,8 +311,8 @@
         <textarea class="o01sl-cr-t" data-s-cwq rows="2" spellcheck="false" ${busy ? "readonly" : ""}>${K.esc(S.text)}</textarea>
         <small class="o01sl-cr-from">${K.ic("corner-left-up")}Started from your search sentence, which stays as it is in the box.</small>
         ${cwMsg(K, "search")}${S.st === "proposed" ? cwReview(K, X, "search") : `<div class="o01sl-cr-act"><small>Moonshine writes must-haves and weighted nice-to-haves; you check them before they score.</small><span class="sp"></span><button class="btn sm" data-s-cwx="search">Cancel</button><button class="btn pri sm" data-s-cwgo="search" ${busy ? "disabled" : ""}>${K.ic(busy ? "loader-circle" : "sparkles")}${S.st === "notsetup" ? "Try again" : "Write criteria"}</button></div>`}</div>`; }
-    if (!X.critOK()) return `<div class="o01sl-cr" data-s-crit><span class="o01sl-cr-l">Scored by</span><button class="o01sl-cr-p add" data-s-cwopen>${K.ic("plus")}Assessment criteria</button></div>`;
-    const m = X.model; return `<div class="o01sl-cr" data-s-crit><span class="o01sl-cr-l">Scored by</span>${m.crit.map(c => c.must ? `<span class="o01sl-cr-p must" data-tip="${K.esc(c.def || c.name)}">${K.ic("shield-check")}${K.esc(c.name)}</span>` : `<span class="o01sl-cr-p" data-tip="${K.esc(c.def || c.name)}">${K.esc(c.name)}<small class="num">${m.S.w[c.id] || 0}%</small></span>`).join("")}<a class="o01sl-cr-ed" data-go="o01-criteria" data-tip="Edit the assessment criteria" aria-label="Edit the assessment criteria">${K.ic("pencil")}</a></div>`; };
+    if (!X.critOK()) return `<div class="o01sl-cr" data-s-crit><span class="o01sl-cr-l">Scored by</span><button class="o01sl-cr-p add" data-s-cwopen>${K.ic("plus")}Assessment criteria</button><span class="muted" data-s-critok>Not confirmed</span></div>`;
+    const m = X.model, ok = X.critOK(), on = ok && typeof X.okDate === "function" ? X.okDate(ok) : ""; return `<div class="o01sl-cr" data-s-crit><span class="o01sl-cr-l">Scored by</span>${m.crit.map(c => c.must ? `<span class="o01sl-cr-p must" data-tip="${K.esc(c.def || c.name)}">${K.ic("shield-check")}${K.esc(c.name)}</span>` : `<span class="o01sl-cr-p" data-tip="${K.esc(c.def || c.name)}">${K.esc(c.name)}<small class="num">${m.S.w[c.id] || 0}%</small></span>`).join("")}${on ? `<span class="muted" data-s-critok>${K.ic("circle-check")}Confirmed on ${K.esc(on)}</span>` : ""}<a class="o01sl-cr-ed" data-go="o01-criteria" data-tip="Edit the assessment criteria" aria-label="Edit the assessment criteria">${K.ic("pencil")}</a></div>`; };
   /* Kept in ui.search; stored with the search as bkind (and bdays). */
   const AV = () => { const r = SR(); if (!r.avail || typeof r.avail !== "object") r.avail = { now: false, soon: false, days: 60 }; return r.avail; };
   const avKind = a => a.now && a.soon ? "bench-soon" : a.now ? "bench" : a.soon ? "soon" : "candidates";
@@ -327,14 +327,14 @@
     if (!file) return boxRow(K, X, M.q); 
     let r = read(file ? M.fq : M.q).map(x => [...x, false]);
     /* a file: a field is found when the AI found it in the pasted text, or, for the sample file, when the need already has values for it. Presence only. */
-    if (file) r = r.map(([l, icn, v]) => v ? [l, icn, v, false] : [l, icn, M.file && M.file.text ? !!(M.ai && M.ai.found.includes(l)) : !!(X.groups.find(g => g.id === FROM[l]) || { inc: [] }).inc.length, true]);
+    if (file) r = r.map(([l, icn, v]) => v ? [l, icn, v, false] : [l, icn, M.file && (M.file.text || M.file.unread) ? !!(M.ai && M.ai.found.includes(l)) : !!(X.groups.find(g => g.id === FROM[l]) || { inc: [] }).inc.length, true]);
     const miss = r.filter(x => !x[2]), note = file && M.file && M.file.text && M.ai && M.ai.off ? `<span class="o01loc" data-s-ainote>${K.ic("info")}AI not reached: sample shown</span>` : "";
     return `<div class="o01chips">${r.map(([l, icn, v, ff], i) => `<span class="o01chip ${v ? "on" : ""}" data-f="${i}">${K.ic(v ? (ff ? "file-text" : "check") : icn)}<b>${l}</b><em>${v ? "found" : "not said"}</em></span>`).join("")}${note}<span class="o01loc" data-tip="${file ? "The agent of this search read the file and filled the fields." : "A small decision model on this computer finds the fields in the text. No language model is called."}">${K.ic(file ? "sparkles" : "cpu")}${file ? "Read from the file by the agent of this search" : svcShown(M.q) ? "Read by Intent-1 as you type" : "Read on this computer as you type"}</span></div>
       ${miss.length ? `<div class="o01add">${K.ic("corner-down-right")}<span>Add ${miss[0][0].toLowerCase()}</span>${ADD[miss[0][0]].map(v => `<button class="chip sm" data-s-add="${K.esc(v)}">${K.ic("plus")}${K.esc(v)}</button>`).join("")}</div>` : `<div class="o01add ok">${K.ic("check-check")}<span>Moonshine has what it needs for a first search</span></div>`}`;
   }
   /* the six fields of a pasted job description: found or missing, read by the AI (read-need), the local check when it is not reached */
   const jdChecks = K => { const f = (M.ai && M.ai.found) || [], w = M.ai && M.ai.wait; return `${M.ai && !M.ai.off && !w && M.ai.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01chips">${DET.map(([l, icn]) => { const v = f.includes(l); return `<span class="o01chip ${v ? "on" : ""}">${K.ic(v ? "check" : icn)}<b>${l}</b><em>${v ? "found" : "not said"}</em></span>`; }).join("")}<span class="o01loc" ${M.ai && M.ai.off ? "data-s-ainote" : ""}>${K.ic(M.ai && M.ai.off ? "info" : "sparkles")}${M.ai && M.ai.off ? "AI not reached: sample shown" : w ? "Moonshine is reading the text" : M.ai && M.ai.local ? "Read on this computer. Paste or edit to ask the agent" : M.ai && M.ai.sample ? "Sample reading" : "Read by the agent of this search"}</span></div>`; };
-  const fileRow = K => `<div class="o01file"><span class="tile sm t-soft">${K.ic(M.file.ic)}</span><span class="t"><b>${K.esc(M.file.name)}</b><small>${K.esc(M.file.meta)}</small></span>${K.pill("Read", "good", "check")}<button class="btn icon sm" data-s-nofile data-tip="Remove">${K.ic("x")}</button></div>`;
+  const fileRow = K => `<div class="o01file"><span class="tile sm t-soft">${K.ic(M.file.ic)}</span><span class="t"><b>${K.esc(M.file.name)}</b><small>${K.esc(M.file.meta)}</small></span>${M.file.unread ? K.pill("Not read here", "mute", "info") : K.pill("Read", "good", "check")}<button class="btn icon sm" data-s-nofile data-tip="Remove">${K.ic("x")}</button></div>`;
   const TRY = ["Claim managers in Brussels or Antwerp, 8+ years in rail or energy, FIDIC, Dutch", "Contract engineers in Belgium with 5 to 10 years in construction, French", "Senior contract managers who worked at a grid operator, Dutch and English"];
   const WAYS = [["similar", "Find similar", "users", "From up to 5 profiles or a CV"], ["jd", "Job description", "file-text", "From CRM, pasted or uploaded"], ["boolean", "Boolean", "braces", "Write the expression yourself"], ["manual", "Select manually", "sliders-horizontal", "Every search criterion, one by one"]];
   const COUNT = { similar: 860, jd: 1240, boolean: 1420 };
@@ -416,14 +416,16 @@
   /* J30.1 (signed: "adds a seed" writes x.searches): the seeds of the window are kept as this need's draft search, { draft: true, way:
      "similar", need, at: null, seeds: [{ t, id, name } | { t: "li", url } | { t: "cv", name }] }; a page that lists searches skips a draft
      (screen-searches.js, screen-need.js searchesOf), the schedule job runs only a search with a schedule. "Use this search" (addRead) turns
-     the draft into the search, in its place; no seed left: the draft goes. */
+     the draft into the search, in its place; no seed left: the draft goes. The draft also keeps the parts (fields, by part: loc, lang, key, titles, ind, years; off: the parts left out), depth and max. */
   const spDraft = s => { const X = window.O01X, K = window.APP; if (!X || !Array.isArray(X.searches) || !s || !Array.isArray(s.seeds) || typeof X.save !== "function") return;
     const need = typeof X.openPlace === "function" ? X.openPlace() : null, i = X.searches.findIndex(x => x && x.draft === true && x.way === "similar" && x.need === need);
     const nameOf = id => (((K && K.P) || []).find(p => p && String(p.id) === String(id)) || {}).name || "";
     const seeds = s.seeds.map(z => z.t === "p" ? { t: "p", id: z.id, name: nameOf(z.id) } : z.t === "li" ? { t: "li", url: z.url } : { t: z.t, name: z.name || "" });
     if (!seeds.length) { if (i >= 0) { X.searches.splice(i, 1); X.save("searches"); } return; }
     const d = i >= 0 ? X.searches[i] : { draft: true, way: "similar", need, at: null, name: "Find similar (draft)", fields: {} };
-    d.seeds = seeds; d.edited = new Date().toISOString(); if (i < 0) X.searches.push(d); X.save("searches"); };
+    d.seeds = seeds; d.depth = s.depth; d.max = s.max; d.off = SPP.map(([k]) => k).filter(k => s.off[k]); /* the parts as the window shows them (a part left out: none), the depth, the cap */
+    if (K) { const v = spVals(K, s); d.fields = Object.fromEntries(SPP.map(([k]) => [k, s.off[k] ? [] : v[k]])); }
+    d.edited = new Date().toISOString(); if (i < 0) X.searches.push(d); X.save("searches"); };
   const spSave = s => { if (s) delete s.dflt; window.AppStore.save("ui.search"); if (s && !s.dflt) spDraft(s); };
   /* the people kept on the need the window is for (window.O01NEEDPPL, the need page's one answer), by score; no need: the people of Moonshine by score */
   const spNeedPeople = (K, X) => { const n = forNeed(X) || X.open, P = n && window.O01NEEDPPL ? window.O01NEEDPPL.of(n).people : null, top = byScore(K, X); return P ? top.filter(p => P.includes(p)) : top; };
@@ -447,7 +449,8 @@
     const my = top + d * dy + dy / 2; o += `<line class="mk" x1="6" x2="258" y1="${my}" y2="${my}"/><g class="pill" transform="translate(264 ${my - 10})"><rect width="54" height="20" rx="10"/><text x="27" y="14">Depth ${d}</text></g>`;
     return `<div class="o01sp-pop" data-sp-pyr role="dialog" aria-label="What depth means"><div class="o01sp-ph"><b>Depth</b><span>closest</span></div><svg class="o01sp-py" viewBox="0 0 320 ${top + 10 * dy + 14}" width="320" height="${top + 10 * dy + 14}" role="img" aria-label="A pyramid of ten levels. Your profiles are at the top; each level is wider.">${o}</svg><div class="o01sp-pf"><small>Each level is wider, and less close to your profiles.</small><span>widest</span></div></div>`; };
   /* the seeds the server can start from: a profile address (pasted, or the person's own); a resume or a person with no address cannot */
-  const spOut = (K, s) => s.seeds.map(z => z.t === "li" ? { address: z.url } : z.t === "p" ? (p => p && spHandle(p.linkedin) ? { address: p.linkedin } : null)(spPerson(K, z.id)) : null);
+  /* a seed as the server's similar routes take it (server/app/routes/v3/similar.mjs seedsOf: { id } of the person), its address beside it */
+  const spOut = (K, s) => s.seeds.map(z => z.t === "li" ? { address: z.url } : z.t === "p" ? (p => p && p.id != null ? { id: String(p.id), ...(spHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(spPerson(K, z.id)) : null);
   const spCostText = (K, s) => { const c = SPU.cost.ans, out = spOut(K, s), miss = out.filter(x => !x).length, f = fmt;
     const tail = miss ? ` ${miss === 1 ? "One profile" : f(miss) + " profiles"} cannot start the search on the server (no ${window.APPSERVICE.searchName} address).` : "";
     if (!c) return "Asking the server for the cost of this search";
@@ -519,6 +522,12 @@
   const parseB = s => { const out = [], re = /(NOT\s+)?(\(([^()]*)\)|"[^"]*"|[^\s()]+)/g; let m; while ((m = re.exec(s))) { if (/^(AND|OR|NOT)$/i.test(m[2])) continue; const inner = m[3] != null ? m[3] : m[2]; const terms = inner.split(/\s+OR\s+/i).map(t => t.replace(/"/g, "").trim()).filter(Boolean); if (terms.length) out.push({ not: !!m[1], terms }); } return out; };
   const balanced = s => { let d = 0; for (const c of s) { if (c === "(") d++; if (c === ")") d--; if (d < 0) return false; } return d === 0 && (s.match(/"/g) || []).length % 2 === 0; };
   const boolRead = (K, s = M.bool) => { const g = parseB(s), ok = balanced(s); return `<div class="o01parse">${g.map((x, i) => `${i ? `<span class="op">${x.not ? "AND NOT" : "AND"}</span>` : ""}<span class="g ${x.not ? "not" : ""}"><small>${x.not ? "None of" : x.terms.length > 1 ? "Any of" : "Has"}</small>${x.terms.map(t => `<span class="chip sm">${K.esc(t)}</span>`).join("")}</span>`).join("")}</div><div class="o01bal ${ok ? "ok" : "bad"}">${K.ic(ok ? "check" : "triangle-alert")}${ok ? "Brackets and quotes are balanced" : "A bracket or a quote is not closed"}</div>`; };
+  /* the Boolean expression of a sentence: its lit job titles as one OR group, then each other searched word (skills, companies, industries,
+     keywords, schools) with AND; a value of several words in quotes. Place, years and languages are fields of the search, not words of it. */
+  const BWORD = new Set(["titles", "func", "skills", "plang", "comp", "pastco", "ind", "key", "school", "degree", "field"]);
+  const boolFrom = s => { s = String(s || ""); const q = v => /\s/.test(v) ? `"${v.replace(/"/g, "")}"` : v.replace(/"/g, ""), seen = new Set(), t = [], w = [];
+    marksOf(s).filter(x => BWORD.has(x.key)).forEach(x => { const v = s.slice(x.a, x.b).trim(), k = v.toLowerCase(); if (!v || seen.has(k)) return; seen.add(k); (x.key === "titles" ? t : w).push(q(v)); });
+    return [t.length > 1 ? `(${t.join(" OR ")})` : t[0], ...w].filter(Boolean).join(" AND "); };
   const bool = K => `<textarea class="o01ta code" data-s-bool spellcheck="false">${K.esc(M.bool)}</textarea><div class="o01lab">How Moonshine reads it</div><div data-s-boolread>${boolRead(K)}</div>`;
   const hsh = v => [...v].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 997, 7);
   /*
@@ -650,7 +659,7 @@
   function sheet(K, X, st) {
     const W = WAYS.find(w => w[0] === st); if (!W) return "";
     const body = st === "similar" ? similar(K) : st === "jd" ? jd(K, X) : st === "boolean" ? bool(K) : manual(K, X), cnt = st === "manual" ? manualCount(X) : COUNT[st];
-    return `<div class="o01ov" data-s-close><div class="o01sheet w-${st}"><header><span class="tile sm t-soft">${K.ic(W[2])}</span><h2>${W[1]}</h2><span class="sp"></span>${st === "manual" ? `<button class="btn sm" data-s-preset data-tip="Keep this manual search as a preset">${K.ic("bookmark")}Presets</button>` : ""}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
+    return `<div class="o01ov" data-s-close><div class="o01sheet w-${st}"><header><span class="tile sm t-soft">${K.ic(W[2])}</span><h2>${W[1]}</h2><span class="muted">${W[3]}</span><span class="sp"></span>${st === "manual" ? `<button class="btn sm" data-s-preset data-tip="Keep this manual search as a preset">${K.ic("bookmark")}Presets</button>` : ""}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb">${body}</div>
       <footer>${st === "similar" ? spFootHTML(K, spS(K)) : `<span class="o01cnt">${K.ic("users")}${X.real ? `People are counted when the search runs in ${srcLabel()}` : `<b class="num" data-s-count>${fmt(Math.round(cnt * srcShare()))}</b>people match in ${srcLabel()}`}</span>`}<span class="sp"></span><button class="btn" data-s-close>Cancel</button><button class="btn pri" data-s-run ${jdEmpty(K, X, st) || (st === "similar" && swOff(K)) ? "disabled" : ""} data-go="o01-searches" data-arg="state=confirm">${K.ic("play")}${st === "similar" ? "Use this search" : "Run search"}${K.kbd("mod ↵")}</button></footer></div></div>`;
   }
@@ -748,21 +757,22 @@
       const X = data(K), n = X.open, file = st === "file";
       /* the draft of the box (sentence, Boolean text, sources) is kept in ui.search: still there after a reload (COMMON: never only in the page) */
       if (!M.hyd) { M.hyd = 1; const r = SR(); if (X.real) { M.q = ""; M.bool = ""; } /* real mode: no invented draft */ if (typeof r.q === "string") M.q = r.q; if (typeof r.bool === "string") M.bool = r.bool; if (Array.isArray(r.src)) M.src = new Set(r.src.filter(x => x === "LinkedIn" || x === "CRM")); }
-      if (!(B.box && B.box.isConnected)) { if (Date.now() - DR.at > 600) DR.for = null; DR.at = 0; }
+      if (!(B.box && B.box.isConnected) && !document.querySelector("#view .scr.v-o01-search")) { if (Date.now() - DR.at > 600) DR.for = null; DR.at = 0; } /* a new visit only: a sheet opened or closed on this screen keeps the need's sentence */
       if (DR.shown !== DR.for) { DR.shown = DR.for; M.q = draftOf(DR.for); }
       X.sgFor = forNeed(X); /* r12: opened for a need, that need's search criteria (X.groups); opened with no need, the general ones */
       /* real mode, the first day: no open need, so no search yet; one calm next action */
       if (X.real && !n) return `<div class="o01 o01s"><div class="o01sm"><div class="card o01card">${EMPTY(K, "briefcase", "No need yet. A search belongs to a need: create one from a CRM request.", `<button class="btn pri sm" data-go="o01-newneed">${K.ic("plus")}Create a need</button>`)}</div></div></div>`;
       if (file && !M.file) M.file = X.real ? null : FILE;
       if (!(B.box && B.box.isConnected) || st !== "loaded") { resetB(); if (!(B.box && B.box.isConnected)) EX().clear(); if (!M.reading) M.read = null; } /* a stored sentence loaded again: no left-out piece */ /* a new visit: nothing open, no quiet line (nothing opens by itself) */
+      if (st === "boolean" && st !== M.last && !String(M.bool || "").trim()) M.bool = boolFrom(M.q); /* the sheet opens on the sentence's own expression */
       if (st !== M.last) { M.last = st; if (way(st) === "manual") { M.grp = MST[st] || M.openGrp || "titles"; M.openGrp = null; M.ff = ""; M.sec = new Set(["main", (X.groups.find(g => g.id === M.grp) || {}).sec]); tReset(st in TAQ ? M.grp : null, TAQ[st] || "", st in TAQ); } }
       return `<div class="o01 o01s"><div class="o01sm">${K.arg("from") === "need" ? `<button type="button" class="btn o01nsx-back" data-nsx-back aria-label="Back to the need" data-tip="Back to the need's Searches tab">${K.ic("minimize-2")}<span>Back to the need</span></button>` : ""}
           <!-- round 2, A4 (lead's drawing 28 new-search): no head of the need above the box; the breadcrumb names the need -->
           ${M.read && !file && !M.reading && M.read.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01box ${M.read && !file ? "read" : ""} ${M.reading ? "reading" : ""}" style="--i:1">${M.read && !file && window.O01SREAD ? window.O01SREAD.box(K, X, M.read, [["LinkedIn", "linkedin"], ["CRM", "database"]].filter(([l]) => M.src.has(l))) : ""}<div class="o01q"><div class="o01hl" data-s-hl aria-hidden="true">${mirror(K, file ? M.fq : M.q)}</div><textarea data-s-q rows="2" spellcheck="false" placeholder="${file ? "Add a sentence to narrow it" : "Describe who you are looking for: a job title, a place, years…"}">${K.esc(file ? M.fq : M.q)}</textarea></div>
             ${file && M.file ? fileRow(K) : ""}
             <div data-s-checks>${checks(K, X, file)}</div>
-            <div class="o01bx"><button class="btn icon sm" data-s-file data-tip="Add a file: a need, a job description or a profile">${K.ic("paperclip")}</button><span class="muted">Search in</span>${[["LinkedIn", "linkedin"], ["CRM", "database"]].map(([l, i]) => `<button class="chip o01src ${M.src.has(l) ? "on" : ""}" data-s-src="${l}">${K.ic(i)}${l === "CRM" ? "CRM" : window.APPSERVICE.searchHead}</button>`).join("")}<button class="o01sl-av" data-s-av ${M.src.has("CRM") ? "" : "hidden"} data-tip="Availability in the CRM">${K.esc(avLabel(AV()))}${K.ic("chevron-down")}</button><span class="sp"></span>
-              <button class="btn pri" data-s-run ${(file ? M.fq || M.file : M.q || "").toString().trim() && !M.reading ? "" : "disabled"} data-go="o01-searches" data-arg="state=confirm">${runLabel(K)}</button></div><div class="o01prev" data-tip="People found by an earlier search of the firm are always in the results">${K.ic("history")}Earlier searches always included</div>${file ? "" : `<div data-s-mw>${menuHtml(K, X, M.q)}</div><div data-s-avw>${B.av ? avMenu(K) : ""}</div>`}${M.reading && window.O01SREAD ? window.O01SREAD.wait(K) : ""}</div>${M.read && !file && window.O01SREAD ? window.O01SREAD.people(K) : `${file ? "" : `<div data-s-critw>${critRow(K, X)}</div>`}
+            <div class="o01bx"><button class="btn icon sm" data-s-file data-tip="Add a file: a need, a job description or a profile">${K.ic("paperclip")}</button><input type="file" data-s-fpick hidden accept=".pdf,.doc,.docx,.txt,.md,text/plain"><span class="muted">Search in</span>${[["LinkedIn", "linkedin"], ["CRM", "database"]].map(([l, i]) => `<button class="chip o01src ${M.src.has(l) ? "on" : ""}" data-s-src="${l}">${K.ic(i)}${l === "CRM" ? "CRM" : window.APPSERVICE.searchHead}</button>`).join("")}<button class="o01sl-av" data-s-av ${M.src.has("CRM") ? "" : "hidden"} data-tip="Availability in the CRM">${K.esc(avLabel(AV()))}${K.ic("chevron-down")}</button><span class="sp"></span>
+              <button class="btn pri" data-s-run ${(file ? M.fq || M.file : M.q || "").toString().trim() && !M.reading ? "" : "disabled"} data-go="o01-searches" data-arg="state=confirm">${runLabel(K)}</button></div><div class="o01prev" data-tip="People found by an earlier search of the firm are always in the results">${K.ic("history")}Earlier searches always included</div>${file ? "" : `<div data-s-mw>${menuHtml(K, X, M.q)}</div><div data-s-avw>${B.av ? avMenu(K) : ""}</div>`}${M.reading && window.O01SREAD ? window.O01SREAD.wait(K) : ""}</div>${M.read && !file && window.O01SREAD ? `<div data-s-critw>${critRow(K, X)}</div>${window.O01SREAD.people(K)}` : `${file ? "" : `<div data-s-critw>${critRow(K, X)}</div>`}
           <div class="o01or"><span>Or start from</span></div>
           <div class="o01ways">${WAYS.map(([id, t, i, d], j) => `<a class="card hov o01way" data-s-way="${id}" style="--i:${j + 2}"><span class="tile t-soft">${K.ic(i)}</span><b>${t}</b><small>${d}</small>${K.ic("arrow-up-right", "go")}</a>`).join("")}</div>
           <div class="o01try" style="--i:6"><span class="o01lab">Sentences to try</span>${TRY.map(t => `<button data-s-try="${K.esc(t)}">${K.ic("corner-down-right")}<span>${K.esc(t)}</span>${K.ic("arrow-up", "up")}</button>`).join("")}</div>`}
@@ -780,13 +790,18 @@
     mount(root, K, st) {
       const X = data(K), $ = s => root.querySelector(s);
       if (!root.querySelector(".o01box")) return; /* real mode with no open need: only the empty state is drawn */
-      /* real mode, "From CRM": read the open requests once; Try again asks again; a pick reads the request's text into the Paste tab */
-      const boLoad = () => { M.bo = { st: "wait", rows: [], on: null }; K.redraw(); X.crm.needs({ state: "open" }).then(r => { M.bo = r && r.available === false ? { st: "down", reason: r.reason, rows: [] } : { st: "ok", rows: ((r && r.needs) || []).map(X.crm.asRequest), on: null }; if (K.state() === "jd") K.redraw(); }); };
+      /* real mode, "From CRM": read the open requests once, from the app's copy of the CRM (POST /api/v3/copy/requests); the live CRM only when the
+         copy is not there. Try again asks again; a pick reads the request's text (GET /api/v3/copy/request, else the live CRM) into the Paste tab */
+      const boLive = () => X.crm.needs({ state: "open" }).then(r => { M.bo = r && r.available === false ? { st: "down", reason: r.reason, rows: [] } : { st: "ok", rows: ((r && r.needs) || []).map(X.crm.asRequest), on: null }; if (K.state() === "jd") K.redraw(); });
+      const boLoad = () => { M.bo = { st: "wait", rows: [], on: null }; K.redraw(); hfAsk("requests", { open: true, limit: 50, offset: 0, sort: "received", dir: "desc" }).then(r => {
+        if (!r || r.available === false || !Array.isArray(r.requests)) return boLive(); M.bo = { st: "ok", rows: r.requests.map(X.crm.asRequest), on: null, copy: true }; if (K.state() === "jd") K.redraw(); }); };
+      const boText = id => !M.bo.copy ? X.crm.need(id) : fetch("/api/v3/copy/request?id=" + encodeURIComponent(id), { credentials: "same-origin" }).then(r => r.ok ? r.json() : null).catch(() => null)
+        .then(j => j && j.request ? { need: { text: String(j.request.text || "") } } : X.crm.need(id));
       if (X.real && st === "jd" && M.jd === "crm" && !M.bo) boLoad();
       root.addEventListener("click", e => { const t = e.target.closest("[data-s-botry],[data-s-boreq]"); if (!t || !X.real) return; e.preventDefault(); e.stopPropagation();
         if (t.hasAttribute("data-s-botry")) return boLoad();
         const i = +t.dataset.sBoreq, row = M.bo.rows[i]; if (!row) return; M.bo.on = i; M.bo.text = undefined; K.redraw();
-        X.crm.need(row.id).then(r => { if (r && r.available === false) { M.bo = { ...M.bo, st: "down", reason: r.reason }; return K.redraw(); } const tx = r && r.need && r.need.text; M.bo.text = tx || ""; M.jdq = tx || ""; M.ai = null; M.jd = "paste"; K.redraw(); }); }, true);
+        boText(row.id).then(r => { if (r && r.available === false) { M.bo = { ...M.bo, st: "down", reason: r.reason }; return K.redraw(); } const tx = r && r.need && r.need.text; M.bo.text = tx || ""; M.jdq = tx || ""; M.ai = null; M.jd = "paste"; K.redraw(); }); }, true);
       const again = () => { X.save("groups"); const sb = $(".o01sb"); if (!sb) return; const sc = (sb.querySelector(".o01man section") || {}).scrollTop || 0; sb.innerHTML = manual(K, X); const c = $("[data-s-count]"); if (c) c.textContent = fmt(Math.round(manualCount(X) * srcShare())); K.icons(); const s2 = sb.querySelector(".o01man section"); if (s2) s2.scrollTop = sc; if (T.open) { const f = $("[data-s-ta]"); if (f) { f.focus({ preventScroll: true }); f.setSelectionRange(f.value.length, f.value.length); } } };
       /* the typeahead of a listed field: typing narrows, Enter or a click adds a chip, Shift Enter or the ban button leaves it out */
       const tg = () => X.groups.find(x => x.id === M.grp) || X.groups[0];
@@ -1088,6 +1103,11 @@
         else if (t.matches("[data-s-ff]")) { M.ff = t.value; again(); end("[data-s-ff]"); } });
       let down = false; root.addEventListener("pointerdown", () => { down = true; }, true); root.addEventListener("pointerup", () => setTimeout(() => { down = false; }), true);
       root.addEventListener("change", e => { const t = e.target;
+        /* a file chosen by the paperclip takes the place of the sentence; a text file's words go to the read-need step of the server, another kind is named, not read */
+        if (t.matches("[data-s-fpick]")) { const fl = t.files && t.files[0]; t.value = ""; if (!fl) return; const kind = (String(fl.name).match(/\.([a-z0-9]{1,5})$/i) || [, "file"])[1].toUpperCase(), isText = /^text\//.test(fl.type || "") || /\.(txt|md|text)$/i.test(fl.name || "");
+          const z = { name: String(fl.name || "File").slice(0, 120), meta: `${kind} · ${Math.max(1, Math.round((fl.size || 0) / 1024))} KB`, ic: "file-text", unread: !isText }; M.file = z; M.ai = null;
+          const show = () => { if (M.file === z && root.isConnected) K.state() === "file" ? K.redraw() : K.setState("file"); };
+          if (!isText) return show(); fl.text().then(txt => { z.text = String(txt || "").slice(0, 6000); if (!z.text.trim()) z.unread = true; show(); }, () => { z.unread = true; show(); }); return; }
         if (t.matches("[data-s-kexpr]")) { if (down) root.addEventListener("click", () => setTimeout(again), { once: true }); else again(); } /* a click that blurs the box lands first, then the redraw */
         else if (t.matches("[data-s-r]")) { const g = cur(), v = [...root.querySelectorAll("[data-s-r]")].map(x => x.value === "" ? null : +x.value), lo = Math.max(g.min, v[0] == null ? g.min : v[0]), hi = Math.min(g.max, v[1] == null ? g.max : v[1]); setRange(g, v[0] == null && v[1] == null ? null : [Math.min(lo, hi), Math.max(lo, hi)]); again(); } });
       root.addEventListener("click", e => {
@@ -1110,7 +1130,7 @@
         if (d.sTry) { EX().clear(); q.value = d.sTry; sync(); return q.focus(); } /* another sentence: its own left-out pieces */
         if (d.sAdd) { q.value = q.value.replace(/[\s,]+$/, "") + (q.value.trim() ? ", " : "") + d.sAdd; return sync(); }
         if (d.sSrc) { M.src.has(d.sSrc) ? M.src.delete(d.sSrc) : M.src.add(d.sSrc); SR().src = [...M.src]; window.AppStore.save("ui.search"); if (t.closest(".o01man")) return again(); t.classList.toggle("on"); if (d.sSrc === "CRM") { const ab = root.querySelector("[data-s-av]"); if (ab) ab.hidden = !M.src.has("CRM"); if (!M.src.has("CRM") && B.av) { B.av = false; const w = root.querySelector("[data-s-avw]"); if (w) w.innerHTML = ""; } } return; }
-        if (t.hasAttribute("data-s-file") && X.real) { M.jd = "upload"; return K.setState("jd"); } /* real mode: no invented file; the upload tab */
+        if (t.hasAttribute("data-s-file") && X.real) { const fi = root.querySelector("[data-s-fpick]"); if (fi) fi.click(); return; } /* real mode: the file is chosen on this computer */
         if (t.hasAttribute("data-s-file")) { M.file = M.file || FILE; return K.state() === "file" ? K.redraw() : K.setState("file"); }
         if (t.hasAttribute("data-s-nofile")) { M.file = null; return K.setState("loaded"); }
         if (d.sJd) { M.jd = d.sJd; return K.redraw(); }

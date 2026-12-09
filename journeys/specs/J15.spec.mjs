@@ -81,7 +81,7 @@ function plantedData(roster, needTitle) {
     return { ...p, id: r.id, name: r.name, short: r.name, headline: r.headline, current: `${r.headline} at ${r.company}`, initials: r.firstName[0] + r.lastName[0],
       positions: [{ ...p.positions[0], title: r.headline, company: r.company, to: "now" }], score: SCORES[i], rank: i + 1, stage: STAGES[i], kept: STAGES[i] !== "Sourced", source: "Invented sample profile" };
   });
-  return { v: win.DATA_VERSION || 1, d: D };
+  return D;
 }
 const need1 = (me) => ({ need: "Data engineer", client: "Brivane Group", found: 10, new: 0, kept: 6, contacted: 4, replied: 1, interview: 0, last_run: "today 07:00", state: "running", own: [me], closes: "11 December", team: "Data platform", mine: true, clientTeam: "Data platform", submitted: 0, i: 0, g: 0, domain: "brivane-group.example", week: 2, tone: "ink", col: "#0078d7" });
 
@@ -96,16 +96,16 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
   /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json; read at load, data.js:526-531) would join
      the planted people of N1 as ten more people; the planted world holds only P01 to P10 */
   await plant.sql("delete from app_state where key = 'x.found' or key like 'x.found.%'");
-  await plant.state("data", plantedData(roster, "Data engineer"));
-  await plant.state("x.needs", { v: "1.2", d: [need1(me)] });
-  await plant.state("x.sequences", { v: 1, d: {
+  await plant.doc("data", plantedData(roster, "Data engineer"));
+  await plant.doc("x.needs", [need1(me)]);
+  await plant.doc("x.sequences", {
     list: [{ id: seqId, name: S1_NAME, need: 0, own: [0], state: "active", people: 10, sent: 14, replied: 1, steps: [
       { ch: "inv", d: 0, b: "Hello {first}, we look for a {title} at {company}. Can we connect?" },
       { ch: "msg", d: 3, b: "Thank you for connecting, {first}.", cond: "Once the invitation is accepted" },
       { ch: "out", d: 4, b: "Hello {first}, a short mail about the {title} role.", subj: "{title}" }] }],
-    enrolled: { [seqId]: P.map((p) => p.id) }, runs: { [seqId]: { [P[3].id]: { steps: { 0: { ch: "inv" } }, stopped: true } } }, tests: [] } });
-  await plant.state("x.inbox", { v: 1, d: { c: { "p04-reply": { unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person: 3, replies: [] } } } });
-  await plant.state("x.team", { v: 1, d: { teams: ["Data platform"], members: [{ id: "m0", n: "Ilse Marvent", i: "IM", role: "Member", team: "Data platform", active: true, target: 5, ind: [], kit: 0 }], invites: [], rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} }, seq: 0 } });
+    enrolled: { [seqId]: P.map((p) => p.id) }, runs: { [seqId]: { [P[3].id]: { steps: { 0: { ch: "inv" } }, stopped: true } } }, tests: [] });
+  await plant.doc("x.inbox", { c: { "p04-reply": { unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person: 3, replies: [] } } });
+  await plant.doc("x.team", { teams: ["Data platform"], members: [{ id: "m0", n: "Ilse Marvent", i: "IM", role: "Member", team: "Data platform", active: true, target: 5, ind: [], kit: 0 }], invites: [], rules: { lim: { inv: 40, msg: 40, inm: 40, mail: 40 }, wait: 7, who: 1, free: 2, clients: null, back: [], why: {} }, seq: 0 });
 
   await step("J15#1", async () => {
     MSG = "J15: expected: the sequence opens beside the list";
