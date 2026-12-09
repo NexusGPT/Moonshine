@@ -6,7 +6,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { plantFor } from "../lib/plant.mjs";
-import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 
@@ -56,20 +56,23 @@ const run = (cwd, command, extraEnv = {}) => {
 };
 const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
 
-/** The source of the agency's connector folder, as the CRM guide says: create({ env }) answers the connector, the key comes
-    from the environment variable keyVar or from connect.test({ key }); the five functions read the stand-in. wrongShape:
-    listPeople answers a bare list. */
+/** The source of the agency's connector folder, as the CRM guide says: create({ env, key }) answers the connector, the key comes
+    from create's key, the environment variable keyVar or connect.test({ key }); with a key the five functions read the stand-in,
+    with none they answer from the recorded replies of the folder (recorded/replies.json) and call nothing, as the contract tests
+    load it (docs/guides/write-a-connector.md, "With no key, no outside call"). wrongShape: listPeople answers a bare list. */
 function connectorSource(url, wrongShape, keyVar) {
   return [
     `// Invented connector of the agency Talmerei Systems (journey test J2). Reads the stand-in at ${url}.`,
+    `import { readFileSync } from "node:fs";`,
     `import { ConnectorError } from "../../../server/connectors/errors.mjs";`,
     `const base = ${JSON.stringify(url)};`,
-    `export default function create({ env = process.env } = {}) {`,
-    `let key = env.${keyVar} ?? "";`,
-    `const call = async (p, k = key) => { const r = await fetch(base + p, { headers: { authorization: k } }); if (r.status === 404) throw new ConnectorError("not-found"); if (!r.ok) throw new ConnectorError("refused"); return r.json(); };`,
+    `const recorded = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8"));`,
+    `export default function create({ env = process.env, key: given = null } = {}) {`,
+    `let key = given ?? env.${keyVar} ?? "";`,
+    `const call = async (p, k = key) => { if (!k) return recorded[p]; const r = await fetch(base + p, { headers: { authorization: k } }); if (r.status === 404) throw new ConnectorError("not-found"); if (!r.ok) throw new ConnectorError("refused"); return r.json(); };`,
     `return {`,
     `  label: "talmerei",`,
-    `  connect: { test: async ({ key: typed } = {}) => { try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
+    `  connect: { test: async ({ key: typed } = {}) => { if (!(typed ?? key)) return { state: "failed", reason: "no key" }; try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
     `  listNeeds: async () => ({ items: (await call("/needs")).items, next: null }),`,
     `  getNeed: async ({ id }) => { const n = (await call("/needs")).items.find((x) => x.id === id); if (!n) throw new ConnectorError("not-found"); return n; },`,
     wrongShape ? `  listPeople: async () => (await call("/people")).items,` : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
@@ -128,6 +131,9 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     st.keyVar = form ? `${form[1]}TALMEREI` : "";
     expect(st.keyVar !== "", msg).toBe(true);
     writeFileSync(path.join(folder, "index.mjs"), connectorSource(st.standIn.url, false, st.keyVar));
+    // the recorded replies, in the CRM's own shape and keyed by request, that the connector answers from when it has no key
+    mkdirSync(path.join(folder, "recorded"), { recursive: true });
+    writeFileSync(path.join(folder, "recorded", "replies.json"), `${JSON.stringify({ "/needs": { items: NEEDS }, "/people": { items: PEOPLE } }, null, 2)}\n`);
     writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n`);
     const script = "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));

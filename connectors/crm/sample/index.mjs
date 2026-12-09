@@ -7,8 +7,12 @@
                                                     shows it first in the history (kind "interview"); nothing is written
      undoRecord(recordId) -> { ok: true } | { ok: false, error: { code, message, field } }
                                                     takes it back within CRM_UNDO_MINUTES (src/contracts)
+   The contract's optional write, writeCandidate({ personId, name, fields }) -> { crmId, created }: one candidate record
+   per person of Moonshine, crmId "candidate-<personId>". With the app's database it is a row of the table crm_record
+   (kind "past candidate", the table's word for a candidate the CRM holds; sample true), so it stays across restarts;
+   with no database it is kept in this process's memory. getPerson({ id: crmId }) reads it back.
    The default export is the registry's create({ settings, env, db }); createSample({ now, pageSize, dataDir,
-   rosterFile }) is the same connector with its clock, page size and files given (tests). */
+   rosterFile, db }) is the same connector with its clock, page size, files and database given (tests). */
 
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -22,6 +26,7 @@ import { VIEWS } from "./views.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 const F = contract.functions;
+const CANDIDATE = "candidate-";
 
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
 function input(fn, value) {
@@ -41,11 +46,31 @@ function pageOf(list, after, size) {
   return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
 }
 
-export function createSample({ now = () => new Date(), pageSize = 50, dataDir = path.join(HERE, "data"), rosterFile = path.join(ROOT, "sample/roster.json") } = {}) {
+export function createSample({ now = () => new Date(), pageSize = 50, dataDir = path.join(HERE, "data"), rosterFile = path.join(ROOT, "sample/roster.json"), db = null } = {}) {
   let files = null;
   const data = () => (files ??= readFiles({ dataDir, rosterFile }));
   const records = [];
   let serial = 0;
+  const written = new Map();
+  const store = db && typeof db.query === "function" ? db : null;
+
+  /** A candidate record written by writeCandidate, as { id, name, recordedAt }, or null. */
+  async function writtenOf(id) {
+    if (!id.startsWith(CANDIDATE)) return null;
+    if (!store) return written.get(id) ?? null;
+    let rows;
+    try {
+      ({ rows } = await store.query("select id, name, recorded_at from crm_record where id = $1", [id]));
+    } catch (e) {
+      throw new ConnectorError("unavailable", `the sample CRM's table could not be read: ${e?.message ?? e}`);
+    }
+    const r = rows[0];
+    if (!r) return null;
+    const at = r.recordedAt ?? r.recorded_at;
+    return { id: r.id, name: r.name, recordedAt: at ? new Date(at).toISOString() : now().toISOString() };
+  }
+  const writtenPerson = (w) => ({ id: w.id, name: w.name, headline: null, email: null, location: null, skills: [], positions: [],
+    history: [{ at: w.recordedAt, kind: "created", text: "Candidate record created from Moonshine" }] });
 
   const entry = (id) => {
     const e = data().people.find((p) => p.person.id === id);
@@ -92,7 +117,8 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
     },
     async getPerson(args) {
       const { id } = input("getPerson", args);
-      return personOf(entry(id));
+      const w = await writtenOf(id);
+      return w ? writtenPerson(w) : personOf(entry(id));
     },
     async listClients(args) {
       const { after } = input("listClients", args);
@@ -101,6 +127,27 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
     async views(args) {
       input("views", args);
       return VIEWS.map(({ id, label }) => ({ id, label }));
+    },
+    async writeCandidate(args) {
+      const { personId, name } = input("writeCandidate", args);
+      const crmId = CANDIDATE + personId;
+      if (crmId.length > 200) throw new ConnectorError("invalid", "writeCandidate(): personId is too long");
+      const recordedAt = now().toISOString();
+      if (!store) {
+        if (written.has(crmId)) return { crmId, created: false };
+        written.set(crmId, { id: crmId, name: name.trim(), recordedAt });
+        return { crmId, created: true };
+      }
+      let rows;
+      try {
+        ({ rows } = await store.query(
+          "insert into crm_record (id, kind, name, recorded_at, sample) values ($1, 'past candidate', $2, $3, true) on conflict (id) do nothing returning id",
+          [crmId, name.trim(), recordedAt],
+        ));
+      } catch (e) {
+        throw new ConnectorError("unavailable", `the sample CRM's table could not be written: ${e?.message ?? e}`);
+      }
+      return { crmId, created: rows.length === 1 };
     },
 
     async viewPeople(args) {
@@ -135,7 +182,7 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
   };
 }
 
-/* The registry's create({ settings, env, db }): the sample needs none of them. */
-export default function create() {
-  return createSample();
+/* The registry's create({ settings, env, db }): the sample needs only the database, where writeCandidate keeps its rows. */
+export default function create({ db = null } = {}) {
+  return createSample({ db });
 }

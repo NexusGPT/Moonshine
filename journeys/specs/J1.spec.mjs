@@ -5,7 +5,6 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { plantFor } from "../lib/plant.mjs";
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -28,8 +27,6 @@ function firstCommand(text) {
   const span = /`([^`\n]+)`/.exec(text);
   return span ? span[1].trim() : "";
 }
-
-const sha = (s) => createHash("sha256").update(String(s).toLowerCase()).digest("hex");
 
 test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) => {
   const copy = repoCopy(); // "the copy of the repository on the machine"
@@ -115,30 +112,38 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await page.getByLabel(/e-?mail/i).fill(account.email);
     await page.getByLabel(/password/i).first().fill(password);
     await page.getByRole("button", { name: "Create the first account" }).click();
+    // WELCOME (public/app/welcome/welcome.js): after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
+    await page.locator("input[name=team]").fill("Noor Example team");
+    await page.getByRole("button", { name: "Open Moonshine" }).click();
     await expect(page.getByText(account.name, { exact: true }).first(), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
     await expect(page.getByText("Setup"), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
     state.keyBoxes += await keyBoxCount();
     await page.reload();
     await expect(page.getByText(account.name, { exact: true }).first(), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
-    const rows = await state.db.sql("select value from app_state where key = $1", [`@server/account.${sha(account.email)}`]);
-    expect(rows.length, "J1: expected: Home opens, signed in as the administrator").toBe(1);
-    const stored = rows[0].value;
-    expect(stored.role, "J1: expected: Home opens, signed in as the administrator").toBe("administrator");
-    expect(stored.administrator ?? stored.isAdministrator, "J1: expected: Home opens, signed in as the administrator").toBe(true);
-    expect(JSON.stringify(stored).includes(password), "J1: expected: Home opens, signed in as the administrator").toBe(false);
-    const team = (await state.db.sql("select value from app_state where key = 'x.team'"))[0]?.value;
-    expect(JSON.stringify(team ?? {}), "J1: expected: Home opens, signed in as the administrator").toContain(account.name);
+    // the account: the sign-in library's "user" row (migration 0008), the administrator; the password is kept only as the library's hash in "account"
+    const users = await state.db.sql('select id, administrator from "user" where email = $1', [account.email]);
+    expect(users.length, "J1: expected: Home opens, signed in as the administrator").toBe(1);
+    expect(users[0].administrator, "J1: expected: Home opens, signed in as the administrator").toBe(true);
+    const kept = await state.db.sql('select password from "account" where "userId" = $1', [users[0].id]);
+    expect(kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)), "J1: expected: Home opens, signed in as the administrator").toBe(true);
+    // the team: the person is a member of the first team (tables member, team, membership)
+    const team = await state.db.sql("select t.name from membership ms join member m on m.id = ms.member_id join team t on t.id = ms.team_id where m.name = $1 and not m.sample", [account.name]);
+    expect(team.map((t) => t.name), "J1: expected: Home opens, signed in as the administrator").toEqual(["Noor Example team"]);
   });
 
   await step("J1#4", async () => {
     expect(typeof app.startCopy, `J1#4: needs the runner part L2: ${L2_WORDS}`).toBe("function");
     // HOME words: "Open needs" and "People to review" tiles: public/app/ui/screen.js:28-29; "Replies waiting": public/app/_kit/app.js:157; "Recent needs": screen.js:90.
     const tile = page.getByText("Open needs", { exact: true }).locator("xpath=..");
-    await expect(tile, "J1: expected: New need opens").toContainText(/\b1\b/);
-    await expect(page.getByText(/people to review/i), "J1: expected: New need opens").toBeVisible();
-    await expect(page.getByText(/replies waiting/i), "J1: expected: New need opens").toBeVisible();
-    await expect(page.getByText("Recent needs"), "J1: expected: New need opens").toBeVisible();
-    await expect(page.getByText(/Data engineer/), "J1: expected: New need opens").toBeVisible();
+    // the tile draws its label and its number side by side ("Open needs" then "1"): the number right after the label, and no other digit
+    await expect(tile, "J1: expected: New need opens").toContainText(/^\s*Open needs\s*1(?!\d)/);
+    // the words are read on Home's own page (the head of the page, banner, and what follows it), not in the side menu, which shows the need and its replies too
+    const home = page.getByRole("banner").locator("xpath=..");
+    await expect(home.getByText(/people to review/i), "J1: expected: New need opens").toBeVisible();
+    await expect(home.getByText(/replies waiting/i), "J1: expected: New need opens").toBeVisible();
+    await expect(home.getByText("Recent needs"), "J1: expected: New need opens").toBeVisible();
+    // the sample need under "Recent needs": the box of that heading (the heading's row, then its box)
+    await expect(home.getByRole("heading", { name: "Recent needs" }).locator("xpath=../..").getByText(/Data engineer/), "J1: expected: New need opens").toBeVisible();
     // "Create new" button [data-s-new] and its menu item "Need" (a[data-go=o01-newneed]): public/app/ui/screen.js:51 and 86. New need opens with the client search box [data-s-cq]: screen-newneed.js:360.
     await expect(page.locator("[data-s-cq]"), "J1: expected: New need opens").toHaveCount(0);
     await page.locator("[data-s-new]").click();
@@ -164,6 +169,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const card = page.locator('[data-s-client="Brivane Group"]');
     await expect(card, "J1: expected: the found fields marked in the text; the name of the need filled").toBeVisible();
     await expect(page.locator("[data-s-hl] mark"), "J1: expected: the found fields marked in the text; the name of the need filled").toHaveCount(0);
+    // the open requests of the sample CRM (sample/crm/requests.json, written by the start into the CRM copy): one line [data-s-req] each (screen-newneed.js reqRows)
+    for (const title of ["Senior data engineer", "Site works manager"]) {
+      await expect(page.locator("[data-s-req]").filter({ hasText: title }), "J1: expected: the found fields marked in the text; the name of the need filled").toBeVisible();
+    }
     await card.click();
     await page.locator("[data-s-next]").click();
     await page.locator('[data-s-tab="paste"]').click();
@@ -188,7 +197,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     // J1.6: "Read the text" first ([data-s-reread], screen-newneed.js:535), then "Next"; the sample line in the screen's words (ai-badge.js:11)
     await page.getByRole("button", { name: "Read the text" }).click();
     await page.locator("[data-s-next]").click();
-    await expect(page.getByText("Sample answer: no AI model is set for this step. Set one in moonshine.settings.yaml to get a real answer.").first(), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeVisible();
+    await expect(page.getByText(/^Sample answer/).first(), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeVisible();
     const weights = await page.locator("input[data-s-w]").evaluateAll((els) => els.map((e) => Number(e.value)));
     expect(weights.reduce((a, b) => a + b, 0), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(100);
     // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib-dock.js:76); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.js:344).

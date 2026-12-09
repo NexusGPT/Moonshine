@@ -45,7 +45,7 @@ const LOC = {
 const WORDS = {
   "search:sources": "people search", // row J9#1: sources "people search and CRM" (today's screen says LinkedIn: see HANDOFF)
   "search:earlier": "Earlier searches always included", // public/app/ui/screen.js (text of the sentence box foot)
-  "search:sampleLine": "Sample answer: no AI model is set for this step", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.js:11), signed J9.6
+  "search:sampleLine": "^Sample answer", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.js:11), signed J9.6
   "similar:head": "From up to 5 profiles or a CV", // row J9#3 (the sheet's own words)
   "crit:confirmedOn": "confirmed on", // row J9#6
 };

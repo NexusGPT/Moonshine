@@ -637,6 +637,7 @@
     on(list, "click", e => {
       const s = e.target.closest("[data-way]"); if (!s) return; const way = s.dataset.way, row = s.closest(".ned-b"), t = row.querySelector(".ned-job");
       row.querySelectorAll(".ned-start").forEach(n => n.classList.toggle("on", n === s));
+      if (!ro && !VO) { d.start = way; persist(id); } /* J21.1: picking a way starts the need's document (needdoc.<need> is written) */
       if (way !== "crm") { t.focus(); if (way === "paste") t.dataset.ph = "Paste the job description here"; }
       fire("start", { way, slot: row.querySelector(".ned-slot") });
     });

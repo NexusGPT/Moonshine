@@ -503,6 +503,7 @@
     D.gen = true; D.genBy = "wait";
     D.check = null;
     AppStore.ai("write-formula", { sentence: tx, kind: D.type || null }).then(r => {
+      if (r && r.sample === true) { D.check = null; return fixed(); } /* J12.9: no AI connected (a sample answer): the fixed rules write it, marked "sample: written by fixed rules" */
       ckSeen(r && r.proposals); D.check = r && Array.isArray(r.proposals) && r.proposals[0] && r.proposals[0].check ? r.proposals[0].check : null;
       if (r && r.available && r.formula && Array.isArray(r.formula.parts)) {
         const f = r.formula; D.parts = f.parts.map(normPart); D.mix = f.mix || "avg"; D.gate = f.gate || "all"; D.rules = f.rules || []; if (f.type === "must" || f.type === "nice") D.type = f.type; if (!D.name.trim() && r.name) D.name = r.name; D.genBy = "ai"; D.sample = r.sample === true;

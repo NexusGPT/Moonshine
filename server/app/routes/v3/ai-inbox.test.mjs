@@ -65,6 +65,24 @@ test("an application: fit-application marks the criteria; the route names the ne
   assert.deepEqual(Object.keys(one.input).sort(), ["lines", "needs", "today"]);
 });
 
+test("a sample naming needs and criteria not asked is mapped onto the request's first need and answers 200 with sample true", async () => {
+  const OTHER = { need_id: "n9", marks: [{ criterion_id: "c8", answer: true, level: 10, line: 7 }], reason: "Invented sample reason." };
+  fake.reply = canned({ "fit-application": [{ name: "one", input: { lines: [] }, expected: OTHER }], "read-reply": [{ name: "one", input: { reply: "x" }, expected: { ...READING, need_id: "n9" } }] });
+  const fit = await call(routes, "inbox", APPLICATION);
+  assert.equal(fit.status, 200, JSON.stringify(fit.body));
+  assert.deepEqual(fit.body.need, { id: "n1", title: "Invented planner" });
+  assert.deepEqual(fit.body.marks.map((m) => [m.criterionId, m.answer, m.level, m.line]), [["c1", true, 10, null], ["c2", true, 10, null]]);
+  assert.equal(fit.body.sample, true);
+  const none = await call(routes, "inbox", { ...APPLICATION, needs: [] });
+  assert.deepEqual(none.body, { kind: "application", need: null, marks: [], score: null, reason: OTHER.reason, sample: true });
+  const reply = await call(routes, "inbox", REPLY);
+  assert.equal(reply.status, 200, JSON.stringify(reply.body));
+  assert.equal(reply.body.reading.needId, "n1");
+  assert.equal(reply.body.sample, true);
+  const replyNone = await call(routes, "inbox", { ...REPLY, needs: [] });
+  assert.equal(replyNone.body.reading.needId, null);
+});
+
 test("an application no need fits: need null, no marks, score null, the step's reason", async () => {
   fake.reply = () => ({ output: { need_id: null, marks: [], reason: "Invented planner: no planning stated." } });
   const r = await call(routes, "inbox", APPLICATION);

@@ -52,10 +52,10 @@ describe("the job registry", () => {
   const connectors = () => ({ "scheduled-jobs": timer, messaging, "people-search": peopleSearch });
   const deps = () => ({ db, connectors: connectors(), settings, now: () => NOW, crm: { mode: "sample" } });
 
-  it("the timer of the settings starts the three jobs, every timer period", async () => {
+  it("the timer of the settings starts the four jobs, the hourly check every 60 minutes", async () => {
     const out = await startSchedule(deps());
-    assert.deepEqual(out.running, ["crm-copy", "searches", "sequences"]);
-    assert.deepEqual(JOB_NAMES, ["crm-copy", "searches", "sequences"]);
+    assert.deepEqual(out.running, ["crm-copy", "searches", "sequences", "connections-hourly-check"]);
+    assert.deepEqual(JOB_NAMES, ["crm-copy", "searches", "sequences", "connections-hourly-check"]);
   });
 
   it("a search scheduled for now runs at the timer's next tick, once", async () => {

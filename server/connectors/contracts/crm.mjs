@@ -1,5 +1,6 @@
-/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and one optional
-   function, views(). Guide: docs/connectors/crm.md. */
+/* The CRM contract: five functions (listNeeds, getNeed, listPeople, getPerson, listClients) and two optional
+   functions, views() and writeCandidate(). Guide: docs/connectors/crm.md.
+   writeCandidate is the CRM's write: a connector that has it can write; a connector without it only reads. */
 
 import { z } from "zod";
 import { id, maybeText, isoDay, isoTime, page } from "./_shapes.mjs";
@@ -75,6 +76,13 @@ export default {
       output: z.array(z.object({ id, label: z.string().min(1) }).strict()),
       example: {},
       words: "optional: the saved views of the CRM the People page may offer",
+    },
+    writeCandidate: {
+      required: false,
+      input: z.object({ personId: id, name: z.string().trim().min(1).max(200), fields: z.record(z.string().regex(/^[a-z][a-z0-9_]{0,39}$/i), z.string().max(500)) }).strict(),
+      output: z.object({ crmId: id, created: z.boolean() }).strict(),
+      example: { personId: "invented-person-1", name: "Invented Person", fields: { title: "Invented title" } },
+      words: "optional: writes one candidate record for a person of Moonshine; created false when the CRM already holds that person (crmId is then the record held). getPerson({ id: crmId }) reads it back",
     },
   },
 };

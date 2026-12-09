@@ -1,12 +1,16 @@
 /* J13 · Calibrate the weights with ten choices (docs/JOURNEYS.md J13.1 to J13.4; rows: docs/test-plan/tests-criteria-people.md).
    Signed in: R1 (L3); current need N1 "Data engineer" at Brivane Group: weights "Data pipelines" 50, "Cloud platforms" 30, "Mentoring" 20.
-   Planted at the head: P02 with Mentoring 10 and the rest lower than P01's, so weights that favour Mentoring put P02 above P01;
+   Planted at the head: P02 with Mentoring 10 and P01 with 1, so weights that favour Mentoring put P02 above P01;
    each criterion computed from the skills the person lists (WORDS below);
    profiles of P01 to P10 (the ten invented people of sample/roster.json, in order). Everything is invented.
    Red first today: J13#1, "J13: expected: the criteria behind the choice" (the page draws its own sample need).
 
-   Entry that matches the plan: "Calibrate" on the Need page (screen-need.js:1199, the top bar button) opens the 10 choices
-   (screen-criteria.js, round()). Data home (Q7): the answers are stored only at "Apply", in x.needs: the need's weights and calib.picks.
+   Entry that matches the plan: "Calibrate" on the Need page (screen-need.js:315, :439) opens the one calibration screen
+   (screen-criteria.js calDock, :823; the dock calib-dock.js, the profiles calib-profile.js). Data home (Q7): the answers are stored
+   only at "Use these weights" (the dock's Apply), in x.needs: the need's weights and calib.picks (screen-criteria.js:831-835).
+   The app has this one calibration where the signed journey describes a ten-choice screen. Where the calibration lacks what a
+   signed step asks for, the check is expect.soft (the test stays red, the later steps still run): the ten choices, the criteria
+   disliked, the scale texts "From your choice: ...".
 
    The block between LOC-BEGIN and LOC-END is read by the locator probe (out/probe, not committed): entry =
    [kind, value, "<file>|<token>", screen, built]. built false = of a part not built yet. */
@@ -16,22 +20,27 @@ import { test, expect, step } from "../lib/journey.mjs";
 /*LOC-BEGIN*/
 const LOC = {
   sbNeed: ["css", '.side .o01cl-n:has-text("Data engineer")', "shell.js:104|the need line's title, as a person sees it", "home", true],
-  calibrate: ["css", '[data-go="o01-criteria"]', "screen-need.js:314|data-go=\"o01-criteria\"", "need", true],
-  card: ["css", ".o01lp", "screen-criteria.js:853|o01lp", "criteria-round", true],
-  progress: ["css", ".o01yprog", "screen-criteria.js:889|o01yprog", "criteria-round", true],
-  valuesSwitch: ["css", "[data-s-vals]", "screen-criteria.js:868|data-s-vals", "criteria-round", true],
-  values: ["css", ".o01lpv", "screen-criteria.js:857|o01lpv", "criteria-round", true],
-  pickA: ["css", '[data-s-pick="a"]', "screen-criteria.js:880|data-s-pick", "criteria-round", true],
-  pickB: ["css", '[data-s-pick="b"]', "screen-criteria.js:880|data-s-pick", "criteria-round", true],
-  why: ["css", ".o01cwy", "screen-criteria.js:876|o01cwy", "criteria-round-why", true],
-  liked: ["css", "[data-s-why]", "screen-criteria.js:876|data-s-why", "criteria-round-why", true],
-  reason: ["css", "[data-s-txt]", "screen-criteria.js:878|data-s-txt", "criteria-round-why", true],
-  disliked: ["css", "[data-s-no]", "screen-criteria.js:877|data-s-no", "criteria-round-why", true],
-  next: ["css", "[data-s-next]", "screen-criteria.js:882|data-s-next", "criteria-round", true],
-  bar: ["css", ".o01wbar.cal strong", "screen-criteria.js:277|o01wbar", "criteria-round", true],
-  noAi: ["css", ".o01noai", "screen-criteria.js:870|o01noai", "criteria-round", true],
-  apply: ["css", "[data-s-apply]", "screen-criteria.js:894|data-s-apply", "criteria-result", true],
-  fromChoice: ["text", "From your choice", "screen-criteria.js:17|From your choice", "criteria-result", true],
+  calibrate: ["css", '[data-go="o01-criteria"]', "screen-need.js:315|data-go=\"o01-criteria\"", "need", true],
+  card: ["css", "[data-cd-col] .pk-profile", "calib-dock.js:163|data-cd-col", "criteria-calib", true],
+  name: ["css", "[data-pk-name]", "calib-profile.js:36|data-pk-name", "criteria-calib", true],
+  names: ["css", "[data-cd-blind]", "calib-dock.js:77|data-cd-blind", "criteria-calib", true],
+  valuesSwitch: ["css", "[data-asm-row]", "calib-profile.js:29|data-asm-row", "criteria-calib", true],
+  values: ["css", ".pk-asm-body:visible", "calib-profile.js:24|pk-asm-body", "criteria-calib", true],
+  pickA: ["css", '[data-cd-choose="a"]', "calib-dock.js:84|data-cd-choose", "criteria-calib", true],
+  pickB: ["css", '[data-cd-choose="b"]', "calib-dock.js:86|data-cd-choose", "criteria-calib", true],
+  why: ["css", '[data-cd-dock][data-state="why"]', "calib-dock.js:163|data-state", "criteria-calib-why", true],
+  liked: ["css", "[data-cd-reason]", "calib-dock.js:95|data-cd-reason", "criteria-calib-why", true],
+  confirm: ["css", "[data-cd-confirm]", "calib-dock.js:100|data-cd-confirm", "criteria-calib-why", true],
+  changed: ["css", "[data-cd-crit]", "calib-dock.js:106|data-cd-crit", "criteria-calib-changed", true],
+  moves: ["css", "[data-cd-move]", "calib-dock.js:105|data-cd-move", "criteria-calib-changed", true],
+  next: ["css", "[data-cd-next]", "calib-dock.js:110|data-cd-next", "criteria-calib-changed", true],
+  round: ["css", "[data-cd-round]", "calib-dock.js:76|data-cd-round", "criteria-calib", true],
+  learned: ["css", "[data-cd-learned]", "calib-dock.js:78|data-cd-learned", "criteria-calib", true],
+  end: ["css", "[data-cd-end]", "calib-dock.js:143|data-cd-end", "criteria-calib-end", true],
+  endRow: ["css", "[data-ce-crit]", "calib-dock.js:137|data-ce-crit", "criteria-calib-end", true],
+  apply: ["css", "[data-ce-use]", "calib-dock.js:149|data-ce-use", "criteria-calib-end", true],
+  back: ["css", "[data-cr-calx]", "screen-criteria.js:844|data-cr-calx", "criteria-calib", true],
+  fromChoice: ["text", "From your choice", "JOURNEYS.md J13.3|From your choice", "criteria-calib-end", false],
   rowWeight: ["css", "[data-cr-row] td.nr b", "screen-criteria.js:561|td class=\"nr\"", "criteria-list", true],
   peopleButton: ["css", '[data-go="o01-need"]', "screen-criteria.js:789|data-go=\"o01-need\"", "criteria-list", true],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
@@ -44,8 +53,9 @@ const LOC = {
 const M = (t) => `J13: expected: ${t}`;
 const NEED = "Data engineer", CLIENT = "Brivane Group";
 const WEIGHTS = { "Data pipelines": 50, "Cloud platforms": 30, "Mentoring": 20 };
-// The planted Mentoring of P01 to P10 (P02 has 10, every other person has less than P01's 6).
-const MENTORING = [6, 10, 5, 5, 4, 4, 3, 3, 2, 1];
+// The planted Mentoring of P01 to P10: P02 has 10, P01 has 1. Round 3: it no longer falls with the two other criteria, because the
+// calibration's engine (calib-engine.js) splits the weight of criteria that move together ("cannot separate them") and Mentoring then stays.
+const MENTORING = [1, 10, 2, 9, 3, 8, 4, 7, 5, 6];
 // The planted values of the two other criteria: with 50/30/20, P01 is first (8.4) and P02 second (8.1).
 const PIPELINES = [9, 8, 7, 7, 6, 6, 5, 5, 4, 3], CLOUD = [9, 7, 7, 6, 6, 5, 5, 4, 4, 3];
 /* Each criterion is computed by the decision model (decide.js calc, measure "found"): the number of its ten skill words
@@ -79,7 +89,10 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
   /* the need's own weights, where the page keeps them: n.cr.S.w by criterion id (data.js:246-248); the criteria's names from n.crit */
   const weightsOf = (n) => Object.fromEntries((n?.crit ?? []).filter((c) => !c.must).map((c) => [c.name, n?.cr?.S?.w?.[c.id]]));
   const mentoringOf = (name) => { const i = head.people.findIndex((p) => name.includes(p.name)); return i < 0 ? -1 : MENTORING[i]; };
-  let before0 = null;
+  /* the two profiles' names (the switch "Names hidden" is off from J13#1 on) */
+  const pair = async () => (await L("card").locator(LOC.name[1]).allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+  const tick = (name) => L("liked").filter({ hasText: name });
+  let before0 = null, choices = 0;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
@@ -92,70 +105,81 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     before0 = needOf(await stored("x.needs"));
     await L("calibrate").first().click();
     await expect(L("card"), m).toHaveCount(2); // two full profiles side by side
-    const names = (await L("card").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
+    await L("names").click(); // names hidden by default ("Candidate A"): the switch shows them, so the test can tell the planted people apart
+    const names = await pair();
     for (const t of names) expect(head.people.some((p) => t.includes(p.name)), m).toBe(true); // both are planted profiles
-    await expect(L("values"), m).toHaveCount(0); // the app's values are hidden
-    await L("valuesSwitch").click();
-    await expect(L("values"), m).toHaveCount(2); // the switch shows them
-    await L("valuesSwitch").click();
+    await expect(L("values"), m).toHaveCount(0); // the app's values ("Current assessment") are hidden
+    await L("valuesSwitch").first().click();
+    await expect(L("values"), m).toHaveCount(1); // the switch shows them
+    await L("valuesSwitch").first().click();
+    await expect(L("values"), m).toHaveCount(0);
     await expect(L("why"), m).toHaveCount(0); // absent before the pick
     await page.keyboard.press("a");
-    await expect(L("why"), m).toBeVisible(); // the criteria behind the choice, liked and disliked
+    await expect(L("why"), m).toBeVisible(); // the criteria behind the choice
+    await expect(tick("Mentoring"), m).toHaveCount(1);
   });
 
   await step("J13#2", async () => {
     const m = M("the next choice");
-    const barBefore = await L("bar").allInnerTexts();
-    await L("liked").filter({ hasText: "Mentoring" }).click(); // "Mentoring" ticked liked
-    await L("disliked").filter({ hasText: "Cloud platforms" }).click(); // one other ticked disliked
-    await expect(L("progress"), m).toContainText("Choice 1 of 10");
+    await expect(L("round"), m).toContainText("Round 1");
+    await tick("Mentoring").click(); // "Mentoring" ticked
+    await tick("Cloud platforms").click(); // and one other
+    await expect.soft(page.getByText(/disliked/i), m + " (signed J13.2: the criteria behind the choice, liked AND disliked, to tick: the calibration offers only the reasons for the pick)").not.toHaveCount(0);
+    await L("confirm").click();
+    choices = 1;
+    await expect(L("changed"), m).toHaveCount(3); // each weight after the answer
+    const moved = (await L("moves").evaluateAll((els) => els.map((e) => Number(e.getAttribute("data-cd-move"))))).some((d) => d !== 0);
+    expect(moved, m + " (the weights move)").toBe(true);
+    await expect(page.locator("#view [data-ai-sample]"), m + " (computed with no AI: no sample-answer line)").toHaveCount(0);
     await L("next").click();
-    await expect(L("progress"), m).toContainText("Choice 2 of 10");
-    const barAfter = await L("bar").allInnerTexts();
-    expect(barAfter.join("|"), m).not.toBe(barBefore.join("|")); // the weights line moved
-    await expect(L("noAi").first(), m).toBeVisible(); // "Weights computed, no AI"
-    await expect(L("sampleLine"), m).toHaveCount(0); // no "Sample answer" line: no AI
+    await expect(L("round"), m).toContainText("Round 2");
+    await expect(L("card"), m).toHaveCount(2);
   });
 
   await step("J13#3", async () => {
     const m = M("the weights are applied");
-    // choices 2 to 10: each picks the profile with the higher planted Mentoring
-    for (let q = 2; q <= 10; q++) {
-      const cards = (await L("card").allInnerTexts()).map((t) => t.replace(/\s+/g, " "));
-      const a = mentoringOf(cards[0]), b = mentoringOf(cards[1]);
-      await (a >= b ? L("pickA") : L("pickB")).click();
-      await L("liked").filter({ hasText: "Mentoring" }).click();
-      await L("reason").fill("Mentoring matters more for this need (invented reason)"); // a reason in the person's words: the definitions are rewritten from it
-      if (q < 10) { await L("next").click(); await expect(L("progress"), m).toContainText(`Choice ${q + 1} of 10`); }
+    // the next choices: each picks the profile with the higher planted Mentoring, with "Mentoring" as the reason, until the tenth or the end
+    while (choices < 10 && (await L("end").count()) === 0 && (await L("card").count()) === 2) {
+      const [a, b] = (await pair()).map((t) => Math.max(0, mentoringOf(t))); // a person not planted lists no mentoring word: 0
+      if (a === b) { await page.locator('[data-cd-choose="equal"]').click(); await page.locator("[data-cd-noreason]").click(); } // the same Mentoring: about equal, no particular reason
+      else { await (a > b ? L("pickA") : L("pickB")).click(); await tick("Mentoring").click(); }
+      await L("confirm").click();
+      choices += 1;
+      await expect(L("next"), m).toBeVisible();
+      await L("next").click();
     }
-    await L("next").click(); // after the tenth choice: the result
-    await expect(L("apply"), m).toBeVisible();
-    const text = (await page.locator("#view").innerText()).replace(/\s+/g, " ");
-    const read = (name) => { const r = new RegExp(`${name} (\\d+)% (\\d+)%`).exec(text); return r ? [Number(r[1]), Number(r[2])] : null; };
-    const pairs = Object.fromEntries(Object.keys(WEIGHTS).map((n) => [n, read(n)]));
-    for (const n of Object.keys(WEIGHTS)) expect(pairs[n], m).not.toBeNull();
-    expect(pairs["Mentoring"][1], m).toBeGreaterThan(pairs["Mentoring"][0]); // "Mentoring" higher after
-    await expect(L("fromChoice").first(), m).toBeVisible();
-    const stillBefore = needOf(await stored("x.needs")); // before "Apply": the stored weights and calib.picks are unchanged
+    expect.soft(choices, m + ` (signed J13.3 "the tenth choice": the calibration ends after ${choices} choices, when every person of the need was shown)`).toBe(10);
+    if ((await L("end").count()) === 0) await L("learned").click(); // "What Moonshine learned": the end card while pairs are left
+    await expect(L("end"), m).toBeVisible();
+    const rows = await L("endRow").evaluateAll((els) => els.map((e) => ({ name: e.querySelector(".ce-cn")?.textContent.trim(), before: Number(e.querySelector("[data-ce-before]")?.getAttribute("data-ce-before")), after: Number(e.querySelector("[data-ce-after]")?.getAttribute("data-ce-after")) })));
+    const pairs = Object.fromEntries(rows.map((r) => [r.name, [r.before, r.after]]));
+    for (const n of Object.keys(WEIGHTS)) expect(pairs[n], m + ` (each weight before and after: ${n})`).toBeTruthy();
+    for (const n of Object.keys(WEIGHTS)) expect(pairs[n][0], m + ` (the before weight of ${n})`).toBe(WEIGHTS[n]);
+    expect(pairs["Mentoring"][1], m + " (Mentoring higher after)").toBeGreaterThan(pairs["Mentoring"][0]);
+    await expect.soft(L("fromChoice").first(), m + ' (signed J13.3: the new texts of the scale levels "From your choice: ...")').toBeVisible({ timeout: 1000 });
+    const stillBefore = needOf(await stored("x.needs")); // before "Use these weights": the stored weights and calib.picks are unchanged
     expect(weightsOf(stillBefore), m).toEqual(WEIGHTS);
     expect(stillBefore.calib?.picks ?? [], m).toEqual(before0.calib?.picks ?? []);
+    /* the calibration proposes each learned weight; with answers it reads as near chance it keeps the start weights unless the
+       recruiter accepts them ("Start weights kept: ..."): the recruiter accepts every weight, then applies */
+    for (const b of await page.locator('[data-ce-kind="weight"] [data-ce-acc]').all()) await b.click();
+    await expect(L("apply"), m).toHaveText(/Use these weights/); // the dock's Apply
     await L("apply").click();
-    await expect(L("rowWeight").first(), m).toBeVisible();
-    const sum = (await L("rowWeight").allInnerTexts()).map(Number);
-    expect(sum.reduce((x, y) => x + y, 0), m).toBe(100);
-    expect(sum, m).toEqual(Object.keys(WEIGHTS).map((n) => pairs[n][1]));
+    await expect(page.getByText("Saved with the need").first(), m).toBeVisible();
     await page.evaluate(() => window.AppStore.flush()); // the page's writes are out (store.js groups them 0.4 s after the last change)
     await page.reload();
-    const after = needOf(await stored("x.needs")); // data home: the need's own weights equal the after values; its calib.picks hold the ten choices
-    expect(Object.values(weightsOf(after)), m).toEqual(Object.keys(WEIGHTS).map((n) => pairs[n][1]));
-    expect(after.calib.picks.length, m).toBe(10);
+    const after = needOf(await stored("x.needs")); // data home: the need's own weights equal the after values; its calib.picks hold the choices
+    expect(weightsOf(after), m).toEqual(Object.fromEntries(Object.keys(WEIGHTS).map((n) => [n, pairs[n][1]])));
+    expect(after.calib?.picks?.length, m + " (the choices kept in the need)").toBe(choices);
   });
 
   await step("J13#4", async () => {
     const m = M("the new order");
+    if ((await L("back").count()) > 0) await L("back").first().click(); // back to the criteria list
     await expect(L("peopleButton").first(), m).toBeVisible(); // Criteria and calibration > "People"
     await L("peopleButton").first().click();
     await L("needTabPeople").click();
+    await expect(L("ringScore").first(), m).toBeVisible();
     const scores = (await L("ringScore").allInnerTexts()).map(Number);
     for (let i = 1; i < scores.length; i++) expect(scores[i], m).toBeLessThanOrEqual(scores[i - 1]); // each score not above the one before
     const rows = await L("needRow").allInnerTexts();

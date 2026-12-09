@@ -3,6 +3,8 @@
    Runs the cases of an AI step (ai-steps/<step>/cases/*.json, or a fixture step of server/ai/fixtures/) through the
    runner the settings name for that step (--runner overrides). The input format is linted first: a protected
    field stops it (exit 1).
+   The runner's key and address come from the environment, then from the .env file at the repository's root (git
+   ignores it) for a name the environment does not set.
    With the canned runner nothing runs: one line per case, then the canned runner's sentence, exit 0.
    With another runner: one line per case (pass, or FAIL with the expected and the answered output), then
    "<n> of <m> pass"; exit 0 when every case passes, else 1.
@@ -13,10 +15,11 @@
    input format and its expected answer in the output format. One line per format and per case, then
    "<step>: folder ok, <n> of <n> cases hold" (exit 0) or "<step>: folder broken, ..." (exit 1). */
 
-import { isDeepStrictEqual } from "node:util";
+import { isDeepStrictEqual, parseEnv } from "node:util";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { readStep, readStepDir, runnerOf, StepError } from "../server/ai/step.mjs";
-import { loadSettings, SettingsError } from "../server/settings/load.mjs";
+import { loadSettings, SettingsError, ROOT } from "../server/settings/load.mjs";
 import { loadConnector } from "../server/connectors/registry.mjs";
 import { protectedPaths } from "../server/connectors/protected.mjs";
 import { CANNED_SENTENCE } from "../connectors/ai-steps/canned/index.mjs";
@@ -69,6 +72,13 @@ const name = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !
 const ri = args.indexOf("--runner");
 const override = ri >= 0 ? args[ri + 1] : undefined;
 if (!name) { console.log("usage: npm run cases -- <step> [--runner <name>]"); process.exit(2); }
+
+const ENV_FILE = path.join(ROOT, ".env");
+if (existsSync(ENV_FILE)) {
+  for (const [key, value] of Object.entries(parseEnv(readFileSync(ENV_FILE, "utf8")))) {
+    if (process.env[key] === undefined) process.env[key] = value;
+  }
+}
 
 let step, settings;
 try {

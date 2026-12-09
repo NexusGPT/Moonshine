@@ -6,8 +6,9 @@
    Written before the parts exist: a missing part shows as its own message, never as an exception. */
 
 import { test, expect, step } from "../lib/journey.mjs";
+import { aiCasesStandIn } from "../lib/ai-cases-stand-in.mjs";
 import { existsSync, appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 
 const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
@@ -28,11 +29,16 @@ const section = (md, headingRe) => {
   return out.join("\n");
 };
 const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
-const run = (cwd, command, extraEnv = {}) => {
+/* A command in its own process, awaited without blocking this one: the AI stand-in answers from this process. */
+const run = (cwd, command, extraEnv = {}) => new Promise((resolve) => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
-  const r = spawnSync("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv }, encoding: "utf8", timeout: 80_000 });
-  return { out: `${r.stdout ?? ""}${r.stderr ?? ""}`, code: r.status };
-};
+  const child = spawn("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  child.stdout.on("data", (c) => { out += c; });
+  child.stderr.on("data", (c) => { out += c; });
+  const timer = setTimeout(() => child.kill("SIGTERM"), 80_000);
+  child.once("close", (code) => { clearTimeout(timer); resolve({ out, code }); });
+});
 
 test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   const copy = repoCopy();
@@ -77,18 +83,23 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   await step("J4#4", async () => {
     const msg = "J4: expected: the settings name a real runner for the step";
     expect(typeof app.standIn?.ai, `J4#4: needs the runner part L4: ${L4}`).toBe("function");
-    st.standIn = await app.standIn.ai({ key: KEY, model: "invented-model-j4", answers: { "write-keywords": { keywords: KEYWORDS } } });
+    // the model a builder picks, played on 127.0.0.1: it answers each case of the step with that case's expected answer (a prompt that works), any other text with the invented keywords
+    const cases = caseFiles().map((f) => JSON.parse(readFileSync(path.join(copy, STEP_DIR, "cases", f), "utf8")));
+    st.standIn = await aiCasesStandIn({ key: KEY, model: "invented-model-j4", cases: { "write-keywords": cases }, answers: { "write-keywords": { keywords: KEYWORDS } } });
     // The head comment of prompt.md "Set a real runner in the settings file" does not exist today (ai-steps/write-keywords/prompt.md starts with the prompt itself; finding 17 of HANDOFF.md).
     const head = readFileSync(promptFile, "utf8").split("\n").slice(0, 12).join("\n");
     expect(/set a real runner in the settings file/i.test(head), msg).toBe(true);
     st.keyVar = (/\b[A-Z][A-Z0-9_]*_KEY\b/.exec(head) ?? [""])[0];
-    st.urlVar = (/\b[A-Z][A-Z0-9_]*_URL\b/.exec(head) ?? [""])[0];
+    // the head names the chat service's address variable (MOONSHINE_AI_DIRECT_ADDRESS, the direct runner's ENV.address)
+    st.urlVar = (/\b[A-Z][A-Z0-9_]*_(?:URL|ADDRESS)\b/.exec(head) ?? [""])[0];
     expect(st.keyVar !== "", msg).toBe(true);
+    expect(st.urlVar !== "", msg).toBe(true);
     const before = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*canned/.test(before), msg).toBe(true);
     const after = before.replace(/(write-keywords:\s*\{\s*runner:\s*)canned[^}]*\}/, `$1direct, model: ${st.standIn.model} }`);
     writeFileSync(settingsFile, after);
-    writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar ? `${st.urlVar}=${st.standIn.url}\n` : ""}`);
+    // the address is the part before /chat/completions (connectors/ai-steps/direct/index.mjs); the stand-in answers POST /v1/chat/completions
+    writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar}=${st.standIn.url}/v1\n`);
     const now = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*direct/.test(now), msg).toBe(true);
     expect((now.match(/runner:\s*canned/g) ?? []).length, msg).toBe((before.match(/runner:\s*canned/g) ?? []).length - 1);
@@ -106,7 +117,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(found, msg).toBeTruthy();
     const command = found[1].replace(/<step>/g, "write-keywords").trim();
     const n = caseFiles().length;
-    const real = run(copy, command, { [st.keyVar]: KEY });
+    const real = await run(copy, command);
     st.casesRun = real.out;
     expect(real.out.split("\n").filter((l) => /^(pass|FAIL)/i.test(l.trim())).length, msg).toBe(n);
     expect(real.out, msg).toContain(`${n} of ${n} pass`);
@@ -114,7 +125,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     // the same command with the runner set back to canned: it runs nothing and says so
     const direct = readFileSync(settingsFile, "utf8");
     writeFileSync(settingsFile, direct.replace(/(write-keywords:\s*\{\s*runner:\s*)direct[^}]*\}/, "$1canned }"));
-    const canned = run(copy, command);
+    const canned = await run(copy, command);
     expect(canned.out, msg).toContain(CANNED_SAYS);
     expect(canned.out.split("\n").some((l) => /^pass/i.test(l.trim())), msg).toBe(false);
     writeFileSync(settingsFile, direct);

@@ -167,6 +167,14 @@ test("the full Team screen of a signed-in team lead: head, 5 figures, the member
     assert.equal(await page.locator(".o01tm-rc").count(), 4, "4 rule cards");
     await page.waitForTimeout(600); /* the cards rise in */
     await shot(page, "rules-of-contact-1440.png");
+    /* the screen's words: no outside product, the agency, one member count (head and tab) on this tab and on Members */
+    const words = async () => { const t = await page.textContent("#view"); const small = await page.textContent(".o01tm-hd .tt small"); const head = Number((small.match(/(\d+) members?/) || [])[1]); const tab = Number(await page.textContent('.o01tm-tabs [data-s-tab="members"] em')); return { t, head, tab, small }; };
+    for (const tabName of ["rules", "members"]) {
+      if (tabName === "members") { await page.click('.o01tm-tabs [data-s-tab="members"]'); await page.waitForTimeout(600); await shot(page, "members-tab-1440.png"); }
+      const w = await words();
+      assert.equal(/InMail|LinkedIn|Recruiter seat|the firm/i.test(w.t), false, `outside product words on the ${tabName} tab`);
+      assert.equal(w.head, w.tab, `one member count on the ${tabName} tab: head ${w.head}, tab ${w.tab}: ${w.small}`);
+    }
     await page.close();
   } finally {
     await rexCtx?.close();

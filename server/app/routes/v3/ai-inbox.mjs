@@ -11,7 +11,8 @@
    named above (no picture, no birth date, nothing else of the body). A mark reads 10 or 0 for a must-have (answer) and
    its level for a nice-to-have; `score` is the mean of the readings, 0 to 10, one decimal; null when no need is kept.
    Who may call: a signed-in person or the app's own token, else 401. A wrong body 400; a failing, late or malformed
-   step 503 `unavailable` with a plain reason. No request body is logged. */
+   step 503 `unavailable` with a plain reason. A sample that names a need or a criterion this request does not hold is
+   mapped onto the request (shapeSampleReading, shapeSampleFit) and answers 200 with sample true. No request body is logged. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
@@ -128,6 +129,31 @@ export function mapFit(out, input) {
   return { answer: { need: { id: need.id, title: need.title }, marks: shown, score, reason } };
 }
 
+/* ---- a sample shaped to the request ---- */
+
+/** A sample reading (the canned runner's case) mapped onto this request: a need_id the request does not hold becomes
+    the first need asked, or null when none was asked. */
+export function shapeSampleReading(out, input) {
+  const o = isObj(out) ? out : {};
+  const named = input.needs.some((n) => n.id === o.need_id);
+  return { ...o, need_id: o.need_id == null || named ? o.need_id ?? null : input.needs[0]?.id ?? null };
+}
+
+/** A sample fit (the canned runner's case) mapped onto this request: the first need asked, its criteria in order,
+    each with the sample's mark at the same place (taken again from the first when the need has more criteria);
+    no need when none was asked. A line outside this application's lines reads as none. */
+export function shapeSampleFit(out, input) {
+  const o = isObj(out) ? out : {};
+  const need = input.needs[0];
+  if (!need) return { need_id: null, marks: [], reason: str(o.reason) };
+  const pool = (Array.isArray(o.marks) ? o.marks : []).filter((m) => isObj(m) && typeof m.answer === "boolean" && Number.isInteger(m.level) && m.level >= 1 && m.level <= 10);
+  const marks = need.criteria.map((c, i) => {
+    const m = pool.length ? pool[i % pool.length] : { answer: false, level: 1, line: null };
+    return { criterion_id: c.id, answer: m.answer, level: m.level, line: Number.isInteger(m.line) && m.line <= input.lines.length ? m.line : null };
+  });
+  return { need_id: need.id, marks, reason: str(o.reason) };
+}
+
 async function ask(ctx, step, input) {
   try {
     return await askStep(step, input, TIMEOUT_MS);
@@ -156,7 +182,8 @@ export const routes = [
         if (no) ctx.fail("invalid", no.message, no.field);
         const input = readReplyInput(b, today());
         const { output, sample } = await ask(ctx, "read-reply", input);
-        const m = mapReading(output, input);
+        let m = mapReading(output, input);
+        if (m.fault && sample) m = mapReading(shapeSampleReading(output, input), input);
         if (m.fault) refuse(ctx, "read-reply", m.fault);
         return { kind: "reply", reading: m.reading, sample };
       }
@@ -165,7 +192,11 @@ export const routes = [
         if (no) ctx.fail("invalid", no.message, no.field);
         const input = fitApplicationInput(b, today());
         const { output, sample } = await ask(ctx, "fit-application", input);
-        const m = mapFit(output, input);
+        let m = mapFit(output, input);
+        if (m.fault && sample) {
+          m = mapFit(shapeSampleFit(output, input), input);
+          console.error(`${LOG} req=${ctx.requestId} fit-application: sample shaped to the request, ${input.needs.length} need(s) asked`);
+        }
         if (m.fault) refuse(ctx, "fit-application", m.fault);
         return { kind: "application", ...m.answer, sample };
       }

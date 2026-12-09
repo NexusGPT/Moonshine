@@ -4,21 +4,21 @@
    No row of figures: the only numbers are counts of the list and scores of the model.
    REAL: the ten people (photo, role, company, place, score, stage, criteria readings), the needs and their clients, the members of the team.
    SAMPLE: every message text, time, channel, next step, earlier contact and application. Real mode shows none of them: the screen is then its
-   calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your LinkedIn at 15:42"). */
+   calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your network account at 15:42"). */
 (function () {
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
   let XX; const data = K => XX || (XX = window.O01(K));
   const LG = (K, n, s) => window.O01LOGO(K, n, s);
   const AT = window.O01CLOCK.todayIn(10);
   const AGE = t => { const d = new Date(), m = Math.max(0, d.getHours() * 60 + d.getMinutes() - (+t.slice(0, 2) * 60 + +t.slice(3, 5))); return m < 60 ? m + " min" : Math.floor(m / 60) + " h"; };
-  const CH = { li: [window.APPSERVICE.networkHead, "linkedin", "li"], rec: ["LinkedIn Recruiter", "briefcase", "li"], ol: [window.APPSERVICE.emailHead, "mail", "ol"], web: ["Website form", "globe", "web"], job: [`${window.APPSERVICE.searchHead} job post`, "linkedin", "li"] };
-  const CHF = [["all", "All", "layers"], ["li", window.APPSERVICE.networkHead, "linkedin"], ["ol", window.APPSERVICE.emailHead, "mail"], ["web", "Website", "globe"]];
+  const CH = { li: [window.APPSERVICE.networkHead, "share-2", "li"], rec: ["Paid messages", "mail-plus", "li"], ol: [window.APPSERVICE.emailHead, "mail", "ol"], web: ["Website form", "globe", "web"], job: [`${window.APPSERVICE.searchHead} job post`, "briefcase", "li"] };
+  const CHF = [["all", "All", "layers"], ["li", window.APPSERVICE.networkHead, "share-2"], ["ol", window.APPSERVICE.emailHead, "mail"], ["web", "Website", "globe"]];
   const EV = { met: ["good", "check"], probable: ["info", "equal"], not_stated: ["warn", "circle-help"], not_met: ["bad", "x"] };
   const pc = v => Math.round(v * 100);
-  const from = ch => CH[ch][2] === "li" ? "LinkedIn" : "Outlook";
+  const from = ch => CH[ch][2] === "li" ? "network" : "email";
   const dry = ch => linked().includes(from(ch)) ? `Not sent: dry run. Would go from your ${SVL(from(ch))} at ${AT}` : `Not sent: dry run. No ${SVL(from(ch))} account is connected.`;
-  /* the account key of a channel ("LinkedIn", "Outlook": the connections' keys) drawn as the label of the messaging channel */
-  const SVL = k => k === "Outlook" ? window.APPSERVICE.emailName : window.APPSERVICE.networkName; /* after "your" and "No" */
+  /* the account key of a channel ("network", "email") drawn as the label of the messaging channel */
+  const SVL = k => k === "email" ? window.APPSERVICE.emailName : window.APPSERVICE.networkName; /* after "your" and "No" */
 
   /* ---------------- the conversations (SAMPLE texts, written for the real people of the data) ---------------- */
   let TH = null;
@@ -37,7 +37,7 @@
     TH = [
       { id: "dragos", p: 3, ch: "rec", ans: "Questions", need: n0, own: 0, wait: true, unread: true, ...(tt => ({ time: tt, age: AGE(tt) }))(window.O01CLOCK.todayAt(79, 5)),
         reads: ["Yes, with 2 questions", ["Type of contract", "Days on site"]],
-        msgs: [{ day: "28 November" }, ours(0, "10:12", "LinkedIn Recruiter", `Hello ${f(3)}, I am a business manager at our firm. ${cl} is looking for a ${nt} for its infrastructure projects. Your work at ${co(3)} fits the need. Are you open to a short call?`),
+        msgs: [{ day: "28 November" }, ours(0, "10:12", "Paid messages", `Hello ${f(3)}, I am a business manager at our firm. ${cl} is looking for a ${nt} for its infrastructure projects. Your work at ${co(3)} fits the need. Are you open to a short call?`),
           { day: "Today" }, { by: "them", at: window.O01CLOCK.todayAt(79, 5), t: `Hi ${me}, thanks for reaching out. The project sounds interesting. Is it a freelance or a fixed role, and how many days on site?` }],
         draft: { t: `Hi ${f(3)}, thank you. It is a fixed role: you join our firm as a consultant on ${cl}'s infrastructure projects. On site is usually two or three days a week; I confirm the exact days with ${cl}. Could you send me your CV and a phone number? I can call you Thursday at 10:00 or Friday at 14:00.`,
           why: [["Answers both questions", "type of contract, days on site"], ["Asks CV, phone, a slot", "what the need still misses"]], lang: "In English, like the reply" },
@@ -189,7 +189,7 @@
   window.O01INBOX.threads = K => { data(K); threads(K); doc(K); return TH.map(t => { const c = C(t), l = lastLine(K, t), p = K.P[t.p]; return { id: t.id, name: p ? p.short || p.name : "Someone", need: needOf(t) ? c.need : null, channel: CH[t.ch][0], channelKey: CH[t.ch][2], time: t.time || "", last: l[1] || "", lastBy: l[0] || "", wait: c.status === "waiting" && !c.snooze, mine: c.own === ME, unread: !!c.unread, closed: !!c.archived }; }); };
   const avc = (K, t, s) => `<span class="o01ib-avw">${K.av(K.P[t.p], s)}<i class="o01ib-chb c-${CH[t.ch][2]}" data-tip="${CH[t.ch][0]}">${K.ic(CH[t.ch][1])}</i></span>`;
   const SMP = `<em class="o01ib-sl" data-tip="Comes from a connected account; none is connected, so this is drawn">sample</em>`;
-  /* the accounts the Connections screen shows as connected (window.O01CONN). Only LinkedIn and Outlook bring messages here.
+  /* the accounts the Connections screen shows as connected (window.O01CONN). Only the network and the e-mail accounts bring messages here.
      An account is named only when its `live` is true (a real connection the servers confirmed); a sample state never counts.
      O01CONN.refresh() asks the servers once (never with nostore=1); an "o01conn" event fires after each answer, then the Inbox draws again. */
   let askedConn = false;
@@ -198,8 +198,10 @@
       if (em && !(TH || []).length) { const h = noneReal(K).match(/<div class="e29-acts">([\s\S]*?)<\/div><\/div><\/div><\/section>/); if (h && em.innerHTML !== h[1]) { em.innerHTML = h[1]; K.icons(); } const s = document.querySelector(".o01ib-sy"); if (s) s.innerHTML = syncLine(); return; }
       if (document.querySelector(".scr.v-o01-inbox")) again(K); else { const s = document.querySelector(".o01ib-sy"); if (s) s.innerHTML = syncLine() + (data(K).real ? "" : SMP); } });
     window.O01CONN.refresh().catch(e => console.info("[app inbox] connections not read: " + e)); };
-  const linked = () => { const A = window.O01CONN && typeof window.O01CONN.accounts === "function" ? window.O01CONN.accounts() : []; const on = k => A.some(a => a.kind === k && a.live === true); return [on("linkedin") ? "LinkedIn" : null, on("outlook") ? "Outlook" : null].filter(Boolean); };
-  const syncLine = () => { const n = linked(); return n.length ? `<i class="live"></i>${n.join(" and ")} connected` : `No account connected`; };
+  const linked = () => { const A = window.O01CONN && typeof window.O01CONN.accounts === "function" ? window.O01CONN.accounts() : []; const on = k => A.some(a => a.kind === k && a.live === true); return [on("linkedin") ? "network" : null, on("outlook") ? "email" : null].filter(Boolean); };
+  /* an account key drawn as a head word: the messaging connector's label of the channel */
+  const KEYHEAD = k => (k === "email" ? window.APPSERVICE.emailHead : window.APPSERVICE.networkHead);
+  const syncLine = () => { const n = linked(); return n.length ? `<i class="live"></i>${n.map(KEYHEAD).join(" and ")} connected` : `No account connected`; };
 
   /* ---------------- the list (left): people, each unfolding into threads; one filter per question ---------------- */
   /* A thread = one person, one need, one channel, one colleague who holds it. */
@@ -253,9 +255,9 @@
 
   /* no conversation at all (real mode, or no open need): one calm card with the one next action. No invented person, no "sample" mark. */
   const noneReal = K => { const on = linked(), b = (k, l, i) => on.includes(k) ? "" : `<button class="btn" data-go="o01-connections" data-e29-conn="${k.toLowerCase()}">${K.ic(i)}${l}</button>`;
-    return `<div class="o01 o01ib o01ib-none e29-one" data-e29-empty="inbox"><section class="card" style="--i:0"><div class="e29-s"><div><span class="tile">${K.ic("inbox")}</span><h3>No conversation yet</h3><p>The replies to your messages arrive here, from ${window.APPSERVICE.network} and from your mailbox.</p><div class="e29-acts">${b("LinkedIn", `Connect ${window.APPSERVICE.network}`, "linkedin")}${b("Outlook", "Connect your mailbox", "mail")}</div></div></div></section></div>`; };
+    return `<div class="o01 o01ib o01ib-none e29-one" data-e29-empty="inbox"><section class="card" style="--i:0"><div class="e29-s"><div><span class="tile">${K.ic("inbox")}</span><h3>No conversation yet</h3><p>The replies to your messages arrive here, from ${window.APPSERVICE.network} and from your mailbox.</p><div class="e29-acts">${b("network", `Connect ${window.APPSERVICE.network}`, "share-2")}${b("email", "Connect your mailbox", "mail")}</div></div></div></section></div>`; };
   const none = K => data(K).real ? noneReal(K) : `<div class="o01 o01ib o01ib-none"><section class="card o01ib-em"><div class="o01ib-emh"><span class="o01ib-ok">${K.ic("inbox")}</span><h2>No conversation yet.</h2>
-      <p class="muted">${linked().length ? `${linked().join(" and ")} connected. Replies and applications land here.` : `Replies and applications land here once ${window.APPSERVICE.network} or ${window.APPSERVICE.email} is connected.`}</p>
+      <p class="muted">${linked().length ? `${linked().map(KEYHEAD).join(" and ")} connected. Replies and applications land here.` : `Replies and applications land here once ${window.APPSERVICE.network} or ${window.APPSERVICE.email} is connected.`}</p>
       ${linked().length ? "" : `<button class="btn sm pri" data-go="o01-connections">${K.ic("plug")}Connect an account</button>`}
       ${data(K).real ? `<a class="btn sm o01ib-sa" href="?view=o01-inbox&nostore=1&samples=1">${K.ic("eye")}See it with sample conversations</a>` : ""}</div></section></div>`;
   /* no conversation is open: the reading zone says how many people wait on the reader. A count of the list, no other figure. */
@@ -310,7 +312,7 @@
   /* the reply box. "Draft" pulls Moonshine's draft into the box; nothing sits above the box. A send is a dry run. */
   function composer(K, t) {
     const p = K.P[t.p], d = t.draft, own = C(t).own, txt = Q.text[t.id] != null ? Q.text[t.id] : Q.draft && d ? d.t : "";
-    const to = t.ch === "ol" ? `Reply by ${window.APPSERVICE.email}` : t.ch === "web" ? `Reply by ${window.APPSERVICE.email}, to the address of the form` : "Reply on " + (t.ch === "rec" ? "LinkedIn Recruiter" : window.APPSERVICE.network);
+    const to = t.ch === "ol" ? `Reply by ${window.APPSERVICE.email}` : t.ch === "web" ? `Reply by ${window.APPSERVICE.email}, to the address of the form` : "Reply on " + (t.ch === "rec" ? "a paid message" : window.APPSERVICE.network);
     if (own != null && own !== ME) return `<div class="o01ib-cp ro">${K.ic("lock")}<span>${K.esc(bN(K, own))} holds this thread. You can read it.</span><button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button><button class="btn sm pri" data-s-nt="${t.p}">${K.ic("plus")}New thread</button></div>`;
     const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? (t.real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown") : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : "Written by Moonshine AI") : ""; /* a sample answer is not the AI's own: its line says so below */
     return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${(d || t).why ? (d || t).why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
@@ -351,7 +353,7 @@
       <footer>${c.own != null && c.own !== ME ? `<button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button>` : ""}<span class="sp"></span><button class="btn sm" data-s-th="${t.id}">${K.ic("arrow-left-right")}Open as the main thread</button></footer></aside>`;
   }
   /* ---------------- a new thread with a person: another channel or another need, held by the reader ---------------- */
-  const NTCH = [["li", window.APPSERVICE.networkHead], ["rec", "LinkedIn Recruiter"], ["ol", window.APPSERVICE.emailHead]];
+  const NTCH = [["li", window.APPSERVICE.networkHead], ["rec", "Paid messages"], ["ol", window.APPSERVICE.emailHead]];
   const made = (K, m, p) => ({ id: m.id, p: p == null ? m.p : p, ch: m.ch, ans: "New", need: m.need != null ? XX.needs[m.need] || null : null, own: ME, wait: false, unread: false, time: "Now", fresh: true, msgs: [], next: ["Write the first message", "New thread", "Today"] });
   function ntSheet(K, X) {
     const p = K.P[Q.nt.p], taken = id => threadsOf(Q.nt.p).some(t => t.ch === id && (needOf(t) ? needOf(t).i : null) === Q.nt.need && C(t).own === ME);

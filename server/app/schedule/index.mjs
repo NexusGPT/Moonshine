@@ -1,22 +1,26 @@
-/* The job registry: the three jobs both the timer and the outside caller run.
+/* The job registry: the four jobs both the timer and the outside caller run.
 
      crm-copy   the CRM copy's tick (crm-copy.mjs)
      searches   the scheduled searches of x.searches start their runs (searches.mjs)
      sequences  the due steps of x.sequences write dry-run sends (sequences.mjs)
+     connections-hourly-check   each connected own account of x.connections is tested; a failed one is written down (connections-check.mjs)
 
    createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of
      docs/CONTRACT.md "Job function". It never throws: a failure is { ok: false, note }.
-   startSchedule(deps) starts the scheduled-jobs connector of the settings with the three jobs, each every
-     settings.timer.every_minutes, on the server's clock (test-hooks now: the real time unless a test clock is set), and under
+   startSchedule(deps) starts the scheduled-jobs connector of the settings with the four jobs, each every
+     settings.timer.every_minutes (connections-hourly-check every 60 minutes), on the server's clock (test-hooks now: the real time unless a test clock is set), and under
      the test opening (MOONSHINE_TEST_HOOKS=1) registers each job so a test can run it at once; stopSchedule() stops it. The outside caller's address is
      routes/schedule/jobs.mjs (POST /api/schedule/<job>). */
 
 import { runCrmCopy } from "./crm-copy.mjs";
 import { runSearches } from "./searches.mjs";
 import { runSequences } from "./sequences.mjs";
+import { runConnectionsCheck } from "./connections-check.mjs";
 import { hooksOn, registerJob, now as hooksNow } from "../test-hooks/hooks.mjs";
 
-export const JOB_NAMES = Object.freeze(["crm-copy", "searches", "sequences"]);
+export const JOB_NAMES = Object.freeze(["crm-copy", "searches", "sequences", "connections-hourly-check"]);
+/* a job that runs at its own period, in minutes; the others run every timer period */
+export const JOB_MINUTES = Object.freeze({ "connections-hourly-check": 60 });
 const LOG = "[app:schedule]";
 
 const connectorOf = (connectors, kind) => {
@@ -31,6 +35,7 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
     "crm-copy": () => runCrmCopy({ db, crm }),
     searches: () => runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
     sequences: () => runSequences({ db, messaging: connectorOf(connectors, "messaging"), now: now() }),
+    "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
   };
   return async function run(name) {
     if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
@@ -53,7 +58,7 @@ export async function startSchedule(deps) {
   const run = createRunner({ now: hooksNow, ...deps });
   /* under the test opening a test can run each job at once (test-hooks runJob), the same run the timer calls */
   if (hooksOn()) for (const name of JOB_NAMES) registerJob(name, () => run(name));
-  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes })), run });
+  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes: JOB_MINUTES[name] ?? everyMinutes })), run });
   started = timer;
   return out;
 }

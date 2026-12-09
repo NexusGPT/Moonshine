@@ -25,6 +25,7 @@ const LOC = {
   tabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
   tableRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.js:357|data-t-row", "need-people", true],
   rowName: ["css", ".who .t", "screen-need.js:152|who", "need-people", true],
+  rowInCrm: ["css", ".o01ib:not(.o01na)", "screen-need.js:696|o01ib", "need-people", true],
   ring: ["css", ".ring b", "screen-need.js:14|ring", "need-people", true],
   panel: ["css", "aside.o01pn.person", "screen-need.js:324|o01pn", "need-panel", true],
   panelPlace: ["css", "aside.o01pn .o01nt-pg", "screen-need.js:324|o01nt-pg", "need-panel", true],
@@ -226,7 +227,10 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await expect(L("skip"), m).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(L("tableRow"), m).toHaveCount(10);
-    await expect(L("tableRow").nth(3), m).toContainText("In CRM"); // compare with J14#6
+    /* compare with J14#6: the row's cell of the column "In CRM" holds the in-CRM mark ("In CRM", or "Since <year>" when the record
+       has a date, screen-need.js:696), never "Not in the CRM" */
+    await expect(L("tableRow").nth(3).locator(LOC.rowInCrm[1]), m).toHaveCount(1); // a text check, as the row's: the column may sit past the table's right edge
+    await expect(L("tableRow").nth(3), m).not.toContainText("Not in the CRM");
     expect(await stages(), m).toEqual(stagesAtHead); // J and Escape save nothing
   });
 });

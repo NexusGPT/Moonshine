@@ -17,6 +17,13 @@
 (function () {
   "use strict";
   const ST = () => window.AppStore, OFF = () => !ST() || ST().off, PER = 50;
+  /* J22.3: the sample-answer line beside the reason menu while the reasons are written by the canned runner. Known from the last answer of
+     ai-reasons (its sample flag), else from GET /api/v3/connections (the card of kind "ai-steps" named "canned"), asked once. */
+  let SAMPLE = null, askedConn = false;
+  const askConn = () => { if (askedConn || OFF() || SAMPLE != null) return; askedConn = true;
+    fetch("/api/v3/connections").then(r => r.ok ? r.json() : null).then(j => { const c = j && Array.isArray(j.cards) ? j.cards.find(x => x && x.kind === "ai-steps") : null; if (SAMPLE == null && c) SAMPLE = c.name === "canned"; })
+      .catch(e => console.info("[app reasons] connections: " + e)); };
+  const sampleOn = () => SAMPLE === true;
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const PATH = { "thumbs-up": '<path d="M7 10v12"/><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>', "thumbs-down": '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>', plus: '<path d="M5 12h14"/><path d="M12 5v14"/>', minus: '<path d="M5 12h14"/>', x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', bookmark: '<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>', sparkles: '<path d="M9.94 14.34 12 21l2.06-6.66L21 12l-6.94-2.34L12 3 9.94 9.66 3 12z"/>' };
   /* inline icons: no scan of the whole page by the icon library while a person types */
@@ -66,7 +73,8 @@
       try {
         const r = await fetch("/api/v3/ai-reasons", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ need: { title: n.need, criteria: m.crit.map(c => ({ id: c.id, name: c.name, kind: c.must ? "must" : "nice", text: c.def || "", levels: (c.scale || []).map(l => ({ s: l[0], t: String(l[1] || "") })) })) }, reasons: list.map(c => ({ kind: c.kind, good: c.reason.good, weak: c.reason.weak, new: c.reason.new, text: c.reason.text })) }) });
         const j = r.ok ? await r.json() : null;
-        ai[id] = !j ? { state: "failed", texts: [], added: [] } : j.available === false ? { state: "none", texts: [], added: [] } : { state: "ready", texts: Array.isArray(j.texts) ? j.texts : [], added: Array.isArray(j.added) ? j.added : [], sample: j.sample === true };
+        if (j && j.available !== false) SAMPLE = j.sample === true;
+        ai[id] =!j ? { state: "failed", texts: [], added: [] } : j.available === false ? { state: "none", texts: [], added: [] } : { state: "ready", texts: Array.isArray(j.texts) ? j.texts : [], added: Array.isArray(j.added) ? j.added : [], sample: j.sample === true };
       } catch (e) { ai[id] = { state: "failed", texts: [], added: [] }; }
       emit("proposals", id);
     }, 600);
@@ -125,6 +133,7 @@
     return list;
   }
   function line(el, ctx) {
+    askConn();
     let R = empty(), open = false, hi = -1, list = [], dead = false;
     const m = () => M(), nameOf = id => (m().crit.find(c => c.id === id) || {}).name || id;
     el.classList.add("o01rs-host"); el.innerHTML = `<div class="o01rs" data-rs-line><span class="o01rs-tks"></span><input class="o01rs-in" data-rs-in autocomplete="off" spellcheck="false" aria-label="Why?" aria-autocomplete="list"><div class="o01rs-mn" data-rs-menu hidden></div></div>`;
@@ -139,7 +148,7 @@
     const menu = () => { const typed = inp.value; list = items(ctx, typed); const q = typed.trim();
       const rows = list.map((c, i) => `<div class="o01rs-mi ${i === hi ? "on" : ""}" data-rs-mi="${i}" role="option"><span class="${c.good ? "g" : "w"}">${ic(c.good ? "thumbs-up" : "thumbs-down")}</span>${esc(c.name)}<small>${esc(c.label)}</small></div>`).join("");
       const nw = q.length >= 3 ? `<div class="o01rs-ms">Your own words</div><div class="o01rs-mi ${hi === list.length ? "on" : ""}" data-rs-mi="${list.length}" role="option"><span class="b">${ic("plus")}</span>New criterion: "${esc(q)}"<small>Moonshine writes it</small></div>` : "";
-      mn.innerHTML = `<div class="o01rs-ms">Criteria of this need</div>${rows}${nw}`; open = true; mn.hidden = false; box.classList.toggle("up", !!ctx.up && !mn.classList.contains("fx")); place(); icons(); };
+      mn.innerHTML = `<div class="o01rs-ms">Criteria of this need</div>${rows}${nw}${sampleOn() && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`; open = true; mn.hidden = false; box.classList.toggle("up", !!ctx.up && !mn.classList.contains("fx")); place(); icons(); };
     const close = () => { open = false; hi = -1; mn.hidden = true; };
     const add = i => { const q = inp.value.trim();
       if (i === list.length) { if (q.length < 3) return; R.new.push(q); } else { const c = list[i]; if (!c) return; const a = c.good ? R.good : R.weak, o = c.good ? R.weak : R.good; if (o.includes(c.id)) o.splice(o.indexOf(c.id), 1); if (!a.includes(c.id)) a.push(c.id); }

@@ -207,6 +207,22 @@ test("a canned sample answer carries sample true", async () => {
   assert.equal(r.body.sample, true);
 });
 
+test("a sample written for another need is put on this need's most ticked criterion; a model's unknown id is still dropped", async () => {
+  const other = { texts: [{ id: "mv", level: 8, add: "Has led a medium-voltage project on a substation.", why: "Three reasons separate people by substation work.", from: ["substation projects"] }], added: [] };
+  const body = (title) => ({ ...clone(BODY), need: { ...clone(BODY.need), title } });
+  let s, m;
+  try {
+    fake.reply = () => ({ output: other, sample: true });
+    s = await call(body("Invented need for the sample mapping"));
+    fake.reply = () => ({ output: other, sample: false });
+    m = await call(body("Invented need for the model answer"));
+  } finally { restore(); }
+  assert.equal(s.body.sample, true);
+  assert.deepEqual(s.body.texts.map((t) => t.id), ["c2"], JSON.stringify(s.body));
+  assert.equal(m.body.sample, false);
+  assert.deepEqual(m.body.texts, [], JSON.stringify(m.body));
+});
+
 test("the step not ready (its folder) gives available false in the stated shape, naming the fault", async () => {
   fake.reply = () => ({ throws: new StepError(STEP, "no input.schema.json in its folder") });
   let r;

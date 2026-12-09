@@ -270,6 +270,28 @@ function keep(key, answer) {
   if (cache.size > 200) cache.delete(cache.keys().next().value);
 }
 
+/**
+ * A sample answer (the canned runner: the first case of the step, written for another need) names criteria this need does not
+ * have, so every text would be dropped as an unknown id and the reasons card would never show. When the answer is a sample and
+ * none of its texts names a criterion of this need, each text is put on this need's own criteria, the most ticked first (then
+ * the need's order), and quotes the reasons that tick it. Never used for a model's answer.
+ */
+export function mapSampleTexts(out, body) {
+  if (!isObj(out) || !Array.isArray(out.texts) || !out.texts.length) return out;
+  const crit = Array.isArray(body?.need?.criteria) ? body.need.criteria : [];
+  const ids = new Set(crit.map((c) => c.id));
+  if (!crit.length || out.texts.some((t) => isObj(t) && ids.has(t.id))) return out;
+  const reasons = Array.isArray(body.reasons) ? body.reasons : [];
+  const ticks = (id) => reasons.filter((r) => [...(r.good ?? []), ...(r.weak ?? [])].includes(id));
+  const order = crit.map((c, i) => ({ c, i, n: ticks(c.id).length })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.c);
+  const texts = out.texts.slice(0, order.length).map((t, i) => {
+    if (!isObj(t)) return t;
+    const c = order[i];
+    return { ...t, id: c.id, from: ticks(c.id).map((r) => String(r.text ?? "").trim()).filter(Boolean).slice(0, 3) };
+  });
+  return { ...out, texts };
+}
+
 const unavailable = (reason) => ({ available: false, texts: [], added: [], reason, sample: false });
 
 /** The step's { out, sample }, or { failed: "<plain reason>" }. Never throws. */
@@ -307,7 +329,7 @@ export const routes = [
         console.error(`${LOG} req=${ctx.requestId}: ${got.failed}`);
         answer = unavailable(`Moonshine has not read your words yet: ${got.failed}`);
       } else {
-        const v = checkReasonsAnswer(got.out, b);
+        const v = checkReasonsAnswer(got.sample === true ? mapSampleTexts(got.out, b) : got.out, b);
         if (!v.ok) {
           console.error(`${LOG} req=${ctx.requestId}: the answer is not { texts, added }`);
           answer = unavailable("Moonshine has not read your words yet: Moonshine could not read the answer");

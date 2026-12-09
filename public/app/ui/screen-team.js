@@ -3,9 +3,9 @@
    with expand; invite a member; the rules of contact, each editable in place: daily limits per account, the wait before a second contact,
    a person at a client is ruled out and can be brought back, who may contact a person another member already contacted.
    REAL: the members and their industries, replies, interviews and people to review (the kit's team), the needs each owns (data.js),
-   the ten people, their current employer, and which of them work at a client of the firm (computed from the profiles).
+   the ten people, their current employer, and which of them work at a client of the agency (computed from the profiles).
    SAMPLE: roles beyond partner and member, account states other than your own, every send count, every limit and its value,
-   dates of messages, last activity, the clients of the firm after the three of data.js (from the earlier signed rules drawing). */
+   dates of messages, last activity, the clients of the agency after the three of data.js (from the earlier signed rules drawing). */
 (function () {
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
   /* The role and stage words come from the settings (ui/words.js); a member keeps a role KEY, "recruiter" or "lead". */
@@ -15,7 +15,10 @@
      screens' shared document (window.O01), so the Team screen's list does not depend on it. */
   const signedIn = () => !!(window.O01MODE && window.O01MODE.mode === "real");
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"], TODAY = 4;
-  const ACC = [[window.APPSERVICE.networkHead, "linkedin"], ["LinkedIn Recruiter", "briefcase"], [window.APPSERVICE.emailHead, "mail"]];
+  /* The three accounts a member connects, in the messaging connector's channel words (ui/words.js APPSERVICE; the paid message is its
+     own seat) and neutral icons: the core names no outside product. */
+  const PAID = "Paid messages";
+  const ACC = [[window.APPSERVICE.networkHead, "share-2"], [PAID, "mail-plus"], [window.APPSERVICE.emailHead, "mail"]];
   /* SAMPLE: per member, in the order partner then the members of the kit. */
   const SAMPLE = [
     { role: "lead", acc: [["ok", "Last sync 6 min ago"], ["none", "No seat"], ["ok", "Last sync 2 min ago"]], today: { inv: 0, msg: 2, inm: 0, mail: 3 }, week: [4, 7, 3, 6, 5], last: "Today " + window.O01CLOCK.todayAt(115, 1) },
@@ -25,10 +28,10 @@
     { role: "recruiter", acc: [["ok", "Last sync 20 min ago"], ["ok", "Last sync 20 min ago"], ["warn", "Not connected yet"]], today: { inv: 2, msg: 4, inm: 5, mail: 0 }, week: [12, 15, 9, 13, 11], last: "Yesterday 17:30" },
     { role: "recruiter", acc: [["ok", "Last sync 2 min ago"], ["ok", "Last sync 8 min ago"], ["ok", "Last sync 2 min ago"]], today: { inv: 20, msg: 12, inm: 4, mail: 7 }, week: [38, 41, 36, 44, 43], last: "Today " + window.O01CLOCK.todayAt(72, 2) },
   ];
-  /* The clients of the firm. The first three are the clients of data.js; the rest come from the earlier signed rules drawing (team Projects unit). */
+  /* The clients of the agency. The first three are the clients of data.js; the rest come from the earlier signed rules drawing (team Projects unit). */
   const MORE = ["Northmere Rail", "Ostbrook Energy", "Valdane Aero", "Wrenfield Utilities", "Saltmarsh Steel", "Greyhollow Transit", "Pembridge Power", "Thornwick Gas", "Lowmoor Water", "Ravensgate Logistics", "Quillon Nuclear"]; /* invented names, in the style of the invented clients of _data/data.js */
   /* The limits a day, per account. SAMPLE values; a team default each member keeps. */
-  const LIMS = [["inv", window.APPSERVICE.networkHead, "linkedin", "Invitations"], ["msg", window.APPSERVICE.networkHead, "message-square", "Messages"], ["inm", "LinkedIn Recruiter", "briefcase", "InMails"], ["mail", window.APPSERVICE.emailHead, "mail", "Emails"]];
+  const LIMS = [["inv", window.APPSERVICE.networkHead, "user-plus", "Invitations"], ["msg", window.APPSERVICE.networkHead, "message-square", "Messages"], ["inm", PAID, "mail-plus", "Paid messages"], ["mail", window.APPSERVICE.emailHead, "mail", "Emails"]];
   /* No wait here: a wait is the team's only once a person saves one (the reader takes a stored wait as the team's value). */
   const R0 = () => ({ lim: { inv: 20, msg: 40, inm: 25, mail: 60 }, who: 1, free: 2, clients: null, back: [], why: {} });
   /* The first values of the rules of contact ("File starts, Team screen wins"): the reader's answer (server/app/rules/contact-rules.mjs,
@@ -115,7 +118,7 @@
     });
   }
   const SMP = { toString: () => window.O01X && window.O01X.real ? "" : `<span class="o01cn-smp" data-tip="Sample figure: no real source yet">sample</span>` }; /* real mode: no sample figure, so no mark */
-  /* Read by other screens: the members, the rules, and whether a person is ruled out (works at a client of the firm and was not brought back). */
+  /* Read by other screens: the members, the rules, and whether a person is ruled out (works at a client of the agency and was not brought back). */
   window.O01TEAM = {
     members: () => DOC.members.map(m => ({ ...m })),
     teams: () => DOC.teams.slice(),
@@ -160,14 +163,14 @@
     const ON = X.openNeeds().map(o => o.n), all = sumCounts(K, ON), rep = all[3], itv = all[4], /* each need once, the shared count */ member = ms.filter(m => !m.b.partner && m.b.active).length, tgt = ms.reduce((a, m) => a + (m.b.active && !m.b.partner ? m.b.target : 0), 0);
     const seat = ms.reduce((a, m) => a + seats(m), 0), bad = ms.reduce((a, m) => a + accBad(m), 0), ro = atClient(K, clientList(K)).filter(x => !isBack(K, x.i)).length;
     const tile = (cls, ic, v, l, x, extra = "") => `<div class="o01tm-k ${cls}"><div class="o01tm-kh"><span class="tile sm t-soft">${K.ic(ic)}</span><small>${l}</small></div><div class="o01tm-kv"><b class="num">${v}</b>${x}</div>${extra}</div>`;
-    return `<header class="o01tm-hd"><span class="tile t-ink o01tm-mark">${K.esc(T.name[0])}</span><div class="tt"><h1>${K.esc(T.name)}${/\bteam$/i.test(T.name) ? "" : " team"}</h1><small>${K.bfaces([T.partner], 18)}${K.esc(W.role("lead"))} ${K.esc(T.partner.n)}<i></i>${member} member${member === 1 ? "" : "s"}<i></i>${ON.length} open need${ON.length === 1 ? "" : "s"}</small></div><span class="sp"></span>
+    return `<header class="o01tm-hd"><span class="tile t-ink o01tm-mark">${K.esc(T.name[0])}</span><div class="tt"><h1>${K.esc(T.name)}${/\bteam$/i.test(T.name) ? "" : " team"}</h1><small>${K.bfaces([T.partner], 18)}${K.esc(W.role("lead"))} ${K.esc(T.partner.n)}<i></i>${ms.length} member${ms.length === 1 ? "" : "s"}<i></i>${ON.length} open need${ON.length === 1 ? "" : "s"}</small></div><span class="sp"></span>
         <div class="o01seg o01tm-tabs">${[["members", "users-round", "Members", ms.length], ["rules", "shield-check", "Rules of contact", 4]].map(([id, ic, l, n]) => `<button class="${M.tab === id ? "on" : ""}" data-s-tab="${id}">${K.ic(ic)}${l}<em class="num">${n}</em></button>`).join("")}</div></header>
       ${slim ? "" : `<section class="card o01tm-ks">
         ${tile("o01tm-w", "send", sends, "Sends this week", `<span class="o01tm-ku">all accounts ${SMP}</span>`, bars(K, wk, "o01tm-kpi"))}
-        ${tile("", "reply", rep, "Replies", `<span class="o01tm-ku">open needs, ${ms.filter(m => m.b.rep && !m.b.partner).length} members</span>`)}
-        ${tile("", "video", itv, "Interviews", `<span class="o01tm-ku">of ${tgt}, the targets of ${member} members</span>`, `<span class="o01tm-gauge"><u style="width:${Math.round(itv / Math.max(1, tgt) * 100)}%"></u></span>`)}
+        ${tile("", "reply", rep, "Replies", `<span class="o01tm-ku">open needs of the team</span>`)}
+        ${tile("", "video", itv, "Interviews", `<span class="o01tm-ku">of ${tgt}, the team's weekly target</span>`, `<span class="o01tm-gauge"><u style="width:${Math.round(itv / Math.max(1, tgt) * 100)}%"></u></span>`)}
         ${tile(bad ? "o01tm-warn" : "", "plug", `${seat - bad}<small>/${seat}</small>`, "Accounts connected", bad ? `<span class="o01tm-ku o01tm-bad">${bad} to fix</span>` : `<span class="o01tm-ku">all fine</span>`)}
-        ${tile("", "shield-x", ro, "Ruled out this week", `<span class="o01tm-ku">at a client of the firm</span>`, "")}
+        ${tile("", "shield-x", ro, "Ruled out this week", `<span class="o01tm-ku">at a client of the agency</span>`, "")}
       </section>`}`;
   }
 
@@ -245,7 +248,7 @@
       <div class="o01tm-mgf"><button class="btn sm ${d.active === false ? "pri" : ""}" data-s-mact>${K.ic(d.active === false ? "user-check" : "user-x")}${d.active === false ? "Activate again" : "Deactivate"}</button><span class="muted">Saved for the team at each change</span></div></div>`;
   }
   function memberFull(K, m, ms) {
-    const rules = [["gauge", "Daily limits", `${R.lim.inv} invitations, ${R.lim.msg} messages, ${R.lim.inm} InMails, ${R.lim.mail} emails`], ["hourglass", "Second contact", `after ${waitOf()} days without a reply`], ["building-2", "People at a client", `ruled out, ${clientList(K).length} clients`], ["users-round", "Already contacted by a colleague", WHO[R.who][0]]];
+    const rules = [["gauge", "Daily limits", `${R.lim.inv} invitations, ${R.lim.msg} messages, ${R.lim.inm} paid messages, ${R.lim.mail} emails`], ["hourglass", "Second contact", `after ${waitOf()} days without a reply`], ["building-2", "People at a client", `ruled out, ${clientList(K).length} clients`], ["users-round", "Already contacted by a colleague", WHO[R.who][0]]];
     return `<div class="o01tm-full"><header class="o01tm-fh"><button class="btn sm" data-s-unfull>${K.ic("arrow-left")}Back to the members</button>${K.bav(m.b, 48)}<div class="tt"><h1>${K.esc(m.b.n)}${m.b.me ? " (you)" : ""}</h1><small>${K.esc(m.role)} · ${K.esc(teamHead(K, ms).name)} team${m.b.ind && m.b.ind.length ? " · " + m.b.ind.map(K.esc).join(", ") : ""}</small></div><span class="sp"></span>${rolePill(m)}<button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01tm-fg">
         <section class="card o01tm-fc"><div class="mh"><h3>Sends this week</h3><span class="cntb">${m.sends}</span><span class="sp"></span><span class="muted">Monday to today</span></div>
@@ -323,10 +326,10 @@
     const { p, i, c } = hit, pos = (p.positions || [])[0] || {}, n = data(K).open, bk = isBack(K, i), why = R.why[pk(K, i)];
     return `<aside class="o01pn o01tm-pn o01tm-ro"><header>${K.av(p, 42)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current)}</small></div>${K.ring(p, 34)}<button class="btn icon sm" data-peek="${i}" data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pb">
-        <div class="o01tm-why ${bk ? "o01tm-bk2" : ""}"><span class="tile ${bk ? "t-soft" : "t-bad"}">${K.ic(bk ? "undo-2" : "shield-x")}</span><div><b>${bk ? `Brought back for ${K.esc(M.scope ? "every need" : n.need)}` : "Ruled out: works at a client of the firm"}</b><small>${K.esc(pos.title || "")} at ${K.esc(c)}${pos.from ? `, since ${K.esc(String(pos.from))}` : ""}. Read from the profile today at ${window.O01CLOCK.todayAt(240)}.</small></div></div>
+        <div class="o01tm-why ${bk ? "o01tm-bk2" : ""}"><span class="tile ${bk ? "t-soft" : "t-bad"}">${K.ic(bk ? "undo-2" : "shield-x")}</span><div><b>${bk ? `Brought back for ${K.esc(M.scope ? "every need" : n.need)}` : "Ruled out: works at a client of the agency"}</b><small>${K.esc(pos.title || "")} at ${K.esc(c)}${pos.from ? `, since ${K.esc(String(pos.from))}` : ""}. Read from the profile today at ${window.O01CLOCK.todayAt(240)}.</small></div></div>
         <div class="o01lab">Where Moonshine found the person</div>
         <div class="o01pl"><div class="li">${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${(data(K).searches || [])[0] ? " · " + K.esc(data(K).searches[0].name) : ""}</small></span><span class="pill t-mute">${bk ? "In the table" : "Hidden"}</span></div></div>
-        <div class="o01lab">Client of the firm</div>
+        <div class="o01lab">Client of the agency</div>
         <div class="o01pl"><div class="li">${logoOf(K, c, "sm")}<span class="t"><b>${K.esc(c)}</b><small>Client of team ${K.esc(teamHead(K, members(K)).name)}, in the CRM</small></span><span class="o01tm-rtag">${K.ic("lock")}Staff ruled out</span></div></div>
         ${bk ? `<div class="o01tm-done">${K.ic("circle-check")}<span>Shown again in the people of <b>${K.esc(M.scope ? "every need" : n.need)}</b>, marked "brought back by ${K.esc(teamHead(K, members(K)).partner.n)}". The rule stays for everyone else.</span></div>`
           : `<div class="o01lab">Bring the person back</div>
@@ -350,7 +353,7 @@
         <div class="o01pl o01tm-sh2">${X.openNeeds().map(o => o.n).map(n => `<label class="li ${M.share.has(n.i) ? "on" : ""}"><input type="checkbox" data-s-share="${n.i}" ${M.share.has(n.i) ? "checked" : ""}>${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></span>${K.bfaces(n.own, 20)}</label>`).join("")}</div></div>
         <div class="o01tm-ir"><div class="o01tm-card">
           <div class="o01tm-ch">${K.ic("sparkles")}<b>On the first sign-in</b></div>
-          ${ACC.map(([l, ic], j) => `<div class="o01tm-st"><span class="o01tm-sn num">${j + 1}</span><span class="tile sm t-soft">${K.ic(ic)}</span><span class="t"><b>Connect ${l}</b><small>${j === 1 ? "Only with a Recruiter seat" : "Sends go from the member's own account"}</small></span></div>`).join("")}
+          ${ACC.map(([l, ic], j) => `<div class="o01tm-st"><span class="o01tm-sn num">${j + 1}</span><span class="tile sm t-soft">${K.ic(ic)}</span><span class="t"><b>Connect ${l}</b><small>${j === 1 ? "Only with a seat for paid messages" : "Sends go from the member's own account"}</small></span></div>`).join("")}
           <div class="o01tm-ch">${K.ic("shield-check")}<b>Rules the member follows</b></div>
           <div class="o01tm-rs o01tm-sm">${[["gauge", `${R.lim.inv} invitations, ${R.lim.msg} messages a day`], ["hourglass", `Second contact after ${waitOf()} days`], ["building-2", `${clientList(K).length} clients ruled out`], ["users-round", WHO[R.who][0]]].map(([i, t]) => `<div><span class="tile sm t-soft">${K.ic(i)}</span><span class="t"><b>${K.esc(t)}</b></span></div>`).join("")}</div></div></div></div>
       <footer><span class="muted">${K.ic("info")}Dry run: Moonshine sends nothing for real.</span><span class="sp"></span><span class="o01tm-need" data-s-mailhint ${ok ? "hidden" : ""}>Type the work email to send</span><button class="btn" data-s-shut>Cancel</button><button class="btn pri" data-s-send ${ok ? "" : "disabled"}>${K.ic("send")}Send the invitation</button></footer></div></div>`;
@@ -454,9 +457,9 @@
 })();
 
 /* window.O01RTEAM.html(K, { page }) draws the people of the team read of CRM
-   (data.js X.team) with their LinkedIn, Outlook and CRM states, for the Team screen and the Team tab of Connections.
+   (data.js X.team) with the states of their network, e-mail and CRM accounts, for the Team screen and the Team tab of Connections.
    CRM not available: only the signed-in person, and the line that says why. The server holds no account of another person: that
-   person's LinkedIn and Outlook read "Not connected". The signed-in person's states come from the account routes (window.O01CONN).
+   person's network and e-mail accounts read "Not connected". The signed-in person's states come from the account routes (window.O01CONN).
    CRM is the firm's link: one state for everyone. No figure without a real source is drawn. ---- */
 (() => {
   const F = { nc: false };
