@@ -201,7 +201,8 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.locator("[data-pf-rs] [data-rs-in]"), m).toBeVisible();
     await hit(page.locator("[data-pf-rs] [data-rs-in]"), m, "fill", "Salary above the range");
     await page.keyboard.press("Enter");
-    await expect(page.locator(".o01pf-who"), m).toContainText(/skipped/i);
+    // signed J22.5 asks for "a choice saved" (checked below); after the skip the profile moves on to the next person, as the side panel does in J22.4
+    await expect(page.locator(".o01pf-who h1"), m + " (the next person opens)").not.toContainText(p08.name);
     await stored(before + 1, m + " (one more choice)");
     const found = await choices();
     expect(found.length, m + " (one more choice)").toBe(before + 1);

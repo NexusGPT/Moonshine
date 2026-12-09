@@ -317,7 +317,7 @@
         ${crits.map(c => `<div class="o01ac"><span class="pill t-${c.must ? "ink" : c.type === "Intrinsic" ? "info" : "mute"}">${c.must ? "Must-have" : c.type === "Intrinsic" ? "Intrinsic" : "Scored"}</span><b data-tip="${K.esc(c.def)}">${K.esc(c.name)}</b>${c.must ? `<em class="m">yes or no</em>` : `<i><u style="width:${X.model.S.w[c.id] * 2}%"></u></i><em class="num">${X.model.S.w[c.id]}%</em>`}</div>`).join("")}
         <div class="o01neu"><span>An unsure answer counts as</span><div class="o01seg">${[["Strict", 0], ["Cautious", 3], ["Middle", 5]].map(([l, v]) => `<button class="${X.model.S.neutral === v ? "on" : ""}" data-s-neu="${v}">${l} ${v}</button>`).join("")}</div></div></div>
       <div><div class="o01dh"><b>Schedule and runs</b><small>Each search runs by itself</small><a class="lnk" data-go="o01-search">New search</a></div>
-        ${X.searches.map(s => `<div class="o01run"><span class="tile sm t-soft">${K.ic(s.ic)}</span><div class="t"><b>${K.esc(SN(s))}</b><small>${K.esc(s.sched)}</small></div><div class="n"><b class="num">${s.found}</b><small>found</small></div>${s.fresh ? K.pill(s.fresh + " new", "info") : K.pill(s.state, "mute")}</div>`).join("")}
+        ${X.searches.filter(s => s && s.draft !== true).map(s => `<div class="o01run"><span class="tile sm t-soft">${K.ic(s.ic)}</span><div class="t"><b>${K.esc(SN(s))}</b><small>${K.esc(s.sched)}</small></div><div class="n"><b class="num">${s.found}</b><small>found</small></div>${s.fresh ? K.pill(s.fresh + " new", "info") : K.pill(s.state, "mute")}</div>`).join("")}
         <div class="o01runs">${(REAL() ? [] : [[RUN0, 5, "good"], ["Yesterday 07:00", 2, "good"], ["Tuesday 07:00", 0, "mute"], ["Monday 07:00", 3, "good"]]).map(([d, v, t]) => `<span>${K.ic(v ? "circle-check" : "circle-minus")}${d}<b class="num">${v ? "+" + v : "0"}</b></span>`).join("")}</div></div></div></section>`;
   }
   function personPanel(K, p) {
@@ -830,7 +830,8 @@
   /* A search with no need belongs to no need page"): the searches of a need are those
      saved for it (s.need, its place in the list of needs). A search with no need is on no need page; in sample mode the two seed searches (no need
      written) are the sample need's, as on a fresh page. */
-  const searchesOf = (X, n) => { const i = n ? X.needs.indexOf(n) : -1; return i < 0 ? [] : X.searches.filter(s => s && (s.need == null ? !REAL() && n.i === 0 : s.need === i)); };
+  /* the searches of a need: a draft (a search being set, written as soon as a seed is added) is not one of them yet */
+  const searchesOf = (X, n) => { const i = n ? X.needs.indexOf(n) : -1; return i < 0 ? [] : X.searches.filter(s => s && s.draft !== true && (s.need == null ? !REAL() && n.i === 0 : s.need === i)); };
   /* A search line counts the people of the need's own list, the list the People tab, the six counters and the side bar count:
      a stored figure of the search (s.found, s.fresh) is never shown as people, so a search whose people are not in this mode's list says 0 people. */
   const srcOfP = (K, X, p) => REAL() ? (p.src === "crm" || p.bo ? { name: "CRM", ic: "database" } : X.searches.find(s => s && p.search && s.name === p.search) || { name: "Not stated", ic: "circle-help" }) : X.searches[rankOf(K).pos.get(p) % 3 === 1 ? 1 : 0];

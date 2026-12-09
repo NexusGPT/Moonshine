@@ -63,7 +63,7 @@
     if (!C.some(c => c.id === "titles")) out.push(row("titles", `<span class="o01sr-v any">Not used as a filter: the role is searched as keywords, which is wider</span>${R.clAdd === "titles" ? add("titles") : `<button class="o01sr-v add" data-cl-add="titles">${K.ic("plus")}Add an exact title</button>`}`));
     if (o.sug) out.push(o.sug);
     if (o.bare) return `<div class="o01sr-crl-rows" data-crit-rows>${out.join("")}</div>`;
-    return `<section class="card o01sr-crl open" data-crit-line data-crit-open><div class="o01sr-crl-h"><button class="o01sr-crl-t" data-cl-tog aria-expanded="true">${K.ic("chevron-up")}Criteria <span class="cntb">${C.length}</span></button><span class="muted">A person matches when the profile holds at least one word of each keyword group.</span><span class="sp"></span><a class="lnk o01sr-crl-f" data-sr-fields data-tip="Every LinkedIn Recruiter field of this search">All fields</a><a class="lnk o01sr-crl-e" data-cl-tog>Done</a></div>
+    return `<section class="card o01sr-crl open" data-crit-line data-crit-open><div class="o01sr-crl-h"><button class="o01sr-crl-t" data-cl-tog aria-expanded="true">${K.ic("chevron-up")}Criteria <span class="cntb">${C.length}</span></button><span class="muted">A person matches when the profile holds at least one word of each keyword group.</span><span class="sp"></span><a class="lnk o01sr-crl-f" data-sr-fields data-tip="Every ${window.APPSERVICE.searchName} field of this search">All fields</a><a class="lnk o01sr-crl-e" data-cl-tog>Done</a></div>
       <div class="o01sr-crl-rows">${out.join("")}</div>${o.notes ? `<div class="o01sr-crl-notes">${o.notes}</div>` : ""}</section>`;
   }
   window.O01SRL = { line, rows, order, nOf, KG_MAX, KW_MAX, kst, norm, offer, gdel, offOf };

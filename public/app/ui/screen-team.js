@@ -458,25 +458,36 @@
 
 /* window.O01RTEAM.html(K, { page }) draws the people of the team read of CRM
    (data.js X.team) with the states of their network, e-mail and CRM accounts, for the Team screen and the Team tab of Connections.
-   CRM not available: only the signed-in person, and the line that says why. The server holds no account of another person: that
-   person's network and e-mail accounts read "Not connected". The signed-in person's states come from the account routes (window.O01CONN).
+   CRM not available: only the signed-in person, and the line that says why. Each person keeps their own accounts: the signed-in
+   person's states come from the account routes (window.O01CONN); another member's from GET /api/v3/connections/team-accounts
+   (two states per member, read once: no key and no log of another person); a member that route does not name reads "Not connected".
    CRM is the firm's link: one state for everyone. No figure without a real source is drawn. ---- */
 (() => {
   const F = { nc: false };
   const conn = () => window.O01CONN || null;
   const liveOf = kind => { const c = conn(); try { return !!(c && c.live(kind)); } catch (e) { return false; } };
+  /* the other members' own accounts: { <person id>: { network, email } }, asked once with the first drawing */
+  const TA = { asked: false, people: {} };
+  const theirs = id => TA.people[String(id)] || { network: false, email: false };
+  function askTeamAccounts() {
+    if (TA.asked || (window.AppStore && window.AppStore.off) || !window.AppStore) return;
+    TA.asked = true;
+    fetch("/api/v3/connections/team-accounts").then(r => r.ok ? r.json() : null).then(j => { if (j && j.people && typeof j.people === "object") { TA.people = j.people; again(); } })
+      .catch(e => console.info("[app team] team accounts: " + (e && e.message || e)));
+  }
   const rows = X => {
     const T = X.team || { st: "off", people: [] }, M = window.O01ME || { name: "You", role: null, team: null };
     const list = T.st === "ok" ? T.people.slice() : [];
     if (!list.some(p => p.me)) list.unshift({ id: "me", name: M.name || "Not stated", roleL: M.role || "Not stated", teamName: M.team || null, me: true }); /* the signed-in person is the line the server flagged (me); no email is shown (lane team-no-email) */
     const bd = !!(X.crm && X.crm.available);
-    return list.map(p => ({ ...p, acc: { li: p.me ? liveOf("linkedin") : false, ol: p.me ? liveOf("outlook") : false, bd } })).map(p => ({ ...p, nc: !p.acc.li || !p.acc.ol || !p.acc.bd }));
+    return list.map(p => ({ ...p, acc: { li: p.me ? liveOf("linkedin") : theirs(p.id).network, ol: p.me ? liveOf("outlook") : theirs(p.id).email, bd } })).map(p => ({ ...p, nc: !p.acc.li || !p.acc.ol || !p.acc.bd }));
   };
   const st = (K, on, firm) => on ? `<span class="pill t-good o01rt-st">${K.ic("circle-check")}${firm ? "Connected, firm link" : "Connected"}</span>` : `<span class="pill t-warn o01rt-st" data-rt-nc>${K.ic("circle-alert")}Not connected</span>`;
   const ini = n => String(n || "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
   const row = (K, p, i) => `<div class="o01rt-tr" data-rt-row="${K.esc(String(p.id))}" style="--i:${Math.min(i || 0, 12)}"><span class="o01rt-who"><span class="av" style="--s:30px">${K.esc(ini(p.name))}</span><span class="t"><b>${K.esc(p.name || "Not stated")}${p.me ? "<em>you</em>" : ""}</b></span></span>
     <span>${K.esc(p.roleL || "Not stated")}</span><span>${st(K, p.acc.li)}</span><span>${st(K, p.acc.ol)}</span><span>${st(K, p.acc.bd, true)}</span></div>`;
   function html(K, o = {}) {
+    askTeamAccounts();
     if (!F.asked && conn() && conn().refresh && !(window.AppStore && window.AppStore.off)) { F.asked = true; setTimeout(() => conn().refresh(), 0); } /* the signed-in person's own accounts, read once */
     const X = window.O01X || window.O01(K), T = X.team || { st: "off" }, all = rows(X), ncN = all.filter(p => p.nc).length;
     const shown = F.nc ? [...all.filter(p => p.nc), ...all.filter(p => !p.nc)] : all;

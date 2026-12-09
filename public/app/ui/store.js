@@ -154,7 +154,8 @@
        pushed by any path, a list read before uids) gets it here, before its first write; FRESH holds the uids given this way and at load */
     if (!OVR[key] && typeof rules[key] === "function" && rules[key].ids === true && Array.isArray(docs[key])) docs[key].forEach(x => { if (x && typeof x === "object" && !Array.isArray(x) && x[NID] == null) { x[NID] = uid(); FRESH.add(x[NID]); } });
     const body = JSON.stringify({ value: OVR[key] || { v: ver[key], d: docs[key] }, base: key in at ? at[key] : null, gen: GEN }); /* OVR: a body given by saveBody, else the page's document */
-    const r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body });
+    /* the page is going away (pagehide): keepalive lets the write outlive the page; a browser takes at most 64 KB of such bodies in flight */
+    const r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body, ...(LEAVING && body.length < KEEPALIVE_MAX ? { keepalive: true } : {}) });
     if (r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* no JSON body */ } if (j && j.at) at[key] = j.at; seen[key] = JSON.stringify(JSON.parse(body).value); }
     return r;
   }
@@ -277,7 +278,14 @@
     if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error.code)) || ("the AI answered " + r.status));
     return j;
   }
-  window.addEventListener("pagehide", () => { if (dirty.size) flush(); });
+  /* J10.9: a save still waiting (the 0.4 s grouping) when the page goes away (a reload, a closed tab) was lost: flush() sent one key, awaited
+     it, and the page was gone before the next; that write itself was cut ("aborted" in the server log). Now every waiting key leaves at once,
+     with keepalive. A write that fails stays waiting, for this page if it comes back (back and forward cache). */
+  var LEAVING = false, KEEPALIVE_MAX = 60000; /* var: read by put(), which may run before this line is reached */
+  const sendAll = () => { if (OFF || OLDER || !dirty.size) return; LEAVING = true; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
+    ks.forEach(k => { inflight++; put(k).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; }); }); };
+  window.addEventListener("pagehide", sendAll);
+  window.addEventListener("pageshow", () => { LEAVING = false; if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
   document.addEventListener("DOMContentLoaded", badge);
   window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, keys: () => Object.keys(docs) };
   /* The shared data of the kit (people, need, criteria, home figures) is one stored document. */

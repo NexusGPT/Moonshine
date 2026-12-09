@@ -48,9 +48,37 @@ const loaderOnly = (ctx, key) => { if (key.startsWith(LOADER_ONLY)) ctx.fail("fo
 /* The key documents of the connectors (usecases/connections/connector-keys.mjs): server-only, by bare key or "@server/" name. */
 export const SERVER_ONLY = Object.freeze(["connector-keys", "provider-keys"]);
 const serverOnly = (ctx, key) => { if (SERVER_ONLY.includes(key.replace(/^@server\//, ""))) ctx.fail("forbidden", "the keys of the connectors stay on the server", "key"); };
-/* The two statements of the list read: a scope's rows, or the normal rows; neither carries a loader row. */
+/* A person's own documents (PERSONAL): one row per person, "own/<user id>/<key>" (a scope's prefix in front, as for any row).
+   The page reads and writes them under the bare key, as before; the route picks the caller's own row. A key with "/" cannot be
+   typed by a page (KEY), so no page reaches another person's row; the list reads never answer another person's rows, nor an
+   older shared row under the bare key. Beside each own document the route keeps "own/<user id>/who" { email }, written on each
+   save of the person's own document, so the server can tell which member of the team read of the CRM the person is
+   (usecases/connections/team-accounts.mjs); it is never answered to a page. */
+export const PERSONAL = Object.freeze(["x.connections"]);
+export const OWN = "own/";
+export const ownPrefix = (owner) => `${OWN}${encodeURIComponent(String(owner))}/`;
+/* the owner of the caller's own rows: the person's id; the app's own token without a person: "app" */
+export const ownerOf = (c) => c.userId ?? (c.email ? `email:${String(c.email).trim().toLowerCase()}` : "app");
+const rowKey = (pre, key, me) => (PERSONAL.includes(key) ? pre + ownPrefix(me.owner) + key : pre + key);
+/* The two statements of the list read: a scope's rows, or the normal rows; neither carries a loader row. The own rows are left
+   out after the read (listDocs), never answered. */
 export const LIST_SCOPED = `select key, value, updated_at::text as at from app_state where left(key, length($1)) = $1 and substr(key, length($1) + 1, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
 export const LIST_NORMAL = `select key, value, updated_at::text as at from app_state where left(key, 1) <> '@' and left(key, ${LOADER_ONLY.length}) <> '${LOADER_ONLY}'`;
+/** The caller's own documents of a scope ("" normal): { <bare key>: { value, at } }, PERSONAL keys only. */
+export async function readOwn(db, pre, owner) {
+  const p = pre + ownPrefix(owner);
+  const { rows } = await db.query(LIST_SCOPED, [p]);
+  const out = {};
+  for (const r of rows) { const k = r.key.slice(p.length); if (PERSONAL.includes(k)) out[k] = { value: r.value, at: r.at }; }
+  return out;
+}
+/** The list read's rows and the caller's own documents in one { docs, at }: a bare PERSONAL row (an older shared one) is never answered. */
+export function listDocs(rows, pre, skip, own) {
+  const docs = {}, at = {};
+  for (const r of rows) { const k = r.key.slice(pre.length); if (k.startsWith(OWN) || PERSONAL.includes(k) || skip.some((x) => k.startsWith(x))) continue; docs[k] = r.value; at[k] = r.at; }
+  for (const [k, d] of Object.entries(own)) { if (skip.some((x) => k.startsWith(x))) continue; docs[k] = d.value; at[k] = d.at; }
+  return { docs, at };
+}
 
 /* The key prefixes of ?skip, or []. */
 function skipOf(ctx) {
@@ -77,8 +105,9 @@ async function caller(ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
-  return { userId: c.userId ?? null, email: c.email ?? null };
+  return { userId: c.userId ?? null, email: c.email ?? null, owner: ownerOf(c) };
 }
+const answerMe = (me) => ({ userId: me.userId, email: me.email });
 
 export const routes = [
   {
@@ -90,23 +119,22 @@ export const routes = [
       const skip = skipOf(ctx);
       await ensure(ctx.db);
       const { rows } = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
-      const docs = {}, at = {};
-      for (const r of rows) { const k = r.key.slice(pre.length); if (skip.some((x) => k.startsWith(x))) continue; docs[k] = r.value; at[k] = r.at; }
-      return { docs, at, me };
+      const { docs, at } = listDocs(rows, pre, skip, await readOwn(ctx.db, pre, me.owner));
+      return { docs, at, me: answerMe(me) };
     },
   },
   {
     method: "GET",
     path: "/api/v3/state/:key",
     handler: async (ctx) => {
-      await caller(ctx);
+      const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);
       if (!KEY.test(key)) ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
       loaderOnly(ctx, key);
       const pre = scopeOf(ctx);
       await ensure(ctx.db);
-      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [pre + key])).rows[0];
+      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [rowKey(pre, key, me)])).rows[0];
       if (!cur) ctx.fail("not-found", "no document under this key");
       return { key, value: cur.value, at: cur.at };
     },
@@ -126,7 +154,11 @@ export const routes = [
       if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
       if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: "this page runs an older version of Moonshine: reload the page to save", field: "gen" } }); return undefined; }
       await ensure(ctx.db);
-      const row = [pre + key, JSON.stringify(body.value), me.userId ?? me.email ?? null];
+      const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
+      if (PERSONAL.includes(key) && me.email) await ctx.db.query(
+        `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+         on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by where app_state.value is distinct from excluded.value`,
+        [pre + ownPrefix(me.owner) + "who", JSON.stringify({ email: String(me.email).trim().toLowerCase() }), row[2]]);
       if (body.base === undefined) { /* an old page: last writer wins, as before */
         const { rows } = await ctx.db.query(
           `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
@@ -139,7 +171,7 @@ export const routes = [
         ? await ctx.db.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at", row)
         : await ctx.db.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4 returning updated_at::text as at", [...row, body.base]);
       if (rows[0]) return { ok: true, key, at: rows[0].at };
-      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [pre + key])).rows[0];
+      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [row[0]])).rows[0];
       ctx.json(409, { error: { code: "conflict", message: "the document changed since this page read it", field: "base" }, current: { value: cur ? cur.value : null, at: cur ? cur.at : null } });
       return undefined;
     },

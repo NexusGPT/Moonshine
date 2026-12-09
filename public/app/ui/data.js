@@ -173,7 +173,7 @@ window.O01 = function (K) {
     { t: `Review ${N0.new || 5} new people`, s: N0.need || "", due: "Today", tone: "info", ic: "sparkles", go: "o01-people" },
     ...(by(window.APPWORDS.KEY.replied)[0] ? [{ t: `Reply to ${K.first(by(window.APPWORDS.KEY.replied)[0])}`, s: `${AWS(3)} yesterday on ${window.APPSERVICE.network}`, due: "Today", tone: "warn", ic: "reply", go: "o01-inbox" }] : []),
     { t: "Send 2 profiles to the client", s: N0.need || "", due: N0.closes || "11 December", tone: "mute", ic: "file-check-2", go: "o01-need" },
-    { t: `Sign in again to LinkedIn Recruiter`, s: "Connections", due: "Blocked", tone: "bad", ic: "plug", go: "o01-connections" },
+    { t: `Sign in again to ${window.APPSERVICE.search}`, s: "Connections", due: "Blocked", tone: "bad", ic: "plug", go: "o01-connections" },
   ];
   const searches = REAL ? [] : [
     { name: `${window.APPSERVICE.searchHead}, exact title`, src: "LinkedIn", ic: "linkedin", sched: "Every weekday at 07:00", found: 10, fresh: N0.new || 5, state: "Scheduled" },
@@ -405,7 +405,7 @@ window.O01 = function (K) {
     decide: p => { forget(p); p.score = score(p); p.gate = musts.every(c => read(p, c).status !== "not_met"); return p; } };
   /* empty-states r3: the sample's tasks, searches, week figures and CRM requests, hidden the same way (read only, never written) */
   const titleShown = t => needs.some(n => nm(n.need) === nm(t));
-  const hideTasks = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, t => !!t && (([...HN].some(i => nm(RAWN[i].need) === nm(t.s)) && !titleShown(t.s)) || (nm(t.t) === "sign in again to linkedin recruiter" && nm(t.s) === "connections") || nm(t.s) === "replied yesterday on linkedin"));
+  const hideTasks = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, t => !!t && (([...HN].some(i => nm(RAWN[i].need) === nm(t.s)) && !titleShown(t.s)) || (nm(t.t) === nm(`Sign in again to ${window.APPSERVICE.search}`) && nm(t.s) === "connections") || nm(t.s) === "replied yesterday on linkedin"));
   const hideSearches = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need)) || sampleSearch0(s)));
   const hideCrm = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c)));
   const hideWeeks = W => !REAL || !HIDE_SAMPLE || !W || JSON.stringify(W.linkedin) !== JSON.stringify(weeks0.linkedin) || JSON.stringify(W.app) !== JSON.stringify(weeks0.app) ? W

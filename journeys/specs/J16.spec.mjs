@@ -75,7 +75,10 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   const P04 = roster[3], P06 = roster[5]; // P04 and P06 of the plan: the people of the sample threads "dragos" and "esra" (screen-inbox.js:33, places 3 and 5)
   const me = { n: "Ilse Marvent", i: "IM", me: true, ind: [], rev: 0, rep: 1, int: 0 };
   await plant.state("data", plantedData(roster, petra));
-  await plant.state("x.needs", { v: "1.2", d: [need1(me)] });
+  // the open need with its criteria where the page's writer stores them (plant.criteria, as J13 and J25): the fit of an application
+  // asks the AI step with the open needs and their criteria (screen-inbox.js fitAsk)
+  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
+  await plant.doc("x.needs", await plant.criteria([{ ...need1(me), crit: [crit("c1", "Data pipelines", 60), crit("c2", "Cloud platforms", 40)] }]));
   // x.inbox keeps only the state of each conversation (screen-inbox.js:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
   const answered = { unread: false, own: 0, status: "answered", snooze: null, archived: false, need: 0, added: false, replies: [] };
   const waiting = (person) => ({ ...answered, status: "waiting", person });
@@ -172,8 +175,11 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     MSG = "J16: expected: every conversation listed";
     // the other waiting reply is answered as in J16#4 (U, mod Enter, E), Q11
     await go(page.locator('[data-s-th="esra"]'));
+    // each key waits for what the one before drew, as in J16#4: the draft, then its dry-run letter, then E marks it done
     await page.keyboard.press("u");
+    await expect(at(page, "draftDry"), "J16: expected: every conversation listed (the draft of the other reply)").toContainText("Not sent: dry run");
     await page.keyboard.press("Meta+Enter");
+    await expect(at(page, "dryLetter"), "J16: expected: every conversation listed (the other reply as a dry run)").toHaveCount(1);
     await page.keyboard.press("e");
     await page.keyboard.press("Escape");
     await expect(at(page, "readingZone"), "J16: expected: every conversation listed (nobody waits on you)").toHaveText(/Nobody waits on you|wait on you/);

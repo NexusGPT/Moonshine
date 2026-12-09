@@ -116,3 +116,19 @@ test("a journey that passed whole outside the list is named; a failed or listed 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("the survey counts each step: held, failed, or not run (which does not hold either)", async () => {
+  const { surveyOf, surveyLineOf } = await import("../journeys/run.mjs");
+  const steps = { "J91#1": "plants", "J91#2": "waters", "J91#3": "picks", "J91#4": "rests", "J92#1": "opens" };
+  const lines = [
+    { journey: "J91", step: 1, hold: true }, { journey: "J91", step: 2, hold: false, message: "invented failure" },
+    { journey: "J91", step: 3, hold: true }, { journey: "J93", step: 1, hold: true },
+  ];
+  const s = surveyOf(lines, steps, ["J91", "J92"]);
+  assert.equal(s.hold, 2);
+  assert.equal(s.all, 5);
+  assert.equal(surveyLineOf(s.rows[0]), "J91: 2 of 4 steps hold; fail #2; did not run #4");
+  assert.equal(surveyLineOf(s.rows[1]), "J92: 0 of 1 steps hold; did not run #1");
+  assert.equal(s.rows[0].messages[2], "invented failure");
+});
+

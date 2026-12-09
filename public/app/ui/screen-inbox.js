@@ -150,7 +150,14 @@
       M.forEach(m => { const p = madeAt(K, m, ids); if (p < 0 || TH.some(t => t.id === m.id)) return; const at = TH.map(t => t.p).lastIndexOf(p); TH.splice(at + 1, 0, made(K, m, p)); }); }
     return DD; };
   const C = t => DD.c[t.id] || (DD.c[t.id] = { unread: !!t.unread, own: t.own, status: t.wait ? "waiting" : "answered", snooze: null, archived: false, need: t.need ? t.need.i : null, added: false, person: null, replies: [] });
-  const keep = () => window.AppStore.save("x.inbox");
+  /* a change of the Inbox is written at once, not at the store's next round: it is kept across a reload that comes right after */
+  /* the open conversation of this tab, kept for a reload */
+  const SEL = { get: () => { try { return sessionStorage.getItem("app.inbox.sel") || ""; } catch (e) { return ""; } }, put: v => { try { sessionStorage.setItem("app.inbox.sel", v || ""); } catch (e) { /* no session storage: a reload opens the list alone */ } } };
+  /* one write after the other: the save is asked once every write on its way answered (AppStore.flush with nothing waiting resolves
+     when the writes in flight end), so it carries the version the write before made and meets no conflict to merge */
+  let saving = Promise.resolve();
+  const keep = () => { const S = window.AppStore; if (typeof S.flush !== "function") return S.save("x.inbox");
+    saving = saving.then(() => S.flush()).then(() => { S.save("x.inbox"); return S.flush(); }).catch(e => console.info("[app inbox] save: " + (e && e.message || e))); };
   /* a dry-run reply and a done mark are written at once, not after the store's short wait: a reload right after keeps them */
   const keepNow = () => { keep(); if (typeof window.AppStore.flush === "function") window.AppStore.flush(); };
   const archN = () => (TH || []).filter(t => DD && C(t).archived).length;
@@ -376,14 +383,16 @@
 
   /* ---------------- the fit of an application (a stored conversation): the AI step "fit an applicant to a need" ---------------- */
   /* POST /api/v3/ai/inbox { kind: "application" }: the lines are the person's messages and the label of the CV; the needs are the open
-     needs with their criteria, named by place ("n<k>", "c<k>"). Asked once per conversation; the answer (or the failure) is kept in FIT. */
+     needs, each with its own criteria (X.critOf), named by place ("n<k>", "c<k>"); a need with no criterion is left out (the step reads 1 to 12 per need).
+     Asked once per conversation; the answer (or the failure) is kept in FIT. */
   const FIT = {};
   const fitAsk = (K, X, t) => {
     const lines = t.msgs.filter(m => m.by === "them" && m.t).map(m => m.t).concat(t.msgs.filter(m => m.file).map(m => "CV: " + m.file.join(", ")));
-    const crit = (X.model && X.model.crit || []).slice(0, 12).map((cr, k) => ({ id: "c" + (k + 1), kind: cr.must ? "must" : "nice", question: String(cr.name), levels: cr.must ? [] : [{ s: 1, t: "Not shown" }, { s: 10, t: "Fully shown" }] }));
+    const critOf = n => { let L = []; try { L = typeof X.critOf === "function" ? X.critOf(n) : n === X.open && X.model ? X.model.crit : []; } catch (e) { L = []; }
+      return (L || []).slice(0, 12).map((cr, k) => ({ id: "c" + (k + 1), kind: cr.must ? "must" : "nice", question: String(cr.name), levels: cr.must ? [] : [{ s: 1, t: "Not shown" }, { s: 10, t: "Fully shown" }] })); };
     const open = X.openNeeds().map(o => o.n).slice(0, 5);
     FIT[t.id] = { wait: true };
-    Promise.resolve().then(() => window.AppStore.ai("inbox", { kind: "application", lines, needs: crit.length ? open.map((n, k) => ({ id: "n" + (k + 1), title: n.need, criteria: crit })) : [] }))
+    Promise.resolve().then(() => window.AppStore.ai("inbox", { kind: "application", lines, needs: open.map((n, k) => ({ id: "n" + (k + 1), title: n.need, criteria: critOf(n) })).filter(x => x.criteria.length) }))
       .then(r => { const k = r && r.need ? +String(r.need.id).slice(1) - 1 : -1; FIT[t.id] = { need: open[k] || null, score: r ? r.score : null, reason: r && r.reason || "", sample: !!(r && r.sample) }; })
       .catch(e => { FIT[t.id] = { fail: String((e && e.message) || e) }; })
       .then(() => { if (Q.sel === t.id && Q.prof) again(K); });
@@ -440,11 +449,14 @@
       const X = data(K); threads(K); doc(K); const T = TH.filter(x => !C(x).archived);
       if (!TH.length) { Q.last = st; Q.sel = null; Q.sheet = false; Q.draft = false; Q.prof = false; return none(K); } /* the first day: nothing to list yet */
       if (st !== Q.last) { Q.last = st; Object.assign(Q, { sel: { thread: "dragos", draft: "dragos", application: "fahd", beside: "dragos", newthread: "dragos" }[st] || null, turn: st === "filter" || st === "empty" ? "me" : "all", who: null, open: new Set(), menu: null, beside: st === "beside" ? "dragos-li" : null, nt: st === "newthread" ? { p: 3, ch: "ol", need: X.open.i } : null, list: false, fx: null, osel: null, ch: "all", need: null, q: "", draft: st === "draft", text: {}, done: new Set(st === "empty" ? T.filter(t => t.wait).map(t => t.id) : []), sheet: false, pick: null, fmenu: false, hmenu: false, more: false, prof: st === "thread" || st === "application", crit: true, sec: { thr: true, det: true, next: true, hist: true }, lt: 0, st: null, keep: false, ai: null, auto: !X.real, slide: false }); }
+      /* the conversation open in this tab before a reload opens again (sessionStorage, this tab only; a thread that is gone is not opened) */
+      if (!Q.restored) { Q.restored = true; const was = SEL.get(); if (!Q.sel && was && TH.some(x => x.id === was)) Q.sel = was; }
       /* 6 Dec (side bar, "Replies waiting" of a need): the desk opens filtered on that need (window.O01INBOXNEED = the need's place, read once) */
       if (window.O01INBOXNEED != null) { const ni = +window.O01INBOXNEED; window.O01INBOXNEED = null; if (XX.needs[ni]) { Q.need = ni; Q.turn = "all"; } }
       const rows = (Q.turn === "arch" ? TH.filter(x => C(x).archived) : T.filter(inTurn)).filter(x => chOk(x) && ndOk(x) && whoOk(x));
       /* the sample desk opens on the first conversation that waits on the reader (signed in, the list opens alone until a row is picked); a conversation the reader closed stays closed */
       if (Q.auto) { Q.auto = false; if (!Q.sel) { const f = rows.find(x => grpOf(x) === "me"); Q.sel = f ? f.id : null; } }
+      SEL.put(Q.sel);
       const t = Q.sel ? tOf(Q.sel) : null; if (t && C(t).unread) { C(t).unread = false; keep(); }
       /* the person of the thread just opened is unfolded once; a fold by hand stays */
       if (t && Q.osel !== t.id) { Q.osel = t.id; Q.open.add(t.p); }
@@ -618,6 +630,7 @@
   }
   function addOk(K) {
     const t = tOf(Q.sel), X = data(K); if (!t || Q.pick == null) return;
-    const c = C(t); c.need = Q.pick; c.added = true; if (c.own == null) c.own = ME; ensurePerson(K, t); keep(); const n = X.needs[Q.pick]; Q.sheet = false; Q.pick = null; again(K); K.toast(`Added to ${n.need}. Nothing was sent.`);
+    /* an application added to a need is handled: it no longer waits on anyone (the person is in the need; nothing is sent) */
+    const c = C(t); c.need = Q.pick; c.added = true; if (c.own == null) c.own = ME; if (t.kind && c.status === "waiting") c.status = "answered"; ensurePerson(K, t); keep(); const n = X.needs[Q.pick]; Q.sheet = false; Q.pick = null; again(K); K.toast(`Added to ${n.need}. Nothing was sent.`);
   }
 })();

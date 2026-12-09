@@ -37,7 +37,7 @@ const LOC = {
   reason: { sel: "[data-s-reason]", src: "public/app/ui/screen-team.js:270", screen: "o01-team", pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button"] },
   broughtBack: { sel: ".o01tm-done", src: "journeys/seed-drives/drive-team.mjs:60", screen: "o01-team", pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button", "key:b"] },
   backRow: { sel: ".o01tm-or.o01tm-bk2", src: "journeys/seed-drives/drive-team.mjs:60", screen: "o01-team", pre: ['.o01tm-tabs [data-s-tab="rules"]', ".o01tm-or >> nth=1 >> button", "key:b"] },
-  connTabTeam: { sel: '[data-cn-tab="team"]', src: "journeys/seed-drives/drive-team.mjs:", screen: "o01-connections", pre: [] },
+  connTabTeam: { sel: '[data-cn-tab="team"]', src: "public/app/ui/screen-connections.js (the tabs of the page head)", screen: "o01-connections", pre: [] },
   connMemberRows: { sel: ".o01cn-trw:not(.th)", src: "journeys/seed-drives/drive-connections.mjs:56", screen: "o01-connections&state=team", pre: [] },
   connNeedsAttention: { sel: '[data-cn-tf="need"]', src: "journeys/seed-drives/drive-connections.mjs:57", screen: "o01-connections&state=team", pre: [] },
   connRemind: { sel: "[data-cn-remind]", src: "journeys/seed-drives/drive-connections.mjs:58", screen: "o01-connections&state=team", pre: ["[data-cn-tf=\"need\"]"] },
@@ -87,7 +87,9 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     { ch: "inv", d: 0, b: "Hello {first}" }, { ch: "msg", d: 7, b: "A second message for {first}", cond: "Once the invitation is accepted" }] }],
     enrolled: { [seqId]: roster.slice(0, 2).map((p) => p.id) }, runs: {}, tests: [] } }); // second messages due for P01 and P02
   const acc = (kind, state) => ({ kind, state, real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } });
-  await plant.state("x.connections", { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "ok") }, log: [], range: "7 days", team: "Data platform" } }); // R2's messaging account not connected
+  // x.connections is a person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL): L1's own, under the
+  // test identity L1 signs in with (journeys/lib/signin.mjs CAST.L1.fixture); R2 has none, so R2's accounts read not connected
+  await plant.state("own/partner-helene/x.connections", { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "ok") }, log: [], range: "7 days", team: "Data platform" } }); // R2's messaging account not connected
   const team = async () => (await plant.sql("select value from app_state where key = 'x.team'"))[0].value.d;
 
   await step("J18#1", async () => {

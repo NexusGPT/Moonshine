@@ -13,10 +13,11 @@
    step    step("J3#4", async () => { ... })              the words come from the "does" column of docs/JOURNEYS.md (or journeys/steps.json)
            step("J3#4", "runs git push", async () => {})  the words given here win
            A step is a named block of the test. When it throws, the runner prints the journey number,
-           the step number and the step's words (journeys/lib/reporter.mjs). */
+           the step number and the step's words (journeys/lib/reporter.mjs). In a survey run
+           (JOURNEYS_SURVEY_FILE) a failed step is written down and the journey goes on. */
 
 import { test as base, expect } from "@playwright/test";
-import { mkdirSync, rmSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync } from "node:fs";
 import { readJourneySource } from "../../scripts/journey-steps.mjs";
 import path from "node:path";
 import { allocator, keyOfSpec } from "./ids.mjs";
@@ -52,16 +53,36 @@ export function stepTitle(id, words) {
   return `${id} ${w}`;
 }
 
+/* The survey (node journeys/run.mjs --survey sets JOURNEYS_SURVEY_FILE): every step is written to that file as it ends,
+   { journey, step, hold, message? }, and a failed step does not end the journey: the next step runs. */
+function surveyLine(id, hold, error) {
+  const file = process.env.JOURNEYS_SURVEY_FILE;
+  if (!file) return;
+  const { journey, number } = parseStepId(id);
+  const message = error ? String(error.message ?? error).replace(/\u001b\[[0-9;]*m/g, "").split("\n").find((l) => l.trim()) ?? "" : undefined;
+  appendFileSync(file, `${JSON.stringify({ journey, step: number, hold, ...(message !== undefined ? { message } : {}) })}\n`);
+}
+
 export function step(id, wordsOrBody, maybeBody) {
   const body = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
   if (typeof body !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
-  return test.step(stepTitle(id, words), body);
+  if (!process.env.JOURNEYS_SURVEY_FILE) return test.step(stepTitle(id, words), body);
+  return test.step(stepTitle(id, words), async () => {
+    try {
+      await body();
+      surveyLine(id, true);
+    } catch (e) {
+      surveyLine(id, false, e);
+    }
+  });
 }
 
 export const test = base.extend({
   // The runner's parts hang off `app` (journeys/lib/parts.mjs); what they started is stopped when the test ends, passed or failed.
   app: async ({ context, browser }, use, testInfo) => {
+    // a survey runs every step, failed ones too: the journey gets four times its usual time
+    if (process.env.JOURNEYS_SURVEY_FILE) testInfo.setTimeout(testInfo.timeout * 4);
     const { app, teardown } = await buildApp({ env: process.env, context, browser, testInfo });
     // rule T3: a test starts with none of the page documents (app_state keys the page reads) another test planted
     if (app.databaseUrl) { const p = plantFor(app.databaseUrl); try { await p.resetPageDocs(); } finally { await p.close(); } }

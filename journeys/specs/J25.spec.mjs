@@ -69,8 +69,8 @@ test("J25: Know everything about one client", async ({ page, app, ids, plant }) 
   // the criteria and weights of the team Data platform, kept with its needs as the page stores them (plant.criteria)
   const crit = [["c1", "Data pipelines", 50], ["c2", "Cloud platforms", 30], ["c3", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }));
   const needs = await plant.criteria([need(0, "Data engineer"), need(1, "Backend developer")].map((x) => ({ ...x, crit })));
-  await plant.state("x.needs", { v: "1.2", d: needs }); // N1 and N2
-  await plant.state("x.inbox", { v: 1, d: { c: { dragos: { unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person: 3, replies: [] } } } });
+  await plant.doc("x.needs", needs); // N1 and N2 (plant.doc writes the page's own envelope, its version read from the page)
+  await plant.doc("x.inbox", { c: { dragos: { unread: false, own: 0, status: "waiting", snooze: null, archived: false, need: 0, added: false, person: 3, replies: [] } } });
 
   await step("J25#1", async () => {
     MSG = "J25: expected: the client opens beside the list";

@@ -1,5 +1,5 @@
-/* The hourly check of a person's own accounts: each connected own account of the Connections screen's document
-   x.connections is tested through its connector's own connect.test(), and the result is written where the screen reads
+/* The hourly check of every person's own accounts: each connected own account of each person's own document of the
+   Connections screen (x.connections, one row per person: "own/<user id>/x.connections", routes/v3/state.mjs PERSONAL) is tested through its connector's own connect.test(), and the result is written where the screen reads
    it (public/app/ui/screen-connections.js, view, banner, heat):
 
      accounts.<id>.state "down", .reason, .downAt   an account whose test failed (the screen draws it "stopped",
@@ -13,8 +13,12 @@
    does not end within TEST_MS counts as a failed test. */
 
 import { readDoc, updateDoc } from "./docs.mjs";
+import { OWN } from "../routes/v3/state.mjs";
+import { ensureState } from "../crm-copy/schema.mjs";
 
 export const KEY = "x.connections";
+/* the own rows of every person, in the normal documents (a test scope's rows start with "@") */
+const OWN_ROWS = `select key from app_state where left(key, ${OWN.length}) = '${OWN}' and right(key, ${KEY.length + 1}) = '/${KEY}' order by key`;
 /* the screen's own accounts (screen-connections.js OWN), id -> connector kind */
 export const OWN_ACCOUNTS = Object.freeze({ li: "messaging", pd: "people-search" });
 const CONNECTED = new Set(["ok", "fresh", "fixed"]);
@@ -49,14 +53,29 @@ export async function testAccount(connector) {
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runConnectionsCheck({ db, connectors, now = new Date() }) {
-  const cur = await readDoc(db, KEY);
+  await ensureState(db);
+  const { rows } = await db.query(OWN_ROWS);
+  let checked = 0, people = 0;
+  const stopped = [];
+  for (const { key } of rows) {
+    const r = await checkOne({ db, key, connectors, now });
+    if (!r.checked) continue;
+    people++; checked += r.checked; stopped.push(...r.stopped);
+  }
+  if (!checked) return { ok: true, note: rows.length ? "no connected account to check" : "no accounts to check" };
+  return { ok: true, note: `${checked} account${checked === 1 ? "" : "s"} of ${people} ${people === 1 ? "person" : "people"} checked` + (stopped.length ? `; stopped: ${stopped.length}` : "") };
+}
+
+/* one person's own document: { checked, stopped: [id] } */
+async function checkOne({ db, key, connectors, now }) {
+  const cur = await readDoc(db, key);
   const D = inner(cur?.value);
-  if (!D || !D.accounts || typeof D.accounts !== "object") return { ok: true, note: "no accounts to check" };
+  if (!D || !D.accounts || typeof D.accounts !== "object") return { checked: 0, stopped: [] };
   const due = Object.entries(OWN_ACCOUNTS).filter(([id]) => {
     const a = D.accounts[id];
     return a && CONNECTED.has(a.state) && !a.paused;
   });
-  if (!due.length) return { ok: true, note: "no connected account to check" };
+  if (!due.length) return { checked: 0, stopped: [] };
   const at = now.toISOString();
   const results = [];
   for (const [id, kind] of due) {
@@ -64,7 +83,7 @@ export async function runConnectionsCheck({ db, connectors, now = new Date() }) 
     const out = entry?.connector ? await testAccount(entry.connector) : { ok: false, reason: `no ${kind} connector is loaded` };
     results.push({ id, kind, name: entry?.name ?? null, ...out });
   }
-  await updateDoc(db, KEY, (value) => {
+  await updateDoc(db, key, (value) => {
     const d = inner(value);
     if (!d || !d.accounts) return null;
     d.log = Array.isArray(d.log) ? d.log : [];
@@ -79,6 +98,5 @@ export async function runConnectionsCheck({ db, connectors, now = new Date() }) 
     d.log.length = Math.min(d.log.length, LOG_KEEP);
     return value;
   });
-  const stopped = results.filter((r) => !r.ok).map((r) => r.id);
-  return { ok: true, note: `${results.length} account${results.length === 1 ? "" : "s"} checked` + (stopped.length ? `; stopped: ${stopped.join(", ")}` : "") };
+  return { checked: results.length, stopped: results.filter((r) => !r.ok).map((r) => r.id) };
 }

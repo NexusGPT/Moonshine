@@ -6,8 +6,9 @@
    PUT    /api/v3/connections/default          admin; { kind: "people search", provider: "renidly" | "pdl" }: only a provider with a key
           -> { ok, defaults: { people } }
    POST   /api/v3/connections/:id/test         admin; ONE test call with the key the server uses now -> { ok, works, reason?, note? }
-   Who is an admin (V4): Moonshine knows no admin mark (identity/caller.mjs gives a person's id only; identity/person-query.mjs knows the roles
-   member and partner), so the setting APP_ADMIN_USERS names the admins: user ids, comma separated. Nobody named: every write answers 403.
+   Who is an admin (V4): the administrator of the installation, as the sign-in connector's own session says (identity/caller.mjs:
+   administrator true, the first account of an installation), and every user id the setting APP_ADMIN_USERS names (comma separated).
+   With nobody named there, only the administrator writes; every other caller's write answers 403.
    Every write is one line of the log: who, which provider, which act; never the key. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -22,6 +23,12 @@ import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.mjs";
+import { readTeamAccounts } from "../../usecases/connections/team-accounts.mjs";
+
+/* GET /api/v3/connections/team-accounts   every signed-in person of the app: the states of each member's own accounts for the
+          Team screen and the Team tab of Connections -> { people: { <person id>: { network, email } }, members: { <member id>: { network, email } } }
+          (usecases/connections/team-accounts.mjs): two states per
+          member, never a key, an e-mail or a log line of another person. */
 
 /* The cards of the connectors of the settings (usecases/connections/connector-keys.mjs), next to the providers above:
    GET  /api/v3/connections                       -> also { cards: [Card] }, Card = { kind, kindWords, name, label,
@@ -62,8 +69,11 @@ async function reader(ctx) {
   return c;
 }
 function adminOf(c) {
+  // The administrator of the installation (the first account of the sign-in connector) may type a key; the setting below
+  // names further people by id.
+  if (c.via === "session" && c.userId && c.administrator === true) return { admin: true, reason: null };
   const list = admins();
-  if (!list.length) return { admin: false, reason: `no admin is named on this server (the setting ${ADMINS_VAR} names nobody), so nobody can change a provider` };
+  if (!list.length) return { admin: false, reason: `only the administrator of this installation can change a provider's key or default (the setting ${ADMINS_VAR} names nobody else)` };
   if (c.via !== "session" || !c.userId || !list.includes(String(c.userId))) return { admin: false, reason: "only an admin of the firm can change a provider's key or default" };
   return { admin: true, reason: null };
 }
@@ -146,6 +156,15 @@ async function one(ctx, id, a) {
 }
 
 export const routes = [
+  {
+    method: "GET",
+    path: "/api/v3/connections/team-accounts",
+    handler: async (ctx) => {
+      await reader(ctx);
+      if (!dbUsable(ctx)) return { people: {} };
+      return readTeamAccounts(ctx.db);
+    },
+  },
   {
     method: "GET",
     path: "/api/v3/connections",

@@ -73,7 +73,8 @@
   function safeMsg(m, fallback) { const t = String(m || "").trim(); if (!t || SECRETY.test(t)) { if (t) console.info("[app connections] " + t); return fallback; } return t; }
   const cap1 = s => { const t = String(s || ""); return t ? t[0].toUpperCase() + t.slice(1) : t; };
   const keyOf = c => c.kind + "/" + c.name;
-  /* A person's own accounts in x.connections: messaging (li) and the people search (pd). Their card says the account's own state
+  /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
+     answers only the caller's: routes/v3/state.mjs PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
      over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes. */
   const OWN = { "messaging": "li", "people-search": "pd" };
   /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
@@ -97,7 +98,7 @@
     ST.save("x.connections");
     return ST.flush().catch(e => console.info("[app connections] save: " + (e && e.message || e)));
   }
-  const N = { cards: null, me: null, err: "", busy: {}, msg: {}, open: null, ev: null, all: null, copy: null, asked: false };
+  const N = { cards: null, me: null, err: "", busy: {}, msg: {}, open: null, ev: null, all: null, copy: null, asked: false, tab: "connectors" };
   /* the sample of ?nostore=1: invented, as the picked page draws it */
   const SAMPLE = () => [
     { kind: "crm", kindWords: "CRM", name: "sample", label: "Invented CRM of the sample agency", state: "waits for its key", source: null, last4: null, can: ["test"] },
@@ -186,6 +187,58 @@
       N.copy = { busy: false, line: run ? `The last copy ${run.state || "ended"}` : "No copy has run yet.", rows, counts }; redraw();
     };
     step();
+  }
+
+  /* ---------- the Team tab: one line per member of the signed-in person's team who signed in (GET /api/screens/team; an
+     invitation nobody took yet has no account to show: it is one line below the members, with "Remind to sign in"), each member's own
+     accounts (GET /api/v3/connections/team-accounts: two states per member, nothing else of another person), "Needs
+     attention" (a member not signed in yet, or with an account not connected), the team's daily limits (the rules of contact
+     in x.team), and on an opened member "Remind": a dry run, nothing is sent. Never with nostore=1. ---------- */
+  const TM = { asked: false, members: null, viewer: null, acc: {}, failed: false, f: "all", open: null };
+  function loadTeam() {
+    if (TM.asked) return; TM.asked = true;
+    if (OFFLINE) { TM.members = []; TM.failed = true; return; }
+    const acc = getJson("/api/v3/connections/team-accounts").catch(e => { console.info("[app connections] team accounts: " + (e && e.message || e)); return { members: {} }; });
+    Promise.all([getJson("/api/screens/team"), acc])
+      .then(([t, a]) => { const d = t && t.data; TM.members = d && Array.isArray(d.members) ? d.members : []; TM.viewer = d && d.viewer || null; TM.acc = a && a.members && typeof a.members === "object" ? a.members : {}; TM.failed = !d; })
+      .catch(e => { TM.members = []; TM.failed = true; console.info("[app connections] team: " + (e && e.message || e)); })
+      .then(redraw);
+  }
+  const midOf = m => String(m.memberId != null ? m.memberId : m.id);
+  const accOf = m => TM.acc[midOf(m)] || { network: false, email: false };
+  const isMe = m => !!(TM.viewer && String(TM.viewer.memberId) === midOf(m));
+  const needs = m => m.access !== "active" || !accOf(m).network || !accOf(m).email;
+  /* the team's daily limits: the rules of contact the Team screen keeps in x.team */
+  const LIMW = [["inv", "invitations"], ["msg", "messages"], ["inm", "paid messages"], ["mail", "e-mails"]];
+  const lims = () => { try { const d = ST && !OFFLINE ? ST.get("x.team", () => ({}), 1) : null; const L = d && d.rules && d.rules.lim; return L && typeof L === "object" ? L : null; } catch (e) { return null; } };
+  const limLine = () => { const L = lims(); const parts = L ? LIMW.filter(([k]) => Number.isFinite(+L[k])).map(([k, w]) => `${+L[k]} ${w}`) : []; return parts.length ? `A day, for each member: ${parts.join(", ")}` : ""; };
+  const remindWhat = m => m.access === "active" ? "connect" : "sign in";
+  function teamTab(K) {
+    if (!TM.members) return `<section class="o01cx-card"><p class="o01cx-wait" role="status">Reading the members of the team…</p></section>`;
+    if (TM.failed) return `<section class="o01cx-card"><p class="o01cx-err" role="alert">The members of the team could not be read here. Try again in a moment.</p></section>`;
+    const all = TM.members.filter(m => m.access === "active"), inv = TM.members.filter(m => m.access === "invited"), need = all.filter(needs), list = TM.f === "need" ? need : all, L = lims(), lim = limLine();
+    const fb = (f, l, n) => `<button class="o01cx-btn ${TM.f === f ? "pri" : ""}" data-cn-tf="${f}" aria-pressed="${TM.f === f}">${l} <span class="o01cx-n">${n}</span></button>`;
+    const ini = n => String(n || "").split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
+    /* one account cell: its icon with a dot, its name and its state in words */
+    const cell = (ic, name, on) => `<span class="o01cn-tc ${on ? "" : "off"}"><span class="o01cn-ti">${K.ic(ic)}<span class="o01cn-dot ${on ? "good" : ""}"></span></span><span class="t"><b>${on ? "Connected" : "Not connected"}</b><small>${K.esc(name)}</small></span></span>`;
+    const limCell = (k, w) => L && Number.isFinite(+L[k]) ? `<span class="o01cn-tu"><b>${+L[k]} <small>${K.esc(w)} a day</small></b></span>` : `<span class="o01cn-tu"><b><small>No limit set</small></b></span>`;
+    const row = m => { const id = midOf(m), a = accOf(m), open = TM.open === id, me = isMe(m);
+      return `<div class="o01cn-trw ${open ? "on" : ""}" role="button" tabindex="0" data-cn-row="${K.esc(id)}" aria-expanded="${open}"><span class="o01cn-tb"><span class="av" style="--s:28px">${K.esc(ini(m.name))}</span><span class="t"><b>${K.esc(m.name || "Not stated")}${me ? " (you)" : ""}</b><small>${needs(m) ? "Needs attention" : "All connected"}</small></span></span>
+        ${cell("share-2", window.APPSERVICE.networkHead, a.network)}${cell("mail", window.APPSERVICE.emailHead, a.email)}<span class="o01cn-tc"><span class="t"><b>Signed in</b><small>Sign-in</small></span></span>${limCell("msg", "messages")}${limCell("mail", "e-mails")}</div>
+        ${open ? `<div class="o01cn-pa" data-cn-open="${K.esc(id)}">${lim ? `<div><span class="t"><b>Limits of the rules of contact</b><small>${K.esc(lim)}. Today's use of another member is not counted on this page.</small></span></div>` : ""}
+          <div>${me ? `<span class="t"><b>Your own accounts</b><small>They are on the Connectors tab.</small></span>` : needs(m) ? `<span class="t"><b>${a.network || a.email ? "One account is not connected" : "No account connected"}</b><small>A reminder is a dry run: nothing is sent.</small></span><button class="o01cx-btn pri" data-cn-remind="${K.esc(id)}">${K.ic("bell")}Remind to ${remindWhat(m)}</button>` : `<span class="t"><b>Nothing to remind</b><small>Signed in, both accounts connected.</small></span>`}</div></div>` : ""}`; };
+    const invRow = m => { const id = midOf(m), open = TM.open === id;
+      return `<div class="o01cn-inv-l ${open ? "on" : ""}" role="button" tabindex="0" data-cn-row="${K.esc(id)}" aria-expanded="${open}" style="display:flex;align-items:center;gap:9px;padding:9px 8px;border-top:1px solid var(--line-2);cursor:pointer"><span class="o01cn-tb"><span class="av" style="--s:28px">${K.esc(ini(m.name))}</span><span class="t"><b>${K.esc(m.name || "Not stated")}</b><small>Invited${m.inviteEndsAt ? ", the code works until " + K.esc(when(m.inviteEndsAt)) : ""}</small></span></span></div>
+        ${open ? `<div class="o01cn-pa"><div><span class="t"><b>Not signed in yet</b><small>A reminder is a dry run: nothing is sent.</small></span><button class="o01cx-btn pri" data-cn-remind="${K.esc(id)}">${K.ic("bell")}Remind to sign in</button></div></div>` : ""}`; };
+    return `<section class="o01cx-card o01cn-team"><div class="o01cx-head"><div class="o01cx-lab">Accounts of the team <span class="o01cx-n">${all.length}</span></div><span class="o01cx-sp"></span>${fb("all", "All", all.length)}${fb("need", "Needs attention", need.length + inv.length)}</div>
+      <div class="o01cn-tt"><div class="o01cn-trw th" aria-hidden="true"><span>Member</span><span>${K.esc(window.APPSERVICE.networkHead)}</span><span>${K.esc(window.APPSERVICE.emailHead)}</span><span>Sign-in</span><span>Messages a day</span><span>E-mails a day</span></div>
+      ${list.length ? list.map(row).join("") : `<p class="o01cx-none">${TM.f === "need" ? "Every member who signed in has both accounts connected." : "No member yet."}</p>`}</div>
+      ${inv.length ? `<div class="o01cx-lab">Invited, not signed in yet <span class="o01cx-n">${inv.length}</span></div><div class="o01cn-tt">${inv.map(invRow).join("")}</div>` : ""}</section>`;
+  }
+  function remind(K, id) {
+    const m = (TM.members || []).find(x => midOf(x) === id);
+    if (!m) return;
+    K.toast(`Not sent: dry run. Would remind ${m.name || "the member"} to ${remindWhat(m)}.`);
   }
 
   /* ---------- drawing ---------- */
@@ -283,9 +336,12 @@
   function page(K) {
     if (!N.cards) return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
     const cards = cardsNow(), attn = cards.filter(c => c.state !== "connected"), ok = cards.filter(c => c.state === "connected");
+    const tabs = `<div class="o01cx-head" role="tablist" aria-label="Connections">${[["connectors", "Connectors", "plug"], ["team", "Team", "users-round"]].map(([t, l, i]) => `<button class="o01cx-btn ${N.tab === t ? "pri" : ""}" role="tab" data-cn-tab="${t}" aria-selected="${N.tab === t}">${K.ic(i)}${l}</button>`).join("")}</div>`;
+    if (N.tab === "team") { loadTeam(); return `<div class="o01cx"><div class="o01cx-head"><div><h3>Connections</h3><p>The accounts of each member of your team</p></div></div>${tabs}${teamTab(K)}</div>`; }
     return `<div class="o01cx">
       <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}, as named in the settings file${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
         <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all ${N.all ? "disabled" : ""}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
+      ${tabs}
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       ${banner(K, cards)}${strip(K, cards)}
       <div class="o01cx-cols"><div class="o01cx-left">
@@ -303,6 +359,12 @@
     mount(root, K) {
       if (N.keep) { root.scrollTop = N.top; N.keep = false; }
       root.addEventListener("click", e => {
+        const tt = e.target.closest("[data-cn-tab],[data-cn-tf],[data-cn-row],[data-cn-remind]");
+        if (tt) { const d = tt.dataset;
+          if (d.cnTab) { N.tab = d.cnTab === "team" ? "team" : "connectors"; return redraw(); }
+          if (d.cnTf) { TM.f = d.cnTf === "need" ? "need" : "all"; return redraw(); }
+          if (d.cnRow) { TM.open = TM.open === d.cnRow ? null : d.cnRow; return redraw(); }
+          if (d.cnRemind) return remind(K, d.cnRemind); }
         const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
         const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);
@@ -320,9 +382,11 @@
         if (t.hasAttribute("data-cx-repair-again")) { N.rep.step = 1; return repairNext(); }
         if (t.hasAttribute("data-cx-repair-x") || t.hasAttribute("data-cx-repair-done")) { N.rep = null; return redraw(); }
       });
+      /* a member line opens with Enter or Space too */
+      root.addEventListener("keydown", e => { const r = e.target.closest && e.target.closest("[data-cn-row]"); if (r && (e.key === "Enter" || e.key === " ") && e.target === r) { e.preventDefault(); r.click(); } });
       root.addEventListener("keydown", e => { const t = e.target; if (e.key === "Enter" && t.matches && t.matches("[data-cx-key]")) { e.preventDefault(); const b = root.querySelector(`[data-cx-test="${CSS.escape(t.dataset.cxKey)}"]`); if (b) b.click(); } });
     },
-    key(k, e, K) { if (k === "t") { testAll(K); return true; } if (k === "h") { const h = document.querySelector("#o01cx-hist"); if (h) h.focus(); return true; } },
+    key(k, e, K) { if (N.tab === "team") return; if (k === "t") { testAll(K); return true; } if (k === "h") { const h = document.querySelector("#o01cx-hist"); if (h) h.focus(); return true; } },
   });
   /* Escape: the open event of the history first, then an open card (the kit's own Escape handles pop-ups and fields) */
   document.addEventListener("keydown", e => {

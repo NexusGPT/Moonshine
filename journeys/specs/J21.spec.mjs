@@ -85,7 +85,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const n4 = ids.next();
   const needUid = `need-${n4}`;
   // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search
-  await plant.doc("x.needs", [{ uid: needUid, need: "Field sales lead", client: "Kadenwyck Foods SA", clientTeam: "", own: ["Ilse Marvent"], closes: "", state: "searching", mine: true, found: 0, mustHaves: ["Drives"], criteria: [{ name: "Retail sales", weight: 50 }, { name: "Negotiation", weight: 50 }], note: "invented record for journey J21" }]);
+  await plant.doc("x.needs", await plant.criteria([{ uid: needUid, need: "Field sales lead", client: "Kadenwyck Foods SA", clientTeam: "", own: ["Ilse Marvent"], closes: "", state: "searching", mine: true, found: 0, crit: [{ id: "c1", name: "Retail sales", must: false, w: 50, def: "Sells to shops (invented)", assess: [], keys: [] }, { id: "c2", name: "Negotiation", must: false, w: 50, def: "Negotiates prices and terms (invented)", assess: [], keys: [] }, { id: "m1", name: "Drives", must: true, w: 0, def: "Holds a driving licence (invented)", assess: [], keys: [] }], note: "invented record for journey J21" }])); // the criteria where the page stores them (plant.criteria, as J13)
   const brief = { name: "kadenwyck-brief.pdf", mimeType: "application/pdf", buffer: twoPagePdf() };
   const big = { name: "kadenwyck-big.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(6 * 1024 * 1024, 7) };
   const doc = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
@@ -141,18 +141,20 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(".ned-sm"), m + " (the block menu opens on /)").toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByText("Has sold to retail chains"), m + " (the criterion is absent before)").toHaveCount(0);
-    await hit(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }).locator('[data-ned-stp="6"]'), m, "click"); // weight 60
+    await hit(page.locator("[data-ned-edit]").first(), m, "click"); // the steps show while the criteria are edited (need-doc.js:703, ed)
+    for (let i = 0; i < 2; i++) await hit(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }).locator('[data-ned-stp="5"]'), m, "click"); // weight 50 to 60: the step is 5 (need-doc.js:703, :751)
     await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m).toContainText("60");
-    await expect(page.locator("[data-ned-chead]"), m).toContainText("100");
-    await hit(page.locator(sel("critAdd")), m, "click");
+    await expect.poll(async () => (await page.locator("[data-ned-pc]").allInnerTexts()).reduce((a, t) => a + (parseInt(t, 10) || 0), 0), { message: m + " (the weights total 100%)" }).toBe(100); // each scored criterion shows its share ([data-ned-pc], need-doc.js:703); the head shows no total
+    if (await page.locator(sel("critAdd")).count()) await hit(page.locator(sel("critAdd")), m, "click"); // "Add a criterion" shows only on a need with no criterion; while editing, the field is there already
     await hit(page.locator(sel("critNew")), m, "fill", "Has sold to retail chains");
     await page.keyboard.press("Enter");
     await expect(page.locator(sel("critRow")).filter({ hasText: "Has sold to retail chains" }), m).toHaveCount(1);
     await expect(page.locator(sel("editor")).first(), m).toContainText(paragraph);
+    const share60 = (await page.locator(sel("critRow")).filter({ hasText: "Retail sales" }).locator("[data-ned-pc]").innerText()).trim(); // weights always total 100%: the criterion added changes every share
     await page.reload();
     await expect(page.locator(sel("editor")).first(), m + " (reload: the text)").toContainText(paragraph);
     await expect(page.locator(sel("critRow")).filter({ hasText: "Has sold to retail chains" }), m + " (reload: the criterion)").toHaveCount(1);
-    await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m + " (reload: the weight)").toContainText("60");
+    await expect(page.locator(sel("critRow")).filter({ hasText: "Retail sales" }), m + " (reload: the weight)").toContainText(share60); // the share kept: 60 of the weights, shown as its share once the third criterion was added
     await older.page.locator(sel("editor")).first().click(); // the older tab saves its stale document after the newer save
     await older.page.keyboard.type(" stale");
     await page.reload();

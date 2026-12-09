@@ -7,6 +7,11 @@
      node journeys/run.mjs path/to/one.spec.mjs         one file
      node journeys/run.mjs --passing                    exactly the journeys of journeys/passing.json (the public
                                                         check): it fails when one of them fails
+     node journeys/run.mjs --survey [J<number>...]      every step of every journey runs, a failed one too; at the
+                                                        end one line per journey ("J19: 4 of 9 steps hold; fail #5,
+                                                        #7; did not run #8, #9") and "steps that hold N of M", also
+                                                        written to survey.json in the run's folder; exit 0 unless the
+                                                        runner itself breaks (exit 2)
      (npm run journeys -- <the same arguments>)
 
    journeys/passing.json lists the journeys that pass whole. A run of other journeys prints, at its end, each journey
@@ -16,22 +21,27 @@
      1. finds the spec files (the two folders above, or the paths given);
      2. takes a place in the browser queue when JOURNEYS_SLOT_SCRIPT names the queue script
         (it runs itself once more through "bash $JOURNEYS_SLOT_SCRIPT", SLOTS default 4);
-     3. copies the repository to a temporary folder, makes a scratch database and applies the
-        app's own migrations to it;
-     4. starts the app from the copy on that database, in the pages' sample mode (no test person), with
+     3. copies the repository to a temporary folder; then, for EACH journey file on its own (so no journey meets the
+        records another planted): makes a scratch database and applies the app's own migrations to it;
+     4. with JOURNEYS_MESSAGING=fixture: starts a messaging stand-in on 127.0.0.1 (journeys/lib/stand-ins.mjs) whose
+        account a test can stop and start through the control address, and names the fixture messaging connector in
+        the app copy's settings, which asks that stand-in (MOONSHINE_FIXTURE_MESSAGING_STATUS) whether the account is
+        connected; then starts the app from the copy on that database, in the pages' sample mode (no test person), with
         MOONSHINE_TEST_HOOKS=1 (the server's test opening, when the server has it), and opens the control
         address the tests use to restart it (journeys/lib/control.mjs; the parts a test gets:
         journeys/lib/parts.mjs);
      5. runs the specs on the public Playwright test runner, one worker, and prints for a failing
         journey: FAIL <journey>#<step> <the step's words>, then its assertion;
-     6. stops the app by its pid, prints the SQL errors of the run by table, checks the record numbers
-        handed out, drops the scratch database and shows that none is left.
+     6. stops that app by its pid, prints the SQL errors by table and drops that scratch database; at the end, checks
+        the record numbers handed out, shows that no scratch database of the run is left, and prints the total
+        "journeys: all: <n> passed, <n> failed, <n> did not run" (the merged results.json in the run's folder).
    Exit code: Playwright's (0 all passed, 1 a test failed), 2 a runner problem, 75 no place in the queue.
 
    Settings (environment): JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine, used only to
    create and drop scratch databases), JOURNEYS_DB_PREFIX (default ms_journeys_), JOURNEYS_PORT (default:
    a free port), JOURNEYS_OUT (folder of the runs; default the system temporary folder), JOURNEYS_KEEP=1
-   (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT. */
+   (keep the temporary copies), JOURNEYS_CHROMIUM (path of the browser), JOURNEYS_SLOT_SCRIPT, JOURNEYS_MESSAGING=fixture
+   (the messaging account a test can stop, step 4). */
 
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -42,6 +52,8 @@ import { makeRepoCopy, REPO } from "./lib/repo-copy.mjs";
 import { createScratchDb, listScratch, dropScratch } from "./lib/scratch-db.mjs";
 import { startApp } from "./lib/app-server.mjs";
 import { safePort } from "./lib/parts.mjs";
+import { serviceStandIn } from "./lib/stand-ins.mjs";
+import { readJourneySource } from "../scripts/journey-steps.mjs";
 import { startControl } from "./lib/control.mjs";
 import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.mjs";
 
@@ -49,6 +61,35 @@ const SELF = fileURLToPath(import.meta.url);
 const say = (line) => console.log(line);
 
 export const PASSING_FILE = path.join(REPO, "journeys", "passing.json");
+
+/** The survey of a run: the step lines written by the journeys (journeys/lib/journey.mjs) against the steps each
+    journey has (the journey list, or journeys/steps.json). A step with no line did not run: it does not hold. */
+export function surveyOf(lines, steps, journeys) {
+  const byJourney = new Map(journeys.map((j) => [j, new Map()]));
+  for (const l of lines) if (byJourney.has(l.journey)) byJourney.get(l.journey).set(l.step, l);
+  const rows = [];
+  let hold = 0;
+  let all = 0;
+  for (const j of journeys) {
+    const numbers = Object.keys(steps).filter((k) => k.startsWith(`${j}#`)).map((k) => Number(k.split("#")[1])).sort((a, b) => a - b);
+    const seen = byJourney.get(j);
+    const holds = numbers.filter((n) => seen.get(n)?.hold === true);
+    const failed = numbers.filter((n) => seen.get(n)?.hold === false);
+    const notRun = numbers.filter((n) => !seen.has(n));
+    hold += holds.length;
+    all += numbers.length;
+    rows.push({ journey: j, steps: numbers.length, hold: holds.length, failed, notRun, messages: Object.fromEntries(failed.map((n) => [n, seen.get(n).message ?? ""])) });
+  }
+  return { rows, hold, all };
+}
+
+/** "J19: 4 of 9 steps hold; fail #5, #7; did not run #8" */
+export function surveyLineOf(r) {
+  const parts = [`${r.journey}: ${r.hold} of ${r.steps} steps hold`];
+  if (r.failed.length) parts.push(`fail ${r.failed.map((n) => `#${n}`).join(", ")}`);
+  if (r.notRun.length) parts.push(`did not run ${r.notRun.map((n) => `#${n}`).join(", ")}`);
+  return parts.join("; ");
+}
 
 /** The journeys of journeys/passing.json ("J3", ...): the ones that pass whole. Throws on a wrong file. */
 export function passingList(file = PASSING_FILE) {
@@ -107,10 +148,78 @@ function runChild(cmd, args, { env, cwd, logFile }) {
   });
 }
 
+/** One journey file on its own scratch database and its own app start (and its own messaging stand-in when asked):
+    { code, results }. Everything it started is stopped and its database dropped before it answers. */
+async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, survey }) {
+  const name = path.basename(file).replace(/\.spec\.mjs$/, "");
+  const dir = path.join(runDir, name);
+  mkdirSync(dir, { recursive: true });
+  const serverLog = path.join(dir, "server.log");
+  let db = null;
+  let app = null;
+  let control = null;
+  let messaging = null;
+  let code = 2;
+  try {
+    db = await createScratchDb({ repoRoot: copy.root, prefix });
+    say(`journeys: ${name}: scratch database ${db.name} made; ${db.applied.at(-1)}`);
+    if (withStandIn) messaging = await serviceStandIn("messaging");
+    const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(messaging ? { MOONSHINE_FIXTURE_MESSAGING_STATUS: messaging.url } : {}), ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
+    app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
+    say(`journeys: ${name}: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)${messaging ? `; messaging stand-in on ${messaging.url}` : ""}`);
+    // Runner part L1: the tests ask this address to restart the app on the same port and scratch database.
+    control = await startControl({
+      standIns: messaging ? { messaging } : {},
+      restart: async () => {
+        const old = app.pid;
+        await app.stop();
+        app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
+        say(`journeys: ${name}: app restarted on ${app.url} (pid ${old} -> ${app.pid})`);
+        return { url: app.url, pid: app.pid };
+      },
+    });
+    const env = {
+      ...process.env,
+      JOURNEYS_CONTROL_URL: control.url,
+      JOURNEYS_RUNNER_PID: String(process.pid),
+      JOURNEYS_QUEUED: "1",
+      JOURNEYS_FILES: JSON.stringify([file]),
+      JOURNEYS_BASE_URL: app.url,
+      JOURNEYS_DATABASE_URL: db.url,
+      JOURNEYS_RUN_DIR: dir,
+      JOURNEYS_IDS_STATE: path.join(runDir, "ids-state"),
+      JOURNEYS_IDS_USED: path.join(runDir, "ids-used.jsonl"),
+      ...(survey ? { JOURNEYS_SURVEY_FILE: survey } : {}),
+    };
+    const cli = path.join(REPO, "node_modules", "@playwright", "test", "cli.js");
+    code = await runChild(process.execPath, [cli, "test", "--config", path.join(REPO, "playwright.config.mjs")], {
+      env, cwd: REPO, logFile: path.join(dir, "playwright.log"),
+    });
+  } catch (e) {
+    say(`journeys: ${name}: runner problem: ${e.message}`);
+    code = 2;
+  } finally {
+    if (control) await control.close();
+    if (messaging) await messaging.stop();
+    if (app) await app.stop();
+    if (existsSync(serverLog)) {
+      const summary = summarizeSqlErrors(readFileSync(serverLog, "utf8"));
+      writeFileSync(path.join(dir, "sql-errors.json"), `${JSON.stringify(summary, null, 2)}\n`);
+      for (const l of sqlErrorLines(summary)) say(`journeys: ${name}: ${l}`);
+    }
+    if (db) {
+      try { await db.drop(); } catch (e) { say(`journeys: ${name}: DROP FAILED for ${db.name}: ${e.message}`); }
+    }
+  }
+  const resultsFile = path.join(dir, "results.json");
+  const results = existsSync(resultsFile) ? JSON.parse(readFileSync(resultsFile, "utf8")) : null;
+  return { code, results };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help") || args.includes("-h")) {
-    say("usage: node journeys/run.mjs [--passing | J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
+    say("usage: node journeys/run.mjs [--passing | --survey] [J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
     return 0;
   }
   let files;
@@ -162,85 +271,48 @@ async function main() {
   const prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_";
   say(`journeys: ${files.length} spec file(s); run folder ${runDir}`);
 
-  let db = null;
-  let app = null;
-  let control = null;
   let code = 2;
+  const surveyFile = args.includes("--survey") ? path.join(runDir, "survey-steps.jsonl") : null;
+  if (surveyFile) writeFileSync(surveyFile, "");
   const copyRoot = path.join(runDir, "app-copy");
-  const serverLog = path.join(runDir, "server.log");
+  const merged = { counts: { passed: 0, failed: 0, skipped: 0 }, tests: [] };
   try {
     const copy = makeRepoCopy(copyRoot);
     say(`journeys: temporary copy of the repository made (${copy.files} files)`);
-    db = await createScratchDb({ repoRoot: copy.root, prefix });
-    say(`journeys: scratch database ${db.name} made; ${db.applied.at(-1)}`);
-    const port = process.env.JOURNEYS_PORT ? Number(process.env.JOURNEYS_PORT) : await safePort();
     // MOONSHINE_TEST_HOOKS=1: the server's test opening (clock, jobs, journal), when the server has it; a normal start never sets it.
     // Runner part L3: the run's app signs people in through the local sign-in (the library's own addresses), so the
-    // app copy's settings name it (the repository's file still names the fixture until the sign-in lane changes it);
-    // APP_TWIN=1 adds the test identity for the cast persons the real sign-in cannot make (journeys/lib/signin.mjs).
+    // app copy's settings name it; APP_TWIN=1 adds the test identity for the cast persons the real sign-in cannot make
+    // (journeys/lib/signin.mjs).
     const settingsFile = path.join(copy.root, "moonshine.settings.yaml");
     const settingsText = readFileSync(settingsFile, "utf8");
     const localSignIn = settingsText.replace(/^(\s*sign-in:\s*)fixture\b/m, "$1local");
     if (localSignIn !== settingsText) { writeFileSync(settingsFile, localSignIn); say("journeys: the app copy's settings name the local sign-in (sign-in: local)"); }
-    const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
-    app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
-    say(`journeys: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)`);
-    // Runner part L1: the tests ask this address to restart the app on the same port and scratch database.
-    control = await startControl({
-      restart: async () => {
-        const old = app.pid;
-        await app.stop();
-        app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
-        say(`journeys: app restarted on ${app.url} (pid ${old} -> ${app.pid})`);
-        return { url: app.url, pid: app.pid };
-      },
-    });
-
-    const env = {
-      ...process.env,
-      JOURNEYS_CONTROL_URL: control.url,
-      JOURNEYS_RUNNER_PID: String(process.pid),
-      JOURNEYS_QUEUED: "1",
-      JOURNEYS_FILES: JSON.stringify(files),
-      JOURNEYS_BASE_URL: app.url,
-      JOURNEYS_DATABASE_URL: db.url,
-      JOURNEYS_RUN_DIR: runDir,
-      JOURNEYS_IDS_STATE: path.join(runDir, "ids-state"),
-      JOURNEYS_IDS_USED: path.join(runDir, "ids-used.jsonl"),
-    };
-    const cli = path.join(REPO, "node_modules", "@playwright", "test", "cli.js");
-    code = await runChild(process.execPath, [cli, "test", "--config", path.join(REPO, "playwright.config.mjs")], {
-      env, cwd: REPO, logFile: path.join(runDir, "playwright.log"),
-    });
+    // The messaging account a test can stop (J17), only with JOURNEYS_MESSAGING=fixture: its Connect window asks for a
+    // key, which only an admin may type, so the other journeys keep the settings' own messaging connector (dry-run).
+    const withStandIn = process.env.JOURNEYS_MESSAGING === "fixture";
+    if (withStandIn) {
+      writeFileSync(settingsFile, readFileSync(settingsFile, "utf8").replace(/^(\s*messaging:\s*)[a-z0-9_-]+/m, "$1fixture"));
+      say("journeys: the app copy's settings name the fixture messaging connector (messaging: fixture)");
+    }
+    const port = process.env.JOURNEYS_PORT ? Number(process.env.JOURNEYS_PORT) : await safePort();
+    code = 0;
+    // Each journey alone: its own scratch database and its own app start, so no journey meets another's records.
+    for (const file of files) {
+      const c = await runOneJourney({ file, copy, port, prefix, runDir, withStandIn, survey: surveyFile });
+      code = Math.max(code, c.code);
+      for (const k of Object.keys(merged.counts)) merged.counts[k] += c.results?.counts?.[k] ?? 0;
+      merged.tests.push(...(c.results?.tests ?? []));
+    }
   } catch (e) {
     say(`journeys: runner problem: ${e.message}`);
     code = 2;
   } finally {
-    if (control) await control.close();
-    if (app) {
-      const stopped = await app.stop();
-      say(`journeys: app stopped (pid ${app.pid}, exit ${stopped})`);
-    }
-    if (existsSync(serverLog)) {
-      const summary = summarizeSqlErrors(readFileSync(serverLog, "utf8"));
-      writeFileSync(path.join(runDir, "sql-errors.json"), `${JSON.stringify(summary, null, 2)}\n`);
-      for (const l of sqlErrorLines(summary)) say(`journeys: ${l}`);
-    }
-    if (db) {
-      try { await db.drop(); say(`journeys: scratch database ${db.name} dropped`); } catch (e) { say(`journeys: DROP FAILED for ${db.name}: ${e.message}`); }
-    }
-    if (db) {
-      // the databases the tests made (runner part L2) are dropped by each test's end; one left by a killed worker goes here
-      try {
-        const mine = (await listScratch({ prefix })).filter((n) => n.includes(`_${process.pid}_`));
-        for (const n of mine) { await dropScratch(n); say(`journeys: scratch database ${n} of a test was left: dropped`); }
-      } catch (e) { say(`journeys: could not drop the tests' scratch databases: ${e.message}`); }
-      let left = "unknown";
-      try { left = (await listScratch({ prefix })).filter((n) => n.endsWith(`_${process.pid}`) || n.includes(`_${process.pid}_`)).length; } catch (e) { say(`journeys: could not list scratch databases: ${e.message}`); }
+    try {
+      const mine = (await listScratch({ prefix })).filter((n) => n.includes(`_${process.pid}_`) || n.endsWith(`_${process.pid}`));
+      for (const n of mine) { await dropScratch(n); say(`journeys: scratch database ${n} was left: dropped`); }
+      const left = (await listScratch({ prefix })).filter((n) => n.endsWith(`_${process.pid}`) || n.includes(`_${process.pid}_`)).length;
       say(`journeys: scratch databases of this run left: ${left}`);
-    } else {
-      say("journeys: no scratch database was made: left: 0");
-    }
+    } catch (e) { say(`journeys: could not list scratch databases: ${e.message}`); }
     if (process.env.JOURNEYS_KEEP !== "1") rmSync(copyRoot, { recursive: true, force: true });
     const used = path.join(runDir, "ids-used.jsonl");
     if (existsSync(used)) {
@@ -248,13 +320,25 @@ async function main() {
       await runChild(process.execPath, [idsCheck, "--used", used], { env: process.env, cwd: REPO, logFile: path.join(runDir, "ids-check.log") });
     }
   }
+  writeFileSync(path.join(runDir, "results.json"), `${JSON.stringify(merged, null, 2)}\n`);
+  say(`journeys: all: ${merged.counts.passed} passed, ${merged.counts.failed} failed, ${merged.counts.skipped} did not run`);
   if (!args.includes("--passing")) {
-    const resultsFile = path.join(runDir, "results.json");
-    if (existsSync(resultsFile)) {
-      let list = [];
-      try { list = passingList(); } catch (e) { say(`journeys: ${e.message}`); }
-      for (const j of passedOutsideList(JSON.parse(readFileSync(resultsFile, "utf8")), list)) say(`journeys: ${j} passed whole and is not in journeys/passing.json: add it to journeys/passing.json`);
-    }
+    let list = [];
+    try { list = passingList(); } catch (e) { say(`journeys: ${e.message}`); }
+    for (const j of passedOutsideList(merged, list)) say(`journeys: ${j} passed whole and is not in journeys/passing.json: add it to journeys/passing.json`);
+  }
+  if (surveyFile) {
+    const source = readJourneySource();
+    const lines = readFileSync(surveyFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    const journeys = files.map((f) => path.basename(f).replace(/\.spec\.mjs$/, "")).filter((j) => /^J\d+$/.test(j));
+    const s = surveyOf(lines, source?.steps ?? {}, journeys);
+    for (const r of s.rows) say(`journeys: survey: ${surveyLineOf(r)}`);
+    say(`journeys: survey: steps that hold ${s.hold} of ${s.all}`);
+    writeFileSync(path.join(runDir, "survey.json"), `${JSON.stringify({ hold: s.hold, of: s.all, journeys: s.rows }, null, 2)}\n`);
+    say(`journeys: survey written to ${path.join(runDir, "survey.json")}`);
+    const surveyCode = code === 2 ? 2 : 0;
+    say(`journeys: exit code ${surveyCode}`);
+    return surveyCode;
   }
   say(`journeys: exit code ${code}`);
   return code;

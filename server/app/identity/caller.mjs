@@ -35,7 +35,8 @@ export function twinOnHostedBuild(ctx) {
 }
 
 /**
- * @returns {Promise<{ via: 'session' | 'app-token' | 'public' | null, userId: string | null, email: string | null, inGroup: boolean, probeMemberId: string | null }>}
+ * @returns {Promise<{ via: 'session' | 'app-token' | 'public' | null, userId: string | null, email: string | null, inGroup: boolean, probeMemberId: string | null, administrator?: boolean }>}
+ *   administrator: true only for a session of the sign-in connector whose account is the installation's administrator.
  *   via null = nothing usable arrived (no edge, no twin session). userId is set only for via "session".
  *   inGroup is false only for a twin fixture identity marked outside the group.
  *   probeMemberId: an app-token caller that passed the probe door's header conditions (probe-door.mjs);
@@ -56,7 +57,9 @@ export async function resolveCaller(ctx) {
       await bindInvitation(ctx.db, { accountId: p.id, email: p.email });
       bound.add(p.id);
     }
-    return { via: VIA_SESSION, userId: p.id, email: p.email, inGroup: true, probeMemberId: null };
+    // administrator: the sign-in connector's own word about this session's account (the first account of an installation),
+    // read on the server from the session; no header and no body of a request can set it.
+    return { via: VIA_SESSION, userId: p.id, email: p.email, inGroup: true, probeMemberId: null, administrator: p.administrator === true };
   }
   // No sign-in connector handed over: an in-process router of a test (no start). The test's own headers.
   return legacyCaller(ctx);

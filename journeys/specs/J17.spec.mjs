@@ -47,16 +47,23 @@ const SAYS_CONNECTED = "J17: expected: the cards say connected";
 
 test("J17: Connect my accounts and repair one that stopped", async ({ page, app, ids, plant }) => {
   const n = ids.next();
-  // plant at the head: first use for R1 (no account connected), the CRM set for the installation (screen-connections.js:52)
+  // plant after the sign-in: first use for R1 (no account connected), the CRM set for the installation (screen-connections.js:52).
+  // x.connections is the person's own document: one row per person, "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
   const acc = (kind, state) => ({ kind, state, real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } });
-  await plant.state("x.connections", { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: `invented-${n}` } });
-  const stored = async () => (await plant.sql("select value from app_state where key = 'x.connections'"))[0].value.d;
+  let KEY = null;
+  const plantOwn = async (email) => {
+    const u = (await plant.sql("select id from \"user\" where lower(email) = $1", [email]))[0];
+    expect(u, `J17: expected: the cards say connected (the account of ${email} exists after the sign-in)`).toBeTruthy();
+    KEY = `own/${encodeURIComponent(u.id)}/x.connections`;
+    await plant.state(KEY, { v: 1, d: { accounts: { li: acc("linkedin", "off"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: `invented-${n}` } });
+  };
+  const stored = async () => (await plant.sql("select value from app_state where key = $1", [KEY]))[0].value.d;
 
   await step("J17#1", async () => {
     MSG = "J17: expected: the cards say connected";
     // entry: side menu Setup > Connections (shell.js:14), first use of ilse@example.com
-    if (typeof app.signIn === "function") await app.signIn(page, "R1");
-    else await page.goto("/app/ui/index.html");
+    if (typeof app.signIn === "function") { const who = await app.signIn(page, "R1", { stay: true }); await plantOwn(who.email); }
+    await page.goto("/app/ui/index.html");
     await go(at(page, "menuConnections"));
     const ACCOUNTS = ["messaging", "people-search"]; // the accounts a recruiter connects
     const saysConnected = (kind) => at(page, "tileOf", kind).and(page.locator("[aria-label$=\": Connected\"]"));

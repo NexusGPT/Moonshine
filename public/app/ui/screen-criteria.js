@@ -44,7 +44,7 @@
     { id: "x-wri", name: "Written communication", ic: "pen-line", def: "Writes letters, claims and reports that a client or a court can rely on.", assess: ["Roles that produce contract letters, claims or reports", "The quality of the summary and of the role descriptions", "Publications are a weaker signal"], keys: ["drafting", "correspondence", "report", "notice"] },
   ];
   const NEWR = ["Roles and descriptions that show it", "A result named in the profile counts more than a claim", "A claim in the summary alone is a weak signal"];
-  const WAYS = [["field", "linkedin", `A ${window.APPSERVICE.searchName} field`, "A fact the profile states: years, skills"], ["intr", "brain", "An intrinsic", "A quality Moonshine infers from the whole profile"], ["own", "pen-line", "Start from a sentence", "For this need only: Moonshine drafts it"]];
+  const WAYS = [["field", "search", `A ${window.APPSERVICE.searchName} field`, "A fact the profile states: years, skills"], ["intr", "brain", "An intrinsic", "A quality Moonshine infers from the whole profile"], ["own", "pen-line", "Start from a sentence", "For this need only: Moonshine drafts it"]];
   const dec = s => String(s == null ? "" : s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
   const pct = v => Math.round(v * 100), yn = r => r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes";
   /* The confirmation of the assessment criteria. The state "unconfirmed" draws as if there were none, and saves nothing. */
@@ -116,7 +116,7 @@
   /* ---------------- the criteria ---------------- */
   function searchStrip(K, X) {
     const set = X.groups.filter(g => g.inc.length || g.exc.length), rest = X.groups.length - set.length;
-    return `<section class="card o01ys"><div class="o01dh"><b>Search criteria</b><span class="chip sm">No weight</span><small></small><span class="chip sm">${K.ic("linkedin")}${window.APPSERVICE.searchHead}</span><span class="chip sm">${K.ic("database")}CRM</span><a class="lnk" data-go="o01-search" data-arg="state=manual">Edit</a></div>
+    return `<section class="card o01ys"><div class="o01dh"><b>Search criteria</b><span class="chip sm">No weight</span><small></small><span class="chip sm">${K.ic("search")}${window.APPSERVICE.searchHead}</span><span class="chip sm">${K.ic("database")}CRM</span><a class="lnk" data-go="o01-search" data-arg="state=manual">Edit</a></div>
       <div class="o01ysg">${set.map(g => `<div><span>${K.ic(g.ic)}${g.l}</span>${g.inc.map(v => `<span class="chip sm">${K.esc(v)}</span>`).join("")}${g.exc.map(v => `<span class="chip sm x">${K.ic("ban")}${K.esc(v)}</span>`).join("")}</div>`).join("")}${rest > 0 ? `<a class="chip sm o01ymore" data-go="o01-search" data-arg="state=manual">${K.ic("plus")}${rest} more fields</a>` : ""}</div></section>`;
   }
   const faces = (K, ps, k, sz) => ps.slice(0, k).map(p => K.av(p, sz)).join("") + (ps.length > k ? `<em class="num">+${ps.length - k}</em>` : "");
@@ -216,7 +216,7 @@
   const mk = o => ({ id: "draft", name: o.name, type: o.type, ic: o.ic, src: o.src, def: o.def, assess: [...o.assess], keys: [...o.keys], lv: PICK.map(n => ({ n, t: o.scale[n] })), inferred: true });
   /* The draft the add sheet shows: every way ends on the same three steps, filled, editable. */
   function mkDraft(X, a) {
-    if (a.way === "field") { const g = X.groups.find(x => x.id === a.pick); if (!g) return null; const d = FDR[g.id] || {}; return mk({ name: g.l, type: `${window.APPSERVICE.searchHead} field`, ic: g.ic, src: `Read from the field ${g.l} of LinkedIn Recruiter`, def: d.def || `What the profile shows for the field ${g.l}.`, assess: d.assess || [`The field ${g.l} of the profile`, "The same information in the role descriptions", "An old or vague entry counts for half"], keys: (g.inc || []).slice(0, 6).map(String), scale: d.scale || LADDER }); }
+    if (a.way === "field") { const g = X.groups.find(x => x.id === a.pick); if (!g) return null; const d = FDR[g.id] || {}; return mk({ name: g.l, type: `${window.APPSERVICE.searchHead} field`, ic: g.ic, src: `Read from the field ${g.l} of the ${window.APPSERVICE.searchName}`, def: d.def || `What the profile shows for the field ${g.l}.`, assess: d.assess || [`The field ${g.l} of the profile`, "The same information in the role descriptions", "An old or vague entry counts for half"], keys: (g.inc || []).slice(0, 6).map(String), scale: d.scale || LADDER }); }
     if (a.way === "intr") { const l = libAll().find(x => x.id === a.pick); return l ? mk({ name: l.name, type: "Intrinsic", ic: l.ic, src: l.mine ? "Your intrinsic, inferred from the whole profile" : "Inferred from the whole profile", def: l.def, assess: l.assess, keys: l.keys, scale: ILAD }) : null; }
     if (!a.drafted || !a.name.trim() || !a.say.trim()) return null;
     return mk({ name: a.name.trim(), type: "Your criterion", ic: "pen-line", src: "Drafted by Moonshine from your sentence", def: a.say.trim(), assess: NEWR, keys: [], scale: ILAD });
@@ -273,7 +273,7 @@
         <div class="o01wbar">${spread(m, a.w).map(([c, v, nv], i) => `<span class="s${i % 4}" style="flex:${nv}" data-tip="${K.esc(c.name)}: ${v}% today, ${nv}% after"><em>${K.esc(c.name)}</em><strong class="num">${nv}%</strong></span>`).join("")}<span class="new" style="flex:${a.w}" data-tip="The new criterion"><em>${K.esc(d.name)}</em><strong class="num">${a.w}%</strong></span></div></div></div>`}`;
     return `<div class="o01ov" data-s-addx><div class="o01sheet w-addc o01cr-shw"><header><span class="tile sm t-soft">${K.ic("list-plus")}</span><h2>Add a criterion</h2><span class="sp"></span><button class="btn icon sm" data-s-addx data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01adg"><div class="o01adl"><div class="o01lab">Start from</div>${WAYS.map(([id, ic, l, s]) => `<button class="o01adw ${a.way === id ? "on" : ""}" data-s-away="${id}"><span class="tile sm t-soft">${K.ic(ic)}</span><span><b>${l}</b><small>${s}</small></span></button>`).join("")}
-          <div class="o01lab">${a.way === "field" ? `Fields of LinkedIn Recruiter` : a.way === "intr" ? `Intrinsics<span class="cntb">${all.length}</span>${C.mine.length ? `<span class="o01cr-lm">${C.mine.length} of yours</span>` : ""}` : "Your criterion"}</div>${list}</div>
+          <div class="o01lab">${a.way === "field" ? `Fields of the ${window.APPSERVICE.searchName}` : a.way === "intr" ? `Intrinsics<span class="cntb">${all.length}</span>${C.mine.length ? `<span class="o01cr-lm">${C.mine.length} of yours</span>` : ""}` : "Your criterion"}</div>${list}</div>
         <div class="o01adr">${right}</div></div>
       <footer><span class="muted">${K.ic("refresh-cw")}The scores of the ${K.P.length} people are computed again when you add it.</span><span class="sp"></span><button class="btn" data-s-addx>Cancel</button><button class="btn pri" data-s-addok ${d ? "" : "disabled"}>${K.ic("plus")}Add criterion</button></footer></div></div>`;
   }

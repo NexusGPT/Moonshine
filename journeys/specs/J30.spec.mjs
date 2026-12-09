@@ -13,7 +13,7 @@ import { test, expect, step } from "../lib/journey.mjs";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
   "search:wayFind": '[data-s-way="similar"]', // the way "Find similar" (the window of the row): public/app/ui/screen.js:316, drive-similar-pop.mjs:67
   "similar:window": ".o01sheet.w-similar", // drive-similar-pop.mjs:55
@@ -85,7 +85,7 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python, Dutch and English.\n%%EOF\n");
 
   const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
-  const lastSearch = async () => ((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? []).at(-1);
+  const lastSearch = async () => { const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value; const l = Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []; return l.at(-1); }; // the page stores its documents as { v, d } (plant.mjs)
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
   let removedValue = "";
 
@@ -109,8 +109,8 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:findQuery").fill(seedName.split(" ")[0]);
     await sel(page, "similar:findAdd").filter({ hasText: seedName }).first().click(); // the pick
     await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(1); // listed as a seed, once
-    const s = await lastSearch();
-    expect(JSON.stringify(s ?? {}), M).toContain(seedName); // x.searches: the seed
+    // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write
+    await expect.poll(async () => JSON.stringify((await lastSearch()) ?? {}), { message: M, timeout: 5000 }).toContain(seedName); // x.searches: the seed
   });
 
   await step("J30#2", async () => {

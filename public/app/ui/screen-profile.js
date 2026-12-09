@@ -72,7 +72,7 @@
   const cwOn = () => !!(S.cw && S.cw.enabled), cwWhy = () => S.cw && S.cw.reason ? S.cw.reason : NOW_OFF;
   const cwAsk = K => { if (S.cw) return; S.cw = { enabled: false, reason: NOW_OFF, wait: true };
     fetch(CW, { headers: { accept: "application/json" } }).then(r => r.json().then(b => [r, b]).catch(() => [r, null])).then(([r, b]) => { S.cw = r.ok && b && typeof b.enabled === "boolean" ? { enabled: b.enabled, reason: String(b.reason || "") || NOW_OFF } : { enabled: false, reason: NOW_OFF }; })
-      .catch(() => { S.cw = { enabled: false, reason: NOW_OFF }; }).finally(() => { if (S.cw.enabled && document.querySelector(".o01pf-page")) again(K); }); };
+      .catch(() => { S.cw = { enabled: false, reason: NOW_OFF }; }).finally(() => { if (S.cw.enabled && document.querySelector(".o01pf-page")) again(K, { set: { hello: !!document.querySelector("[data-pf-nx]") } }); }); }; /* the redraw keeps a "Next person" message that is on screen */
   const cwFields = p => { const pos = (p.positions || [])[0] || {}, o = { name: dec(p.name), title: dec(pos.title || p.headline), company: dec(pos.company), place: dec(p.location), linkedin: p.linkedin };
     Object.keys(o).forEach(k => { if (o[k] == null || String(o[k]).trim() === "") delete o[k]; }); return o; };
   function cwWrite(K, p) {

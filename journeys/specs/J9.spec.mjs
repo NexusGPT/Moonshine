@@ -13,7 +13,7 @@ import { test, expect, step } from "../lib/journey.mjs";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: public/app/ui/screen.js (nav), seen in the sample menu
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: public/app/ui/screen.js (nav), seen in the sample menu
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
   "search:sentence": "[data-s-q]", // the sentence box: public/app/ui/screen.js:788, journeys/seed-drives/drive-search.mjs:40
   "search:lit": ".o01hl mark", // fields lit inside the sentence: drive-search.mjs:44
@@ -43,7 +43,7 @@ const LOC = {
 };
 /* WORDS: "<screen state>:<name>" -> the words the row names (a regular expression source). The plan row is the source where no code word is cited. */
 const WORDS = {
-  "search:sources": "people search", // row J9#1: sources "people search and CRM" (today's screen says LinkedIn: see HANDOFF)
+  "search:sources": "people search", // row J9#1: sources "people search and CRM" (the screen says the connector's own name)
   "search:earlier": "Earlier searches always included", // public/app/ui/screen.js (text of the sentence box foot)
   "search:sampleLine": "^Sample answer", // row J9#1 / rule T8, the screen's words (public/app/ui/ai-badge.js:11), signed J9.6
   "similar:head": "From up to 5 profiles or a CV", // row J9#3 (the sheet's own words)

@@ -1,0 +1,97 @@
+/* A person's own accounts (x.connections) are that person's alone: two invented people on one scratch database.
+   Ana connects her messaging account, the hourly check finds it stopped; Bo's page then reads no own document at all
+   (nothing connected, no stop), an older shared row under the bare key is never answered, and the Team screen's route gives
+   each member two states and no e-mail. The handlers of routes/v3/state.mjs, routes/v3/connections.mjs and the job of
+   schedule/connections-check.mjs run against a real Postgres database of the test's own (ms_scratch_ownacc_<pid>_<hex>),
+   dropped at the end. Run: node --test server/app/routes/v3/state-own.test.mjs */
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import pg from "pg";
+import { createDatabase } from "../../db/index.mjs";
+import { ensureState } from "../../crm-copy/schema.mjs";
+import { routes as stateRoutes } from "./state.mjs";
+import { routes as connRoutes } from "./connections.mjs";
+import { runConnectionsCheck } from "../../schedule/connections-check.mjs";
+
+const SERVER = process.env.SCHEDULE_TEST_PG || "postgres://atlas@127.0.0.1:54329";
+const NAME = `ms_scratch_ownacc_${process.pid}_${randomBytes(3).toString("hex")}`;
+let db;
+
+const GET = stateRoutes.find((r) => r.method === "GET" && r.path === "/api/v3/state").handler;
+const GET1 = stateRoutes.find((r) => r.method === "GET" && r.path === "/api/v3/state/:key").handler;
+const PUT = stateRoutes.find((r) => r.method === "PUT").handler;
+const TEAM = connRoutes.find((r) => r.method === "GET" && r.path === "/api/v3/connections/team-accounts").handler;
+
+/* invented people */
+const ANA = { id: "u-ana-invented", email: "ana.invented@example.com" };
+const BO = { id: "u-bo-invented", email: "bo.invented@example.com" };
+
+function ctxOf(who, { key, body } = {}) {
+  return {
+    requestId: "own-test", twin: false, db, query: new URLSearchParams(), params: { key },
+    req: { method: body ? "PUT" : "GET", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": who.id, "x-vibe-user-email": who.email } },
+    readJson: async () => body,
+    json: (status, b) => { throw Object.assign(new Error("json " + status), { sent: { status, body: b } }); },
+    fail: (code, message) => { const e = new Error(message); e.code = code; throw e; },
+  };
+}
+const acc = (kind, state) => ({ kind, state, real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } });
+const docWith = (li) => ({ v: 1, d: { accounts: { li: acc("linkedin", li), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: "" } });
+/* a messaging connector whose test fails: the account stopped */
+const STOPPED = { messaging: { name: "stand-in", connector: { connect: { test: async () => ({ state: "failed", reason: "invented: the account stopped" }) } } } };
+
+before(async () => {
+  const a = new pg.Client({ connectionString: `${SERVER}/postgres` });
+  await a.connect(); await a.query(`create database "${NAME}"`); await a.end();
+  db = createDatabase({ connectionString: `${SERVER}/${NAME}`, applicationName: "state-own-test" });
+  await ensureState(db);
+  /* the team read of the CRM copy, as far as the route reads it: two invented members with the people's e-mails */
+  await db.query("create table crm_person (id text primary key, kind text, removed_at timestamptz, emails jsonb)");
+  await db.query("insert into crm_person values ('resource:1', 'resource', null, $1::jsonb), ('resource:2', 'resource', null, $2::jsonb)",
+    [JSON.stringify([ANA.email.toUpperCase()]), JSON.stringify([BO.email])]);
+  /* the app's own members, as far as the route reads them: each bound to the person's user id */
+  await db.query("create table member (id text primary key, identity text)");
+  await db.query("insert into member values ('member-ana', $1), ('member-bo', $2)", [ANA.id, BO.id]);
+});
+after(async () => {
+  await db?.close?.();
+  const a = new pg.Client({ connectionString: `${SERVER}/postgres` });
+  await a.connect(); await a.query(`drop database if exists "${NAME}" with (force)`); await a.end();
+});
+
+test("two people: the first connects an account and it stops; the second sees nothing connected and no stop", async () => {
+  /* an older shared row under the bare key, connected: never answered to anyone */
+  await db.query("insert into app_state (key, value, updated_by) values ('x.connections', $1::jsonb, 'older')", [JSON.stringify(docWith("ok"))]);
+
+  const put = await PUT(ctxOf(ANA, { key: "x.connections", body: { value: docWith("ok"), base: null, gen: 2 } }));
+  assert.equal(put.ok, true);
+
+  const team1 = await TEAM(ctxOf(BO));
+  assert.deepEqual(team1.people, { "resource:1": { network: true, email: false } }, "Ana's network account is connected; Bo has no own document");
+  assert.deepEqual(team1.members, { "member-ana": { network: true, email: false } }, "the members of the app: the same states by member");
+  assert.ok(!JSON.stringify(team1).includes("@"), "the Team route answers no e-mail");
+
+  const out = await runConnectionsCheck({ db, connectors: STOPPED, now: new Date("2026-12-09T10:00:00Z") });
+  assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
+
+  const ana = await GET(ctxOf(ANA));
+  const mine = ana.docs["x.connections"].d;
+  assert.equal(mine.accounts.li.state, "down", "Ana's own account stopped");
+  assert.ok(mine.log.some((l) => l.ev === "stop"), "Ana's log holds the stop");
+
+  const bo = await GET(ctxOf(BO));
+  assert.equal(bo.docs["x.connections"], undefined, "Bo reads no own document: nothing connected, no stop");
+  assert.ok(!JSON.stringify(bo).includes("invented: the account stopped"), "Bo's answer holds nothing of Ana's stop");
+  await assert.rejects(GET1(ctxOf(BO, { key: "x.connections" })), (e) => e.code === "not-found");
+
+  await PUT(ctxOf(BO, { key: "x.connections", body: { value: docWith("off"), base: null, gen: 2 } }));
+  const bo2 = (await GET(ctxOf(BO))).docs["x.connections"].d;
+  assert.equal(bo2.accounts.li.state, "off");
+  assert.deepEqual(bo2.log, []);
+  assert.equal((await GET(ctxOf(ANA))).docs["x.connections"].d.accounts.li.state, "down", "Bo's save leaves Ana's document as it was");
+
+  const team2 = await TEAM(ctxOf(ANA));
+  assert.deepEqual(team2.members, { "member-ana": { network: false, email: false }, "member-bo": { network: false, email: false } });
+  assert.deepEqual(team2.people, { "resource:1": { network: false, email: false }, "resource:2": { network: false, email: false } });
+});

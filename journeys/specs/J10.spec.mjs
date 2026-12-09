@@ -9,7 +9,7 @@ import { test, expect, step } from "../lib/journey.mjs";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
-  "home:needEntry": 'nav a[data-go="o01-need"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
+  "home:needEntry": 'nav a[data-sb-k="people"]', // side menu "People 10" under the current need: seen in the sample menu (public/app/ui/screen.js nav)
   "need:newSearch": '#top .tacts [data-go="o01-search"]', // "New search" button in the Need page's head: public/app/ui/screen-need.js:1199 (acts)
   "search:wayManual": '[data-s-way="manual"]', // public/app/ui/screen.js:316, drive-search.mjs:45
   "manual:sheet": ".o01sheet.w-manual", // screen.js:611
@@ -193,12 +193,12 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect.poll(runDocs, { message: M, timeout: 20000 }).toBe(before + 1); // one click, one run
     expect(await runDocs(), M).toBe(before + 1);
     await page.reload();
-    await expect(page.locator("#view").getByText(/Data engineer/).first(), M).toBeVisible(); // reload check
+    await expect(page.locator("#top").getByText(/Data engineer/).first(), M).toBeVisible(); // reload check: the stored search of the need, its crumb "Needs > Data engineer > Searches" (the page now opens the search itself)
     const doc = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
     const searches = Array.isArray(doc) ? doc : Array.isArray(doc?.d) ? doc.d : []; // the page stores its documents as { v, d } (plant.mjs)
     const mine = JSON.stringify(searches.find((s) => JSON.stringify(s).includes(picked)) ?? {}); // the new search, wherever the list keeps it
-    for (const v of [picked, "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "Dagster", "head of data", "Open to work"]) {
-      expect(mine, `${M} (the stored search holds ${v})`).toContain(v);
+    for (const v of [picked, "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "head of data", "Open to work"]) {
+      expect(mine.toLowerCase(), `${M} (the stored search holds ${v})`).toContain(v.toLowerCase()); // as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
     }
     const runs = await plant.sql("select key from app_state where key like '@server/people-run.%'");
     expect(runs.length, M).toBe(before + 1);

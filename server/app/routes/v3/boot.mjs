@@ -22,7 +22,7 @@ import { readPersonByIdentity } from "../../identity/person-query.mjs";
 import { ApiError, ERROR_STATUS } from "../../router.mjs";
 import { routes as crmRoutes } from "./crm.mjs";
 import { routes as signinRoutes } from "../settings/signin.mjs";
-import { LIST_SCOPED, LIST_NORMAL, SERVER_SCOPES } from "./state.mjs";
+import { LIST_SCOPED, LIST_NORMAL, SERVER_SCOPES, readOwn, listDocs, ownerOf } from "./state.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
@@ -50,14 +50,14 @@ async function readState(ctx, { pre, skip }) {
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   const me = { userId: c.userId ?? null, email: c.email ?? null };
-  let rows = [];
+  let rows = [], own = {};
   try {
     rows = (pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL)).rows;
+    own = await readOwn(ctx.db, pre, ownerOf(c)); /* the caller's own documents, as the state route answers them */
   } catch (e) {
     if (e?.pgCode !== NO_TABLE) throw e; /* no table yet: no document */
   }
-  const docs = {}, at = {};
-  for (const r of rows) { const k = r.key.slice(pre.length); if (skip.some((x) => k.startsWith(x))) continue; docs[k] = r.value; at[k] = r.at; }
+  const { docs, at } = listDocs(rows, pre, skip, own);
   return { docs, at, me };
 }
 

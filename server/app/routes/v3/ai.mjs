@@ -179,7 +179,7 @@ export const routes = [
          name is searchFields: `fields` is already read-need's own answer (location, jobTitles, years, ...) and stays as it is. */
       const s = await searching;
       console.error(s.line.replace(`${SEARCH_LOG}:`, `${SEARCH_LOG}: req=${ctx.requestId}`));
-      return { ...answer, search: s.search, searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }), check: s.check, sample: got.sample || s.sample };
+      return { ...answer, search: s.search, searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }), check: s.check, sample: got.sample || s.sample, searchSample: s.sample }; /* searchSample: the search's own step (or its check) answered a canned sample */
     },
   },
   {

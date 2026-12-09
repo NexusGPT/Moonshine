@@ -140,6 +140,8 @@ export async function githubCopy({ dir, repo = REPO }) {
   const bare = path.join(dir, "public.git");
   const init = spawnSync("git", ["init", "-q", "--bare", "--initial-branch=main", bare], { encoding: "utf8" });
   if (init.status !== 0) throw new Error(`github stand-in: git init failed: ${init.stderr}`);
+  // no automatic repacking: the stand-in's repository stays as its pushes leave it
+  git(bare, ["config", "gc.auto", "0"]);
   // main: one commit holding the files of the repository's HEAD
   const work = mkdtempSync(path.join(dir, "seed-"));
   const tar = spawnSync("git", ["-C", repo, "archive", "--format=tar", "HEAD"], { maxBuffer: 1 << 30 });
@@ -181,7 +183,9 @@ export async function githubCopy({ dir, repo = REPO }) {
     const ref = `refs/heads/${pr.branch}`;
     const tmp = mkdtempSync(path.join(dir, `checks-${pr.number}-`));
     const base = path.join(tmp, "repo");
-    const clone = spawnSync("git", ["clone", "-q", "--branch", pr.branch, bare, base], { encoding: "utf8" });
+    // --no-local: read the objects through git's own transport, not by copying the files of the bare repository: a
+    // push repacks that repository in the background, and a plain local clone then fails on a file that moved away.
+    const clone = spawnSync("git", ["clone", "-q", "--no-local", "--branch", pr.branch, bare, base], { encoding: "utf8" });
     if (clone.status !== 0) throw new Error(`git clone failed: ${String(clone.stderr).trim()}`);
     const modules = path.join(repo, "node_modules");
     // a branch may carry its own node_modules link (a copy committed with git add -A)
@@ -265,7 +269,11 @@ export async function githubCopy({ dir, repo = REPO }) {
         if (!hasBranch(branch)) return html(404, "No such branch", `<p>No branch ${esc(branch)}.</p>`);
         const pr = { number: prs.length + 1, branch, title: form.get("title") ?? "", description: form.get("description") ?? "", state: "open", checks: [] };
         prs.push(pr);
-        pr.done = runChecks(pr).catch((e) => { pr.checks.push({ name: "the stand-in's run of the checks", state: "failed", output: e.message }); });
+        pr.done = runChecks(pr).catch((e) => {
+          // the whole error beside the stand-in's folder, which outlives it (the page shows only its message)
+          writeFileSync(`${dir}-checks-${pr.number}-error.log`, `${e.stack ?? e.message}\n`);
+          pr.checks.push({ name: "the stand-in's run of the checks", state: "failed", output: e.message });
+        });
         return back(`/pull/${pr.number}`);
       }
       if ((m = /^\/pull\/(\d+)(\/merge|\/checks|\/files)?$/.exec(u.pathname))) {

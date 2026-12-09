@@ -72,6 +72,16 @@ test("sample true when the read-need step or the search answered a canned sample
   assert.equal(r.body.sample, true, "the search's sample");
 });
 
+test("searchSample is the search's own flag: read-need canned and the search real gives searchSample false; the search canned gives true", async () => {
+  fake.reply = (req) => (req.step === SEARCH_STEP ? { output: SEARCH_OUT, sample: false } : { output: OUTPUT, sample: true });
+  let r = await call(routes, NAME, BODY);
+  assert.equal(r.status, 200);
+  assert.deepEqual([r.body.sample, r.body.searchSample], [true, false], "read-need canned, the search real");
+  fake.reply = (req) => (req.step === SEARCH_STEP ? { output: SEARCH_OUT, sample: true } : { output: OUTPUT, sample: false });
+  r = await call(routes, NAME, BODY);
+  assert.deepEqual([r.body.sample, r.body.searchSample], [true, true], "the search canned");
+});
+
 test("the canned runner: a case's text answers that case's output, with sample true (the route adds the day, so no case is met)", async () => {
   const cases = [{ name: "invented-case", input: { text: BODY.text }, expected: OUTPUT }];
   fake.reply = (req) => (req.step === NAME ? cannedAnswer({ input: req.input, cases }) : { output: SEARCH_OUT });

@@ -5,7 +5,7 @@
      L1 app.restart()                         the run's app stopped and started again on the same address and
                                                scratch database; returns { url, pid } when it answers again
                                                (through the runner's control address, JOURNEYS_CONTROL_URL)
-     L2 app.startCopy(copyDir, { settings, databaseUrl? })
+     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with npm run up
                                                a second app from a copy, with that settings file (MOONSHINE_SETTINGS),
                                                on its own new scratch database with the app's database steps applied
                                                (or on `databaseUrl` when given); { url, databaseUrl, pid, logFile, stop() }.
@@ -32,6 +32,7 @@
 
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { parseEnv } from "node:util";
 import os from "node:os";
 import path from "node:path";
 import { startApp } from "./app-server.mjs";
@@ -122,7 +123,12 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     mkdirSync(logDir, { recursive: true });
     const logFile = path.join(logDir, `${tag}-${n}.log`);
     const port = await safePort();
-    const childEnv = { ...extraEnv, MOONSHINE_TEST_HOOKS: "1" };
+    // The copy's .env, as npm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
+    // Connections, a connector's key or address): the start's own database and port win, the caller's env wins over it.
+    const dotEnvFile = path.join(root, ".env");
+    const dotEnv = existsSync(dotEnvFile) ? parseEnv(readFileSync(dotEnvFile, "utf8")) : {};
+    for (const k of ["DATABASE_URL", "PORT", "MOONSHINE_LISTEN"]) delete dotEnv[k];
+    const childEnv = { ...dotEnv, ...extraEnv, MOONSHINE_TEST_HOOKS: "1" };
     if (settings) childEnv.MOONSHINE_SETTINGS = path.resolve(settings);
     let started;
     try {
@@ -147,6 +153,27 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     },
     service: async (kind, options = {}) => {
       if (services.has(kind)) return services.get(kind);
+      // The runner's own messaging stand-in (journeys/run.mjs, JOURNEYS_MESSAGING=fixture), which the app asks from its
+      // start: a handle that stops and starts it through the control address. Started again at the test's end, so the
+      // next test finds it connected. Without it, a stand-in of this test, which the app does not ask.
+      const runners = kind === "messaging" && env.JOURNEYS_CONTROL_URL && !Object.keys(options).length
+        ? await fetch(`${env.JOURNEYS_CONTROL_URL}/stand-ins/messaging`).then((r) => (r.ok ? r.json() : null), () => null)
+        : null;
+      if (runners) {
+        const at = `${env.JOURNEYS_CONTROL_URL}/stand-ins/messaging`;
+        const first = runners;
+        let running = first.running;
+        const h = {
+          url: first.url,
+          running: () => running,
+          calls: async () => (await callJson(at, { method: "GET" }, "messaging stand-in calls")).calls,
+          stop: async () => { running = (await callJson(`${at}/stop`, { method: "POST", body: "{}" }, "messaging stand-in stop")).running; },
+          start: async () => { running = (await callJson(`${at}/start`, { method: "POST", body: "{}" }, "messaging stand-in start")).running; },
+        };
+        services.set(kind, h);
+        cleanups.unshift(async () => { await h.start(); return "messaging stand-in of the run started again"; });
+        return h;
+      }
       const s = await serviceStandIn(kind, options);
       services.set(kind, s);
       cleanups.unshift(async () => { await s.stop(); return `${kind} stand-in ${s.url} stopped`; });
