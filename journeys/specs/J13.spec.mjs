@@ -153,9 +153,9 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     for (const n of Object.keys(WEIGHTS)) expect(pairs[n], m + ` (each weight before and after: ${n})`).toBeTruthy();
     for (const n of Object.keys(WEIGHTS)) expect(pairs[n][0], m + ` (the before weight of ${n})`).toBe(WEIGHTS[n]);
     expect(pairs["Mentoring"][1], m + " (Mentoring higher after)").toBeGreaterThan(pairs["Mentoring"][0]);
-    const stillBefore = needOf(await stored("x.needs")); // before "Use these weights": the stored weights and calib.picks are unchanged
-    expect(weightsOf(stillBefore), m).toEqual(WEIGHTS);
-    expect(stillBefore.calib?.picks ?? [], m).toEqual(before0.calib?.picks ?? []);
+    // before "Use these weights": the stored weights and calib.picks are unchanged (read until it holds: a write of the page lands a moment after the change)
+    await expect.poll(async () => weightsOf(needOf(await stored("x.needs"))), { message: m }).toEqual(WEIGHTS);
+    await expect.poll(async () => needOf(await stored("x.needs")).calib?.picks ?? [], { message: m }).toEqual(before0.calib?.picks ?? []);
     /* the calibration proposes each learned weight; with answers it reads as near chance it keeps the start weights unless the
        recruiter accepts them ("Start weights kept: ..."): the recruiter accepts every weight, then applies */
     for (const b of await page.locator('[data-ce-kind="weight"] [data-ce-acc]').all()) await b.click();

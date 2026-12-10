@@ -239,14 +239,14 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     for (const word of st.productWords) expect(((await card.textContent()) ?? "").toLowerCase(), msg).not.toContain(word);
     await page.reload();
     await expect(row, msg).toContainText(/connected/i);
-    const keys = (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value;
-    const text = JSON.stringify(keys ?? {});
-    expect(text.includes("talmerei") && !text.includes(KEY), msg).toBe(true);
-    expect(/noor/i.test(text) && /20\d\d/.test(text), msg).toBe(true);
+    // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
+    const keysText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {});
+    await expect.poll(async () => { const text = await keysText(); return text.includes("talmerei") && !text.includes(KEY); }, { message: msg }).toBe(true);
+    await expect.poll(async () => { const text = await keysText(); return /noor/i.test(text) && /20\d\d/.test(text); }, { message: msg }).toBe(true);
     // x.connections is the person's own document, one row per person: "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
-    const conns = (await st.db.sql("select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"))[0]?.value;
-    expect(JSON.stringify(conns ?? {}), msg).toMatch(/talmerei/);
-    expect(JSON.stringify(conns ?? {}), msg).toMatch(/connected/);
+    const connsText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"))[0]?.value ?? {});
+    await expect.poll(connsText, { message: msg }).toMatch(/talmerei/);
+    await expect.poll(connsText, { message: msg }).toMatch(/connected/);
   });
 
   await step("J2#9", async () => {
@@ -266,16 +266,17 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(card, msg).toContainText(/failed[^0-9]*0/i);
     st.cardTime = ((await card.textContent()) ?? "").match(/\d{1,2}[:h.]\d{2}/)?.[0] ?? "";
     expect(st.cardTime !== "", msg).toBe(true);
+    // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
+    await expect.poll(async () => (await st.db.sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);
+    await expect.poll(async () => (await st.db.sql("select * from crm_sync_run"))[0]?.state, { message: msg }).toBe("done");
     const runs = await st.db.sql("select * from crm_sync_run");
-    expect(runs.length, msg).toBe(1);
     // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.mjs)
     const people = runs[0].progress?.objects?.people ?? {};
     expect([people.read, people.written, people.failed].map(Number), msg).toEqual([3, 3, 0]);
-    expect(runs[0].state, msg).toBe("done");
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);
-    const persons = await st.db.sql("select * from crm_person where removed_at is null"); // the lines the lists show
-    expect(persons.length, msg).toBe(3);
-    for (const p of PEOPLE) expect(JSON.stringify(persons), msg).toContain(p.name);
+    const persons = () => st.db.sql("select * from crm_person where removed_at is null"); // the lines the lists show
+    await expect.poll(async () => (await persons()).length, { message: msg }).toBe(3);
+    for (const p of PEOPLE) await expect.poll(async () => JSON.stringify(await persons()), { message: msg }).toContain(p.name);
   });
 
   await step("J2#10", async () => {

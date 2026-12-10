@@ -178,10 +178,10 @@ test("J19: Read the team dashboard", async ({ page, app, ids, plant }) => {
     await expect(at(page, "rateTile"), "J19: expected: the new tile on the dashboard (after a reload: Reply rate present)").toHaveCount(1);
     await expect(at(page, "memberLarge"), "J19: expected: the new tile on the dashboard (after a reload: Per member Large)").toHaveCount(1);
     await expect(at(page, "weekTile"), "J19: expected: the new tile on the dashboard (after a reload: the week tile absent)").toHaveCount(0);
-    const d = (await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d;
-    const mine = Object.values(d.by)[0];
-    expect(mine.tiles.map((t) => t.id), "J19: expected: the new tile on the dashboard (data home ui.dash: the tiles hold Reply rate, no week tile)").toEqual(expect.arrayContaining(["rate"]));
-    expect(mine.tiles.map((t) => t.id), "J19: expected: the new tile on the dashboard (data home ui.dash: no week tile)").not.toContain("week");
-    expect(mine.tiles.find((t) => t.id === "member").sz, "J19: expected: the new tile on the dashboard (data home ui.dash: Per member Large)").toBe("l");
+    // read until the page's write has landed (the store writes a moment after the change)
+    const mine = async () => Object.values((await plant.sql("select value from app_state where key = 'ui.dash'"))[0].value.d.by)[0];
+    await expect.poll(async () => (await mine()).tiles.map((t) => t.id), { message: "J19: expected: the new tile on the dashboard (data home ui.dash: the tiles hold Reply rate, no week tile)" }).toEqual(expect.arrayContaining(["rate"]));
+    await expect.poll(async () => (await mine()).tiles.map((t) => t.id), { message: "J19: expected: the new tile on the dashboard (data home ui.dash: no week tile)" }).not.toContain("week");
+    await expect.poll(async () => (await mine()).tiles.find((t) => t.id === "member")?.sz, { message: "J19: expected: the new tile on the dashboard (data home ui.dash: Per member Large)" }).toBe("l");
   });
 });

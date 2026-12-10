@@ -121,14 +121,14 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await page.reload();
     await expect(page.getByText(account.name, { exact: true }).first(), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
     // the account: the sign-in library's "user" row (migration 0008), the administrator; the password is kept only as the library's hash in "account"
-    const users = await state.db.sql('select id, administrator from "user" where email = $1', [account.email]);
-    expect(users.length, "J1: expected: Home opens, signed in as the administrator").toBe(1);
+    // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
+    const usersOf = () => state.db.sql('select id, administrator from "user" where email = $1', [account.email]);
+    await expect.poll(async () => (await usersOf()).length, { message: "J1: expected: Home opens, signed in as the administrator" }).toBe(1);
+    const users = await usersOf();
     expect(users[0].administrator, "J1: expected: Home opens, signed in as the administrator").toBe(true);
-    const kept = await state.db.sql('select password from "account" where "userId" = $1', [users[0].id]);
-    expect(kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)), "J1: expected: Home opens, signed in as the administrator").toBe(true);
+    await expect.poll(async () => { const kept = await state.db.sql('select password from "account" where "userId" = $1', [users[0].id]); return kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)); }, { message: "J1: expected: Home opens, signed in as the administrator" }).toBe(true);
     // the team: the person is a member of the first team (tables member, team, membership)
-    const team = await state.db.sql("select t.name from membership ms join member m on m.id = ms.member_id join team t on t.id = ms.team_id where m.name = $1 and not m.sample", [account.name]);
-    expect(team.map((t) => t.name), "J1: expected: Home opens, signed in as the administrator").toEqual(["Noor Example team"]);
+    await expect.poll(async () => (await state.db.sql("select t.name from membership ms join member m on m.id = ms.member_id join team t on t.id = ms.team_id where m.name = $1 and not m.sample", [account.name])).map((t) => t.name), { message: "J1: expected: Home opens, signed in as the administrator" }).toEqual(["Noor Example team"]);
   });
 
   await step("J1#4", async () => {
@@ -187,9 +187,10 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#6", async () => {
     expect(typeof app.startCopy, `J1#6: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    const needsBefore = (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+    const needsNow = async () => (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
     const listOf = (v) => { const d = v && typeof v === "object" && "d" in v ? v.d : v; return Array.isArray(d) ? d : (d?.needs ?? d?.items ?? []); };
-    expect(listOf(needsBefore).length, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(1);
+    await expect.poll(async () => listOf(await needsNow()).length, { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }).toBe(1);
+    const needsBefore = await needsNow();
     // a run is the key RUN_KEY_RE of server/app/routes/v3/people-run.mjs; its people documents (<run>.p0, ...) are not runs
     const runsBefore = (await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n;
     // Criteria step: "Next" [data-s-next] (screen-newneed.js:344). The sample line today reads "Sample answer: no AI model is set for this step. ..." (public/app/ui/ai-badge.js:11);
@@ -209,9 +210,8 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await expect(page.getByText(/sample people search/i), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeVisible();
     state.keyBoxes += await keyBoxCount();
     await page.reload();
-    const needsAfter = (await state.db.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
-    const after = listOf(needsAfter);
-    expect(after.length, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(2);
+    await expect.poll(async () => listOf(await needsNow()).length, { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }).toBe(2); // the page's store writes a moment after the change: read until it has
+    const after = listOf(await needsNow());
     // a need of x.needs keeps its name in "need" and its criteria in "cr": { ids, so (the scored ones), S: { w: weight by id } } (sample/state/x.needs.json)
     // "Read the text" gives the need the title of the reading when the person typed none (screen-newneed.js readJd): the new need is the one not there before
     const had = new Set(listOf(needsBefore).map((n) => n.uid ?? n.need));
@@ -222,10 +222,8 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const w = mine.cr?.S?.w ?? {};
     const total = crit.length ? crit.reduce((a, c) => a + Number(c.weight ?? 0), 0) : (mine.cr?.so ?? Object.keys(w)).reduce((a, id) => a + Number(w[id] ?? 0), 0);
     expect(total, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(100);
-    const searches = (await state.db.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
-    expect(JSON.stringify(searches ?? {}), `J1: expected: "The need is created"; the first search runs on the sample people search`).toContain(state.needName);
-    const runsAfter = (await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n;
-    expect(runsAfter, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(runsBefore + 1);
+    await expect.poll(async () => JSON.stringify((await state.db.sql("select value from app_state where key = 'x.searches'"))[0]?.value ?? {}), { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }).toContain(state.needName);
+    await expect.poll(async () => (await state.db.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n, { message: `J1: expected: "The need is created"; the first search runs on the sample people search` }).toBe(runsBefore + 1);
   });
 
   await step("J1#7", async () => {

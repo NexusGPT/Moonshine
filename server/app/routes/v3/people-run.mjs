@@ -372,7 +372,7 @@ export const routes = [
     handler: async (ctx) => {
       const who = await caller(ctx);
       const { rows } = await ctx.db.query("select key, value from app_state where left(key, length($1)) = $1", [RUN_PREFIX]);
-      const ids = rows.filter((r) => new RegExp(RUN_KEY_RE).test(r.key) && r.value && r.value.status === "running" && ownsRun(who, r.value)).map((r) => r.key.slice(RUN_PREFIX.length));
+      const ids = rows.filter((r) => new RegExp(RUN_KEY_RE).test(r.key) && r.value && r.value.status === "running" && r.value.kind !== "similar" && ownsRun(who, r.value)).map((r) => r.key.slice(RUN_PREFIX.length)); /* a similar search runs to its end in its own route: the scheduler never continues it as a people search */
       const out = [];
       if (!ids.length) return { runs: out };
       const pc = await connectorOf(ctx);

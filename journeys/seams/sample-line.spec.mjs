@@ -3,8 +3,10 @@
    screen shows is a sample, and the line "Sample answer: ..." shows beside it, once. With a runner that is not the canned one
    (the direct runner of connectors/ai-steps/direct, answered by the runner's own AI stand-in, journeys/lib/stand-ins.mjs) the
    same places show the answer and no line.
-   One visit per app, the same for both: sign in (runner part L3), New need with an invented job text, the need it creates,
-   its document's "Draft again from the job text", Criteria's rule builder, and the New search box. Places it checks (6):
+   One visit per app, the same for both: sign in (runner part L3), New need with an invented job text, the need it creates
+   (its Brief tab, then its document's "Draft again from the job text"), Criteria's rule builder, and the New search box.
+   Each click or fill of the walk has 20 s; a control not found stops the walk with the place (P1 to P6) named.
+   Places it checks (6):
      P1 New need, the job text's reading            public/app/ui/screen-newneed.js:403 (sline after .o01nn-rd2)
      P2 New need, the drafted assessment criteria   public/app/ui/screen-newneed.js:519
      P3 New need, the search written from the text  public/app/ui/screen-newneed.js:705 ([data-s-scard])
@@ -42,42 +44,60 @@ function caseAnswers() {
   return out;
 }
 
+/* a control of the walk: clicked or filled within 20 s, else the walk stops with the place and the control named */
+const FAST = 20000;
+async function act(place, locator, what, fill) {
+  try {
+    if (fill === undefined) await locator.click({ timeout: FAST });
+    else await locator.fill(fill, { timeout: FAST });
+  } catch (e) {
+    throw new Error(`sample-line ${place}: ${what} not found within ${FAST / 1000} s (${String(e.message).split("\n")[0]})`);
+  }
+}
+/* an answer the walk waits for: visible within ms, else the walk stops with the place named */
+async function shows(place, locator, what, ms) {
+  await expect(locator, `sample-line ${place}: ${what} does not show within ${ms / 1000} s`).toBeVisible({ timeout: ms });
+}
+
 /* one visit; returns the number of lines at each place */
 async function visit(page, base, signIn) {
   const at = {};
   const count = (sel) => page.locator(sel).count();
   await signIn();
   await page.goto(base + "/app/ui/index.html?view=o01-newneed", { waitUntil: "load" });
-  if (!(await page.locator("[data-s-jd]").count())) { await page.getByText("No client", { exact: true }).first().click(); await page.locator("[data-s-next]").click(); }
-  await page.locator("[data-s-jd]").fill(JOB);
+  if (!(await page.locator("[data-s-jd]").count())) {
+    await act("P1", page.getByText("No client", { exact: true }).first(), 'New need: the choice "No client"');
+    await act("P1", page.locator("[data-s-next]"), "New need: Next");
+  }
+  await act("P1", page.locator("[data-s-jd]"), "New need: the job text box", JOB);
   const read = page.waitForResponse((r) => /\/api\/v3\/ai\/read-need$/.test(r.url()), { timeout: 30000 });
-  await page.locator("[data-s-read]:not([disabled])").click();
+  await act("P1", page.locator("[data-s-read]:not([disabled])"), "New need: Read the job text");
   const ans = await read; at.readNeed = { status: ans.status(), sample: (await ans.json().catch(() => ({}))).sample };
-  await expect(page.locator("#view .o01nn-rd2")).toBeVisible({ timeout: 15000 });
+  await shows("P1", page.locator("#view .o01nn-rd2"), "New need: the job text's reading", 15000);
   await page.waitForTimeout(2500); // the writer's scene hands over to the cards
   at.P1 = await count(`#view .o01nn-rd2 + ${LINE}`);
-  await page.locator("[data-s-next]").click();
-  await expect(page.locator("#view [data-s-scard]")).toBeVisible({ timeout: 15000 });
+  await act("P2", page.locator("[data-s-next]"), "New need: Next after the reading");
+  await shows("P3", page.locator("#view [data-s-scard]"), "New need: the search written from the text", 15000);
   await page.waitForTimeout(1500);
   at.P2 = await page.locator("#view section.card").filter({ hasText: "Assessment criteria" }).locator(LINE).count();
   at.P3 = await count(`#view [data-s-scard] ${LINE}`);
-  for (let i = 0; i < 4 && /o01-newneed/.test(page.url()) && (await page.locator("[data-s-next]:not([disabled])").count()); i++) { await page.locator("[data-s-next]").click(); await page.waitForTimeout(1500); }
+  for (let i = 0; i < 4 && /o01-newneed/.test(page.url()) && (await page.locator("[data-s-next]:not([disabled])").count()); i++) { await act("P3", page.locator("[data-s-next]"), "New need: Next to the end"); await page.waitForTimeout(1500); }
   await page.goto(base + "/app/ui/index.html?view=o01-need", { waitUntil: "load" });
-  await page.locator("[data-ned-edit]").first().click();
-  await page.locator("[data-o01cc-redraft]").first().click();
-  await expect(page.locator(".o01cc-dlg")).toBeVisible({ timeout: 30000 });
+  await act("P4", page.locator('#view [role=tab][data-s-tab="brief"]'), "the need page: the Brief tab"); // a need with people opens on People
+  await act("P4", page.locator("[data-ned-edit]").first(), "the need page: Edit of the document");
+  await act("P4", page.locator("[data-o01cc-redraft]").first(), 'the need page: "Draft again from the job text"');
+  await shows("P4", page.locator(".o01cc-dlg"), "the need document's redraft dialog", 30000);
   at.P4 = await count(`.o01cc-dlg ${LINE}`);
-  await page.locator("[data-o01cc-keep]").click();
+  await act("P4", page.locator("[data-o01cc-keep]"), "the redraft dialog: Keep");
   await page.goto(base + "/app/ui/index.html?view=o01-criteria&cwq=" + encodeURIComponent(RULE), { waitUntil: "load" });
-  await page.locator("[data-rb-propose]").click();
-  await expect(page.locator("[data-rb-win]:not([data-state=working])")).toBeVisible({ timeout: 30000 });
+  await act("P5", page.locator("[data-rb-propose]"), "Criteria: the rule builder's Propose");
+  await shows("P5", page.locator("[data-rb-win]:not([data-state=working])"), "Criteria: the rule builder's answer", 30000);
   at.rb = await page.locator("[data-rb-win]").getAttribute("data-state");
   at.P5 = await count(`[data-rb-win] ${LINE}`);
   await page.goto(base + "/app/ui/index.html?view=o01-search", { waitUntil: "load" });
-  const box = page.locator("[data-s-q]");
-  await box.fill(SENTENCE);
-  await page.locator(".o01bx [data-s-run]").click();
-  await expect(page.locator(".o01box.read")).toBeVisible({ timeout: 30000 });
+  await act("P6", page.locator("[data-s-q]"), "New search: the sentence box", SENTENCE);
+  await act("P6", page.locator(".o01bx [data-s-run]"), "New search: Run");
+  await shows("P6", page.locator(".o01box.read"), "New search: the reading of the sentence", 30000);
   at.P6 = await count(`#view ${LINE}`);
   at.words = (await count(`${LINE} span`)) ? (await page.locator(`${LINE} span`).first().textContent()) || "" : ""; // no line (a model): nothing to read, no wait on a missing element
   return at;

@@ -141,11 +141,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await page.reload();
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     // the account: the sign-in library's "user" row, the administrator; the password is never kept as typed
-    const users = await st.db.sql('select administrator from "user" where email = $1', [account.email]);
-    expect(users.length, msg).toBe(1);
-    expect(users[0].administrator, msg).toBe(true);
-    const kept = await st.db.sql('select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1', [account.email]);
-    expect(kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)), msg).toBe(true);
+    // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
+    const usersOf = () => st.db.sql('select administrator from "user" where email = $1', [account.email]);
+    await expect.poll(async () => (await usersOf()).length, { message: msg }).toBe(1);
+    await expect.poll(async () => (await usersOf())[0]?.administrator, { message: msg }).toBe(true);
+    await expect.poll(async () => { const kept = await st.db.sql('select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1', [account.email]); return kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)); }, { message: msg }).toBe(true);
   });
 
   await step("J5#6", async () => {
@@ -215,11 +215,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     for (const { key } of st.typedKeys) expect(all.some((b) => b.includes(key)), msg).toBe(false);
     await page.reload();
     for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
-    const keys = JSON.stringify((await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {});
-    for (const { kind, key } of st.typedKeys) expect(keys.includes(kind) && !keys.includes(key), msg).toBe(true);
+    const keysText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {});
+    for (const { kind, key } of st.typedKeys) await expect.poll(async () => { const keys = await keysText(); return keys.includes(kind) && !keys.includes(key); }, { message: msg }).toBe(true);
     // x.connections is the person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL)
-    const conns = JSON.stringify((await st.db.sql("select value from app_state where key like 'own/%/x.connections'")).map((r) => r.value));
-    for (const { kind } of st.typedKeys) expect(conns.includes(kind) && /connected/.test(conns), msg).toBe(true);
+    const connsText = async () => JSON.stringify((await st.db.sql("select value from app_state where key like 'own/%/x.connections'")).map((r) => r.value));
+    for (const { kind } of st.typedKeys) await expect.poll(async () => { const conns = await connsText(); return conns.includes(kind) && /connected/.test(conns); }, { message: msg }).toBe(true);
     await st.db.close();
   });
 });

@@ -146,8 +146,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     expect((await app.journal.calls("messaging")).length, "J18: expected: the member listed as invited; nothing leaves (no send in the journal)").toBe(0);
     await page.reload();
     await expect(at(page, "memberRows").filter({ hasText: "new.member@example.com" }), "J18: expected: the member listed as invited; nothing leaves (after a reload)").toHaveCount(1);
-    const d = await team();
-    expect(JSON.stringify(d.invites), "J18: expected: the member listed as invited; nothing leaves (data home x.team: the invited member and the role)").toContain("new.member@example.com");
+    await expect.poll(async () => JSON.stringify((await team()).invites), { message: "J18: expected: the member listed as invited; nothing leaves (data home x.team: the invited member and the role)" }).toContain("new.member@example.com"); // read until the page's write has landed
   });
 
   await step("J18#4", async () => {
@@ -176,7 +175,7 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await page.reload();
     await go(at(page, "tabRules"));
     await expect(at(page, "waitValue"), "J18: expected: the card shows 14 days (after a reload: 14, not the settings file's value)").toHaveText("14 days");
-    expect((await team()).rules.wait, "J18: expected: the card shows 14 days (data home x.team: the wait is 14)").toBe(14);
+    await expect.poll(async () => (await team()).rules.wait, { message: "J18: expected: the card shows 14 days (data home x.team: the wait is 14)" }).toBe(14); // read until the page's write has landed
   });
 
   await step("J18#6", async () => {
@@ -194,13 +193,12 @@ test("J18: Run the team and its rules of contact", async ({ page, app, ids, plan
     await page.reload();
     await go(at(page, "tabRules"));
     await expect(at(page, "backRow"), "J18: expected: the person is back in the need (after a reload)").toHaveCount(1);
-    const d = await team();
+    // read until the page's write has landed (the store writes a moment after the change)
     const id = roster[9].id;
-    expect(d.rules.back, "J18: expected: the person is back in the need (data home x.team: P12 brought back)").toContain(id);
-    expect(d.rules.why[id].reason, "J18: expected: the person is back in the need (data home x.team: the reason)").toBe("Left that client in November");
-    expect(d.rules.why[id].scope, "J18: expected: the person is back in the need (data home x.team: for this need)").toBe("Data engineer");
-    const people = (await plant.sql("select value from app_state where key = 'data'"))[0].value.d.people;
-    expect(["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"], "J18: expected: the person is back in the need (status home data: her step is one of the six words)").toContain(people.find((p) => p.id === id).stage);
+    await expect.poll(async () => (await team()).rules.back, { message: "J18: expected: the person is back in the need (data home x.team: P12 brought back)" }).toContain(id);
+    await expect.poll(async () => (await team()).rules.why?.[id]?.reason, { message: "J18: expected: the person is back in the need (data home x.team: the reason)" }).toBe("Left that client in November");
+    await expect.poll(async () => (await team()).rules.why?.[id]?.scope, { message: "J18: expected: the person is back in the need (data home x.team: for this need)" }).toBe("Data engineer");
+    await expect.poll(async () => ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"].includes((await plant.sql("select value from app_state where key = 'data'"))[0].value.d.people.find((p) => p.id === id)?.stage), { message: "J18: expected: the person is back in the need (status home data: her step is one of the six words)" }).toBe(true);
   });
 
   await step("J18#7", async () => {

@@ -103,7 +103,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await hit(card(), m, "click");
     await page.getByRole("tab", { name: /^People/ }).click(); // the step's screen is the People tab; the need opens on its Brief (screen-need.js:1208)
     await expect(row(p05), m).toBeVisible();
-    expect((await choices()).length, m + " (no choice before)").toBe(0);
+    await stored(0, m + " (no choice before)");
     for (const p of [p05, p06]) await tick(p, m);
     await hit(page.locator(sel("markSelected")), m, "click"); // "Mark as selected" in the bar of the ticked
     await expect(popup(), m).toBeVisible();
@@ -129,7 +129,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     const found = await choices();
     expect(found.length, m + " (two choices stored)").toBe(2);
     expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Strong pipeline work");
-    for (const p of [p05, p06]) expect(await stepHome(p), m + " (status home: the people document holds the person at " + STAGES[1] + ", step 1)").toContain(1);
+    for (const p of [p05, p06]) await expect.poll(() => stepHome(p), { message: m + " (status home: the people document holds the person at " + STAGES[1] + ", step 1)" }).toContain(1); // read until the page's write has landed
   });
 
   await step("J22#2", async () => {
@@ -232,16 +232,15 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.getByText(new RegExp(`${proposed}`)).first(), m).toBeVisible();
     await page.reload();
     await expect(page.getByText(new RegExp(`${proposed}`)).first(), m).toBeVisible(); // the reload check
-    const stored = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
-    const mine = (Array.isArray(stored) ? stored : stored.d).find((n) => n.uid === needUid);
+    // each read of what "Accept" saved is repeated until it holds (expect.poll): the page's store writes a moment after the change
+    const mineNow = async () => { const stored = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value; return (Array.isArray(stored) ? stored : stored.d).find((n) => n.uid === needUid); };
     // where the page keeps a need's criteria (journeys/lib/plant.mjs criteria): n.cr { ids, so, S.w } on the need, each criterion whole in x.spec._add
     const cid = { "Data pipelines": "c1", "Cloud platforms": "c2", Mentoring: "c3" }[weightName];
     expect(cid, m + " (the weight line names a criterion of the need)").toBeTruthy();
-    expect(Number(mine.cr?.S?.w?.[cid]), m + " (x.needs holds the accepted weight)").toBe(Number(proposed));
+    await expect.poll(async () => Number((await mineNow()).cr?.S?.w?.[cid]), { message: m + " (x.needs holds the accepted weight)" }).toBe(Number(proposed));
+    const mine = await mineNow();
     expect(Object.values(mine.cr.S.w).reduce((a, v) => a + Number(v), 0), m + " (the weights still total 100)").toBe(100);
-    const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value;
-    const added = ((spec?.d ?? spec)?._add ?? []).filter((c) => (mine.cr.ids ?? []).includes(c.id)).map((c) => c.name);
-    expect(added, m + " (the refused change is not applied)").not.toContain(refusedName);
+    await expect.poll(async () => { const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value; return ((spec?.d ?? spec)?._add ?? []).filter((c) => (mine.cr.ids ?? []).includes(c.id)).map((c) => c.name); }, { message: m + " (the refused change is not applied)" }).not.toContain(refusedName);
     expect(mine.cr.ids, m + " (the refused change is not applied)").toHaveLength(3);
   });
 });

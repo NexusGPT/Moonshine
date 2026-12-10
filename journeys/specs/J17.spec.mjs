@@ -85,9 +85,9 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     }
     await page.reload();
     for (const kind of ACCOUNTS) await expect(saysConnected(kind), SAYS_CONNECTED).toHaveCount(1);
-    const d = await stored();
-    expect(["ok", "fresh", "fixed"], "J17: expected: the cards say connected (data home x.connections: messaging connected)").toContain(d.accounts.li.state);
-    expect(["ok", "fresh", "fixed"], "J17: expected: the cards say connected (data home x.connections: people search connected)").toContain(d.accounts.pd.state);
+    // read until the page's write has landed (the store writes a moment after the change)
+    await expect.poll(async () => ["ok", "fresh", "fixed"].includes((await stored()).accounts.li.state), { message: "J17: expected: the cards say connected (data home x.connections: messaging connected)" }).toBe(true);
+    await expect.poll(async () => ["ok", "fresh", "fixed"].includes((await stored()).accounts.pd.state), { message: "J17: expected: the cards say connected (data home x.connections: people search connected)" }).toBe(true);
   });
 
   await step("J17#2", async () => {
@@ -109,8 +109,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     // the line of the message check (the tests of Test all end in any order, so it is not always the newest line)
     await expect(at(page, "todayEvent").filter({ hasText: "Messaging" }).first(), "J17: expected: a toast at the end (the message check is a dry run: nothing was sent)").toContainText("Nothing was sent");
     expect((await app.journal.calls("messaging")).length, "J17: expected: a toast at the end (no send in the journal)").toBe(0);
-    const d = await stored();
-    expect(d.log.length, "J17: expected: a toast at the end (data home x.connections: a check per card)").toBeGreaterThan(0);
+    await expect.poll(async () => (await stored()).log.length, { message: "J17: expected: a toast at the end (data home x.connections: a check per card)" }).toBeGreaterThan(0); // read until the page's write has landed
   });
 
   await step("J17#4", async () => {
@@ -143,9 +142,9 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await expect(at(page, "banBad"), "J17: expected: the card says connected (the banner is gone)").toHaveCount(0);
     await page.reload();
     await expect(at(page, "banBad"), "J17: expected: the card says connected (after a reload)").toHaveCount(0);
-    const d = await stored();
-    expect(["ok", "fresh", "fixed"], "J17: expected: the card says connected (data home x.connections: connected again)").toContain(d.accounts.li.state);
-    expect(JSON.stringify(d.log), "J17: expected: the card says connected (data home x.connections: the stop and the repair as events)").toMatch(/stop/i);
+    // read until the page's write has landed (the store writes a moment after the change)
+    await expect.poll(async () => ["ok", "fresh", "fixed"].includes((await stored()).accounts.li.state), { message: "J17: expected: the card says connected (data home x.connections: connected again)" }).toBe(true);
+    await expect.poll(async () => JSON.stringify((await stored()).log), { message: "J17: expected: the card says connected (data home x.connections: the stop and the repair as events)" }).toMatch(/stop/i);
   });
 
   await step("J17#6", async () => {

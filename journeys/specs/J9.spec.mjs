@@ -65,9 +65,17 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     { id: n3, need: "Product analyst", client: "Ibervane NV", critOK: null, people: n3People, invented: true },
   ]);
   await plant.doc("x.ui", { open: 0 });
+  // N3's search as the page's writer stores a search that ran (as J11 plants its searches): its people found (pdlPeople, found = their count),
+  // its runs [when, new, total], and the run's own document @server/people-run.<run> (v 2, done), which real mode reads
+  const rosterIds = plant.roster().people.map((p) => p.id);
+  const line = (id, name) => ({ id, pdl: true, name, short: name, initials: name.split(" ").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), headline: "Product analyst (invented)", positions: [{ title: "Product analyst", company: "Invented company", website: "", from: null, to: null }], languages: [], rawKey: null, open_to_work: null });
+  const n3Found = n3People.map((p, i) => line(rosterIds[6 + i], p.name));
+  const r3 = ids.next();
   await plant.doc("x.searches", [
-    { id: s3, name: "Product analysts", src: "people search", need: 1, found: 4, fresh: 0, state: "Done", people: n3People, invented: true },
+    { id: s3, name: "Product analysts", src: "people search", need: 1, found: n3Found.length, pdlPeople: n3Found, runs: [["1 December 09:00", n3Found.length, n3Found.length]], fresh: 0, state: "Done", invented: true,
+      fields: { titles: { inc: ["Product analyst"], exc: [], range: null } } },
   ]);
+  await plant.state(`@server/people-run.${r3}`, { v: 2, search: s3, status: "done", taken: n3Found.length, total: n3Found.length, pages: 1, docs: n3People.map((p) => p.name), invented: true });
   const coId = ids.next(); // the request's client: the copy lists a request only with a client it holds (server/app/crm-copy/read/open-requests.mjs)
   await plant.rows("crm_company", [{ crm_id: String(coId), name: "Brivane Group", name_search: "brivane group" }]);
   await plant.rows("crm_opportunity", [{ crm_id: String(crmId), title: "Platform engineer", description: "Invented request: platform engineer at Brivane Group.", state: 0, company_id: String(coId) }]); // state 0: an open request (OPEN_OPPORTUNITY_STATES)
@@ -198,7 +206,8 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     expect(new Set(names).size, M).toBe(total); // each name once
     const runs = await plant.sql("select key, value from app_state where key ~ '^@server/people-run\\.[^.]+$'");
     expect(runs.length, M).toBe(runsBefore + 1);
-    const run = runs.at(-1).value, runId = runs.at(-1).key.replace("@server/people-run.", "");
+    const made = runs.filter((r) => r.key !== `@server/people-run.${r3}`).at(-1); // the run of J9#6 (not N3's planted run)
+    const run = made.value, runId = made.key.replace("@server/people-run.", "");
     expect((run.docs ?? []).reduce((n, d) => n + (Number(d?.n) || 0), 0), M).toBe(total); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.mjs savePeople)
     // the run wrote its people as found people of the need (the first step): a person of the sample agency is that person (its roster id),
     // anyone else a found record (x.found.<k>); the need holds each once, at step 0, with the run that found it
@@ -215,10 +224,10 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const rows = sel(page, "results:person");
     await expect(rows.first(), M).toBeVisible();
     newPeople = [];
-    for (const t of await rows.allInnerTexts()) {
-      const cells = t.split(/\t|\n/).map((c) => c.trim()).filter(Boolean);
+    for (const r of await rows.all()) {
+      const cells = (await r.innerText()).split(/\t|\n/).map((c) => c.trim()).filter(Boolean);
       const score = cells.map((c) => /^\d{1,3}$/.exec(c)).find(Boolean);
-      newPeople.push({ name: cells[0], score: score ? Number(score[0]) : null });
+      newPeople.push({ name: (await r.locator("b.nm .e").first().innerText()).trim(), score: score ? Number(score[0]) : null }); // the name cell (the row's first line is the avatar's initials)
     }
     expect(newPeople.every((p) => p.score != null), M).toBe(true);
     const scores = newPeople.map((p) => p.score);
@@ -256,7 +265,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const rows = sel(page, "need:row");
     await expect(rows.first(), M).toBeVisible();
     await expect(rows.filter({ hasText: /\bNew\b/ }), M).toHaveCount(total);
-    const scores = (await rows.allInnerTexts()).map((t) => Number((t.match(/\b(\d{2,3})\b/) ?? [])[1]));
+    const scores = (await rows.allInnerTexts()).map((t) => Number(t.split(/\t|\n/).map((x) => x.trim()).filter(Boolean).slice(1).find((x) => /^\d{1,3}$/.test(x)))); // the score cell (the row's first cell is its rank)
     expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // the table is ranked by score
     for (const p of newPeople) {
       const row = rows.filter({ hasText: p.name });

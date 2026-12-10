@@ -500,7 +500,8 @@
   }
   /* "Use this search": the window's settings as kept on the need's search (seeds without a resume's text) */
   const spSnap = (K, s) => { const V = spVals(K, s), parts = {}; SPP.forEach(([k]) => { parts[k] = { inc: V[k].slice(), off: !!s.off[k] }; });
-    return { seeds: s.seeds.map(z => z.t === "cv" ? { t: "cv", name: z.name, size: z.size, st: z.st } : { ...z }), parts, depth: s.depth, max: s.max, at: new Date().toISOString() }; };
+    /* location and languages: the filter the run applies at each level (a part left out: none) */
+    return { seeds: s.seeds.map(z => z.t === "cv" ? { t: "cv", name: z.name, size: z.size, st: z.st } : z.t === "p" ? { ...z, name: (spPerson(K, z.id) || {}).name || "" } : { ...z }), parts, location: parts.loc.off ? [] : parts.loc.inc.slice(), languages: parts.lang.off ? [] : parts.lang.inc.slice(), depth: s.depth, max: s.max, at: new Date().toISOString() }; };
   const spFields = (X, snap) => { const f = {}; SPP.forEach(([k]) => { const p = snap.parts[k]; if (!p || p.off || !p.inc.length || (k !== "key" && !X.groups.some(g => g.id === k))) return;
     if (k === "years") { const g = X.groups.find(y => y.id === "years"), r = rangeOf(p.inc[0], g || {}); if (r) f.years = { inc: [rangeLabel(g || {}, r[0], r[1])], exc: [], range: r }; return; }
     f[k] = { inc: p.inc.slice(), exc: [], range: null }; }); return f; };
@@ -1005,6 +1006,8 @@
         else X.groups.filter(g => g.inc.length || g.exc.length).forEach(g => { f[g.id] = { inc: [...g.inc], exc: [...g.exc], range: g.range ? [...g.range] : null }; });
         const sim = w === "similar" ? SPU.last[spKey()] : null;
         M.read = { text: w === "boolean" ? String(M.bool || "") : "", way: w, label: (WAYS.find(x => x[0] === w) || [0, "Select manually"])[1], fields: f, kg: kg && kg.length ? kg : null, kgl: [], kgf: [], kgo: [], aiRead: null, ...(w === "manual" ? { when: manWhen(X) } : {}), ...(sim ? { sim: JSON.parse(JSON.stringify(sim)), max: sim.max } : {}), ui: UI0(), count: null };
+        /* J30.5: "Use this search" is the click that runs it: the need's search is stored as a similar search and its page opens on its run */
+        if (sim) { const at = addRead(K, X); M.read = null; if (window.O01SRGO) window.O01SRGO(at); K.go("o01-searches", null, "s=" + at); return K.setState("one"); }
         K.setState("loaded"); askCount(); };
       /* the rows of the read box: remove, add, keyword groups; Change goes back to the text; Run the search stores, confirms and runs */
       const focusIn = q2 => setTimeout(() => { const f = root.querySelector(q2); if (f) f.focus(); });

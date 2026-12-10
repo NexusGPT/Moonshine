@@ -15,7 +15,7 @@
     if (r) { const st = String(r.status || "").toLowerCase();
       if (r.running || st === "running") return { t: "Running", tone: "info", ic: "loader", prog: r.total != null ? `${n(r.taken)} of ${n(r.total)}` : `${n(r.taken)} read` };
       if (st === "failed" || st === "error") { const m = s.pdlMiss && (s.pdlMiss.msg || (s.pdlMiss.t === "credits" ? (s.pdlMiss.v === "renidly" || r.src === "renidly" ? `${window.APPSERVICE.searchHead}, the paid people search, has no credits left` : `${window.APPSERVICE.searchCap} has no credits left`) : "")); return { t: "Failed", tone: "bad", ic: "circle-alert", tip: String(m || r.error || r.line || "The run did not end well; the server gave no reason") }; }
-      if (st === "stopped") return { t: "Stopped", tone: "mute", ic: "square" };
+      if (st === "stopped" || s.stop) return { t: "Stopped", tone: "mute", ic: "square" }; /* stopped by hand, or with its need filled */
       return { t: "Done", tone: "mute", ic: "circle-check" }; }
     if (/running/i.test(s.state || "")) return { t: "Not run yet", tone: "warn", ic: "circle-dashed", none: true };
     if (/scheduled/i.test(s.state || "")) return { t: "Scheduled", tone: "good", ic: "clock" };
@@ -352,7 +352,13 @@
     if (s && atDay(s.at)) ev.push([new Date(s.at).getTime(), "Skipped " + atDay(s.at)]);
     return ev.length ? ev.sort((x, y) => y[0] - x[0])[0][1] : "—"; };
   const stp = (K, p) => stepN(K, data(K).open, p, nkey(K)); /* lane need-people (L2): the saved step, else the status stored with the add (a.s), else the stage */
-  const setStat = (K, ids, s) => pput(K, ids, "o01st", s);
+  /* the last step set on a person (the client accepts them) fills the open need: its state "filled" with the day, and each of its searches
+     stopped (a run going is stopped on the server, a schedule no longer runs); Reopen on the banner makes it run again */
+  const fillNeed = K => { const X = data(K), n = X.open; if (!n || n.state === "filled" || SHUT(n)) return;
+    n.state = "filled"; n.filledAt = new Date().toISOString();
+    searchesOf(X, n).forEach(s => { if (runOf(s)) return stopRun(s); s.stop = true; if (/running|scheduled/i.test(s.state || "")) s.state = "Stopped"; });
+    X.save("searches"); X.save("needs"); };
+  const setStat = (K, ids, s) => { pput(K, ids, "o01st", s); if (s === STEPS.length - 1 && ids.length && !OFF) fillNeed(K); };
   /* Kept per person and per need (o01skip), like the status. */
   const skipOf = (K, p) => { const s = pget(K, p, "o01skip"); return s && typeof s === "object" ? s : null; };
   const reasonText = (K, r) => { if (!r) return ""; if (typeof r === "string") return r.trim(); const M = data(K).model, nm = id => { const c = M.crit.find(x => x.id === id); return c ? c.name : ""; };
@@ -706,9 +712,10 @@
   const T = window.O01TABLE({
     id: "need", title: "People", file: "people-contract-and-claim-manager",
     cols: columns,
+    /* the New mark's own spaces are not drawn (a flex pill) but keep "New" a word of the row's text */
     name: { l: "Name", g: "Person", w: 236, v: p => String(p.short || ""), q: p => [p.name, p.short, window.APP ? window.APP.city(p) : ""].join(" "),
       td: (p, rank) => { const K = window.APP, RKc = rankOf(K), R = REAL(), inB = R ? !!(p.bo && p.bo.id) : RKc.pos.get(p) % 3 === 1, fi = RKc.lp.has(p) ? RKc.lp.get(p) : -1, fresh = R ? newIn(K, data(K).open, p) : fi > -1 && fi < ((data(K).open || {}).new || 5);
-        return `<em class="o01nt-rk num" data-tip="Rank by score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}${fresh ? R ? `<span class="pill t-info o01nt-nw" data-tip="New since the last run"><i class="o01new"></i>New</span>` : `<i class="o01new" data-tip="New since the last run"></i>` : ""}</b><small>${K.esc(K.city(p))}${p.years_total != null ? ` · ${p.years_total} years` : ""}</small></span><span class="pf">${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("search")}</a>` : ""}${inB ? `<i data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}</span>${noContact(p) ? DNC(K) : ""}`; } },
+        return `<em class="o01nt-rk num" data-tip="Rank by score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}${fresh ? R ? `<span class="pill t-info o01nt-nw" data-tip="New since the last run"> <i class="o01new"></i>New </span>` : `<i class="o01new" data-tip="New since the last run"></i>` : ""}</b><small>${K.esc(K.city(p))}${p.years_total != null ? ` · ${p.years_total} years` : ""}</small></span><span class="pf">${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("search")}</a>` : ""}${inB ? `<i data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}</span>${noContact(p) ? DNC(K) : ""}`; } },
     rows: K => rankOf(K).list.filter(p => Q.step == null || stp(K, p) >= Q.step).concat(Q.step == null ? rankOf(K).skipped : []),
     hidden: (p, f) => !!Q.hideSkipped && !!skipOf(window.APP, p) && !f.some(x => x.c === "status" && x.op === "in" && [].concat(x.v).includes("Skipped")), 
     key: p => window.APP.idx(p), tie: (a, b) => { const K = window.APP, X = data(K); if (!critOkN(X)) return 0; const g = (failsGate(K, a) ? 1 : 0) - (failsGate(K, b) ? 1 : 0); return g || b.score - a.score; },
@@ -1005,7 +1012,7 @@
   function banners(K, X, n, top) {
     const nk = String(X.needs.indexOf(n)), run = searchesOf(X, n).filter(s => runOf(s)), none0 = SHUT(n) || n.state === "filled";
     const miss = top.filter(p => !failsGate(K, p)).length, first = !none0 && top.length > 0 && critOkN(X) && top.every(p => stp(K, p) < 2) && !UIP().cal[nk];
-    return `${n.state === "filled" ? `<section class="card o01nt-ban" data-s-done>${K.ic("party-popper")}<span><b>Filled.</b> ${(() => { const w = top.find(p => stp(K, p) === 5); return w ? `The client accepted ${K.esc(w.short)}${n.filledAt ? " on " + K.esc(dayTxt(String(n.filledAt).slice(0, 10))) : ""}. ` : ""; })()}The searches of this need are stopped.</span><span class="sp"></span><button class="btn sm" data-s-reopen>Reopen</button><button class="btn sm" data-s-similar>${K.ic("copy")}Start a similar need</button></section>` : ""}
+    return `${n.state === "filled" ? `<section class="card o01nt-ban" data-s-done>${K.ic("party-popper")}<span><b>Filled.</b> ${(() => { const w = top.find(p => stp(K, p) === 5); return w ? `The client accepted ${K.esc(w.short)}${n.filledAt ? " on " + K.esc(dayTxt(String(n.filledAt).slice(0, 10))) : ""}. ` : ""; })()}The searches of this need are stopped.</span><span class="sp"></span><button class="btn sm" data-s-reopen>Reopen</button><button class="btn sm" data-s-similar>${K.ic("plus")}New need</button></section>` : ""}
       ${run.length ? `<section class="card o01nt-ban run" data-s-running><span class="o01nt-spin"></span>${(() => { const r = runOf(run[0]); return r && r.total ? `<span><b>Reading people: ${fmt(r.taken)} of ${fmt(r.total)}</b> The decision model scores each one as it arrives.</span><span class="sp"></span><button class="btn xs" data-s-stop>${K.ic("square")}Stop</button>` : `<span><b>Searching ${K.esc([...new Set(run.map(s => s.src).filter(Boolean))].join(" and ") || `${window.APPSERVICE.searchHead} and CRM`)}.</b> ${fmt(top.length)} ${top.length === 1 ? "person" : "people"} read so far. The decision model scores each one as it arrives.</span><span class="sp"></span><button class="btn xs" data-s-stop>${K.ic("square")}Stop</button>`; })()}<div class="o01nt-prog"><i></i></div></section>` : ""}
       ${first ? `<section class="card o01nt-ban" data-s-first>${K.ic("sparkles")}<span><b>${top.length === 1 ? "1 person found." : fmt(top.length) + " people found."}</b> ${miss === 1 ? "1 of them meets" : fmt(miss) + " of them meet"} every must have. Calibrate now: 10 quick choices teach Moonshine what matters to you.</span><span class="sp"></span><button class="btn sm" data-s-review>Review the ${fmt(top.length)}</button><button class="btn sm pri" data-s-cal>${K.ic("sliders-horizontal")}Calibrate</button></section>` : ""}
       ${Q.filled === nk && !(DOC() && DOC().state && DOC().refresh) ? `<section class="card o01nt-auto" data-s-filled>${K.ic("sparkles")}<span>Filled from the CRM request.</span><a data-s-undo>Undo</a></section>` : ""}`;
@@ -1187,7 +1194,10 @@
     const dm = root.querySelector("[data-s-docmount]"), D = DOC();
     const dk = nk + "|" + (n.boId || "");
     if (Q.doc && Q.doc.key !== dk) { try { D && D.unmount && D.unmount(Q.doc.el); } catch (e) { /* the document is gone with its need */ } Q.doc = null; Q.viewer = false; }
-    if (dm && D && D.mount) { if (Q.doc && Q.doc.el) dm.append(Q.doc.el); else { const el = document.createElement("div"); el.className = "o01nt-docin"; dm.append(el); try { D.mount(el, ctxDoc()); } catch (e) { el.innerHTML = `<section class="card o01nt-dc"><p class="o01nt-ph">The document of this need did not open.</p></section>`; } Q.doc = { key: dk, el, real: !!(D.state && D.refresh) }; } }
+    /* the weights and criteria of the need as the document drew them: changed on another screen (the calibration of the Criteria page), the
+       kept document draws its criteria part again when it comes back */
+    const wSig = () => { const m = critOwn(n) ? X.model : null; return m && m.S ? JSON.stringify([(m.crit || []).map(c => c.id), m.S.w]) : ""; };
+    if (dm && D && D.mount) { if (Q.doc && Q.doc.el) { dm.append(Q.doc.el); const s = wSig(), I = Q.doc.el.__ned; if (s !== Q.doc.wsig && I && I.redrawCrit && !Q.doc.el.contains(document.activeElement)) I.redrawCrit(); Q.doc.wsig = s; } else { const el = document.createElement("div"); el.className = "o01nt-docin"; dm.append(el); try { D.mount(el, ctxDoc()); } catch (e) { el.innerHTML = `<section class="card o01nt-dc"><p class="o01nt-ph">The document of this need did not open.</p></section>`; } Q.doc = { key: dk, el, real: !!(D.state && D.refresh), wsig: wSig() }; } }
     if (Q.doc && Q.doc.el) Q.doc.el.querySelectorAll("[data-ned-cal]").forEach(cb => { if (n.state === "filled" || SHUT(n)) { if (cb.classList.contains("pri")) { cb.classList.remove("pri"); cb.dataset.nedPri = "1"; } } else if (cb.dataset.nedPri) { cb.classList.add("pri"); delete cb.dataset.nedPri; } });
     root.querySelectorAll(".o01flow.need .o01fc .v b, .o01flow.need .o01fleg b").forEach(b => { if (/^\d{4,}$/.test(b.textContent)) b.textContent = fmt(b.textContent); });
     if (Q.doc && Q.doc.el) Q.doc.el.style.display = Q.tab === "brief" ? "" : "none";

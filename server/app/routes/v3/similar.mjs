@@ -1,9 +1,11 @@
 /* The similar search: people like one to five seeds, by the similar() of the people-search connector of the settings
    (server/app/found/people-connector.mjs, the one door). A connector without similar() answers available false.
 
-   POST /api/v3/similar/estimate  { seeds, max }
-        200 { likely, ceiling, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call.
-   POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), max (1 to MAX_PROFILES), exclude?: [id] }
+   POST /api/v3/similar/estimate  { seeds, depth?, max }
+        200 { likely, ceiling, unit, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call. likely and ceiling are
+        the connector's credits (found/people-connector.mjs similarCostOf: the ceiling grows with max); all null for a connector with no cost.
+   POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), depth? (DEPTH_MIN to DEPTH_MAX, default 1),
+        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id] }
         200 { available: false, reason } when the connector has no similar(): no call, nothing kept.
         200 { runId, need, status: "running", available: true, progress: { calls, answered, credits, kept }, people: [], from: 0 }: the run goes on in this
         server process; the screen reads it with GET.
@@ -11,9 +13,13 @@
         200 { runId, need, status: running|done|failed, available: true, progress, people (from place N, at most M, default and most 1,000),
         from, total, dropped: { rule, known }, rules: { daysBetweenContacts, contactOwnClientsPeople, from }, notApplied: [{ rule, value, line }],
         error? }. A read makes no call. calls: the similar() calls asked; answered: those the connector answered; credits: answered x the
-        connector's cost({ action: "similar" }). The run keeps at most max people and asks no seed once max is kept; a connector that
-        answers not-connected ends the run (failed, its sentence) with no later seed asked.
-   A refused input: 400 invalid with the field (seeds, max, need, exclude).
+        connector's cost({ action: "similar" }). The run goes level by level: level 1 asks similar() of each seed, level N+1 asks it of
+        the people kept at level N, up to depth levels. Each level keeps only the people who pass the filter (place: a country is the
+        last part of the person's location, a town its first part; a person with no location is dropped when a place is asked;
+        languages: one of the asked languages is spoken, none stated is kept) and the rules of contact (below). The run keeps at most
+        max people, asks no one once max is kept, and asks no call that would pass the credit ceiling of similarCostOf; a connector
+        that answers not-connected ends the run (failed, its sentence) with no later call asked. dropped: { rule, known, place, language }.
+   A refused input: 400 invalid with the field (seeds, depth, max, need, filter, exclude).
 
    The rules of contact come from the team-rules reader, contactRules({ db }) of server/app/rules/contact-rules.mjs (the team's rules,
    else the settings' first values). A person the connector answers is dropped when (1) the app holds a person with the same profile
@@ -21,8 +27,9 @@
    client of the app, (3) a rule of contact (firm or team) names an app person with that address or a client of that name, (4) an app
    person with that address closed a conversation as refused in the last SAID_NO_MONTHS months, (5) a CRM person with that address is
    marked do not contact (CRM's own link, else the link kept from their files: crm-copy/person-linkedin.mjs).
-   Kept like a people search: table app_state, run document RUN_PREFIX + runId, the people in documents RUN_PREFIX + runId + ".p<k>" of at
-   most DOC_MAX characters each. No route of this file reads a setting of an outside service.
+   Kept like a people search, under the people search's own prefix (the run is one more run of people found for a need): table
+   app_state, run document RUN_PREFIX + runId with kind "similar", the people in documents RUN_PREFIX + runId + ".p<k>" of at most
+   DOC_MAX characters each. No route of this file reads a setting of an outside service.
    Who may call: a signed-in person of the app's group. Log: counts, codes and the run id only; never a name or an address. */
 
 import { randomUUID } from "node:crypto";
@@ -31,15 +38,16 @@ import { SAID_NO_MONTHS } from "../../usecases/outreach/constants.mjs";
 import { contactRules as teamRules } from "../../rules/contact-rules.mjs";
 import { chunks } from "./people-run.mjs";
 import { connectorOf } from "./people-search.mjs";
-import { personOf, failOf, costOf } from "../../found/people-connector.mjs";
+import { personOf, failOf, costOf, similarCostOf } from "../../found/people-connector.mjs";
 import { handleOfValue } from "../../found/identity.mjs";
+import { DEPTH_MIN, DEPTH_MAX } from "../../similar/levels.mjs";
 /* The similar run writes the store in its own background work, after its POST answered: its misses are in the server log only. */
 import { afterPage, storeBudget } from "../../found/hooks.mjs";
 import { matchLinkSql } from "../../crm-copy/person-linkedin.mjs"; /* the contact rule only (a refusal): a CRM person's link kept from their files */
 /* The older tool's switch, for server/app/logos/logo-find.mjs only (no route here calls it). */
 export { availability, neverLeft } from "../../similar/live-switch.mjs";
 
-export const RUN_PREFIX = "@server/similar-run.";
+export const RUN_PREFIX = "@server/people-run.";
 export const SEEDS_MAX = 5;
 export const MAX_PROFILES = 500;
 /** A running run's document is written again at most this often while it runs (its heartbeat). */
@@ -70,6 +78,36 @@ function seedsOf(ctx, b) {
   const out = ids && ids.length ? idList(ctx, ids, "seeds", SEEDS_MAX) : null;
   if (!out) ctx.fail("invalid", `give 1 to ${SEEDS_MAX} seeds, each { id } of a person found by the people search`, "seeds");
   return out;
+}
+/** The levels of a run (DEPTH_MIN to DEPTH_MAX of server/app/similar/levels.mjs); none given: one level, the seeds' own similar people. */
+function depthOf(ctx, b) {
+  if (b.depth == null) return DEPTH_MIN;
+  if (!Number.isInteger(b.depth) || b.depth < DEPTH_MIN || b.depth > DEPTH_MAX) ctx.fail("invalid", `depth must be a whole number from ${DEPTH_MIN} to ${DEPTH_MAX}`, "depth");
+  return b.depth;
+}
+/** The filter of a run, lower case: { countries, towns, languages } (each a list, maybe empty). */
+function filterOf(ctx, b) {
+  const f = b.filter == null ? {} : b.filter, out = {};
+  if (typeof f !== "object" || Array.isArray(f)) ctx.fail("invalid", "filter must be { countries, towns, languages }", "filter");
+  for (const k of ["countries", "towns", "languages"]) {
+    const v = f[k] == null ? [] : idList(ctx, f[k], "filter", 50);
+    if (!v) ctx.fail("invalid", `filter.${k} must be a list of texts`, "filter");
+    out[k] = [...new Set(v.map((x) => x.toLowerCase()))];
+  }
+  return out;
+}
+const holds = (text, word) => new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(text);
+/** The filter's verdict on one person: null when kept, else "place" or "language". */
+export function failsFilter(person, filter) {
+  if (filter.countries.length || filter.towns.length) {
+    const parts = String(person.location || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (!parts.length) return "place";
+    if (filter.countries.length && !filter.countries.some((c) => parts.length > 1 && holds(parts[parts.length - 1], c))) return "place";
+    if (filter.towns.length && !filter.towns.some((t) => holds(parts[0], t))) return "place";
+  }
+  const langs = Array.isArray(person.languages) ? person.languages.filter((x) => typeof x === "string") : [];
+  if (filter.languages.length && langs.length && !filter.languages.some((l) => langs.some((x) => holds(x, l)))) return "language";
+  return null;
 }
 function maxOf(ctx, b) {
   if (!Number.isInteger(b.max) || b.max < 1 || b.max > MAX_PROFILES) ctx.fail("invalid", `max must be a whole number from 1 to ${MAX_PROFILES}`, "max");
@@ -144,7 +182,8 @@ const pending = new Map();
 /** The promise of a run started by this process (settled when its last document is written), or a settled one. */
 export const whenDone = (id) => pending.get(id) || Promise.resolve();
 
-/** Asks similar() of each seed, keeps the people the rules of contact allow, up to max. Never throws: a failure is written as "failed". */
+/** Asks similar() level by level from the seeds, keeps the people the filter and the rules of contact allow, up to max, within the
+    credit ceiling. Never throws: a failure is written as "failed". */
 async function work(db, id, run, pc) {
   let last = Date.now();
   const beat = async () => { const t = Date.now(); if (t - last < PROGRESS_MS) return; last = t; run.at = new Date(t).toISOString(); await saveRun(db, id, run); };
@@ -153,27 +192,41 @@ async function work(db, id, run, pc) {
     run.rules = rules; run.notApplied = notApplied;
     const seen = new Set([...run.seeds, ...run.exclude]), kept = [];
     const price = await costOf(pc, "similar").catch(() => ({ amount: null }));
-    for (const seed of run.seeds) {
-      if (kept.length >= run.max) break;
-      await beat();
-      let r;
-      try { run.progress.calls++; r = await pc.connector.similar({ id: seed }); } catch (err) {
-        run.seedsFailed++; console.error(`${LOG} run=${id} a seed answered ${failOf(err).code}`);
-        /* not connected: no later seed can be answered, so none is asked */
-        if (err && err.name === "ConnectorError" && err.code === "not-connected") { run.error = failOf(err).message; break; }
-        continue;
+    const cost = await similarCostOf(pc, { seeds: run.seeds.map((s) => ({ id: s })), depth: run.depth, max: run.max }).catch(() => ({ ceiling: null }));
+    const filter = run.filter || { countries: [], towns: [], languages: [] };
+    run.levels = [];
+    let frontier = run.seeds.map((s) => ({ id: s, seed: s })), stop = false;
+    for (let level = 1; level <= run.depth && frontier.length && !stop; level++) {
+      const L = { level, asked: 0, kept: 0 }, next = [];
+      run.levels.push(L);
+      for (const parent of frontier) {
+        if (kept.length >= run.max) { stop = true; break; }
+        /* never one credit over the ceiling: a call that would pass it is not asked */
+        if (Number.isFinite(cost.ceiling) && Number.isFinite(price.amount) && run.progress.credits + price.amount > cost.ceiling) { stop = true; break; }
+        await beat();
+        let r;
+        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id }); } catch (err) {
+          if (level === 1) run.seedsFailed++;
+          console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
+          /* not connected: no later call can be answered, so none is asked */
+          if (err && err.name === "ConnectorError" && err.code === "not-connected") { run.error = failOf(err).message; stop = true; break; }
+          continue;
+        }
+        /* a credit is counted only for a call the connector answered: a call that failed or never left counts none */
+        run.progress.answered++;
+        if (Number.isFinite(price.amount)) run.progress.credits += price.amount;
+        for (const raw of r.people) {
+          if (kept.length >= run.max) break;
+          if (seen.has(raw.id)) { if (run.exclude.includes(raw.id)) run.dropped.known++; continue; }
+          seen.add(raw.id);
+          const p = { ...personOf(raw, pc.name), seed: parent.seed, level };
+          const why = failsFilter(p, filter);
+          if (why) { run.dropped[why] = (run.dropped[why] || 0) + 1; continue; }
+          if (!(await allowed(p))) { run.dropped.rule++; continue; }
+          kept.push(p); next.push({ id: raw.id, seed: parent.seed }); L.kept++; run.progress.kept = kept.length;
+        }
       }
-      /* a credit is counted only for a call the connector answered: a call that failed or never left counts none */
-      run.progress.answered++;
-      if (Number.isFinite(price.amount)) run.progress.credits += price.amount;
-      for (const raw of r.people) {
-        if (kept.length >= run.max) break;
-        if (seen.has(raw.id)) { if (run.exclude.includes(raw.id)) run.dropped.known++; continue; }
-        seen.add(raw.id);
-        const p = { ...personOf(raw, pc.name), seed };
-        if (!(await allowed(p))) { run.dropped.rule++; continue; }
-        kept.push(p); run.progress.kept = kept.length;
-      }
+      frontier = next;
     }
     await savePeople(db, id, run, kept);
     await afterPage(db, { runId: id, vendor: pc.name, userId: run.userId ?? null, needId: run.need ?? null, people: kept, budget: storeBudget() });
@@ -202,7 +255,8 @@ export const routes = [
       const b = (await ctx.readJson()) || {};
       const seeds = seedsOf(ctx, b), max = maxOf(ctx, b);
       const pc = await connectorOf(ctx), on = typeof pc.connector.similar === "function";
-      return { likely: Math.min(max, seeds.length * 20), ceiling: seeds.length, available: on, ...(on ? {} : { reason: NO_SIMILAR }), label: pc.label,
+      const c = await similarCostOf(pc, { seeds: seeds.map((id) => ({ id })), depth: depthOf(ctx, b), max });
+      return { likely: c.likely, ceiling: c.ceiling, unit: c.unit, available: on, ...(on ? {} : { reason: NO_SIMILAR }), label: pc.label,
         limits: { seedsMax: SEEDS_MAX, maxProfiles: MAX_PROFILES } };
     },
   },
@@ -213,16 +267,16 @@ export const routes = [
       const who = await caller(ctx);
       const b = (await ctx.readJson()) || {};
       if (typeof b.need !== "string" || !NEED_RE.test(b.need)) ctx.fail("invalid", "need must be the id of the need this search is for", "need");
-      const seeds = seedsOf(ctx, b), max = maxOf(ctx, b);
+      const seeds = seedsOf(ctx, b), max = maxOf(ctx, b), depth = depthOf(ctx, b), filter = filterOf(ctx, b);
       const exclude = b.exclude == null ? [] : idList(ctx, b.exclude, "exclude", 10000);
       if (!exclude) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
       const pc = await connectorOf(ctx);
       if (typeof pc.connector.similar !== "function") return { available: false, reason: NO_SIMILAR };
       const id = randomUUID(), at = new Date().toISOString();
-      const run = { v: 2, source: pc.name, userId: who.userId ?? null, need: b.need, startedAt: at, at, seeds, max, exclude,
+      const run = { v: 2, kind: "similar", source: pc.name, userId: who.userId ?? null, need: b.need, startedAt: at, at, seeds, depth, max, filter, exclude,
         status: "running", progress: { calls: 0, answered: 0, credits: 0, kept: 0 }, dropped: { rule: 0, known: 0 }, seedsFailed: 0, docs: [], error: null };
       await saveRun(ctx.db, id, run);
-      console.log(`${LOG} run=${id} started seeds=${seeds.length} max=${max} exclude=${exclude.length}`);
+      console.log(`${LOG} run=${id} started seeds=${seeds.length} depth=${depth} max=${max} exclude=${exclude.length}`);
       const job = work(ctx.db, id, run, pc).finally(() => pending.delete(id));
       pending.set(id, job);
       return answerOf(id, run, [], 0);

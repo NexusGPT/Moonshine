@@ -1,4 +1,4 @@
-/* A framed bar in the People card says it, with "Set the criteria" and "Later"; each line shows a
+/* A framed bar in the People card says it, with a link to the Criteria page, "Set the criteria" and "Later"; each line shows a
    dashed ring. "Set the criteria" opens the need's assessment criteria beside the list. The criteria come from the need (data.js model) or,
    when it has none, from the writer of New search (window.O01CW: POST ai/write-formula, never with nostore=1). One confirm scores the list
    with the page's own scoring (decide.js through data.js). No rule of the score changes here. window.O01SRS: bar, ring, panel. */
@@ -6,7 +6,7 @@
   const WHERE = "page";
   const cw = () => { const W = window.O01CW; if (!W) return null; if (!W.CW[WHERE]) W.CW[WHERE] = { open: false, st: "edit", text: "", props: [], reason: "" }; return W; };
   const bar = (K, n) => `<div class="o01sr-sb" data-score-bar role="status"><span class="tile sm">${K.ic("scale")}</span><span class="t"><b>${n === 1 ? "This person is" : `These ${n} people are`} not scored yet</b><span data-tip="A score ranks the list on the assessment criteria of this need. Moonshine can propose the criteria from your search.">A score ranks the list on the assessment criteria of this need. Moonshine can propose the criteria from your search.</span></span>
-    <button class="btn pri sm" data-sr-setcrit>${K.ic("sparkles")}Set the criteria</button><button class="btn sm" data-sr-later>Later</button></div>`;
+    <a class="lnk" data-go="o01-criteria" style="flex:none;white-space:nowrap">Review the criteria</a><button class="btn pri sm" data-sr-setcrit>${K.ic("sparkles")}Set the criteria</button><button class="btn sm" data-sr-later>Later</button></div>`;
   const ring = (K, s) => `<button class="o01sr-ring0" data-sr-setcrit data-noscore style="--s:${s || 32}px" aria-label="Not scored yet: set the criteria" data-tip="Not scored yet: set the criteria">${K.ic("scale")}</button>`;
   /* the criteria shown: the writer's proposals when there are some, else the need's own criteria */
   const items = X => { const W = cw(), P = W ? W.CW[WHERE].props : [];

@@ -194,11 +194,13 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     expect(await runDocs(), M).toBe(before + 1);
     await page.reload();
     await expect(page.locator("#top").getByText(/Data engineer/).first(), M).toBeVisible(); // reload check: the stored search of the need, its crumb "Needs > Data engineer > Searches" (the page now opens the search itself)
-    const doc = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
-    const searches = Array.isArray(doc) ? doc : Array.isArray(doc?.d) ? doc.d : []; // the page stores its documents as { v, d } (plant.mjs)
-    const mine = JSON.stringify(searches.find((s) => JSON.stringify(s).includes(picked)) ?? {}); // the new search, wherever the list keeps it
+    const mine = async () => {
+      const doc = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
+      const searches = Array.isArray(doc) ? doc : Array.isArray(doc?.d) ? doc.d : []; // the page stores its documents as { v, d } (plant.mjs)
+      return JSON.stringify(searches.find((s) => JSON.stringify(s).includes(picked)) ?? {}); // the new search, wherever the list keeps it
+    };
     for (const v of [picked, "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "head of data", "Open to work"]) {
-      expect(mine.toLowerCase(), `${M} (the stored search holds ${v})`).toContain(v.toLowerCase()); // as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
+      await expect.poll(async () => (await mine()).toLowerCase(), { message: `${M} (the stored search holds ${v})` }).toContain(v.toLowerCase()); // read until the page's write has landed; as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
     }
     const runs = await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'");
     expect(runs.length, M).toBe(before + 1);

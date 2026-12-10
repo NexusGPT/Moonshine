@@ -152,8 +152,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("sideMenuPeople").click();
     await expect(L("viewBench"), m).toHaveClass(/on/); // kept for the person
     await expect(rowOf(TOMAS), m).toHaveCount(0);
-    const ui = await stored("ui.people"); // data home: ui.people, the view "bench"
-    expect(JSON.stringify(ui), m).toContain("bench");
+    await expect.poll(async () => JSON.stringify(await stored("ui.people")), { message: m }).toContain("bench"); // data home: ui.people, the view "bench" (read until the page's write has landed)
   });
 
   await step("J24#4", async () => {
@@ -186,9 +185,9 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("sideMenuPeople").click();
     await rowOf(YARA).locator(LOC.rowName[1]).first().click();
     await expect(L("panelNeed").filter({ hasText: "Data engineer" }), m).toContainText("Sourced");
-    const data = await stored("data"); // status home: the people document, the person's stage in N1
-    expect(JSON.stringify(data), m).toContain(YARA);
-    expect(JSON.stringify(data), m).toContain(String(head.n1));
+    // status home: the people document, the person's stage in N1 (read until the page's write has landed)
+    await expect.poll(async () => JSON.stringify(await stored("data")), { message: m }).toContain(YARA);
+    await expect.poll(async () => JSON.stringify(await stored("data")), { message: m }).toContain(String(head.n1));
   });
 
   await step("J24#6", async () => {

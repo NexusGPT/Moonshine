@@ -1118,13 +1118,22 @@
     return X.keepFound(q, { search }).catch(() => null);
   }
   /* "the sample people search", "the people search": the run's connector named in the screens' word */
-  const onSearch = src => `the ${src && !/\s/.test(src) && src === src.toLowerCase() ? src + " " : ""}${window.APPSERVICE.searchName}`;
+  const onSearch = src => { const nm = window.APPSERVICE.searchName; return `the ${src && !/\s/.test(src) && src === src.toLowerCase() && !nm.toLowerCase().includes(src) ? src + " " : ""}${nm}`; };
   const srcWord = s => s === "CRM" ? "CRM" : window.APPSERVICE.searchName; /* the two sources: the CRM and the people search */
+
+  /* firstFive: the first 5 people of the created need in the order of its page (window.O01NEEDPPL: the need's ranking, best score
+     first, a person who fails a must-have after the others), each with the score ring of the need */
+  const needTop = X => { const n = X.open, P = window.O01NEEDPPL; return n && P && typeof P.of === "function" ? (P.of(n).people || []).slice(0, 5) : []; };
+  function firstFive(K, X) {
+    const n = X.open, top = needTop(X); if (!top.length) return "";
+    return `<div class="o01lab">Found so far, best score first</div>
+      <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}" data-s-top="${K.idx(p)}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short || p.name || "")}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic("search")}</span>${X.ringOf(p, 30, n)}</div>`).join("")}</div>`;
+  }
 
   /* the end: the need exists and its first search runs */
   function done(K, X) {
     draftSearch(K, X);
-    const own = X.open && Array.isArray(X.open.people) ? X.open.people : [], top = K.P.filter(p => own.includes(K.idx(p))).sort((a, b) => b.score - a.score).slice(0, 5), sc = S.ac.filter(c => !c.must) , li = count(), bo = bcount(), src = wsrc(X);
+    const own = X.open && Array.isArray(X.open.people) ? X.open.people : [], top = XR ? needTop(X) : K.P.filter(p => own.includes(K.idx(p))).sort((a, b) => b.score - a.score).slice(0, 5), sc = S.ac.filter(c => !c.must) , li = count(), bo = bcount(), src = wsrc(X);
     const rec = [["building-2", "Client", S.pool ? "No client, for the pool" : [S.client, S.team].filter(Boolean).join(" · ")], ["file-text", "Job description", S.req != null && S.tab === "crm" ? `From CRM, ${S.jd.trim().split(/\s+/).length} words` : `${S.jd.trim().split(/\s+/).length} words`],
       /* signed in: the values of the search and the scored criteria by name */
       ["list-checks", "Criteria", XR && S.srch ? [[...S.srch.location, ...S.srch.languages].map(x => x.value).concat(S.srch.keywords.map(kwName)).join(", ") || "No search value", `${S.ac.filter(c => c.must).length} must-haves`, `scored: ${sc.map(c => c.name).join(", ") || "none"}`].join(" · ")
@@ -1135,7 +1144,7 @@
       <div class="o01nn-body">
         <div class="o01nn-col">
           ${S.frun ? `<section class="card o01nn-c o01nn-in" style="--i:2" data-s-frun><div class="mh"><h3>First search</h3>${S.frun.busy ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Starting</span>` : S.frun.err && !S.frun.source ? `<span class="pill t-mute">${K.ic("cloud-off")}Not run</span>` : `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>`}<span class="sp"></span><span class="muted">Started today ${hm(new Date())}</span></div>
-            ${S.frun.busy ? bmsg(K, "loader", `The first search starts on ${K.esc(onSearch(""))}`) : S.frun.err && !S.frun.source ? bmsg(K, "cloud-off", `${K.esc(S.frun.err)}. Open the need and run its search from Searches.`) : bmsg(K, "search", `The first search runs on ${K.esc(onSearch(S.frun.source))}: <b class="num">${S.frun.found}</b> found so far. They show under People on the need.`)}</section>` :
+            ${S.frun.busy ? bmsg(K, "loader", `The first search starts on ${K.esc(onSearch(""))}`) : S.frun.err && !S.frun.source ? bmsg(K, "cloud-off", `${K.esc(S.frun.err)}. Open the need and run its search from Searches.`) : bmsg(K, "search", `The first search runs on ${K.esc(onSearch(S.frun.source))}: <b class="num">${S.frun.found}</b> found so far. They show under People on the need.`)}${S.src.has("CRM") ? bmsg(K, "database", LC.crm == null ? "The CRM is read from its copy in Moonshine: it gave no count for this search." : `The CRM is read from its copy in Moonshine: <b class="num">${LC.crm}</b> found in the CRM.`) : ""}${firstFive(K, X)}</section>` :
           `<section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>First search</h3>${top.length ? `<span class="pill t-good" data-s-fsrun><i class="live"></i>Running</span>` : `<span class="pill t-mute" data-s-notrun>${K.ic("clock")}Not run yet</span>`}<span class="sp"></span>${S.first === "now" && !top.length && S.madeAt != null ? `<button class="btn pri sm" data-s-runnow>${K.ic("play")}Run the search now</button>` : ""}<span class="muted">${top.length ? "Started today " + hm(new Date()) : S.first === "now" ? "Set for today " + hm(new Date()) : "Set for tomorrow 07:00"}${top.length ? "" : " · " + [...S.src].map(srcWord).join(" and ")}</span></div>
             ${!top.length ? bmsg(K, "search", S.first === "now" ? "The search has not run on this need yet. Press Run the search now: its people show here, and under People on the need, as they are found." : "The search has not run on this need yet. Its people show here, and under People on the need, once it runs.") : `<div class="o01nn-pr">${S.src.has("LinkedIn") ? `<div><span class="tile sm t-soft">${K.ic("search")}</span><span class="t"><b>${window.APPSERVICE.searchHead}</b><small class="num">312 of ${fmt(li)} profiles read</small></span><i class="o01nn-pg"><u style="--w:${Math.round(312 / li * 100)}%"></u></i><b class="num">${top.length - 1} found</b></div>` : ""}
               ${S.src.has("CRM") ? `<div><span class="tile sm t-soft">${K.ic("database")}</span><span class="t"><b>CRM</b><small class="num">${fmt(bo)} of ${fmt(bo)} read</small></span><i class="o01nn-pg done"><u style="--w:100%"></u></i><b class="num">1 found</b></div>` : ""}</div>

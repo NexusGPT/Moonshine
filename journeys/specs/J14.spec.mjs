@@ -180,8 +180,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await page.reload();
     await L("tabMessages").click();
     await expect(L("dryText").first(), m).toBeVisible();
-    const inbox = await stored("x.inbox"); // data home: P04's thread with the dry-run message
-    expect(JSON.stringify(inbox), m).toMatch(/dry/i);
+    await expect.poll(async () => JSON.stringify(await stored("x.inbox")), { message: m }).toMatch(/dry/i); // data home: P04's thread with the dry-run message (read until the page's write has landed)
   });
 
   await step("J14#5", async () => {
@@ -196,8 +195,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await page.reload();
     await L("tabNotes").click();
     await expect(page.getByText(NOTE), m).toBeVisible();
-    const doc = await stored("ui.person"); // data home (settled table): ui.person, field notes
-    expect(JSON.stringify(doc), m).toContain(NOTE);
+    await expect.poll(async () => JSON.stringify(await stored("ui.person")), { message: m }).toContain(NOTE); // data home (settled table): ui.person, field notes (read until the page's write has landed)
   });
 
   await step("J14#6", async () => {
@@ -213,8 +211,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await expect(L("crmWould"), m).toHaveCount(0);
     const shown = (await page.locator("body").innerText()).toLowerCase();
     expect(shown.includes(CRM_WORD), m).toBe(false); // every word says "CRM", never the product's name (read at run time)
-    const [{ n }] = await plant.sql("select count(*)::int as n from crm_record");
-    expect(n, m).toBeGreaterThan(0); // the row's data home: table crm_record
+    await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_record"))[0].n, { message: m }).toBeGreaterThan(0); // the row's data home: table crm_record (read until the write has landed)
   });
 
   await step("J14#7", async () => {
@@ -231,6 +228,6 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
        has a date, screen-need.js:696), never "Not in the CRM" */
     await expect(L("tableRow").nth(3).locator(LOC.rowInCrm[1]), m).toHaveCount(1); // a text check, as the row's: the column may sit past the table's right edge
     await expect(L("tableRow").nth(3), m).not.toContainText("Not in the CRM");
-    expect(await stages(), m).toEqual(stagesAtHead); // J and Escape save nothing
+    await expect.poll(stages, { message: m }).toEqual(stagesAtHead); // J and Escape save nothing
   });
 });

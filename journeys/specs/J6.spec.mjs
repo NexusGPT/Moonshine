@@ -40,6 +40,7 @@ const L = {
   done:         [".o01nn-dn", V, "screen-newneed.js:924", "after: Create is clicked"],
   hero:         [".o01nn-hero", V, "screen-newneed.js:925", "after: Create is clicked"],
   openNeed:     ['.o01nn-hero [data-go="o01-need"]', V, "drive-newneed.mjs:80", "after: Create is clicked"],
+  top:          [".o01nn-dn [data-s-top]", V, "screen-newneed.js:1126", "after: Create is clicked and the first search has found people"],
   needTitle:    [".o01nh h1", "o01-need&tab=people", "drive-need.mjs:79"],
   funnelStep:   [".o01flow.need .o01fc", "o01-need&tab=people", "drive-need.mjs:42"],
   row:          [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
@@ -78,7 +79,13 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   const needsStored = async () => (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
   const listLen = (d) => (Array.isArray(d) ? d : Array.isArray(d?.d) ? d.d : []).length;
   const weightsTotal = async () => (await page.locator(sel("weight")).allInnerTexts()).map((t) => parseInt(t, 10)).filter(Number.isFinite).reduce((a, b) => a + b, 0);
-  const firstFive = async () => page.locator(sel("row")).evaluateAll((rows) => rows.slice(0, 5).map((r) => r.innerText.replace(/\s+/g, " ").trim()));
+  // the first 5 people of a list of rows, each as "<name> <score>": the name of the row (without a "New" mark) and the number of its score ring.
+  // The done step and the need page draw different rows (the need page adds its columns): the person and the score are what both show.
+  const firstFive = async (k) => page.locator(sel(k)).evaluateAll((rows) => rows.slice(0, 5).map((r) => {
+    const b = r.querySelector(".t b"), ring = r.querySelector(".ring b");
+    const name = b ? [...b.childNodes].filter((x) => x.nodeType === 3).map((x) => x.textContent).join("").trim() : "";
+    return `${name} ${ring ? ring.textContent.trim() : "no score"}`;
+  }));
   let seven = [];
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
@@ -112,7 +119,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("jdText")), m).toBeVisible();
     await hit(page.locator(sel("back")), m, "click");
     await expect(req, m + " (the pick is kept after Back)").toHaveClass(/on/);
-    expect(listLen(await needsStored()), m + " (x.needs still holds 3 needs: nothing saved before Create)").toBe(3);
+    await expect.poll(async () => listLen(await needsStored()), { message: m + " (x.needs still holds 3 needs: nothing saved before Create)" }).toBe(3);
   });
 
   await step("J6#3", async () => {
@@ -134,9 +141,9 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator('[data-s-row="location"] .chip'), m + " (absent before)").toHaveCount(0);
     await expect(page.locator("#view"), m).toContainText(/must-have/i);
     expect(await weightsTotal(), m).toBe(100);
-    await hit(page.locator(sel("searchPlace")), m, "fill", "Antwerp");
+    await hit(page.locator(sel("searchPlace")), m, "fill", "Belgium");
     await page.keyboard.press("Enter");
-    await expect(page.locator('[data-s-row="location"] .chip').filter({ hasText: "Antwerp" }), m).toHaveCount(1);
+    await expect(page.locator('[data-s-row="location"] .chip').filter({ hasText: "Belgium" }), m).toHaveCount(1);
     await hit(page.locator(sel("weightInput")).first(), m, "fill", "50");
     await page.keyboard.press("Tab");
     expect(await weightsTotal(), m).toBe(100);
@@ -178,23 +185,32 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
 
   await step("J6#7", async () => {
     const m = "J6: expected: the need exists and its page opens";
-    expect(listLen(await needsStored()), m + " (3 needs before Create)").toBe(3);
+    await expect.poll(async () => listLen(await needsStored()), { message: m + " (3 needs before Create)" }).toBe(3);
     await hit(page.locator(sel("next")).filter({ hasText: /Create/ }), m, "click");
     await expect(page.locator(sel("done")), m).toContainText(/created/i);
     await expect(page.locator(sel("done")), m).toContainText(/running|Started/i);
     await expect(page.locator(sel("done")), m).toContainText("Start the 10 choices");
-    for (const t of ["Platform engineer, Payments", "Antwerp", "Learns fast", "Saturday", "12:00"]) await expect(page.locator(sel("done")), m).toContainText(t); // "What you set"
-    seven = await firstFive();
+    for (const t of ["Platform engineer, Payments", "Belgium", "Learns fast", "Saturday", "12:00"]) await expect(page.locator(sel("done")), m).toContainText(t); // "What you set"
+    await expect(page.locator(sel("top")), m + " (the first 5 people with their scores)").toHaveCount(5);
+    seven = await firstFive("top");
     expect(seven.length, m + " (the first 5 people with their scores)").toBe(5);
+    for (const t of seven) expect(t, m + " (each of the first 5 with a name and a score)").toMatch(/^\S.* \d+$/);
+    // each read of what "Create" saved is repeated until it holds (expect.poll): the page's store writes a moment after the change
+    await expect.poll(async () => listLen(await needsStored()), { message: m + " (a 4th need in x.needs)" }).toBe(4);
     const doc = await needsStored();
-    expect(listLen(doc), m + " (a 4th need in x.needs)").toBe(4);
     const mine = (Array.isArray(doc) ? doc : doc.d).find((n) => /Platform engineer, Payments/.test(JSON.stringify(n)));
     expect(mine, m + " (the new need is stored)").toBeTruthy();
-    for (const t of ["Sorrelune Systems", "Payments", "Learns fast", "Antwerp"]) expect(JSON.stringify(mine), m).toContain(t);
-    const searches = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
-    expect(JSON.stringify(searches), m + " (the search: Saturday 12:00)").toMatch(/Saturday[^]*12:00|12:00[^]*Saturday/);
-    const runs = await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'");
-    expect(runs.length, m + " (one run per source: people search and CRM, not two each)").toBe(2);
+    for (const t of ["Sorrelune Systems", "Payments", "Belgium"]) expect(JSON.stringify(mine), m).toContain(t);
+    // the need keeps its criteria by id (n.cr.ids), each criterion whole in x.spec (the page's own writer; plant.criteria says the same shape)
+    await expect.poll(async () => {
+      const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value;
+      const crits = Object.values((spec && spec.d) || spec || {}).filter(Array.isArray).flat();
+      return ((mine.cr && mine.cr.ids) || []).map((id) => (crits.find((c) => c && c.id === id) || {}).name);
+    }, { message: m + " (the intrinsic Learns fast is a criterion of the new need)" }).toContain("Learns fast");
+    await expect.poll(async () => JSON.stringify((await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value), { message: m + " (the search: Saturday 12:00)" }).toMatch(/Saturday[^]*12:00|12:00[^]*Saturday/);
+    // the first search per source: the people search writes one run document; the CRM writes none (it is read from the CRM copy, server/app/schedule/searches.mjs)
+    await expect(page.locator("[data-s-frun]"), m + " (the first search of each source: the people search and the CRM)").toContainText(/people search[^]*CRM/);
+    await expect.poll(async () => (await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'")).length, { message: m + " (one run of the people search, not two)" }).toBe(1);
     await page.reload();
     await expect(page.locator(sel("needTitle")).or(page.locator(sel("done"))).first(), m).toContainText("Platform engineer, Payments");
   });
@@ -205,6 +221,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("needTitle")), m).toContainText("Platform engineer, Payments");
     await expect(page.locator(sel("funnelStep")), m + " (the six stage names of the settings, Q9)").toHaveCount(6);
     await expect(page.locator(".o01tb.ppl"), m + " (ONE table)").toHaveCount(1);
-    expect(await firstFive(), m + " (the first five equal the five of J6#7)").toEqual(seven);
+    await expect(page.locator(sel("row")).first(), m).toBeVisible();
+    expect(await firstFive("row"), m + " (the first five equal the five of J6#7)").toEqual(seven);
   });
 });

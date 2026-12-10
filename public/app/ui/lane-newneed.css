@@ -674,10 +674,10 @@ button.o01cal-later,.o01cal-dbl button.lnk{background:none;border:0;padding:0;fo
 .o01nn-emb { display: flex; gap: 8px; margin-top: 10px; flex-basis: 100%; }
 [data-s-nocrit] { flex-wrap: wrap; }
 .o01nn-rb { display: grid; gap: 10px; padding: 12px 14px 14px 46px; border-bottom: 1px solid var(--line); }
-.o01nn-rf { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; font-size: 13px; }
-.o01nn-rf > span:first-child { color: var(--muted); }
-.o01nn-rf input, .o01nn-rf textarea, .o01nn-lvl input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card, #fff); min-width: 0; }
-.o01nn-rf .pill, .o01nn-rf .o01seg { justify-self: start; }
+.o01nn-rb .o01nn-rf { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; font-size: 13px; }
+.o01nn-rb .o01nn-rf > span:first-child { color: var(--muted); }
+.o01nn-rb .o01nn-rf input, .o01nn-rb .o01nn-rf textarea, .o01nn-lvl input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card, #fff); min-width: 0; }
+.o01nn-rb .o01nn-rf .pill, .o01nn-rb .o01nn-rf .o01seg { justify-self: start; }
 .o01nn-rs3 { display: grid; gap: 6px; font-size: 13px; }
 .o01nn-lvl { display: grid; grid-template-columns: 150px 1fr; gap: 10px; align-items: center; }
 .o01nn-lvl input.num { width: 64px; }

@@ -12,6 +12,7 @@
    AppStore.ai(name, body)           POST /api/v3/ai/<name>; resolves with the JSON answer, rejects when the AI is not reached
    AppStore.me()                     the signed-in person { userId, email }, or null
    AppStore.online()                 true when the last read or write reached the database
+   AppStore.onLeave(fn)              fn runs when the page goes away, just before the waiting documents leave; returns the function that removes it
    AppStore.off                      true with ?nostore=1 in the address: nothing is loaded, nothing is saved (seed data only; the click tests use it)
    AppStore.scope                    with ?store=<name> in the address (a to z, 0 to 9, dash, 1 to 20 characters): every document is read and
                                        written in that separate test scope, never in the normal documents. A badly formed name turns the store off.
@@ -300,10 +301,15 @@
   const sendAll = () => { if (OFF || OLDER || !dirty.size) return; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
     ks.forEach(k => { const last = busy.has(k); inflight++; busy.add(k);
       put(k, last).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; if (!last) busy.delete(k); }); }); };
+  /* onLeave(fn) -> off(): fn runs when the page goes away, before the waiting writes leave. A change fn starts (in a promise
+     chain, with no request) is made before sendAll: the browser runs every promise step between two listeners of one event. */
+  const leaving = new Set();
+  const onLeave = fn => { leaving.add(fn); return () => leaving.delete(fn); };
+  window.addEventListener("pagehide", () => { [...leaving].forEach(f => { leaving.delete(f); try { f(); } catch (e) { /* the page's own step */ } }); });
   window.addEventListener("pagehide", sendAll);
   window.addEventListener("pageshow", () => { if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
   document.addEventListener("DOMContentLoaded", badge);
-  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, keys: () => Object.keys(docs) };
+  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, onLeave, keys: () => Object.keys(docs) };
   /* The shared data of the kit (people, need, criteria, home figures) is one stored document. */
   if (window.DATA) window.DATA = get("data", window.DATA, window.DATA_VERSION || 1);
 })();

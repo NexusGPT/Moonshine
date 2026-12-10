@@ -448,17 +448,12 @@ window.O01 = function (K) {
   Object.defineProperty(X, "groups", { enumerable: true, configurable: true, get: () => groupsOf(sgOwner()) });
   X.groupsGen = GA; X.groupsOf = n => groupsOf(n); X.sgFor = null;
   /* A list stored without them gets them here, at load,
-     in real mode with the store on, and is saved ONCE at once, before any other change (the uid is the only field added; nothing moves). When that
-     save meets another page's uids for the same list, the x.needs rule (screen-need.js placesRule) takes the stored ones (X.uidNew: the uids given here) */
+     in real mode with the store on, in this page only: the load writes nothing (a write from this read could put back an older list over a save
+     of the page before, still on its way). The uids leave with the next save of the list. When that save meets another page's uids for the same
+     list, the x.needs rule (screen-need.js placesRule) takes the stored ones (X.uidNew: the uids given here) */
   X.uidNew = new Set();
   if (REAL && ST && !ST.off && ST.NID && typeof ST.uid === "function") { const raw = ST.get("x.needs"), F = ST.NID;
-    if (Array.isArray(raw) && raw.some(n => n && typeof n === "object" && n[F] == null)) { raw.forEach(n => { if (n && typeof n === "object" && n[F] == null) { n[F] = ST.uid(); X.uidNew.add(n[F]); if (typeof ST.fresh === "function") ST.fresh().add(n[F]); } });
-      /* candidate A2: the save is the list AS READ from the store plus the same uids, nothing else of the page's list (not cr,
-         sg, bq or any field a load computes): "the uid is the only field added; nothing moves". The load moves nothing, so place i read is place i here */
-      const read = typeof ST.readCopy === "function" ? ST.readCopy("x.needs") : null;
-      if (read && Array.isArray(read.d) && read.d.length === raw.length && typeof ST.saveBody === "function") { read.d.forEach((n, i) => { if (n && typeof n === "object" && n[F] == null && raw[i] && raw[i][F] != null) n[F] = raw[i][F]; }); ST.saveBody("x.needs", read); }
-      else ST.save("x.needs");
-      ST.flush(); } }
+    if (Array.isArray(raw)) raw.forEach(n => { if (n && typeof n === "object" && n[F] == null) { n[F] = ST.uid(); X.uidNew.add(n[F]); if (typeof ST.fresh === "function") ST.fresh().add(n[F]); } }); }
   /* X.critOf(n): the criteria of any need, without opening it. X.critNewId(): an id no need uses. X.critAdded(): every criterion a person
      added that a need still holds (what spec._add keeps). X.critSample(): the open need shares the sample's criteria. */
   X.critOf = n => { const st = n === X.open ? (critUse(n), CUR) : stateOf(n); if (st === CUR) critBack(); return (st.ids || []).filter(id => POOL.has(id)).map(id => POOL.get(id)); };
@@ -575,9 +570,12 @@ window.O01 = function (K) {
       if (i != null) K.P[i] = mkFound(id, r, K.P[i]); else if (!K.P.some(p => p && !p.xf && p.pdl && String(p.id) === id)) K.P.push(mkFound(id, r)); });
   }
   /* one save of document key, told: true once the store wrote it, false when the save failed (the store's error changed, or none after 15 s) */
+  /* The page going away while the write still waits: true at once, so the change that waits on it (a found person put in the need) is made
+     and leaves with the page's last writes, the document among them (AppStore.onLeave) */
   const saveTold = key => new Promise(res => { let end = false; const e0 = ST.error ? ST.error() : null, t0 = Date.now(); ST.save(key);
-    ST.flush().then(() => { if (!end) { end = true; res(true); } });
-    const iv = setInterval(() => { if (end) return clearInterval(iv); const e = ST.error ? ST.error() : null; if ((e && e !== e0) || (e && Date.now() - t0 > 3000) || Date.now() - t0 > 15000) { end = true; clearInterval(iv); res(false); } }, 100); });
+    const off = typeof ST.onLeave === "function" ? ST.onLeave(() => { if (!end) { end = true; res(true); } }) : () => {};
+    ST.flush().then(() => { off(); if (!end) { end = true; res(true); } });
+    const iv = setInterval(() => { if (end) return clearInterval(iv); const e = ST.error ? ST.error() : null; if ((e && e !== e0) || (e && Date.now() - t0 > 3000) || Date.now() - t0 > 15000) { end = true; off(); clearInterval(iv); res(false); } }, 100); });
   /* X.keepFound(person of a search, { search, gender, birthYear }) -> Promise of the person of Moonshine for it, or null when its record could not be saved
      (then nothing is kept: the record leaves its document again). X.foundOf(id): its record. X.foundDocs(): the found documents' sizes (checks). */
   X.foundOf = id => (FOUND && id != null && FOUND[id]) || null;

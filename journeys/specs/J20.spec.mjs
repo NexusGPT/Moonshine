@@ -224,11 +224,11 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await page.reload();
     await L("sideMenuPeople").click();
     for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
-    const doc = await peopleDoc(); // status home: the people document, stage and the mark per need
-    for (const i of [7, 8, 9]) expect(JSON.stringify(doc.find((x) => x.id === p[i].id)), m).toContain(String(head.n2));
+    // status home: the people document, stage and the mark per need (read until the page's write has landed)
+    for (const i of [7, 8, 9]) await expect.poll(async () => JSON.stringify((await peopleDoc()).find((x) => x.id === p[i].id)), { message: m }).toContain(String(head.n2));
     // the need's own people: N2's added entries in x.needs hold the three (the single document "x.found" is read by the page, never written; it keeps only what a search found)
-    const n2 = ((await stored("x.needs"))?.d ?? []).find((n) => n.id === head.n2);
-    for (const i of [7, 8, 9]) expect(JSON.stringify(n2?.added ?? []), m).toContain(p[i].id);
+    const n2Added = async () => JSON.stringify(((await stored("x.needs"))?.d ?? []).find((n) => n.id === head.n2)?.added ?? []);
+    for (const i of [7, 8, 9]) await expect.poll(n2Added, { message: m }).toContain(p[i].id);
   });
 
   await step("J20#9", async () => {
@@ -245,12 +245,13 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await page.keyboard.press("Escape");
     await expect(L("row").filter({ hasText: p[4].name }), m).toHaveCount(1); // stands once, not twice
     await expect(L("tileDup"), m).toContainText("1 duplicate");
-    const merged = await plant.sql("select key, value from app_state where key like $1", ["@server/crm-doubles.%"]);
-    expect(JSON.stringify(merged), m).toContain("merged"); // the pair decided "merged" by R1
-    expect(JSON.stringify(merged), m).toContain("Ilse Marvent");
-    expect(JSON.stringify(await peopleDoc()), m).toContain(String(head.crm5));
-    expect(JSON.stringify((await peopleDoc()).find((x) => x.id === p[4].id)), m).toContain(CRM_TITLE5); // the picked CRM value is kept
-    expect((await plant.sql("select count(*)::int as n from crm_person where id = $1 and removed_at is null", [`candidate:${head.crm5}`]))[0].n, m).toBe(1); // the CRM record stays
+    // each read of what "Merge" saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
+    const merged = async () => JSON.stringify(await plant.sql("select key, value from app_state where key like $1", ["@server/crm-doubles.%"]));
+    await expect.poll(merged, { message: m }).toContain("merged"); // the pair decided "merged" by R1
+    await expect.poll(merged, { message: m }).toContain("Ilse Marvent");
+    await expect.poll(async () => JSON.stringify(await peopleDoc()), { message: m }).toContain(String(head.crm5));
+    await expect.poll(async () => JSON.stringify((await peopleDoc()).find((x) => x.id === p[4].id)), { message: m }).toContain(CRM_TITLE5); // the picked CRM value is kept
+    await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_person where id = $1 and removed_at is null", [`candidate:${head.crm5}`]))[0].n, { message: m }).toBe(1); // the CRM record stays
   });
 
   await step("J20#10", async () => {

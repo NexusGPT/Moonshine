@@ -174,6 +174,6 @@ test("J7: From the needs list to one need and its people table", async ({ page, 
     await hit(page.locator('.side .nav a[data-go="o01-needs"]'), m, "click");
     await expect(card(), m).toContainText(/Contacted\D{0,12}4|4\D{0,12}Contacted/);
     await expect(card(), m).toContainText(new RegExp(`${STAGES[1]}\\D{0,12}${reachedAfter(1)}(?!\\d)|(?<!\\d)${reachedAfter(1)}\\D{0,12}${STAGES[1]}`));
-    expect(await stepHome(people[0]), m + " (status home: the people document holds P01 at Contacted, step 2)").toContain(2);
+    await expect.poll(() => stepHome(people[0]), { message: m + " (status home: the people document holds P01 at Contacted, step 2)" }).toContain(2); // the page's store writes a moment after the change: read until it has
   });
 });

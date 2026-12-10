@@ -70,9 +70,11 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
   await plant.doc("x.needs", [
     { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: all.length, added: plant.roster().people.map((p) => p.id), people: all.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", kept: true, invented: true })), invented: true },
   ]);
-  // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position
-  await plant.data({ invented: true, people: plant.roster().people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced",
-    linkedin: `https://www.linkedin.com/in/invented-${p.id}`, location: p.location, languages: ["Dutch", "English"], skills: ["Python", "Airflow"], positions: [{ title: p.headline, company: p.company, to: "now" }] })) });
+  // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position; the place as the
+  // sample people search writes the same person (town, country: connectors/people-search/sample/index.mjs), so the run can match it.
+  // Only P01 to P05 are people of Moonshine: the others are new when the run finds them, so they join the found documents (x.found)
+  await plant.data({ invented: true, people: plant.roster().people.slice(0, 5).map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced",
+    linkedin: `https://www.linkedin.com/in/invented-${p.id}`, location: `${p.location}, Belgium`, languages: ["Dutch", "English"], skills: ["Python", "Airflow"], positions: [{ title: p.headline, company: p.company, to: "now" }] })) });
   await plant.doc("x.ui", { open: 0 });
   await plant.rows("crm_person", [{ id: `candidate:${crmId}`, kind: "candidate", crm_id: String(crmId), first_name: "Yara", last_name: "Pellinor", title: "Data engineer", town: "Ghent", name_search: "yara pellinor" }]);
   await plant.doc("x.team", {
@@ -86,7 +88,9 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
   const pdf = path.join(folder, "seed-resume.pdf"); // the invented file of the head
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python, Dutch and English.\n%%EOF\n");
 
-  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  // a run document is the key @server/people-run.{run} itself; its people are kept beside it in @server/people-run.{run}.p<k> (people-run.mjs RUN_KEY_RE)
+  const RUN_KEY = "'^@server/people-run\\.[a-z0-9-]+$'";
+  const runDocs = async () => Number((await plant.sql(`select count(*)::int as n from app_state where key ~ ${RUN_KEY}`))[0].n);
   const lastSearch = async () => { const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value; const l = Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []; return l.at(-1); }; // the page stores its documents as { v, d } (plant.mjs)
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
   let removedValue = "";
@@ -188,9 +192,10 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await expect(rows.first(), TWO).toBeVisible({ timeout: 40000 });
     expect(await rows.count(), TWO).toBeLessThanOrEqual(40); // stops at the cap
     for (const name of [ruledOut, contacted]) await expect(rows.filter({ hasText: name }), TWO).toHaveCount(0); // rules of contact
+    const placeOf = (s) => [].concat(findKey(s, "location") ?? findKey(s, "locations") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
+    await expect.poll(async () => placeOf(await lastSearch()).length, { message: TWO }).toBeGreaterThan(0); // read until the page's write has landed
     const s = await lastSearch();
-    const place = [].concat(findKey(s, "location") ?? findKey(s, "locations") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
-    expect(place.length, TWO).toBeGreaterThan(0);
+    const place = placeOf(s);
     for (const t of await rows.allInnerTexts()) expect(place.some((p) => t.includes(p)), TWO).toBe(true); // lives in the search's location
     const langs = [].concat(findKey(s, "languages") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
     for (const t of await rows.allInnerTexts()) expect(langs.length === 0 || langs.some((l) => t.includes(l)), TWO).toBe(true); // speaks its languages
@@ -199,9 +204,14 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     expect(JSON.stringify(s), TWO).toContain(seedName);
     expect(findKey(s, "depth"), TWO).toBe(4);
     expect(findKey(s, "max") ?? findKey(s, "cap"), TWO).toBe(40);
-    const run = (await plant.sql("select value from app_state where key like '@server/people-run.%' order by updated_at desc limit 1"))[0]?.value;
-    expect((run?.docs ?? run?.people ?? []).length, TWO).toBeLessThanOrEqual(40); // @server/people-run: at most 40
-    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
-    expect(JSON.stringify(found ?? {}).length, TWO).toBeGreaterThan(2);
+    const runNow = async () => (await plant.sql(`select value from app_state where key ~ ${RUN_KEY} order by updated_at desc limit 1`))[0]?.value;
+    await expect.poll(runNow, { message: TWO }).toBeTruthy(); // read until the run's write has landed
+    const run = await runNow();
+    expect((run.docs ?? []).reduce((n, d) => n + (Number(d.n) || 0), 0), TWO).toBeLessThanOrEqual(40); // @server/people-run: at most 40 people kept
+    // x.found: the people of the run are kept by their id in the found documents (x.found, or its parts x.found.<k>: data.js keepFound),
+    // each record naming the search that found it (the sample agency's own records name other searches)
+    const ofThis = async () => (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'"))
+      .map((r) => r.value?.d ?? r.value).flatMap((d) => (d && typeof d === "object" ? Object.values(d) : [])).filter((r) => r && r.search === s.name).length;
+    await expect.poll(ofThis, { message: TWO, timeout: 5000 }).toBeGreaterThan(0);
   });
 });

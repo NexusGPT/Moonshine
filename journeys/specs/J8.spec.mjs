@@ -244,8 +244,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await expect(tab, m).toHaveCount(1);
     await page.reload();
     await expect(tab, m + " (the tab is still there after a reload)").toHaveCount(1);
-    const doc = (await plant.sql("select value from app_state where key = 'ui.table'"))[0]?.value;
-    expect(JSON.stringify(doc), m + " (ui.table holds the view)").toContain("Python yes, top four");
+    await expect.poll(async () => JSON.stringify((await plant.sql("select value from app_state where key = 'ui.table'"))[0]?.value), { message: m + " (ui.table holds the view)" }).toContain("Python yes, top four"); // the page's store writes a moment after the change: read until it has
   });
 
   await step("J8#10", async () => {
@@ -278,7 +277,7 @@ test("J8: Work the people table my way", async ({ page, app, ids, plant }) => {
     await hit(page.locator('.side .nav a[data-go="o01-needs"]'), m, "click");
     await expect(card(), m).toContainText(new RegExp(`${STAGES[1]}\\D{0,12}7|7\\D{0,12}${STAGES[1]}`)); // compare with the Needs list card
     await expect(card(), m).toContainText(/Contacted\D{0,12}3|3\D{0,12}Contacted/);
-    expect(await stepHome(people[2]), m + " (status home: the people document holds P03 at " + STAGES[1] + ", step 1)").toContain(1);
+    await expect.poll(() => stepHome(people[2]), { message: m + " (status home: the people document holds P03 at " + STAGES[1] + ", step 1)" }).toContain(1); // the page's store writes a moment after the change: read until it has
     await hit(card(), m, "click");
   });
 

@@ -48,8 +48,8 @@ const L = {
   fileBlock:    [".ned-file", V, "drive-need-doc.mjs:93", "after: a file is added"],
   viewer:       [".ned-v", V, "drive-need-doc.mjs:91", "after: a file is clicked"],
   viewerPage:   [".ned-page[data-rendered]", V, "drive-need-doc.mjs:94", "after: a PDF is open in the viewer"],
-  viewerFull:   ["[data-vd]", V, "drive-file-viewer.mjs", "after: a file is clicked"],
-  viewerClose:  ["[data-vx]", V, "drive-file-viewer.mjs", "after: a file is clicked"],
+  viewerFull:   ["[data-vx]", V, "need-doc.js:875 (Expand to the full window)", "after: a file is clicked"],
+  viewerClose:  ["[data-vc]", V, "need-doc.js:875 (Close)", "after: a file is clicked"],
   recBlock:     [".ned-rec", V, "need-doc.js:599", "after: /Recording is chosen"],
   recLink:      ["[data-ned-link]", V, "need-doc.js:599", "after: /Recording is chosen"],
   filled:       ["[data-s-done]", V, "screen-need.js:974", "after: the sixth stage is set on a person"],
@@ -84,8 +84,12 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const people = plant.roster().people;
   const n4 = ids.next();
   const needUid = `need-${n4}`;
-  // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search
-  await plant.doc("x.needs", await plant.criteria([{ uid: needUid, need: "Field sales lead", client: "Kadenwyck Foods SA", clientTeam: "", own: ["Ilse Marvent"], closes: "", state: "searching", mine: true, found: 0, crit: [{ id: "c1", name: "Retail sales", must: false, w: 50, def: "Sells to shops (invented)", assess: [], keys: [] }, { id: "c2", name: "Negotiation", must: false, w: 50, def: "Negotiates prices and terms (invented)", assess: [], keys: [] }, { id: "m1", name: "Drives", must: true, w: 0, def: "Holds a driving licence (invented)", assess: [], keys: [] }], note: "invented record for journey J21" }])); // the criteria where the page stores them (plant.criteria, as J13)
+  // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search.
+  // Negotiation is computed by the decision model (decide.js calc, measure "found", as J13): the number of the words of NEGO the person lists as skills,
+  // so the people the search finds differ on it (2, 1 or 0) and the choices of J21#6 can tell its weight; Retail sales reads the same for everyone
+  const NEGO = ["reporting", "project data"];
+  const negoRule = { parts: [{ kind: "calc", measure: "found", secs: ["skills"], groups: NEGO.map((w) => ({ words: [w] })), steps: [{ at: 0, s: 0 }, { at: 1, s: 5 }, { at: 2, s: 10 }] }], gate: "all", mix: "avg", rules: [] };
+  await plant.doc("x.needs", await plant.criteria([{ uid: needUid, need: "Field sales lead", client: "Kadenwyck Foods SA", clientTeam: "", own: ["Ilse Marvent"], closes: "", state: "searching", mine: true, found: 0, crit: [{ id: "c1", name: "Retail sales", must: false, w: 50, def: "Sells to shops (invented)", assess: [], keys: [] }, { id: "c2", name: "Negotiation", must: false, w: 50, def: "Negotiates prices and terms (invented)", assess: [], keys: [], rule: negoRule }, { id: "m1", name: "Drives", must: true, w: 0, def: "Holds a driving licence (invented)", assess: [], keys: [] }], note: "invented record for journey J21" }])); // the criteria where the page stores them (plant.criteria, as J13)
   const brief = { name: "kadenwyck-brief.pdf", mimeType: "application/pdf", buffer: twoPagePdf() };
   const big = { name: "kadenwyck-big.bin", mimeType: "application/octet-stream", buffer: Buffer.alloc(6 * 1024 * 1024, 7) };
   const doc = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
@@ -96,10 +100,11 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   const docId = (n) => san(n.id != null ? n.id : `${n.client}|${n.need}`);
   const needdoc = async () => { const n = await needsDoc(); return JSON.stringify((n && await doc(`needdoc.${docId(n)}`)) ?? null); };
   const card = () => page.locator(sel("needCard")).filter({ hasText: "Field sales lead" }).first();
-  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
+  // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry.
+  // A person the search found is kept there under the page's id of a found person: "pdl-" + the people search's id (screen-searches.js pdlPerson)
   const stepHome = async (p) => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
-    const find = (o) => { if (o && typeof o === "object") { if (o.id === p.id) return o; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } } return null; };
+    const find = (o) => { if (o && typeof o === "object") { if (o.id === p.id || o.id === `pdl-${p.id}`) return o; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } } return null; };
     const person = find(d);
     return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
   };
@@ -240,13 +245,17 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator("[data-cd-blind]"), m, "click"); // names hidden by default: the switch shows them
     const real = (await cards.locator("[data-pk-name]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
     for (const t of real) expect(people.some((p) => t.includes(p.name)), m + " (real profiles: people the search found, " + t + ")").toBe(true);
+    // each pair: the profile whose skills list more of the words of NEGO, with "Negotiation" as the reason; the same count: about equal, no
+    // particular reason (as J13). Answers that follow no criterion read as chance and keep the start weights (signed J13.3)
+    const nego = async (i) => { const t = (await cards.nth(i).innerText()).toLowerCase(); return NEGO.filter((w) => t.includes(w)).length; };
     let pairs = 0;
     while (pairs < 40 && (await page.locator("[data-cd-end]").count()) === 0 && (await cards.count()) === 2) {
-      await hit(page.locator('[data-cd-choose="a"]'), m, "click"); // the left profile, each time for its negotiation
-      await hit(page.locator("[data-cd-reason]").filter({ hasText: "Negotiation" }), m, "click");
-      await hit(page.locator("[data-cd-confirm]"), m, "click");
+      const [a, b] = [await nego(0), await nego(1)];
+      if (a === b) { await hit(page.locator('[data-cd-choose="equal"]'), m + " (about equal)", "click"); await hit(page.locator("[data-cd-noreason]"), m + " (no particular reason)", "click"); }
+      else { await hit(page.locator(`[data-cd-choose="${a > b ? "a" : "b"}"]`), m + " (a pick)", "click"); await hit(page.locator("[data-cd-reason]").filter({ hasText: "Negotiation" }), m + ` (the reason Negotiation, ${a} against ${b})`, "click"); }
+      await hit(page.locator("[data-cd-confirm]"), m + " (Confirm)", "click");
       pairs += 1;
-      await hit(page.locator("[data-cd-next]"), m, "click");
+      await hit(page.locator("[data-cd-next]"), m + " (the next pair)", "click");
     }
     expect(pairs, m + " (pair after pair)").toBeGreaterThan(1);
     if ((await page.locator("[data-cd-end]").count()) === 0) await hit(page.locator("[data-cd-learned]"), m, "click"); // "What Moonshine learned"
@@ -259,7 +268,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const after = weights(await needsDoc());
     expect(Object.values(after).reduce((a, w) => a + w, 0), m + " (and still total 100)").toBe(100);
     if (await page.locator("[data-cr-calx]").count()) await page.locator("[data-cr-calx]").first().click(); // back to the criteria list
-    await hit(page.locator('#view [data-go="o01-need"]').first(), m, "click"); // Criteria and calibration > the need
+    await hit(page.locator('#top .tacts [data-go="o01-need"]').first(), m + " (People, back to the need)", "click"); // Criteria and calibration > "People" in the head (screen-criteria.js acts), as J13.4
     await hit(page.locator(sel("tabBrief")), m, "click");
     const n = await needsDoc();
     const names = Object.fromEntries(((await doc("x.spec"))?.d?._add ?? []).map((c) => [c.id, c.name]).concat((n.crit ?? []).map((c) => [c.id, c.name])));
@@ -293,7 +302,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("tabNotes")), m, "click");
     await expect(page.getByText("Client prefers a start in March"), m + " (no note before)").toHaveCount(0);
     await hit(page.locator(sel("noteIn")), m, "fill", "Client prefers a start in March");
-    await hit(page.locator("[data-ned-ctag]").first(), m, "click"); // marked "Client"
+    await hit(page.locator('[data-tp="notes"] [data-s-notecl]'), m, "click"); // marked "Client": the mark of the Notes tab's field (screen-need.js, data-s-notecl)
+    await expect(page.locator('[data-tp="notes"] [data-s-notecl]'), m + " (the mark is on)").toHaveAttribute("aria-pressed", "true");
     await hit(page.locator(sel("noteAdd")), m, "click");
     const note = page.locator(sel("note")).filter({ hasText: "Client prefers a start in March" }).first();
     await expect(note, m).toBeVisible();
@@ -323,8 +333,13 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("viewerFull")), m, "click");
     await expect(page.locator(".ned-v.ned-vfull"), m + " (the full window)").toBeVisible();
     await expect(page.locator(sel("viewerPage")), m + " (the full window shows 2 pages too)").toHaveCount(2);
+    await page.keyboard.press("Escape"); // Escape steps back: the full window to beside the document, then closed (need-doc.js:901)
+    await expect(page.locator(".ned-v.ned-vfull"), m + " (Escape: back beside the document)").toHaveCount(0);
+    await expect(page.locator(sel("viewer")), m + " (Escape: back beside the document)").toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(sel("viewer")), m + " (Escape closes the viewer)").toHaveCount(0);
+    await hit(page.locator(sel("editor")).last(), m + " (back in the document)", "click"); // the last line of the document, where the next block goes
+    await page.keyboard.press("End");
     await page.keyboard.type("/file");
     const [chooser2] = await Promise.all([page.waitForEvent("filechooser", { timeout: 10_000 }).catch(() => null), page.keyboard.press("Enter")]);
     expect(chooser2, m).not.toBeNull();
@@ -332,7 +347,9 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.getByText(/5 MB at most/).first(), m + " (the 6 MB file is refused)").toBeVisible();
     const pieces = await plant.sql("select key, value from app_state where key like $1 order by key", [`needdoc-f.${docId(await needsDoc())}.%`]); // need-doc.js:77, chunkKey
     expect(pieces.length, m + " (the pieces of the file are stored)").toBeGreaterThan(0);
-    const joined = pieces.map((p) => (typeof p.value === "string" ? p.value : p.value?.d ?? "")).join("");
+    // a piece as the page's store keeps a document, { v, d }, around the piece the page writes, { d: <base64> } (need-doc.js:593)
+    const piece = (v) => (typeof v === "string" ? v : typeof v?.d === "string" ? v.d : typeof v?.d?.d === "string" ? v.d.d : "");
+    const joined = pieces.map((p) => piece(p.value)).join("");
     expect(Buffer.from(joined, "base64").length, m + " (their joined length equals the file's size)").toBe(brief.buffer.length);
     expect(await needdoc(), m + " (needdoc.<N4> lists the file)").toContain("kadenwyck-brief.pdf");
   });
@@ -346,15 +363,24 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await hit(page.locator(sel("recLink")), m, "fill", "https://recordings.example.com/kadenwyck-call");
     await page.keyboard.press("Enter");
     await hit(page.locator('[data-ned-f="summary"]'), m, "fill", "The client wants a first lead before summer.");
-    await hit(page.locator(sel("recBlock")).locator(".ned-td .ned-ck").first(), m, "click"); // the to-dos of the block
+    // the action points, filled by hand in this version: "Add an action point", its text, Enter for the next one (need-doc.js:614, :628, :631)
+    await hit(page.locator(sel("recBlock")).locator("[data-ned-addap]"), m + " (Add an action point)", "click");
+    await page.keyboard.type("Send two profiles by Friday");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Book the second call");
+    await hit(page.locator(sel("recBlock")).locator(".ned-td .ned-ck").first(), m, "click"); // the first to-do done
+    await expect(page.locator(sel("recBlock")).locator(".ned-td").first(), m + " (the first to-do done)").toHaveClass(/\bdone\b/);
     const block = page.locator(sel("recBlock")).first();
     await expect(block, m).toContainText("recordings.example.com/kadenwyck-call");
-    await expect(block, m).toContainText("The client wants a first lead before summer.");
+    await expect(block.locator('[data-ned-f="summary"]'), m + " (the summary)").toHaveValue("The client wants a first lead before summer."); // a field: its value, not its text
     await expect(block.locator(".ned-td"), m + " (two to-dos)").toHaveCount(2);
+    await page.evaluate(() => window.AppStore && window.AppStore.flush && window.AppStore.flush());
     await page.reload();
     await expect(page.locator(sel("recBlock")).first(), m + " (the reload check)").toBeVisible();
+    await expect(page.locator(sel("recBlock")).first().locator(".ned-td"), m + " (the reload check: two to-dos)").toHaveCount(2);
     const d = await needdoc();
     expect(d, m + " (needdoc.<N4> holds the block and its to-dos)").toContain("kadenwyck-call");
+    expect(d, m + " (needdoc.<N4> holds the to-dos)").toContain("Book the second call");
   });
 
   await step("J21#11", async () => {
@@ -364,9 +390,15 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     await expect(page.locator(sel("filled")), m).toContainText("Reopen"); // signed J21.11: the banner "Filled." with "Reopen" and "New need" (screen-need.js:974)
     await expect(page.locator(sel("filled")), m).toContainText("New need");
     await hit(page.locator(sel("tabSearches")), m, "click");
-    await expect(page.getByText(/stopped/i).first(), m + " (the search is stopped)").toBeVisible();
+    await expect(page.locator('[data-tp="searches"]').getByText(/stopped/i).first(), m + " (the search is stopped)").toBeVisible();
     const n = await needsDoc();
     expect(JSON.stringify(n), m + " (x.needs holds N4 as filled)").toMatch(/filled/i);
-    expect(JSON.stringify(await doc("x.searches")), m + " (N4's search is not running)").not.toMatch(/"running"/);
+    // N4's searches: none running (its state, its run's status and flag) and each one stopped; the key "running" of a stopped run is false
+    const v = await doc("x.searches"), list = (Array.isArray(v) ? v : v?.d ?? []).filter((s) => s && JSON.stringify(s).includes("Antwerp, speaks Dutch"));
+    expect(list.length, m + " (N4's search)").toBeGreaterThan(0);
+    for (const s of list) {
+      expect(/running/i.test(String(s.state ?? "")) || s.run?.running === true || /running/i.test(String(s.run?.status ?? "")), m + " (N4's search is not running)").toBe(false);
+      expect(s.stop === true || /stopped/i.test(String(s.state ?? "")) || /stopped/i.test(String(s.run?.status ?? "")), m + " (N4's search is stopped)").toBe(true);
+    }
   });
 });

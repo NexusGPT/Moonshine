@@ -81,7 +81,7 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     expect(typeof app.signIn, "J23#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))").toBe("function");
     const m = "J23: expected: the open clients are kept";
     await expect(needLine("Data engineer").locator(".o01cl-d").first(), m + " (a dot per need)").toBeVisible(); // the need line's dot (shell.js:104)
-    expect(await uiDoc(), m + " (x.ui holds no open client yet)").not.toContain("Brivane Group");
+    await expect.poll(uiDoc, { message: m + " (x.ui holds no open client yet)" }).not.toContain("Brivane Group");
     await hit(needLine("Data engineer").first(), m, "click");
     await expect.poll(uiDoc, { message: m + " (x.ui holds the open client)" }).toContain("Brivane Group"); // the page saves x.ui a moment after the change (store.js save, 400 ms)
     await page.reload();
@@ -144,6 +144,6 @@ test("J23: Reach any need from the side bar, by client", async ({ page, app, ids
     await page.reload();
     await expect(page.locator(sel("clientLine") + ":visible"), m + " (still collapsed after a reload)").toHaveCount(0);
     await expect(page.locator(sel("collapsedClients")), m).toBeVisible();
-    expect(await uiDoc(), m + " (x.ui holds the collapsed choice)").toMatch(/collaps/i);
+    await expect.poll(uiDoc, { message: m + " (x.ui holds the collapsed choice)" }).toMatch(/collaps/i); // read until the page's write has landed
   });
 });

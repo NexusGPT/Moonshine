@@ -95,8 +95,7 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     // the other filters open as rows of the card (screen-newneed.js SMORE), above the line that folds them again
     await expect(page.locator(".o01nn-xp.open"), m).toBeVisible();
     await expect(page.locator('[data-s-row="pastCompanies"]'), m).toContainText("Past companies");
-    const doc = await searchDoc();
-    for (const v of ["Ghent", "Dutch", "English", "Kotlin"]) expect(doc, m + " (x.searches holds the drafted search: " + v + ")").toContain(v);
+    for (const v of ["Ghent", "Dutch", "English", "Kotlin"]) await expect.poll(searchDoc, { message: m + " (x.searches holds the drafted search: " + v + ")" }).toContain(v); // read until the page's write has landed
   });
 
   await step("J29#2", async () => {
@@ -114,13 +113,12 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator('[data-s-scard="manual"]'), m).toContainText(/Add a|none yet|nothing/i);
     await hit(page.locator(sel("seg")).filter({ hasText: "Boolean" }), m, "click");
     await expect(page.locator(sel("boolText")), m).toBeVisible();
-    const doc = await searchDoc();
-    for (const v of ["Ghent", "Dutch", "English", "Kotlin"]) expect(doc, m + " (opening the filters changes no value: " + v + ")").toContain(v);
+    for (const v of ["Ghent", "Dutch", "English", "Kotlin"]) await expect.poll(searchDoc, { message: m + " (opening the filters changes no value: " + v + ")" }).toContain(v); // read until the page's write has landed
   });
 
   await step("J29#3", async () => {
     const m = "J29: expected: the Boolean text kept";
-    expect(await searchDoc(), m + " (no Jetpack before)").not.toContain("Jetpack");
+    await expect.poll(searchDoc, { message: m + " (no Jetpack before)" }).not.toContain("Jetpack");
     await hit(page.locator(sel("seg")).filter({ hasText: "Manual" }), m, "click");
     await hit(page.locator(sel("seg")).filter({ hasText: "Boolean" }), m, "click");
     const box = page.locator(sel("boolText"));
@@ -132,12 +130,12 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("boolText")), m).toHaveValue(/Jetpack/);
     await page.reload();
     await expect(page.locator(sel("boolText")), m + " (the reload check)").toHaveValue(/Jetpack/);
-    expect(await searchDoc(), m + " (x.searches holds Jetpack)").toContain("Jetpack");
+    await expect.poll(searchDoc, { message: m + " (x.searches holds Jetpack)" }).toContain("Jetpack"); // read until the page's write has landed
   });
 
   await step("J29#4", async () => {
     const m = "J29: expected: the search changed";
-    expect(await searchDoc(), m + " (Antwerp absent before)").not.toContain("Antwerp");
+    await expect.poll(searchDoc, { message: m + " (Antwerp absent before)" }).not.toContain("Antwerp");
     await hit(page.locator(sel("seg")).filter({ hasText: "Manual" }), m, "click");
     await hit(page.locator(sel("tweakIn")), m, "fill", "also Antwerp");
     await page.keyboard.press("Enter");
@@ -147,9 +145,8 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("tweakApply")), m, "click");
     await expect(chipOf("location", "Ghent"), m).toHaveCount(1);
     await expect(chipOf("location", "Antwerp"), m).toHaveCount(1);
-    const doc = await searchDoc();
-    expect(doc, m + " (x.searches holds both locations)").toContain("Antwerp");
-    expect(doc, m).toContain("Ghent");
+    await expect.poll(searchDoc, { message: m + " (x.searches holds both locations)" }).toContain("Antwerp"); // read until the page's write has landed
+    await expect.poll(searchDoc, { message: m }).toContain("Ghent");
   });
 
   await step("J29#5", async () => {

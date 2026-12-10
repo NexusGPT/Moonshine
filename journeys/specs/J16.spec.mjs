@@ -146,9 +146,10 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     expect((await app.journal.calls("messaging")).length, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (no send in the journal)").toBe(0);
     await page.reload();
     expect(await waitingN(), "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (after a reload)").toBe(before - 1);
-    const rows = await plant.sql("select value from app_state where key = $1", ["x.inbox"]);
-    expect(rows[0].value.d.c.dragos.status, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: answered)").toBe("done");
-    expect(rows[0].value.d.c.dragos.replies.length, "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: the dry-run message)").toBe(1);
+    // read until the page's write has landed (the store writes a moment after the change)
+    const dragos = async () => (await plant.sql("select value from app_state where key = $1", ["x.inbox"]))[0]?.value?.d?.c?.dragos;
+    await expect.poll(async () => (await dragos())?.status, { message: "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: answered)" }).toBe("done");
+    await expect.poll(async () => (await dragos())?.replies?.length, { message: "J16: expected: a dashed \"dry run\" message shows; the person still waits until E (data home x.inbox: the dry-run message)" }).toBe(1);
   });
 
   await step("J16#5", async () => {
@@ -166,9 +167,8 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
     await expect(page.locator(".o01ib-pp"), "J16: expected: the person is in the need (Data engineer)").toContainText("Data engineer");
     await page.reload();
     await expect(page.locator(".o01ib-pp, .o01ib-nc"), "J16: expected: the person is in the need (after a reload)").toContainText("Data engineer");
-    const rows = await plant.sql("select value from app_state where key = 'data'");
-    const person = rows[0].value.d.people.find((p) => p.name === "Petra Quillane");
-    expect(["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"], "J16: expected: the person is in the need (data home data: her stage is one of the six words)").toContain(person.stage);
+    // read until the page's write has landed (the store writes a moment after the change)
+    await expect.poll(async () => ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"].includes((await plant.sql("select value from app_state where key = 'data'"))[0]?.value?.d?.people?.find((p) => p.name === "Petra Quillane")?.stage), { message: "J16: expected: the person is in the need (data home data: her stage is one of the six words)" }).toBe(true);
   });
 
   await step("J16#6", async () => {
