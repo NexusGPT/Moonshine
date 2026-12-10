@@ -6,7 +6,8 @@
    The twelve steps live in ai-steps/<step>/; the fixture steps of the tests in server/ai/fixtures/<step>/.
 
    readStep(name) -> { name, dir, prompt, inputSchema, outputSchema, cases: [{ name, input, expected }] }  or throws StepError
-   runStep(name, input, { settings, runner }) -> { output, sample }  through the runner the settings name for the step */
+   runStep(name, input, { settings, runner }) -> { output, sample }  through the runner the settings name for the step;
+     an output that does not hold in the step's own output.schema.json throws StepError with its first fault */
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -14,6 +15,7 @@ import { ROOT, loadSettings } from "../settings/load.mjs";
 import { loadConnector } from "../connectors/registry.mjs";
 import { runOutput } from "../connectors/contracts/ai-steps.mjs";
 import { lintJsonSchema } from "../connectors/lint-inputs.mjs";
+import { validate } from "../../scripts/lib/json-schema.mjs";
 
 export class StepError extends Error {
   constructor(step, reason) { super(`AI step ${step}: ${reason}`); this.name = "StepError"; this.step = step; }
@@ -67,5 +69,7 @@ export async function runStep(name, input, { settings = loadSettings(), runner, 
   const out = await c.run({ step: name, prompt: step.prompt, input, inputSchema: step.inputSchema, outputSchema: step.outputSchema, cases: step.cases, ...(settings?.ai_steps?.[name]?.model ? { model: settings.ai_steps[name].model } : {}) });
   const p = runOutput.safeParse(out);
   if (!p.success) throw new StepError(name, `the runner ${which} answered a wrong shape: ${p.error.issues[0].message}`);
+  const faults = validate(p.data.output, step.outputSchema);
+  if (faults.length) throw new StepError(name, `the answer of the runner ${which} does not hold in its format (output.schema.json): ${faults[0]}`);
   return p.data;
 }

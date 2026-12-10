@@ -53,6 +53,7 @@ export function mockReadNeed(input) {
       criteria: [
         {
           text: "Master, technical, commercial or legal, or equivalent",
+          what: "A master in a technical, commercial or legal field, or the same level through experience.",
           priority: "must-have",
           factor: "studies",
           origin: "stated",
@@ -60,6 +61,7 @@ export function mockReadNeed(input) {
         },
         {
           text: "5 years in contract or claim management",
+          what: "Past roles in contract or claim management that add up to five years or more.",
           priority: "must-have",
           factor: "experience",
           origin: "stated",
@@ -76,7 +78,7 @@ export function mockReadNeed(input) {
   return {
     noNeed: false,
     title: "Role to confirm",
-    criteria: [{ text: "3 years of relevant experience", priority: "nice-to-have", factor: "experience", origin: "assumed", quote: null }],
+    criteria: [{ text: "3 years of relevant experience", what: "Past roles in the same kind of work that add up to three years or more.", priority: "nice-to-have", factor: "experience", origin: "assumed", quote: null }],
     conditions: [],
     questions: ["Which role and which experience does the client ask for?"],
   };

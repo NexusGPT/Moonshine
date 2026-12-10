@@ -6,8 +6,13 @@
    ai_steps lines of moonshine.settings.yaml. A step whose NEXUS_TASK_<STEP> is already set is kept, not made again.
    The model of the tasks: the two flags, else connector_settings.ai-steps.nexus.model_name and model_provider of the
    settings file; without them the command stops in words. --dry-run prints each body's field names and sizes and
-   sends nothing. Needs NEXUS_BASE_URL and NEXUS_API_KEY (never printed).
-   The create route: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks, header "api-key", the body of bodyOf() -> { data: { id } }. */
+   whether its formats were rewritten (references written out: n; lists rewritten: n; simplified: which or not
+   simplified; alternatives: input n to n, output n to n), and sends nothing. Needs NEXUS_BASE_URL and NEXUS_API_KEY (never printed).
+   The create route: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks, header "api-key", the body of bodyOf() -> { data: { id } }.
+   The formats of a body are the step's schemas written out (writeOut): no "$ref" and no prefixItems, which the service
+   refuses; a format with more than MAX_ALTERNATIVES alternative forms is sent simpler (simplify), as the model refuses
+   one whose grammar is too large. The step folders are not changed, and the core checks every answer against them
+   (server/ai/step.mjs runStep). */
 
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
@@ -54,8 +59,168 @@ const filled = (v) => (typeof v === "string" ? v.trim() : "");
 /** The field map the service takes for a schema: its "properties", every nested level kept; {} when it has none. */
 export const fieldMap = (schema) => (isMap(schema?.properties) ? structuredClone(schema.properties) : {});
 
+const REF = /^#\/(\$defs|definitions)\/(.+)$/;
+const DEFS = ["$defs", "definitions"];
+
+/** A step's schema as the service takes it, the step's own schema left unchanged: every "$ref" to "#/$defs/<name>" or
+    "#/definitions/<name>" is replaced, at any depth, by the definition it names (its own fields beside the "$ref" kept),
+    and the "$defs" and "definitions" maps are dropped; a list written with prefixItems becomes "items" holding "anyOf"
+    of the listed forms (the one form when they are all equal, and the schema of further items when "items" allows
+    them), with "minItems" and "maxItems" equal to the count when "items" is false. A reference that names no
+    definition, or a definition that refers to itself in a circle, throws ConnectorError invalid naming the step.
+    -> { schema, refs: references written out, lists: lists rewritten } */
+export function writeOut(schema, step) {
+  const counts = { refs: 0, lists: 0 };
+  const defOf = (ref) => {
+    const m = REF.exec(ref);
+    const name = m && decodeURIComponent(m[2]).replace(/~1/g, "/").replace(/~0/g, "~");
+    const def = m ? schema?.[m[1]]?.[name] : undefined;
+    if (!isMap(def)) throw new ConnectorError("invalid", `the format of the step ${step} refers to ${ref}, which names no definition of its schema: no task made`);
+    return def;
+  };
+  const walk = (node, path) => {
+    if (Array.isArray(node)) return node.map((n) => walk(n, path));
+    if (!isMap(node)) return node;
+    if (typeof node.$ref === "string") {
+      const ref = node.$ref;
+      if (path.includes(ref)) throw new ConnectorError("invalid", `the format of the step ${step} refers to itself in a circle (${[...path.slice(path.indexOf(ref)), ref].join(" -> ")}), so it cannot be written out in full: no task made`);
+      counts.refs += 1;
+      const { $ref, ...own } = node;
+      return { ...walk(defOf(ref), [...path, ref]), ...walk(own, path) };
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      if (DEFS.includes(k) || k === "prefixItems") continue;
+      out[k] = k === "enum" || k === "const" || k === "default" || k === "examples" ? structuredClone(v) : walk(v, path);
+    }
+    if (Array.isArray(node.prefixItems)) {
+      counts.lists += 1;
+      const closed = node.items === false;
+      const forms = [...walk(node.prefixItems, path), ...(isMap(node.items) ? [out.items] : [])];
+      const unique = forms.filter((f, i) => forms.findIndex((g) => JSON.stringify(g) === JSON.stringify(f)) === i);
+      out.items = unique.length === 1 ? unique[0] : { anyOf: unique };
+      if (closed) { out.minItems = node.prefixItems.length; out.maxItems = node.prefixItems.length; }
+    }
+    return out;
+  };
+  return { schema: walk(schema, []), ...counts };
+}
+
+/* The most alternative forms a format sent may hold: the branches of every anyOf and oneOf, at any depth, added up. A
+   format past it is refused by the model (its compiled grammar is too large); the model's own limit is not published,
+   so 12 is a stand-in value, the one of the task API stand-in. */
+export const MAX_ALTERNATIVES = 12;
+
+const NOTES = ["enum", "const", "default", "examples"];
+const NAMED = ["properties", "patternProperties"];
+const GROUPS = ["anyOf", "oneOf"];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const distinct = (list) => list.filter((v, i) => list.findIndex((w) => same(w, v)) === i);
+
+/** The alternative forms of a schema's field map: the branches of every anyOf and oneOf, added up. */
+export function alternativesOf(schema) {
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
+    if (!isMap(node)) return 0;
+    let n = 0;
+    for (const [k, v] of Object.entries(node)) {
+      if (NOTES.includes(k)) continue;
+      if (GROUPS.includes(k) && Array.isArray(v)) n += v.length;
+      n += NAMED.includes(k) && isMap(v) ? visit(Object.values(v)) : visit(v);
+    }
+    return n;
+  };
+  return visit(Object.values(fieldMap(schema)));
+}
+
+const valueType = (v) => (v === null ? "null" : Array.isArray(v) ? "array" : Number.isInteger(v) ? "integer" : typeof v);
+const fixedOf = (f) => ("const" in f ? [f.const] : Array.isArray(f.enum) ? f.enum : null);
+/** The types a form allows: its "type", else the types of its fixed values, else object or array by its keywords; null when any. */
+const typesOf = (f) => {
+  if (!isMap(f)) return null;
+  if (typeof f.type === "string") return [f.type];
+  if (Array.isArray(f.type)) return f.type;
+  const fixed = fixedOf(f);
+  if (fixed) return distinct(fixed.map(valueType));
+  if (isMap(f.properties)) return ["object"];
+  if (isMap(f.items)) return ["array"];
+  return null;
+};
+const isObjectForm = (f) => same(typesOf(f), ["object"]);
+
+/** One form for a list of alternative forms: equal forms are that form; fixed values become the list of them all (enum);
+    object forms become one object holding every property (merged the same way), required only when every one requires
+    it, closed when every one is closed; array forms keep their items merged; other forms become their types only. */
+function mergeForms(forms) {
+  const unique = distinct(forms);
+  if (unique.length === 1) return unique[0];
+  const fixed = unique.map((f) => (isMap(f) ? fixedOf(f) : null));
+  if (fixed.every(Boolean)) {
+    const words = distinct(fixed.flat());
+    const types = distinct(words.map(valueType));
+    return { ...(types.length === 1 ? { type: types[0] } : {}), enum: words };
+  }
+  const types = unique.map(typesOf);
+  if (types.some((t) => !t)) return {};
+  let all = distinct(types.flat());
+  if (all.includes("number")) all = all.filter((t) => t !== "integer");
+  const out = { type: all.length === 1 ? all[0] : all };
+  const objects = unique.filter((f, i) => types[i].includes("object") && isMap(f.properties));
+  if (objects.length) {
+    const props = {};
+    for (const f of objects) for (const [k, v] of Object.entries(f.properties)) (props[k] ??= []).push(v);
+    if (objects.every((f) => f.additionalProperties === false)) out.additionalProperties = false;
+    const required = (objects[0].required ?? []).filter((n) => objects.every((f) => (f.required ?? []).includes(n)));
+    if (required.length) out.required = required;
+    out.properties = Object.fromEntries(Object.entries(props).map(([k, fs]) => [k, mergeForms(fs)]));
+  }
+  const arrays = unique.filter((f, i) => types[i].includes("array") && isMap(f.items));
+  if (arrays.length) out.items = mergeForms(arrays.map((f) => f.items));
+  return out;
+}
+
+/** A written-out schema in a simpler form when its field map holds more than MAX_ALTERNATIVES alternative forms: each
+    anyOf or oneOf whose forms are all objects becomes one object form (mergeForms), the deepest groups first, so nested
+    groups merge too; when that is not enough, every group is merged. No property name is lost; the schema given is not
+    changed. Within the limit the schema is kept. -> { schema, before, after, simplified } */
+export function simplify(schema) {
+  const before = alternativesOf(schema);
+  if (before <= MAX_ALTERNATIVES) return { schema, before, after: before, simplified: false };
+  const pass = (every) => {
+    const walk = (node) => {
+      if (Array.isArray(node)) return node.map(walk);
+      if (!isMap(node)) return node;
+      const out = {};
+      for (const [k, v] of Object.entries(node)) {
+        out[k] = NOTES.includes(k) ? structuredClone(v) : NAMED.includes(k) && isMap(v) ? Object.fromEntries(Object.entries(v).map(([n, f]) => [n, walk(f)])) : walk(v);
+      }
+      for (const g of GROUPS) {
+        if (!Array.isArray(out[g]) || !(every || out[g].every(isObjectForm))) continue;
+        const { [g]: forms, ...rest } = out;
+        return { ...rest, ...mergeForms(forms) };
+      }
+      return out;
+    };
+    return walk(schema);
+  };
+  let simpler = pass(false);
+  if (alternativesOf(simpler) > MAX_ALTERNATIVES) simpler = pass(true);
+  return { schema: simpler, before, after: alternativesOf(simpler), simplified: true };
+}
+
+/** The two formats of a task, written out (writeOut) and simplified past the limit (simplify):
+    { input, output, refs, lists, simplified: { input, output } (each { before, after, simplified }) }. */
+export function formatsOf(t) {
+  const i = writeOut(t.inputSchema, t.step);
+  const o = writeOut(t.outputSchema, t.step);
+  const si = simplify(i.schema);
+  const so = simplify(o.schema);
+  const count = ({ before, after, simplified }) => ({ before, after, simplified });
+  return { input: fieldMap(si.schema), output: fieldMap(so.schema), refs: i.refs + o.refs, lists: i.lists + o.lists, simplified: { input: count(si), output: count(so) } };
+}
+
 /** The creation body of one task. model: { modelName, modelProvider }. */
-export function bodyOf(t, model) {
+export function bodyOf(t, model, formats = formatsOf(t)) {
   return {
     name: t.name,
     kind: "GENERATIVE",
@@ -65,7 +230,7 @@ export function bodyOf(t, model) {
     prompt: t.prompt,
     inputFormat: "json",
     outputFormat: "json",
-    generation: { jsonInputSchema: fieldMap(t.inputSchema), jsonOutputSchema: fieldMap(t.outputSchema) },
+    generation: { jsonInputSchema: formats.input, jsonOutputSchema: formats.output },
   };
 }
 
@@ -105,6 +270,14 @@ export function bodyLines(body) {
   return lines;
 }
 
+/** The dry run's words on the formats of formatsOf(): rewritten or kept, the counts of writeOut, which format was
+    simplified and the alternative forms of each before and after. */
+export function formatsLine(f) {
+  const { input: i, output: o } = f.simplified;
+  const which = [i.simplified && "input", o.simplified && "output"].filter(Boolean).join(" and ");
+  return `${f.refs || f.lists || which ? "rewritten" : "kept as written"} (references written out: ${f.refs}; lists rewritten: ${f.lists}; ${which ? `simplified: ${which}` : "not simplified"}; alternatives: input ${i.before} to ${i.after}, output ${o.before} to ${o.after})`;
+}
+
 const idOf = (b) => [b?.id, b?.task?.id, unwrap(b)?.id, unwrap(b)?.task?.id].find((v) => typeof v === "string" && v.trim()) ?? null;
 
 /** Makes the tasks not set yet; answers [{ step, variable, id, kept }]. model: { modelName, modelProvider }. */
@@ -115,11 +288,12 @@ export async function makeTasks({ env = process.env, plan = planTasks(), model =
   checkModel(model);
   const unready = plan.filter((t) => t.missing?.length && !settingOf(env, t.variable));
   if (unready.length) throw new ConnectorError("invalid", `a step folder is not complete, no task made: ${unready.map((t) => `${t.folder} has no ${t.missing.join(", ")}`).join("; ")}`);
+  const bodies = new Map(plan.filter((t) => !settingOf(env, t.variable)).map((t) => [t.step, bodyOf(t, model)]));
   const made = [];
   for (const t of plan) {
     const kept = settingOf(env, t.variable);
     if (kept) { made.push({ step: t.step, variable: t.variable, id: kept, kept: true }); log(`kept task ${t.name}: ${t.variable} is set`); continue; }
-    const { body } = await callTasks({ base, key }, "POST", "/skills/tasks", bodyOf(t, model), { timeoutMs: 30000, what: `the task ${t.name}` });
+    const { body } = await callTasks({ base, key }, "POST", "/skills/tasks", bodies.get(t.step), { timeoutMs: 30000, what: `the task ${t.name}` });
     const id = idOf(body);
     if (!id) throw new ConnectorError("refused", `the task API made ${t.name} but answered no id`);
     made.push({ step: t.step, variable: t.variable, id, kept: false });
@@ -134,7 +308,10 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   if (argv.includes("--dry-run")) {
     for (const t of plan) {
       console.log(`would make task ${t.name} from ${t.folder} (${t.missing.length ? `not ready: no ${t.missing.join(", ")}` : `prompt ${t.prompt.length} characters, ${t.cases} cases`})`);
-      console.log(`  body: ${bodyLines(bodyOf(t, model)).join(", ")}`);
+      let f;
+      try { f = formatsOf(t); } catch (e) { f = { input: fieldMap(t.inputSchema), output: fieldMap(t.outputSchema), stopped: e.message }; }
+      console.log(`  body: ${bodyLines(bodyOf(t, model, f)).join(", ")}`);
+      console.log(f.stopped ? `  formats: stopped: ${f.stopped}` : `  formats: ${formatsLine(f)}`);
     }
     console.log(`${plan.length} tasks, one per step folder; nothing sent (dry run). The lines to set after the real run:`);
     for (const l of settingLines(plan.map((t) => ({ ...t, id: "<the id made>" })))) console.log(l);

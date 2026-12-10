@@ -215,7 +215,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## What is not built yet
 
-- **AI on a real model.** The AI steps are proven on their stand-in answers only. A run on a real model needs your own key and is not done.
+- **AI on more than one model.** Each AI step ran its cases once on one real model through the Nexus runner: every answer holds in the step's format, and the counts are in `docs/ai-steps.md`. No second model is measured, and the direct runner has answered on a real model for one fixture step only.
 - **Live outside services.** The connectors of real services are tested on recorded invented answers, never against the live service.
 - **Password reset by e-mail.** Not built. The e-mail connector sends an invitation's one-time code and nothing else, and it is tested against a stand-in mail server on the same machine only.
 - **Phones.** Every screen has a phone layout. It is checked in a phone-size browser window only, never yet on a real phone.

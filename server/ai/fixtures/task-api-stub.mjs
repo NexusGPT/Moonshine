@@ -15,7 +15,12 @@
      POST /api/public/v1/skills/tasks  the creation body (name, modelName, modelProvider, generation required; prompt at
           the root; inputFormat and outputFormat lower case; generation.jsonInputSchema and jsonOutputSchema a flat map of
           fields with no outer { type, properties }) -> 201 { success: true, data: { id: "task-made-<n>" } }; else 400
-     GET  /api/public/v1/skills/tasks?limit=<n>  -> 200 { success: true, data: [the first n tasks made, as { id, name }] } */
+     GET  /api/public/v1/skills/tasks?limit=<n>  -> 200 { success: true, data: [the first n tasks made, as { id, name }] }
+   A format (generation.jsonInputSchema or jsonOutputSchema) is refused as the service refuses it, with 400 and the
+   service's kind of message: a "$ref" that does not resolve inside the format itself, the keyword prefixItems, or more
+   alternative forms (anyOf and oneOf branches added up) than MAX_ALTERNATIVES, a stand-in value of the model's limit. The
+   creation of such a task is refused; so is a run on a task given as `tasks: { "<id>": { generation } }` whose format
+   holds one. A task made here can be run too: it answers answers[id], else {}. */
 
 import http from "node:http";
 
@@ -46,6 +51,70 @@ function mapFault(name, m) {
   return null;
 }
 
+/** The value at a local JSON pointer ("#/a/b") of a format, or undefined. */
+function pointed(format, ref) {
+  if (typeof ref !== "string" || !ref.startsWith("#/")) return undefined;
+  let at = format;
+  for (const part of ref.slice(2).split("/").map((p) => decodeURIComponent(p).replace(/~1/g, "/").replace(/~0/g, "~"))) {
+    if (!isMap(at) || !Object.hasOwn(at, part)) return undefined;
+    at = at[part];
+  }
+  return at;
+}
+
+const NAMED = ["properties", "patternProperties", "$defs", "definitions"];
+
+/* The most alternative forms a format may hold: the branches of every anyOf and oneOf, at any depth, added up. The real
+   limit is the model's own (the size of the grammar it compiles from the format) and is not published; 12 is a
+   stand-in value. */
+export const MAX_ALTERNATIVES = 12;
+
+/** The alternative forms of one format (a flat map of fields): the branches of every anyOf and oneOf, added up. */
+export function alternativesOf(format) {
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
+    if (!isMap(node)) return 0;
+    let n = 0;
+    for (const [k, v] of Object.entries(node)) {
+      if (k === "enum" || k === "const" || k === "default" || k === "examples") continue;
+      if ((k === "anyOf" || k === "oneOf") && Array.isArray(v)) n += v.length;
+      n += NAMED.includes(k) && isMap(v) ? visit(Object.values(v)) : visit(v);
+    }
+    return n;
+  };
+  return isMap(format) ? visit(Object.values(format)) : 0;
+}
+
+/** The first fault the service finds in one format (a flat map of fields), or null: a reference that does not resolve
+    inside the format, prefixItems, or more alternative forms than MAX_ALTERNATIVES. */
+export function formatFault(name, format) {
+  if (!isMap(format)) return null;
+  let fault = null;
+  const visit = (node) => {
+    if (fault) return;
+    if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (!isMap(node)) return;
+    if ("$ref" in node && !isMap(pointed(format, node.$ref))) {
+      fault = `${name} references "${node.$ref}", which does not resolve to a definition in the schema. Define it under a top-level "$defs" beside a top-level "properties" object, or replace the reference with the schema it stands for.`;
+      return;
+    }
+    if ("prefixItems" in node) {
+      fault = `the model's provider rejected this request (HTTP 400): output_config.format.schema: For 'array' type, property 'prefixItems' is not supported.`;
+      return;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === "enum" || k === "const" || k === "default" || k === "examples") continue;
+      if (NAMED.includes(k) && isMap(v)) Object.values(v).forEach(visit);
+      else visit(v);
+    }
+  };
+  Object.values(format).forEach(visit);
+  if (!fault && alternativesOf(format) > MAX_ALTERNATIVES) fault = "the model's provider rejected this request (HTTP 400): The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.";
+  return fault;
+}
+
+const generationFault = (g) => (isMap(g) ? formatFault("jsonInputSchema", g.jsonInputSchema) ?? formatFault("jsonOutputSchema", g.jsonOutputSchema) : null);
+
 /** The first fault of a creation body, or null. */
 function createFault(b) {
   if (!isMap(b)) return "the body must be an object";
@@ -62,10 +131,10 @@ function createFault(b) {
   if (!isMap(b.generation)) return "generation is required";
   const gextra = Object.keys(b.generation).filter((k) => !GENERATION_FIELDS.includes(k));
   if (gextra.length) return `unknown fields in generation: ${gextra.join(", ")}`;
-  return mapFault("jsonInputSchema", b.generation.jsonInputSchema) ?? mapFault("jsonOutputSchema", b.generation.jsonOutputSchema);
+  return mapFault("jsonInputSchema", b.generation.jsonInputSchema) ?? mapFault("jsonOutputSchema", b.generation.jsonOutputSchema) ?? generationFault(b.generation);
 }
 
-export async function startTaskApiStub({ answers = {}, keys = null } = {}) {
+export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} } = {}) {
   const calls = [];
   const created = [];
   const server = http.createServer((req, res) => {
@@ -85,13 +154,14 @@ export async function startTaskApiStub({ answers = {}, keys = null } = {}) {
       const run = /^\/skills\/tasks\/([^/]+)\/execute$/.exec(p);
       if (run && req.method === "POST") {
         const id = decodeURIComponent(run[1]);
-        if (!Object.hasOwn(answers, id)) return fail(404, "NOT_FOUND", "no such task");
+        const task = Object.hasOwn(tasks, id) ? tasks[id] : created.find((t) => t.id === id)?.body;
+        if (!Object.hasOwn(answers, id) && !task) return fail(404, "NOT_FOUND", "no such task");
         if (!isMap(body) || !("input" in body)) return fail(400, "BAD_REQUEST", "input is required");
         const extra = Object.keys(body).filter((k) => k !== "input" && k !== "modelOverride");
         if (extra.length) return fail(400, "BAD_REQUEST", `unknown fields: ${extra.join(", ")}`);
-        const fault = body.modelOverride === undefined ? null : overrideFault(body.modelOverride);
+        const fault = (body.modelOverride === undefined ? null : overrideFault(body.modelOverride)) ?? generationFault(task?.generation);
         if (fault) return fail(400, "BAD_REQUEST", fault);
-        return send(200, { success: true, data: { output: answers[id] } });
+        return send(200, { success: true, data: { output: Object.hasOwn(answers, id) ? answers[id] : {} } });
       }
       if (p === "/skills/tasks" && req.method === "POST") {
         const fault = createFault(body);

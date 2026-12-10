@@ -53,6 +53,15 @@ test("a runner that calls a chat: the stub is called once per run", async () => 
   assert.equal(chat.calls, 1);
 });
 
+test("an answer that does not hold in the step's own output.schema.json throws StepError with the first fault in words", async () => {
+  const answering = (output) => ({ run: async () => ({ output, sample: false }) });
+  const settings = loadSettings();
+  await assert.rejects(runStep("fixture-echo", { text: "x" }, { settings, connector: answering({ echo: 7 }) }),
+    (e) => e.name === "StepError" && /does not hold in its format/.test(e.message) && /echo/.test(e.message));
+  await assert.rejects(runStep("fixture-echo", { text: "x" }, { settings, connector: answering({ echo: "x", extra: "invented" }) }), { name: "StepError" });
+  assert.deepEqual(await runStep("fixture-echo", { text: "x" }, { settings, connector: answering({ echo: "x" }) }), { output: { echo: "x" }, sample: false });
+});
+
 test("the task API stub: a run answers the task's invented output; no key is refused; an unknown task is not found", async () => {
   const { startTaskApiStub } = await import("./fixtures/task-api-stub.mjs");
   const api = await startTaskApiStub({ answers: { "task-echo": { echo: "invented" } } });

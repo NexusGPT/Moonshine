@@ -6,7 +6,8 @@
      NEXUS_API_KEY      the key; a key typed in Connections wins (keyFor)
      NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `npm run setup:nexus-ai`
    callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.mjs. A message
-   names a variable or a status, never a key, a value of the environment or the body the service sent. */
+   names a variable or a status, never a key or a value of the environment; a refusal adds the service's own message
+   (serviceMessage), with the key and every long token masked. */
 
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
@@ -37,6 +38,31 @@ export function codeOfStatus(status) {
   return "refused";
 }
 
+/** A text with the key and every long token (20 or more letters, digits, dashes or underscores, with a digit and a
+    letter) replaced by [masked]. */
+export function masked(text, key = "") {
+  const t = key ? String(text).split(key).join("[masked]") : String(text);
+  return t.replace(/[A-Za-z0-9_-]{20,}/g, (w) => (/\d/.test(w) && /[A-Za-z]/.test(w) ? "[masked]" : w));
+}
+
+/** The service's own message in an answer's body: error.message (or message) of a JSON body, else the first 300
+    characters of the body; masked; "" when there is none. */
+export function serviceMessage(text, key) {
+  let said = "";
+  try {
+    const b = JSON.parse(text);
+    said = [b?.error?.message, b?.message, typeof b?.error === "string" ? b.error : ""].find((v) => typeof v === "string" && v.trim()) ?? "";
+  } catch {
+    said = String(text ?? "").slice(0, 300);
+  }
+  return masked(said.slice(0, 300).replace(/\s+/g, " ").trim(), key);
+}
+
+const withMessage = (sentence, text, key) => {
+  const said = serviceMessage(text, key);
+  return said ? `${sentence}: ${said}` : sentence;
+};
+
 /** One call: method, path under <base>/api/public/v1, an optional JSON body. -> { status, body } of a 2xx answer. */
 export async function callTasks({ base, key }, method, p, body, { timeoutMs = 120000, what = "the call" } = {}) {
   let res;
@@ -51,13 +77,13 @@ export async function callTasks({ base, key }, method, p, body, { timeoutMs = 12
     throw new ConnectorError("unavailable", `the task API did not answer ${what}`);
   }
   const text = await res.text().catch(() => "");
-  if (!res.ok) throw Object.assign(new ConnectorError(codeOfStatus(res.status), `the task API answered ${what} with status ${res.status}`), { status: res.status });
+  if (!res.ok) throw Object.assign(new ConnectorError(codeOfStatus(res.status), withMessage(`the task API answered ${what} with status ${res.status}`, text, key)), { status: res.status });
   let parsed;
   try {
     parsed = text ? JSON.parse(text) : {};
   } catch {
     throw new ConnectorError("refused", `the task API answered ${what} with a body that is not JSON`);
   }
-  if (parsed?.success === false) throw Object.assign(new ConnectorError("refused", `the task API refused ${what}`), { status: res.status });
+  if (parsed?.success === false) throw Object.assign(new ConnectorError("refused", withMessage(`the task API refused ${what}`, text, key)), { status: res.status });
   return { status: res.status, body: parsed };
 }
