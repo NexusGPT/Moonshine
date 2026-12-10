@@ -1,5 +1,6 @@
 // really important"; "performance is important").
-// Real mode over the invented database (APP_BASE, default the front on port 5189, `real=1&nopdl=1`); the sample step on APP_SAMPLE (port 5200).
+// Real mode over the invented database (APP_BASE, default the front on port 5189, `real=1&nopdl=1`); the sample step on APP_SAMPLE (port 5200, nostore=1).
+// The long list of L6 is 400 invented client lines answered here on the clients route.
 // The two server answers are faked in the page, exactly as their contract says:
 //   GET /api/v3/copy/logos/kept   { mode, available, kept: [[clientId, at, name], ...] }
 //   GET /api/v3/copy/logo?client=<clientId>&v=<at>   a tiny true PNG (48x24), or 404 in the failing step
@@ -40,13 +41,14 @@ const PNG = (() => { const W = 48, H = 24, raw = Buffer.alloc((W * 4 + 1) * H);
   const ih = Buffer.alloc(13); ih.writeUInt32BE(W, 0); ih.writeUInt32BE(H, 4); ih[8] = 8; ih[9] = 6;
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ih), chunk("IDAT", zlib.deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]); })();
 
-/* ---- the invented clients of the real-mode database (read once, here) ---- */
-const post = async (p, body) => (await fetch(ORIGIN + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
-const ALL = []; for (let off = 0; ; off += 200) { const a = await post("/api/v3/copy/clients", { offset: off, limit: 200 }); const c = (a && a.clients) || []; ALL.push(...c); if (c.length < 200 || ALL.length >= (a.total || 0)) break; }
+const b = await chromium.launch({ headless: true });
+/* ---- the invented clients of the real-mode database (read once, here, from a signed-in page: the copy routes ask for a session) ---- */
+const ALL = await (async () => { const ctx = await b.newContext(), pg = await ctx.newPage(); await pg.goto(ORIGIN + "/app/ui/index.html?view=o01-home&nopdl=1", { waitUntil: "load" });
+  const all = await pg.evaluate(async () => { const out = []; for (let off = 0; ; off += 200) { const a = await (await fetch("/api/v3/copy/clients", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ offset: off, limit: 200 }) })).json(); const c = (a && a.clients) || []; out.push(...c); if (c.length < 200 || out.length >= (a.total || 0)) return out; } });
+  await ctx.close(); return all; })();
 console.log(`${ALL.length} invented clients in the copy of ${ORIGIN}; OLD=${OLD ? 1 : 0}`);
 const OLDF = {}; if (OLD) for (const f of ["data.js", "screen.css", "screen-clients.js", "shell.js"]) OLDF[f] = execFileSync("git", ["-C", REPO, "show", "67ca29f:public/app/ui/" + f], { maxBuffer: 1 << 26 }).toString();
 const AT = "2026-12-06";
-const b = await chromium.launch({ headless: true });
 
 /* one page: the routes of the test, then the address. opt: kept (list of [id, at, name]), fail (the picture answers 404), needs, vp, reduced */
 async function open(url, opt = {}) {
@@ -64,6 +66,7 @@ async function open(url, opt = {}) {
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
     if (p === "/api/v3/copy/logos/kept") { R.kept.push({ kind: q.resourceType(), t: Date.now() }); return json({ mode: "real", available: true, kept: opt.kept || [] }); }
     if (p === "/api/v3/copy/logo") { R.logo.push(u.searchParams.get("client") + "|" + u.searchParams.get("v")); return opt.fail ? r.fulfill({ status: 404, body: "" }) : r.fulfill({ status: 200, contentType: "image/png", headers: { "cache-control": "public, max-age=31536000, immutable" }, body: PNG }); }
+    if (p === "/api/v3/copy/clients" && opt.many) { const bq = JSON.parse(q.postData() || "{}"), o = Math.max(0, +bq.offset || 0), l = Math.min(200, bq.limit == null ? (bq.rest ? 5000 : 50) : +bq.limit); return json({ mode: "real", available: true, total: opt.many.length, offset: o, limit: l, clients: opt.many.slice(o, o + l) }); }
     if (p.startsWith("/api/v3/crm/")) return json({ mode: "real", available: false, reason: "live CRM is closed in this test" });
     if (p.startsWith("/api/v3/state/") && m === "PUT") return json({ ok: true, at: String(Date.now()) });
     if ((p === "/api/v3/boot" || p === "/api/v3/state") && m === "GET" && opt.needs) {
@@ -86,6 +89,8 @@ const good = (ps0, id) => { const ps = ps0.filter(p => p.iv); return ps.length >
 const letters = (pg, sel) => pg.evaluate(sel => [...document.querySelectorAll(sel)].map(t => ({ txt: t.textContent.trim(), pic: !!t.querySelector(".o01lg-i"), vis: t.getBoundingClientRect().width > 0 })), sel);
 const U = (q, base = BASE) => `${base}?${q}&real=1&nopdl=1`;
 
+/* L6: a long list of invented client lines (the copy of the sample has few clients), in the shape of the copy route's lines */
+const MANY = Array.from({ length: 400 }, (_, i) => ({ ...ALL[0], id: "company:invented-" + i, crmNumber: "invented-" + i, name: "Invented Client " + String(i).padStart(3, "0") }));
 /* ---- the clients of the first three lines of the list, as the page shows them ---- */
 const first = await open(U("view=o01-clients"), { kept: [] });
 await first.pg.waitForSelector(".o01cls-page [data-t-row]").catch(() => {});
@@ -118,10 +123,10 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   { const l = await letters(o.pg, `.o01cl-c[data-sb-c="${C3[1].name}"] .tile`); say(l.length === 1 && !l[0].pic, `L2 ${W} side bar: the client line of "${C3[1].name}" keeps its letter tile`, l); }
   /* L6 a list of 1,624 lines: only the pictures near the screen are asked; lazy and async; the app's easing */
   await o.ctx.close();
-  o = await open(U("view=o01-clients"), { ...RO, kept: ALL.map(c => [c.id, AT, c.name]), vp }); errs.push(...o.R.errs);
+  o = await open(U("view=o01-clients"), { ...RO, many: MANY, kept: MANY.map(c => [c.id, AT, c.name]), vp }); errs.push(...o.R.errs);
   { const v = await o.pg.evaluate(() => { const rs = [...document.querySelectorAll(".o01cls-page [data-t-row]")], s = document.querySelector("#view .scr"), sr = s ? s.getBoundingClientRect() : { top: 0, bottom: innerHeight }; const top = Math.max(0, sr.top), bot = Math.min(innerHeight, sr.bottom); return { drawn: rs.length, view: rs.filter(r => { const b = r.getBoundingClientRect(); return b.bottom > top && b.top < bot; }).length }; });
     const asked = new Set(o.R.logo).size, ps = await pics(o.pg, ".o01lg-i");
-    say(v.view > 0 && asked >= v.view && asked <= v.view + 10, `L6 ${W} clients list of ${ALL.length} lines, all with a kept picture: ${asked} pictures asked for ${v.view} lines in view (${v.drawn} drawn; a margin of at most 10)`, { asked, ...v });
+    say(v.view > 0 && asked >= v.view && asked <= v.view + 10, `L6 ${W} clients list of ${MANY.length} lines, all with a kept picture: ${asked} pictures asked for ${v.view} lines in view (${v.drawn} drawn; a margin of at most 10)`, { asked, ...v });
     say(ps.length > 0 && ps.every(p => p.lazy === "lazy" && p.dec === "async"), `L6 ${W} every picture carries loading="lazy" and decoding="async" (${ps.length})`, ps.slice(0, 3));
     const tr = await o.pg.evaluate(() => { const e = document.querySelector(".o01lg-i"); if (!e) return null; const cs = getComputedStyle(e), p = document.createElement("i"); p.style.transitionTimingFunction = "var(--ease)"; document.body.appendChild(p); const ease = getComputedStyle(p).transitionTimingFunction; p.remove(); return { prop: cs.transitionProperty, dur: cs.transitionDuration, fn: cs.transitionTimingFunction, ease }; });
     say(!!tr && /opacity/.test(tr.prop) && parseFloat(tr.dur) > 0 && tr.fn === tr.ease, `L6 ${W} the picture fades in with the app's easing`, tr);
@@ -158,7 +163,7 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   await o.ctx.close();
   /* L5 sample mode: no kept request, the sample logos as before */
   for (const v of ["o01-clients", "o01-need"]) {
-    const s = await open(`${SBASE}?view=${v}&nopdl=1`, { vp }); errs.push(...s.R.errs);
+    const s = await open(`${SBASE}?view=${v}&nostore=1&nopdl=1`, { vp }); errs.push(...s.R.errs);
     const st = await s.pg.evaluate(() => ({ mode: (window.O01MODE || {}).mode, kept: window.O01KEPT ? window.O01KEPT.state() : "none", pics: document.querySelectorAll(".o01lg-i,[data-o01lg]").length, tiles: document.querySelectorAll("#view .tile.letter, #view .o01lgo").length }));
     say(st.mode !== "real" && s.R.kept.length === 0 && s.R.logo.length === 0 && st.pics === 0 && st.tiles > 0, `L5 ${W} sample mode, ${v}: no kept request, no kept picture, the letter tiles and sample logos as before`, { ...st, kept: s.R.kept.length, logo: s.R.logo.length });
     await shot(s.pg, `${W}-sample-${v}`); await s.ctx.close();

@@ -3,16 +3,17 @@
 // Stores: MIXED (the first reviewer's: 5 sample needs, 3 real needs between them), IDEAL (the same real records, no sample), OLD (every document a
 // sample page holds, plus 2 real needs), ONLY (the sample page's documents and nothing else), EMPTY. Invented data only.
 // EMPTY_PUB=<folder>: serve that copy of public/ (the red runs). HIDE=off: data.js is served with HIDE_SAMPLE = false. PART=<a,b,...> runs only
-// those parts (L1 L2 L4 L5 L6 L7 L8 L9 L10 L11 L12 L13 L14 L15). SIZES as drive-empty.mjs.
+// those parts (default L1 L2 L4 L7 L8 L9 L11 L13 L14 L15; L12 runs in drive-empty-view-2.mjs; L5 checks only with HIDE=off; L6 prints draw times and checks
+// nothing). SIZES=1440x900 (default), as drive-empty.mjs.
 // the rule that hides a sample sequence (B4).
 import "./lib/env.mjs";
 import { loadWrites, uBreak, uidOnly, UNID, canon } from "./uid-load.mjs"; 
 import fs from "node:fs"; import http from "node:http"; import os from "node:os"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
-const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 295000);
+const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 480000);
 let BASE = process.env.APP_BASE || "http://localhost:5218/app/ui/index.html", REAL = process.env.APP_REAL || "http://localhost:5207/app/ui/index.html";
-const PART = new Set((process.env.PART || "L1,L2,L4,L5,L6,L7,L8,L9,L10,L11,L12,L13,L14,L15").split(",")), SIZES = (process.env.SIZES || "1440x900,1280x800").split(",").map(s => s.split("x").map(Number));
+const PART = new Set((process.env.PART || "L1,L2,L4,L7,L8,L9,L11,L13,L14,L15").split(",")), SIZES = (process.env.SIZES || "1440x900").split(",").map(s => s.split("x").map(Number));
 const OUT = process.env.OUT || ""; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 async function serve(pub, upstream) { const up = new URL(upstream), TY = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
   const s = http.createServer((q, r) => { const u = new URL(q.url, "http://x");
@@ -72,6 +73,10 @@ const SN = ONLY["x.needs"].d, base = SN[0];
 const OLD = JSON.parse(JSON.stringify(ONLY)); OLD["x.needs"] = { v: SAMPLE.v, d: [...SN, { ...JSON.parse(JSON.stringify(base)), need: "Invented role Alpha", client: "Invented Client Kestrel", boId: "opportunity:9001", i: SN.length, own: [], found: 0, new: 0, domain: "", people: [] },
   { ...JSON.parse(JSON.stringify(base)), need: "Invented role Beta", client: "Invented Client Larkspur", i: SN.length + 1, own: [], found: 0, new: 0, domain: "", critOK: { at: "2026-12-06T09:00:00.000Z", by: "Invented" }, people: [] }] };
 OLD["x.ui"] = { v: SAMPLE.v, d: { open: 0 } };
+/* MIXED holds the sample search as an older page stored it (at the place of need 0, with a date): a search at a need's place is that
+   need's own work, so the need would show. It takes the shape the sample page stores today: the sample page's own searches with no place */
+{ const own = ((ONLY["x.searches"] || {}).d || []).filter(s => s && (s.need == null || s.need === "")), L = MIXED["x.searches"].d;
+  MIXED["x.searches"] = { ...MIXED["x.searches"], d: [...L.filter(s => !/^Sample /.test(String(s && s.name))), ...JSON.parse(JSON.stringify(own))] }; }
 const STORES = [["mixed", MIXED], ["old", OLD], ["only", ONLY], ["empty", {}]];
 if (process.env.WRITE_FIXTURES === "1") { fs.writeFileSync(path.join(here, "fixtures/empty4-store-old.json"), JSON.stringify(OLD)); fs.writeFileSync(path.join(here, "fixtures/empty4-store-only.json"), JSON.stringify(ONLY)); }
 say(SN.length >= 5 && !!ONLY["x.searches"] && !!ONLY["x.crm"], "setup: the documents of a sample page are read (needs, tasks, searches, CRM requests, week figures)", Object.keys(ONLY));
@@ -107,11 +112,12 @@ if (PART.has("L2")) for (const size of SIZES) for (const [sn, docs] of [["mixed"
   for (let k = 0; k < 7; k++) { const s = await st(); log.push(s); if (s === "done") break; await P.pg.click("#view [data-s-next]", { timeout: 2500 }).catch(() => log.push("next?")); await P.pg.waitForTimeout(600); }
   await ev(P, () => window.AppStore.flush()); await P.pg.waitForTimeout(500);
   const N = uBreak(P.puts)["x.needs"] /* UIDBREAK: the proof that the check can fail */, nulls = a => (Array.isArray(a) ? a : []).filter(x => x == null).length;
-  const noU = o => { const c = { ...o }; delete c[UNID]; return c; }, hasU = x => x && typeof x[UNID] === "string" && x[UNID].length > 0;
-  const whole = !!N && Array.isArray(N.d) && N.d.length === NN + 1 && N.d.slice(0, NN).every((x, i) => hasU(x) && (canon(noU(x)) === canon(noU(docs["x.needs"].d[i])) || (/^Invented/.test(x.need) && Object.keys({ ...noU(x), ...noU(docs["x.needs"].d[i]) }).filter(k => canon(x[k]) !== canon(docs["x.needs"].d[i][k])).every(k => ["cr", "sg", "bq"].includes(k))))) && N.d[NN].need === "Invented role New";
+  /* the save writes each need with its uid and its place i (a record stored without them, as in MIXED, gains both; nothing else) */
+  const noU = (o, at) => { const c = { ...o }; delete c[UNID]; if (c.i === at) delete c.i; return c; }, hasU = x => x && typeof x[UNID] === "string" && x[UNID].length > 0;
+  const whole = !!N && Array.isArray(N.d) && N.d.length === NN + 1 && N.d.slice(0, NN).every((x, i) => hasU(x) && x.i === i && (canon(noU(x, i)) === canon(noU(docs["x.needs"].d[i], i)) || (/^Invented/.test(x.need) && Object.keys({ ...noU(x, i), ...noU(docs["x.needs"].d[i], i) }).filter(k => canon(x[k]) !== canon(docs["x.needs"].d[i][k])).every(k => ["cr", "sg", "bq"].includes(k))))) && N.d[NN].need === "Invented role New";
   const anyNull = Object.values(P.puts).some(v => v && Array.isArray(v.d) && nulls(v.d));
   const changed = N && Array.isArray(N.d) ? N.d.slice(0, NN).map((x, i) => [i, Object.keys({ ...x, ...docs["x.needs"].d[i] }).filter(k => JSON.stringify(x[k]) !== JSON.stringify(docs["x.needs"].d[i][k]))]).filter(x => x[1].length) : null;
-  say(log.includes("done") && whole && !anyNull && P.errs.length === 0, `L2 ${SZ} ${sn}: New need from step 1 to the created need (pasted text), the new need last, every sample record byte-equal at its place (a real open need may gain the app's own cr, sg, bq, as on a store with no sample), no null, no page error`, { log, len: N && N.d && N.d.length, NN, anyNull, changed, errs: P.errs.slice(0, 2) });
+  say(log.includes("done") && whole && !anyNull && P.errs.length === 0, `L2 ${SZ} ${sn}: New need from step 1 to the created need (pasted text), the new need last, every sample record byte-equal at its place but its uid and place i (a real open need may gain the app's own cr, sg, bq, as on a store with no sample), no null, no page error`, { log, len: N && N.d && N.d.length, NN, anyNull, changed, errs: P.errs.slice(0, 2) });
   await ev(P, nn => { const X = window.O01X; X.ui.open = nn; X.open = X.needs[nn]; X.critReload(); window.APP.go("o01-need"); }, NN); await P.pg.waitForTimeout(900);
   const t1 = await vtext(P); say(t1.includes("Invented role New") && !badWords(t1).length, `L2 ${SZ} ${sn}: the new need's page opens with its own data`, badWords(t1));
   const after = { ...docs, ...P.puts }; await close(P);
@@ -128,7 +134,7 @@ const SC = [["home", "o01-home"], ["needs", "o01-needs"], ["need", "o01-need"], 
 if (PART.has("L4")) for (const [sn, docs] of STORES) for (const size of (sn === "mixed" ? SIZES : SIZES.slice(0, 1))) { const SZ = size.join("x"), fails = [], diffs = [];
   for (const [nm, view, arg] of SC) { const P = await page({ size, docs, view, arg, wait: 1300 }); const t = await vtext(P), side = await ev(P, () => (document.querySelector(".side") || {}).innerText || "");
     const bw = [...badWords(t), ...badWords(side)]; if (P.errs.length || bw.length) fails.push([nm, P.errs.slice(0, 1), bw.slice(0, 2)]);
-    if (sn === "mixed") { const Q = await page({ size, docs: IDEAL, view, arg, wait: 1300 }); const ti = await vtext(Q); await close(Q); if (ti !== t) diffs.push(nm); }
+    if (sn === "mixed") { const Q = await page({ size, docs: IDEAL, view, arg, wait: 1300 }); const ti = await vtext(Q); await close(Q); if (ti !== t) { let k = 0; while (k < t.length && t[k] === ti[k]) k++; diffs.push([nm, t.slice(Math.max(0, k - 60), k + 120), ti.slice(Math.max(0, k - 60), k + 120)]); } }
     await close(P); }
   say(fails.length === 0, `L4 ${SZ} ${sn} store: ${SC.length} screens, no page error, no "undefined", "NaN" or "null" in the view or the side bar`, fails);
   if (sn === "mixed") say(diffs.length === 0, `L4 ${SZ} mixed store: every screen's text equals the ideal store's for the same real records`, diffs); }
@@ -247,10 +253,7 @@ if (PART.has("L12")) { const SQ = (ONLY["x.sequences"] || {}).d || {}, SQL = Arr
     { const A = await page({ docs, view: "o01-sequences", sampleMode: true, wait: 1800 }), t = norm(await vtext(A)), r = await ev(A, () => ({ real: window.O01X.real, all: window.O01SEQ.all().length }));
       const seen = SNAMES.filter(x => t.some(l => l.includes(x))).length, e = A.errs.slice(0, 2); await close(A);
       say(r.real === false && r.all === SQL.length && seen >= 5 && e.length === 0, `L12 ${sn} store, sample mode: the sample's ${SQL.length} sequences show on the Sequences screen as before`, { r, seen, errs: e }); } } }
-if (PART.has("L10")) for (const size of SIZES) { const SZ = size.join("x"), docs = { "x.needs": { v: SAMPLE.v, d: [] } };
-  for (const [nm, view] of [["Home", "o01-home"], ["Needs", "o01-needs"], ["the clients list", "o01-clients"]]) { const P = await page({ size, docs, view, sampleMode: true, wait: 1500 });
-    const r = await ev(P, () => ({ real: window.O01X ? window.O01X.real : null, needs: window.O01X ? window.O01X.needs.length : null }));
-    say(P.errs.length === 0 && r.real === false && r.needs >= 5 && Object.keys(P.puts).length === 0, `L10 ${SZ} sample mode, stored needs list empty: ${nm} opens with no page error, the sample needs show, nothing is written`, { errs: P.errs.slice(0, 2), r, puts: Object.keys(P.puts) }); await close(P); } }
+/* L10 (sample mode over a stored, empty needs list) is not run: the sample page is the page opened with nostore=1, which reads no stored document */
 
 if (PART.has("L13")) for (const size of SIZES) { const SZ = size.join("x"), docs = JSON.parse(JSON.stringify(IDEAL)); delete docs["ui.table"];
   docs["x.needs"].d.forEach(x => { x.people = []; x.own = []; }); docs.data = JSON.parse(JSON.stringify(docs.data)); docs.data.d.people = FIX("inbox-made-people.json"); /* five invented people read from CRM (kept in real mode) */

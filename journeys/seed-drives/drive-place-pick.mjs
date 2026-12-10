@@ -152,7 +152,13 @@ for (const mode of MODES) for (const vp of SIZES) { const base = mode === "real"
       await pg.keyboard.press("Escape").catch(() => {}); await pg.waitForTimeout(300);
       await pg.click("#view [data-sr-runnow]").catch(() => {}); await settle(pg);
       const b = bodies[bodies.length - 1] || {}, locs = ((b.criteria || {}).locations || []);
-      say(bodies.length >= 2 && ["Liege Metropolitan Area", "Liège, Walloon Region", "Antwerp Metropolitan Area", "Invented Hamlet"].every(x => locs.includes(x)), `L3 ${Z} criteria: the run sends each place as written on its chip`, locs);
+      /* a place goes to the people search as a value of its own list (window.O01LISTS.loc): a chip the list holds is sent as the list writes it,
+         a chip it does not hold (a free text, a name of the picker the list does not carry) is left out of the run and named on the search's page */
+      const L3 = await pg.evaluate(cs => { const out = window.O01LISTOUT ? window.O01LISTOUT([{ id: "loc", inc: cs }]) : null, vs = ((window.O01LISTS || {}).loc || {}).values || [];
+        const as = c => { const l = c.toLowerCase(), x = vs.find(o => String(o.v).toLowerCase() === l) || vs.find(o => String(o.v).toLowerCase().startsWith(l + " area,")); return x ? x.v : null; };
+        return { out, held: cs.filter(c => !(out || []).includes(c)).map(as), named: (document.querySelector("#view [data-not-searched]") || {}).textContent || "" }; }, ch4);
+      say(bodies.length >= 2 && !!L3.out && L3.out.includes("Invented Hamlet") && L3.out.every(x => !locs.includes(x) && L3.named.includes(x)) && L3.held.every(x => locs.includes(x)),
+        `L3 ${Z} criteria: the run sends each chip the people search's list holds as the list writes it, and leaves out each other chip, named on the page`, { locs, ...L3 });
       /* no suggestion list for another field */
       await pg.click('[data-cl-row="lang"] [data-cl-add="lang"]').catch(() => {}); await pg.waitForTimeout(300);
       if (await pg.locator('[data-cl-in="lang"]').count()) await typeIn(pg, '[data-cl-in="lang"]', "bru"); const o7 = await sugg(pg);

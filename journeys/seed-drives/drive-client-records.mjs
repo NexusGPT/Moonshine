@@ -6,8 +6,11 @@
 // MUTATE=<name> node drive-client-records.mjs   serves a broken copy of client-tabs-records.js to the browser (the file on disk is never changed) to prove the checks go red:
 //   limit (a 7 MB limit), addwrites ("Add" writes a note), owncopy (the "decides" mark kept in a private copy), noweightguard (weights shown for a team with no need),
 //   nosave (a new note is not saved), netcall (a tab makes a call when it is drawn)
-// Invented clients only (the page's own invented copy). No outside address is called: the store routes are answered by this process.
+// Invented clients only. The record of "Northvale Grid" (teams, contacts, needs, proposals, notes) is answered by this process
+// (fixtures/drive-client-records-northvale.mjs): through the page's sample copy in sample mode, on the copy routes in real mode.
+// No outside address is called: the store routes are answered by this process.
 import "./lib/env.mjs";
+import { record, inSample } from "./fixtures/drive-client-records-northvale.mjs";
 import path from "node:path";
 import os from "node:os";
 import fs from "node:fs";
@@ -28,9 +31,10 @@ const b = await chromium.launch({ headless: true });
 const errs = [], reqs = [];
 let bad = 0, n = 0;
 const load = () => os.loadavg()[0].toFixed(1);
-const SCOPE = "clrec" + (Date.now() % 100000), store = new Map(), puts = [], gets = [];
+const SCOPE = "clrec" + (Date.now() % 100000), store = new Map(), puts = [], gets = [], REC = record("sample");
 async function newPage(opts = {}) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, acceptDownloads: true, ...opts }), pg = await ctx.newPage();
+  await ctx.addInitScript(inSample, REC);
   pg.setDefaultTimeout(3000);
   pg.on("pageerror", e => errs.push("PAGEERROR " + String(e).slice(0, 200)));
   pg.on("console", m => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push("CONSOLE " + m.text().slice(0, 200)); });
@@ -55,7 +59,7 @@ const US = q => APP_BASE + "?" + q + "&store=" + SCOPE + "&nopdl=1&chrome=0";
 const CL = "Northvale%20Grid";
 const settle = p => p.waitForFunction(() => { const s = document.querySelector("#view .scr.v-o01-client"); return !!s && !s.querySelector(".o01cl2-load"); }, null, { timeout: 5000 });
 const goTab = (p, t) => p.evaluate(t => document.querySelector(`.o01cl2-menu [data-cl2-tab="${t}"]`).click(), t).then(() => p.waitForTimeout(200));
-const open = async (p, url, tab) => { await p.goto(url, { waitUntil: "load" }); await settle(p).catch(() => {}); if (tab) await goTab(p, tab); await p.waitForTimeout(250); };
+const open = async (p, url, tab) => { await p.goto(url, { waitUntil: "load", timeout: 20000 }); await settle(p).catch(() => {}); if (tab) await goTab(p, tab); await p.waitForTimeout(250); };
 const rec = p => p.evaluate(async () => window.O01COPY.client({ name: "Northvale Grid" }));
 const vis = (p, sel) => p.locator(sel).evaluateAll(es => es.filter(e => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden"; }).length);
 const txt = (p, sel) => p.locator(sel).evaluateAll(es => es.filter(e => e.getBoundingClientRect().width > 0).map(e => e.textContent.replace(/\s+/g, " ").trim()));
@@ -71,13 +75,15 @@ const LAYOUT = p => p.evaluate(() => {
 const docOf = p => p.evaluate(() => { const d = window.O01CLIENT.ctx().doc(); return JSON.parse(JSON.stringify(d)); });
 const fakeStore = async p => {
   await p.route("**/api/v3/**", async r => {
-    const req = r.request(), u = new globalThis.URL(req.url()), pth = u.pathname.replace(/^.*\/api\/app\/v3\//, ""), m = req.method();
+    const req = r.request(), u = new globalThis.URL(req.url()), pth = u.pathname.replace(/^.*\/api\/(app\/)?v3\//, ""), m = req.method();
     const json = (o, s = 200) => r.fulfill({ status: s, contentType: "application/json", body: JSON.stringify(o) });
     if (pth === "boot" && m === "GET") return r.fulfill({ status: 404, body: "" }); 
     if (pth === "state" && m === "GET") { const skip = (u.searchParams.get("skip") || "").split(",").filter(Boolean), docs = {}, at = {}; for (const [k, v] of store) { if (skip.some(x => k.startsWith(x))) continue; docs[k] = v.value; at[k] = v.at; } return json({ docs, at, me: { userId: "u-lena", email: "lena@example.test" } }); }
     if (pth.startsWith("state/") && m === "GET") { const k = decodeURIComponent(pth.slice(6)); gets.push(k); return store.has(k) ? json({ value: store.get(k).value, at: store.get(k).at }) : r.fulfill({ status: 404, body: "" }); }
     if (pth.startsWith("state/") && m === "PUT") { const k = decodeURIComponent(pth.slice(6)), body = JSON.parse(req.postData() || "{}"); puts.push(k); const at = String(Date.now()); store.set(k, { value: body.value, at }); return json({ ok: true, at }); }
     if (pth === "crm") return json({ mode: "sample", available: false, reason: "test: sample mode" });
+    if (/^copy\/client(\/proposals|\/activity)?$/.test(pth) && m === "GET") { const held = u.searchParams.get("id") === REC.client.id || u.searchParams.get("name") === REC.client.name, k = pth.split("/")[2] || "";
+      return !held ? json({ mode: "real", available: false, reason: "The copy does not hold this record" }) : json(k ? { ...REC[k], mode: "real", available: true } : { ...REC, mode: "real" }); }
     return json({ available: false, mode: "sample" });
   });
 };
@@ -118,11 +124,11 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
     const out = await pg.locator("[data-cl2r-team]").evaluateAll(es => es.map(e => [...e.querySelectorAll("[data-cl2r-w]")].map(x => [+x.dataset.cl2rW, x.querySelector("span").textContent]))), bad2 = out.filter(l => l.some((x, i) => i && (l[i - 1][0] < x[0] || (l[i - 1][0] === x[0] && l[i - 1][1] > x[1]))));
     return (out.some(l => l.length > 1) && !bad2.length) || { out }; });
   await step(`${W} Teams: "They say no when" lists the reasons clients gave to refuse this team's people, from the copy's proposals; the card that compares two teams is left out`, async () => {}, async () => {
-    const tx = await panelTxt(pg), g = R.proposals.rows.filter(p => p.outcome.class === "declined-client" && p.need.team === "Grid projects" && p.reason).map(p => p.reason), chips = await pg.locator('[data-cl2r-team="Grid projects"] [data-cl2r-no]').evaluateAll(es => es.map(e => e.dataset.cl2rNo));
+    const tx = await panelTxt(pg), g = R.proposals.rows.filter(p => p.outcome.class === "declined-client" && p.need.team === "Team North" && p.reason).map(p => p.reason), chips = await pg.locator('[data-cl2r-team="Team North"] [data-cl2r-no]').evaluateAll(es => es.map(e => e.dataset.cl2rNo));
     const want = [...new Set(g)].sort(); return (JSON.stringify([...chips].sort()) === JSON.stringify(want) && want.length > 0 && !/How the two teams differ/i.test(tx)) || { chips, want }; });
   await step(`${W} Teams: "New need" on a team opens New need with this client AND that team picked`, async () => {}, async () => {
-    await pg.locator('[data-cl2r-team="Grid projects"] [data-cl2r-teamneed]').click(); await pg.waitForTimeout(500);
-    const v = await pg.evaluate(() => ((document.querySelector("#view .scr") || {}).className.match(/v-(\S+)/) || [])[1]), on = await txt(pg, '.o01nn-cl.on[data-s-client="Northvale Grid"]'); const tm = await pg.locator('.o01nn-tm.on[data-s-team="Grid projects"]').count();
+    await pg.locator('[data-cl2r-team="Team North"] [data-cl2r-teamneed]').click(); await pg.waitForTimeout(500);
+    const v = await pg.evaluate(() => ((document.querySelector("#view .scr") || {}).className.match(/v-(\S+)/) || [])[1]), on = await txt(pg, '.o01nn-cl.on[data-s-client="Northvale Grid"]'); const tm = await pg.locator('.o01nn-tm.on[data-s-team="Team North"]').count();
     await open(pg, U("view=o01-client&client=" + CL), "teams"); return (v === "o01-newneed" && on.length >= 1 && tm === 1) || { v, on, tm }; });
   await step(`${W} Teams: no part overlaps, no text is cut without a mark, the page does not scroll sideways, the tab stays inside the middle column`, async () => {}, async () => LAYOUT(pg));
   if (CAPS) await pg.screenshot({ path: path.join(CAPS, `built-s6-${W}.png`) });
@@ -137,9 +143,9 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   await step(`${W} Contacts: chips All, Decides and one per team carry the right numbers, and a team chip keeps only that team`, async () => {}, async () => {
     const chips = await pg.locator("[data-cl2r-cchip]").evaluateAll(es => es.map(e => [e.dataset.cl2rCchip, e.textContent.replace(/\s+/g, " ").trim()])), teams = [...new Set(CONT.map(c => c.department || "No team stated"))];
     const ok1 = chips.some(c => c[0] === "all" && c[1].endsWith(String(CONT.length))) && chips.some(c => c[0] === "decides" && /0$/.test(c[1])) && teams.every(t => chips.some(c => c[1].startsWith(t) && c[1].endsWith(String(CONT.filter(x => (x.department || "No team stated") === t).length))));
-    await pg.locator('[data-cl2r-cchip="team:Grid projects"]').click(); await pg.waitForTimeout(150);
+    await pg.locator('[data-cl2r-cchip="team:Team North"]').click(); await pg.waitForTimeout(150);
     const rows = await pg.locator("[data-cl2r-crow]").evaluateAll(es => es.filter(e => e.getBoundingClientRect().height > 0).map(e => e.textContent)); await pg.locator('[data-cl2r-cchip="all"]').click(); await pg.waitForTimeout(150);
-    return (ok1 && rows.length === CONT.filter(c => c.department === "Grid projects").length && rows.every(r => /Grid projects/.test(r))) || { chips, rows: rows.length }; });
+    return (ok1 && rows.length === CONT.filter(c => c.department === "Team North").length && rows.every(r => /Team North/.test(r))) || { chips, rows: rows.length }; });
   await step(`${W} Contacts: the "decides" mark is set with one click, shows on the line, the Decides chip and the frame's right card, and one more click takes it away (one document, no copy)`, async () => {}, async () => {
     const id = CONT[2].id, sel = `[data-cl2r-decide="${id}"]`, d0 = await docOf(pg);
     await pg.locator(sel).click(); await pg.waitForTimeout(350);
@@ -156,7 +162,7 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
     const chips = [...document.querySelectorAll("[data-cl2r-cchip]")].map(e => e.getBoundingClientRect()), f = document.querySelector("[data-cl2r-cfind]").getBoundingClientRect(), last = chips[chips.length - 1];
     return (Math.abs(f.top - last.top) <= 3 && f.left >= last.right - 1) || { f: [f.left, f.top], last: [last.left, last.top, last.right] }; }));
   await step(`${W} Contacts: Find narrows the table without a call`, async () => {}, async () => {
-    const r0 = reqs.length; await pg.locator("[data-cl2r-cfind]").click(); await pg.fill("[data-cl2r-cq]", "greta"); await pg.waitForTimeout(250);
+    const r0 = reqs.length; await pg.locator("[data-cl2r-cfind]").click(); await pg.fill("[data-cl2r-cq]", "mirabeth"); await pg.waitForTimeout(250);
     const k = await vis(pg, "[data-cl2r-crow]"); await pg.fill("[data-cl2r-cq]", ""); await pg.waitForTimeout(150); const k2 = await vis(pg, "[data-cl2r-crow]");
     return (k === 1 && k2 === CONT.length && reqs.slice(r0).filter(x => !/^GET data:/.test(x)).length === 0) || { k, k2 }; });
   await step(`${W} Contacts: no part overlaps, no text is cut without a mark, the page does not scroll sideways`, async () => {}, async () => LAYOUT(pg));
@@ -252,7 +258,7 @@ console.log(`--- the file viewer (load average ${load()})`);
 /* real mode: the bytes of a file are read through the store's own lazy keys, only when the file is opened */
 { const { writeAll } = await import("./fixtures/need-doc-gen.mjs"), FD = path.join(TMP, "viewer-files"); writeAll(FD);
   const p = await newPage(); await fakeStore(p); p.setDefaultTimeout(5000); await open(p, US("view=o01-client&client=" + CL), "files"); await p.locator("[data-cl2r-input]").setInputFiles([path.join(FD, "client-brief.txt"), path.join(FD, "site-photo.png")]); await p.waitForTimeout(900); await p.evaluate(() => window.AppStore.flush()); await p.waitForTimeout(400);
-  await p.reload({ waitUntil: "load" }); await settle(p).catch(() => {}); await p.waitForTimeout(400); await goTab(p, "files"); await p.waitForTimeout(300); const g0 = gets.filter(k => k.startsWith("clientdoc-f.")).length;
+  await p.reload({ waitUntil: "load", timeout: 20000 }); await settle(p).catch(() => {}); await p.waitForTimeout(400); await goTab(p, "files"); await p.waitForTimeout(300); const g0 = gets.filter(k => k.startsWith("clientdoc-f.")).length;
   n++; { const ok0 = g0 === 0; if (!ok0) bad++; console.log((ok0 ? "OK  " : "BAD ") + String(n).padStart(3) + " R7 real mode: after a reload no byte of any file has been read yet (" + g0 + " pieces)"); }
   const g1 = gets.length; await p.locator("[data-cl2r-file]").filter({ hasText: "client-brief.txt" }).click(); await p.waitForTimeout(800); const piece = gets.slice(g1).filter(k => k.startsWith("clientdoc-f.")).length, t = await p.locator(".ned-v").innerText().catch(() => "");
   n++; { const ok1 = piece >= 1 && /Brief from the firm/.test(t); if (!ok1) bad++; console.log((ok1 ? "OK  " : "BAD ") + String(n).padStart(3) + " R7 real mode: a click on a file reads its pieces then, and shows the text" + (ok1 ? "" : " -> " + JSON.stringify({ piece, t: t.slice(0, 80) }))); }
@@ -273,7 +279,7 @@ await step("save: a mark 'decides', then a note, then two files (one of 1.4 MB, 
   out.files = !!(d && d.files.length === 2 && pieces >= 5 && d.files.every(f => f.name && f.size && f.n >= 1 && f.by && f.at) && JSON.stringify(d).length < 100000); out.pieces = pieces;
   return (out.mark && out.note && out.files) || out; });
 const nPutsBefore = puts.length;
-await step("save: after a reload the mark, the note and both files are still there, with the person who wrote them", async () => { await pg.reload({ waitUntil: "load" }); await settle(pg).catch(() => {}); await pg.waitForTimeout(400); }, async () => {
+await step("save: after a reload the mark, the note and both files are still there, with the person who wrote them", async () => { await pg.reload({ waitUntil: "load", timeout: 20000 }); await settle(pg).catch(() => {}); await pg.waitForTimeout(400); }, async () => {
   await goTab(pg, "contacts"); const mark = await pg.locator(`[data-cl2r-crow="${DEC}"] .o01cl2-dec`).count(), right = await pg.locator('[data-cl2-card="contacts"] .o01cl2-dec').count();
   await goTab(pg, "notes"); const note = (await txt(pg, '[data-cl2r-note="app"]')).join(" ");
   await goTab(pg, "files"); const files = (await txt(pg, "[data-cl2r-file]")).join(" ");
@@ -284,7 +290,7 @@ await step("save: after the reload the 1.4 MB file downloads with the same bytes
   const pieces = gets.slice(g0).filter(k => k.startsWith("clientdoc-f.")).length; return (sha(f) === sha(MID) && pieces >= 4) || { same: sha(f) === sha(MID), pieces }; });
 await step("save: removing a file empties its pieces in the store; a reload with the mark taken away keeps that", async () => {
   await pg.locator("[data-cl2r-file]").filter({ hasText: "rate-card.bin" }).locator("[data-cl2r-rm]").click(); await pg.waitForTimeout(300); await goTab(pg, "contacts"); await pg.locator(`[data-cl2r-decide="${DEC}"]`).click(); await pg.waitForTimeout(300); await pg.evaluate(() => window.AppStore.flush()); await pg.waitForTimeout(200);
-  await pg.reload({ waitUntil: "load" }); await settle(pg).catch(() => {}); await pg.waitForTimeout(400); await goTab(pg, "files");
+  await pg.reload({ waitUntil: "load", timeout: 20000 }); await settle(pg).catch(() => {}); await pg.waitForTimeout(400); await goTab(pg, "files");
 }, async () => { const files = (await txt(pg, "[data-cl2r-file]")).join(" "); await goTab(pg, "contacts"); const mark = await pg.locator(`[data-cl2r-crow="${DEC}"] .o01cl2-dec`).count(); const left = [...store.entries()].filter(([k, v]) => k.startsWith("clientdoc-f.") && v.value && v.value.d).length;
   return (/frame-agreement\.txt/.test(files) && !/rate-card\.bin/.test(files) && mark === 0 && left <= 1) || { files, mark, left }; });
 await step("save: a page opened with nostore=1 writes nothing to the store (the frame's mark, a note and a file stay in memory)", async () => {}, async () => {

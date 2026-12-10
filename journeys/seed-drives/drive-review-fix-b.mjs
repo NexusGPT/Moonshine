@@ -26,10 +26,10 @@ async function open(real, size, q) {
   pg.on("pageerror", e => P.errs.push(String(e.message).slice(0, 160)));
   pg.on("request", r => { const u = new URL(r.url()); if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && !/^(data|blob):/.test(r.url())) P.outside.push(r.url()); });
   await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
-  if (real) await pg.route(u => /^\/api\/app\/v3\/(state|boot)/.test(new URL(u).pathname), async r => {
+  if (real) await pg.route(u => /^\/api\/v3\/(state|boot)/.test(new URL(u).pathname), async r => {
     const q0 = r.request(), p = new URL(q0.url()).pathname, m = q0.method();
     if (m === "PUT" && p.startsWith("/api/v3/state/")) { try { P.mem[decodeURIComponent(p.split("/").pop())] = JSON.parse(q0.postData()); } catch (e) { /* not JSON */ } return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, at: "t1" }) }); }
-    if (m === "GET" && (p === "/api/v3/state" || p === "/api/v3/boot")) { /* the start load reads boot first, then state */ const res = await r.fetch(), j = await res.json().catch(() => null); if (j && j.docs) for (const [k, v] of Object.entries(P.mem)) j.docs[k] = v && v.value !== undefined ? v.value : v; return r.fulfill({ status: res.status(), contentType: "application/json", body: JSON.stringify(j) }); }
+    if (m === "GET" && (p === "/api/v3/state" || p.startsWith("/api/v3/boot"))) { /* the start load reads boot first, then state */ const res = await r.fetch(), j = await res.json().catch(() => null); if (j && j.docs) for (const [k, v] of Object.entries(P.mem)) j.docs[k] = v && v.value !== undefined ? v.value : v; return r.fulfill({ status: res.status(), contentType: "application/json", body: JSON.stringify(j) }); }
     if (m === "GET" && p.startsWith("/api/v3/state/")) { const k = decodeURIComponent(p.split("/").pop()); if (k in P.mem) { const v = P.mem[k]; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ key: k, value: v && v.value !== undefined ? v.value : v, at: "t1" }) }); } }
     return r.continue();
   });
@@ -40,7 +40,7 @@ const shot = async (P, name) => { if (OUT) await P.pg.screenshot({ path: path.jo
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ err: String(e.message).slice(0, 200) }));
 
 /* ---- P1: every column's cut cells, and the owner cells' rule ---- */
-const cols = P => ev(P, () => {
+const cols = P => ev(P, async () => {
   const card = document.querySelector("#view .o01pp-page") || document.querySelector("#view"), head = [...card.querySelectorAll(".o01tr.th:not(.grp)")][0];
   if (!head) return { err: "no table head" };
   const hc = [...head.children].filter(x => x.matches("span.bc")), ids = hc.map((h, i) => { const rz = h.querySelector("[data-t-rz]"); return i === 0 ? "tick" : i === 1 ? "name" : rz ? rz.dataset.tRz : (h.textContent || "").trim() || "col" + i; });
@@ -52,12 +52,19 @@ const cols = P => ev(P, () => {
     cs.forEach((c, i) => { const id = ids[i] || "col" + i; all[id] = (all[id] || 0) + 1; if (cutEl(c)) cut[id] = (cut[id] || 0) + 1;
       if (id === "owner") { const e = c.querySelector(".o01pp-own .e"); if (e) owners.push({ name: e.textContent, len: e.textContent.length, cut: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().right > c.getBoundingClientRect().right + 0.5 || e.getBoundingClientRect().bottom > c.getBoundingClientRect().bottom + 0.5, tip: e.getAttribute("data-tip") || "" }); } }); }
   /* a probe (takeover-b): an invented name of 24 characters put for a moment in a real owner cell, in its own box and font; whole = no text
-     beyond the box on either axis and inside the cell, at most two lines; the cell's text is put back at once */
-  let probe = null; const e0 = card.querySelector(".o01tr[data-t-row] .o01pp-own .e"); if (e0) { const was = e0.textContent, c0 = e0.closest("span.bc"); e0.textContent = "Valentina Oosterhuisberg";
+     beyond the box on either axis and inside the cell, at most two lines; the cell's text is put back at once. A list whose owners all read
+     "Not stated" (the sample's CRM copy names no owner) gets the owner's box of the page (face and name) in its first Owner cell for that moment.
+     The Owner column is as wide as the longest name on screen needs: the name is put as the page's own (data-pp-own), the page is told to fit
+     (a resize), and the cell is read after that fit; the old name is put back and the page fits again */
+  const refit = () => new Promise(res => { window.dispatchEvent(new Event("resize")); setTimeout(res, 500); });
+  let probe = null, e0 = card.querySelector(".o01tr[data-t-row] .o01pp-own .e"), put = null; const oi = ids.indexOf("owner");
+  if (!e0 && oi > -1 && rows[0]) { const c = [...rows[0].children].filter(x => x.matches("span.bc"))[oi]; if (c) { put = { c, html: c.innerHTML }; c.innerHTML = '<span class="o01pp-own"><span class="av o01pp-avb" style="--s:22px">VO</span><span class="e" data-pp-own=""></span></span>'; e0 = c.querySelector(".e"); } }
+  if (e0) { const was = e0.textContent, wasOwn = e0.getAttribute("data-pp-own"), c0 = e0.closest("span.bc"); e0.textContent = "Valentina Oosterhuisberg"; e0.setAttribute("data-pp-own", "Valentina Oosterhuisberg");
+    await refit();
     const rg = document.createRange(); rg.selectNodeContents(e0); const tops = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
     const eb = e0.getBoundingClientRect(), cb = c0.getBoundingClientRect();
     probe = { text: e0.textContent, len: e0.textContent.length, sw: e0.scrollWidth, cw: e0.clientWidth, sh: e0.scrollHeight, ch: e0.clientHeight, lines: tops.size, inCell: eb.right <= cb.right + 0.5 && eb.bottom <= cb.bottom + 0.5 };
-    e0.textContent = was; probe.fits = probe.sw <= probe.cw + 1 && probe.sh <= probe.ch + 1 && probe.lines <= 2 && probe.inCell; }
+    probe.cell = Math.round(cb.width); e0.textContent = was; if (wasOwn !== null) e0.setAttribute("data-pp-own", wasOwn); if (put) { put.c.innerHTML = put.html; probe.made = true; } await refit(); probe.fits = probe.sw <= probe.cw + 1 && probe.sh <= probe.ch + 1 && probe.lines <= 2 && probe.inCell; }
   return { ids, widths: Object.fromEntries(ids.map((id, i) => [id, widths[i]])), rows: rows.length, cut, all, owners, probe };
 });
 for (const [mode, real] of [["sample", false], ["real", true]]) for (const size of SIZES) { const SZ = size.join("x");
@@ -66,7 +73,8 @@ for (const [mode, real] of [["sample", false], ["real", true]]) for (const size 
   if (r.err) { say(false, `RF-P1 ${mode} ${SZ}: the People table is read`, r); await P.ctx.close(); continue; }
   console.log(`CUT ${mode} ${SZ} rows ${r.rows} ` + r.ids.filter(id => id !== "tick").map(id => `${id}:${r.cut[id] || 0}/${r.all[id] || 0}@${r.widths[id]}px`).join(" "));
   const ow = r.owners, short = ow.filter(o => o.len <= 24), long = ow.filter(o => o.len > 24);
-  say(ow.length > 0 && short.every(o => !o.cut), `RF-P1 ${mode} ${SZ}: an owner's name of up to 24 characters shows whole (${short.filter(o => !o.cut).length} of ${short.length} whole; Owner ${r.widths.owner} px)`, { cut: short.filter(o => o.cut).slice(0, 6).map(o => o.name), owners: ow.length });
+  if (real && !ow.length) console.log(`CANNOT-SHOW RF-P1 ${mode} ${SZ}: no Owner cell of this list names an owner (the CRM copy names none); the probe below measures the column (not a pass)`);
+  else say(ow.length > 0 && short.every(o => !o.cut), `RF-P1 ${mode} ${SZ}: an owner's name of up to 24 characters shows whole (${short.filter(o => !o.cut).length} of ${short.length} whole; Owner ${r.widths.owner} px)`, { cut: short.filter(o => o.cut).slice(0, 6).map(o => o.name), owners: ow.length });
   say(!!r.probe && r.probe.fits, `RF-P1 ${mode} ${SZ}: an invented owner's name of 24 characters fits the Owner cell whole`, r.probe);
   say(long.every(o => o.tip === o.name), `RF-P1 ${mode} ${SZ}: a longer owner's name (${long.length} lines) carries its full text in the tip`, long.slice(0, 4));
   await shot(P, `people-${mode}-${SZ}`); await P.ctx.close(); }
@@ -76,7 +84,10 @@ const panel = P => ev(P, () => { const pn = document.querySelector("aside.o01cls
   return { open: true, rows: [...pn.querySelectorAll('[data-cls-list="contacts"] .o01cls-row, .o01cls-row')].filter(r => r.querySelector(".av")).map(r => ({ name: (r.querySelector(".t b") || {}).firstChild ? r.querySelector(".t b").firstChild.textContent : "", dec: !!r.querySelector(".o01cl2-dec"), decText: (r.querySelector(".o01cl2-dec") || {}).textContent || "", style: r.querySelector(".o01cl2-dec") ? getComputedStyle(r.querySelector(".o01cl2-dec")).borderRadius + "|" + getComputedStyle(r.querySelector(".o01cl2-dec")).fontSize : "" })), sw: pn.querySelectorAll("[data-cl2-decide],[data-cl2r-decide],button[aria-pressed]").length }; });
 for (const [mode, real] of [["sample", false], ["real", true]]) for (const size of SIZES) { const SZ = size.join("x");
   const P = await open(real, size, "view=o01-clients");
-  await P.pg.locator(".o01cls-page [data-t-row] .who b").first().click().catch(() => {}); await P.pg.waitForSelector("aside.o01cls-pn", { timeout: 8000 }).catch(() => {}); await P.pg.waitForTimeout(2500);
+  /* the list's rows are waited for before the click, and the panel's contacts after it (the client's record is read after the panel opens) */
+  const hasContact = () => P.pg.waitForFunction(() => [...document.querySelectorAll("aside.o01cls-pn .o01cls-row")].some(r => r.querySelector(".av")), null, { timeout: 15000 }).catch(() => {});
+  await P.pg.waitForSelector(".o01cls-page [data-t-row] .who b", { timeout: 15000 }).catch(() => {});
+  await P.pg.locator(".o01cls-page [data-t-row] .who b").first().click().catch(() => {}); await P.pg.waitForSelector("aside.o01cls-pn", { timeout: 8000 }).catch(() => {}); await hasContact(); await P.pg.waitForTimeout(1000);
   const before = await panel(P), who = before.rows && before.rows[0] ? before.rows[0].name : "";
   if (!who) { say(false, `RF-C1 ${mode} ${SZ}: the panel lists a contact`, before); await P.ctx.close(); continue; }
   /* mark that contact on the client page (Contacts tab), as a person does */

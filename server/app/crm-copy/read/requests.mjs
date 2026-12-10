@@ -136,19 +136,22 @@ export function parsePersonId(raw) {
   if (typeof raw !== "string" || !/^(candidate|resource):[0-9]{1,18}$/.test(raw)) throw new Invalid("id", "id is candidate:<number> or resource:<number>");
   return raw;
 }
-/** ?id=company:<n> or ?name=<text> -> { id } | { name } (the number without its prefix). */
+/** A client's id as the copy gives it: "company:" and the CRM's own id of the client (a number, or a word of letters, digits, "-", "_" and "."
+    of at most 80 characters, starting with a letter or a digit, as the connectors give it). */
+export const CLIENT_ID = /^company:([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/;
+/** ?id=company:<CRM id> or ?name=<text> -> { id } | { name } (the CRM id without its prefix). */
 export function parseClientKey(query) {
   const id = query.get("id"), name = query.get("name");
   if (id !== null) {
-    const m = /^company:([0-9]{1,18})$/.exec(id);
-    if (!m) throw new Invalid("id", "id is company:<number>");
+    const m = CLIENT_ID.exec(id);
+    if (!m) throw new Invalid("id", "id is company:<CRM id>");
     return { id: m[1] };
   }
   if (name !== null) {
     if (name.trim() === "" || name.length > 200) throw new Invalid("name", "name is a text of 1 to 200 characters");
     return { name: name.trim() };
   }
-  throw new Invalid("id", "id is company:<number>, or name is a text");
+  throw new Invalid("id", "id is company:<CRM id>, or name is a text");
 }
 /** ?id= &offset= &limit= for the two paging routes of one client. */
 export function parsePart(query, dflt) {

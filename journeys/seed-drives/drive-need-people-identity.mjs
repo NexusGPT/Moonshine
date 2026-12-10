@@ -1,12 +1,14 @@
 // node journeys/v3/drive-need-people-identity.mjs   The people of a need are kept by identity, never by their place in the list of people
 // The store is answered inside the page (as journeys/v3/drive-inbox-made.mjs does): boot 404, state GET = the scenario, PUTs kept in memory,
-// the mode answer (real, CRM not connected; or sample), the accounts; every other non-GET /api is answered 503; nothing leaves this computer.
+// the mode answer (real, CRM not connected; or sample), the accounts, the copy's request read (not reached); every other non-GET /api is
+// answered 503; nothing leaves this computer.
 // Real mode over the five invented people of fixtures/inbox-made-people.json (invented CRM ids) plus one more invented person made here, and the
 // three invented needs of fixtures/empty3-store-ideal.json. Invented data only; this file prints ids and counts, never a name.
-// APP_BASE: the app in sample mode; APP_REAL: the app in real mode. EMPTY_PUB=<folder>: serve that copy of public/ (the red runs).
+// APP_BASE: the app in sample mode (opened with nostore=1); APP_REAL: the app in real mode. EMPTY_PUB=<folder>: serve that copy of public/.
 // SIZES=1440x900,1280x800 (default). Every address carries nopdl=1. Never clicks what sends a message.
 import "./lib/env.mjs";
-import { loadWrites } from "./uid-load.mjs"; 
+/* a load writes no document but the keys allowed: a need stored without a uid gets one in the page only (data.js), written at the next save of the list */
+const loadWrites = (docs, puts, allow = []) => { const written = Object.keys(puts || {}).filter(k => !allow.includes(k)); return { ok: written.length === 0, written }; };
 import fs from "node:fs"; import http from "node:http"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
@@ -37,12 +39,14 @@ async function page(o) {
     if (p === "/api/v3/crm") return J(200, o.sample ? { mode: "sample", available: false, reason: "sample mode" } : { mode: "real", available: false, reason: "CRM is not connected" });
     if (p.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "CRM is not connected" });
     if (p === "/api/v3/copy/team") return J(200, { people: [], teams: [], total: 0, at: null });
+    /* the copy's read of a need's CRM request: not reached, so the page keeps the need as stored (no CRM values written to it) */
+    if (p === "/api/v3/copy/request") return J(200, { mode: "real", available: false, reason: "The copy is not reached in this test" });
     if (p === "/api/v3/unipile/accounts") return J(200, { accounts: [] });
     if (p === "/api/v3/outlook/status") return J(200, { connected: false, account: null, since: null });
     if (m !== "GET" || p.startsWith("/api/v3/ai/") || p.startsWith("/api/v3/people-search")) return J(503, { error: { code: "unavailable", message: "not reached in this test" } });
     return r.continue();
   });
-  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-home"}${o.arg ? "&" + o.arg : ""}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(o.wait || 1600);
+  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-home"}${o.arg ? "&" + o.arg : ""}${o.sample ? "&nostore=1" : ""}&nopdl=1`, { waitUntil: "load", timeout: 20000 }); await pg.waitForTimeout(o.wait || 1600);
   return P;
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
@@ -123,10 +127,11 @@ for (const size of SIZES) {
   { const D = store(OTHER, true); for (const j of [0, 1, 2]) { const { P, r } = await rowsOf(D, j, size); say(r.rows.length === 0 && r.ticked.length === 0 && P.errs.length === 0, `(c) ${Z} an old store (places): need ${j} shows nobody by place, ticks nobody, no page error`, { rows: r.rows, ticked: r.ticked, count: r.count, errs: P.errs }); await P.ctx.close(); }
     const L1 = await page({ docs: D, size, view: "o01-need", arg: "tab=people" }); await flush(L1); const w1 = putKeys(L1); const d1 = merge(D, L1); await L1.ctx.close();
     const L2 = await page({ docs: d1, size, view: "o01-need", arg: "tab=people" }); await flush(L2); const w2 = putKeys(L2); await L2.ctx.close();
-    const people = w => w.filter(k => ["x.needs", "ui.table", "data"].includes(k));
-    const lw = loadWrites(D, L1.puts, ["x.ui"]), firstOk = lw.ok, asStored = lw;
-    say(people(w1).every(k => k === "x.needs") && firstOk && people(w2).length === 0, `(c) ${Z} an old store: two loads of the need page write no tick or people document; the first writes x.needs only as the stored list plus a uid per need, the second no need document`, { first: w1, second: w2, asStored });
-    say(w1.every(k => k === "x.ui" || k === "x.needs") && firstOk && w2.length === 0, `(c) ${Z} an old store: the second load writes nothing; the first writes only x.ui (the open need's key: the reviewer's L4, already there, not this round) and x.needs (the stored list plus a uid per need)`, { first: w1, second: w2, asStored }); }
+    const people = w => w.filter(k => ["x.needs", "ui.table", "data"].includes(k)), docKey = k => /^needdoc\./.test(k);
+    /* the first open of a need writes the need's own document (need-doc.js: its Job block takes the need's job text) and x.ui (the open need) */
+    const lw = loadWrites(D, L1.puts, ["x.ui", ...w1.filter(docKey)]), firstOk = lw.ok, asStored = lw;
+    say(people(w1).length === 0 && firstOk && people(w2).length === 0, `(c) ${Z} an old store: two loads of the need page write no tick, people or needs document`, { first: w1, second: w2, asStored });
+    say(w1.every(k => k === "x.ui" || docKey(k)) && w1.filter(docKey).length <= 1 && firstOk && w2.length === 0, `(c) ${Z} an old store: the second load writes nothing; the first writes only x.ui (the open need's key) and the open need's own document`, { first: w1, second: w2, asStored }); }
   /* (f) sample mode: as today (need 0 lists the sample's ten people; the counts equal; a removal through the page keeps working) */
   { const P = await page({ sample: true, docs: {}, size }); const log = []; await ev(P, () => window.O01NEED.open(0)); await P.pg.waitForTimeout(1000); await tap(P, '#view [data-s-tab="people"]', log);
     const r = await ev(P, () => { const K = window.APP, n = window.O01X.needs[0]; const rows = [...document.querySelectorAll("#view .o01tb.ppl [data-t-row]")].map(x => (K.P[+x.dataset.tRow] || {}).id);

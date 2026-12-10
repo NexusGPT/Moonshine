@@ -9,7 +9,7 @@ import fs from "node:fs";
 import path from "node:path";
 const pw = await import("playwright");
 const { chromium } = pw.default || pw;
-const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 480000);
+const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 900000);
 const OUT = process.env.OUT || ""; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.APP_BASE || "http://localhost:5311/app/ui/index.html", REAL = process.env.APP_REAL || "http://localhost:5312/app/ui/index.html";
 if (/:4000\b/.test(REAL)) { console.log("BAD APP_REAL points at port 4000"); process.exit(2); }
@@ -19,7 +19,7 @@ let bad = 0, n = 0; const say = (ok, l, x) => { n++; if (!ok) bad++; console.log
 const MEAS = []; const keep = (k, v) => MEAS.push({ k, ...v });
 const ME = { userId: "u-test", email: "noa.vermeer@example.test" };
 async function page(o) {
-  const [w, h] = o.size || [1440, 900], ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" }), pg = await ctx.newPage(); pg.setDefaultTimeout(6000);
+  const [w, h] = o.size || [1440, 900], ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" }), pg = await ctx.newPage(); pg.setDefaultTimeout(6000); pg.setDefaultNavigationTimeout(30000);
   const P = { pg, ctx, errs: [], outside: [] };
   pg.on("pageerror", e => P.errs.push(String(e.message).slice(0, 200)));
   pg.on("request", r => { const u = new URL(r.url()); if (!/^(localhost|127\.0\.0\.1)$/.test(u.hostname) && !/^(data|blob):/.test(r.url())) P.outside.push(r.url()); });

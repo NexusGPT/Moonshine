@@ -534,8 +534,10 @@
   function askPDL(K, i, more, key) {
     const M = model(K), S = M.L[i]; if ((noPDL() && !window.__appPdlAsk) || !R.run || R.run.s !== i) return; /* __appPdlAsk: a check that answers the route inside the page */
     if (!more && simOf(K, S)) return askSim(K, i); /* similar-wire S1, S5: a Find similar search runs the similar search only */
-    const miss = m => { S.pdlMiss = m; if (m.t === "none" || (S.mine && !(S.people || []).length)) {  S.people = []; S.found = 0; S.pool = 0; if (R.run && R.run.s === i) R.run.tot = 1; }
-      else if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F3: the list stays, so the run's read-out ends now (it would count through every row held) */ endState(S, m.t === "none" ? "done" : "failed"); put(K, S, ["pdlMiss", "state"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); };
+    /* a run that did not run (refused, no answer in time, no credits) or found nobody: its click key is spent, so a draw of the page
+       never sends it again by itself (the open of a search asks with a kept key only while no answer came); Run now asks afresh */
+    const miss = m => { S.pdlMiss = m; S.runKey = ""; if (m.t === "none" || (S.mine && !(S.people || []).length)) {  S.people = []; S.found = 0; S.pool = 0; if (R.run && R.run.s === i) R.run.tot = 1; }
+      else if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F3: the list stays, so the run's read-out ends now (it would count through every row held) */ endState(S, m.t === "none" ? "done" : "failed"); put(K, S, ["pdlMiss", "state", "runKey"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); };
     /* Each answer's people join the list (none twice); the run is kept with the search (it.run). */
     const mx = more ? Math.min(window.O01RUNMAX, (+((S.runP || {}).taken) || S.people.length) + 100) : Math.max(1, Math.min(window.O01RUNMAX, +S.max || RUN_MAX)); /* renidly-full G4: the limit of screen-search-read.js (the server's RUN_MAX_LIMIT) */ if (more) { S.max = mx; put(K, S, ["max"]); }
     R.run.wait = true; if (!more) { S.runP = { taken: 0, total: null, done: false }; S.lz = null; } S.runLine = more ? S.runLine : ""; let late = false;
@@ -560,7 +562,7 @@
           /* one counter while a run is going: the people of each page are listed at once and the run's own line counts; the old
              row-by-row read-out ("N of M read", grey rows, the chat's "Reading N of M profiles") ends with the first page */
           if (R.run && R.run.s === i && !TIMER) R.run = null; /* the read-out goes on through the rows that arrived (the run line: search, read, score) and ends by itself; F4: only this search's */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); /* the page's people and the run's line, at once */
-          if (S.o01skStop === true) { S.o01skGo = false; S.runP.done = true; if (S.run) { S.run.status = "stopped"; S.run.running = false; } endState(S, "stopped"); put(K, S, ["run", "state"]); if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); return; } /* stopped meanwhile: the page that arrived stays */
+          if (S.o01skStop === true) { S.o01skGo = false; S.runP.done = true; if (S.run) { S.run.status = "stopped"; S.run.running = false; } endState(S, "stopped"); S.readAt = 0; put(K, S, ["run", "state", "readAt"]); if (R.run && R.run.s === i) { stopTimer(); R.run = null; } /* F4: only this search's timer */ if (document.querySelector("#view .scr.v-o01-searches")) again(K); return; } /* stopped meanwhile: the page that arrived stays */
           put(K, S, ["run", "runKey"]);
           if (j.error) { S.o01skGo = false; R.run && (R.run.wait = false); return miss(j.outOfCredits ? { t: "credits", ...(j.source === "renidly" ? { v: "renidly" } : {}) } : { t: "run", msg: j.error }); }
           if (!j.progress.done && j.status === "running" && S.o01skStop !== true) return step(j.runId);
@@ -1710,7 +1712,7 @@
         if (e.target.closest("[data-o01sk-noplace]")) { e.preventDefault(); e.stopPropagation(); S.noPlace = true; put(K, S, ["noPlace"]); return again(K); } /* D6: no place, by choice, kept with the search */
         if (e.target.closest("[data-run-stop]")) { e.preventDefault(); e.stopPropagation(); R.runGo = false; S.o01skStop = true; const id = S.runId; 
           if (id) fetch("/api/v3/people-search/run/stop", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ runId: id }) }).catch(() => {});
-          S.runP = { ...(S.runP || {}), status: "stopped", done: true }; if (S.run) { S.run.status = "stopped"; S.run.running = false; } put(K, S, ["run"]); stopTimer(); if (R.run && R.run.s === R.sel) R.run = null; return again(K); } /* search-all: Stop: the people that arrived are all listed */
+          S.runP = { ...(S.runP || {}), status: "stopped", done: true }; if (S.run) { S.run.status = "stopped"; S.run.running = false; } S.readAt = 0; put(K, S, ["run", "readAt"]); stopTimer(); if (R.run && R.run.s === R.sel) R.run = null; return again(K); } /* search-all: Stop: the people that arrived are all listed; the read-out ends and is not taken up again (readOn) */
         if (e.target.closest("[data-c-delemp]")) { e.preventDefault(); e.stopPropagation(); S.empGone = (S.employer && S.employer.titles && S.employer.titles.why) || ""; S.employer = null; put(K, S, ["employer", "empGone"]); return again(K); } 
         const wn = e.target.closest("[data-sr-when],[data-sr-whenv]");
         if (wn) { e.preventDefault(); e.stopPropagation(); R.aiMenu = null;

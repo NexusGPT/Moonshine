@@ -2,10 +2,12 @@
 // the mode answer (real, CRM not connected; or sample), the accounts; every other non-GET /api is answered 503; nothing leaves this computer.
 // Real mode over invented people (fixtures/inbox-made-people.json: five invented people with invented CRM ids) and the three invented needs
 // of fixtures/empty3-store-ideal.json. Invented data only; this file prints ids and counts, never a name.
-// APP_BASE: the app in sample mode; APP_REAL: the app in real mode. EMPTY_PUB=<folder>: serve that copy of public/ (the red runs).
+// APP_BASE: the app in sample mode (opened with nostore=1: the page reads and writes no document); APP_REAL: the app in real mode.
+// EMPTY_PUB=<folder>: serve that copy of public/ (the red runs).
 // SIZES=1440x900,1280x800 (default). Every address carries nopdl=1.
 import "./lib/env.mjs";
-import { loadWrites } from "./uid-load.mjs"; 
+/* a load writes no document: a need stored without a uid gets one in the page only (data.js), written at the next save of the list */
+const loadWrites = (docs, puts) => { const written = Object.keys(puts || {}); return { ok: written.length === 0, written }; };
 import fs from "node:fs"; import http from "node:http"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
@@ -41,7 +43,7 @@ async function page(o) {
     if (m !== "GET" || p.startsWith("/api/v3/ai/") || p.startsWith("/api/v3/people-search")) return J(503, { error: { code: "unavailable", message: "not reached in this test" } });
     return r.continue();
   });
-  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-inbox"}${o.arg ? "&" + o.arg : ""}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(o.wait || 1500);
+  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-inbox"}${o.arg ? "&" + o.arg : ""}${o.sample ? "&nostore=1" : ""}&nopdl=1`, { waitUntil: "load", timeout: 20000 }); await pg.waitForTimeout(o.wait || 1500);
   return P;
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
@@ -69,7 +71,7 @@ for (const size of SIZES) { const SZ = size.join("x");
     const Q = await page({ size, docs: a1, view: "o01-home" }); const w2 = Object.keys(Q.puts); const r2 = await ev(Q, () => window.O01INBOX.waiting(window.APP)); errs.push(...Q.errs); await close(Q);
     say(r.threads === 0 && r.rows.length === 0 && r.empty, `(a) ${SZ} real mode, a stored made entry with no identity at place 0 (a real person stands there): no thread, the calm empty card`, r);
     say(errs.length === 0, `(a) ${SZ} no page error`, errs.slice(0, 2));
-    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0, `(a) ${SZ} a first load (Inbox) writes only x.needs, the stored list plus a uid per need; a second load (Home) writes no document`, { first: w1, second: w2, lw1 });
+    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0, `(a) ${SZ} a first load (Inbox) and a second load (Home) write no document`, { first: w1, second: w2, lw1 });
     say(r.waiting === 0 && r2 === 0, `(f) ${SZ} (a): the count of people who wait (Inbox and Home) does not count the entry that does not show`, { inbox: r.waiting, home: r2 }); }
   /* (b) real mode: a thread started through the sheet, then a reload with the people in another order: the thread shows under the same person */
   let started = null;
@@ -87,28 +89,27 @@ for (const size of SIZES) { const SZ = size.join("x");
     const after = { ...docs, "x.inbox": { v: 1, d: inbox } }; await close(P);
     const docsO = { ...store(OTHER, null), "x.inbox": after["x.inbox"] }; const Q = await page({ size, docs: docsO }); const r2 = await shown(Q);
     say(!!started && r2.ids.includes(started.id) && r2.under[started.id] === "bo-inv-2" && r2.under["nt-seed"] === "bo-inv-2" && r2.threads === 2, `(b) ${SZ} reload with the people in another order: both threads show under the same person`, r2);
-    const lwq = loadWrites(docsO, Q.puts); say(Q.errs.length === 0 && lwq.ok, `(b) ${SZ} the reload: no page error; it writes only x.needs, the stored list plus a uid per need`, { errs: Q.errs.slice(0, 2), puts: Object.keys(Q.puts), lwq }); await close(Q);
+    const lwq = loadWrites(docsO, Q.puts); say(Q.errs.length === 0 && lwq.ok, `(b) ${SZ} the reload: no page error; it writes no document`, { errs: Q.errs.slice(0, 2), puts: Object.keys(Q.puts), lwq }); await close(Q);
     /* (c) the same store with that person no longer in the list: no thread, nothing under another person */
     const docsG = { ...store(GONE, null), "x.inbox": after["x.inbox"] }; const G = await page({ size, docs: docsG }); const r3 = await shown(G); const w3 = Object.keys(G.puts); G.lw = loadWrites(docsG, G.puts); await close(G);
     say(r3.threads === 0 && r3.rows.length === 0 && r3.empty, `(c) ${SZ} reload with the person gone: no thread, nothing under another person`, r3);
-    say(r3.waiting === 0 && G.lw.ok, `(f) ${SZ} (c): nothing waits; the load writes only x.needs, the stored list plus a uid per need`, { waiting: r3.waiting, puts: w3, lw: G.lw }); }
-  /* (d) sample mode: a thread started on the sample page shows after a reload, as today (and an old entry with no identity too) */
+    say(r3.waiting === 0 && G.lw.ok, `(f) ${SZ} (c): nothing waits; the load writes no document`, { waiting: r3.waiting, puts: w3, lw: G.lw }); }
+  /* (d) sample mode (nostore=1): the sheet starts a thread; the entry the page holds in its x.inbox names the sample's own id and the mode,
+     the thread shows under that person, and the page sends no document (sample mode keeps nothing across a reload) */
   let sampleMade = null;
   { const P = await page({ size, sample: true, docs: {}, arg: "state=newthread" }); const r0 = await shown(P);
     await tap(P, '#view .o01ov [data-s-ntch="li"]').catch(e => P.errs.push("no channel: " + e.message.slice(0, 80))); await tap(P, "#view .o01ov [data-s-ntok]").catch(e => P.errs.push("no ok: " + e.message.slice(0, 80)));
-    await flush(P); const inbox = (P.puts["x.inbox"] || {}).d; sampleMade = inbox && inbox.made ? inbox.made[inbox.made.length - 1] : null; const r1 = await shown(P);
-    say(!!sampleMade && r1.threads === r0.threads + 1 && sampleMade.mode === "sample" && /^id:sample-/.test(String(sampleMade.who)), `(d, I1) ${SZ} sample mode: the sheet starts a thread, stored with the sample's own id and the mode`, { before: r0.threads, after: r1.threads, made: sampleMade });
-    const under0 = sampleMade ? r1.under[sampleMade.id] : null; const docs = { "x.inbox": { v: 1, d: inbox || { c: {}, made: [] } } }; await close(P);
-    const old = { id: "nt-old-sample", p: 0, ch: "li", need: 0 }; docs["x.inbox"].d = clone(docs["x.inbox"].d); (docs["x.inbox"].d.made = docs["x.inbox"].d.made || []).push(old); docs["x.inbox"].d.c = docs["x.inbox"].d.c || {}; docs["x.inbox"].d.c[old.id] = cEntry(0);
-    const Q = await page({ size, sample: true, docs }); const r2 = await shown(Q);
-    say(!!sampleMade && r2.ids.includes(sampleMade.id) && r2.under[sampleMade.id] === under0 && r2.ids.includes(old.id) && Q.errs.length === 0, `(d) ${SZ} sample mode, after a reload: the started thread shows under the same person, an old entry with no identity shows as before`, { under: r2.under[sampleMade && sampleMade.id], was: under0, old: r2.ids.includes(old.id), errs: Q.errs.slice(0, 2) });
-    await close(Q); }
+    await flush(P); const inbox = await ev(P, () => JSON.parse(JSON.stringify(window.AppStore.get("x.inbox") || null))); sampleMade = inbox && inbox.made ? inbox.made[inbox.made.length - 1] : null; const r1 = await shown(P);
+    say(!!sampleMade && r1.threads === r0.threads + 1 && sampleMade.mode === "sample" && /^id:sample-/.test(String(sampleMade.who)), `(d, I1) ${SZ} sample mode: the sheet starts a thread, kept with the sample's own id and the mode`, { before: r0.threads, after: r1.threads, made: sampleMade });
+    const whoAt = sampleMade ? r1.people.indexOf(String(sampleMade.who).replace(/^(id|bo):/, "")) : -1;
+    say(!!sampleMade && whoAt >= 0 && r1.under[sampleMade.id] === r1.people[whoAt] && Object.keys(P.puts).length === 0 && P.errs.length === 0, `(d) ${SZ} sample mode: the started thread shows under the person it names; the page writes no document; no page error`, { under: r1.under[sampleMade && sampleMade.id], who: sampleMade && sampleMade.who, puts: Object.keys(P.puts), errs: P.errs.slice(0, 2) });
+    await close(P); }
   /* (e) the made entries a sample page stored, opened in real mode: no thread */
   { const d = { c: {}, made: [] }; if (sampleMade) { d.made.push(clone(sampleMade)); d.c[sampleMade.id] = cEntry(0); } d.made.push({ id: "nt-1-li-0", p: 1, ch: "li", need: 0, who: "id:sample-2", mode: "sample" }); d.c["nt-1-li-0"] = cEntry(0);
     const docs = store(ORDER, d); const P = await page({ size, docs }); const r = await shown(P); const w = Object.keys(P.puts);
     say(r.threads === 0 && r.rows.length === 0 && r.empty && P.errs.length === 0, `(e) ${SZ} the made entries of a sample page, opened in real mode: no thread, no page error`, { r, errs: P.errs.slice(0, 2) });
     const hm = await page({ size, docs, view: "o01-home" }); const hw = await ev(hm, () => window.O01INBOX.waiting(window.APP)); const hp = Object.keys(hm.puts); await close(hm);
-    const lwi = loadWrites(docs, P.puts), lwh = loadWrites(docs, hm.puts); say(r.waiting === 0 && hw === 0 && lwi.ok && lwh.ok, `(f) ${SZ} (e): nothing counted as waiting on the Inbox or Home; each first load writes only x.needs, the stored list plus a uid per need`, { inbox: r.waiting, home: hw, puts: [...w, ...hp], lwi, lwh }); await close(P); }
+    const lwi = loadWrites(docs, P.puts), lwh = loadWrites(docs, hm.puts); say(r.waiting === 0 && hw === 0 && lwi.ok && lwh.ok, `(f) ${SZ} (e): nothing counted as waiting on the Inbox or Home; each first load writes no document`, { inbox: r.waiting, home: hw, puts: [...w, ...hp], lwi, lwh }); await close(P); }
   /* (I4) real mode: a made thread whose need place is gone shows with no need, never under another need */
   { const docs = store(ORDER, { c: { "nt-n9": { ...cEntry(9), status: "answered" } }, made: [{ id: "nt-n9", p: 2, ch: "ol", need: 9, who: "bo:bo-inv-3", mode: "real" }] });
     const P = await page({ size, docs }); const r = await shown(P); await tap(P, '#view .o01ib-r[data-s-th="nt-n9"]').catch(() => {});

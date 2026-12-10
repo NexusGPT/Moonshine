@@ -2,8 +2,10 @@
 // node drive-client-tabs.mjs            walks the four tabs at 1440x900 and 1280x800 on the invented client "Northvale Grid"
 // BREAK=1 node drive-client-tabs.mjs    proves the test can fail: it asks for a wrong month, a wrong funnel word and a wrong count
 // CAPS=<dir> node drive-client-tabs.mjs also writes one capture per tab and size into <dir>
-// Invented clients only (the page's own invented copy). Every address carries nostore=1 and nopdl=1. No network call is allowed on a tab switch.
+// Invented clients only. The copy record of "Northvale Grid" (teams, contacts, needs, proposals, actions) is answered by this process through the
+// page's sample copy (fixtures/drive-client-records-northvale.mjs). Every address carries nostore=1 and nopdl=1. No network call is allowed on a tab switch.
 import "./lib/env.mjs";
+import { record, inSample } from "./fixtures/drive-client-records-northvale.mjs";
 import path from "node:path";
 import os from "node:os";
 const APP_BASE = process.env.APP_BASE || "http://localhost:5173/app/ui/index.html";
@@ -13,6 +15,7 @@ const BREAK = process.env.BREAK === "1", CAPS = process.env.CAPS || "";
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 420000);
 const b = await chromium.launch({ headless: true });
 const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+await ctx.addInitScript(inSample, record("sample"));
 const pg = await ctx.newPage();
 pg.setDefaultTimeout(2500);
 const errs = [], reqs = [];
@@ -29,7 +32,7 @@ async function step(name, act, check) {
   catch (e) { bad++; console.log("BAD " + String(n).padStart(3) + " " + name + " -> " + String(e).slice(0, 240).replace(/\n/g, " ")); }
 }
 const viewOf = () => pg.evaluate(() => ((document.querySelector("#view .scr") || {}).className.match(/v-(\S+)/) || [])[1]);
-const openClient = (name, extra = "") => pg.goto(U("view=o01-client&client=" + encodeURIComponent(name) + extra), { waitUntil: "load" });
+const openClient = (name, extra = "") => pg.goto(U("view=o01-client&client=" + encodeURIComponent(name) + extra), { waitUntil: "load", timeout: 20000 });
 const settle = () => pg.waitForFunction(() => { const s = document.querySelector("#view .scr.v-o01-client"); return !!s && !s.querySelector(".o01cl2-load"); }, null, { timeout: 4000 });
 const rec = name => pg.evaluate(async nm => window.O01COPY.client({ name: nm }), name);
 const goTab = async t => { await pg.evaluate(t => document.querySelector(`.o01cl2-menu [data-cl2-tab="${t}"]`).click(), t); await pg.waitForTimeout(220); };

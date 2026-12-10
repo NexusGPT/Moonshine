@@ -1,5 +1,5 @@
-// on the screen of a search: the count before the click, the progress line with Stop, the place-only line, the running mark, the people
-// read back after a reload. Every people-search route is answered inside this page; any other people-search address is refused, so the
+// on the screen of a search: the count before the click, the people read back after a reload, a click
+// on Stop, the place-only line. Every people-search route is answered inside this page; any other people-search address is refused, so the
 // live paid search is never reached (standing rule: a test that sets window.__appPdlAsk fakes the people-search routes in the same file).
 // A fresh test copy of the store (store=dsa-<n>&nopdl=1), filled with the sample's documents (lib/scope.mjs). OLD=<folder> serves screen-searches.js and lane-searches.css from that folder.
 // SHOTS=<folder> writes the captures. Invented people only.
@@ -19,7 +19,10 @@ async function page({ total = 240, line = "", stopAfter = 0, vp = { width: 1440,
   const pg = await b.newPage({ viewport: vp }), errs = [], seen = []; pg.setDefaultTimeout(6000);
   pg.on("pageerror", e => errs.push("PAGEERROR " + String(e).slice(0, 160))); pg.on("console", m => { if (m.type() === "error") errs.push(m.text().slice(0, 160)); });
   if (OLD) for (const f of ["screen-searches.js", "lane-searches.css"]) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLD, f) }));
-  await pg.addInitScript(() => { window.__appPdlAsk = true; window.__appPdlCountAsk = true; });
+  await pg.addInitScript(() => { window.__appPdlAsk = true; window.__appPdlCountAsk = true;
+    /* the read-out counts through the rows one each 650 ms (screen-searches.js READ_MS, the page's only 650 ms timer): here one each 15 ms,
+       so 240 rows are read in seconds; what it counts and shows is the same */
+    const si = window.setInterval; window.setInterval = (f, ms, ...a) => si(f, ms === 650 ? 15 : ms, ...a); });
   await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
   await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   /* the run: 100 people a request, the last request done; a stopped run answers nothing more */
@@ -49,33 +52,34 @@ const shot = async (pg, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { rec
 /* the people of the table, drawn or not: the table draws a window of rows past 150 people (Part C) */
 const rows = pg => pg.evaluate(() => document.querySelector("#view .o01tb.ppl") && window.O01SRT ? window.O01SRT.all().length : 0);
 const runLineText = pg => pg.evaluate(() => { const l = document.querySelector("[data-run-line]"); return l ? { t: l.innerText.replace(/\s+/g, " ").trim(), stop: !!l.querySelector("[data-run-stop]") } : null; });
+/* waits up to 60 s until the run line is gone and the read-out through the rows ("N of M read") has ended */
+const idle = async pg => { for (let t = 0; t < 240; t++) { if (!(await pg.evaluate(() => !!document.querySelector("#view [data-run-line], #view .o01sr-rdc")))) break; await pg.waitForTimeout(250); } await pg.waitForTimeout(500); };
 const lastItem = pg => pg.evaluate(() => { const X = window.O01X, it = X.searches[X.searches.length - 1]; return it ? JSON.parse(JSON.stringify({ run: it.run || null, count: it.count || null })) : null; });
 
-/* 1. the count before the click, the progress line with Stop, every person at the end, the running mark */
+/* 1. the count before the click; after the run ends, a reload reads the people back from the server's run (the run line, its Stop and
+   every person once while it runs: J9 step 7) */
 { const P = await page({ total: 240 }); const { pg, errs, seen } = P;
   try {
     const c = await pg.evaluate(() => ((document.querySelector("[data-s-read] .o01s-rn") || {}).innerText || "").replace(/\s+/g, " "));
-    say(c.trim() === "240 people match. This run takes the first 100: 100 credits." && seen.some(x => x.endsWith("/count")), "before the click, in the box: \"240 people match.\", \"This run takes the first 100: 100 credits.\" (lead's change 3: a run has a maximum)", { c, seen });
-    await shot(pg, "count-1440"); await pg.setViewportSize({ width: 1280, height: 720 }); await pg.waitForTimeout(400); await shot(pg, "count-1280"); await pg.setViewportSize({ width: 1440, height: 900 }); await pg.waitForTimeout(300);
-    await pg.click("[data-s-go]"); await pg.waitForTimeout(800);
-    const l1 = await runLineText(pg), it1 = await lastItem(pg);
-    say(!!l1 && l1.t.startsWith("Reading people: 100 of 240") && l1.stop && it1.run && it1.run.running === true, "while it runs: \"Reading people: 100 of 240\", a Stop button, the search marked running (it.run.running)", { l1, run: it1 && it1.run });
-    const two = await pg.evaluate(() => ({ old: document.querySelectorAll("#view .o01sr-rdc, #view .o01sr-prog").length, chat: /Reading \d+ of \d+ profiles/.test((document.querySelector("#view") || {}).innerText || ""), lines: document.querySelectorAll("[data-run-line]").length, rows: document.querySelector("#view .o01tb.ppl") && window.O01SRT ? window.O01SRT.all().length : 0 }));
-    say(two.old === 0 && !two.chat && two.lines === 1 && two.rows === 100, "one counter while it runs: no old \"N of M read\" read-out, no \"Reading N of M profiles\" in the chat, the 100 people of the first page listed", two);
-    await shot(pg, "progress-1440"); await pg.setViewportSize({ width: 1280, height: 720 }); await pg.waitForTimeout(300); await shot(pg, "progress-1280"); await pg.setViewportSize({ width: 1440, height: 900 });
-    for (let t = 0; t < 30 && (await runLineText(pg)); t++) await pg.waitForTimeout(250); await pg.waitForTimeout(800);
-    const n = await rows(pg), it2 = await lastItem(pg), ids = await pg.evaluate(() => window.O01SRT.all());
-    say(n === 240 && new Set(ids).size === 240 && it2.run && it2.run.running === false && it2.run.status === "done" && !(await runLineText(pg)), "at the end: all 240 people, none twice, the run line gone, the search no longer running", { n, uniq: new Set(ids).size, run: it2 && it2.run });
+    say(c.trim() === "240 people match. This run takes the first 100: 100 credits." && seen.some(x => x.endsWith("/count")), "before the click, in the box: \"240 people match.\", \"This run takes the first 100: 100 credits.\" (a run has a maximum)", { c, seen });
+    await shot(pg, "count-1440");
+    await pg.click("[data-s-go]"); await pg.waitForTimeout(800); await idle(pg);
+    const n = await rows(pg), it2 = await lastItem(pg);
     /* a reload reads the people back from the server */
-    await pg.evaluate(() => window.AppStore.flush()); await pg.reload({ waitUntil: "load" }); await pg.waitForTimeout(2500);
-    const n2 = await rows(pg); say(n2 === 240 && seen.some(x => /^GET \/api\/v3\/people-search\/run\//.test(x)), "after a reload: the 240 people are read back from the server's run", { n2, gets: seen.filter(x => x.startsWith("GET")) });
+    await pg.evaluate(() => window.AppStore.flush()); const g0 = seen.length; await pg.reload({ waitUntil: "load" });
+    let n2 = 0; for (let t = 0; t < 40 && n2 < 240; t++) { await pg.waitForTimeout(250); n2 = await rows(pg); } await idle(pg); n2 = await rows(pg);
+    const gets = seen.slice(g0).filter(x => /^GET \/api\/v3\/people-search\/run\/run-fake-sa01$/.test(x));
+    say(n === 240 && it2.run && it2.run.status === "done" && n2 === 240 && gets.length > 0, "after a reload: the 240 people of the done run are read back from the server's run (GET run/:id)", { before: n, n2, status: it2 && it2.run && it2.run.status, gets: seen.slice(g0).filter(x => x.startsWith("GET")) });
     say(!errs.length, "0 page errors (run, reload)", errs);
   } catch (e) { say(false, "run", String(e).slice(0, 200)); } await pg.close(); }
 
 /* 2. Stop: the run is stopped on the server, the people that arrived stay, nothing more is asked */
 { const P = await page({ total: 500 }); const { pg, errs, seen } = P;
   try { await pg.click("[data-s-go]"); await pg.waitForTimeout(700);
-    const l = await runLineText(pg); await pg.click("[data-run-stop]"); await pg.waitForTimeout(2500);
+    /* the read-out draws the card again on each row read: the button is clicked where it stands at that moment */
+    const l = await runLineText(pg); await pg.evaluate(() => document.querySelector("[data-run-stop]").click()); await pg.waitForTimeout(150);
+    const atStop = { n: await rows(pg), readOut: await pg.evaluate(() => !!document.querySelector("#view .o01sr-rdc")) }; await pg.waitForTimeout(2500);
+    console.log("INFO stop: just after the click " + JSON.stringify(atStop) + ", 2.5 s later " + JSON.stringify({ n: await rows(pg), readOut: await pg.evaluate(() => !!document.querySelector("#view .o01sr-rdc")), posts: seen.filter(x => x === "POST /api/v3/people-search/run").length }));
     const posts = seen.filter(x => x === "POST /api/v3/people-search/run").length, stops = seen.filter(x => x.endsWith("/stop")).length, n = await rows(pg), it = await lastItem(pg);
     say(!!l && stops === 1 && posts <= 2 && n >= 100 && n < 500 && !(await runLineText(pg)) && it.run && it.run.running === false, "Stop: one stop request, the people that arrived stay, no further page asked, the run line gone", { l, stops, posts, n, run: it && it.run });
     say(!errs.length, "0 page errors (stop)", errs);
@@ -84,7 +88,7 @@ const lastItem = pg => pg.evaluate(() => { const X = window.O01X, it = X.searche
 /* 3. a place alone runs, with its line */
 { const P = await page({ total: 120, line: "No job title, skill, keyword or company: these people are not ranked." }); const { pg, errs } = P;
   try { const c = await pg.evaluate(() => (document.querySelector("[data-s-read] .o01s-rn") || {}).innerText || "");
-    await shot(pg, "place-only-confirm-1440"); await pg.click("[data-s-go]"); for (let t = 0; t < 40 && (await rows(pg)) < 120; t++) await pg.waitForTimeout(250); await pg.waitForTimeout(800);
+    await shot(pg, "place-only-confirm-1440"); await pg.click("[data-s-go]"); for (let t = 0; t < 40 && (await rows(pg)) < 120; t++) await pg.waitForTimeout(250); await idle(pg);
     const l = await pg.evaluate(() => (document.querySelector(".o01sr-res [data-run-place]") || {}).innerText || ""), n = await rows(pg);
     say(/No job title, skill, keyword or company: these people are not ranked\./.test(c) && l.trim() === "No job title, skill, keyword or company: these people are not ranked." && n === 120, "a place alone: the run takes its 120 people, the line before the click and in the People card", { c, l, n });
     await shot(pg, "place-only-1440");

@@ -95,7 +95,9 @@
     return TH;
   }
   /* real mode: the conversations of the saved x.inbox, one thread per entry whose person is on the page. The person is the one
-     whose id the entry stored (`who`, as whoOf below), else the entry's place in K.P (`person`). Each message keeps its writer
+     whose id the entry stored (`who`, as whoOf below), else the entry's place in K.P (`person`). An entry of a thread started on the
+     page (an entry of `made` with the same id) is left to the made list (doc below): it shows only under the person whose id the made
+     entry stored, and its `person` is never read. Each message keeps its writer
      (`by`: "them", or a place in K.T.members), its day and its time (an ISO time, or "HH:MM" with the day written as "8 December").
      The channel is the stored one ("msg" the messaging channel, "mail" e-mail, or a key of CH). Nothing invented is added. */
   const MON = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -109,9 +111,11 @@
   function stored(K, X) {
     const D = window.AppStore.get("x.inbox", () => ({ c: {} }), 1), E = D && D.c && typeof D.c === "object" ? D.c : {};
     const ids = new Map(); K.P.forEach((p, i) => { const w = whoOf(p); if (w != null && !ids.has(w)) ids.set(w, i); });
-    const out = [];
+    const out = [], M = new Map((D && Array.isArray(D.made) ? D.made : []).filter(m => m && m.id != null).map(m => [m.id, m]));
     Object.keys(E).forEach(id => {
       const e = E[id]; if (!e || typeof e !== "object") return;
+      /* a thread started on the page is drawn by the made list (doc, madeAt), under the person whose id it stored; never here by its place */
+      if (M.has(id)) return;
       const p = e.who != null ? ids.get(e.who) : Number.isInteger(e.person) && K.P[e.person] ? e.person : undefined; if (p == null) return;
       const ms = [], all = (Array.isArray(e.msgs) ? e.msgs : []).filter(m => m && typeof m.t === "string").map(m => ({ m, w: msOf(m) }));
       let last = null; all.forEach(({ m, w }, i) => { const d = dayLabel(w, m.day); if (d && d !== last) { ms.push({ day: d }); last = d; }

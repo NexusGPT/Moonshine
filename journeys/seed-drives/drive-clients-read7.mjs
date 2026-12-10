@@ -11,6 +11,9 @@
 import "./lib/env.mjs";
 import path from "node:path";
 import os from "node:os";
+import { crmWord } from "../lib/crm-word.mjs";
+/* the word of the CRM product (read from connectors/crm/): the core says "CRM", never the product */
+const PRODUCT = new RegExp("\\b" + crmWord(path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..")) + "\\b", "i");
 const SAMPLE_BASE = process.env.SAMPLE_BASE, REAL_BASE = process.env.REAL_BASE, SHOTS = process.env.SHOTS || "", DRAWN = process.env.DRAWN || "http://localhost:8793/26-client-page/clients.html";
 if (!SAMPLE_BASE || !REAL_BASE) { console.log("RESULT: not run, SAMPLE_BASE and REAL_BASE are both required"); process.exit(2); }
 const pw = await import("playwright");
@@ -21,7 +24,7 @@ let bad = 0, n = 0, tag = "";
 const say = (ok, l, x) => { n++; if (!ok) bad++; console.log((ok ? "OK   " : "BAD  ") + String(n).padStart(3) + " [" + tag + "] " + l + (ok || x === undefined ? "" : " -> " + JSON.stringify(x).slice(0, 700))); return ok; };
 const note = l => console.log("INFO      [" + tag + "] " + l);
 const load = () => os.loadavg().map(x => x.toFixed(1)).join(" ");
-const READ_POST = /\/api\/app\/v3\/copy\/(clients|people)$/;
+const READ_POST = /\/api\/v3\/copy\/(clients|people)$/;
 
 async function newPage(w, h, stopped, errs) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(30000);
@@ -67,7 +70,7 @@ for (const mode of ["sample", "real"]) for (const [W, H] of [[1440, 900], [1280,
     if (st) { const m = /(\d[\d,]*) found, (\d[\d,]*) none, (\d[\d,]*) to read/.exec(t1.tip), v = m ? m.slice(1).map(x => +x.replace(/,/g, "")) : null;
       say(!!v && v[0] === st.found && v[1] === st.none && v[2] === st.unknown && !t1.text.some(x => /Logos/.test(x)), "point 1: the logos counts are not lost: the tile's tip holds found, none and to read as the copy's status gives them, the tile itself does not", { tip: t1.tip, st }); }
     else say(!/found, .* none/.test(t1.tips.join(" ")), "point 1: the copy gives no logos counts here (sample): the tip invents none", t1.tips);
-    say(!/crm/i.test(t1.text.join(" ") + " " + t1.tips.join(" ")), 'point 1: no "CRM" in the tile or its tips', t1.tips);
+    say(!PRODUCT.test(t1.text.join(" ") + " " + t1.tips.join(" ")), 'point 1: no CRM product name in the tile or its tips', t1.tips);
     if (SHOTS) { const r = await pg.evaluate(() => { const e = document.querySelector(".o01cls-strip").getBoundingClientRect(); return { x: e.left, y: e.top, width: e.width, height: e.height }; }); await pg.screenshot({ path: path.join(SHOTS, `strip-${mode}-${W}.png`), clip: { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 } });
       await pg.hover('[data-cls-tile="crm"] .o01cls-sync'); await pg.waitForTimeout(700); await pg.screenshot({ path: path.join(SHOTS, `tile-tip-${mode}-${W}.png`), clip: { x: Math.max(0, r.x - 8), y: Math.max(0, r.y - 8), width: Math.min(W - Math.max(0, r.x - 8), r.width + 16), height: Math.min(H - r.y, r.height + 120) } }); await pg.mouse.move(5, H - 5); }
 
@@ -109,7 +112,7 @@ for (const mode of ["sample", "real"]) for (const [W, H] of [[1440, 900], [1280,
       note("activity rows (" + why + "): drawn " + JSON.stringify(got.map(g => ({ face: g.av ? "initials" : null, icon: g.icon, title: g.title && g.title.replace(/proposed to .*/, "proposed to <need>"), line: g.small === null ? "none" : "yes" }))) + " ; expected kinds " + JSON.stringify(exp.map(x => x.kind + (x.by ? "+author" : "") + (x.text ? "+text" : ""))));
       say(probs.length === 0, `point 2: "Latest activity" rows as the record says (${why}): face with initials or kind icon, kind as title, start of the text, proposals with the send icon and "N people proposed to <need>"`, probs);
       const pt = await pg.evaluate(() => document.querySelector("aside.o01cls-pn").innerText);
-      say(!/crm/i.test(pt), 'point 2: no "CRM" in the panel', pt.match(/.{0,30}crm.{0,30}/i));
+      say(!PRODUCT.test(pt), 'point 2: no CRM product name in the panel', pt.match(PRODUCT));
       if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `panel-${mode}-${W}-${why.includes("proposal") ? "prop" : "act"}.png`) });
       await pg.keyboard.press("Escape"); await pg.waitForTimeout(300); await pg.fill("[data-t-q]", ""); await pg.waitForTimeout(300);
     }

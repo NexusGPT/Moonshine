@@ -79,21 +79,22 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   /* ---------- L2 client page, a named client that is not found ---------- */
   await step("L2a Client page, a client named in the address and not found: \"This client was not found\", one sentence naming the client, no copy/address/hold, Back to Clients",
     async () => { await pg.goto(U("view=o01-client&client=" + encodeURIComponent(MISSING)), { waitUntil: "load" }); await pg.waitForSelector("[data-cl2-state='missing']", { timeout: 20000 }); await pg.waitForTimeout(500); },
-    async () => pg.evaluate(nm => { const s = document.querySelector("[data-cl2-state='missing']"), t = s.innerText.replace(/\s+/g, " ").trim(), bb = s.querySelector(".o01nt-none b"), sm = s.querySelector(".o01nt-none small"), btn = s.querySelector('[data-go="o01-clients"]');
+    async () => pg.evaluate(([nm, product]) => { const s = document.querySelector("[data-cl2-state='missing']"), t = s.innerText.replace(/\s+/g, " ").trim(), bb = s.querySelector(".o01nt-none b"), sm = s.querySelector(".o01nt-none small"), btn = s.querySelector('[data-go="o01-clients"]');
       const lh = sm ? parseFloat(getComputedStyle(sm).lineHeight) || 18 : 0, lines = sm ? Math.round(sm.getBoundingClientRect().height / lh) : 0;
-      const ok = !!bb && bb.textContent.trim() === "This client was not found" && !!sm && sm.textContent.includes(nm) && /^[^.]+\.$/.test(sm.textContent.replace(nm, "N").trim()) && !/\bcopy\b|address|\bhold|CRM/i.test(t) && !!btn && btn.getBoundingClientRect().width > 0 && /^Back to Clients$/.test(btn.textContent.trim());
-      return ok || { t, title: bb && bb.textContent.trim(), line: sm && sm.textContent, lines, btn: btn ? btn.textContent.trim() : null }; }, MISSING));
+      const ok = !!bb && bb.textContent.trim() === "This client was not found" && !!sm && sm.textContent.includes(nm) && /^[^.]+\.$/.test(sm.textContent.replace(nm, "N").trim()) && !/\bcopy\b|address|\bhold/i.test(t) && !new RegExp(product, "i").test(t) && !!btn && btn.getBoundingClientRect().width > 0 && /^Back to Clients$/.test(btn.textContent.trim());
+      return ok || { t, title: bb && bb.textContent.trim(), line: sm && sm.textContent, lines, btn: btn ? btn.textContent.trim() : null }; }, [MISSING, PRODUCT.source]));
   await shot("l2-client-notfound", "[data-cl2-state='missing']");
   await step("L2b the Back to Clients button opens the Clients list", async () => { await pg.click("[data-cl2-state='missing'] [data-go=\"o01-clients\"]"); await pg.waitForTimeout(900); }, async () => { const v = await view(); return v === "o01-clients" || { view: v }; });
 
   /* ---------- L3 Clients foot, some pages did not answer (real mode, read only) ---------- */
   {
     let cut = 0;
+    /* the first page answers as it is, with a total of 400 more lines than it holds, so the page asks for the rest; the rest answers none
+       and each later page answers "no answer": the list is short by those pages, whatever the size of the run's copy */
     await pg.route(u => new globalThis.URL(u).pathname === "/api/v3/copy/clients", async r => {
       const body = JSON.parse(r.request().postData() || "{}");
-      if (body.rest) { const res = await r.fetch(); const j = await res.json(); if (Array.isArray(j.clients)) j.clients = j.clients.slice(0, 200); cut++; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) }); }
-      if (body.offset >= 400) { cut++; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "real", available: false, reason: "no answer (test)" }) }); }
-      return r.continue();
+      if (!body.offset) { const res = await r.fetch(); const j = await res.json(); if (Array.isArray(j.clients)) j.total = j.clients.length + 400; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(j) }); }
+      cut++; return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ mode: "real", available: false, reason: "no answer (test)" }) });
     });
     await step("L3 Clients list foot, some pages did not answer: it says some clients could not be read, with no \"copy\"",
       async () => { await pg.goto(APP_REAL + "?view=o01-clients&real=1&nopdl=1&chrome=0", { waitUntil: "load" }); await pg.waitForFunction(() => { const f = document.querySelector("[data-cls-ft]"); return !!f && /did not answer|could not be read/.test(f.textContent); }, null, { timeout: 30000 }); await pg.waitForTimeout(500); },

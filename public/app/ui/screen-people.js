@@ -185,16 +185,14 @@
   /* REAL: the copy's list whenever the copy holds rows, whatever the live CRM's
      state (the sample CRM connector fills it on a new installation); the app's own people come first in it ("In Moonshine only").
      An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Real mode asks when People opens (copyNow) or a person of the copy is opened from another screen (openPerson), never at the load of a page. */
-  const copyHolds = () => {
-    try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/copy", false); x.send(); if (x.status !== 200) return false;
-      const j = JSON.parse(x.responseText), c = (j && j.counts) || {}; return !!j && j.available !== false && ((+c.candidate || 0) + (+c.resource || 0)) > 0; } catch (e) { return false; } };
+  const copyHolds = j => { const c = (j && j.counts) || {}; return !!j && j.available !== false && ((+c.candidate || 0) + (+c.resource || 0)) > 0; };
   /* the empty People list with no filter set says what is true, with the screen's own way to start a search;
      "No one matches" stays for a search or a filter that leaves no one */
   const EMPTY0 = ["No one here yet", "People appear when a search finds them or the CRM is connected."];
   const plainEmpty = (root, K) => { if (!window.O01MODE || window.O01MODE.mode !== "real") return; const st = T.state || {}; if (filtered(st)) return;
     const box = root.querySelector(".o01nt-empty"); if (!box || box.hasAttribute("data-pp-empty0")) return; box.setAttribute("data-pp-empty0", "");
     box.innerHTML = `<span class="tile t-soft">${K.ic("users")}</span><b>${EMPTY0[0]}</b><small>${EMPTY0[1]}</small><button class="btn sm pri" data-go="o01-search">${K.ic("search")}New search</button>`; };
-  const OC = window.O01COPY; let COPY = !!OC && OC.mode !== "real" && !/[?&]copy=0(&|$)/.test(location.search); /* real mode: asked when People first draws (copyNow), not at every page load */
+  const OC = window.O01COPY; let COPY = !!OC && OC.mode !== "real" && !/[?&]copy=0(&|$)/.test(location.search); /* real mode: set when People first draws (copyNow), not at every page load */
   /* CRM gives the experience as a band; the cell is 90 px wide (the drawing), so the band is written short: "6 to 10 years" as "6-10 years". The filter, the sort and the export keep CRM's own words. */
   const xpNone = l => /^no experience$/i.test(String(l || "").trim());
   const xpShort = l => xpNone(l) ? "Not stated" : String(l); 
@@ -468,7 +466,7 @@
     const skc = xs => xs && xs.length ? `<span class="o01pp-sks" data-pp-sks>${xs.map((x, i) => `<span class="o01cp"${i < 2 ? "" : " hidden"} data-tip="${K.esc(x)}">${mark(K, x)}</span>`).join("")}<span class="o01cp m num"${xs.length > 2 ? "" : " hidden"} data-tip="${K.esc(xs.slice(2).join(" · "))}">+${Math.max(0, xs.length - 2)}</span></span>` : na;
     const stCell = p => { const n = nms(p); if (isL(p) && p.removedAt) return `<span class="o01pp-gl">Gone since ${K.esc(dm(p.removedAt))}</span>`; if (isL(p) ? p.doNotContact : n.dnc) return `<span class="pill t-bad o01pp-dnc" data-tip="Do not contact: ${K.esc(window.APPBRAND.name)} offers no message, sequence or send for this person">${K.ic("ban")}Do not contact</span>`; return n.state ? `<span class="pill t-${tone(n.state.label)}"><span class="o01pp-pt">${K.esc(n.state.label === "Bench" ? "On the bench" : n.state.label)}</span></span>` : !isL(p) && !(p.bo && p.bo.id) ? `<span class="o01na o01pp-nobo">Not in the CRM</span>` : stPill(K, furthest(K, p)); }; 
     const avail = p => { const a = nms(p).availability; if (a == null || a === "") return na; return /^\d{4}-\d\d-\d\d/.test(a) ? `<span class="o01st"><b class="e">${Date.parse(a) > Date.now() ? "Free on " : "Since "}${K.esc(dm(a))}</b>${nms(p).state && nms(p).state.label === "Bench" ? `<small class="e">No mission yet</small>` : ""}</span>` : e(a); };
-    const own = p => { const o = isL(p) ? nms(p).owner : (ownerOf(K, p).n !== "Not stated" ? { name: fullOwner(ownerOf(K, p).n) } : null); return o && o.name ? `<span class="o01pp-own"><span class="av o01pp-avb" style="--s:22px">${K.esc(ini(o.name))}</span><span class="e" data-tip="${K.esc(o.name)}" data-pp-own="${K.esc(o.name)}">${K.esc(o.name)}</span></span>` : na; }; /* fitChips shows the full name, or its short form, measured; the tip holds the full name */
+    const own = p => { const o = isL(p) ? nms(p).owner : (ownerOf(K, p).n !== "Not stated" ? { name: fullOwner(ownerOf(K, p).n) } : null); return o && o.name ? `<span class="o01pp-own"><span class="av o01pp-avb" style="--s:22px">${K.esc(ini(o.name))}</span><span class="e" data-tip="${K.esc(o.name)}" data-pp-own="${K.esc(o.name)}">${K.esc(o.name)}</span></span>` : na; }; /* the full name on one line, the ellipsis of the CSS beyond the cell; the tip holds the full name */
     const ndChip = m => { const n = nd(m.n); return `<span class="o01pp-nd" data-pp-t="${K.esc(n.need)}" data-tip="${K.esc(`${n.need}, ${n.client} ${n.clientTeam}: ${STEPS[m.s]}, ${m.nc ? "no score until the assessment criteria are confirmed" : m.sc == null ? "not scored yet" : "score " + m.sc}`)}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span><i class="o01pp-dot t-${STONE[m.s]}">${K.ic(SIC[m.s])}</i>${m.nc ? data(K).noScore(16) : `<b class="num">${m.sc == null ? "?" : m.sc}</b>`}</span>`; };
     const bestOf = p => { const q = kpOf(K, p); return q ? bestM(K, q) : { sc: null }; };
     return fitCols([
@@ -478,13 +476,13 @@
       { id: "since", g: "CRM", l: "In the CRM since", w: 130, v: p => isL(p) ? p.since || "" : "", td: p => isL(p) && p.since ? `<span class="num">${K.esc(longDay(p.since))}</span>` : na },
       { id: "upd", g: "CRM", l: "Updated in the CRM", w: 140, t: "text", v: p => isL(p) ? p.updatedAt || "" : "", td: p => isL(p) && p.updatedAt ? `<span class="num">${K.esc(longDay(p.updatedAt))}</span>` : na },
       { id: "title", g: "Profile", l: "Job title", w: 180, v: p => nms(p).title || "", td: p => e(nms(p).title) },
-      { id: "skills", g: "Profile", l: "Skills", fl: "skill", w: 204, cl: "o01pp-c-sk", t: "list", quick: true, v: p => nms(p).skills || [], td: p => skc(nms(p).skills) },
+      { id: "skills", g: "Profile", l: "Skills", fl: "skill", w: 210, cl: "o01pp-c-sk", t: "list", quick: true, v: p => nms(p).skills || [], td: p => skc(nms(p).skills) },
       { id: "exp", g: "Profile", l: "Experience", w: 108, cl: "o01pp-c-xp", t: "num", v: p => (nms(p).experience || {}).label || "", td: p => { const x = nms(p).experience; return x && x.label && x.code !== -1 && !xpNone(x.label) ? `<span class="num e" data-tip="${K.esc(x.label)}, as written in the CRM">${K.esc(xpShort(x.label))}</span>` : na; } },
       { id: "loc", g: "Profile", l: "Location", fl: "town", w: 118, cl: "o01pp-c-loc", t: "text", quick: true, v: p => nms(p).city || "", td: p => nms(p).city ? `<span class="o01pp-loc">${K.ic("map-pin")}${mark(K, nms(p).city)}</span>` : na },
       { id: "country", g: "Profile", l: "Country", w: 110, v: p => nms(p).country || "", td: p => e(nms(p).country) },
       { id: "lang", g: "Profile", l: "Languages", w: 190, t: "list", v: p => nms(p).languages || [], td: p => cps(nms(p).languages, 2) },
       { id: "src", g: "Profile", l: "Source", w: 140, t: "enum", opts: Object.keys(SRC), v: p => isL(p) ? "CRM" : srcOf(K, p), td: p => { const s = isL(p) ? "CRM" : srcOf(K, p); return `<span class="o01pp-src s-${s.toLowerCase()}" data-tip="${SRC[s][1]}">${K.ic(SRC[s][0])}${s === "LinkedIn" ? (window.APPSERVICE.searchHead === "People search" ? "People search" : `${window.APPSERVICE.searchHead} search`) : s === "CRM" ? "CRM" : s}</span>`; } },
-      { id: "owner", g: cons ? "Manager" : "Owner", l: cons ? "Manager" : "Owner", w: 136, t: "text", quick: true, v: p => (nms(p).owner || {}).name || "", td: own },
+      { id: "owner", g: cons ? "Manager" : "Owner", l: cons ? "Manager" : "Owner", w: CP.ownW || OWN0, t: "text", quick: true, v: p => (nms(p).owner || {}).name || "", td: own },
       { id: "needs", g: "Needs", l: "In needs", ql: "Need", w: 206, cl: "o01pp-ndcol", t: "list", quick: !cons, v: p => mine(p).map(m => nd(m.n).need), td: p => { const m = mine(p); return m.length ? `<span class="o01pp-nds">${m.slice(0, 1).map(ndChip).join("")}${m.length > 1 ? `<span class="o01pp-more" data-tip="Also in ${K.esc(m.slice(1).map(x => nd(x.n).need).join(", "))}">+${m.length - 1}</span>` : ""}</span>` : `<span class="o01na">No need yet</span>`; } },
       { id: "count", g: "Needs", l: "Number of needs", w: 96, td: p => `<span class="o01pp-cnt num">${mine(p).length}</span>`, v: p => mine(p).length },
       { id: "best", g: "Needs", l: "Best score", w: 92, v: p => { const b = bestOf(p).sc; return b == null ? "" : b; }, td: p => { const b = bestOf(p); return mine(p).length ? sc(b.sc, 30, b.nc) : na; } },
@@ -494,14 +492,22 @@
   }
   /*
      1. The drawn widths stay while they fit the card's inner width.
-     2. Else the columns give room, in this order, down to a least width that keeps them readable: Name (its title ends in dots sooner), then
-        In needs, Skills, Location, Owner. At 1440 Name alone gives the 18 px: the need chips keep their ten letters (drive-people-copy r5.7).
+     2. Else the room Skills and Owner take beyond BASE comes first from Experience (88: "21 years" and room left), CRM state (124: its widest
+        pill, "On the bench") and Location (104), down to those least widths; In needs keeps its 206 px (a need chip with its client's tile, its
+        title and a "+N"). Then the columns give room, in this order, down to a least width that keeps them readable: Name (its title ends in
+        dots sooner), then In needs, Skills, Location. At 1440 Name alone gives the 18 px (drive-people-copy r5.7). Owner keeps its width.
      3. Still too wide (1280): the drawn widths stay, the columns that fit whole fill the card (the last of them takes the spare room) and the
-        next ones start at the card's edge, under the mark "N more columns", reached by scrolling sideways. A column is never shown half.
+        next ones start at the card's edge, under the mark "N more columns", reached by scrolling sideways. A column is never shown half. A column
+        that misses the card's edge by no more than the room the columns before it can give (FITO first, then FIT, down to their least widths)
+        takes that room and shows whole.
      A width the person dragged is never changed. The widths are those of the list with no panel, also while a panel is open: opening a person
      never changes a column (judge 5, line 5); the columns the panel covers run under it with the mark, as before. CP.aw: the inner width of the
      list's box with no panel, measured after each draw with no panel (before the first: the view's width less the page's padding and the card's border). */
-  const FIT = [["name", 236], ["needs", 176], ["skills", 178], ["loc", 108], ["owner", 128]];
+  /* Skills is drawn 210 px: a first skill of about 19 letters ("Purchase Management") and its "+N" show whole.
+     The Owner column is as wide as the longest owner's name on screen needs (fitOwners measures it), between OWN0 and OWNW.
+     OWNW: 155 px of a 24-letter name, the face 22 px, the gap 7 px, the padding 2 x 11 px, 2 px of rounding.
+     BASE: the widths Skills and Owner give room from; what they take beyond them comes from FITO first (order 2). */
+  const FIT = [["name", 236], ["needs", 176], ["skills", 178], ["loc", 108]], OWN0 = 136, OWNW = 208, FITO = [["exp", 88], ["state", 124], ["loc", 104]], BASE = [["skills", 204], ["owner", OWN0]];
   const panelOpen = () => Q.person != null || !!CP.cen;
   function fitCols(cols) {
     nameCopy.w = 262;
@@ -510,12 +516,20 @@
     const nw0 = wd.name || 262, sum = m => 38 + m.nw + [...m.W.values()].reduce((a, x) => a + x, 0), out = m => { nameCopy.w = m.nw; return cols.map(c => m.W.has(c.id) && m.W.get(c.id) !== c.w && !wd[c.id] ? { ...c, w: m.W.get(c.id) } : c); };
     if (sum({ nw: nw0, W }) <= aw) return cols;
     const T2 = new Map(W); let nw = nw0, over = sum({ nw, W: T2 }) - aw;
+    let ox = Math.min(over, BASE.reduce((a, [id, w0]) => a + (wd[id] || !T2.has(id) ? 0 : Math.max(0, T2.get(id) - w0)), 0));
+    for (const [id, min] of FITO) { if (ox <= 0) break; if (wd[id] || !T2.has(id)) continue; const cut = Math.min(ox, Math.max(0, T2.get(id) - min)); T2.set(id, T2.get(id) - cut); over -= cut; ox -= cut; }
     for (const [id, min] of FIT) { if (over <= 0) break; if (wd[id]) continue; const cur = id === "name" ? nw : T2.get(id); if (cur == null) continue;
       const cut = Math.min(over, Math.max(0, cur - min)); if (id === "name") nw -= cut; else T2.set(id, cur - cut); over -= cut; }
     if (over <= 0) return out({ nw, W: T2 });
-    let x = 38 + nw0, last = null; for (const c of vis) { const w = W.get(c.id); if (x + w > aw) break; x += w; last = c.id; }
+    let x = 38 + nw0, last = null; nw = nw0; const placed = new Set(["name"]);
+    for (const c of vis) { const w = W.get(c.id);
+      if (x + w > aw) { let need = x + w - aw; const cur = id => id === "name" ? nw : W.get(id), give = [...FITO, ...FIT].filter(([id]) => placed.has(id) && !wd[id]), least = new Map();
+        give.forEach(([id, min]) => least.set(id, Math.min(min, least.has(id) ? least.get(id) : min)));
+        if ([...least].reduce((a, [id, min]) => a + Math.max(0, cur(id) - min), 0) < need) break;
+        for (const [id, min] of give) { const cut = Math.min(need, Math.max(0, cur(id) - min)); if (id === "name") nw -= cut; else W.set(id, W.get(id) - cut); x -= cut; need -= cut; } }
+      x += w; last = c.id; placed.add(c.id); }
     if (last && !wd[last]) W.set(last, W.get(last) + (aw - x));
-    return out({ nw: nw0, W });
+    return out({ nw, W });
   }
   /* Skills: as many WHOLE chips as fit in the cell's width, in order, then one quiet "+N" (N = the skills not shown, its tip lists them, " · " between them: a skill may hold a comma). At least
         one chip shows: a first skill wider than the cell alone ends with an ellipsis (its tip holds the full text).
@@ -523,24 +537,23 @@
         10 letters stay visible; else it leaves the chip (tile, state mark and score stay). The chip's tip carries the full title.
      All writes, then all reads, then all writes: two layouts for the whole table, never one per cell. */
   const ND0 = pg => [...pg.querySelectorAll(".o01pp-nds")].map(s => ({ cell: s.closest(".bc") })).filter(x => x.cell);
-  /* The Owner cell never ends in an ellipsis. The full name when it fits on one line; else the first name and the first letter of the last word
-     with a full stop; else the first name alone. Chosen by measuring the text in the cell (fitChips: at each draw, and again when the cell's width
-     changes), never by a count of letters. A leading title (Dr, Mme...) is not shown in a short form; a name written "LAST First" (the first word
-     in capitals, a later one not) reads the later word as the first name. A one-word name stays whole. The tip and the column's value (sort,
-     filter) keep the full name; nothing stored changes. */
-  const OTTL = /^(mr|mrs|ms|miss|mme|mlle|m|dr|prof|me|sir)\.?$/i, CAPW = x => /^\p{Lu}[\p{Lu}'’-]+$/u.test(x);
-  const ownForms = s => { const all = String(s || "").trim().split(/\s+/).filter(Boolean), w = all.filter((x, i) => !(i < all.length - 1 && OTTL.test(x)));
-    if (w.length < 2) return [all.join(" ")];
-    let given = w[0], fam = w[w.length - 1]; if (CAPW(w[0]) && !CAPW(fam)) { given = w.find(x => !CAPW(x)); fam = w[0]; }
-    return [all.join(" "), given + " " + [...fam][0] + ".", given]; };
+  /* The Owner cell shows the full name on one line: the column is as wide as the longest name on screen needs, at least OWN0 and at most
+     OWNW (a name of 24 letters); a longer one ends with the ellipsis of the CSS, its tip holding the full name. A new width is written to the
+     table's columns in place (no new draw), then the table's edge is read again. The tip and the column's value (sort, filter) keep the full
+     name; nothing stored changes. */
   /* the length of the start of a title that holds its first ten letters or digits; the whole title when it holds ten or fewer */
   const TEN = t => { let c = 0; for (let i = 0; i < t.length; i++) if (/[\p{L}\p{N}]/u.test(t[i]) && ++c === 10) return i + 1; return t.length; };
   function fitOwners(OW) {
     OW.forEach(e => { const f = e.getAttribute("data-pp-own"); if (e.textContent !== f) e.textContent = f; });
-    let over = OW.filter(e => e.scrollWidth > e.clientWidth);
-    for (let k = 1; k < 3 && over.length; k++) { const f = over.map(e => ownForms(e.getAttribute("data-pp-own"))); over.forEach((e, i) => { if (f[i][k]) e.textContent = f[i][k]; });
-      over = over.filter((e, i) => f[i][k] && e.scrollWidth > e.clientWidth); }
-    CP.ownOver = over.length; /* a first name alone still wider than its cell: the ellipsis of the CSS stays its last resort */ }
+    const vis = OW.filter(e => e.getClientRects().length), r = document.createRange(), sz = e => { r.selectNodeContents(e); return r.getBoundingClientRect().width; };
+    const by = vis.map(e => { const c = e.closest(".bc"), own = e.parentElement, av = own.querySelector(".av"); return Math.ceil(sz(e) + (av ? av.getBoundingClientRect().width + (parseFloat(getComputedStyle(own).columnGap) || 0) : 0) + c.clientWidth - room(c)) + 1; }); /* 1 px against the rounding of the text box */
+    const ow = Math.min(OWNW, Math.max(OWN0, ...by)), S = T && T.state, K = window.APP;
+    if (ow !== (CP.ownW || OWN0) && S && !(S.wd || {}).owner && K) { CP.ownW = ow;
+      const tb = document.querySelector(".o01pp-page .o01tb.big"), hr = tb && tb.querySelector(".o01tr.th:not(.grp)"), C = new Map(colsCopy(K).map(c => [c.id, c.w]));
+      const ids = hr ? [...hr.children].slice(2).map(h => { const z = h.querySelector("[data-t-rz]"); return z ? z.dataset.tRz : null; }) : [];
+      if (!hr || !ids.length || ids.some(id => !C.has(id))) again(K); /* a head the page cannot read: drawn again */
+      else { tb.style.setProperty("--gt", ["38px", ((S.wd || {}).name || nameCopy.w) + "px", ...ids.map(id => ((S.wd || {})[id] || C.get(id)) + "px")].join(" ")); if (window.O01TABLE && window.O01TABLE.edge) window.O01TABLE.edge(tb.closest(".o01bw")); } }
+    CP.ownOver = OW.filter(e => e.scrollWidth > e.clientWidth).length; }
   const room = c => { const cs = getComputedStyle(c); return c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
   /* the cells are watched: a cell whose width changes after the draw (the columns fitted again, a column shown or hidden, a width dragged) and the
      page's fonts arriving each measure the chips again, once per frame */
@@ -687,8 +700,15 @@
     bulk: K => COPY ? `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button><button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button><button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>` :`<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>${data(K).real ? `<button class="btn sm" disabled data-tip="${NOW}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button>`}<button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>`,
   });
   let T = mkT();
-  /* an empty copy at load is asked again each time the People screen opens; once it holds people the table is built again on the copy */
-  const copyNow = () => { if (COPY || !OC || OC.mode !== "real" || document.querySelector(".o01pp-page") || !copyHolds()) return; COPY = true; T = mkT(); if (window.O01PEOPLE) window.O01PEOPLE.T = T; };
+  /* The copy's status is asked beside the draw, never before it (no blocking request at a start): People's first draw is the copy's table, from
+     the start read alone; an answer that says the copy is empty or does not answer gives the app's own stored people back, drawn again at once.
+     An empty copy is asked again each time the People screen opens; once it holds people the table is built again on the copy. */
+  let HELD = null, ASKING = false;
+  const onCopy = on => { if (COPY === on) return; COPY = on; T = mkT(); if (window.O01PEOPLE) window.O01PEOPLE.T = T; if (document.querySelector("#view .scr.v-o01-people") && window.APP) window.APP.redraw(); };
+  const copyNow = () => { if (!OC || OC.mode !== "real" || /[?&]copy=0(&|$)/.test(location.search) || HELD === true) return;
+    if (HELD === null && !COPY && !document.querySelector(".o01pp-page")) { COPY = true; T = mkT(); if (window.O01PEOPLE) window.O01PEOPLE.T = T; }
+    if (ASKING) return; ASKING = true;
+    OC.status().then(s => { ASKING = false; HELD = copyHolds(s); onCopy(HELD); }); };
   const ticked = K => COPY ? uniq([...T.state.tick].map(k => typeof k === "string" && k.includes(":") ? (personOf(K, k) || {}).id : (K.P[pid(k)] || {}).id)).map(id => K.P.find(p => p.id === id)).filter(Boolean) : uniq([...T.state.tick].map(pid)).map(i => K.P[i]).filter(Boolean);
 
   /* ---------------- the strip above the table ---------------- */

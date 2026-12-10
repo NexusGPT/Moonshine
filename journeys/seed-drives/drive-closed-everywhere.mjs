@@ -17,7 +17,7 @@ const BASEN = { clientTeam: "Invented team", closes: "11 December", col: "", con
 const C1 = "Invented Client One", C2 = "Invented Client Two";
 /* the closed record, as screen-need.js closeNeeds stores it (need-close HANDOFF, "The stored shape of a closed need") */
 const CLOSED = (outcome, label, day) => ({ state: "closed", closed: { outcome, label, note: "", day, at: day + "T10:00:00.000Z", by: "Signed-in person", was: "running" } });
-/* a copy record for the invented client of real mode: one client, no CRM need, so every need of Moonshine for it is a need "made in Moonshine" */
+/* a copy record for the invented client, in the mode of the run (the page runs with its store, so its copy reads go through the routes this test answers): one client, no CRM need, so every need of Moonshine for it is a need "made in Moonshine" */
 const RECORD = name => ({ mode: "real", available: true, syncedAt: "2026-12-07T07:00:00.000Z", client: { id: "company:990001", crmNumber: "990001", name, state: { code: 1, label: "Client" }, town: "", country: "", sector: "", domain: "", owner: null, lastContact: null }, contacts: [], teams: [], needs: [], proposals: { total: 0, rows: [] }, placed: [], activity: { total: 0, rows: [] } });
 async function world(mode, w, h) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(6000);
@@ -31,11 +31,11 @@ async function world(mode, w, h) {
     if (pa === "/api/v3/state" && q.method() === "GET") { const ks = Object.keys(W.db); return J(200, { docs: Object.fromEntries(ks.map(k => [k, W.db[k]])), at: Object.fromEntries(ks.map(k => [k, "t0"])), me: { userId: "u-test", email: "person3@example.test" } }); }
     if (pa.startsWith("/api/v3/state/")) { const k = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { try { W.db[k] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, key: k, at: "t1" }); } return W.db[k] ? J(200, { key: k, value: W.db[k], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document" } }); }
     if (pa === "/api/v3/copy/requests") return J(200, { mode, available: true, requests: [], total: 0 });
-    if (pa === "/api/v3/copy/client") { const nm = U.searchParams.get("name") || ""; return nm === C1 ? J(200, RECORD(C1)) : J(200, { mode, available: false, reason: "The copy does not hold this record" }); }
+    if (pa === "/api/v3/copy/client") { const nm = U.searchParams.get("name") || ""; return nm === C1 ? J(200, { ...RECORD(C1), mode }) : J(200, { mode, available: false, reason: "The copy does not hold this record" }); }
     W.other.push(q.method() + " " + pa); return J(404, { error: { code: "not-found", message: "not answered in this test" } }); });
   await p.goto(W.base + "?view=o01-home&nopdl=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1200);
-  /* the client of the needs: real mode, the invented client the copy above answers; sample mode, the first client of the page's own invented copy (read in the page, never written here) */
-  W.client = mode === "real" ? C1 : await p.evaluate(async () => { const r = await window.O01COPY.clients({}); return ((r && r.clients) || []).map(c => c.name).find(Boolean) || ""; });
+  /* the client of the needs: the invented client the copy above answers, in both modes */
+  W.client = C1;
   const day = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
   const mine = [{ need: "Invented Need Alpha", client: W.client }, { need: "Invented Need Beta", client: W.client, ...CLOSED("us", "Filled by us", day) }, { need: "Invented Need Gamma", client: W.client, ...CLOSED("cancelled", "Cancelled by the client", day) }, { need: "Invented Need Delta", client: C2, ...CLOSED("other", "Filled by someone else", day) }];
   await p.evaluate(async ns => { const X = window.O01X; ns.forEach(x => X.needs.push({ ...x, i: X.needs.length })); X.save("needs"); if (window.AppStore && window.AppStore.flush) await window.AppStore.flush(); }, mine.map(x => ({ ...BASEN, ...x })));

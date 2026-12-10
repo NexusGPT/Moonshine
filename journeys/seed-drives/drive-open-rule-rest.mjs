@@ -23,6 +23,8 @@ const LINE = { id: "cl-inv-1", name: "Invented Client One", relationship: "clien
 async function world(mode, w, h) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(6000);
   const W = { p, mode, base: mode === "real" ? REALB : SAMPLE, errs: [], outside: [], other: [], db: {} };
+  /* sample mode: the store of this test starts with the documents the run's app holds (its sample need, people, threads and sequences), read once */
+  if (mode === "sample") { const r = await p.request.get(new URL(W.base).origin + "/api/v3/state"); if (r.ok()) W.db = JSON.parse(JSON.stringify((await r.json()).docs || {})); }
   p.on("pageerror", e => W.errs.push(String(e.message).slice(0, 200)));
   await p.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => { W.outside.push(new URL(r.request().url()).hostname); r.abort(); });
   await p.route(u => new URL(u).pathname.startsWith("/api/"), async r => { const q = r.request(), U = new URL(q.url()), pa = U.pathname, J = (c, v) => r.fulfill({ status: c, contentType: "application/json", body: JSON.stringify(v) });
@@ -35,6 +37,8 @@ async function world(mode, w, h) {
     if (mode === "real" && pa === "/api/v3/copy/clients") return J(200, { mode: "real", available: true, total: 1, offset: 0, limit: 50, clients: [LINE] });
     if (mode === "real" && pa === "/api/v3/copy/client") return J(200, { mode: "real", available: true, client: { id: LINE.id, name: LINE.name }, needs: [], contacts: [], activity: { rows: [], total: 0 } });
     if (pa === "/api/v3/copy/requests") return J(200, { mode, available: true, requests: [], total: 0 });
+    /* sample mode: the other reads go to the run's app (its team, rules and copy, read only); a write never leaves the page */
+    if (mode === "sample" && (q.method() === "GET" || /^\/api\/v3\/copy\/(clients|people)$/.test(pa))) return r.continue();
     W.other.push(q.method() + " " + pa); return J(404, { error: { code: "not-found", message: "not answered in this test" } }); });
   await p.goto(W.base + "?view=o01-home&nopdl=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1200);
   if (mode === "real") await p.evaluate(async ns => { const X = window.O01X; ns.forEach(x => X.needs.push({ ...x, i: X.needs.length })); X.save("needs"); if (window.AppStore && window.AppStore.flush) await window.AppStore.flush(); }, MINE.map((x, j) => ({ ...BASEN, ...x, own: j ? [] : [{ n: "Invented Owner" }] })));
@@ -54,8 +58,8 @@ const txt = (p, sel) => p.evaluate(sel => [...document.querySelectorAll(sel)].ma
 async function readTeam(W) {
   const p = W.p; await go(W, "o01-team");
   const r = await p.evaluate(() => { const h = document.querySelector("#view .o01tm-hd .tt small"), num = l => { const k = [...document.querySelectorAll("#view .o01tm-k")].find(x => (x.querySelector("small") || {}).innerText === l); return k ? +(k.querySelector(".o01tm-kv b").innerText) : null; };
-    return { head: h ? h.innerText.replace(/\s+/g, " ").trim() : null, open: h && /(\d+) open needs/.test(h.innerText) ? +/(\d+) open needs/.exec(h.innerText)[1] : null, replies: num("Replies"), interviews: num("Interviews"),
-      names: [...document.querySelectorAll("#view [data-tm-title]")].map(b => b.innerText.trim()), more: [...document.querySelectorAll("#view [data-tm-more]")].map(e => e.getAttribute("data-tip")).join("; "), real: !!document.querySelector("#view .o01rt-page") }; });
+    return { head: h ? h.innerText.replace(/\s+/g, " ").trim() : null, open: h && /(\d+) open needs?\b/.test(h.innerText) ? +/(\d+) open needs?\b/.exec(h.innerText)[1] : null, replies: num("Replies"), interviews: num("Interviews"),
+      names: [...document.querySelectorAll("#view [data-tm-title]")].map(b => b.innerText.trim()), more: [...document.querySelectorAll("#view [data-tm-more]")].map(e => e.getAttribute("data-tip")).join("; ") }; });
   if (W.mode === "sample") { await go(W, "o01-team", "invite"); r.share = await txt(p, "#view [data-s-share], .o01tm-inv label.li b"); r.share = await p.evaluate(() => [...document.querySelectorAll(".o01tm-sh2 label.li b")].map(b => b.innerText.trim())); }
   return r;
 }
@@ -70,6 +74,9 @@ async function readInbox(W) {
   await p.keyboard.press("Escape"); await p.waitForTimeout(150);
   await go(W, "o01-inbox", "newthread"); r.ntPick = await p.evaluate(() => [...document.querySelectorAll("[data-s-ntneed]")].map(b => +b.dataset.sNtneed));
   await go(W, "o01-inbox", "application"); const add = p.locator('#view [data-s-add]').first();
+  /* the sample of the run names its threads otherwise: the first thread of the list that is not attached to a need yet (it offers "Add to a need");
+     the rows are clicked in the state "application", where a thread opens with its profile (in the first state the profile stays closed) */
+  if (!(await add.count())) { const rows = p.locator("#view .o01ib-r[data-s-th]"); for (let i = 0, k = await rows.count(); i < k && !(await add.count()); i++) { await rows.nth(i).click(); await p.waitForTimeout(300); } }
   if (await add.count()) { await add.click(); await p.waitForTimeout(400); r.addPick = await p.evaluate(() => [...document.querySelectorAll("[data-s-pick]")].map(b => +b.dataset.sPick)); r.addOn = await p.evaluate(() => { const b = document.querySelector("[data-s-addok]"); return b ? { off: b.disabled, t: b.innerText.trim() } : null; }); }
   return r;
 }
@@ -87,7 +94,7 @@ async function readClients(W, client) {
   const q = p.locator("[data-t-q]").first(); if (!(await q.count())) return { table: false };
   await q.fill(client); await p.waitForTimeout(500);
   const row = p.locator("[data-t-row]").first(); if (!(await row.count())) return { table: true, row: false };
-  await row.click(); await p.waitForTimeout(900);
+  await row.click(); await p.waitForSelector('aside.o01cls-pn [data-cls-sec="needs"], aside.o01cls-pn [data-cls-nores]', { timeout: 8000 }).catch(() => {}); await p.waitForTimeout(300);
   return p.evaluate(() => { const s = document.querySelector('aside.o01cls-pn [data-cls-sec="needs"] .cnt'); return { table: true, row: true, cnt: s ? s.innerText.trim() : null, names: [...document.querySelectorAll("aside.o01cls-pn [data-cls-need] .t b")].map(b => b.innerText.trim()) }; });
 }
 
@@ -113,7 +120,8 @@ for (const mode of MODES) for (const [w, h] of SIZES) {
   say(stored === "closed", `${Z} the need is stored closed and stays closed after the reloads`, stored);
   /* R1 Team */
   await blk(`${Z} R1`, async () => {
-    if (mode === "real") { say(A.team.real && B.team.real && A.team.open === null && B.team.open === null && !A.team.names.length && !B.team.names.length, `R1 ${Z} real mode: Team draws the team read of CRM and no figure of needs, before and after the close (nothing to change)`, { before: A.team.head, after: B.team.head, real: B.team.real }); return; }
+    /* real mode: the signed-in Team screen is the full screen (head, figures, members), its members read from the server: its header counts the open needs */
+    if (mode === "real") { say(A.team.open !== null && B.team.open === A.team.open - 1, `R1 ${Z} real mode: the header's "open needs" counts the open needs only: ${A.team.open} then ${B.team.open}`, { before: A.team.head, after: B.team.head }); return; }
     say(B.team.open === A.team.open - 1, `R1 ${Z} the header's "open needs" counts the open needs only: ${A.team.open} then ${B.team.open}`, { before: A.team.head, after: B.team.head });
     const c = T.counts || [0, 0, 0, 0, 0, 0];
     say(B.team.replies === A.team.replies - c[3] && B.team.interviews === A.team.interviews - c[4], `R1 ${Z} the Replies and Interviews tiles leave the closed need out (${A.team.replies} - ${c[3]}, ${A.team.interviews} - ${c[4]})`, { before: [A.team.replies, A.team.interviews], after: [B.team.replies, B.team.interviews] });

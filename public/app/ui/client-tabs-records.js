@@ -66,13 +66,13 @@
     const cs = live(c).filter(x => teamOf(x) === t.name), d = c.doc().decides, go = (t.byOutcome && t.byOutcome.go) || 0;
     const rowOf = x => P.row(P.av(x.name), esc(x.name) + (d[x.id] ? `<span class="o01cl2-dec">decides</span>` : ""), esc(x.role || ""), "");
     const k = cs.length > 4 ? 3 : cs.length, hid = cs.slice(k), no = noWhen.get(t.name);
-    const nos = no ? [...no.entries()].sort((a, b) => b[1] - a[1]) : [];
+    const nos = no ? [...no.entries()].sort((a, b) => b[1] - a[1]) : []; /* a reason wider than the card ends with an ellipsis in its pill; the tip holds it whole */
     return `<section class="card o01nt-cd o01cl2r-team" data-cl2r-team="${esc(t.name)}">${P.head("network", esc(t.name), "", `<button class="btn xs" data-cl2r-teamneed="${esc(t.name)}" data-tip="New need for this team">${ic(c, "plus")}New need</button>`)}
       <div class="o01cl2r-nums">${plural(t.needs, "need")} · ${t.openNeeds} open · ${t.proposals} proposed · ${go} accepted</div>
       <div class="o01cl2-rows o01cl2r-tcont">${cs.slice(0, k).map(rowOf).join("") || `<div class="o01cl2r-none">No contact in this team.</div>`}</div>
       ${hid.length ? `<div class="o01cl2-xtra"><div class="in o01cl2r-tcont">${hid.map(rowOf).join("")}</div></div><button class="o01cl2-more" data-cl2r-more aria-expanded="false" data-more="See the ${hid.length} ${hid.length === 1 ? "other" : "others"}">See the ${hid.length} ${hid.length === 1 ? "other" : "others"}</button>` : ""}
       ${weightsHtml(c, found)}
-      <div class="o01cl2r-sec"><h4>They say no when</h4>${nos.length ? `<div class="o01cl2r-no">${nos.map(([r, k2]) => `<span class="pill t-bad" data-cl2r-no="${esc(r)}">${esc(r)}${k2 > 1 ? `<i>${k2}</i>` : ""}</span>`).join("")}</div>` : `<div class="o01cl2r-none">No refusal with a reason from this team yet.</div>`}</div>
+      <div class="o01cl2r-sec"><h4>They say no when</h4>${nos.length ? `<div class="o01cl2r-no">${nos.map(([r, k2]) => `<span class="pill t-bad" data-cl2r-no="${esc(r)}" data-tip="${esc(r)}"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(r)}</span>${k2 > 1 ? `<i>${k2}</i>` : ""}</span>`).join("")}</div>` : `<div class="o01cl2r-none">No refusal with a reason from this team yet.</div>`}</div>
     </section>`;
   }
   function teamsHtml(c) {

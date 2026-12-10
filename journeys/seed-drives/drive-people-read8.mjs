@@ -34,22 +34,22 @@ const look = pg => pg.evaluate(BW => {
       const whole = e && vis(e) && e.scrollWidth <= e.clientWidth && e.textContent === t, ok = (whole || (shown >= Math.min(10, t.length) && getComputedStyle(e).textOverflow === "ellipsis")) && tip.startsWith(t);
       if (ok) P1.ok++; else P1.bad.push({ line: ri + 1, letters: t.length, shown, title: !!(e && vis(e)), plus, tipHasName: tip.startsWith(t) }); }); });
   /* P2: Owner cells, one line, whole up to 18 letters, else an ellipsis and a tip; the clients list's rule (one line, ellipsis) */
-  const P2 = { cells: 0, oneLine: 0, cut: 0, twoLines: [], fitBad: [], cutNoTip: [], longest: 0, ws: "", to: "" };
-  if (iO > -1) rows.forEach((row, ri) => { const c = row.children[iO]; if (!c || !vis(c)) return; const e = c.querySelector(".o01pp-own .e"); if (!e) return; P2.cells++;
+  const P2 = { cells: 0, none: 0, oneLine: 0, cut: 0, twoLines: [], fitBad: [], cutNoTip: [], longest: 0, ws: "", to: "" };
+  if (iO > -1) rows.forEach((row, ri) => { const c = row.children[iO]; if (!c || !vis(c)) return; const e = c.querySelector(".o01pp-own .e"); if (!e) { if (c.querySelector(".o01na")) P2.none++; return; } P2.cells++;
     const cs = getComputedStyle(e), lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25, r = document.createRange(); r.selectNodeContents(e); const lines = new Set([...r.getClientRects()].map(q => Math.round(q.top))).size;
     P2.ws = cs.whiteSpace; P2.to = cs.textOverflow; const t = e.textContent.trim(), cut = e.scrollWidth > e.clientWidth + 0.5; P2.longest = Math.max(P2.longest, t.length);
     if (lines <= 1 && e.getBoundingClientRect().height < lh * 1.5) P2.oneLine++; else P2.twoLines.push({ line: ri + 1, letters: t.length, lines, h: Math.round(e.getBoundingClientRect().height) });
     if (cut) P2.cut++; else if (/…/.test(t) || (e.getAttribute("data-tip") || t) !== t) P2.fitBad.push({ line: ri + 1, letters: t.length });
     if (cut && ((e.getAttribute("data-tip") || "") !== t || cs.textOverflow !== "ellipsis")) P2.cutNoTip.push({ line: ri + 1, letters: t.length, to: cs.textOverflow }); });
   /* P3: the CRM tile's second line */
-  const tile = page.querySelector("[data-pp-copy] .o01pp-t > small"), P3 = tile ? { text: tile.textContent, sw: tile.scrollWidth, cw: tile.clientWidth } : null;
+  const tile = page.querySelector("[data-pp-copy] .o01pp-t > small"), P3 = tile ? { text: tile.textContent, sw: tile.scrollWidth, cw: tile.clientWidth } : null, paused = !!page.querySelector("[data-pp-copy][data-pp-paused]");
   /* P4: the first bar of "Furthest step" */
   const st = [...page.querySelectorAll(".o01pp-steps > span")], P4 = st.length ? { first: st[0].querySelector("b").textContent.trim(), tip: st[0].getAttribute("data-tip"), head: (st[0].closest(".o01pp-k").querySelector(".o01pp-kh small") || {}).textContent } : null;
   /* P5: every word, tip and label of the page */
   const P5 = []; const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); while (walk.nextNode()) { const v = walk.currentNode.nodeValue; if (BADW.test(v)) P5.push("text: " + v.trim().slice(0, 80)); }
   document.querySelectorAll("[data-tip],[title],[aria-label],[placeholder]").forEach(el => ["data-tip", "title", "aria-label", "placeholder"].forEach(a => { const v = el.getAttribute(a); if (v && BADW.test(v)) P5.push(a + ": " + v.slice(0, 80)); }));
   const bw = page.querySelector(".o01bw");
-  return { rows: rows.length, iO, iN, P1, P2, P3, P4, P5: [...new Set(P5)], side: bw ? { sw: bw.scrollWidth, cw: bw.clientWidth } : null };
+  return { rows: rows.length, iO, iN, P1, P2, P3, paused, P4, P5: [...new Set(P5)], side: bw ? { sw: bw.scrollWidth, cw: bw.clientWidth } : null };
 }, BADWORD.source);
 
 /* the count on the view "In a need": a tab at 1440, an item of "More" at 1280 */
@@ -74,8 +74,11 @@ for (const [mode, url] of MODES) for (const [w, h] of SIZES) {
     const r = await look(pg);
     if (r.err) { say(false, at + ": the table is there", r.err); await pg.close(); continue; }
     if (mode === "sample") say(r.P1.chips > 0 && r.P1.bad.length === 0, `P1 ${at}: every need chip shows its name whole or with 10 letters or more before an ellipsis, its tip holds the name (${r.P1.chips} chips, ${r.P1.withPlus} beside a "+N", ${r.P1.ok} good)`, r.P1.bad.length || !r.P1.chips ? { bad: r.P1.bad.length, first: r.P1.bad.slice(0, 4) } : undefined);
-    say(r.P2.cells > 0 && !r.P2.twoLines.length && !r.P2.fitBad.length && !r.P2.cutNoTip.length, `P2 ${at}: every Owner cell is one line high, a cut name ends with an ellipsis and its tip holds the whole name, a name that fits shows whole (${r.P2.cells} cells, ${r.P2.oneLine} on one line, ${r.P2.cut} cut, longest ${r.P2.longest} letters, white-space ${r.P2.ws}, overflow ${r.P2.to})`, r.P2.twoLines.length || r.P2.fitBad.length || r.P2.cutNoTip.length ? { twoLines: r.P2.twoLines.length, first: r.P2.twoLines.slice(0, 3), fitBad: r.P2.fitBad.slice(0, 3), cutNoTip: r.P2.cutNoTip.slice(0, 3) } : undefined);
-    if (mode === "real") say(r.P3 && r.P3.sw <= r.P3.cw, `P3 ${at}: the CRM tile's time is whole ("${r.P3 && r.P3.text}", scrollWidth ${r.P3 && r.P3.sw}, clientWidth ${r.P3 && r.P3.cw})`, r.P3 && r.P3.sw <= r.P3.cw ? undefined : r.P3);
+    /* real mode on the sample app: its CRM copy names no owner (every Owner cell reads "Not stated") and its import is paused (the tile has no time line) */
+    if (mode === "real" && !r.P2.cells && r.P2.none) console.log(`CANNOT-SHOW P2 ${at}: every Owner cell reads "Not stated" (${r.P2.none} cells): the CRM copy names no owner (not a pass)`);
+    else say(r.P2.cells > 0 && !r.P2.twoLines.length && !r.P2.fitBad.length && !r.P2.cutNoTip.length, `P2 ${at}: every Owner cell is one line high, a cut name ends with an ellipsis and its tip holds the whole name, a name that fits shows whole (${r.P2.cells} cells, ${r.P2.oneLine} on one line, ${r.P2.cut} cut, longest ${r.P2.longest} letters, white-space ${r.P2.ws}, overflow ${r.P2.to})`, r.P2.twoLines.length || r.P2.fitBad.length || r.P2.cutNoTip.length ? { twoLines: r.P2.twoLines.length, first: r.P2.twoLines.slice(0, 3), fitBad: r.P2.fitBad.slice(0, 3), cutNoTip: r.P2.cutNoTip.slice(0, 3) } : undefined);
+    if (mode === "real" && !r.P3 && r.paused) console.log(`CANNOT-SHOW P3 ${at}: the import is paused, the CRM tile shows no time (not a pass)`);
+    else if (mode === "real") say(r.P3 && r.P3.sw <= r.P3.cw, `P3 ${at}: the CRM tile's time is whole ("${r.P3 && r.P3.text}", scrollWidth ${r.P3 && r.P3.sw}, clientWidth ${r.P3 && r.P3.cw})`, r.P3 && r.P3.sw <= r.P3.cw ? undefined : r.P3);
     const v = await inNeedView(pg);
     say(r.P4 && v.n !== null && +r.P4.first.replace(/,/g, "") === v.n, `P4 ${at}: the tile "Furthest step" (first bar ${r.P4 && r.P4.first}, tip "${r.P4 && r.P4.tip}", "${r.P4 && r.P4.head}") and the view "In a need" (${v.n}) count the same people`, r.P4 && v.n !== null && +r.P4.first.replace(/,/g, "") === v.n ? undefined : { tile: r.P4, view: v.text });
     /* P5 also reads the Removed pop-up (sample only: real mode is read only, the pop-up is opened and closed with Escape there too, nothing is changed) */

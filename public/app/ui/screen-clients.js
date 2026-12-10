@@ -106,7 +106,7 @@
   const pct = s => { const o = s && s.run && s.run.progress && s.run.progress.objects; if (!o) return null; let t = 0, r = 0; Object.keys(o).forEach(k => { t += o[k].total || 0; r += o[k].read || 0; }); return t ? Math.round(100 * r / t) : null; };
   function crmTile(K) {
     const s = Q.status, run = s && s.run, p = pct(s), bad = s && s.lastFailed;
-    const line = Q.phase === "empty" && !run ? "Not imported yet" : run ? (p != null ? `${p}%` : "Importing") : !s ? "Reading" : s.syncedAt ? agoIso(s.syncedAt) : bad ? "No answer" : "Not imported yet";
+    const line = Q.phase === "empty" && !run ? "Not synced" : run ? (p != null ? `${p}%` : "Importing") : !s ? "Reading" : s.syncedAt ? agoIso(s.syncedAt) : bad ? "No answer" : "Not synced";
     const tip = run ? "The copy is being read from the CRM" : s && s.syncedAt ? "Synced with the CRM " + agoIso(s.syncedAt) : bad ? "The last sync did not finish" : "No import has run yet";
     const btn = Q.phase === "empty" && !run ? "" : run ? `<button class="btn icon sm" data-cls-stop data-tip="Stop the import" style="margin-left:auto">${K.ic("square")}</button>` : `<button class="btn icon sm" data-cls-sync data-tip="Sync now" style="margin-left:auto">${K.ic("refresh-cw")}</button>`;
     const g = s && s.logos, lg = g ? ` Logos read from the clients' web domains: ${fmt(g.found)} found, ${fmt(g.none)} none, ${fmt(g.unknown)} to read.` : "";

@@ -19,6 +19,8 @@ async function world(mode, w, h, db) {
   p.on("pageerror", e => W.errs.push(String(e.message).slice(0, 200)));
   await p.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => { W.outside.push(new URL(r.request().url()).hostname); r.abort(); });
   await p.route(u => new URL(u).pathname.startsWith("/api/"), async r => { const q = r.request(), U = new URL(q.url()), pa = U.pathname, J = (c, v) => r.fulfill({ status: c, contentType: "application/json", body: JSON.stringify(v) });
+    /* the views the CRM connector offers are read from the app's own server (server/app/routes/v3/crm-views.mjs), no CRM call: answered with none */
+    if (pa === "/api/v3/crm/views" && q.method() === "GET") return J(200, { views: [] });
     if (/crm/i.test(pa) && pa !== "/api/v3/crm") { W.live.push(q.method() + " " + pa); if (q.method() !== "GET") W.writes.push(q.method() + " " + pa); return J(503, { error: { code: "unavailable", message: "no CRM in this test" } }); }
     if (pa === "/api/v3/crm") return mode === "real" ? J(200, { mode: "real", available: false, reason: "no CRM in this test" }) : J(404, { error: { code: "not-found", message: "sample mode in this test" } });
     if (pa === "/api/v3/boot") return J(404, { error: { code: "not-found", message: "the store of this test answers on the state route" } });

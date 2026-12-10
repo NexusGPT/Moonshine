@@ -1,14 +1,16 @@
-// The members fixed in this round:
+// What this script checks:
 //   C. the client page's conversations (screen-client.js threads): x.inbox `c.person` (a place in K.D.people) no longer names a person there, and
 //      a conversation whose thread the Inbox does not show is not listed;
 //   O. x.inbox `c.own` (a place in K.T.members): in real mode a stored colleague's place that is not the reader names nobody ("A colleague").
 //   N. ui.person `notes` (screen-person.js nkey): in real mode a person with no CRM id (a People Data Labs person) was keyed by its place.
 // The store is answered inside the page (as drive-inbox-made.mjs does): boot 404, state GET = the scenario, PUTs kept in memory, the mode answer;
-// every other non-GET /api is answered 503, other GET /api go to the server of APP_REAL (the copy over an invented database); nothing leaves
-// this computer. Invented data only; this file prints ids and counts, never a name.
-// APP_BASE: sample mode; APP_REAL: real mode. EMPTY_PUB=<folder>: serve that copy of public/ (the red runs). SIZES=1440x900,1280x800.
+// the copy's answer for the invented client (one record, no CRM need); every other non-GET /api is answered 503, other GET /api go to the
+// server of APP_REAL; nothing leaves this computer. Invented data only; this file prints ids and counts, never a name.
+// APP_BASE: sample mode (opened with nostore=1: the page reads and writes no document); APP_REAL: real mode. EMPTY_PUB=<folder>: serve that
+// copy of public/ (the red runs). SIZES=1440x900,1280x800.
 import "./lib/env.mjs";
-import { loadWrites } from "./uid-load.mjs"; 
+/* a load writes no document (allow: keys a step lets it write): a need stored without a uid gets one in the page only (data.js), written at the next save of the list */
+const loadWrites = (docs, puts, allow = []) => { const written = Object.keys(puts || {}).filter(k => !allow.includes(k)); return { ok: written.length === 0, written }; };
 import fs from "node:fs"; import http from "node:http"; import path from "node:path"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
@@ -39,12 +41,15 @@ async function page(o) {
     if (p === "/api/v3/crm") return J(200, o.sample ? { mode: "sample", available: false, reason: "sample mode" } : { mode: "real", available: false, reason: "CRM is not connected" });
     if (p.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "CRM is not connected" });
     if (p === "/api/v3/copy/team") return J(200, { people: [], teams: [], total: 0, at: null });
+    if (p === "/api/v3/copy/client") return new URL(q.url()).searchParams.get("name") === CLIENT ? J(200, RECORD) : J(200, { mode: "real", available: false, reason: "The copy does not hold this record" });
+    if (p === "/api/v3/copy/client/proposals") return J(200, { mode: "real", available: true, total: 0, rows: [] });
+    if (p === "/api/v3/copy/client/activity") return J(200, { mode: "real", available: true, total: 0, rows: [] });
     if (p === "/api/v3/unipile/accounts") return J(200, { accounts: [] });
     if (p === "/api/v3/outlook/status") return J(200, { connected: false, account: null, since: null });
     if (m !== "GET" || p.startsWith("/api/v3/ai/") || p.startsWith("/api/v3/people-search")) return J(503, { error: { code: "unavailable", message: "not reached in this test" } });
     return r.continue();
   });
-  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-inbox"}${o.arg ? "&" + o.arg : ""}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(o.wait || 1500);
+  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-inbox"}${o.arg ? "&" + o.arg : ""}${o.sample ? "&nostore=1" : ""}&nopdl=1`, { waitUntil: "load", timeout: 20000 }); await pg.waitForTimeout(o.wait || 1500);
   return P;
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
@@ -53,8 +58,11 @@ const flush = async P => { await ev(P, () => window.AppStore.flush()); await P.p
 const tap = async (P, sel) => { await P.pg.click(sel); await P.pg.waitForTimeout(450); };
 const FIX = f => JSON.parse(fs.readFileSync(path.join(here, "fixtures", f), "utf8"));
 const IDEAL = FIX("empty3-store-ideal.json"), PEOPLE = FIX("inbox-made-people.json"), clone = v => JSON.parse(JSON.stringify(v));
-/* a fourth invented need for a client the copy over the invented database holds (as drive-empty.mjs opens it), at place 3 */
-const CLIENT = "Invented Company bmi", N3 = { ...clone(IDEAL["x.needs"].d[0]), need: "Invented role D", client: CLIENT, i: 3, people: [], own: [] };
+/* a fourth invented need, at place 3, for the invented client the copy answer above holds (one client record, no CRM need, so its needs
+   on the client page are the needs of Moonshine whose client name agrees) */
+const CLIENT = "Invented Company bmi";
+const RECORD = { mode: "real", available: true, syncedAt: "2026-12-07T07:00:00.000Z", client: { id: "company:990002", crmNumber: "990002", name: CLIENT, state: { code: 1, label: "Client" }, town: "", country: "", sector: "", domain: "", owner: null, lastContact: null }, contacts: [], teams: [], needs: [], proposals: { total: 0, rows: [] }, placed: [], activity: { total: 0, rows: [] } };
+const N3 = { ...clone(IDEAL["x.needs"].d[0]), need: "Invented role D", client: CLIENT, i: 3, people: [], own: [] };
 const store = (order, inbox) => { const d = clone(IDEAL); d["x.needs"] = { ...d["x.needs"], d: [...d["x.needs"].d, clone(N3)] }; const byId = new Map(PEOPLE.map(p => [p.bo.id, p])); d.data.d.people = order.map(id => clone(byId.get(id)));
   if (inbox) d["x.inbox"] = { v: 1, d: inbox }; else delete d["x.inbox"]; return d; };
 const ORDER = ["bo-inv-1", "bo-inv-2", "bo-inv-3", "bo-inv-4", "bo-inv-5"], OTHER = ["bo-inv-5", "bo-inv-3", "bo-inv-1", "bo-inv-4", "bo-inv-2"], GONE = ["bo-inv-1", "bo-inv-3", "bo-inv-4", "bo-inv-5"];
@@ -79,7 +87,7 @@ for (const size of SIZES) { const SZ = size.join("x");
     const P = await open(size, docs); const r = await conv(P); const w1 = Object.keys(P.puts); const errs = P.errs.slice(); await close(P);
     const Q = await open(size, { ...docs, ...P.puts }); const w2 = Object.keys(Q.puts); errs.push(...Q.errs); await close(Q);
     say(r.tab && r.n === 0, `C1 ${SZ} real mode, the client page: a stored conversation of the old shape (a place only) is listed under nobody`, r);
-    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0 && errs.length === 0, `C1 ${SZ} the first load of the client page writes only x.needs, the stored list plus a uid per need; the second writes no document; no page error`, { first: w1, second: w2, lw1, errs: errs.slice(0, 2) }); }
+    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0 && errs.length === 0, `C1 ${SZ} neither load of the client page writes a document; no page error`, { first: w1, second: w2, lw1, errs: errs.slice(0, 2) }); }
   /* C2: a conversation stored with the person's identity but c.person at another place: named by the thread's own person, in any order; gone: not listed */
   { const inbox = { c: { "nt-x": cE(3, { person: 0 }) }, made: [{ id: "nt-x", p: 1, ch: "ol", need: 3, who: "bo:bo-inv-2", mode: "real" }] };
     for (const [nm, order, want] of [["the first order", ORDER, "bo-inv-2"], ["another order", OTHER, "bo-inv-2"], ["the person gone", GONE, null]]) {
@@ -101,7 +109,7 @@ for (const size of SIZES) { const SZ = size.join("x");
     const P = await person(size, docs, 0); const r = await notesOf(P); const w1 = Object.keys(P.puts); const errs = P.errs.slice(); await close(P);
     const Q = await person(size, { ...docs, ...P.puts }, 0); const w2 = Object.keys(Q.puts); errs.push(...Q.errs); await close(Q);
     say(r.tab && !r.notes.includes("Invented old note"), `N1 ${SZ} real mode, the person page: a note kept by a place only is shown on nobody`, r);
-    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0 && errs.length === 0, `N1 ${SZ} the first load of the person page writes only x.needs, the stored list plus a uid per need; the second writes no document; no page error`, { first: w1, second: w2, lw1, errs: errs.slice(0, 2) }); }
+    const lw1 = loadWrites(docs, P.puts); say(lw1.ok && w2.length === 0 && errs.length === 0, `N1 ${SZ} neither load of the person page writes a document; no page error`, { first: w1, second: w2, lw1, errs: errs.slice(0, 2) }); }
   /* N2: a note written through the page for the People Data Labs person; reload in another order: on the same person; the person gone: on nobody */
   { const docs = pstore(PORDER, null); const P = await person(size, docs, 0); await notesOf(P);
     await P.pg.fill("#view [data-pn-note]", "Invented new note").catch(e => P.errs.push("no box: " + e.message.slice(0, 60))); await tap(P, "#view [data-pn-addnote]").catch(e => P.errs.push("no add: " + e.message.slice(0, 60)));
@@ -112,8 +120,10 @@ for (const size of SIZES) { const SZ = size.join("x");
     say(r3.notes.includes("Invented new note") && !r0.notes.includes("Invented new note") && errs.length === 0, `N2 ${SZ} reload with the people in another order: the note is on the same person (now place 3), not on the person now at place 0`, { at3: r3, at0: r0, errs: errs.slice(0, 2) });
     const d3 = { ...pstore(PGONE, null), "ui.person": ui }; const G = await person(size, d3, 0); const rg = await notesOf(G); const eg = G.errs; await close(G);
     say(!rg.notes.includes("Invented new note") && eg.length === 0, `N2 ${SZ} the person gone: the note is on nobody (place 0 checked)`, { rg, errs: eg.slice(0, 2) }); }
-  /* N3: sample mode as today: a note kept by the place 0 shows on the person at place 0 */
-  { const P = await person(size, { "ui.person": { v: 1, d: { add: {}, out: {}, sc: {}, ch: "all", notes: { "0": [{ t: "Invented sample note", at: "1 December" }] } } } }, 0, true); const r = await notesOf(P); const errs = P.errs; await close(P);
+  /* N3: sample mode (nostore=1, nothing loaded): a note put in the page's ui.person under the place 0 shows on the person at place 0 */
+  { const P = await person(size, {}, 0, true);
+    await ev(P, () => { const d = window.AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1); d.notes = d.notes || {}; d.notes["0"] = [{ t: "Invented sample note", at: "1 December" }]; window.APP.redraw(); });
+    await P.pg.waitForTimeout(400); const r = await notesOf(P); const errs = P.errs; await close(P);
     say(r.notes.includes("Invented sample note") && errs.length === 0, `N3 ${SZ} sample mode: a note kept by its place shows as today`, { r, errs: errs.slice(0, 2) }); }
   /* O1: real mode, a stored c.own at a colleague's place that is not the reader: "A colleague", no guessed name, no page error */
   { const docs = store(ORDER, { c: { "nt-o": cE(0, { own: 1, status: "waiting" }) }, made: [{ id: "nt-o", p: 1, ch: "ol", need: 0, who: "bo:bo-inv-2", mode: "real" }] });
@@ -122,7 +132,7 @@ for (const size of SIZES) { const SZ = size.join("x");
       return { colleague: /A colleague/.test(t + tips), undef: /\bundefined\b/.test(t + tips), row: !!document.querySelector('#view .o01ib-r[data-s-th="nt-o"]') }; });
     const w = Object.keys(P.puts).filter(k => k !== "x.inbox"), lwo = loadWrites(docs, P.puts, ["x.inbox"]); const errs = P.errs; await close(P);
     say(r.row && r.colleague && !r.undef && errs.length === 0, `O1 ${SZ} real mode: a stored colleague's place that is not the reader shows "A colleague", nothing undefined, no page error`, { r, errs: errs.slice(0, 2) });
-    say(lwo.ok, `O1 ${SZ} opening it writes no other document than x.inbox and x.needs (the stored list plus a uid per need)`, { w, lwo }); }
+    say(lwo.ok, `O1 ${SZ} opening it writes no other document than x.inbox`, { w, lwo }); }
   /* O2: sample mode as today: a sample thread held by a colleague names that colleague, never "A colleague" */
   { const P = await page({ size, sample: true, docs: {}, arg: "state=beside" }); const r = await ev(P, () => { const t = ((document.querySelector("#view") || {}).innerText || ""); return { colleague: /A colleague/.test(t), held: /'s thread|holds this thread|Held by /.test(t) }; }); const errs = P.errs; await close(P);
     say(!r.colleague && r.held && errs.length === 0, `O2 ${SZ} sample mode: a colleague's thread names the colleague as today`, { r, errs: errs.slice(0, 2) }); }

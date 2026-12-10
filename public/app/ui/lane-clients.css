@@ -116,8 +116,9 @@ html.still .o01cls-page aside.o01cls-pn,html.still .o01cls-spin,html.still .o01c
 @media (prefers-reduced-motion:reduce){.o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:none!important}}
 html.still .o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:none!important}
 .o01cls-sync{flex:1 1 0;min-width:0}
-.o01cls-sync small{white-space:normal}
-.o01pp-k > .o01cls-sync > small{white-space:normal;overflow:visible;text-overflow:clip}
+/* the state of the copy is one line: the strip keeps its height; a line wider than the tile ends with an ellipsis, the tile's tip says it whole */
+.o01pp-k > .o01cls-sync > small{white-space:nowrap;overflow:hidden}
+.o01cls-sync small>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 .o01cls-page.o01nd aside.o01cls-pn{position:sticky;top:0;align-self:start;margin:calc(-1 * var(--pad)) calc(-1 * var(--pad)) 0 0;height:calc(100vh - 52px);border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none}
 .o01cls-page .o01nt-q{position:relative}

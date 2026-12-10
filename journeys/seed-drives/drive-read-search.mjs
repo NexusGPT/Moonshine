@@ -2,15 +2,13 @@
 // searches screen shows its reading: added values tagged and searched, unsure values dashed until kept, the set-aside line, the fallback.
 // Headless. Every route the page asks is answered inside this test (the AI route, the sentence service); a request leaving localhost is
 // aborted. A fresh test copy of the store per run (store=wrs-<n>&nopdl=1): Run search asks the AI only with the store on (nostore=1 asks nothing).
-// OLD=1 serves the files before this change (OLDDIR) to see the checks go red.
-// SHOTS=<folder> writes the captures. SKIP_R9=1 leaves out R9 (the earlier journeys, each run apart).
+// SHOTS=<folder> writes the captures.
 import "./lib/env.mjs";
 import { sampleScope } from "./lib/scope.mjs";
-import path from "node:path"; import fs from "node:fs"; import { spawnSync } from "node:child_process"; import { fileURLToPath } from "node:url";
-const HERE = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(HERE, "../..");
+import path from "node:path"; import fs from "node:fs"; import { fileURLToPath } from "node:url";
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
 const BASE = process.env.APP_BASE || "http://localhost:5173/app/ui/index.html", SCOPE  = "wrs-" + (Date.now() % 1000000), SHOTS = process.env.SHOTS || "";
-const OLDDIR = process.env.OLDDIR || path.resolve(APP, "../runs/night/lanes/v3/wire-read-search/orig");
 const SENT = "Senior FDE in Belgium with 5 years, engineering studies, French or Dutch, analytical, under 35, start in March, no interns";
 const SAY = [["FDE", "job title"], ["Belgium", "location"], ["5 years", "years of experience"], ["French", "languages"], ["Dutch", "languages"], ["under 30", "years of experience"], ["freelances", "keyword"]];
 const V = (value, words, origin = "said", sure = true) => ({ value, words, origin, sure, intended_field: null });
@@ -32,13 +30,12 @@ const runShape = (url, o) => /\/run$/.test(new URL(url).pathname) ? { runId: "ru
 const b = await chromium.launch({ headless: true });
 const res = []; const line = (ok, name, info) => { res.push(ok); console.log(`${ok ? "OK    " : "FAILED"} ${name}${!ok && info ? " :: " + String(info).slice(0, 700) : ""}`); };
 async function page({ vp = { width: 1440, height: 900 }, mode = "full", delay = 1500 } = {}) {
-  const pg = await b.newPage({ viewport: vp }), errs = [], calls = []; pg.setDefaultTimeout(5000);
+  const pg = await b.newPage({ viewport: vp }), errs = [], calls = []; pg.setDefaultTimeout(5000); pg.setDefaultNavigationTimeout(30000); /* a page load may be slow on a busy machine */
   await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   pg.on("pageerror", e => errs.push("PAGEERROR " + String(e).slice(0, 200))); pg.on("console", m => { if (m.type() === "error") errs.push(m.text().slice(0, 200)); });
-  if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.route(u => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u.toString()) && !/^(data|blob):/.test(u.toString()), r => r.abort());
   await pg.route("**/api/v3/ai/**", async r => { const u = r.request().url();
-    if (/\/ai\/write-search/.test(u)) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ available: false, reason: "not set up in this check" }) }); /* search-screen part D: the page asks write-search first; its contract answers 200 available: false (not a 503), then the page reads with read-search as before */
+    if (/\/ai\/write-search/.test(u)) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ available: false, reason: "not set up in this check" }) }); /* the page asks write-search first; its contract answers 200 available: false (not a 503), then the page reads with read-search as before */
     if (!/\/ai\/read-search/.test(u)) { pg.__otherAI = (pg.__otherAI || 0) + 1; return r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ available: false }) }); }
     let body = {}; try { body = JSON.parse(r.request().postData() || "{}"); } catch (e) { body = {}; } calls.push({ t: Date.now(), body });
     const m = pg.__mode || mode; if (m === "never") return; /* never answers */
@@ -64,7 +61,7 @@ const openCrit = pg => pg.evaluate(() => { const o = document.querySelector("[da
 const waitOpen = async (pg, ms = 20000) => { const t0 = Date.now(); let read = -1;
   while (Date.now() - t0 < ms) { if (await pg.locator("[data-s-read]").count()) { read = Date.now() - t0; break; } await pg.waitForTimeout(150); } if (read < 0) return -1;
   await pg.click("[data-s-read] [data-s-go]"); const t1 = Date.now(); while (Date.now() - t1 < 6000) { const c = await cur(pg); if (/v-o01-searches(\s|$)/.test(c.scr)) { await openCrit(pg); return read; } await pg.waitForTimeout(150); } return -1; };
-/* part D: the criteria are read in the opened criteria of the search's page (was: the bar of the in-between page): values (.o01sr-v), the "added" tag, and the
+/* the criteria are read in the opened criteria of the search's page: values (.o01sr-v), the "added" tag, and the
    suggestions not searched yet (the dashed chips of the Suggested row, [data-ai-sug]) */
 const bar = async pg => { await openCrit(pg); return pg.evaluate(() => { const cb = document.querySelector("[data-crit-open]"); if (!cb) return null; const chips = [...cb.querySelectorAll(".o01sr-cr2 .o01sr-v:not(.add):not(.any):not(.in):not(.sug)")].map(x => ({ t: x.textContent.trim(), added: !!x.querySelector("[data-ai-added]") }));
   const uns = [...cb.querySelectorAll("[data-ai-sug]")].map(x => { const cs = getComputedStyle(x); return { t: x.textContent.trim(), dashed: cs.outlineStyle === "dashed" || cs.borderStyle.includes("dashed") }; });
@@ -90,7 +87,7 @@ try { const { pg, calls } = A; await openSearch(pg, scope("a"));
   if (!wt || !/Reading your sentence/.test(wt.t)) R1.push("no waiting state: " + JSON.stringify(wt));
   await pg.click(".o01bx [data-s-run]", { force: true, timeout: 1000 }).catch(() => {}); await pg.keyboard.press("Meta+Enter"); /* a second click and mod Enter while it reads */
   const at = await waitOpen(pg); if (at < 0) R1.push("the search did not open"); await pg.waitForTimeout(600);
-  const c = await cur(pg); if (c.st !== "one") R1.push("state " + c.st); /* part D: the page of the search (was: the in-between page, state confirm) */
+  const c = await cur(pg); if (c.st !== "one") R1.push("state " + c.st); /* the page of the search */
   if (calls.length !== 1) R1.push("calls " + calls.length); if (calls[0] && calls[0].body.sentence !== SENT) R1.push("sentence sent " + JSON.stringify(calls[0].body));
   it = await last(pg); if (!it || it.text !== SENT) R1.push("stored text " + (it && it.text));
   if (it) { const F = it.fields || {}, has = (id, side, v) => !!(F[id] && (F[id][side] || []).includes(v));
@@ -123,7 +120,7 @@ try { const { pg, calls } = A; await openSearch(pg, scope("a"));
     if (/young|under 35/i.test(B0.text)) R5.push("protected trait in the bar"); }
   await shot(pg, "1440-added-unsure-aside");
   /* R4: Keep and Not this, on a click only */
-  /* part D: Keep (the chip itself) and Not this (its x) sit on each dashed chip of the Suggested row (was: a small menu opened by a click on the chip) */
+  /* Keep (the chip itself) and Not this (its x) sit on each dashed chip of the Suggested row */
   if (await pg.locator("[data-ai-sug]", { hasText: "Dutch" }).count()) {
     const m = await pg.evaluate(() => [...document.querySelectorAll("[data-ai-sug]")].map(x => [!!x.querySelector("[data-ai-keep]"), (x.querySelector("[data-ai-not]") || {}).getAttribute ? x.querySelector("[data-ai-not]").getAttribute("aria-label") : null])); if (!m.length || !m.every(x => x[0] && x[1] === "Not this")) R4.push("Keep and Not this " + JSON.stringify(m));
     await shot(pg, "1440-unsure-menu");
@@ -161,7 +158,7 @@ const R6 = [];
 for (const mode of ["off", "fail", "never"]) { const P = await page({ mode, delay: 300 });
   try { const { pg, calls, errs } = P; await openSearch(pg, scope("f-" + mode)); await setText(pg, SENT); const t0 = Date.now(); await pg.click(".o01bx [data-s-run]");
     const at = await waitOpen(pg, 46000); await pg.waitForTimeout(600); 
-    if (at < 0) R6.push(mode + ": did not open"); if (mode === "never" && (at < 39500 || at > 43500)) R6.push("never: read after " + at + " ms"); /* writer-wait W6: 40 s (was 19.5 to 23.5 s for 20 s) */
+    if (at < 0) R6.push(mode + ": did not open"); if (mode === "never" && (at < 39500 || at > 43500)) R6.push("never: read after " + at + " ms"); /* the reading waits 40 s for the engine */
     const i = await last(pg), F = (i && i.fields) || {};
     if (!i || i.text !== SENT) R6.push(mode + ": sentence lost " + (i && i.text));
     if (!((F.titles || {}).inc || []).includes("FDE") || !((F.loc || {}).inc || []).includes("Belgium") || JSON.stringify((F.years || {}).range) !== "[5,30]") R6.push(mode + ": not the box's pieces " + JSON.stringify(F));
@@ -182,7 +179,7 @@ const R4b = [];
   await openSearch(pg, scope("r4b")); await setText(pg, "FDE in Belgium, no freelancers"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(700);
   let i = await last(pg), bd = await body(pg, i); if (i.fields.emp || bd.criteria.fields.emp) R4b.push("sent before Keep " + JSON.stringify(bd.criteria.fields.emp));
   const B = await bar(pg); if (!B.uns.some(x => /Contract/.test(x.t) && x.dashed)) R4b.push("no dashed Contract " + JSON.stringify(B.uns)); if (!/^1 suggested value, not searched yet/.test(B.line || "")) R4b.push("count line " + JSON.stringify(B.line));
-  await pg.locator("[data-ai-sug]", { hasText: "Contract" }).locator("[data-ai-keep]").click(); await pg.waitForTimeout(400); /* part D: Keep on the dashed chip (was: a menu) */
+  await pg.locator("[data-ai-sug]", { hasText: "Contract" }).locator("[data-ai-keep]").click(); await pg.waitForTimeout(400); /* Keep on the dashed chip */
   i = await last(pg); bd = await body(pg, i); if (!(bd.criteria.fields.emp && bd.criteria.fields.emp.exc.includes("Contract"))) R4b.push("not sent after Keep " + JSON.stringify(bd.criteria.fields));
 } catch (e) { R4b.push(String(e).slice(0, 200)); } await P.pg.close(); }
 line(!R4b.length, "R4b an unsure value in emp exclude is not sent until kept, and is sent after Keep; the line counts the waiting suggestions", R4b.join(" | "));
@@ -233,11 +230,11 @@ const F = { 1: [], 2: [], 3: [], 4: [], 5: [] };
   if (JSON.stringify((Fd.titles || {}).inc) !== '["Consultant"]') F[2].push("titles " + JSON.stringify(Fd.titles));
   const B = await bar(pg); if (B && B.chips.filter(x => /^Consultant/.test(x.t)).length !== 1) F[2].push("Consultant shown " + JSON.stringify(B.chips));
   /* F3: the block, its chip and its action; no plain "No field for" line */
-  const ev = await pg.evaluate(() => { const b = document.querySelector("[data-ai-eval]"), cb = document.querySelector("[data-crit-open]"); return b ? { h: b.querySelector("[data-ai-evt]") ? b.querySelector("[data-ai-evt]").textContent.trim() : "", chips: [...b.querySelectorAll(".o01sr-evc")].map(c => ({ t: c.querySelector(".o01sr-evt").textContent.trim(), a: (c.querySelector("[data-ai-addcrit]") || {}).textContent, dashed: getComputedStyle(c).outlineStyle === "dashed", solid: getComputedStyle(c).borderTopStyle === "solid" && getComputedStyle(c).borderLeftWidth === getComputedStyle(c).borderTopWidth })), card: b.classList.contains("card"), under: !!cb && cb.contains(b) && !!b.closest(".o01sr-crl-notes"), /* part D: in the notes under the opened criteria */ line: (document.querySelector("[data-ai-line]") || {}).textContent || "" } : null; });
+  const ev = await pg.evaluate(() => { const b = document.querySelector("[data-ai-eval]"), cb = document.querySelector("[data-crit-open]"); return b ? { h: b.querySelector("[data-ai-evt]") ? b.querySelector("[data-ai-evt]").textContent.trim() : "", chips: [...b.querySelectorAll(".o01sr-evc")].map(c => ({ t: c.querySelector(".o01sr-evt").textContent.trim(), a: (c.querySelector("[data-ai-addcrit]") || {}).textContent, dashed: getComputedStyle(c).outlineStyle === "dashed", solid: getComputedStyle(c).borderTopStyle === "solid" && getComputedStyle(c).borderLeftWidth === getComputedStyle(c).borderTopWidth })), card: b.classList.contains("card"), under: !!cb && cb.contains(b) && !!b.closest(".o01sr-crl-notes"), /* in the notes under the opened criteria */ line: (document.querySelector("[data-ai-line]") || {}).textContent || "" } : null; });
   if (!ev || ev.h !== "To evaluate, not searched" || !ev.under || ev.chips.length !== 1 || ev.chips[0].t !== "top of class" || !/Add as criterion/.test(ev.chips[0].a || "") || ev.chips[0].dashed || !ev.chips[0].solid || !ev.card || /No field for/.test(ev.line)) F[3].push("block " + JSON.stringify(ev));
   await shot(pg, "r3-1440-confirm-own-sentence");
   /* F4: the panel's pencil and Add, and its lines as links */
-  /* part D: the need's criteria open beside the list ("Assessment criteria of the need" when scored, "Set the criteria" when not): each line with a pencil to the Criteria screen, "Add a criterion" */
+  /* the need's criteria open beside the list ("Assessment criteria of the need" when scored, "Set the criteria" when not): each line with a pencil to the Criteria screen, "Add a criterion" */
   await pg.click("[data-sr-setcrit]"); await pg.waitForTimeout(500);
   const pn = await pg.evaluate(() => { const a = document.querySelector("[data-crit-panel]"); if (!a) return null; const rows = a.querySelectorAll("[data-cp-row]"), links = a.querySelectorAll('[data-cp-row] a[data-go="o01-criteria"]'), d = a.querySelector('.o01sr-cpa[data-go="o01-criteria"]'); return { edit: links[0] && links[0].dataset.tip, add: d && d.textContent.trim(), links: links.length, rows: rows.length }; });
   if (!pn || pn.edit !== "Change it on the Criteria screen" || pn.add !== "Add a criterion" || !pn.links || pn.links !== pn.rows) F[4].push("panel " + JSON.stringify(pn));
@@ -294,7 +291,6 @@ const pick = async (pg, id, v) => { await pg.click(`[data-sr-when="${id}"]`); aw
 } catch (e) { F6.d.push(String(e).slice(0, 200)); } await P.pg.close(); }
 /* a widen keeps it: the sample search, nostore=1, the people search answered inside the page (as drive-search-widen.mjs) */
 { const pg = await b.newPage({ viewport: { width: 1440, height: 900 } }); const asks = []; try { pg.setDefaultTimeout(6000); await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort());
-  if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.addInitScript(() => { window.__appPdlFake = true; }); await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
   const Pp = (id, name) => ({ id, name, title: "Buyer", company: "Veldmark Foods", companyWebsite: "veldmark.test", location: "Ghent, Belgium", linkedin: "linkedin.com/in/" + id, years: 6, industry: "food and beverages", seniority: "senior", skills: ["Negotiation"], languages: ["French"], experience: [{ title: "Buyer", company: "Veldmark Foods", from: "2019", to: "", summary: "Invented role." }], education: [], place: { locality: "Ghent", region: "Flanders", country: "Belgium" } });
   const FIRST = [1, 2, 3, 4, 5].map(i => Pp("inv-w" + i, "Invented Person " + i));
@@ -323,7 +319,7 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
   await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { P.asks.push(1); const m = pg.__pdl; if (m === "never") return; await new Promise(z => setTimeout(z, 200));
     if (m === "400") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid", message: "A job title is required." } }) }).catch(() => {});
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: m === "zero" ? 0 : 40, people: m === "zero" ? [] : m === "three" ? [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")] : [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two")], notSearched: [] })) }).catch(() => {}); });
-  pg.__ans = T1([]); await openSearch(pg, scope("f7" + k)); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); /* part D: Run the search runs it */ const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await missOf(pg))) await pg.waitForTimeout(300); await pg.waitForTimeout(400); return P; } /* the line shows once the run has read its rows */
+  pg.__ans = T1([]); await openSearch(pg, scope("f7" + k)); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); /* Run the search runs it */ const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await missOf(pg))) await pg.waitForTimeout(300); await pg.waitForTimeout(400); return P; } /* the line shows once the run has read its rows */
 { const P = await f7page("a", "400"); try { const { pg } = P; const m = await missOf(pg), pc = await peopleCard(pg);
   if (!m || m.text !== "The people search did not run: A job title is required" || pc.rows || pc.smp || pc.ev) F7.a.push("400: " + JSON.stringify({ m, pc, asks: P.asks.length }));
   await shot(pg, "r3-1440-pdl-not-run"); const ly = await pg.evaluate(() => { const e = document.querySelector("[data-pdl-miss]"), c = getComputedStyle(e); return { left: c.borderLeftWidth, bg: c.backgroundColor, scroll: document.documentElement.scrollHeight > innerHeight + 1 }; });
@@ -334,15 +330,16 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
   if (m3 || !chip || st) F7.e.push("a run with people: " + JSON.stringify({ m3, chip, st }));
 } catch (e) { F7.a.push(String(e).slice(0, 200)); } await P.pg.close(); }
 { const P = await f7page("b", "never"); try { const m = await missOf(P.pg), pc = await peopleCard(P.pg); if (!m || m.text !== "The people search did not run: no answer after 25 seconds" || pc.rows || pc.smp) F7.b.push("no answer: " + JSON.stringify({ m, pc })); } catch (e) { F7.b.push(String(e).slice(0, 200)); } await P.pg.close(); }
-{ const P = await f7page("c", "zero"); try { const { pg } = P; const m = await missOf(pg), rows = await pg.locator(ROWS).count(), smp = await pg.locator(".o01sr-res .o01sr-smp").count();
-  if (!m || m.text !== "The people search found nobody with these criteria." || rows || smp) F7.c.push("zero: " + JSON.stringify({ m, rows, smp })); await shot(pg, "r3-1440-pdl-nobody");
+/* a run that found nobody: the search's page draws the block "No one matches these <n> search criteria" with what to loosen ([data-sr-lzs], screen-searches.js lzBlock) in place of the people table */
+{ const P = await f7page("c", "zero"); try { const { pg } = P; const z = await pg.evaluate(() => { const e = document.querySelector("[data-sr-lzs]"); return e ? (e.querySelector("h2") || {}).textContent || "" : null; }), rows = await pg.locator(ROWS).count(), smp = await pg.locator("#view .o01sr-smp").count(), st = ((await last(pg)) || {}).pdlMiss;
+  if (!z || !/^No one matches these \d+ search criteria$/.test(z) || rows || smp || !st || st.t !== "none") F7.c.push("zero: " + JSON.stringify({ z, rows, smp, st })); await shot(pg, "r3-1440-pdl-nobody");
 } catch (e) { F7.c.push(String(e).slice(0, 200)); } await P.pg.close(); }
 /* F7 final: 3 people are exactly those 3; the confirm state shows no count; nopdl shows its line; the seeded demo search is unchanged */
 { const P = await page({ delay: 200 }); const pg = P.pg; pg.__pdl = "three"; try {
   await pg.addInitScript(() => { window.__appPdlAsk = true; });
   await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { await new Promise(z => setTimeout(z, 200)); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: 40, people: [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")], notSearched: [] })) }).catch(() => {}); });
   pg.__ans = T1([]); await openSearch(pg, scope("f7f")); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]");
-  /* part D: before the run, the read box of a recruiter's search shows no count (the paid count is not asked here) and no sample tag, and one Run the search (was: the in-between page) */
+  /* before the run, the read box of a recruiter's search shows no count (the paid count is not asked here) and no sample tag, and one Run the search */
   for (let t = 0; t < 60 && !(await pg.locator("[data-s-read]").count()); t++) await pg.waitForTimeout(150);
   const cf = await pg.evaluate(() => ({ count: document.querySelectorAll("[data-s-count3]").length, smp: document.querySelectorAll("[data-s-read] .o01sr-smp, .o01sr-sh1 .o01sr-smp").length, btn: document.querySelectorAll("[data-s-read] [data-s-go]").length })); if (cf.count || cf.smp || cf.btn !== 1) F7.g.push("before the run " + JSON.stringify(cf));
   await waitOpen(pg); await pg.waitForTimeout(3500);
@@ -350,13 +347,12 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
   if (pc.rows !== 3 || pc.smp || !names.length || names.some(n => !/^Invented Person/.test(n))) F7.f.push("3 people " + JSON.stringify({ pc, names }));
 } catch (e) { F7.f.push(String(e).slice(0, 200)); } await pg.close(); }
 { const P = await page({ delay: 200 }); const pg = P.pg; try { pg.__ans = T1([]); await openSearch(pg, scope("f7i")); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(700);
-  await pg.waitForTimeout(2500); const m = await missOf(pg), pc = await peopleCard(pg); /* part D: Run the search ran it (was: Confirm and search) */
+  await pg.waitForTimeout(2500); const m = await missOf(pg), pc = await peopleCard(pg); /* Run the search ran it */
   if (!m || m.text !== "This page is opened without the people search." || pc.rows || pc.smp) F7.i.push("nopdl " + JSON.stringify({ m, pc }));
   const ch = await pg.evaluate(() => { const t = document.querySelector("#view").innerText; return { chat: document.querySelectorAll("[data-sr-chat]").length, count: ((document.querySelector("[data-sr-count]") || {}).textContent || "").trim(), best: /The best three on the criteria/.test(t), found: (t.match(/found [1-9]\d* (people|person)/g) || []) }; });
   if (ch.chat || ch.count !== "0" || ch.best || ch.found.length) F7.ch.push("no chat, nobody claimed " + JSON.stringify(ch));
 } catch (e) { F7.i.push(String(e).slice(0, 200)); } await pg.close(); }
 { const pg = await b.newPage({ viewport: { width: 1440, height: 900 } }); try { await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
-  if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.goto(BASE + "?view=o01-searches&chrome=0&nostore=1&state=confirm", { waitUntil: "load" }); await pg.waitForTimeout(1000);
   const c = await pg.evaluate(() => ({ count: (document.querySelector("[data-c-count]") || {}).textContent || "", smp: document.querySelectorAll(".o01sr-sh1 .o01sr-smp").length })); if (!/people match/.test(c.count) || !c.smp) F7.h.push("seeded confirm " + JSON.stringify(c));
   await pg.goto(BASE + "?view=o01-searches&chrome=0&nostore=1&state=one", { waitUntil: "load" }); await pg.waitForTimeout(1200); const pc = await peopleCard(pg); if (!pc.rows || !pc.smp) F7.h.push("seeded search people " + JSON.stringify(pc));
@@ -368,14 +364,13 @@ line(!F7.g.length, "F7g before the run, the read box of a recruiter's search sho
 line(!F7.i.length, "F7i nopdl: a recruiter's search shows \"This page is opened without the people search.\" and 0 rows", F7.i.join(" | "));
 line(!F7.ch.length, "F7ch a recruiter's search with an empty list: no search chat, a People count of 0, no best three", F7.ch.join(" | "));
 line(!F7.h.length, "F7h a seeded demo search keeps its sample count, tag and people", F7.h.join(" | "));
-line(!F7.c.length, "F7c 200 with 0 people: \"found nobody\" and no sample person listed", F7.c.join(" | "));
+line(!F7.c.length, "F7c 200 with 0 people: \"No one matches these n search criteria\", kept as found nobody, no person and no sample tag listed", F7.c.join(" | "));
 line(!F7.d.length, "F7d the line is kept with the run: still there after a reload", F7.d.join(" | "));
 line(!F7.e.length, "F7e a later run with people removes the line", F7.e.join(" | "));
 
 /* ---- G1: a search saved from a pasted job description works when the data file's need is cleared (no-sample-mode) ---- */
 const G1 = [], J1 = [];
 { const pg = await b.newPage({ viewport: { width: 1440, height: 900 } }); const errs = []; try { pg.on("pageerror", e => errs.push(String(e).slice(0, 200)));
-  if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
   await pg.route("**/api/v3/ai/**", r => r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' })); await pg.route("**/api/v3/autocomplete", r => r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.goto(BASE + "?view=o01-search&chrome=0&nostore=1&state=jd", { waitUntil: "load" }); await pg.waitForTimeout(900);
@@ -388,7 +383,7 @@ const G1 = [], J1 = [];
   if (d0 !== true || d1 !== true || d2 !== false || n1 !== n0) J1.push(JSON.stringify({ emptyAtOpen: d0, emptied: d1, typed: d2, storedWhileEmpty: n1 - n0 }));
   const vis = await pg.evaluate(() => [...document.querySelectorAll("[data-s-run]")].map(b => ({ sheet: !!b.closest(".o01sheet"), dis: b.disabled, w: b.getBoundingClientRect().width })));
   await pg.locator(".o01sheet [data-s-run]").first().click({ timeout: 5000 }).catch(e => G1.push("Run search " + JSON.stringify(vis))); await pg.waitForTimeout(1200);
-  /* Part E of the search screen: a sheet's Run search ends in the read box; the search is stored at "Run the search" */
+  /* a sheet's Run search ends in the read box; the search is stored at "Run the search" */
   for (let t = 0; t < 40 && !(await pg.locator("[data-s-read]").count()); t++) await pg.waitForTimeout(150); await pg.click("[data-s-read] [data-s-go]"); await pg.waitForTimeout(900);
   const r = await pg.evaluate(() => { const X = window.O01X, it = X.searches[X.searches.length - 1]; return { n: X.searches.length, way: it && it.way, text: it && it.text }; });
   if (errs.length || r.n !== n0 + 1 || r.way !== "jd" || r.text !== "Invented job text: a planner for rail works in Ghent") G1.push(JSON.stringify({ errs, n0, r }));
@@ -407,7 +402,7 @@ const PLAN = { available: true, ms: 3900, dropped: [], demoted: [], set_aside: [
   research: [], shares: { years: 51, field: 24 } };
 { const P = await page({ delay: 200 }); try { const { pg } = P; pg.__say = OSAY; pg.__ans = PLAN; await openSearch(pg, scope("plan")); await setText(pg, OWN.sentence); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(800);
   const v = await pg.evaluate(() => ({ reasons: [...document.querySelectorAll("[data-ai-reasons] p")].map(p => ({ t: p.textContent.trim(), icon: !!p.querySelector("svg, .ic") })), shares: [...document.querySelectorAll("[data-ai-share]")].map(x => [x.dataset.aiShare, x.textContent.trim()]),
-    ev: [...document.querySelectorAll("[data-ai-eval] .o01sr-evt")].map(x => x.textContent.trim()), order: (() => { const m = document.querySelector("[data-crit-open]"); return m ? [...m.querySelectorAll(".o01sr-crl-rows, [data-ai-eval], [data-ai-reasons]")].map(c => c.dataset.aiEval != null ? "eval" : c.dataset.aiReasons != null ? "reasons" : "criteria") : []; })() })); /* part D: the rows, then the notes under them */
+    ev: [...document.querySelectorAll("[data-ai-eval] .o01sr-evt")].map(x => x.textContent.trim()), order: (() => { const m = document.querySelector("[data-crit-open]"); return m ? [...m.querySelectorAll(".o01sr-crl-rows, [data-ai-eval], [data-ai-reasons]")].map(c => c.dataset.aiEval != null ? "eval" : c.dataset.aiReasons != null ? "reasons" : "criteria") : []; })() })); /* the rows, then the notes under them */
   if (JSON.stringify(v.reasons.map(r => r.t)) !== JSON.stringify([PLAN.reasons[0].why]) || !v.reasons.every(r => r.icon) || JSON.stringify(v.order) !== '["criteria","eval","reasons"]') PL[1].push(JSON.stringify(v));
   if (JSON.stringify(v.shares) !== JSON.stringify([["years", "51 of 100 profiles state their years"], ["field", "24 of 100 profiles state a study"]])) PL[2].push(JSON.stringify(v.shares));
   if (JSON.stringify(v.ev) !== '["Studied engineering","Top of his class"]') PL[4].push(JSON.stringify(v.ev));
@@ -417,12 +412,10 @@ const PLAN = { available: true, ms: 3900, dropped: [], demoted: [], set_aside: [
   const ly = await layout(pg); if (ly.leftEdge.length || ly.pageScroll) PL[2].push("layout 1280 " + JSON.stringify(ly));
 } catch (e) { PL[1].push(String(e).slice(0, 200)); } await P.pg.close(); }
 { const P = await page({ delay: 200 }); try { const { pg } = P; const a = T1([]); a.research = [{ term: "FDE", question: "What does FDE mean for a job title?" }]; pg.__ans = a; await openSearch(pg, scope("plan-rs")); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(700);
-  const r = await pg.evaluate(() => { const c = document.querySelector("[data-ai-research]"); return c ? { t: c.textContent.trim(), tip: c.getAttribute("title"), dashed: getComputedStyle(c).outlineStyle === "dashed", inTitles: !!c.closest('[data-cl-row="titles"]') } : null; }); /* part D: the Job titles row of the opened criteria */
+  const r = await pg.evaluate(() => { const c = document.querySelector("[data-ai-research]"); return c ? { t: c.textContent.trim(), tip: c.getAttribute("title"), dashed: getComputedStyle(c).outlineStyle === "dashed", inTitles: !!c.closest('[data-cl-row="titles"]') } : null; }); /* the Job titles row of the opened criteria */
   const bd = await pg.evaluate(() => window.O01PDL.selBody());
   if (!r || r.t !== "FDE" || r.tip !== "What does FDE mean for a job title?" || !r.dashed || !r.inTitles || JSON.stringify(bd).includes('"FDE"')) PL[3].push(JSON.stringify({ r, sent: JSON.stringify(bd).includes('"FDE"') }));
 } catch (e) { PL[3].push(String(e).slice(0, 200)); } await P.pg.close(); }
-/* the drawing's state 1 at both sizes, beside the built screen */
-if (SHOTS) for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) { const pg = await b.newPage({ viewport: vp }); try { await pg.goto("http://localhost:8793/14-search-plan/state-1.html", { waitUntil: "load" }); await pg.waitForTimeout(600); await pg.screenshot({ path: path.join(SHOTS, `r4-drawing-${vp.width}.png`) }); } catch (e) { console.log("      drawing capture " + vp.width + ": " + String(e).slice(0, 100)); } await pg.close(); }
 line(!PL[1].length, "P1 reason lines: the why text, one line each with the info icon, under the criteria card and the block to evaluate; kept after a reload", PL[1].join(" | "));
 line(!PL[2].length, "P2 share text after the values of a thin field: \"51 of 100 profiles state their years\", \"24 of 100 profiles state a study\"", PL[2].join(" | "));
 line(!PL[3].length, "P3 a research term is a dashed value in Job titles, its question in the tooltip, not sent to the people search", PL[3].join(" | "));
@@ -433,7 +426,7 @@ const E5 = { a: [], b: [], c: [] };
   a.criteria[0] = { field: "titles", when: "any", employer: { concept: "consultant", industries: ["management consulting"], subroles: ["consulting", "business_analyst", "strategy", "advisor", "project_management"], label: "Any consulting job at a consulting firm", why }, include: [V("Consultant", "consultant"), V("Conseiller", "consultant", "added")], exclude: [], range: null };
   a.reasons = [{ use: "widened", why, words: "consultant" }]; pg.__say = OSAY; pg.__ans = a; const sc = scope("emp");
   await openSearch(pg, sc); await setText(pg, OWN.sentence); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(800);
-  const look = async () => { await openCrit(pg); return pg.evaluate(() => { const c = document.querySelector("[data-ai-employer]"), g = c && c.closest('[data-cl-row="titles"]'); /* part D: the Job titles row */ const bd = window.O01PDL.selBody(); return { chip: c ? c.childNodes[0].textContent.trim() : null, added: !!(c && c.querySelector("[data-ai-added]")), x: !!(c && c.querySelector("[data-c-delemp]")), inTitles: !!g && /Job titles/.test(g.textContent), sent: bd && bd.criteria.fields.titles ? bd.criteria.fields.titles.employer || null : null, reason: [...document.querySelectorAll("[data-ai-reasons] p")].map(p => p.textContent.trim()) }; }); };
+  const look = async () => { await openCrit(pg); return pg.evaluate(() => { const c = document.querySelector("[data-ai-employer]"), g = c && c.closest('[data-cl-row="titles"]'); /* the Job titles row */ const bd = window.O01PDL.selBody(); return { chip: c ? c.childNodes[0].textContent.trim() : null, added: !!(c && c.querySelector("[data-ai-added]")), x: !!(c && c.querySelector("[data-c-delemp]")), inTitles: !!g && /Job titles/.test(g.textContent), sent: bd && bd.criteria.fields.titles ? bd.criteria.fields.titles.employer || null : null, reason: [...document.querySelectorAll("[data-ai-reasons] p")].map(p => p.textContent.trim()) }; }); };
   const v = await look();
   if (v.chip !== "Any consulting job at a consulting firm" || !v.added || !v.x || !v.inTitles || JSON.stringify(v.sent) !== '{"concept":"consultant"}' || !v.reason.includes(why)) E5.a.push(JSON.stringify(v));
   await shot(pg, "r5-employer-1440");
@@ -458,12 +451,4 @@ if (A.pg) { await A.pg.setViewportSize({ width: 1440, height: 900 }); const ly =
 line(!LY.length, "layout: 0 page errors, no page scroll at 1440x900 and 1280x720, no box with a coloured or thicker left edge", LY.join(" | "));
 await b.close();
 
-/* ---- R9: everything that passed before still passes, each run apart ---- */
-if (!process.env.SKIP_R9 && !process.env.OLD) { const bad9 = [];
-  const ONLY = process.env.R9ONLY ? process.env.R9ONLY.split(",") : null; /* a subset, for the break run only */
-  for (const j of ["drive-search.mjs", "drive-searches.mjs", "drive-pdl-store.mjs", "drive-search-widen.mjs"].filter(j => !ONLY || ONLY.includes(j))) { const r = spawnSync("node", [path.join(HERE, j)], { cwd: APP, encoding: "utf8", timeout: 600000 }); const out = (r.stdout || "") + (r.stderr || ""); if (r.status !== 0) bad9.push(`${j} exit ${r.status}: ${out.trim().split("\n").slice(-3).join(" / ")}`); else console.log(`      ${j} exit 0: ${out.trim().split("\n").pop()}`); }
-  if (!ONLY || ONLY.includes("check-all")) { const SB = path.resolve(APP, "../runs/night/lanes/v3/build-search-box"), r = spawnSync("node", ["check-all.mjs"], { cwd: SB, env: { ...process.env, SKIP_RUNALL: "1" }, encoding: "utf8", timeout: 900000 }), out = r.stdout || "";
-  const ok = (out.match(/^OK/mg) || []).length, failed = out.split("\n").filter(l => /^FAILED/.test(l)); fs.writeFileSync(path.resolve(APP, "../runs/night/lanes/v3/wire-read-search/runs/r9-check-all.log"), out + (r.stderr || ""));
-  console.log(`      check-all: ${ok} OK, ${failed.length} FAILED`); if (ok < 62 || failed.some(l => !/bar 11/.test(l)) || failed.some(l => /^FAILED bar 11/.test(l) && /read-search/.test(l))) bad9.push(`check-all ${ok} OK; ${failed.map(l => l.slice(0, 160)).join(" / ")}`); }
-  line(!bad9.length, "R9 drive-search, drive-searches, drive-pdl-store, drive-search-widen and the search box check pass, each run apart", bad9.join(" | ")); }
 const n = res.filter(Boolean).length; console.log(n === res.length ? `RESULT all ${n} lines OK` : `RESULT ${res.length - n} of ${res.length} lines FAILED`); process.exit(n === res.length ? 0 : 1);
