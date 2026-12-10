@@ -1,7 +1,9 @@
-/* The one way this runner and its set-up reach the Nexus task API. Every setting is read from the environment at call
-   time (the app boots without any of them):
-     NEXUS_BASE_URL     the address of the task API
-     NEXUS_API_KEY      the key, sent as "authorization: Bearer <key>"; a key typed in Connections wins (keyFor)
+/* The one way this runner and its set-up reach the Nexus task API. It follows the rules of the shared Nexus client
+   (connectors/_lib/nexus-client/client.mjs): the address is <NEXUS_BASE_URL>/api/public/v1<path>, the key goes in the
+   header "api-key", a body with success: false is a refusal, and the payload of an answer is its `data` when present.
+   Every setting is read from the environment at call time (the app boots without any of them):
+     NEXUS_BASE_URL     the address of the service (the part before /api)
+     NEXUS_API_KEY      the key; a key typed in Connections wins (keyFor)
      NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `npm run setup:nexus-ai`
    callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.mjs. A message
    names a variable or a status, never a key, a value of the environment or the body the service sent. */
@@ -10,12 +12,22 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
 export const KEY_VAR = "NEXUS_API_KEY";
 export const BASE_VAR = "NEXUS_BASE_URL";
+export const API_PATH = "/api/public/v1";
+
+/** The providers the service takes for a model (modelProvider). */
+export const PROVIDERS = Object.freeze(["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"]);
 
 /** The variable holding the task id of a step: NEXUS_TASK_ and the step name upper case, dashes to underscores. */
 export const taskVar = (step) => "NEXUS_TASK_" + String(step).toUpperCase().replace(/-/g, "_");
 
 /** A setting of the environment, trimmed; "" when it is not set. */
 export const settingOf = (env, name) => (typeof env?.[name] === "string" ? env[name].trim() : "");
+
+/** The full address of a path of the service's public API. */
+export const urlOf = (base, p) => String(base).replace(/\/+$/, "") + API_PATH + p;
+
+/** The payload of an answer: `data` when present, else the body itself. */
+export const unwrap = (body) => (body && typeof body === "object" && "data" in body ? body.data : body);
 
 /** The code of a status the service answered. */
 export function codeOfStatus(status) {
@@ -25,13 +37,13 @@ export function codeOfStatus(status) {
   return "refused";
 }
 
-/** One call: method, path under the base address, an optional JSON body. -> { status, body } of a 2xx answer. */
+/** One call: method, path under <base>/api/public/v1, an optional JSON body. -> { status, body } of a 2xx answer. */
 export async function callTasks({ base, key }, method, p, body, { timeoutMs = 120000, what = "the call" } = {}) {
   let res;
   try {
-    res = await fetch(base.replace(/\/+$/, "") + p, {
+    res = await fetch(urlOf(base, p), {
       method,
-      headers: { authorization: `Bearer ${key}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: { "api-key": key, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -40,9 +52,12 @@ export async function callTasks({ base, key }, method, p, body, { timeoutMs = 12
   }
   const text = await res.text().catch(() => "");
   if (!res.ok) throw Object.assign(new ConnectorError(codeOfStatus(res.status), `the task API answered ${what} with status ${res.status}`), { status: res.status });
+  let parsed;
   try {
-    return { status: res.status, body: text ? JSON.parse(text) : {} };
+    parsed = text ? JSON.parse(text) : {};
   } catch {
     throw new ConnectorError("refused", `the task API answered ${what} with a body that is not JSON`);
   }
+  if (parsed?.success === false) throw Object.assign(new ConnectorError("refused", `the task API refused ${what}`), { status: res.status });
+  return { status: res.status, body: parsed };
 }

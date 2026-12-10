@@ -48,7 +48,7 @@ const view = p => p.evaluate(L => { const card = [...document.querySelectorAll("
     line: card ? card.innerText.includes(L) : null, btn: card ? [...card.querySelectorAll("button")].some(x => x.innerText.trim() === "Draft again from the text") : null, draftBtn: card ? !!card.querySelector("[data-s-nocrit] [data-s-read]") : null }; }, LINE);
 const step = p => p.evaluate(() => (document.querySelector("#view .scr .o01nn") || {}).dataset?.step);
 const setText = async (p, t, keys) => { if (await p.locator('[data-s-tab="paste"]').count()) { await p.click('[data-s-tab="paste"]'); await p.waitForTimeout(250); }
-  if (keys) { await p.click("[data-s-jd]"); await p.keyboard.press("Meta+A"); await p.keyboard.press("Backspace"); await p.keyboard.type(t, { delay: 2 }); } else await p.fill("[data-s-jd]", t); await p.waitForTimeout(400);
+  if (keys) { await p.click("[data-s-jd]"); await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.press("Backspace"); await p.keyboard.type(t, { delay: 2 }); } else await p.fill("[data-s-jd]", t); await p.waitForTimeout(400);
   if (await p.locator("[data-s-title]").count() && !(await p.inputValue("[data-s-title]")).trim()) { await p.fill("[data-s-title]", "Invented role"); await p.waitForTimeout(250); } };
 const next = async p => { await p.click("[data-s-next]"); await p.waitForTimeout(2200); }, back = async p => { await p.click("[data-s-back]"); await p.waitForTimeout(800); };
 const toJd = async p => { await p.click('.o01nn-cl[data-s-client] >> nth=0'); await p.waitForTimeout(400); await next(p); };

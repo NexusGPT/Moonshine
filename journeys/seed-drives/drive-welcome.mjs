@@ -4,6 +4,7 @@
 // machine is aborted and counted. One line per step: OK or BAD. SHOTS=<folder> writes a picture of each state at 1440x900,
 // 1280x800 and 390x844. It makes 3 real sign-up or sign-in requests (the server allows 10 a minute from one address);
 // every refusal and fault is a planted answer.
+import "./lib/env.mjs";
 import path from "node:path";
 const BASE = (process.env.MS_BASE || "http://127.0.0.1:5710").replace(/\/$/, "");
 const SHOTS = process.env.SHOTS || "";

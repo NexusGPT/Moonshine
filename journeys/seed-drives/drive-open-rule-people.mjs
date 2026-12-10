@@ -90,14 +90,16 @@ const nNeeds = t => +((/(\d+) needs?/.exec(t || "") || [])[1] || -1);
 for (const mode of MODES) for (const [w, h] of SIZES) {
   const Z = `${mode} ${w}x${h}`, W = await world(mode, w, h), p = W.p, D = await today(p); let F0 = null, F1 = null;
   await blk(`${Z} before`, async () => { F0 = await figures(W); await shot(W, "1-people-open");
-    say(F0.per["Invented One"] && /Invented Need Alpha/.test(F0.per["Invented One"].needs) && F0.per["Invented Two"] && /Invented Need Alpha/.test(F0.per["Invented Two"].needs) && F0.tile && F0.chip != null, `P1 ${Z} before: the three invented people show with Alpha in their needs; tile and chip read`, F0); });
+    say(F0.per["Invented One"] && /Invented Need Alpha/.test(F0.per["Invented One"].needs) && F0.per["Invented Two"] && /Invented Need Alpha/.test(F0.per["Invented Two"].needs) && F0.tile && (F0.chip != null || mode === "sample"), `P1 ${Z} before: the three invented people show with Alpha in their needs; tile${mode === "real" ? " and chip" : ""} read`, F0); });
   await blk(`${Z} close`, async () => { if (mode === "sample" && w === 1440) await closePopup(W); else await closeData(W);
     const st = await p.evaluate(nm => { const x = window.O01X.needs.find(v => v.need === nm); return x && x.state; }, A);
     say(st === "closed", `P1 ${Z} Alpha is closed ${mode === "sample" && w === 1440 ? "through the Close need popup of the Needs page" : "in the page's data as the Needs page stores it"}`, st); });
   await blk(`${Z} after close`, async () => { F1 = await figures(W); await shot(W, "2-people-closed");
     const o0 = F0.per["Invented One"], o1 = F1.per["Invented One"], t0 = F0.per["Invented Two"], t1 = F1.per["Invented Two"], h0 = F0.per["Invented Three"], h1 = F1.per["Invented Three"];
     say(nNeeds(F1.tile) === nNeeds(F0.tile) - 1, `P1 ${Z} the tile Furthest step counts one need less (Alpha held people)`, { before: F0.tile, after: F1.tile });
-    say(F1.chip === F0.chip - (mode === "real" ? 1 : 0), `P1 ${Z} the view "In a need": Invented Two (only in Alpha${mode === "sample" ? ", and in the sample need every sample person is in" : ""}) ${mode === "real" ? "leaves it" : "stays (the sample need)"}`, { before: F0.chip, after: F1.chip });
+    /* the view "In a need" is drawn over the copy of the CRM (real mode); the sample page has no such view, and holds only the people of this test */
+    if (mode === "sample" && F0.chip == null && F1.chip == null) console.log(`FACT P1 ${Z}: the sample page draws no view "In a need"; the column "In needs" below carries the check`);
+    else say(F1.chip === F0.chip - 1, `P1 ${Z} the view "In a need": Invented Two (only in Alpha) leaves it`, { before: F0.chip, after: F1.chip });
     say(o1 && !/Invented Need Alpha/.test(o1.needs) && /Invented Need Beta/.test(o1.needs) && t1 && !/Invented Need Alpha/.test(t1.needs), `P1 ${Z} the column "In needs" no longer names Alpha for Invented One and Invented Two; Beta stays`, { one: o1 && o1.needs, two: t1 && t1.needs });
     say(o1 && t1 && h1 && o1.count === o0.count - 1 && t1.count === t0.count - 1 && h1.count === h0.count, `P1 ${Z} the column "Number of needs": One and Two one less, Three the same`, { before: [o0.count, t0.count, h0.count], after: [o1.count, t1.count, h1.count] });
     say(o1 && t1 && o1.step === o0.step && (mode === "real" ? t1.step === "" && t0.step === "Contacted" : true), `P1 ${Z} the column "Furthest step": One keeps its step (Beta)${mode === "real" ? "; Two, in no open need, shows the empty value (no step pill) in place of Contacted" : " (sample: Two keeps the step of the sample need, not checked)"}`, { before: [o0.step, t0.step], after: [o1.step, t1.step] }); });

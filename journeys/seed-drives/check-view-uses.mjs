@@ -13,16 +13,20 @@ const ALLOWED = [
   ["screen-need.js", "i = X.needs.length", "the place of a new need (it goes after every stored place, hidden ones included)"],
   ["screen-newneed.js", "i = X.needs.length", "the place of a new need (it goes after every stored place, hidden ones included)"],
   ["screen-searches.js", "R.sel = X.searches.length - 1 + 1", "the place of the search just pushed"],
-  ["screen.js", "X.searches.push(it); X.confirmSearch(it); X.save(\"searches\"); return X.searches.length - 1;", "the place of the search just pushed (New search, addRead)"],
+  ["screen.js", "return di >= 0 ? di : X.searches.length - 1;", "the place of the search just pushed (New search, addRead)"],
+  ["screen-newneed.js", "S.madeAt = di >= 0 ? di : X.searches.length - 1;", "the place of the search just pushed (New need)"],
+  ["screen-people.js", "for (let i = 0; i < L.length; i++) if (X.needOpen(L[i]))", "a walk over every place: the index i is the need's place"],
 ];
 const LISTS = "needs|tasks|searches|crm", ROOT = String.raw`(?:\bX0?|\bXX|data\(K\)|window\.O01X)`;
 let bad = 0, n = 0; const found = [];
 for (const f of fs.readdirSync(UI).filter(f => f.endsWith(".js")).sort()) {
   const src = fs.readFileSync(path.join(UI, f), "utf8"), lines = src.split("\n");
-  /* the names a file sets to one of the four lists: `const N = X.needs`, `needs = X.needs;` */
-  const alias = [...src.matchAll(new RegExp(String.raw`\b([A-Za-z_$][\w$]*)\s*=\s*${ROOT}\.(?:${LISTS})\b(?!\s*[.[(])`, "g"))].map(m => m[1]).filter(a => !/^(X|X0|XX)$/.test(a));
-  const re = new RegExp(String.raw`(?:${ROOT}\.(?:${LISTS})${alias.length ? "|(?<![\\w$.])(?:" + [...new Set(alias)].map(a => a.replace(/\$/g, "\\$")).join("|") + ")" : ""})\.length\b`, "g");
-  lines.forEach((l, i) => { for (const m of l.matchAll(re)) { n++; const ok = ALLOWED.find(([af, piece]) => af === f && l.includes(piece));
+  /* the names a file sets to one of the four lists: `const N = X.needs`, `needs = X.needs;`. A name is such an alias from the line that sets it
+     to one of the lists up to the line that sets it to something else (`const L = dupLeft(K)` later in the same file is another list). */
+  const setTo = new RegExp(String.raw`(?<![\w$.])([A-Za-z_$][\w$]*)\s*=(?![=>])\s*(${ROOT}\.(?:${LISTS})\b(?!\s*[.[(]))?`, "g");
+  const live = new Set(), aliasAt = lines.map(l => { for (const m of l.matchAll(setTo)) { if (/^(X|X0|XX)$/.test(m[1])) continue; if (m[2]) live.add(m[1]); else live.delete(m[1]); } return [...live]; });
+  const reFor = (alias) => new RegExp(String.raw`(?:${ROOT}\.(?:${LISTS})${alias.length ? "|(?<![\\w$.])(?:" + alias.map(a => a.replace(/\$/g, "\\$")).join("|") + ")" : ""})\.length\b`, "g");
+  lines.forEach((l, i) => { for (const m of l.matchAll(reFor(aliasAt[i]))) { n++; const ok = ALLOWED.find(([af, piece]) => af === f && l.includes(piece));
     found.push({ f, line: i + 1, use: m[0], ok: !!ok }); if (!ok) { bad++; console.log(`BAD ${f}:${i + 1} ${m[0]} (a count of a list that may hide records: use X.count(...))  ${l.trim().slice(0, 140)}`); }
     else console.log(`OK  ${f}:${i + 1} ${m[0]} allowed: ${ok[2]}`); } });
 }

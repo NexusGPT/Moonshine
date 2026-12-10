@@ -66,9 +66,9 @@ for (const sz of SIZES) { const W = sz[0];
     /* K4: Narrow with, one dashed chip per optional group with its count */
     const exp = FX.search.keywords.slice(1).map((g, i) => `${g.concept} · ${FX.words[i + 1]}`);
     say(B && B.narrow && JSON.stringify(B.offered) === JSON.stringify(exp) && !/\bAND\b/.test(B.txt), `K4 at ${W}: "Narrow with" shows the 7 optional groups with their counts ("${exp[0]}"), no "AND"`, B && B.offered);
-    /* K6: the phrase is the tip of the name, and the grey lines are gone */
+    /* K6: the phrase is the tip of the name; under the rows, one quoted line per distinct phrase of the job description, as the other rows show theirs */
     const ntip = await p.evaluate(() => (document.querySelector("[data-krn]") || {}).dataset?.tip || null);
-    say(ntip === "From the job description: " + FX.search.keywords[0].from && B.q === 0, `K6 at ${W}: the name's tip is "From the job description: ..." and no loose grey line is under the block`, { ntip, q: B && B.q });
+    say(ntip === "From the job description: " + FX.search.keywords[0].from && B.q === new Set(FX.search.keywords.map(g => g.from)).size, `K6 at ${W}: the name's tip is "From the job description: ..." and one quoted line per phrase of the job description is under the block`, { ntip, q: B && B.q });
     /* K10: at rest and with 3 required rows open, no horizontal scroll, Back and Next stay */
     const pos = () => p.evaluate(() => { const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top)]; }; const sc = document.querySelector("#view .scr"); return { next: r("[data-s-next]"), back: r("[data-s-back]"), hs: document.documentElement.scrollWidth - document.documentElement.clientWidth, hs2: sc ? sc.scrollWidth - sc.clientWidth : null }; });
     const p0 = await pos();

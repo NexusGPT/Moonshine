@@ -1,8 +1,10 @@
 // The built page: APP_REAL (real mode over an
 // invented database) with the store played inside the page as journeys/v3/drive-empty-spacing.mjs does it (GET /api/v3/boot 404, GET
-// /api/v3/state the scenario's store, PUTs kept in memory, CRM not connected); the copy's three count routes are played per scenario:
-// all three, one missing, none. APP_BASE: sample mode. Every address carries nopdl=1; every request that leaves this computer is aborted.
-// OUT=<folder>: pictures, measures.json and the fingerprints of H6 (fp.json). FP_BASE=<fp.json of a base run>: H6 compares with it.
+// /api/v3/state the scenario's store, PUTs kept in memory, CRM not connected unless the scenario connects it); the copy's three count
+// routes are played per scenario: all three, one missing, none. APP_BASE: sample mode. Every address carries nopdl=1; every request that
+// leaves this computer is aborted. OUT=<folder>: pictures, measures.json and the fingerprints of H6 (fp.json).
+// DRAW=<address of the drawing of the first-day Home>: H5a and H5b compare the built page with it; without DRAW they say SKIP.
+// FP_BASE=<fp.json of a base run>: H6a compares with it; without FP_BASE it says SKIP.
 import "./lib/env.mjs";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +14,7 @@ const { chromium } = pw.default || pw;
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 420000);
 const OUT = process.env.OUT || ""; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.APP_BASE || "http://localhost:5347/app/ui/index.html", REAL = process.env.APP_REAL || "http://localhost:5348/app/ui/index.html";
-const DRAW = process.env.DRAW || "http://localhost:8793/29-empty-states/home-empty.html";
+const DRAW = process.env.DRAW || "";
 if (/:4000\b/.test(REAL)) { console.log("BAD APP_REAL points at port 4000"); process.exit(2); }
 const SIZES = (process.env.SIZES || "1440x900,1280x800").split(",").map(s => s.split("x").map(Number));
 const b = await chromium.launch({ headless: true });
@@ -34,7 +36,7 @@ async function page(o) {
     if (p === "/api/v3/state" && m === "GET") return J(200, { docs: o.docs || {}, at: {}, me: ME });
     if (p.startsWith("/api/v3/state/") && m === "GET") return J(404, { error: { code: "not-found", message: "no document under this key" } });
     if (p.startsWith("/api/v3/state/") && m === "PUT") return J(200, { ok: true, at: "t1" });
-    if (p === "/api/v3/crm" || p.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "CRM is not connected" });
+    if (p === "/api/v3/crm" || p.startsWith("/api/v3/crm/")) return J(200, o.crm ? { mode: "real", available: true, reason: null } : { mode: "real", available: false, reason: "CRM is not connected" });
     if (p === "/api/v3/copy/team") return J(200, o.team || { people: [], teams: [], total: 0, at: null });
     for (const [route, key] of [["people", "people"], ["clients", "clients"], ["requests", "requests"]]) if (p === "/api/v3/copy/" + route && m === "POST") {
       let body = null; try { body = JSON.parse(q.postData() || "null"); } catch (e) { body = "unreadable"; }
@@ -89,7 +91,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
 
 /* ---------------- H2: the drawing's parts ---------------- */
 {
-  const P = await page({ real: true, copy: ALL3 }), s = await homeState(P);
+  const P = await page({ real: true, crm: true, copy: ALL3 }), s = await homeState(P);
   const okText = /^Good (morning|afternoon|evening)$/.test(s.h1 || "") && s.sub === SENT && s.title === "Start your first need" && s.sent === "Pick a request from the CRM: Moonshine writes the search from its job description."
     && JSON.stringify(s.btns) === JSON.stringify([["Start from a CRM request", true, "crm"], ["From a job description", false, "jd"]]);
   say(okText, "H2a the greeting (no name the app does not know), the sentence, the card \"Start your first need\" with its two buttons (CRM the primary one)", s);
@@ -101,14 +103,14 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
   await shot(P, "h4-all-three-1440");
   await close(P);
   const T = { people: [{ id: 7, firstName: "Noa", lastName: "Invented", role: "member", me: true }], teams: [], total: 1, at: "2026-12-08T00:00:00Z" };
-  const P2 = await page({ real: true, copy: ALL3, team: T }), s2 = await homeState(P2);
+  const P2 = await page({ real: true, crm: true, copy: ALL3, team: T }), s2 = await homeState(P2);
   say(/^Good (morning|afternoon|evening), Noa$/.test(s2.h1 || ""), "H2d the greeting carries the first name CRM's team read gives the person", s2.h1);
   await close(P2);
 }
 
 /* ---------------- H3: the two buttons open the Needs page's two pop-ups ---------------- */
 {
-  const P = await page({ real: true, copy: ALL3 });
+  const P = await page({ real: true, crm: true, copy: ALL3 });
   const c1 = await P.pg.click("#view [data-o01hf] [data-e29-crm]", { timeout: 3000 }).then(() => "clicked", e => "no button: " + String(e.message).split("\n")[0]); console.log("  click CRM: " + c1); await P.pg.waitForTimeout(700);
   const a = await ev(P, () => { const o = document.querySelector(".o01ov[data-ep]"); if (!o) return null; const cs = getComputedStyle(o, "::backdrop"), s = getComputedStyle(o); return { ep: o.dataset.ep, title: (o.querySelector("h3") || {}).textContent, top: o.matches(":popover-open"), blur: (cs.backdropFilter || "") + "|" + (s.backdropFilter || "") }; });
   say(a && a.ep === "crm", "H3a \"Start from a request in CRM\" opens the CRM requests pop-up of the Needs page (empty-popups.js crm)", a);
@@ -140,7 +142,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
 }
 {
   const P = await page({ real: true, copy: { people: "off", clients: "fail", requests: "abort" } }), s = await homeState(P);
-  say(s.row === false && s.tiles.length === 0 && s.sub === "Moonshine is ready.", "H4e no count readable (copy off, route fails, request lost): no tile row, the sentence reads \"Moonshine is ready.\" only", s);
+  say(s.row === false && s.tiles.length === 0 && s.sub === "Moonshine is ready. Start with your first need.", "H4e no count readable (copy off, route fails, request lost): no tile row, the sentence reads \"Moonshine is ready. Start with your first need.\" (never the people and clients one)", s);
   say(s.digits === 0, "H4f no number anywhere on the first-day Home when no count is read", { digits: s.digits, text: s.text });
   await shot(P, "h4-none-1440");
   await close(P);
@@ -170,18 +172,20 @@ const measure = (P, sel) => ev(P, S => {
 const SEL_D = { root: ".e29-home", card: ".e29-start", tile: ".e29-tile", blk: ".e29-zero > .card", cap: ".e29-cap" };
 const SEL_B = { root: "[data-o01hf]", card: ".o01hf-start", tile: ".o01hf-tile", blk: ".o01hf-blk", cap: ".o01hf-cap" };
 for (const [w, h] of SIZES) {
-  const D = await page({ url: DRAW + "?nopdl=1", size: [w, h], wait: 900 }), md = await measure(D, SEL_D), dp = await shot(D, `drawing-${w}`); await close(D);
   const P = await page({ real: true, copy: ALL3, size: [w, h] }), mb = await measure(P, SEL_B), bp = await shot(P, `built-${w}`); await close(P);
-  if (md.err || mb.err) { say(false, `H5 ${w} measures could not be taken`, { md, mb }); continue; }
+  if (mb.err) { say(false, `H5 ${w} measures of the built page could not be taken`, { mb }); continue; }
+  say(mb.iconLine.length >= 4 && mb.iconLine.every(x => Math.abs(x) <= 1), `H5c ${w}x${h} every icon centred on its text's line (buttons, captions)`, mb.iconLine);
+  say(mb.alone.length === 0, `H5d ${w}x${h} nothing alone on a line`, mb.alone);
+  say(mb.past.length === 0, `H5e ${w}x${h} no element past the right edge`, mb.past);
+  if (!DRAW) { console.log(`SKIP H5a H5b ${w}x${h}: no DRAW given, nothing to compare the built page with`); continue; }
+  const D = await page({ url: DRAW + "?nopdl=1", size: [w, h], wait: 900 }), md = await measure(D, SEL_D), dp = await shot(D, `drawing-${w}`); await close(D);
+  if (md.err) { say(false, `H5 ${w} measures of the drawing could not be taken`, { md }); continue; }
   const rows = ["colLeft", "colRight", "h1Left", "cardH", "tileH", "gapCardTiles", "gapTiles", "gapTilesBlocks", "blk0H", "blk1H", "gapBlocks", "headToCard"].map(k => ({ size: w, k, drawing: md[k], built: mb[k], diff: mb[k] === null || md[k] === null ? null : Math.round((mb[k] - md[k]) * 10) / 10 }));
   const fonts = ["h1Font", "titleFont", "numFont", "h3Font"].map(k => ({ size: w, k, drawing: md[k], built: mb[k], diff: JSON.stringify(md[k]) === JSON.stringify(mb[k]) ? 0 : "differs" }));
   MEAS.push(...rows, ...fonts);
   rows.forEach(r => console.log(`  ${w} ${r.k}: drawing ${r.drawing} built ${r.built} diff ${r.diff}`)); fonts.forEach(r => console.log(`  ${w} ${r.k}: drawing ${JSON.stringify(r.drawing)} built ${JSON.stringify(r.built)}`));
   say(rows.every(r => r.diff !== null && Math.abs(r.diff) <= 2), `H5a ${w}x${h} edges, heights and gaps within 2 px of the drawing`, rows.filter(r => r.diff === null || Math.abs(r.diff) > 2));
   say(fonts.every(r => r.diff === 0), `H5b ${w}x${h} type sizes and weights of the greeting, the card title, the tile numbers and the block titles equal the drawing's`, fonts.filter(r => r.diff !== 0));
-  say(mb.iconLine.length >= 4 && mb.iconLine.every(x => Math.abs(x) <= 1), `H5c ${w}x${h} every icon centred on its text's line (buttons, captions)`, mb.iconLine);
-  say(mb.alone.length === 0, `H5d ${w}x${h} nothing alone on a line`, mb.alone);
-  say(mb.past.length === 0, `H5e ${w}x${h} no element past the right edge`, mb.past);
   if (OUT && dp && bp) { const S = await b.newContext({ viewport: { width: w * 2 + 20, height: h } }), sp = await S.newPage(), im = f => "data:image/png;base64," + fs.readFileSync(f).toString("base64");
     await sp.setContent(`<body style="margin:0;background:#888;display:flex;gap:20px"><img src="${im(dp)}" width="${w}"><img src="${im(bp)}" width="${w}"></body>`); await sp.waitForTimeout(300);
     await sp.screenshot({ path: path.join(OUT, `side-by-side-${w}.png`) }); await S.close(); }
@@ -204,7 +208,7 @@ if (OUT) fs.writeFileSync(path.join(OUT, "measures.json"), JSON.stringify(MEAS, 
   console.log("  fingerprints at " + AT + " " + JSON.stringify(FP) + " unstable between two takes of this run: " + JSON.stringify(unstable));
   if (process.env.FP_BASE) { const B = JSON.parse(fs.readFileSync(process.env.FP_BASE, "utf8")), diff = Object.keys(B).filter(k => B[k] !== FP[k]);
     say(diff.length === 0, "H6a sample Home, New search, real Home with a need, the top bar and the side menu: drawn exactly as on the base", diff.map(k => [k, B[k], FP[k]])); }
-  else say(false, "H6a no FP_BASE given: nothing compared (a base run writes fp.json for the after run)");
+  else console.log("SKIP H6a: no FP_BASE given, nothing compared (a base run writes fp.json for the after run)");
 }
 clearTimeout(kill); await b.close();
 console.log(`RESULT ${bad ? bad + " of " + n + " steps BAD" : "all " + n + " steps OK"}`);

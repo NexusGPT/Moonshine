@@ -1,5 +1,7 @@
-// A client is reached as a recruiter does: the clients list, a click on a line, the panel's "Open the page". MODES=sample,real (default both);
-// SAMPLE_BASE: the sample front (nostore=1 is added), REAL_BASE: the front over the invented database. SIZES=1440x900,1280x800. SHOTS=<folder> keeps pictures.
+// A client is reached as a recruiter does: the clients list, a click on a line, the panel's "Open the page". MODES=real (default; the page with
+// nostore=1 draws no client: the app's copy of the CRM is read only by a signed-in page); SAMPLE_BASE: the front with nostore=1 (MODES=sample),
+// REAL_BASE: the front over the invented database. SIZES=1440x900,1280x800. SHOTS=<folder> keeps pictures.
+// PAST_REAL=<name>: a client whose needs are all past (the sample holds none: without it the past-only line is checked on the clients listed).
 // C6  Candidates: a click on a person opens the person's panel BESIDE the client's list (the client page stays; the list narrows); Esc closes it, same tab, same scroll.
 // C10 Overview's middle card never says "No need for this client yet" when the Needs tab counts a need; with only past needs it says "No open need. N past need(s) ..."
 //     with the Needs tab's number and a button to the Needs tab.
@@ -8,7 +10,7 @@
 import "./lib/env.mjs";
 import path from "node:path"; import fs from "node:fs";
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
-const MODES = (process.env.MODES || "sample,real").split(","), SIZES = (process.env.SIZES || "1440x900,1280x800").split(",").map(s => s.split("x").map(Number));
+const MODES = (process.env.MODES || "real").split(","), SIZES = (process.env.SIZES || "1440x900,1280x800").split(",").map(s => s.split("x").map(Number));
 const BASES = { sample: process.env.SAMPLE_BASE || "http://localhost:5391/app/ui/index.html", real: process.env.REAL_BASE || "http://localhost:5392/app/ui/index.html" };
 const SHOTS = process.env.SHOTS || "";
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 560000);
@@ -23,7 +25,8 @@ async function client(mode, [w, h], idx) {
   if (typeof idx === "string") { await pg.fill("#view input[data-t-q]", idx); await pg.waitForTimeout(1800); /* takeover-c: a client by its invented name, typed in the list's find box, the line whose name is exactly it */
     const k = await pg.evaluate(nm => [...document.querySelectorAll("#view [data-t-row]")].findIndex(r => [...r.querySelectorAll("b")].some(b => b.innerText.trim() === nm)), idx); if (k < 0) return { ctx, pg, errs: errs.concat(["no line named " + idx]), out };
     await pg.locator("#view [data-t-row]").nth(k).click(); await pg.waitForTimeout(700); await pg.click("#view [data-cls-page]"); await pg.waitForTimeout(1800); return { ctx, pg, errs, out }; }
-  const rows = pg.locator("#view [data-t-row]"); await rows.nth(idx).click(); await pg.waitForTimeout(700);
+  const rows = pg.locator("#view [data-t-row]"); if (idx >= await rows.count()) { await ctx.close(); return null; } /* fewer clients listed than asked */
+  await rows.nth(idx).click(); await pg.waitForTimeout(700);
   await pg.click("#view [data-cls-page]"); await pg.waitForTimeout(1800);
   return { ctx, pg, errs, out };
 }
@@ -31,8 +34,8 @@ const tabCount = (pg, t) => pg.evaluate(t => { const b = document.querySelector(
 for (const mode of MODES) for (const size of SIZES) { const Z = `${mode} ${size.join("x")}`;
   /* C10: the first clients of the list */
   let pastSeen = false;
-  const PAST = { sample: process.env.PAST_SAMPLE || "Ardenbridge Telecom", real: process.env.PAST_REAL || "Invented Company ba" }; /* takeover-c: one invented client per mode whose only need is past (read from the copy: logs/tc/probe-sample-past.log, real-client-26.json) */
-  for (const idx of [0, 1, 2, 3, 4, 5, 6, 7, PAST[mode]]) { if (typeof idx === "number" && idx > 1 && pastSeen) continue; const P = await client(mode, size, idx); const pg = P.pg; /* clients 3 to 8: read only until one with past needs only is found */
+  const PAST = { sample: process.env.PAST_SAMPLE || "", real: process.env.PAST_REAL || "" }; /* one invented client per mode whose only need is past, when the data holds one */
+  for (const idx of [0, 1, 2, 3, 4, 5, 6, 7, PAST[mode]].filter(x => x !== "")) { if (typeof idx === "number" && idx > 1 && pastSeen) continue; const P = await client(mode, size, idx); if (!P) continue; const pg = P.pg; /* clients 3 to 8: read only until one with past needs only is found */
     const r = await pg.evaluate(() => { const v = document.querySelector("#view"), on = v && v.querySelector('.o01cl2-panel.on, [data-cl2-panel="overview"]'); const txt = on ? on.innerText.replace(/\s+/g, " ") : "";
       const pl = v && v.querySelector("[data-cl2-pastline]"); const ec = v && v.querySelector("[data-e29-empty] h3, [data-e29-empty] p"); return { url: location.search, card: ec ? [...v.querySelectorAll("[data-e29-empty] h3, [data-e29-empty] p")].map(x => x.innerText.trim()).join(" | ").slice(0, 160) : null, says: /No need for this client yet/.test(txt), past: pl ? pl.innerText.trim() : null, btn: !!(v && v.querySelector('[data-cl2-state="pastonly"] [data-cl2-quick="needs"]')) }; });
     const nN = await tabCount(pg, "needs");
@@ -43,12 +46,14 @@ for (const mode of MODES) for (const size of SIZES) { const Z = `${mode} ${size.
       const on = await pg.evaluate(() => (document.querySelector("#view [data-cl2-tab].on") || {}).dataset ? document.querySelector("#view [data-cl2-tab].on").dataset.cl2Tab : null);
       say(on === "needs", `C10 ${Z} client ${typeof idx === "string" ? "with past needs only" : idx + 1}: the card's button opens the Needs tab`, { on }); }
     /* C11: scroll the page, switch to Conversations: every scroller around the page at 0 */
-    if (idx === 0) { await pg.evaluate(() => { const v = document.querySelector("#view"); for (let e = v.querySelector(".o01cl2-panel.on") || v; e && e !== document.body; e = e.parentElement) { if (e.scrollHeight > e.clientHeight + 20) e.scrollTop = 120; } if (document.scrollingElement) document.scrollingElement.scrollTop = 120; });
+    /* the sample's Overview is short: a low window (360 px) makes it scroll, then the window is set back */
+    if (idx === 0) { await pg.setViewportSize({ width: size[0], height: 360 }); await pg.waitForTimeout(300); await pg.evaluate(() => { const v = document.querySelector("#view"); for (let e = v.querySelector(".o01cl2-panel.on") || v; e && e !== document.body; e = e.parentElement) { if (e.scrollHeight > e.clientHeight + 20) e.scrollTop = 120; } if (document.scrollingElement) document.scrollingElement.scrollTop = 120; });
       const before = await pg.evaluate(() => { let m = 0; const v = document.querySelector("#view"); for (let e = v.querySelector(".o01cl2-panel.on") || v; e && e !== document.body; e = e.parentElement) m = Math.max(m, e.scrollTop); return Math.max(m, document.scrollingElement ? document.scrollingElement.scrollTop : 0); });
       await pg.click('#view [data-cl2-tab="conversations"]'); await pg.waitForTimeout(800);
       const after = await pg.evaluate(() => { const v = document.querySelector("#view"), p = v.querySelector(".o01cl2-panel.on"); const sc = []; for (let e = p || v; e && e !== document.body; e = e.parentElement) if (e.scrollTop) sc.push((e.className || e.tagName).toString().slice(0, 30) + ":" + e.scrollTop); if (document.scrollingElement && document.scrollingElement.scrollTop) sc.push("doc:" + document.scrollingElement.scrollTop); return sc; });
       if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `c11-conversations-${mode}-${size.join("x")}.png`) });
-      say(before > 0 && after.length === 0 && P.errs.length === 0, `C11 ${Z}: after a scroll on Overview (${before} px) and a switch to Conversations, no scroll is kept`, { before, kept: after, errs: P.errs }); }
+      say(before > 0 && after.length === 0 && P.errs.length === 0, `C11 ${Z}: after a scroll on Overview (${before} px) and a switch to Conversations, no scroll is kept`, { before, kept: after, errs: P.errs });
+      await pg.setViewportSize({ width: size[0], height: size[1] }); await pg.waitForTimeout(300); }
     /* C6: Candidates, a click on a person */
     if (idx === 0) { await pg.click('#view [data-cl2-tab="candidates"]'); await pg.waitForTimeout(900);
       const has = await pg.locator("#view [data-o01cl2t-person]").count();

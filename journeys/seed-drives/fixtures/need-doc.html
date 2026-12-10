@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Need document</title>
+<link rel="stylesheet" href="/app/v3/_kit/base.css"><link rel="stylesheet" href="/app/v3/_kit/skins.css"><link rel="stylesheet" href="/app/v3/ui/screen.css">
+<link rel="stylesheet" href="/app/v3/ui/lane-need.css"><link rel="stylesheet" href="/app/v3/ui/lane-need-doc.css"><link rel="stylesheet" href="/app/v3/ui/lane-reason.css">
+<style>body{margin:0}#host{max-width:1100px;margin:0 auto;padding:24px}</style>
+<script>
+/* the page's store calls go out by the path the drives' routes read */
+(function () {
+  var f = window.fetch, o = XMLHttpRequest.prototype.open, r = function (u) { return typeof u === "string" && u.indexOf("/api/v3/") === 0 ? "/api/v3/api/app/v3/" + u.slice(8) : u; };
+  window.fetch = function (u, i) { return f.call(this, r(u), i); };
+  XMLHttpRequest.prototype.open = function (m, u, a, n, p) { return o.call(this, m, r(u), a === undefined ? true : a, n, p); };
+})();
+</script>
+</head>
+<body data-alt="06" data-var="7E"><div id="host"></div>
+<script src="/app/v3/ui/words.js"></script><script src="/app/v3/_kit/brand.js"></script><script src="/app/v3/ui/ai-badge.js"></script><script src="/app/v3/ui/ai-sample-line.js"></script>
+<script src="/app/v3/ui/store.js"></script><script src="/app/v3/ui/need-doc.js"></script>
+<script>if (new URLSearchParams(location.search).get("realreason") === "1") document.write('<script src="/app/v3/ui/reason.js"><\/script>');</script>
+<script>
+/* A fake page context: the people, the criteria model and the reason proposals the page would give the need document; the document itself is the real one. */
+(function () {
+  "use strict";
+  var Q = new URLSearchParams(location.search), on = function (k) { return Q.get(k) === "1"; };
+  var REAL = on("real"), RO = on("ro"), NOPEOPLE = Q.get("people") === "0", LONG = on("long");
+  var events = window.__events = [], saved = window.__saved = [], added = window.__added = [], reasonCalls = window.__reasonCalls = [];
+  var NAMES = ["Ysolde Vantreck", "Corwin Halbeck", "Neliah Brustor", "Tobiah Quellmar", "Saskia Ondervel", "Elric Mavendor", "Liora Penhallow", "Dariusz Feltrane", "Amaya Corvellin", "Bram Tolvaneer", "Ines Vandaal", "Quillon Varga"];
+  var P = NOPEOPLE ? [] : NAMES.map(function (n, i) { return { id: "p" + (i + 1), name: n, short: n.split(" ")[0] + " " + n.split(" ")[1][0] + ".", current: "Contract manager, grid projects", score: 5 + (i % 5) }; });
+  var K = window.APP = window.__K = { P: P, H: { member: "Lena" }, go: function (v) { events.push(["go", v]); }, idx: function (p) { return P.indexOf(p); } };
+
+  var hash = function (s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+  var model = { crit: [], musts: [], scored: [], S: { w: { c3: 40, c4: 25, i1: 35 }, from: "hand", neutral: 3 } };
+  [["c1", "Master or equivalent", true], ["c2", "5 years contract or claim", true], ["c3", "Infrastructure projects", false], ["c4", "French and Dutch", false], ["i1", "Negotiation", false]].forEach(function (c) { model.crit.push({ id: c[0], name: c[1], must: c[2], def: "", scale: [] }); });
+  model.apply = function () { model.musts.length = 0; model.scored.length = 0; model.crit.forEach(function (c) { (c.must ? model.musts : model.scored).push(c); }); };
+  model.read = function (p, c) { var h = hash(String(p && p.id) + c.id), v = 3 + (h % 8); return { v: v, status: v >= 8 ? "met" : v >= 6 ? "probable" : "not_stated" }; };
+  model.apply();
+
+  var title = Q.get("title"), nid = Q.get("need") || "need-a";
+  var need = { id: nid, need: title != null ? title : REAL ? "Invented role" : "Contract & claims manager", client: Q.get("client") || (REAL ? "Invented client" : "Northvale Grid"), state: "running", i: 0, found: 0 };
+  if (Q.get("jobtext")) need.jobText = Q.get("jobtext");
+  var seq = 0;
+  var X = window.O01X = window.__X = {
+    real: REAL, model: model, needs: [need], open: need, spec: { _add: [], _rm: [] },
+    save: function (k) { saved.push(k); },
+    needOpen: function () { return true; }, critOK: function () { return false; },
+    addCrit: function (list) {
+      var made = list.map(function (c) {
+        var k = { id: "n" + (++seq), name: c.name, must: !!c.must, parts: c.parts || [], def: c.source || "", scale: [], isNew: true, drafted: !!c.drafted, what: c.what || "", quote: c.quote || "", origin: c.origin || "" };
+        model.crit.push(k); added.push({ name: k.name, must: k.must, parts: k.parts }); return k;
+      });
+      model.apply();
+      var fresh = made.filter(function (k) { return !k.must; });
+      if (fresh.length) {
+        var olds = model.scored.filter(function (k) { return fresh.indexOf(k) < 0; }), each = Math.round(100 / model.scored.length), rest = 100 - each * fresh.length, tot = olds.reduce(function (a, k) { return a + (model.S.w[k.id] || 0); }, 0) || 1, acc = 0;
+        fresh.forEach(function (k, i) { model.S.w[k.id] = i === fresh.length - 1 && !olds.length ? 100 - each * (fresh.length - 1) : each; });
+        olds.forEach(function (k, i) { var v = i === olds.length - 1 ? rest - acc : Math.round((model.S.w[k.id] || 0) * rest / tot); model.S.w[k.id] = v; acc += v; });
+      }
+      saved.push("model"); return made;
+    },
+  };
+
+  var san = function (s) { return String(s).toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "need"; };
+  var subs = [];
+  if (!on("realreason")) {
+    var CH = Q.get("choices") != null ? +Q.get("choices") : 12, NOPROP = on("noprop"), RSTATE = Q.get("rstate") || (NOPROP ? "none" : "ready"), mem = [];
+    var AS = window.AppStore, decKey = "choices." + san(nid) + ".dec";
+    var decided = function () { return AS && !AS.off ? AS.get(decKey, [], 1) : mem; };
+    var lines = function () {
+      var w = model.S.w, empty = NOPROP || CH < 1;
+      return {
+        weights: empty ? [] : [{ key: "w-c3", id: "c3", name: "Infrastructure projects", from: w.c3 || 0, to: 46, why: "Named good in 6 reasons, weak in 1." }, { key: "w-c4", id: "c4", name: "French and Dutch", from: w.c4 || 0, to: 21, why: "Named weak in 4 reasons." }],
+        texts: empty ? [] : [{ key: "t-i1", id: "i1", name: "Negotiation", level: LONG ? 7 : "highest", add: LONG ? "Rail projects and rail operator experience count here as well, because the client runs several grid sites next to rail corridors and wants someone who already knows the rules of both." : "has led a claim above one million euro", why: "From 3 reasons: add the claim to the highest level.", from: ["has led a claim"] }],
+        added: empty ? [] : [{ key: "a-rail", name: "Rail projects", kind: "nice", text: LONG ? "Rail operator experience: the person has worked on projects for a national rail operator, knows how its contracts, its safety rules and its change procedures work, and can tell a rail claim from a grid claim without help from the client. This text is long on purpose so that it wraps inside its line at every window width, and the line count and the cut checks of the drive read it." : "rail operator experience", why: "From 3 reasons in your words.", from: ["never rail", "rail at a national operator", "no rail"] }],
+      };
+    };
+    var setWeight = function (id, to) {
+      var rest = model.scored.filter(function (c) { return c.id !== id; }), room = 100 - to, tot = rest.reduce(function (a, c) { return a + (model.S.w[c.id] || 0); }, 0) || 1;
+      var ex = rest.map(function (c) { return (model.S.w[c.id] || 0) * room / tot; }), fl = ex.map(Math.floor), left = room - fl.reduce(function (a, b) { return a + b; }, 0);
+      ex.map(function (v, i) { return [v - Math.floor(v), i]; }).sort(function (a, b) { return b[0] - a[0]; }).forEach(function (x) { if (left > 0) { fl[x[1]]++; left--; } });
+      model.S.w[id] = to; rest.forEach(function (c, i) { model.S.w[c.id] = fl[i]; });
+    };
+    var emit = function (kind, id) { subs.slice().forEach(function (f) { f(kind, id); }); };
+    window.O01REASON = {
+      proposals: function () { var d = new Set(decided()), L = lines(); return { n: CH, reasons: CH + 2, state: RSTATE, sample: false, weights: L.weights.filter(function (x) { return !d.has(x.key) && Math.abs(x.to - x.from) >= 3; }), texts: L.texts.filter(function (x) { return !d.has(x.key); }), added: L.added.filter(function (x) { return !d.has(x.key); }) }; },
+      decide: function (id, key, accept) {
+        reasonCalls.push([key, accept]); var p = this.proposals(), w = p.weights.find(function (x) { return x.key === key; }), t = p.texts.find(function (x) { return x.key === key; }), a = p.added.find(function (x) { return x.key === key; });
+        if (accept && (w || t || a)) {
+          if (w) { setWeight(w.id, w.to); model.apply(); X.save("model"); }
+          else if (t) { var c = model.crit.find(function (x) { return x.id === t.id; }); if (c) c.def = (c.def + " " + t.add).trim(); X.save("model"); }
+          else X.addCrit([{ name: a.name, source: a.text, must: false, parts: [] }]);
+        }
+        var d = decided(); if (d.indexOf(key) < 0) d.push(key); if (AS && !AS.off) AS.save(decKey);
+        emit("proposals", nid); return true;
+      },
+      on: function (fn) { subs.push(fn); return function () { var i = subs.indexOf(fn); if (i > -1) subs.splice(i, 1); }; },
+      choices: function () { return []; }, save: function () { return null; },
+    };
+    window.__emitReason = function () { emit("proposals", nid); };
+  }
+
+  var ctx = { K: K, X: X, need: need, readOnly: RO, noCriteria: function () { return false; },
+    onChange: function (kind, det) { events.push([kind, det && det.way != null ? det.way : det]); } };
+  var host = document.getElementById("host");
+  window.__mount = function () { window.O01NEEDDOC.mount(host, ctx); };
+  window.__mount();
+  window.__ready = true;
+})();
+</script>
+</body></html>

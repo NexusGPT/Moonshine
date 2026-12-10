@@ -34,7 +34,7 @@ const head = pg => pg.evaluate(() => {
   const w8 = (e, txt) => { const x = document.createElement(e.tagName); x.className = e.className; x.textContent = txt; x.style.cssText = "position:absolute;visibility:hidden;width:max-content;max-width:none;min-width:0;white-space:nowrap;overflow:visible"; e.parentNode.appendChild(x); const w = B(x).width; x.remove(); return w; };
   const ent = [...l.querySelectorAll(":scope > span")].map(s => { const nm = s.querySelector(".nm"), b = s.querySelector("b"), full = nm ? nm.textContent : s.textContent.replace(/\d+$/, ""), box = nm || s;
     const need = nm ? w8(nm, full.slice(0, 8)) : 0, rb = B(b), rl = B(l), rc = B(c);
-    return { name: full, tip: nm ? (nm.getAttribute("data-tip") || nm.title || "") : "", shown: Math.round(B(box).width * 10) / 10, need8: Math.round(need * 10) / 10, cut: window.__cut(box), fig: b ? b.textContent : "", figIn: !!b && rb.width > 0 && rb.right <= rl.right + 0.5 && rb.right <= rc.right - 1 && rb.left >= rl.left - 0.5 }; });
+    return { name: full, tip: nm ? (nm.getAttribute("data-tip") || nm.title || "") : "", shown: Math.round(B(box).width * 10) / 10, need8: Math.round(need * 10) / 10, cut: window.__cut(box), fig: b ? b.textContent : "", figIn: !!b && rb.width > 0 && (rb.right <= rl.right + 0.5 || !(rb.right > B(sw).left && rb.left < B(sw).right && rb.bottom > B(sw).top && rb.top < B(sw).bottom)) && rb.right <= rc.right - 1 && rb.left >= rl.left - 0.5 }; });
   const rt = B(t), rm = B(m), rl = B(l), rs = B(sw), rh = B(h);
   return { title: t.textContent, titleCut: window.__cut(t), hm: m.textContent, hmCut: window.__cut(m) || B(m).width < 4, ent, two: rl.top >= rt.bottom - 1,
     legLeft: Math.round(rl.left - rt.left), swTop: Math.round((rs.top + rs.bottom) / 2 - (rt.top + rt.bottom) / 2), swRight: Math.round(rh.right - rs.right), overlap: !(rl.right <= rs.left + 0.5 || rl.top >= rs.bottom - 0.5 || rl.bottom <= rs.top + 0.5), legOver: Math.round(rl.right - rs.left), legRight: Math.round(rl.right), headRight: Math.round(rh.right), swW: Math.round(rs.width), swNeed: sw.scrollWidth, swIn: rs.right <= B(c).right - 1 && rs.width >= sw.scrollWidth - 0.5 && rs.width > 40 };
@@ -66,8 +66,9 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   words.forEach(w => console.log(`TEXT ${W} ${w}`));
   headSay(W, "the data's names", await head(pg));
   /* the names of the data show whole */
-  const cut0 = await pg.evaluate(() => [...document.querySelectorAll(".o01ds-mr:not(.th) .who b, .o01ds-cr .t b")].filter(e => window.__cut(e)).map(e => e.textContent));
-  say(cut0.length === 0, `${W}: the names of the data show whole in Per member and Per client`, cut0);
+  /* a name of the data that has no more letters than the width allows shows whole; a longer one may end in an ellipsis and carries its full text in its title */
+  const cut0 = await pg.evaluate(([want]) => [...document.querySelectorAll(".o01ds-mr:not(.th) .who b, .o01ds-cr .t b")].filter(e => window.__cut(e)).map(e => ({ t: e.textContent, n: e.textContent.replace(/[^A-Za-z]/g, "").length, title: e.getAttribute("title") || e.getAttribute("data-tip") || (e.closest("[title]") || {}).title || "" })).filter(x => x.n <= want || x.title !== x.t), [want]);
+  say(cut0.length === 0, `${W}: the names of the data of ${want} letters or fewer show whole in Per member and Per client, a longer cut one carries its full name in its title`, cut0);
   /* the names of the test, each in its row */
   const set = names => pg.evaluate(([m, c]) => { const K = window.APP, X = window.O01X; let j = 0; K.T.members.forEach(x => { if (!x.me && j < m.length) x.n = m[j++]; });
     const old = [...new Set(X.needs.map(n => n.client))]; X.needs.forEach(n => { const k = old.indexOf(n.client); if (k > -1 && k < c.length) n.client = c[k]; }); K.redraw(); return { m: j, c: Math.min(old.length, c.length), needs: X.needs.length, count: X.count(X.needs), real: !!X.real, open: X.needs.map(n => X.needOpen ? X.needOpen(n) : null), filter: (document.querySelector("[data-s-cli]") || {}).textContent || "" }; }, names);

@@ -1,9 +1,10 @@
 // on the screen of a search: the count before the click, the progress line with Stop, the place-only line, the running mark, the people
 // read back after a reload. Every people-search route is answered inside this page; any other people-search address is refused, so the
 // live paid search is never reached (standing rule: a test that sets window.__appPdlAsk fakes the people-search routes in the same file).
-// A fresh test copy of the store (store=dsa-<n>&nopdl=1). OLD=<folder> serves screen-searches.js and lane-searches.css from that folder.
+// A fresh test copy of the store (store=dsa-<n>&nopdl=1), filled with the sample's documents (lib/scope.mjs). OLD=<folder> serves screen-searches.js and lane-searches.css from that folder.
 // SHOTS=<folder> writes the captures. Invented people only.
 import "./lib/env.mjs";
+import { sampleScope } from "./lib/scope.mjs";
 import path from "node:path"; import fs from "node:fs";
 const BASE = process.env.APP_BASE || "http://localhost:5173/app/ui/index.html";
 const pw = await import("playwright");
@@ -20,10 +21,10 @@ async function page({ total = 240, line = "", stopAfter = 0, vp = { width: 1440,
   if (OLD) for (const f of ["screen-searches.js", "lane-searches.css"]) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLD, f) }));
   await pg.addInitScript(() => { window.__appPdlAsk = true; window.__appPdlCountAsk = true; });
   await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   /* the run: 100 people a request, the last request done; a stopped run answers nothing more */
   const all = Array.from({ length: total }, (_, i) => INV(i)); let taken = 0, stopped = false;
-  await pg.route(u => /^\/api\/app\/v3\/people-search\/(run|run\/stop|count)$/.test(new URL(u).pathname) || /^\/api\/app\/v3\/people-search\/run\/[^/]+$/.test(new URL(u).pathname), async r => {
+  await pg.route(u => /^\/api\/v3\/people-search\/(run|run\/stop|count)$/.test(new URL(u).pathname) || /^\/api\/v3\/people-search\/run\/[^/]+$/.test(new URL(u).pathname), async r => {
     const p = new URL(r.request().url()).pathname, m = r.request().method(); seen.push(m + " " + p);
     const send = (o) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(o) }).catch(() => {});
     if (p.endsWith("/count")) return send({ total, ranked: !line, ...(line ? { line } : {}) });
@@ -37,7 +38,8 @@ async function page({ total = 240, line = "", stopAfter = 0, vp = { width: 1440,
   await pg.route("**/api/v3/ai/**", r => /read-search/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ available: true, ms: 500, dropped: [], set_aside: [],
     criteria: line ? [{ field: "loc", include: [V("Belgium", "Belgium")], exclude: [], range: null }] : [{ field: "titles", include: [V("Forklift driver", "Forklift driver")], exclude: [], range: null }, { field: "loc", include: [V("Belgium", "Belgium")], exclude: [], range: null }] }) }) : r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.route("**/api/v3/autocomplete", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "intent-1", live: true, fields: [], identified: [], session: "00000000-0000-4000-8000-000000000001" }) }));
-  await pg.goto(`${BASE}?view=o01-search&chrome=0&store=${SCOPE}-${Math.random().toString(36).slice(2, 6)}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900);
+  const sc = `${SCOPE}-${Math.random().toString(36).slice(2, 6)}`; await sampleScope(pg, sc); /* the scope starts with the sample need */
+  await pg.goto(`${BASE}?view=o01-search&chrome=0&store=${sc}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900);
   await pg.fill("[data-s-q]", line ? "Anyone in Belgium" : "Forklift driver in Belgium"); await pg.locator("[data-s-q]").dispatchEvent("input"); await pg.waitForTimeout(500);
   await pg.click(".o01bx [data-s-run]"); for (let t = 0; t < 40 && !(await pg.locator("[data-s-go]").count()); t++) await pg.waitForTimeout(250);
   await pg.waitForTimeout(900);
@@ -66,7 +68,7 @@ const lastItem = pg => pg.evaluate(() => { const X = window.O01X, it = X.searche
     say(n === 240 && new Set(ids).size === 240 && it2.run && it2.run.running === false && it2.run.status === "done" && !(await runLineText(pg)), "at the end: all 240 people, none twice, the run line gone, the search no longer running", { n, uniq: new Set(ids).size, run: it2 && it2.run });
     /* a reload reads the people back from the server */
     await pg.evaluate(() => window.AppStore.flush()); await pg.reload({ waitUntil: "load" }); await pg.waitForTimeout(2500);
-    const n2 = await rows(pg); say(n2 === 240 && seen.some(x => /^GET \/api\/app\/v3\/people-search\/run\//.test(x)), "after a reload: the 240 people are read back from the server's run", { n2, gets: seen.filter(x => x.startsWith("GET")) });
+    const n2 = await rows(pg); say(n2 === 240 && seen.some(x => /^GET \/api\/v3\/people-search\/run\//.test(x)), "after a reload: the 240 people are read back from the server's run", { n2, gets: seen.filter(x => x.startsWith("GET")) });
     say(!errs.length, "0 page errors (run, reload)", errs);
   } catch (e) { say(false, "run", String(e).slice(0, 200)); } await pg.close(); }
 

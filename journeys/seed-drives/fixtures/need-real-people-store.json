@@ -1,0 +1,206 @@
+{
+ "data": {
+  "v": 2,
+  "d": {
+   "note": "Invented data only: every person, company and school below is made up for the tests.",
+   "need": null,
+   "criteria": [
+    { "id": "c1", "kind": "must", "factor": "Studies", "label": "A degree in a technical or commercial field, or equivalent by experience", "short": "Degree or equivalent" },
+    { "id": "c2", "kind": "must", "factor": "Experience", "label": "At least 5 years in a role close to the need", "short": "5 years in the field" },
+    { "id": "c3", "kind": "nice", "factor": "Sector", "label": "Work for a large industrial group", "short": "Industrial group" },
+    { "id": "c4", "kind": "nice", "factor": "Languages", "label": "French and English", "short": "French and English" }
+   ],
+   "people": [
+    {
+     "id": "inv-1", "name": "Ysolde Vantreck", "short": "Ysolde Vantreck", "initials": "YV", "headline": "Planning Lead", "location": "Ghent, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-1", "open_to_work": false,
+     "summary": "Planning lead with nine years on industrial projects. Builds the schedule, follows the cost and reports to the steering group.",
+     "positions": [
+      { "title": "Planning Lead", "company": "Brivane", "industry": "Industrial", "from": 2019, "to": "now", "location": "Ghent, Belgium", "description": "Runs the plan of three sites and the monthly report." },
+      { "title": "Planner", "company": "Ibervane NV", "industry": "Industrial", "from": 2015, "to": 2019, "location": "Antwerp, Belgium", "description": "Kept the schedule of a plant extension." }
+     ],
+     "education": [ { "degree": "Master's degree", "field": "Industrial Engineering", "school": "Halvering Institute", "from": 2009, "to": 2014 } ],
+     "languages": [ { "name": "French", "level": "FULL_PROFESSIONAL" }, { "name": "English", "level": "FULL_PROFESSIONAL" } ],
+     "certifications": [], "skills": [ "Planning", "Cost control", "Reporting" ], "source": "Invented profile, made for the tests", "years_total": 12,
+     "evaluation": [
+      { "criterion": "c1", "status": "met", "evidence": "Master's degree in Industrial Engineering, Halvering Institute." },
+      { "criterion": "c2", "status": "met", "evidence": "Nine years in planning roles." },
+      { "criterion": "c3", "status": "met", "evidence": "Works for Brivane." },
+      { "criterion": "c4", "status": "met", "evidence": "French and English, full professional." }
+     ],
+     "score": 96, "reason": "Nine years in planning roles at an industrial group.", "to_check": [], "current": "Planning Lead at Brivane", "rank": 1, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-2", "name": "Corwin Halbeck", "short": "Corwin Halbeck", "initials": "CH", "headline": "Senior Planner", "location": "Leuven, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-2", "open_to_work": true,
+     "summary": "Senior planner who moved from construction to energy projects. Calm with deadlines and clear in reports.",
+     "positions": [
+      { "title": "Senior Planner", "company": "Sorrelune Systems", "industry": "Energy", "from": 2018, "to": "now", "location": "Leuven, Belgium", "description": "Plans the works of two grid projects." },
+      { "title": "Planner", "company": "Talmerei Systems", "industry": "Construction", "from": 2013, "to": 2018, "location": "Brussels, Belgium", "description": "Planned the works of office buildings." }
+     ],
+     "education": [ { "degree": "Bachelor's degree", "field": "Construction Management", "school": "Corrane University", "from": 2009, "to": 2012 } ],
+     "languages": [ { "name": "French", "level": "PROFESSIONAL_WORKING" }, { "name": "English", "level": "FULL_PROFESSIONAL" } ],
+     "certifications": [], "skills": [ "Scheduling", "Risk register" ], "source": "Invented profile, made for the tests", "years_total": 13,
+     "evaluation": [
+      { "criterion": "c1", "status": "probable", "evidence": "Bachelor's degree plus thirteen years of work." },
+      { "criterion": "c2", "status": "met", "evidence": "Thirteen years in planning roles." },
+      { "criterion": "c3", "status": "not_stated", "evidence": "" },
+      { "criterion": "c4", "status": "met", "evidence": "French and English." }
+     ],
+     "score": 84, "reason": "Thirteen years in planning roles; the degree is a bachelor's.", "to_check": [], "current": "Senior Planner at Sorrelune Systems", "rank": 2, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-3", "name": "Neliah Brustor", "short": "Neliah Brustor", "initials": "NB", "headline": "Project Controller", "location": "Liege, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-3", "open_to_work": false,
+     "summary": "Project controller with six years in manufacturing. Tracks cost and schedule for plant projects.",
+     "positions": [
+      { "title": "Project Controller", "company": "Kadenwyck Foods SA", "industry": "Manufacturing", "from": 2020, "to": "now", "location": "Liege, Belgium", "description": "Follows the cost of plant projects." }
+     ],
+     "education": [ { "degree": "Master's degree", "field": "Business Administration", "school": "Halvering Institute", "from": 2012, "to": 2017 } ],
+     "languages": [ { "name": "French", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "PROFESSIONAL_WORKING" } ],
+     "certifications": [], "skills": [ "Cost control", "Forecasting" ], "source": "Invented profile, made for the tests", "years_total": 7,
+     "evaluation": [
+      { "criterion": "c1", "status": "met", "evidence": "Master's degree in Business Administration." },
+      { "criterion": "c2", "status": "probable", "evidence": "Six years in a close role." },
+      { "criterion": "c3", "status": "not_met", "evidence": "No group of that size." },
+      { "criterion": "c4", "status": "met", "evidence": "French and English." }
+     ],
+     "score": 71, "reason": "Six years in a close role; no large group.", "to_check": [], "current": "Project Controller at Kadenwyck Foods SA", "rank": 3, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-4", "name": "Tobiah Quellmar", "short": "Tobiah Quellmar", "initials": "TQ", "headline": "Bid Manager", "location": "Namur, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-4", "open_to_work": false,
+     "summary": "Bid manager who writes offers for rail and road works. Leads a team of four writers.",
+     "positions": [
+      { "title": "Bid Manager", "company": "Lumenhal SAS", "industry": "Construction", "from": 2017, "to": "now", "location": "Namur, Belgium", "description": "Leads the offers of the rail unit." },
+      { "title": "Bid Writer", "company": "Ostrelle SA", "industry": "Construction", "from": 2012, "to": 2017, "location": "Namur, Belgium", "description": "Wrote offers for road works." }
+     ],
+     "education": [ { "degree": "Master's degree", "field": "Civil Engineering", "school": "Corrane University", "from": 2006, "to": 2011 } ],
+     "languages": [ { "name": "French", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "FULL_PROFESSIONAL" } ],
+     "certifications": [], "skills": [ "Offers", "Pricing", "Team lead" ], "source": "Invented profile, made for the tests", "years_total": 14,
+     "evaluation": [
+      { "criterion": "c1", "status": "met", "evidence": "Master's degree in Civil Engineering." },
+      { "criterion": "c2", "status": "met", "evidence": "Fourteen years in bid roles." },
+      { "criterion": "c3", "status": "met", "evidence": "Works for Lumenhal SAS." },
+      { "criterion": "c4", "status": "met", "evidence": "French and English." }
+     ],
+     "score": 93, "reason": "Fourteen years in bid roles at a construction group.", "to_check": [], "current": "Bid Manager at Lumenhal SAS", "rank": 1, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-5", "name": "Saskia Ondervel", "short": "Saskia Ondervel", "initials": "SO", "headline": "Offer Coordinator", "location": "Mechelen, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-5", "open_to_work": true,
+     "summary": "Offer coordinator who keeps the documents of large tenders in order.",
+     "positions": [
+      { "title": "Offer Coordinator", "company": "Vardelune Works", "industry": "Construction", "from": 2016, "to": "now", "location": "Mechelen, Belgium", "description": "Collects and checks the documents of each tender." }
+     ],
+     "education": [ { "degree": "Bachelor's degree", "field": "Business", "school": "Halvering Institute", "from": 2010, "to": 2013 } ],
+     "languages": [ { "name": "Dutch", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "FULL_PROFESSIONAL" } ],
+     "certifications": [], "skills": [ "Tenders", "Documents" ], "source": "Invented profile, made for the tests", "years_total": 10,
+     "evaluation": [
+      { "criterion": "c1", "status": "probable", "evidence": "Bachelor's degree plus ten years of work." },
+      { "criterion": "c2", "status": "met", "evidence": "Ten years in tender work." },
+      { "criterion": "c3", "status": "not_stated", "evidence": "" },
+      { "criterion": "c4", "status": "not_met", "evidence": "No French stated." }
+     ],
+     "score": 78, "reason": "Ten years in tender work; no French stated.", "to_check": [], "current": "Offer Coordinator at Vardelune Works", "rank": 2, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-6", "name": "Elric Mavendor", "short": "Elric Mavendor", "initials": "EM", "headline": "Estimator", "location": "Hasselt, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-6", "open_to_work": false,
+     "summary": "Estimator with five years of cost work on road and rail offers.",
+     "positions": [
+      { "title": "Estimator", "company": "Quessmoor Labs", "industry": "Engineering", "from": 2021, "to": "now", "location": "Hasselt, Belgium", "description": "Prices the works of road and rail offers." }
+     ],
+     "education": [ { "degree": "Master's degree", "field": "Civil Engineering", "school": "Halvering Institute", "from": 2014, "to": 2019 } ],
+     "languages": [ { "name": "Dutch", "level": "NATIVE_OR_BILINGUAL" }, { "name": "French", "level": "PROFESSIONAL_WORKING" }, { "name": "English", "level": "PROFESSIONAL_WORKING" } ],
+     "certifications": [], "skills": [ "Pricing", "Quantities" ], "source": "Invented profile, made for the tests", "years_total": 5,
+     "evaluation": [
+      { "criterion": "c1", "status": "met", "evidence": "Master's degree in Civil Engineering." },
+      { "criterion": "c2", "status": "probable", "evidence": "Five years in a close role." },
+      { "criterion": "c3", "status": "not_met", "evidence": "A small firm." },
+      { "criterion": "c4", "status": "met", "evidence": "French and English." }
+     ],
+     "score": 66, "reason": "Five years in a close role at a small firm.", "to_check": [], "current": "Estimator at Quessmoor Labs", "rank": 3, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-7", "name": "Liora Penhallow", "short": "Liora Penhallow", "initials": "LP", "headline": "Logistics Manager", "location": "Antwerp, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-7", "open_to_work": false,
+     "summary": "Logistics manager with eleven years in freight and warehouse work. Cut delivery times by a fifth in her last role.",
+     "positions": [
+      { "title": "Logistics Manager", "company": "Tindrabel Freight", "industry": "Transport", "from": 2016, "to": "now", "location": "Antwerp, Belgium", "description": "Runs two warehouses and forty drivers." },
+      { "title": "Dispatcher", "company": "Brivane Group", "industry": "Transport", "from": 2011, "to": 2016, "location": "Antwerp, Belgium", "description": "Planned the daily routes." }
+     ],
+     "education": [ { "degree": "Master's degree", "field": "Supply Chain", "school": "Corrane University", "from": 2006, "to": 2011 } ],
+     "languages": [ { "name": "Dutch", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "FULL_PROFESSIONAL" }, { "name": "French", "level": "PROFESSIONAL_WORKING" } ],
+     "certifications": [], "skills": [ "Warehouses", "Routes", "Team lead" ], "source": "Invented profile, made for the tests", "years_total": 15,
+     "evaluation": [
+      { "criterion": "c1", "status": "met", "evidence": "Master's degree in Supply Chain." },
+      { "criterion": "c2", "status": "met", "evidence": "Fifteen years in logistics." },
+      { "criterion": "c3", "status": "met", "evidence": "Works for a freight group." },
+      { "criterion": "c4", "status": "met", "evidence": "French and English." }
+     ],
+     "score": 94, "reason": "Fifteen years in logistics, two warehouses led.", "to_check": [], "current": "Logistics Manager at Tindrabel Freight", "rank": 1, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-8", "name": "Dariusz Feltrane", "short": "Dariusz Feltrane", "initials": "DF", "headline": "Warehouse Manager", "location": "Ghent, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-8", "open_to_work": true,
+     "summary": "Warehouse manager with eight years of stock and team work.",
+     "positions": [
+      { "title": "Warehouse Manager", "company": "Ibervane", "industry": "Retail", "from": 2018, "to": "now", "location": "Ghent, Belgium", "description": "Leads a warehouse of thirty people." }
+     ],
+     "education": [ { "degree": "Bachelor's degree", "field": "Logistics", "school": "Halvering Institute", "from": 2011, "to": 2014 } ],
+     "languages": [ { "name": "Dutch", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "PROFESSIONAL_WORKING" } ],
+     "certifications": [], "skills": [ "Stock", "Team lead" ], "source": "Invented profile, made for the tests", "years_total": 11,
+     "evaluation": [
+      { "criterion": "c1", "status": "probable", "evidence": "Bachelor's degree plus eleven years of work." },
+      { "criterion": "c2", "status": "met", "evidence": "Eleven years in logistics." },
+      { "criterion": "c3", "status": "not_stated", "evidence": "" },
+      { "criterion": "c4", "status": "not_met", "evidence": "No French stated." }
+     ],
+     "score": 74, "reason": "Eleven years in logistics; no French stated.", "to_check": [], "current": "Warehouse Manager at Ibervane", "rank": 2, "stage": "Kept", "kept": true
+    },
+    {
+     "id": "inv-9", "name": "Amaya Corvellin", "short": "Amaya Corvellin", "initials": "AC", "headline": "Transport Planner", "location": "Bruges, Belgium",
+     "picture": null, "img": null, "linkedin": "https://profiles.example.test/in/inv-9", "open_to_work": false,
+     "summary": "Transport planner with four years of route work for a food producer.",
+     "positions": [
+      { "title": "Transport Planner", "company": "Kadenwyck Foods SA", "industry": "Food", "from": 2022, "to": "now", "location": "Bruges, Belgium", "description": "Plans the routes of the daily deliveries." }
+     ],
+     "education": [ { "degree": "Bachelor's degree", "field": "Transport", "school": "Corrane University", "from": 2016, "to": 2019 } ],
+     "languages": [ { "name": "Dutch", "level": "NATIVE_OR_BILINGUAL" }, { "name": "English", "level": "FULL_PROFESSIONAL" }, { "name": "French", "level": "ELEMENTARY" } ],
+     "certifications": [], "skills": [ "Routes", "Reporting" ], "source": "Invented profile, made for the tests", "years_total": 4,
+     "evaluation": [
+      { "criterion": "c1", "status": "probable", "evidence": "Bachelor's degree in Transport." },
+      { "criterion": "c2", "status": "not_met", "evidence": "Four years only." },
+      { "criterion": "c3", "status": "not_met", "evidence": "No group of that size." },
+      { "criterion": "c4", "status": "probable", "evidence": "French at an elementary level." }
+     ],
+     "score": 58, "reason": "Four years only; no large group.", "to_check": [], "current": "Transport Planner at Kadenwyck Foods SA", "rank": 3, "stage": "Kept", "kept": true
+    }
+   ]
+  }
+ },
+ "x.needs": {
+  "v": "1.2",
+  "d": [
+   {
+    "need": "Site Planning Manager", "client": "Brivane Group", "found": 3, "new": 0, "kept": 3, "contacted": 0, "replied": 0, "interview": 0,
+    "last_run": "today 07:00", "state": "running", "own": [], "closes": "", "team": "Your", "mine": true, "clientTeam": "Team North", "submitted": 0,
+    "i": 0, "g": 0, "domain": "brivane-group.example.test", "week": 1, "tone": "ink", "col": "#0078d7",
+    "people": [ "id:inv-1", "id:inv-2", "id:inv-3" ]
+   },
+   {
+    "need": "Bid Director", "client": "Lumenhal SAS", "found": 3, "new": 0, "kept": 3, "contacted": 0, "replied": 0, "interview": 0,
+    "last_run": "today 07:00", "state": "running", "own": [], "closes": "", "team": "Your", "mine": true, "clientTeam": "Team South", "submitted": 0,
+    "i": 1, "g": 1, "domain": "lumenhal-sas.example.test", "week": 1, "tone": "blue", "col": "#4b5563",
+    "people": [ "id:inv-4", "id:inv-5", "id:inv-6" ]
+   },
+   {
+    "need": "Network Logistics Lead", "client": "Tindrabel Freight", "found": 3, "new": 0, "kept": 3, "contacted": 0, "replied": 0, "interview": 0,
+    "last_run": "today 07:00", "state": "running", "own": [], "closes": "", "team": "Your", "mine": true, "clientTeam": "Team East", "submitted": 0,
+    "i": 2, "g": 2, "domain": "tindrabel-freight.example.test", "week": 1, "tone": "soft", "col": "#7cc4ea",
+    "people": [ "id:inv-7", "id:inv-8", "id:inv-9" ]
+   }
+  ]
+ }
+}

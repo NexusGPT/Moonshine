@@ -1,0 +1,848 @@
+{
+ "x.needs": {
+  "v": "1.2",
+  "d": [
+   {
+    "need": "Invented role A",
+    "client": "Invented Client Aster",
+    "clientTeam": "",
+    "team": "",
+    "closes": "18 December",
+    "domain": "",
+    "found": 0,
+    "new": 0,
+    "kept": 0,
+    "contacted": 0,
+    "replied": 0,
+    "interview": 0,
+    "submitted": 0,
+    "week": 0,
+    "last_run": "today 07:00",
+    "state": "open",
+    "mine": true,
+    "own": [],
+    "g": 0,
+    "tone": "ink",
+    "col": "#0078d7",
+    "jobText": "Invented job text: plan the invented works of A.",
+    "boId": "opportunity:9101",
+    "started": true,
+    "critMade": true,
+    "cr": {
+     "ids": [
+      "c1",
+      "c2",
+      "c3"
+     ],
+     "so": [
+      "c3"
+     ],
+     "S": {
+      "w": {
+       "c3": 100
+      },
+      "neutral": 3,
+      "from": "team"
+     }
+    },
+    "critOK": {
+     "at": "2026-12-06T09:00:00.000Z",
+     "by": "Invented Reader"
+    },
+    "people": [
+     0,
+     1
+    ],
+    "added": [
+     {
+      "id": 0,
+      "s": 1,
+      "sc": null,
+      "at": "5 December"
+     },
+     {
+      "id": 1,
+      "s": 0,
+      "sc": null,
+      "at": "5 December"
+     }
+    ],
+    "gone": [
+     1
+    ]
+   },
+   {
+    "need": "Invented role B",
+    "client": "Invented Client Birch",
+    "clientTeam": "",
+    "team": "",
+    "closes": "18 December",
+    "domain": "",
+    "found": 0,
+    "new": 0,
+    "kept": 0,
+    "contacted": 0,
+    "replied": 0,
+    "interview": 0,
+    "submitted": 0,
+    "week": 0,
+    "last_run": "today 07:00",
+    "state": "open",
+    "mine": true,
+    "own": [],
+    "g": 1,
+    "tone": "blue",
+    "col": "#4b5563",
+    "jobText": "Invented job text: plan the invented works of B.",
+    "boId": "opportunity:9102",
+    "started": true,
+    "critMade": true,
+    "cr": {
+     "ids": [
+      "c1",
+      "c2",
+      "c3"
+     ],
+     "so": [
+      "c3"
+     ],
+     "S": {
+      "w": {
+       "c3": 100
+      },
+      "neutral": 3,
+      "from": "team"
+     }
+    },
+    "critOK": {
+     "at": "2026-12-06T09:00:00.000Z",
+     "by": "Invented Reader"
+    },
+    "people": [
+     0,
+     1,
+     2,
+     3,
+     4
+    ],
+    "added": [
+     {
+      "id": 3,
+      "s": 1,
+      "sc": null,
+      "at": "6 December"
+     }
+    ]
+   },
+   {
+    "need": "Invented role C",
+    "client": "Invented Client Cedar",
+    "clientTeam": "",
+    "team": "",
+    "closes": "18 December",
+    "domain": "",
+    "found": 0,
+    "new": 0,
+    "kept": 0,
+    "contacted": 0,
+    "replied": 0,
+    "interview": 0,
+    "submitted": 0,
+    "week": 0,
+    "last_run": "today 07:00",
+    "state": "open",
+    "mine": true,
+    "own": [],
+    "g": 2,
+    "tone": "soft",
+    "col": "#7cc4ea",
+    "jobText": "Invented job text: plan the invented works of C.",
+    "boId": "opportunity:9103",
+    "started": true,
+    "critMade": true,
+    "cr": {
+     "ids": [
+      "c1",
+      "c2",
+      "c3"
+     ],
+     "so": [
+      "c3"
+     ],
+     "S": {
+      "w": {
+       "c3": 100
+      },
+      "neutral": 3,
+      "from": "team"
+     }
+    },
+    "critOK": {
+     "at": "2026-12-06T09:00:00.000Z",
+     "by": "Invented Reader"
+    },
+    "people": [
+     2
+    ],
+    "added": [
+     {
+      "id": 2,
+      "s": 0,
+      "sc": null,
+      "at": "6 December"
+     }
+    ]
+   }
+  ]
+ },
+ "x.ui": {
+  "v": "1.2",
+  "d": {
+   "open": 1
+  }
+ },
+ "x.tasks": {
+  "v": "1.2",
+  "d": [
+   {
+    "t": "Follow up on Invented role A",
+    "s": "Invented role A",
+    "due": "Tomorrow",
+    "tone": "mute",
+    "ic": "bell",
+    "go": "o01-need"
+   }
+  ]
+ },
+ "x.searches": {
+  "v": "1.2",
+  "d": [
+   {
+    "name": "Invented search A",
+    "src": "LinkedIn",
+    "ic": "linkedin",
+    "sched": "Once",
+    "found": 0,
+    "fresh": 0,
+    "state": "Done",
+    "need": 0,
+    "at": "2026-12-06T09:00:00.000Z",
+    "fields": {
+     "titles": {
+      "inc": [
+       "Invented planner"
+      ],
+      "exc": [],
+      "range": null
+     }
+    }
+   },
+   {
+    "name": "Invented search B",
+    "src": "LinkedIn",
+    "ic": "linkedin",
+    "sched": "Once",
+    "found": 0,
+    "fresh": 0,
+    "state": "Done",
+    "need": 1,
+    "at": "2026-12-06T09:00:00.000Z",
+    "fields": {
+     "titles": {
+      "inc": [
+       "Invented planner"
+      ],
+      "exc": [],
+      "range": null
+     }
+    }
+   },
+   {
+    "name": "Invented search C",
+    "src": "LinkedIn",
+    "ic": "linkedin",
+    "sched": "Once",
+    "found": 0,
+    "fresh": 0,
+    "state": "Done",
+    "need": 2,
+    "at": "2026-12-06T09:00:00.000Z",
+    "fields": {
+     "titles": {
+      "inc": [
+       "Invented planner"
+      ],
+      "exc": [],
+      "range": null
+     }
+    }
+   }
+  ]
+ },
+ "x.sequences": {
+  "v": 1,
+  "d": {
+   "list": [
+    {
+     "id": "inv-sa",
+     "name": "Invented sequence A",
+     "need": 0,
+     "own": [
+      0
+     ],
+     "state": "active",
+     "people": 0,
+     "sent": 0,
+     "replied": 0,
+     "real": true,
+     "steps": [
+      {
+       "ch": "msg",
+       "d": 0,
+       "b": "Invented first message."
+      }
+     ]
+    },
+    {
+     "id": "inv-sb",
+     "name": "Invented sequence B",
+     "need": 1,
+     "own": [
+      0
+     ],
+     "state": "active",
+     "people": 0,
+     "sent": 0,
+     "replied": 0,
+     "real": true,
+     "steps": [
+      {
+       "ch": "msg",
+       "d": 0,
+       "b": "Invented first message."
+      }
+     ]
+    },
+    {
+     "id": "inv-sc",
+     "name": "Invented sequence C",
+     "need": 2,
+     "own": [
+      0
+     ],
+     "state": "active",
+     "people": 0,
+     "sent": 0,
+     "replied": 0,
+     "real": true,
+     "steps": [
+      {
+       "ch": "msg",
+       "d": 0,
+       "b": "Invented first message."
+      }
+     ]
+    }
+   ],
+   "enrolled": {},
+   "runs": {},
+   "tests": []
+  }
+ },
+ "x.inbox": {
+  "v": 1,
+  "d": {
+   "c": {
+    "t-inv-a-0": {
+     "who": "bo:bo-inv-1",
+     "mode": "real",
+     "ch": "msg",
+     "need": 0,
+     "own": 0,
+     "unread": false,
+     "status": "waiting",
+     "snooze": null,
+     "archived": false,
+     "added": true,
+     "person": null,
+     "replies": [],
+     "msgs": [
+      {
+       "by": 0,
+       "day": "5 December",
+       "at": "09:00",
+       "t": "Invented message about invented role A."
+      }
+     ]
+    },
+    "t-inv-b-1": {
+     "who": "bo:bo-inv-4",
+     "mode": "real",
+     "ch": "msg",
+     "need": 1,
+     "own": 0,
+     "unread": false,
+     "status": "waiting",
+     "snooze": null,
+     "archived": false,
+     "added": true,
+     "person": null,
+     "replies": [],
+     "msgs": [
+      {
+       "by": 0,
+       "day": "5 December",
+       "at": "09:00",
+       "t": "Invented message about invented role B."
+      }
+     ]
+    },
+    "t-inv-c-2": {
+     "who": "bo:bo-inv-3",
+     "mode": "real",
+     "ch": "msg",
+     "need": 2,
+     "own": 0,
+     "unread": false,
+     "status": "waiting",
+     "snooze": null,
+     "archived": false,
+     "added": true,
+     "person": null,
+     "replies": [],
+     "msgs": [
+      {
+       "by": 0,
+       "day": "5 December",
+       "at": "09:00",
+       "t": "Invented message about invented role C."
+      }
+     ]
+    }
+   },
+   "made": []
+  }
+ },
+ "data": {
+  "v": 2,
+  "d": {
+   "people": [
+    {
+     "id": "inv-m1",
+     "name": "Ilsabet Corrowyn",
+     "first": "Ilsabet",
+     "last": "Corrowyn",
+     "firstName": "Ilsabet",
+     "lastName": "Corrowyn",
+     "short": "Ilsabet Corrowyn",
+     "initials": "IC",
+     "headline": "Planner",
+     "current": "Planner at Brivane",
+     "location": "Ghent, Belgium",
+     "years_total": 6,
+     "positions": [
+      {
+       "title": "Planner",
+       "company": "Brivane",
+       "industry": null,
+       "from": 2019,
+       "to": "now",
+       "location": "Ghent, Belgium",
+       "description": "Invented work: plans and reports of the projects."
+      },
+      {
+       "title": "Junior planner",
+       "company": "Sorrelune",
+       "industry": null,
+       "from": 2014,
+       "to": 2019,
+       "location": "Ghent, Belgium",
+       "description": ""
+      }
+     ],
+     "education": [
+      {
+       "degree": "Master's degree",
+       "field": null,
+       "school": null,
+       "from": null,
+       "to": null
+      }
+     ],
+     "skills": [
+      "Planning",
+      "Reporting",
+      "Invented skill A"
+     ],
+     "languages": [
+      {
+       "name": "Dutch",
+       "level": null
+      },
+      {
+       "name": "English",
+       "level": null
+      }
+     ],
+     "certifications": [],
+     "linkedin": null,
+     "linkedinFrom": null,
+     "summary": "Invented summary of an invented person.",
+     "picture": null,
+     "img": null,
+     "open_to_work": null,
+     "evaluation": [],
+     "to_check": [],
+     "reason": "",
+     "score": null,
+     "rank": null,
+     "stage": "Selected",
+     "kept": true,
+     "src": "crm",
+     "bo": {
+      "id": "bo-inv-1",
+      "kind": "candidate",
+      "state": "available",
+      "since": "2026-11-01",
+      "owner": "Invented Reader",
+      "availability": null,
+      "overdue": false,
+      "doNotContact": false
+     }
+    },
+    {
+     "id": "inv-m2",
+     "name": "Joryn Kastelvar",
+     "first": "Joryn",
+     "last": "Kastelvar",
+     "firstName": "Joryn",
+     "lastName": "Kastelvar",
+     "short": "Joryn Kastelvar",
+     "initials": "JK",
+     "headline": "Site engineer",
+     "current": "Site engineer at Lumenhal",
+     "location": "Leuven, Belgium",
+     "years_total": 8,
+     "positions": [
+      {
+       "title": "Site engineer",
+       "company": "Lumenhal",
+       "industry": null,
+       "from": 2018,
+       "to": "now",
+       "location": "Leuven, Belgium",
+       "description": "Invented work: plans and reports of the projects."
+      },
+      {
+       "title": "Junior site engineer",
+       "company": "Sorrelune",
+       "industry": null,
+       "from": 2013,
+       "to": 2018,
+       "location": "Leuven, Belgium",
+       "description": ""
+      }
+     ],
+     "education": [
+      {
+       "degree": "Master's degree",
+       "field": null,
+       "school": null,
+       "from": null,
+       "to": null
+      }
+     ],
+     "skills": [
+      "Planning",
+      "Reporting",
+      "Invented skill B"
+     ],
+     "languages": [
+      {
+       "name": "Dutch",
+       "level": null
+      },
+      {
+       "name": "English",
+       "level": null
+      }
+     ],
+     "certifications": [],
+     "linkedin": null,
+     "linkedinFrom": null,
+     "summary": "Invented summary of an invented person.",
+     "picture": null,
+     "img": null,
+     "open_to_work": null,
+     "evaluation": [],
+     "to_check": [],
+     "reason": "",
+     "score": null,
+     "rank": null,
+     "stage": "Sourced",
+     "kept": false,
+     "src": "crm",
+     "bo": {
+      "id": "bo-inv-2",
+      "kind": "candidate",
+      "state": "available",
+      "since": "2026-11-02",
+      "owner": "Invented Reader",
+      "availability": null,
+      "overdue": false,
+      "doNotContact": false
+     }
+    },
+    {
+     "id": "inv-m3",
+     "name": "Mirabeth Ounsley",
+     "first": "Mirabeth",
+     "last": "Ounsley",
+     "firstName": "Mirabeth",
+     "lastName": "Ounsley",
+     "short": "Mirabeth Ounsley",
+     "initials": "MO",
+     "headline": "Cost controller",
+     "current": "Cost controller at Ostrelle",
+     "location": "Antwerp, Belgium",
+     "years_total": 10,
+     "positions": [
+      {
+       "title": "Cost controller",
+       "company": "Ostrelle",
+       "industry": null,
+       "from": 2017,
+       "to": "now",
+       "location": "Antwerp, Belgium",
+       "description": "Invented work: plans and reports of the projects."
+      },
+      {
+       "title": "Junior cost controller",
+       "company": "Sorrelune",
+       "industry": null,
+       "from": 2012,
+       "to": 2017,
+       "location": "Antwerp, Belgium",
+       "description": ""
+      }
+     ],
+     "education": [
+      {
+       "degree": "Master's degree",
+       "field": null,
+       "school": null,
+       "from": null,
+       "to": null
+      }
+     ],
+     "skills": [
+      "Planning",
+      "Reporting",
+      "Invented skill C"
+     ],
+     "languages": [
+      {
+       "name": "Dutch",
+       "level": null
+      },
+      {
+       "name": "English",
+       "level": null
+      }
+     ],
+     "certifications": [],
+     "linkedin": null,
+     "linkedinFrom": null,
+     "summary": "Invented summary of an invented person.",
+     "picture": null,
+     "img": null,
+     "open_to_work": null,
+     "evaluation": [],
+     "to_check": [],
+     "reason": "",
+     "score": null,
+     "rank": null,
+     "stage": "Sourced",
+     "kept": false,
+     "src": "crm",
+     "bo": {
+      "id": "bo-inv-3",
+      "kind": "candidate",
+      "state": "available",
+      "since": "2026-11-03",
+      "owner": "Invented Reader",
+      "availability": null,
+      "overdue": false,
+      "doNotContact": false
+     }
+    },
+    {
+     "id": "inv-m4",
+     "name": "Taddeo Vrenhalt",
+     "first": "Taddeo",
+     "last": "Vrenhalt",
+     "firstName": "Taddeo",
+     "lastName": "Vrenhalt",
+     "short": "Taddeo Vrenhalt",
+     "initials": "TV",
+     "headline": "Project planner",
+     "current": "Project planner at Talmerei",
+     "location": "Brussels, Belgium",
+     "years_total": 12,
+     "positions": [
+      {
+       "title": "Project planner",
+       "company": "Talmerei",
+       "industry": null,
+       "from": 2016,
+       "to": "now",
+       "location": "Brussels, Belgium",
+       "description": "Invented work: plans and reports of the projects."
+      },
+      {
+       "title": "Junior project planner",
+       "company": "Sorrelune",
+       "industry": null,
+       "from": 2011,
+       "to": 2016,
+       "location": "Brussels, Belgium",
+       "description": ""
+      }
+     ],
+     "education": [
+      {
+       "degree": "Master's degree",
+       "field": null,
+       "school": null,
+       "from": null,
+       "to": null
+      }
+     ],
+     "skills": [
+      "Planning",
+      "Reporting",
+      "Invented skill D"
+     ],
+     "languages": [
+      {
+       "name": "Dutch",
+       "level": null
+      },
+      {
+       "name": "English",
+       "level": null
+      }
+     ],
+     "certifications": [],
+     "linkedin": null,
+     "linkedinFrom": null,
+     "summary": "Invented summary of an invented person.",
+     "picture": null,
+     "img": null,
+     "open_to_work": null,
+     "evaluation": [],
+     "to_check": [],
+     "reason": "",
+     "score": null,
+     "rank": null,
+     "stage": "Selected",
+     "kept": true,
+     "src": "crm",
+     "bo": {
+      "id": "bo-inv-4",
+      "kind": "candidate",
+      "state": "available",
+      "since": "2026-11-04",
+      "owner": "Invented Reader",
+      "availability": null,
+      "overdue": false,
+      "doNotContact": false
+     }
+    },
+    {
+     "id": "inv-m5",
+     "name": "Pell Hasterwick",
+     "first": "Pell",
+     "last": "Hasterwick",
+     "firstName": "Pell",
+     "lastName": "Hasterwick",
+     "short": "Pell Hasterwick",
+     "initials": "PH",
+     "headline": "Works planner",
+     "current": "Works planner at Kadenwyck",
+     "location": "Mechelen, Belgium",
+     "years_total": 14,
+     "positions": [
+      {
+       "title": "Works planner",
+       "company": "Kadenwyck",
+       "industry": null,
+       "from": 2015,
+       "to": "now",
+       "location": "Mechelen, Belgium",
+       "description": "Invented work: plans and reports of the projects."
+      },
+      {
+       "title": "Junior works planner",
+       "company": "Sorrelune",
+       "industry": null,
+       "from": 2010,
+       "to": 2015,
+       "location": "Mechelen, Belgium",
+       "description": ""
+      }
+     ],
+     "education": [
+      {
+       "degree": "Master's degree",
+       "field": null,
+       "school": null,
+       "from": null,
+       "to": null
+      }
+     ],
+     "skills": [
+      "Planning",
+      "Reporting",
+      "Invented skill E"
+     ],
+     "languages": [
+      {
+       "name": "Dutch",
+       "level": null
+      },
+      {
+       "name": "English",
+       "level": null
+      }
+     ],
+     "certifications": [],
+     "linkedin": null,
+     "linkedinFrom": null,
+     "summary": "Invented summary of an invented person.",
+     "picture": null,
+     "img": null,
+     "open_to_work": null,
+     "evaluation": [],
+     "to_check": [],
+     "reason": "",
+     "score": null,
+     "rank": null,
+     "stage": "Selected",
+     "kept": true,
+     "src": "crm",
+     "bo": {
+      "id": "bo-inv-5",
+      "kind": "candidate",
+      "state": "available",
+      "since": "2026-11-05",
+      "owner": "Invented Reader",
+      "availability": null,
+      "overdue": false,
+      "doNotContact": false
+     }
+    }
+   ]
+  }
+ }
+}

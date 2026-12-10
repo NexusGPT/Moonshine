@@ -15,7 +15,7 @@ import { JSDOM } from "jsdom";
 import { startTaskApiStub } from "../../../server/ai/fixtures/task-api-stub.mjs";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import create, { taskVar } from "./index.mjs";
-import { planTasks, settingLines, makeTasks } from "./setup.mjs";
+import { planTasks, settingLines, makeTasks, modelOf } from "./setup.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -53,11 +53,32 @@ test("the task variable of a step: NEXUS_TASK_ and the step name upper case, das
   assert.equal(taskVar("fixture-echo"), "NEXUS_TASK_FIXTURE_ECHO");
 });
 
-test("run() posts { input } to /v1/tasks/<id>/run with the key as a Bearer header and answers { output, sample: false }", async () => {
+test("run() posts { input } to /api/public/v1/skills/tasks/<id>/execute with the key in api-key and answers { output, sample: false }", async () => {
   const before = api.calls.length;
   const r = await create({ env: envOf() }).run(req("fixture-echo"));
   assert.deepEqual(r, { output: { echo: "invented" }, sample: false });
-  assert.deepEqual(api.calls.slice(before), [{ method: "POST", path: "/v1/tasks/task-echo/run", body: { input: { text: "invented" } } }]);
+  assert.deepEqual(api.calls.slice(before), [{ method: "POST", path: "/api/public/v1/skills/tasks/task-echo/execute", body: { input: { text: "invented" } } }]);
+});
+
+test("the stand-in answers 404 on the old addresses, with any header, and 401 on a real one without api-key", async () => {
+  const headers = { "content-type": "application/json", authorization: `Bearer ${KEY}`, "api-key": KEY };
+  const post = (p, h = headers) => fetch(api.url + p, { method: "POST", headers: h, body: JSON.stringify({ input: { text: "invented" } }) });
+  assert.equal((await post("/v1/tasks/task-echo/run")).status, 404);
+  assert.equal((await post("/v1/tasks")).status, 404);
+  assert.equal((await fetch(api.url + "/v1/tasks", { headers })).status, 404);
+  assert.equal((await post("/api/public/v1/skills/tasks/task-echo/execute", { "content-type": "application/json", authorization: `Bearer ${KEY}` })).status, 401);
+  assert.equal((await post("/api/public/v1/skills/tasks/task-echo/execute")).status, 200);
+});
+
+test("a model named for the step goes in modelOverride { modelName, modelProvider }, the provider from the connector's settings", async () => {
+  const before = api.calls.length;
+  const r = await create({ env: envOf(), own: { model_provider: "ANTHROPIC" } }).run({ ...req("fixture-echo"), model: "invented-model" });
+  assert.deepEqual(r, { output: { echo: "invented" }, sample: false });
+  assert.deepEqual(api.calls.slice(before).map((c) => c.body), [{ input: { text: "invented" }, modelOverride: { modelName: "invented-model", modelProvider: "ANTHROPIC" } }]);
+  const e = await rejectsCode(create({ env: envOf() }).run({ ...req("fixture-echo"), model: "invented-model" }), "invalid");
+  assert.match(e.message, /model_provider/);
+  await rejectsCode(create({ env: envOf(), own: { model_provider: "anthropic" } }).run({ ...req("fixture-echo"), model: "invented-model" }), "invalid");
+  assert.equal(api.calls.length, before + 1, "a model without a known provider makes no call");
 });
 
 test("an output sent as a JSON text is read as the object it holds", async () => {
@@ -124,6 +145,22 @@ test("connect.test: no key is failed in words; a key the service takes is connec
   await gone.close();
   const down = await create({ env: envOf({ NEXUS_BASE_URL: url }) }).connect.test({});
   assert.equal(down.state, "failed");
+});
+
+test("connect.test lists the tasks on GET /api/public/v1/skills/tasks?limit=1; a wrong key answers in plain words", async () => {
+  const strict = await startTaskApiStub({ keys: [KEY] });
+  try {
+    assert.deepEqual(await create({ env: envOf({ NEXUS_BASE_URL: strict.url }) }).connect.test({}), { state: "connected" });
+    assert.deepEqual(strict.calls.map((c) => [c.method, c.path]), [["GET", "/api/public/v1/skills/tasks?limit=1"]]);
+    const wrong = await create({ env: envOf({ NEXUS_BASE_URL: strict.url }) }).connect.test({ key: "invented-wrong-key" });
+    assert.deepEqual(wrong, { state: "failed", reason: "the task API refused the key: check that it is the organisation's key, whole" });
+  } finally { await strict.close(); }
+  const nowhere = await fixed(404, { success: false });
+  try {
+    const r = await create({ env: envOf({ NEXUS_BASE_URL: nowhere.url }) }).connect.test({});
+    assert.equal(r.state, "failed");
+    assert.match(r.reason, /NEXUS_BASE_URL/);
+  } finally { await nowhere.close(); }
 });
 
 test("every contract test of the kind passes on connectors/ai-steps/nexus against the stand-in", async () => {
@@ -219,7 +256,7 @@ test("a step folder without its schemas stops the set-up in words before any cal
   const s = await fixed(201, { id: "task-never" });
   try {
     const plan = [...readyPlan().slice(1), { ...readyPlan()[0], inputSchema: null, outputSchema: null, missing: ["input.schema.json", "output.schema.json"] }];
-    const e = await rejectsCode(makeTasks({ env: { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY }, plan }), "invalid");
+    const e = await rejectsCode(makeTasks({ env: { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY }, plan, model: { modelName: "invented-model", modelProvider: "ANTHROPIC" } }), "invalid");
     assert.match(e.message, new RegExp(`${plan.at(-1).folder} has no input.schema.json, output.schema.json`));
     assert.equal(s.calls.length, 0);
   } finally { await s.close(); }
@@ -232,12 +269,20 @@ test("settingLines: one environment line per task and the ai_steps lines of the 
   assert.ok(lines.includes("  read-need: { runner: nexus }"));
 });
 
-test("--dry-run lists one task per step folder and the setting lines, and calls nothing", async () => {
+test("--dry-run lists one task per step folder, each body's field names and sizes, and the setting lines, and calls nothing", async () => {
   const before = api.calls.length;
-  const r = await runNode(["scripts/setup-nexus-ai.mjs", "--dry-run"], { NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY });
+  const r = await runNode(["scripts/setup-nexus-ai.mjs", "--dry-run", "--model-name", "invented-model", "--model-provider", "KIMI"], { NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY });
   assert.equal(r.code, 0, r.out);
   for (const s of STEP_FOLDERS) assert.match(r.out, new RegExp(`^would make task moonshine-${s} from ai-steps/${s}/`, "m"));
   assert.equal(r.out.split("\n").filter((l) => l.startsWith("would make task ")).length, STEP_FOLDERS.length);
+  const bodies = r.out.split("\n").filter((l) => l.startsWith("  body: "));
+  assert.equal(bodies.length, STEP_FOLDERS.length);
+  for (const b of bodies) {
+    assert.deepEqual(b.slice(8).split(", ").filter((f) => !/^\d/.test(f)).map((f) => f.split(" (")[0]),
+      ["name", "kind", "description", "modelName", "modelProvider", "prompt", "inputFormat", "outputFormat", "generation.jsonInputSchema", "generation.jsonOutputSchema"]);
+    assert.match(b, /modelName \(14 characters\)/);
+  }
+  assert.doesNotMatch(r.out, /before the real run/);
   assert.match(r.out, /^NEXUS_TASK_READ_NEED=<the id made>$/m);
   assert.match(r.out, /^ {2}fit-application: \{ runner: nexus \}$/m);
   assert.ok(!r.out.includes(KEY), "the key is printed");
@@ -245,25 +290,71 @@ test("--dry-run lists one task per step folder and the setting lines, and calls 
   const r2 = await runNode(["connectors/ai-steps/nexus/setup.mjs", "--dry-run"], {});
   assert.equal(r2.code, 0, r2.out);
   assert.equal(r2.out.split("\n").filter((l) => l.startsWith("would make task ")).length, STEP_FOLDERS.length);
+  assert.match(r2.out, /modelName \(not set\)/);
+  assert.match(r2.out, /^before the real run: the model of the tasks is not set/m);
 });
 
-test("makeTasks posts one task per step to /v1/tasks and answers their ids; a task already set is kept", async () => {
-  let n = 0;
-  const calls = [];
-  const server = http.createServer((q, s) => { let raw = ""; q.on("data", (c) => { raw += c; }); q.on("end", () => { calls.push({ method: q.method, path: q.url, auth: q.headers.authorization, body: JSON.parse(raw) }); s.writeHead(201, { "content-type": "application/json" }); s.end(JSON.stringify({ id: `task-made-${++n}` })); }); });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const url = `http://127.0.0.1:${server.address().port}`;
+const MODEL = { modelName: "invented-model", modelProvider: "ANTHROPIC" };
+
+test("makeTasks posts one task per step to /api/public/v1/skills/tasks in the service's shape and answers their ids; a task already set is kept", async () => {
+  const s = await startTaskApiStub({ keys: [KEY] });
   try {
-    const made = await makeTasks({ env: { NEXUS_BASE_URL: url, NEXUS_API_KEY: KEY, NEXUS_TASK_READ_NEED: "task-kept" }, plan: readyPlan() });
+    const made = await makeTasks({ env: { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY, NEXUS_TASK_READ_NEED: "task-kept" }, plan: readyPlan(), model: MODEL });
     assert.equal(made.length, 12);
     assert.deepEqual(made.find((t) => t.step === "read-need"), { step: "read-need", variable: "NEXUS_TASK_READ_NEED", id: "task-kept", kept: true });
-    assert.equal(calls.length, 11);
-    assert.ok(calls.every((c) => c.method === "POST" && c.path === "/v1/tasks" && c.auth === `Bearer ${KEY}`));
-    const one = calls.find((c) => c.body.name === "moonshine-judge-profile");
-    assert.deepEqual(Object.keys(one.body).sort(), ["inputSchema", "name", "outputSchema", "prompt"]);
-    assert.equal(one.body.prompt, promptText(readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8")));
-    assert.deepEqual(one.body.inputSchema, readyPlan().find((t) => t.step === "judge-profile").inputSchema);
-  } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+    assert.equal(s.calls.length, 11);
+    assert.ok(s.calls.every((c) => c.method === "POST" && c.path === "/api/public/v1/skills/tasks"));
+    assert.equal(s.created.length, 11, "the stand-in took every body");
+    assert.deepEqual(made.filter((t) => !t.kept).map((t) => t.id), s.created.map((t) => t.id));
+    const one = s.created.find((c) => c.body.name === "moonshine-judge-profile").body;
+    assert.deepEqual(Object.keys(one).sort(), ["description", "generation", "inputFormat", "kind", "modelName", "modelProvider", "name", "outputFormat", "prompt"]);
+    assert.deepEqual([one.modelName, one.modelProvider, one.inputFormat, one.outputFormat, one.kind], ["invented-model", "ANTHROPIC", "json", "json", "GENERATIVE"]);
+    assert.equal(one.prompt, promptText(readFileSync(path.join(ROOT, "ai-steps/judge-profile/prompt.md"), "utf8")));
+    assert.ok(!("prompt" in one.generation));
+    assert.deepEqual(one.generation.jsonInputSchema, readyPlan().find((t) => t.step === "judge-profile").inputSchema.properties);
+  } finally { await s.close(); }
+});
+
+test("a step's schema with a nested object and an array reaches the stand-in as a flat map of fields, every level kept", async () => {
+  const s = await startTaskApiStub({ keys: [KEY] });
+  const inputSchema = {
+    type: "object", required: ["person"],
+    properties: {
+      person: { type: "object", required: ["name"], properties: { name: { type: "string" }, place: { type: "object", properties: { city: { type: "string" } } } } },
+      lines: { type: "array", items: { type: "object", properties: { text: { type: "string" }, kind: { enum: ["a", "b"] } } } },
+    },
+  };
+  const outputSchema = { type: "object", properties: { scores: { type: "array", items: { type: "number" } } } };
+  const plan = [{ step: "fixture-echo", name: "moonshine-fixture-echo", variable: taskVar("fixture-echo"), folder: "ai-steps/fixture-echo/", prompt: "Invented prompt.", inputSchema, outputSchema, cases: 0, missing: [] }];
+  try {
+    const made = await makeTasks({ env: { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY }, plan, model: MODEL });
+    assert.deepEqual(made, [{ step: "fixture-echo", variable: "NEXUS_TASK_FIXTURE_ECHO", id: "task-made-1", kept: false }]);
+    const g = s.created[0].body.generation;
+    assert.deepEqual(g.jsonInputSchema, inputSchema.properties);
+    assert.deepEqual(g.jsonOutputSchema, outputSchema.properties);
+    assert.deepEqual(g.jsonInputSchema.person.properties.place.properties.city, { type: "string" });
+    assert.deepEqual(g.jsonInputSchema.lines.items.properties.kind, { enum: ["a", "b"] });
+    assert.ok(!("type" in g.jsonInputSchema) && !("properties" in g.jsonInputSchema));
+  } finally { await s.close(); }
+});
+
+test("the model of the tasks: the two flags win over the settings file; a missing part or an unknown provider stops in words before any call", async () => {
+  const settings = { connector_settings: { "ai-steps": { nexus: { model_name: "invented-from-file", model_provider: "OPEN_AI" } } } };
+  assert.deepEqual(modelOf({ settings }), { modelName: "invented-from-file", modelProvider: "OPEN_AI" });
+  assert.deepEqual(modelOf({ argv: ["--model-name", "invented-flag", "--model-provider=KIMI"], settings }), { modelName: "invented-flag", modelProvider: "KIMI" });
+  assert.deepEqual(modelOf({}), { modelName: "", modelProvider: "" });
+  const s = await startTaskApiStub({ keys: [KEY] });
+  try {
+    const env = { NEXUS_BASE_URL: s.url, NEXUS_API_KEY: KEY };
+    const e = await rejectsCode(makeTasks({ env, plan: readyPlan(), model: { modelName: "invented-model", modelProvider: "" } }), "invalid");
+    assert.match(e.message, /--model-provider/);
+    await rejectsCode(makeTasks({ env, plan: readyPlan(), model: { modelName: "invented-model", modelProvider: "anthropic" } }), "invalid");
+    assert.equal(s.calls.length, 0);
+  } finally { await s.close(); }
+  const r = await runNode(["scripts/setup-nexus-ai.mjs"], { NEXUS_BASE_URL: api.url, NEXUS_API_KEY: KEY });
+  assert.equal(r.code, 1);
+  assert.match(r.out, /^set-up stopped: invalid: the model of the tasks is not set/m);
+  assert.ok(!r.out.includes(KEY));
 });
 
 test("the set-up without a key stops in words before any call", async () => {

@@ -49,6 +49,7 @@ connectors:
   sign-in: local                # the app's own accounts (no key to type: it makes and keeps its signing secret); also: nexus
   scheduled-jobs: timer         # a timer inside the app; also: caller
   ai-steps: canned              # replays each step's own cases; also: nexus, direct
+  email: off                    # sends no e-mail; an invitation code is handed over; also: smtp
 
 # The runner and model of each AI step. "canned" replays the step's own cases; "nexus" and "direct" call a model.
 ai_steps:

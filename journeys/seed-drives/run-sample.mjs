@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import net from "node:net";
+import os from "node:os";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { createScratchDb, atStop, stopOnCrash, reapOrphans } from "../lib/scratch-db.mjs";
@@ -27,12 +28,38 @@ const logs = process.env.SEED_DRIVES_LOGS || "";
 const taken = new Set();
 const PREFIX = "ms_scratch_seed_drives_";
 
-/** A port from 6100 to 6119 that nobody of this run holds and that is free now; the caller releases it with taken.delete. */
+/* One lock file per port, shared by every runner of this machine: <PORTS>/<port>.lock holds the pid of the runner that has the port.
+   A runner holds it from the pick until its app is stopped; a lock whose pid is no longer alive is removed by the next pick. */
+const PORTS = path.join(os.platform() === "win32" ? os.tmpdir() : "/tmp", "ms-seed-drives-ports"); /* one folder for the whole machine, whatever TMPDIR says */
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+function lockPort(p) {
+  const f = path.join(PORTS, `${p}.lock`);
+  for (let i = 0; i < 2; i++) {
+    try { const fd = fs.openSync(f, "wx"); fs.writeSync(fd, String(process.pid)); fs.closeSync(fd); return true; }
+    catch (e) {
+      if (e.code !== "EEXIST") throw e;
+      const pid = Number(fs.readFileSync(f, "utf8").trim());
+      if (pid && alive(pid)) return false;
+      try { fs.unlinkSync(f); } catch {}
+    }
+  }
+  return false;
+}
+function releasePort(p) {
+  taken.delete(p);
+  const f = path.join(PORTS, `${p}.lock`);
+  try { if (Number(fs.readFileSync(f, "utf8").trim()) === process.pid) fs.unlinkSync(f); } catch {}
+}
+
+/** A port from 6100 to 6119 that no runner holds and that is free now; locked until the caller releases it with releasePort. */
 async function takePort() {
+  fs.mkdirSync(PORTS, { recursive: true });
   for (let p = 6100; p <= 6119; p++) {
-    if (taken.has(p)) continue;
+    if (taken.has(p) || !lockPort(p)) continue;
+    taken.add(p);
     const ok = await new Promise((res) => { const s = net.createServer(); s.once("error", () => res(false)); s.listen(p, "127.0.0.1", () => s.close(() => res(true))); });
-    if (ok) { taken.add(p); return p; }
+    if (ok) return p;
+    releasePort(p);
   }
   throw new Error("no free port from 6100 to 6119");
 }
@@ -44,14 +71,28 @@ export const carried = () => fs.readdirSync(here).filter((f) => /\.mjs$/.test(f)
 async function freshApp(tag) {
   const adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL;
   const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: PREFIX, tag });
-  const port = await takePort();
-  let app = null;
-  /* Stopped by a signal or an uncaught error: the app stops, then the database is dropped (scratch-db.mjs). */
-  const untie = atStop(async () => { if (app) await app.stop(); });
-  const stop = async () => { untie(); try { if (app) await app.stop(); } finally { taken.delete(port); await db.drop(); } };
-  try {
-    app = await startApp({ root: REPO, databaseUrl: db.url, port, logFile: path.join(process.env.TMPDIR || "/tmp", `seed-drives-server-${process.pid}-${port}.log`), env: { MOONSHINE_TEST_HOOKS: "1" } });
-  } catch (e) { await stop(); throw e; }
+  let app = null, port = null;
+  /* Stopped by a signal or an uncaught error: the app stops, its port lock goes, then the database is dropped (scratch-db.mjs). */
+  const untie = atStop(async () => { if (app) await app.stop(); if (port) releasePort(port); });
+  const stop = async () => { untie(); try { if (app) await app.stop(); } finally { if (port) releasePort(port); await db.drop(); } };
+  /* The app may not get its port (a program that is no runner took it after the check): its log then says EADDRINUSE and has no
+     line "on :<port>", and the address may answer for that other program. Such a start is stopped and the next port tried. */
+  for (let attempt = 1; ; attempt++) {
+    try {
+      port = await takePort();
+      const logFile = path.join(process.env.TMPDIR || "/tmp", `seed-drives-server-${process.pid}-${port}.log`);
+      const from = fs.existsSync(logFile) ? fs.statSync(logFile).size : 0;
+      app = await startApp({ root: REPO, databaseUrl: db.url, port, logFile, env: { MOONSHINE_TEST_HOOKS: "1" } });
+      const said = fs.readFileSync(logFile, "utf8").slice(from);
+      if (!said.includes(`port ${port}: EADDRINUSE`) && said.includes(` on :${port} `)) break;
+      await app.stop(); app = null;
+      throw new Error(`app: port ${port} was taken by another program`);
+    } catch (e) {
+      if (app) { await app.stop(); app = null; }
+      if (port) { releasePort(port); port = null; }
+      if (attempt >= 4) { await stop(); throw e; }
+    }
+  }
   return { url: app.url, pid: app.pid, stop };
 }
 

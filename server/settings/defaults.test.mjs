@@ -13,12 +13,12 @@ import { readSettings } from "./load.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CHOSEN = {
   crm: "sample", "people-search": "sample", messaging: "dry-run", "file-reading": "builtin", "typing-suggestions": "off",
-  "company-logos": "site", "sign-in": "local", "scheduled-jobs": "timer", "ai-steps": "canned",
+  "company-logos": "site", "sign-in": "local", "scheduled-jobs": "timer", "ai-steps": "canned", email: "off",
 };
 const text = readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8");
 const folders = (kind) => readdirSync(path.join(ROOT, "connectors", kind)).filter((n) => existsSync(path.join(ROOT, "connectors", kind, n, "index.mjs")) && statSync(path.join(ROOT, "connectors", kind, n)).isDirectory());
 
-test("the shipped settings choose the nine connectors that need no key, each a folder with its index.mjs", () => {
+test("the shipped settings choose the ten connectors that need no key, each a folder with its index.mjs", () => {
   const { settings, problems } = readSettings("moonshine.settings.yaml");
   assert.deepEqual(problems, []);
   assert.deepEqual(settings.connectors, CHOSEN);

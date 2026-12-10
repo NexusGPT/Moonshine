@@ -1,8 +1,8 @@
 // "this is shit and not working". Rules proven here, at 1440x900 and 1280x800, real mode, every route answered in the page, invented data only:
 // Y1/Y2 every control changes the range and the others follow: the two boxes typed in, the four steppers, both handles by mouse and by arrow keys;
-// the lower value never passes the upper. Y3 no range: one quiet "Any" and "Set a range", no box, no slider; a range: "from [5] to [15] years",
+// the lower value never passes the upper. Y3 no range: the two boxes empty and "Add a range", no slider; a range: "from [5] to [15] years",
 // the slider on its own track of a fixed width, a "Clear" button; the note on its own line under the controls; nothing overlaps.
-// Y4 "Any" stores no range: the need's first search carries no years. Y5 is a code finding (the search screen draws its own range: screen.js).
+// Y4 no range stores no range: the need's first search carries no years. Y5 is a code finding (the search screen draws its own range: screen.js).
 import "./lib/env.mjs";
 import path from "node:path"; import fs from "node:fs";
 const APP_BASE = process.env.APP_BASE || "http://localhost:5283/app/ui/index.html";
@@ -74,16 +74,16 @@ for (const sz of SIZES) { const W = sz[0];
     const b4 = await line(p); k = await key(p, 1, "ArrowLeft"); L = await line(p); say(k && L.max === b4.max - 1, `Y2 at ${W}: the right handle takes the arrow keys`, { focused: k, before: b4.max, after: L.max });
     const b5 = await line(p); d = await drag(p, 0, 400); L = await line(p); say(d && b5.min < b5.max && L.min === L.max && L.max === b5.max, `Y2 at ${W}: the left handle dragged past the right one stops at the upper value`, { before: [b5.min, b5.max], after: [L.min, L.max] });
     say(p.errs.length === 0, `Y2 at ${W}: no page error`, p.errs); await p.close(); } catch (e) { say(false, `Y2 at ${W}: ran to its end`, String(e).split("\n")[0].slice(0, 220)); }
-  /* no range in the job text: "Any"; Set a range, Clear; Create stores no range */
+  /* no range in the job text: empty boxes; Add a range, Clear; Create stores no range */
   try { const st = { years: null }, p = await open(sz, st); const L0 = await line(p); await shot(p, `years-any-${W}`);
-    say(!!L0 && L0.any && L0.set && /\bAny\b/.test(L0.text) && L0.inputs === 0 && !L0.slider && L0.handles === 0 && !/\b30\b/.test(L0.text), `Y3 at ${W}: no range: one quiet "Any" and "Set a range"; no box, no slider, no 0 to 30`, L0 && { text: L0.text, any: L0.any, set: L0.set, inputs: L0.inputs, slider: L0.slider });
+    say(!!L0 && L0.set && /Add a range/.test(L0.text) && L0.inputs === 2 && !L0.min && !L0.max && !L0.slider && !L0.clear && L0.handles === 0 && !/\b30\b/.test(L0.text), `Y3 at ${W}: no range: the two boxes empty and "Add a range"; no slider, no Clear, no 0 to 30`, L0 && { text: L0.text, any: L0.any, set: L0.set, inputs: L0.inputs, slider: L0.slider });
     await toRange(p); const L1 = await line(p); await shot(p, `years-set-${W}`);
     say(!!L1 && L1.inputs === 2 && L1.slider && L1.clear && L1.over.length === 0 && L1.noteBelow === true, `Y3 at ${W}: "Set a range" opens the boxes and the slider, nothing overlaps`, L1 && { text: L1.text, over: L1.over, noteBelow: L1.noteBelow });
     await p.click('[data-s-row="years"] [data-s-yclr]', { timeout: 1500 }).catch(() => {}); await p.waitForTimeout(500); const L2 = await line(p);
-    say(!!L2 && L2.any && L2.inputs === 0, `Y3 at ${W}: "Clear" goes back to "Any"`, L2 && { text: L2.text });
-    for (let i = 0; i < 3; i++) { await p.click("[data-s-next]"); await p.waitForTimeout(900); }
+    say(!!L2 && L2.set && !L2.clear && !L2.slider && !L2.min && !L2.max, `Y3 at ${W}: "Clear" goes back to no range (empty boxes, "Add a range")`, L2 && { text: L2.text });
+    for (let i = 0; i < 6 && !(st.store["x.searches"] && (st.store["x.searches"].d || []).length); i++) { await p.click("[data-s-next]", { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(900); } /* criteria, calibration, schedule, first search: the need and its search are stored on the way */
     const d = st.store["x.searches"] && st.store["x.searches"].d || [], it = d[d.length - 1] || {};
-    say(!!it.name && !(it.fields && it.fields.years) && !(it.search && it.search.years), `Y4 at ${W}: "Any" stores no range: the need's first search carries no years`, { name: it.name, fieldsYears: it.fields && it.fields.years, searchYears: it.search && it.search.years });
+    say(!!it.name && !(it.fields && it.fields.years) && !(it.search && it.search.years), `Y4 at ${W}: no range stores no range: the need's first search carries no years`, { name: it.name, fieldsYears: it.fields && it.fields.years, searchYears: it.search && it.search.years });
     say(p.errs.length === 0, `Y3, Y4 at ${W}: no page error`, p.errs); await p.close(); } catch (e) { say(false, `Y3, Y4 at ${W}: ran to its end`, String(e).split("\n")[0].slice(0, 220)); }
   /* the widths of the slider track: the same at both sizes (fixed width) */
 }

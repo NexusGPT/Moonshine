@@ -1,8 +1,10 @@
 <p align="center">
-  <img src="docs/assets/readme/banner.jpg" width="830" alt="Moonshine. Recruiting software you can open up and make your own.">
+  <img src="docs/assets/readme/banner.jpg" width="830" alt="Moonshine. Recruiting software you can truly own.">
 </p>
 
-<p align="center"><b>Open recruiting software. Your CRM, your prompts, your rules.</b></p>
+<p align="center"><b>Recruiting software you can truly own.</b></p>
+
+<p align="center">Open source. Free to self host. Works with any CRM.</p>
 
 <p align="center">MIT licence &nbsp;·&nbsp; Node 22 or later &nbsp;·&nbsp; No API key needed to start</p>
 
@@ -13,16 +15,18 @@ Moonshine is a recruiting app for staffing agencies. A recruiter turns a job tex
 For the builder who forks it: every outside service sits behind a connector you choose in one settings file, and every AI step is a folder with its prompt, its formats and its test cases.
 
 <p align="center">
-  <img src="docs/assets/readme/welcome.png" width="830" alt="The Welcome screen: create the first account.">
+  <img src="docs/assets/readme/plate-home.jpg" width="830" alt="Home, with invented demo data: open needs, people selected per week, the outreach funnel, recent needs and tasks.">
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/home.png" width="830" alt="Home on the invented sample agency: open needs, people to review, the outreach funnel, recent needs and tasks.">
+  <img src="docs/assets/readme/plate-need.jpg" width="830" alt="A need: its funnel, its criteria and its people, ranked with a score.">
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/people.png" width="830" alt="People: the ten invented people of the sample agency.">
+  <img src="docs/assets/readme/plate-calibrate.jpg" width="830" alt="Calibration: two people side by side; the choices set the weights.">
 </p>
+
+<p align="center"><sub>The screens show invented demo data. A new installation starts on a smaller sample agency: one need and ten people.<br>The banner is Caspar David Friedrich's Moonrise over the Sea. The other paintings are night scenes by James McNeill Whistler. All are in the public domain.</sub></p>
 
 ## Run it
 
@@ -111,7 +115,7 @@ The core never calls an outside service. It calls a connector kind, and the sett
 
 ### The connectors
 
-Nine kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default needs no key.
+Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default needs no key.
 
 | Kind | Connector | What it reaches | Key |
 |---|---|---|---|
@@ -135,6 +139,8 @@ Nine kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default 
 | | `nexus` | the sign-in of a hosting platform in front of the app | no |
 | `scheduled-jobs` | **`timer`** | a timer inside the app | no |
 | | `caller` | a scheduler outside the app, which calls a route with a shared secret | a secret |
+| `email` | **`off`** | nothing: an invitation's one-time code is shown once and the team lead hands it over | no |
+| | `smtp` | a mail server you name, over TLS; it sends an invitation's one-time code to the invited address | a password |
 | `ai-steps` | **`canned`** | nothing: it replays each step's own cases | no |
 | | `nexus` | a model, as one hosted task per step | yes |
 | | `direct` | any model behind the common chat interface, at an address you name | yes |
@@ -180,6 +186,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
   - `connectors/ai-steps`: `connectors/ai-steps/canned`, `connectors/ai-steps/direct`, `connectors/ai-steps/nexus`.
   - `connectors/company-logos`: `connectors/company-logos/site`, `connectors/company-logos/people-search-lookup`.
   - `connectors/crm`: `connectors/crm/sample`, `connectors/crm/folio` (the small example to copy: a CRM connector written from the guide alone, on recorded invented replies), and the example CRM connector of a real CRM.
+  - `connectors/email`: `connectors/email/off`, `connectors/email/smtp`.
   - `connectors/file-reading`: `connectors/file-reading/builtin`, `connectors/file-reading/address`.
   - `connectors/messaging`: `connectors/messaging/dry-run`, `connectors/messaging/unipile`.
   - `connectors/people-search`: `connectors/people-search/sample`, `connectors/people-search/pdl`, `connectors/people-search/renidly`, `connectors/people-search/nexus-similar`, `connectors/people-search/prism`.
@@ -197,7 +204,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## What it deliberately does NOT do
 
-- It sends no e-mail and no message by itself. A message not sent shows the dry run line, `DRY_RUN_TEXT` in `server/connectors/contracts/messaging.mjs`.
+- It sends no message by itself, and no e-mail unless you switch the e-mail connector on. A message not sent shows the dry run line, `DRY_RUN_TEXT` in `server/connectors/contracts/messaging.mjs`.
 - It stores no gender, birth date or age. No score, search or AI input uses age, gender, origin, religion, health or family situation.
 - The core names no vendor. The screens say "CRM"; a product's name stays inside its connector folder.
 - An AI answer with no connected runner is a sample answer, and the screen labels it as one.
@@ -208,14 +215,13 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 - **AI on a real model.** The AI steps are proven on their stand-in answers only. A run on a real model needs your own key and is not done.
 - **Live outside services.** The connectors of real services are tested on recorded invented answers, never against the live service.
-- **E-mail.** The app sends none. An invitation is a one-time code the team lead hands over.
+- **Password reset by e-mail.** Not built. The e-mail connector sends an invitation's one-time code and nothing else, and it is tested against a stand-in mail server on the same machine only.
 - **Phones.** Only the Welcome screen is laid out for a phone.
-- **The older click tests.** Of the older click tests, 33 pass, 4 are dropped with a reason and 97 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
-- **A stopped test run leaves its scratch database behind.** Drop such a database by hand.
+- **The older click tests.** Of the older click tests, 57 pass, 25 are dropped with a reason and 52 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
 
 ## Contributing, security, licence
 
 - Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).
 - Security: [SECURITY.md](SECURITY.md).
 - Licence: MIT, see [LICENSE](LICENSE).
-- The Welcome photograph, also in the banner, is a generated image.
+- The Welcome photograph is a generated image.

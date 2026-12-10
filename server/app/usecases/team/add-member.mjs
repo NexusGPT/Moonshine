@@ -15,17 +15,59 @@
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
 import { PENDING_KIND, CODE_DAYS, issueInvitationCode } from "../../identity/invitations.mjs";
-import { productName } from "../../../settings/load.mjs";
+import { productName, loadSettings } from "../../../settings/load.mjs";
 
 export const ALREADY_INVITED = "This e-mail is already invited.";
+
+/* The invitation e-mail. With the e-mail connector of the settings off (connectors/email/off), nothing is sent and the
+   answer is as it always was: once = { code, days }. With another e-mail connector, once the invitation is committed,
+   the invited address gets one e-mail with the code and the app's own address (identity/gate.mjs appOrigins: the
+   server's setting, never a request's), and once.mail says "sent" or "failed". A failed send leaves the invitation as
+   it is. No log line holds the code, the address or the text: a failure logs its error word only. */
+export function invitationMail({ code, days, product, address }) {
+  return {
+    subject: `Your invitation to ${product}`,
+    text: [
+      `You are invited to ${product}.`,
+      "",
+      `Your one-time code: ${code}`,
+      `It works once, for ${days} days.`,
+      "",
+      `Sign up at ${address}/ with this e-mail address and type the code.`,
+      "If you did not expect this e-mail, you can ignore it.",
+    ].join("\n"),
+  };
+}
+
+async function sendInvitation(email, once, deps = {}) {
+  try {
+    const { currentConnectors } = await import("../../../connectors/registry.mjs");
+    const { appOrigins } = await import("../../identity/gate.mjs");
+    const c = deps.email ?? (await currentConnectors(loadSettings())).email;
+    if (!c || c.name === "off") return null;
+    const address = appOrigins(deps.env ?? process.env)[0];
+    if (!address) throw Object.assign(new Error("no address"), { code: "no-address" });
+    await c.connector.send({ to: email, ...invitationMail({ code: once.code, days: once.days, product: productName(), address }) });
+    return "sent";
+  } catch (e) {
+    console.error(`[app:team] add-member: the invitation e-mail was not sent: ${e?.code ?? e?.name ?? "error"}`);
+    return "failed";
+  }
+}
+
+/* The answer of an invitation, with the e-mail sent after the commit (once.mail set then: the route passes the same once). */
+const mailed = (out, email, deps) => ({
+  ...out,
+  afterCommit: async () => { const mail = await sendInvitation(email, out.once, deps); if (mail) out.once.mail = mail; },
+});
 
 async function insertPendingMember(tx, { email, name, unit }) {
   const id = newId("member");
   await tx.query("insert into member (id, identity, identity_kind, name, unit, sample) values ($1, $2, $3, $4, $5, false)", [id, email, PENDING_KIND, name, unit]);
-  return { id, name };
+  return { id, name, email };
 }
 
-export async function addMember({ tx, me, input }) {
+export async function addMember({ tx, me, input, deps }) {
   if (input.teamId !== me.team.id) throw refuse("forbidden", OWN_TEAM_ONLY, "teamId");
   let member;
   if (input.email !== undefined) {
@@ -36,7 +78,7 @@ export async function addMember({ tx, me, input }) {
     if (taken.rows.length) {
       if (taken.rows[0].teamId !== me.team.id) throw refuse("conflict", ALREADY_INVITED, "email");
       const code = await issueInvitationCode(tx, email);
-      return { changes: [change("member", taken.rows[0].id, "invitation", null, "replaced")], undoId: taken.rows[0].id, touched: [taken.rows[0].id], created: { memberId: taken.rows[0].id }, once: { code, days: CODE_DAYS } };
+      return mailed({ changes: [change("member", taken.rows[0].id, "invitation", null, "replaced")], undoId: taken.rows[0].id, touched: [taken.rows[0].id], created: { memberId: taken.rows[0].id }, once: { code, days: CODE_DAYS } }, email, deps);
     }
     member = await insertPendingMember(tx, { email, name: input.name, unit: me.member.unit });
     member.code = await issueInvitationCode(tx, email);
@@ -56,5 +98,6 @@ export async function addMember({ tx, me, input }) {
     const ind = await insertRecord(tx, "member-industry", { id: newId("ind"), memberId: member.id, industry: word.trim(), focus: null, sample: false });
     changes.push(change("member-industry", ind.id, "industry", null, ind.industry));
   }
-  return { changes, undoId: member.code ? member.id : null, touched: [member.id], created: { memberId: member.id }, ...(member.code ? { once: { code: member.code, days: CODE_DAYS } } : {}) };
+  const out = { changes, undoId: member.code ? member.id : null, touched: [member.id], created: { memberId: member.id }, ...(member.code ? { once: { code: member.code, days: CODE_DAYS } } : {}) };
+  return member.code ? mailed(out, member.email, deps) : out;
 }

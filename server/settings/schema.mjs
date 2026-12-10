@@ -3,7 +3,7 @@
    is refused (looksLikeKey below), and a secret comes from the environment or the Connections screen. */
 
 import { z } from "zod";
-import { KINDS, NAME } from "../connectors/kinds.mjs";
+import { KINDS, NAME, OPTIONAL_KINDS } from "../connectors/kinds.mjs";
 
 export const AI_STEPS = Object.freeze([
   "read-need", "write-keywords", "check-keywords", "judge-profile", "write-message", "judge-criterion",
@@ -50,7 +50,10 @@ export const settingsSchema = z.object({
     max_open_needs_per_person: z.number().int().min(1).max(20),
     contact_own_clients_people: z.boolean(),
   }).strict(),
-  connectors: z.object(Object.fromEntries(KINDS.map((k) => [k, z.string().regex(NAME, "a connector name is a folder name: a to z, 0 to 9, dash, underscore")]))).strict(),
+  connectors: z.object(Object.fromEntries(KINDS.map((k) => {
+    const name = z.string().regex(NAME, "a connector name is a folder name: a to z, 0 to 9, dash, underscore");
+    return [k, Object.hasOwn(OPTIONAL_KINDS, k) ? name.default(OPTIONAL_KINDS[k]) : name];
+  }))).strict(),
   connector_settings: z.partialRecord(z.enum(KINDS), z.record(z.string().regex(NAME, "a connector name is a folder name: a to z, 0 to 9, dash, underscore"), connectorOwn)).optional(),
   ai_steps: z.object(Object.fromEntries(AI_STEPS.map((s) => [s, z.object({
     runner: z.enum(RUNNERS),

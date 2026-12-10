@@ -36,14 +36,14 @@ test("a key-shaped value stops with the setting's name and the secret sentence",
   });
 });
 
-test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a connector for each of the nine kinds", () => {
+test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a connector for each of the ten kinds", () => {
   const { settings, problems } = readSettings();
   assert.deepEqual(problems, []);
   // the shipped words; a renamed copy has its own product name and role words, and must name all three
   if (settings.product.name === "Moonshine") assert.deepEqual(settings.roles, { recruiter: "Recruiter", lead: "Team lead" });
   else assert.ok([settings.product.name, settings.roles.recruiter, settings.roles.lead].every((w) => typeof w === "string" && w.trim()), "a renamed copy names its product and its two roles");
   assert.equal(settings.stages.length, 6);
-  assert.equal(Object.keys(settings.connectors).length, 9);
+  assert.equal(Object.keys(settings.connectors).length, 10);
 });
 
 test("key shapes: a known prefix, a password in an address and a long mixed run are keys; words, colours and names are not", () => {

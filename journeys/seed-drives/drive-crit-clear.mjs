@@ -43,8 +43,9 @@ async function openReal([w, h], st) {
     if (pa === "/api/v3/copy/requests") return J(200, { mode: "real", available: true, total: 0, offset: 0, limit: 20, tookMs: 1, requests: [] });
     if (pa.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "not in this test" });
     if (pa === "/api/v3/ai/read-need") { st.ai.push(q.postData() || ""); if (st.delay) await wait(st.delay); return st.fail ? J(503, { error: { code: "unavailable", message: "not reached in this test" } }) : J(200, st.read); }
+    if (pa === "/api/v3/boot") return J(404, { error: { code: "not-found", message: "the store of this test answers on the state route" } }); /* the start read falls back to the state route, answered here */
     if (pa === "/api/v3/state" && q.method() === "GET") return J(200, { docs: st.store, at: {}, me: { userId: "u-test", email: "invented.user@example.test" } });
-    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice(20)); if (q.method() === "PUT") { st.puts.push(key); try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t" + st.puts.length }); }
+    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { st.puts.push(key); try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t" + st.puts.length }); }
       return key in st.store ? J(200, { value: st.store[key], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document under this key" } }); }
     return J(503, { error: { code: "unavailable", message: "the service is not reached in this test" } }); });
   return p;

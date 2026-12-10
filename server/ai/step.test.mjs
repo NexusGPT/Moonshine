@@ -57,12 +57,13 @@ test("the task API stub: a run answers the task's invented output; no key is ref
   const { startTaskApiStub } = await import("./fixtures/task-api-stub.mjs");
   const api = await startTaskApiStub({ answers: { "task-echo": { echo: "invented" } } });
   try {
-    const post = (p, auth) => fetch(api.url + p, { method: "POST", headers: { "content-type": "application/json", ...(auth ? { authorization: "Bearer invented" } : {}) }, body: JSON.stringify({ input: { text: "invented" } }) });
-    const ok = await post("/v1/tasks/task-echo/run", true);
-    assert.deepEqual([ok.status, await ok.json()], [200, { output: { echo: "invented" } }]);
-    assert.equal((await post("/v1/tasks/task-echo/run", false)).status, 401);
-    assert.equal((await post("/v1/tasks/no-such-task/run", true)).status, 404);
-    assert.equal(api.calls.length, 3);
+    const post = (p, auth) => fetch(api.url + p, { method: "POST", headers: { "content-type": "application/json", ...(auth ? { "api-key": "invented" } : {}) }, body: JSON.stringify({ input: { text: "invented" } }) });
+    const ok = await post("/api/public/v1/skills/tasks/task-echo/execute", true);
+    assert.deepEqual([ok.status, await ok.json()], [200, { success: true, data: { output: { echo: "invented" } } }]);
+    assert.equal((await post("/api/public/v1/skills/tasks/task-echo/execute", false)).status, 401);
+    assert.equal((await post("/api/public/v1/skills/tasks/no-such-task/execute", true)).status, 404);
+    assert.equal((await post("/v1/tasks/task-echo/run", true)).status, 404);
+    assert.equal(api.calls.length, 4);
   } finally { await api.close(); }
 });
 

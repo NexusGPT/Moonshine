@@ -5,8 +5,9 @@
 import "./lib/env.mjs";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 const BASE = process.env.APP_BASE || "http://localhost:5173/app/ui/index.html";
-const APP = "app";
+const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const pw = await import("playwright");
 const { chromium } = pw.default || pw;
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 200000);
@@ -54,7 +55,7 @@ async function tap(pg, a, b, c) { try { if (a === "hover") await pg.hover(b, { t
 {
   const ix = fs.readFileSync(path.join(APP, "public/app/ui/index.html"), "utf8");
   const files = ["public/app/ui/crm-write.js", "public/app/ui/lane-crm-write.css"].map(f => fs.existsSync(path.join(APP, f)));
-  say(files.every(Boolean) && /<script src="crm-write\.js"><\/script>/.test(ix) && /<link rel="stylesheet" href="lane-crm-write\.css">/.test(ix), "W1 the two files exist and index.html loads both", { files, js: /crm-write\.js/.test(ix), css: /lane-crm-write\.css/.test(ix) });
+  say(files.every(Boolean) && /<script src="(\.\/)?crm-write\.js"><\/script>/.test(ix) && /<link rel="stylesheet" href="(\.\/)?lane-crm-write\.css">/.test(ix), "W1 the two files exist and index.html loads both", { files, js: /crm-write\.js/.test(ix), css: /lane-crm-write\.css/.test(ix) });
   const { pg, seen, errs } = await page();
   await pg.waitForTimeout(1200);
   const at = await pg.evaluate(() => ({ panel: !!document.querySelector("[data-bw-panel]"), api: typeof (window.AppCrmWrite && window.AppCrmWrite.open) }));

@@ -1,17 +1,73 @@
-/* A stub of the Nexus task API, with invented answers, for the Nexus runner lane. It listens on 127.0.0.1 only.
+/* A stand-in of the Nexus task API, with invented answers. It listens on 127.0.0.1 only and answers the service's
+   own addresses, header and body shapes:
 
-     const api = await startTaskApiStub({ answers: { "<task id>": { echo: "invented" } } });
-     api.url          the base address (http://127.0.0.1:<port>)
+     const api = await startTaskApiStub({ answers: { "<task id>": { echo: "invented" } }, keys: ["invented-key"] });
+     api.url          the base address (http://127.0.0.1:<port>); every address is under <url>/api/public/v1
      api.calls        every request: { method, path, body }
+     api.created      every task made: { id, body }
      await api.close()
 
-   POST <url>/v1/tasks/<id>/run  { input }  -> 200 { output: answers[id] }      (an unknown id: 404 { error: { code: "not-found" } })
-   A request without the header "authorization: Bearer <any text>" answers 401 { error: { code: "refused" } }. */
+   The key goes in the header "api-key"; without one (or, when `keys` is given, with a key not in it) the answer is
+   401 { success: false, error: { code: "UNAUTHORIZED", message } }. The old addresses (/v1/tasks...) answer 404
+   before any key is read.
+     POST /api/public/v1/skills/tasks/<id>/execute  { input, modelOverride? }
+          -> 200 { success: true, data: { output: answers[id] } }; an unknown id: 404; a body that is not this shape: 400
+     POST /api/public/v1/skills/tasks  the creation body (name, modelName, modelProvider, generation required; prompt at
+          the root; inputFormat and outputFormat lower case; generation.jsonInputSchema and jsonOutputSchema a flat map of
+          fields with no outer { type, properties }) -> 201 { success: true, data: { id: "task-made-<n>" } }; else 400
+     GET  /api/public/v1/skills/tasks?limit=<n>  -> 200 { success: true, data: [the first n tasks made, as { id, name }] } */
 
 import http from "node:http";
 
-export async function startTaskApiStub({ answers = {} } = {}) {
+const API = "/api/public/v1";
+const PROVIDERS = ["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"];
+const REASONING = ["minimal", "low", "medium", "high", "xhigh", "max", "fast", "detailed", "extended", "dynamic", "none"];
+const CREATE_FIELDS = ["name", "kind", "description", "modelName", "modelProvider", "customModelId", "prompt", "temperature", "reasoningLevel", "inputFormat", "outputFormat", "multimodal", "allowDuplicate", "fewShots", "generation"];
+const GENERATION_FIELDS = ["multimodal", "prompt", "expectedInput", "jsonInputSchema", "expectedOutput", "jsonOutputSchema", "documentTemplateId"];
+
+const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isText = (v) => typeof v === "string" && v.trim() !== "";
+
+/** The first fault of a modelOverride, or null. */
+function overrideFault(o) {
+  if (!isMap(o)) return "modelOverride must be an object";
+  if (!isText(o.modelName)) return "modelOverride.modelName is required";
+  if (!PROVIDERS.includes(o.modelProvider)) return `modelOverride.modelProvider must be one of ${PROVIDERS.join(", ")}`;
+  if (o.reasoningLevel !== undefined && !REASONING.includes(o.reasoningLevel)) return "modelOverride.reasoningLevel is not a known level";
+  return null;
+}
+
+/** The first fault of a field map of generation (a flat map of JSON Schema nodes, no outer wrapper), or null. */
+function mapFault(name, m) {
+  if (m === undefined) return null;
+  if (!isMap(m)) return `generation.${name} must be an object`;
+  if (m.type === "object" && isMap(m.properties)) return `generation.${name} is a flat map of fields, not a schema with type and properties`;
+  for (const [k, node] of Object.entries(m)) if (!isMap(node)) return `generation.${name}.${k} must be a JSON Schema node`;
+  return null;
+}
+
+/** The first fault of a creation body, or null. */
+function createFault(b) {
+  if (!isMap(b)) return "the body must be an object";
+  const extra = Object.keys(b).filter((k) => !CREATE_FIELDS.includes(k));
+  if (extra.length) return `unknown fields: ${extra.join(", ")}`;
+  if (!isText(b.name)) return "name is required";
+  if (!isText(b.modelName)) return "modelName is required";
+  if (!PROVIDERS.includes(b.modelProvider)) return `modelProvider must be one of ${PROVIDERS.join(", ")}`;
+  if (b.kind !== undefined && !["GENERATIVE", "DECISION"].includes(b.kind)) return "kind must be GENERATIVE or DECISION";
+  if (b.prompt !== undefined && typeof b.prompt !== "string") return "prompt must be a text";
+  if (b.inputFormat !== undefined && !["text", "json"].includes(b.inputFormat)) return "inputFormat must be text or json";
+  if (b.outputFormat !== undefined && !["text", "json", "template"].includes(b.outputFormat)) return "outputFormat must be text, json or template";
+  if (b.reasoningLevel !== undefined && !REASONING.includes(b.reasoningLevel)) return "reasoningLevel is not a known level";
+  if (!isMap(b.generation)) return "generation is required";
+  const gextra = Object.keys(b.generation).filter((k) => !GENERATION_FIELDS.includes(k));
+  if (gextra.length) return `unknown fields in generation: ${gextra.join(", ")}`;
+  return mapFault("jsonInputSchema", b.generation.jsonInputSchema) ?? mapFault("jsonOutputSchema", b.generation.jsonOutputSchema);
+}
+
+export async function startTaskApiStub({ answers = {}, keys = null } = {}) {
   const calls = [];
+  const created = [];
   const server = http.createServer((req, res) => {
     let raw = "";
     req.on("data", (c) => { raw += c; });
@@ -20,17 +76,42 @@ export async function startTaskApiStub({ answers = {} } = {}) {
       try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
       calls.push({ method: req.method, path: req.url, body });
       const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
-      if (!/^Bearer \S+/.test(req.headers.authorization || "")) return send(401, { error: { code: "refused" } });
-      const m = /^\/v1\/tasks\/([^/]+)\/run$/.exec(req.url || "");
-      if (req.method !== "POST" || !m) return send(404, { error: { code: "not-found" } });
-      if (!Object.hasOwn(answers, m[1])) return send(404, { error: { code: "not-found" } });
-      return send(200, { output: answers[m[1]] });
+      const fail = (code, error, message) => send(code, { success: false, error: { code: error, message } });
+      const url = new URL(req.url || "/", "http://127.0.0.1");
+      if (!url.pathname.startsWith(API + "/")) return fail(404, "NOT_FOUND", "no such address");
+      const key = req.headers["api-key"];
+      if (!isText(key) || (keys && !keys.includes(key))) return fail(401, "UNAUTHORIZED", "a valid key is required in the header api-key");
+      const p = url.pathname.slice(API.length);
+      const run = /^\/skills\/tasks\/([^/]+)\/execute$/.exec(p);
+      if (run && req.method === "POST") {
+        const id = decodeURIComponent(run[1]);
+        if (!Object.hasOwn(answers, id)) return fail(404, "NOT_FOUND", "no such task");
+        if (!isMap(body) || !("input" in body)) return fail(400, "BAD_REQUEST", "input is required");
+        const extra = Object.keys(body).filter((k) => k !== "input" && k !== "modelOverride");
+        if (extra.length) return fail(400, "BAD_REQUEST", `unknown fields: ${extra.join(", ")}`);
+        const fault = body.modelOverride === undefined ? null : overrideFault(body.modelOverride);
+        if (fault) return fail(400, "BAD_REQUEST", fault);
+        return send(200, { success: true, data: { output: answers[id] } });
+      }
+      if (p === "/skills/tasks" && req.method === "POST") {
+        const fault = createFault(body);
+        if (fault) return fail(400, "BAD_REQUEST", fault);
+        const id = `task-made-${created.length + 1}`;
+        created.push({ id, body });
+        return send(201, { success: true, data: { id } });
+      }
+      if (p === "/skills/tasks" && req.method === "GET") {
+        const limit = Number(url.searchParams.get("limit") ?? 20);
+        return send(200, { success: true, data: created.slice(0, limit).map((t) => ({ id: t.id, name: t.body.name })) });
+      }
+      return fail(404, "NOT_FOUND", "no such address");
     });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     calls,
+    created,
     close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
   };
 }

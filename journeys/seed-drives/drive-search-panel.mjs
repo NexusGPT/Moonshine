@@ -1,5 +1,5 @@
 // Invented people only.
-// "it says no credit but we do" (the no-credit line did not name the vendor whose account was empty).
+// "it says no credit but we do" (the no-credit line did not name the people search whose account was empty).
 // The people search's answer is faked in the page (window.O01PDL.apply, as drive-pdl-store.mjs does); every people-search address is
 // answered by this test or refused; every address carries nopdl=1; every request that leaves localhost is aborted and counted.
 // SHOTS=<folder> saves the pictures of the fixed states at 1440x900 and 1280x800.
@@ -51,7 +51,7 @@ async function open(query, opts = {}) {
   await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
   if (opts.pdlRun) { await pg.addInitScript(() => { window.__appPdlAsk = true; });
     await pg.route(u => new URL(u).pathname === "/api/v3/people-search/run", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(opts.pdlRun) })); }
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname) && !(opts.pdlRun && new URL(u).pathname === "/api/v3/people-search/run"), r => r.abort());
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname) && !(opts.pdlRun && new URL(u).pathname === "/api/v3/people-search/run"), r => r.abort());
   await pg.route(u => new URL(u).pathname.startsWith("/api/v3/ai/"), r => r.fulfill({ status: 503, contentType: "application/json", body: '{"error":{"code":"unavailable","message":"test"}}' }));
   if (opts.db) { const db = opts.db; let ver = 0;
     await pg.route(u => new URL(u).pathname === "/api/v3/boot", r => r.fulfill({ status: 404, body: "" }));
@@ -152,7 +152,8 @@ const privClean = P => !!P && !/female|\bBorn\b|1981|14 March|profile_pic|pics\.
     error: "The people search has no credits left. The people already read are kept. Add credits, then press Continue.", outOfCredits: true } });
   await o.pg.click("[data-c-run]"); await o.pg.waitForTimeout(1200);
   const t = await o.pg.evaluate(() => [...document.querySelectorAll("[data-pdl-miss]")].map(e => e.innerText).join(" | "));
-  say(/People Data Labs/.test(t) && /Add credits on that account/.test(t), "S7 payment required: the screen's sentence names People Data Labs and says the credits are added on that account", t);
+  const who = await o.pg.evaluate(() => window.APPSERVICE.searchHead);
+  say(t.includes(who + ", the paid people search,") && /Add credits on that account/.test(t), "S7 payment required: the screen's sentence names the people search of the settings (" + who + ") and says the credits are added on that account", t);
   if (SHOTS) await shot(o.pg, "s7-no-credit-1440x900");
   say(o.errs.length === 0 && o.outside.length === 0, "S7 no page error, no request leaves localhost", { errs: o.errs.slice(0, 2), outside: o.outside.slice(0, 2) });
   await o.pg.close(); }

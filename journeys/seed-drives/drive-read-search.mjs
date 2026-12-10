@@ -5,6 +5,7 @@
 // OLD=1 serves the files before this change (OLDDIR) to see the checks go red.
 // SHOTS=<folder> writes the captures. SKIP_R9=1 leaves out R9 (the earlier journeys, each run apart).
 import "./lib/env.mjs";
+import { sampleScope } from "./lib/scope.mjs";
 import path from "node:path"; import fs from "node:fs"; import { spawnSync } from "node:child_process"; import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url)), APP = path.resolve(HERE, "../..");
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
@@ -32,7 +33,7 @@ const b = await chromium.launch({ headless: true });
 const res = []; const line = (ok, name, info) => { res.push(ok); console.log(`${ok ? "OK    " : "FAILED"} ${name}${!ok && info ? " :: " + String(info).slice(0, 700) : ""}`); };
 async function page({ vp = { width: 1440, height: 900 }, mode = "full", delay = 1500 } = {}) {
   const pg = await b.newPage({ viewport: vp }), errs = [], calls = []; pg.setDefaultTimeout(5000);
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   pg.on("pageerror", e => errs.push("PAGEERROR " + String(e).slice(0, 200))); pg.on("console", m => { if (m.type() === "error") errs.push(m.text().slice(0, 200)); });
   if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.route(u => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u.toString()) && !/^(data|blob):/.test(u.toString()), r => r.abort());
@@ -50,7 +51,7 @@ async function page({ vp = { width: 1440, height: 900 }, mode = "full", delay = 
   return { pg, errs, calls, ac };
 }
 const scope = k => `${SCOPE}-${k}`;
-const openSearch = async (pg, sc) => { await pg.goto(`${BASE}?view=o01-search&store=${sc}&nopdl=1&chrome=0`, { waitUntil: "load" }); await pg.waitForTimeout(900); };
+const openSearch = async (pg, sc) => { await sampleScope(pg, sc); /* the scope starts with the sample need */ await pg.goto(`${BASE}?view=o01-search&store=${sc}&nopdl=1&chrome=0`, { waitUntil: "load" }); await pg.waitForTimeout(900); };
 const setText = async (pg, s) => { await pg.click("[data-s-q]"); await pg.fill("[data-s-q]", s); await pg.locator("[data-s-q]").dispatchEvent("input"); await pg.waitForTimeout(1300); };
 const clickPiece = async (pg, t) => { const r = await pg.evaluate(t => { const m = [...document.querySelectorAll(".o01hl .o01sl-pk")].find(x => x.textContent.replace(/​/g, "").trim() === t); if (!m) return null; const q = m.getBoundingClientRect(); return { x: q.left + Math.min(q.width - 4, 30), y: q.top + q.height / 2 }; }, t);
   if (!r) throw new Error("no piece " + t); await pg.mouse.click(r.x, r.y); await pg.waitForTimeout(250); };
@@ -219,7 +220,7 @@ const fresh = x => !!x && Array.isArray(x.identified) && x.identified.length ===
 for (const [k, t] of [["a", "a whole sentence replaced in one input: the next question has identified [] and no session"], ["b", "a stored sentence, then sentence two before its answer: sentence two is asked afresh"], ["c", "a text that only grows keeps the identified list and the session"], ["d", "a word changed in the middle: a fresh question, and a left-out piece stays left out"]])
   line(!R10[k].length, "R10" + k + " " + t, R10[k].join(" | "));
 
-const OWN = JSON.parse(fs.readFileSync(path.resolve(APP, "../runs/night/lanes/v3/wire-read-search/round3/owner-sentence-1010.json"), "utf8"));
+const OWN = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/owner-sentence.json"), "utf8")); /* an invented sentence and its answers */
 const OSAY = OWN.sentence_service_last_answer.fields.map(x => [x.text, x.type]);
 const F = { 1: [], 2: [], 3: [], 4: [], 5: [] };
 { const P = await page({ delay: 300 }); try { const { pg, errs } = P; pg.__say = OSAY; pg.__ans = OWN.engine_answer; const sc = scope("own");
@@ -292,12 +293,12 @@ const pick = async (pg, id, v) => { await pg.click(`[data-sr-when="${id}"]`); aw
   const l = await lbl(pg, "titles"), w = await tw(pg); if (l !== "current or past" || w !== "any") F6.d.push("engine when any: " + JSON.stringify([l, w]));
 } catch (e) { F6.d.push(String(e).slice(0, 200)); } await P.pg.close(); }
 /* a widen keeps it: the sample search, nostore=1, the people search answered inside the page (as drive-search-widen.mjs) */
-{ const pg = await b.newPage({ viewport: { width: 1440, height: 900 } }); const asks = []; try { pg.setDefaultTimeout(6000); await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort());
+{ const pg = await b.newPage({ viewport: { width: 1440, height: 900 } }); const asks = []; try { pg.setDefaultTimeout(6000); await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort());
   if (process.env.OLD) for (const f of ["screen.js", "screen-searches.js", "lane-search.css", "lane-searches.css", "screen-criteria.js", "lane-criteria.css"].filter(f => fs.existsSync(path.join(OLDDIR, f)))) await pg.route(`**/app/ui/${f}*`, r => r.fulfill({ status: 200, contentType: f.endsWith(".js") ? "text/javascript" : "text/css", path: path.join(OLDDIR, f) }));
   await pg.addInitScript(() => { window.__appPdlFake = true; }); await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
   const Pp = (id, name) => ({ id, name, title: "Buyer", company: "Veldmark Foods", companyWebsite: "veldmark.test", location: "Ghent, Belgium", linkedin: "linkedin.com/in/" + id, years: 6, industry: "food and beverages", seniority: "senior", skills: ["Negotiation"], languages: ["French"], experience: [{ title: "Buyer", company: "Veldmark Foods", from: "2019", to: "", summary: "Invented role." }], education: [], place: { locality: "Ghent", region: "Flanders", country: "Belgium" } });
   const FIRST = [1, 2, 3, 4, 5].map(i => Pp("inv-w" + i, "Invented Person " + i));
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { let bd = {}; try { bd = JSON.parse(r.request().postData() || "{}"); } catch (e) {} asks.push(bd); await new Promise(z => setTimeout(z, 300));
+  await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { let bd = {}; try { bd = JSON.parse(r.request().postData() || "{}"); } catch (e) {} asks.push(bd); await new Promise(z => setTimeout(z, 300));
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "people-data-labs", live: true, cap: 5, people: [Pp("inv-x1", "Invented Widen One")], total: 9, notSearched: [], widenSupported: true, widen: (bd.widen || {}) }) }); });
   await pg.route(u => new URL(u).pathname.startsWith("/api/v3/ai/"), r => r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.goto(BASE + "?view=o01-searches&chrome=0&nostore=1&state=confirm", { waitUntil: "load" }); await pg.waitForTimeout(1000);
@@ -319,7 +320,7 @@ const ROWS = "#view [data-t-row], #view .o01tb.ppl .o01row, #view [data-sr-perso
 const peopleCard = pg => pg.evaluate(R => ({ rows: document.querySelectorAll(R).length, smp: document.querySelectorAll(".o01sr-res .o01sr-smp").length, ev: /evaluated/.test((document.querySelector(".o01sr-res .o01sr-meta") || {}).textContent || "") }), ROWS);
 async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg = P.pg; pg.__pdl = mode; P.asks = [];
   await pg.addInitScript(() => { window.__appPdlAsk = true; const st = window.setTimeout; window.setTimeout = (f, d, ...a) => st(f, d === 25000 ? 1500 : d, ...a); }); /* the 25 s limit, shortened for the check */
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { P.asks.push(1); const m = pg.__pdl; if (m === "never") return; await new Promise(z => setTimeout(z, 200));
+  await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { P.asks.push(1); const m = pg.__pdl; if (m === "never") return; await new Promise(z => setTimeout(z, 200));
     if (m === "400") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid", message: "A job title is required." } }) }).catch(() => {});
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: m === "zero" ? 0 : 40, people: m === "zero" ? [] : m === "three" ? [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")] : [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two")], notSearched: [] })) }).catch(() => {}); });
   pg.__ans = T1([]); await openSearch(pg, scope("f7" + k)); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); /* part D: Run the search runs it */ const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await missOf(pg))) await pg.waitForTimeout(300); await pg.waitForTimeout(400); return P; } /* the line shows once the run has read its rows */
@@ -339,7 +340,7 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
 /* F7 final: 3 people are exactly those 3; the confirm state shows no count; nopdl shows its line; the seeded demo search is unchanged */
 { const P = await page({ delay: 200 }); const pg = P.pg; pg.__pdl = "three"; try {
   await pg.addInitScript(() => { window.__appPdlAsk = true; });
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { await new Promise(z => setTimeout(z, 200)); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: 40, people: [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")], notSearched: [] })) }).catch(() => {}); });
+  await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { await new Promise(z => setTimeout(z, 200)); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: 40, people: [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")], notSearched: [] })) }).catch(() => {}); });
   pg.__ans = T1([]); await openSearch(pg, scope("f7f")); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]");
   /* part D: before the run, the read box of a recruiter's search shows no count (the paid count is not asked here) and no sample tag, and one Run the search (was: the in-between page) */
   for (let t = 0; t < 60 && !(await pg.locator("[data-s-read]").count()); t++) await pg.waitForTimeout(150);

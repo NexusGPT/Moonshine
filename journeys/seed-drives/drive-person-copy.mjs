@@ -55,12 +55,12 @@ export const CVBARE = { file: "a1b2c3d4e5f60718", name: "cv_10234_1.pdf", lang: 
 export const CVLONG = { ...CVREC("a1b2c3d4e5f60718", "cv_10234_1.pdf", "Long", 2), role: "Invented senior site lead for harbour works, locks, bridges and night shifts across the region", experiences: [job(0, "Long", { org: "Invented Harbour Gates and Locks Maintenance Partnership North" })] };
 /* the CV route, faked: pg.__cv[person] = records | a status number; every ask is counted in pg.__cvAsk[person] */
 export async function cvRoute(pg) { pg.__cv = pg.__cv || {}; pg.__cvAsk = {}; pg.__cvDelay = 0;
-  await pg.route(/\/api\/app\/v3\/copy\/person\/cv\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); pg.__cvAsk[who] = (pg.__cvAsk[who] || 0) + 1; if (pg.__cvDelay) await new Promise(ok => setTimeout(ok, pg.__cvDelay)); const v = pg.__cv[who];
+  await pg.route(/\/api\/v3\/copy\/person\/cv\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); pg.__cvAsk[who] = (pg.__cvAsk[who] || 0) + 1; if (pg.__cvDelay) await new Promise(ok => setTimeout(ok, pg.__cvDelay)); const v = pg.__cv[who];
     if (typeof v === "number") return r.fulfill({ status: v, contentType: "application/json", body: JSON.stringify({ error: { code: v === 404 ? "not-found" : "internal" } }) });
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ records: v || [] }) }); }); }
 /* the picture route, faked: pg.__ph404 (a Set of persons) answers 404; pg.__phDelay holds the answer; every asked person goes in pg.__phAsk */
 export async function photoRoute(pg) { pg.__ph404 = pg.__ph404 || new Set(); pg.__phAsk = []; pg.__phDelay = 0; const png = pngSquare();
-  await pg.route(/\/api\/app\/v3\/copy\/person\/photo\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); pg.__phAsk.push(who); if (pg.__phDelay) await new Promise(ok => setTimeout(ok, pg.__phDelay));
+  await pg.route(/\/api\/v3\/copy\/person\/photo\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); pg.__phAsk.push(who); if (pg.__phDelay) await new Promise(ok => setTimeout(ok, pg.__phDelay));
     if (pg.__ph404.has(who)) return r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not-found" } }) });
     r.fulfill({ status: 200, headers: { "content-type": "image/png", etag: PHOTO_V, "cache-control": "private, max-age=86400" }, body: png }); }); }
 export const tinyPdf = () => { const objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>", null, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
@@ -93,20 +93,20 @@ async function page(w, h) {
   if (process.env.PCFILES) await pg.route(/\/app\/app\/ui\/(screen-people\.js|screen-person\.js|lane-people\.css|lane-person\.css)(\?|$)/, r => { const f = new URL(r.request().url()).pathname.split("/").pop(); r.fulfill({ body: fs.readFileSync(path.join(process.env.PCFILES, f), "utf8"), contentType: f.endsWith(".css") ? "text/css" : "text/javascript" }); });
   pg.__rich = new Set(); pg.__req = []; pg.__files = {}; pg.__html = false; pg.__delay = 0; pg.__fails = {};
   /* the two routes of the files, faked: a person's list (pg.__files[person]: a list, or "fail" for every answer, or a number of failed answers first) and a file's bytes */
-  await pg.route(/\/api\/app\/v3\/copy\/person\/files\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); if (pg.__delay) await new Promise(ok => setTimeout(ok, pg.__delay));
+  await pg.route(/\/api\/v3\/copy\/person\/files\?/, async r => { const who = new URL(r.request().url()).searchParams.get("person"); if (pg.__delay) await new Promise(ok => setTimeout(ok, pg.__delay));
     if ((pg.__fails[who] || 0) > 0) { pg.__fails[who]--; return r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable" } }) }); }
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ files: pg.__files[who] || [] }) }); });
   pg.__f500 = new Set(); pg.__fDelay = 0; pg.__fAsk = {}; pg.__f500n = 0; /* person-download r1: a file id in pg.__f500 answers 500; pg.__fDelay holds every answer; pg.__fAsk counts the asks per id */
-  await pg.route(/\/api\/app\/v3\/copy\/person\/file\?/, async r => { const fid = new URL(r.request().url()).searchParams.get("id"), f = FILES5.concat(FILESLONG).find(x => x.id === fid); pg.__fAsk[fid] = (pg.__fAsk[fid] || 0) + 1; if (pg.__fDelay) await new Promise(ok => setTimeout(ok, pg.__fDelay));
+  await pg.route(/\/api\/v3\/copy\/person\/file\?/, async r => { const fid = new URL(r.request().url()).searchParams.get("id"), f = FILES5.concat(FILESLONG).find(x => x.id === fid); pg.__fAsk[fid] = (pg.__fAsk[fid] || 0) + 1; if (pg.__fDelay) await new Promise(ok => setTimeout(ok, pg.__fDelay));
     if (pg.__f500.has(fid)) return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: { code: "internal" } }) });
     if (!f) return r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: { code: "not-found" } }) });
     r.fulfill({ status: 200, headers: { "content-type": f.type === "pdf" ? "application/pdf" : "application/octet-stream", "content-disposition": `inline; filename="${f.name}"` }, body: bytesOf(f) }); });
   await cvRoute(pg); /* person-cv r1 */
   pg.__ph = new Set(); await photoRoute(pg); /* person-photos r1: a person in pg.__ph has photo set in the detail answer */
-  await pg.route(/\/api\/app\/v3\/copy\/person\?/, r => { const id = new URL(r.request().url()).searchParams.get("id"), a = fakePerson(id, pg.__rich.has(id), pg.__html); if (a.person) a.person.photo = pg.__ph.has(id) ? PHOTO_V : null; if (a.person && pg.__li) { delete a.person.linkedin; Object.assign(a.person, pg.__li); } r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(a) }); });
+  await pg.route(/\/api\/v3\/copy\/person\?/, r => { const id = new URL(r.request().url()).searchParams.get("id"), a = fakePerson(id, pg.__rich.has(id), pg.__html); if (a.person) a.person.photo = pg.__ph.has(id) ? PHOTO_V : null; if (a.person && pg.__li) { delete a.person.linkedin; Object.assign(a.person, pg.__li); } r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(a) }); });
   pg.__li = null; /* person-download r1: { linkedin, linkedinFrom } put on the person's answer (a key left out stays out) */
   pg.on("console", m => { if (m.type() === "error" && /status of 404/.test(m.text())) pg.__c404 = (pg.__c404 || 0) + 1; });
-  pg.on("request", r => { const u = r.url(); if (/\/api\/app\/v3\//.test(u)) pg.__req.push(u.replace(/^https?:\/\/[^/]+/, "")); });
+  pg.on("request", r => { const u = r.url(); if (/\/api\/v3\//.test(u)) pg.__req.push(u.replace(/^https?:\/\/[^/]+/, "")); });
   return pg;
 }
 const ROWC = '.o01pp-page [data-t-row*=":"]:not(.o01pp-sk)';
@@ -340,7 +340,7 @@ for (const [w, h] of [[1440, 900], [1280, 800]]) {
 /* B9 reduced motion: the block arrives with no animation */
 { const pg = await b.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" }); pg.setDefaultTimeout(6000); pg.__rich = new Set(); pg.__files = {}; pg.__fails = {}; pg.__html = false; pg.__delay = 0;
   if (process.env.PCFILES) await pg.route(/\/app\/app\/ui\/(screen-people\.js|screen-person\.js|lane-people\.css|lane-person\.css)(\?|$)/, r => { const f = new URL(r.request().url()).pathname.split("/").pop(); r.fulfill({ body: fs.readFileSync(path.join(process.env.PCFILES, f), "utf8"), contentType: f.endsWith(".css") ? "text/css" : "text/javascript" }); });
-  await cvRoute(pg); await pg.route(/\/api\/app\/v3\/copy\/person\?/, r => { const id = new URL(r.request().url()).searchParams.get("id"); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fakePerson(id, true)) }); });
+  await cvRoute(pg); await pg.route(/\/api\/v3\/copy\/person\?/, r => { const id = new URL(r.request().url()).searchParams.get("id"); r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(fakePerson(id, true)) }); });
   let r = null; try { await people(pg); const id = await pg.locator(ROWC).nth(0).getAttribute("data-t-row"); pg.__cv[id] = [CV1]; pg.__cvDelay = 400; await pg.locator(ROWC + " .who .t").nth(0).click(); await pg.waitForSelector("aside.o01pp-pn .o01pp-hi", { timeout: 6000 }); await pg.click("aside.o01pp-pn footer [data-pp-full]");
     await pg.waitForSelector(".o01pn-main .o01cv", { timeout: 6000 }); r = await pg.evaluate(() => { const s = document.querySelector(".o01pn-main .o01cv"); return { anim: getComputedStyle(s).animationName, running: s.getAnimations().length }; }); } catch (e) { r = String(e).slice(0, 120); }
   say(!!r && r.anim === "none" && r.running === 0, "CV-B9 reduced motion: the block arrives with no animation", r); await pg.close(); }

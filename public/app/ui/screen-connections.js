@@ -66,7 +66,7 @@
   const KINDS = {
     "crm": ["database", "CRM"], "people-search": ["search", "People search"], "messaging": ["send", "Messaging"], "ai-steps": ["sparkles", "AI steps"],
     "file-reading": ["file-text", "File reading"], "typing-suggestions": ["text-cursor-input", "Typing help"], "company-logos": ["image", "Company logos"],
-    "sign-in": ["key-round", "Sign-in"], "scheduled-jobs": ["clock", "Scheduled jobs"] };
+    "sign-in": ["key-round", "Sign-in"], "scheduled-jobs": ["clock", "Scheduled jobs"], "email": ["mail", "E-mail"] };
   const icOf = k => (KINDS[k] || ["plug"])[0], shortOf = c => (KINDS[c.kind] || [null, c.kindWords || c.kind])[1];
   /* A server message may name a setting, a file or an address: the page never shows those. The detail goes to the console only. */
   const SECRETY = /[A-Z][A-Z0-9]*_[A-Z0-9_]+|https?:\/\/|~\/|\.key\b|\/[\w.-]+\/[\w.-]+|environment variable/i;
@@ -109,7 +109,8 @@
     { kind: "company-logos", kindWords: "company logos", name: "site", label: "Reads a company's own site", state: "connected", source: null, last4: null, can: ["test"] },
     { kind: "sign-in", kindWords: "sign-in", name: "local", label: "Accounts of this app", state: "connected", source: null, last4: null, can: [] },
     { kind: "scheduled-jobs", kindWords: "scheduled jobs", name: "timer", label: "Runs the nightly jobs", state: "connected", source: null, last4: null, can: [] },
-    { kind: "ai-steps", kindWords: "AI steps", name: "canned", label: "Sample answers: no AI is connected", state: "connected", source: null, last4: null, can: [] }];
+    { kind: "ai-steps", kindWords: "AI steps", name: "canned", label: "Sample answers: no AI is connected", state: "connected", source: null, last4: null, can: [] },
+    { kind: "email", kindWords: "e-mail", name: "off", label: "No e-mail: the app sends none", state: "connected", source: null, last4: null, can: ["test"] }];
   const redraw = () => { const K = window.APP; if (K && document.querySelector(".scr.v-o01-connections")) { const r = document.querySelector("#view .scr"); N.top = r ? r.scrollTop : 0; N.keep = true; K.redraw(); } };
   function load() {
     if (OFFLINE) { N.cards = N.cards || SAMPLE(); N.me = { admin: true }; return Promise.resolve(); }
@@ -278,8 +279,15 @@
       ${C && C.rows && C.rows.length ? `<div class="o01cx-ct" data-cx-copy-counts>${C.rows.map(([o, r, w, f]) => `<span>${K.esc(cap1(o))}</span><i>Read ${r}</i><i>Written ${w}</i><i>Failed ${f}</i>`).join("")}</div>` : ""}
       ${C && !C.busy && C.counts && C.counts.length ? `<div class="o01cx-kv2">${C.counts.map(([o, n]) => `<span>${K.esc(cap1(o))}</span><b>${Number(n).toLocaleString("en")}</b>`).join("")}</div>` : ""}</div>`;
   }
+  /* the columns of the strip for n tiles and at most max a row: the fewest rows, the tiles spread evenly over them, and never
+     one tile alone on the last row (10 at most 9 a row: two rows of 5; 10 at most 3 a row: five rows of 2); when no count of
+     2 or more columns avoids it, as many as fit */
+  function cols(n, max) {
+    for (let r = Math.max(1, Math.ceil(n / max)); r <= n; r++) { const c = Math.ceil(n / r); if (c < 2) break; if (n - (Math.ceil(n / c) - 1) * c !== 1) return c; }
+    return Math.max(1, Math.min(n, max));
+  }
   function strip(K, cards) {
-    return `<div class="o01cx-strip" role="list">${cards.map(c => { const t = TILE[c.state] || ["", cap1(c.state)]; return `<button class="o01cx-st ${t[0]}" role="listitem" data-cx-tile="${K.esc(keyOf(c))}" aria-label="${K.esc(cap1(c.kindWords || c.kind))}: ${K.esc(t[1])}">${K.ic(icOf(c.kind))}<b>${K.esc(shortOf(c))}</b><small><span class="o01cx-dot ${t[0]}"></span>${K.esc(t[1])}</small></button>`; }).join("")}</div>`;
+    return `<div class="o01cx-strip" role="list" style="--cx-cols:${cols(cards.length, 9)};--cx-cols-s:${cols(cards.length, 3)}">${cards.map(c => { const t = TILE[c.state] || ["", cap1(c.state)]; return `<button class="o01cx-st ${t[0]}" role="listitem" data-cx-tile="${K.esc(keyOf(c))}" aria-label="${K.esc(cap1(c.kindWords || c.kind))}: ${K.esc(t[1])}">${K.ic(icOf(c.kind))}<b>${K.esc(shortOf(c))}</b><small><span class="o01cx-dot ${t[0]}"></span>${K.esc(t[1])}</small></button>`; }).join("")}</div>`;
   }
   function row(K, c) {
     const k = keyOf(c), open = N.open === k;

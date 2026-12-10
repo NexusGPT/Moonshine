@@ -5,7 +5,7 @@
    kind's contract (server/connectors/contracts/<kind>.mjs). Beside index.mjs: connect-window.js (docs/connectors/connect-window.md).
 
    loadConnector(kind, name, deps) -> { kind, name, dir, label, connector }   or throws ConnectorLoadError
-   loadConnectors(settings, deps)   -> the nine, in the order of KINDS; the first that fails throws
+   loadConnectors(settings, deps)   -> the ten, in the order of KINDS (a kind the settings leave out: OPTIONAL_KINDS); the first that fails throws
    reloadConnector(kind, name, { key, connectors }) -> the connector made again with a key typed on Connections (no restart)
    ConnectorLoadError's message is one line: "connector <kind>/<name> did not load: <reason>".
 
@@ -21,7 +21,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { KINDS } from "./kinds.mjs";
+import { KINDS, OPTIONAL_KINDS } from "./kinds.mjs";
 import { ConnectorLoadError } from "./errors.mjs";
 import { connectorDir } from "../settings/load.mjs";
 import { journaled } from "../app/test-hooks/hooks.mjs";
@@ -63,12 +63,12 @@ export async function loadConnector(kind, name, deps = {}) {
 
 export async function loadConnectors(settings, deps = {}) {
   const out = {};
-  for (const kind of KINDS) out[kind] = await loadConnector(kind, settings.connectors[kind], { ...deps, settings });
+  for (const kind of KINDS) out[kind] = await loadConnector(kind, settings.connectors[kind] ?? OPTIONAL_KINDS[kind], { ...deps, settings });
   return out;
 }
 
 /** The file the server serves at /connectors/<kind>/<name>/connect-window.js: the window of the connector the settings
-    chose for that kind, or null (another name, another path, a kind that is not one of the nine). */
+    chose for that kind, or null (another name, another path, a kind that is not one of the ten). */
 export function connectWindowFile(connectors, urlPath) {
   const m = /^\/connectors\/([a-z-]+)\/([a-z0-9][a-z0-9_-]*)\/connect-window\.js$/.exec(String(urlPath));
   if (!m || !KINDS.includes(m[1])) return null;

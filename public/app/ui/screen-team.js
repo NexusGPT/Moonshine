@@ -426,7 +426,7 @@
           M.invite = false; const mail = M.mail.trim(), role = M.role ? "lead" : "recruiter";
           DOC.invites.push({ mail, role, needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep();
           const name = mail.split("@")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || mail;
-          TL().invite({ name, email: mail, role: role === "lead" ? "partner" : "member" }).then((err) => { if (err) K.toast(err); });
+          TL().invite({ name, email: mail, role: role === "lead" ? "partner" : "member" }).then((err) => { const sent = err ? null : TL().mailToast(); if (err || sent) K.toast(err || sent); });
           K.toast("Not sent: dry run. " + window.APPBRAND.name + " sends no e-mail: give " + mail + " the code shown once"); M.mail = "";
         }
         else if (t.hasAttribute("data-s-send")) { M.invite = false; DOC.invites.push({ mail: M.mail, role: M.role ? "lead" : "recruiter", needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep(); K.toast("Not sent: dry run. The invitation would go to " + M.mail); M.mail = ""; }
@@ -563,6 +563,19 @@
     if (!r.ok || !j || j.ok !== true) throw new Error((j && j.error && j.error.message) || "The server answered " + r.status + ". Nothing changed.");
     return j;
   }
+  /* The words of an invitation's code, by its e-mail (once.mail of add-member): none (e-mail is off: the team lead hands
+     the code over), "sent", or "failed" (the invitation exists; the e-mail did not go). The code is shown once in each case. */
+  function codeWords(K) {
+    const c = S.code, app = K.esc(window.APPBRAND.name), who = K.esc(c.name), mail = K.esc(c.mail);
+    if (c.sent === "sent") return `<b data-ta-mailed="sent">The code was sent by e-mail to ${who}</b>
+      <small>It went to ${mail}; they type it when they sign up with that e-mail. It works once, for ${c.days} days. ${app} shows it here only now.</small>`;
+    if (c.sent === "failed") return `<b data-ta-mailed="failed">The e-mail could not be sent: give this code to ${who} yourself</b>
+      <small>${app} tried to send it to ${mail} and could not. The invitation is made: they type the code when they sign up with that e-mail. It works once, for ${c.days} days. ${app} shows it only now.</small>`;
+    return `<b>Give this code to ${who}</b>
+      <small>They type it when they sign up with ${mail}. It works once, for ${c.days} days. ${app} shows it only now and sends no e-mail.</small>`;
+  }
+  /* The toast after an invitation of the full screen when e-mail is on; null when it is off (the screen's own toast stands). */
+  const mailToast = () => !S.code || !S.code.sent ? null : S.code.sent === "sent" ? `The code was sent by e-mail to ${S.code.mail}.` : `The e-mail could not be sent: give ${S.code.mail} the code shown once.`;
   const okMail = () => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(S.mail.trim());
   const leads = () => (S.data ? S.data.members.filter((m) => m.role === "partner" && m.access !== "ended").length : 0);
   async function invite() {
@@ -570,7 +583,7 @@
     S.busy = true; S.err = ""; redraw();
     try {
       const j = await act("add-member", { name: S.name.trim(), email: S.mail.trim(), teamId: S.data.viewer.teamId, industries: [], role: S.role });
-      S.code = { code: j.once && j.once.code, days: (j.once && j.once.days) || 7, name: S.name.trim(), mail: S.mail.trim().toLowerCase() };
+      S.code = { code: j.once && j.once.code, days: (j.once && j.once.days) || 7, name: S.name.trim(), mail: S.mail.trim().toLowerCase(), sent: (j.once && j.once.mail) || null };
       S.name = ""; S.mail = ""; S.role = "member"; S.copied = false;
     } catch (e) { S.err = e.message; }
     S.busy = false; await read();
@@ -641,8 +654,7 @@
       <label class="e29-in">${K.ic("mail")}<input data-ta-mail type="email" placeholder="Their e-mail" value="${K.esc(S.mail)}" autocomplete="off"></label>
       ${roleSeg}
       <button class="btn pri" data-ta-invite ${S.name.trim() && okMail() && !S.busy ? "" : "disabled"}>${K.ic("user-plus")}${S.busy ? "Inviting..." : "Invite"}</button></div>`;
-    const code = S.code ? `<div class="o01ta-code" data-ta-code><div class="t"><b>Give this code to ${K.esc(S.code.name)}</b>
-      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. ${K.esc(window.APPBRAND.name)} shows it only now and sends no e-mail.</small>
+    const code = S.code ? `<div class="o01ta-code" data-ta-code><div class="t">${codeWords(K)}
       <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>
       <code data-ta-codev>${K.esc(S.code.code || "")}</code><button class="btn sm o01ta-copy" data-ta-copy aria-live="polite">${S.copied ? "Copied" : "Copy"}</button><button class="btn sm" data-ta-done>Done</button></div>` : "";
     return `${head}<section class="card o01ta ${canEdit ? "" : "o01ta-ro"}" data-ta><div class="mh"><h3>People of this team</h3><span class="cntb">${ms.length}</span></div>
@@ -674,14 +686,13 @@
     if (!S.data) return "The team could not be read. Try again in a moment.";
     try {
       const j = await act("add-member", { name, email, teamId: S.data.viewer.teamId, industries: [], role });
-      S.code = { code: j.once && j.once.code, days: (j.once && j.once.days) || 7, name, mail: String(email).toLowerCase() }; S.copied = false;
+      S.code = { code: j.once && j.once.code, days: (j.once && j.once.days) || 7, name, mail: String(email).toLowerCase(), sent: (j.once && j.once.mail) || null }; S.copied = false;
       await read();
       return null;
     } catch (e) { await read(); return e.message; }
   }
-  const codeBox = (K) => (S.code ? `<div class="card o01ta-code o01tm-code" data-ta-code><div class="t"><b>Give this code to ${K.esc(S.code.name)}</b>
-      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. ${K.esc(window.APPBRAND.name)} shows it only now and sends no e-mail.</small>
+  const codeBox = (K) => (S.code ? `<div class="card o01ta-code o01tm-code" data-ta-code><div class="t">${codeWords(K)}
       <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>
       <code data-ta-codev>${K.esc(S.code.code || "")}</code><button class="btn sm o01ta-copy" data-ta-copy aria-live="polite">${S.copied ? "Copied" : "Copy"}</button><button class="btn sm" data-ta-done>Done</button></div>` : "");
-  window.O01TLIST = { html, state: () => ({ data: S.data, code: S.code }), reread: read, invite: inviteWith, codeBox };
+  window.O01TLIST = { html, state: () => ({ data: S.data, code: S.code }), reread: read, invite: inviteWith, codeBox, mailToast };
 })();

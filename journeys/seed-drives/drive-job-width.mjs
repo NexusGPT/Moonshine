@@ -1,10 +1,10 @@
 // node drive-job-width.mjs   One line per step: OK or BAD; exit 1 on any BAD or page error.
-//   JW_SAMPLE=<address>  the app page of a front in sample mode (required)
-//   JW_REAL=<address>    the app page of a front in real mode (required)
+//   JW_SAMPLE=<address>  the app page of a front in sample mode (default APP_SAMPLE)
+//   JW_REAL=<address>    the app page of a front in real mode (default APP_REAL)
 //   JW_SHOTS=<folder>    (optional) save the Brief at 1440x900 and 1280x800 (sample mode)
 import "./lib/env.mjs";
 import fs from "node:fs"; import path from "node:path";
-const SAMPLE = process.env.JW_SAMPLE, REAL = process.env.JW_REAL, SHOTS = process.env.JW_SHOTS || "";
+const SAMPLE = process.env.JW_SAMPLE || process.env.APP_SAMPLE, REAL = process.env.JW_REAL || process.env.APP_REAL, SHOTS = process.env.JW_SHOTS || "";
 if (!SAMPLE || !REAL) { console.log("BAD JW_SAMPLE and JW_REAL must be set"); process.exit(2); }
 const pw = await import("playwright"); const { chromium } = pw.default || pw;
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 300000);
@@ -44,11 +44,13 @@ for (const [mode, base] of [["sample", SAMPLE], ["real", REAL]]) for (const [wd,
 }
 /* the panel's Place and Expertise as the copy's answer kept on the need gives them (n.bq; sample mode): a glued place key shows its country, an expertise
    of "-1" (CRM's "none", kept as text by the copy) shows "Not in CRM" as an empty value does. The answer is set on the open need, then a field is
-   opened and closed with Escape so the card draws again. */
+   opened and closed with Escape so the card draws again. A field the CRM holds no value for has no line of its own: it is named in the card's one
+   folded line "Not in the CRM: ..." ([data-s-fold]), so its value is read there when it has no line. */
 { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }), pg = await ctx.newPage(); pg.setDefaultTimeout(8000); pg.on("pageerror", e => errs.push("PAGEERROR panel " + String(e).slice(0, 200)));
   const u = new URL(SAMPLE); u.search = "view=o01-need&tab=brief&chrome=0&nopdl=1&nostore=1"; await pg.goto(u.toString(), { waitUntil: "load" }); await pg.waitForTimeout(1500);
   try { await pg.evaluate(() => { window.O01X.open.bq = { place: "worldeuropebelgium", expertise: "-1" }; }); await pg.click('[data-s-ced="team"]'); await pg.waitForTimeout(300); await pg.keyboard.press("Escape"); await pg.waitForTimeout(600);
-    const r = await pg.evaluate(() => ["place", "expertise"].map(k => { const e = document.querySelector(`[data-s-cl="${k}"] .v`); return e && e.textContent.trim(); }));
+    const r = await pg.evaluate(() => ["place", "expertise"].map(k => { const e = document.querySelector(`[data-s-cl="${k}"] .v`); if (e) return e.textContent.trim();
+      const f = document.querySelector(`[data-s-fold] [data-s-fk="${k}"]`); return f ? f.closest("[data-s-fold]").getAttribute("data-s-fold") : null; }));
     say(r[0] === "Belgium" && r[1] === "Not in the CRM", 'the panel shows Place "Belgium" for worldeuropebelgium and Expertise "Not in the CRM" for -1', r); }
   catch (e) { say(false, "the panel steps ran", String(e).slice(0, 200)); }
   await ctx.close(); }

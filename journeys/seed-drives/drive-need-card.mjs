@@ -28,24 +28,26 @@ const FAKE = {
 const BASEN = { clientTeam: "", closes: "", col: "", contacted: 0, domain: "", found: 0, g: 0, interview: 0, kept: 0, last_run: "", mine: true, new: 0, own: [], replied: 0, state: "running", submitted: 0, team: "", tone: "soft", week: 0, started: true };
 async function world(base, o = {}) {
   const p = await b.newPage({ viewport: { width: o.w || 1440, height: o.h || 900 } }); p.setDefaultTimeout(5000);
-  const W = { p, base, errs: [], one: [], live: [], writes: [], outside: [], db: o.db || {} };
+  const W = { p, base, sample: !!o.sample, errs: [], one: [], live: [], writes: [], outside: [], db: o.db || {} }; /* sample: the page's own invented copy (nostore=1), the sample front */
   p.on("pageerror", e => W.errs.push(String(e.message).slice(0, 200)));
   await p.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => { W.outside.push(r.request().url()); r.abort(); });
   await p.route(u => new URL(u).pathname.startsWith("/api/"), async r => { const q = r.request(), U = new URL(q.url()), pa = U.pathname, J = (c, v) => r.fulfill({ status: c, contentType: "application/json", body: JSON.stringify(v) });
     if (/crm/i.test(pa) && q.method() !== "GET" && pa !== "/api/v3/crm/people") W.writes.push(q.method() + " " + pa);
-    if (pa.startsWith("/api/v3/crm/")) { if (!/\/crm\/(team|history|people)$/.test(pa)) W.live.push(pa); return J(200, { mode: "real", available: true, total: 0, needs: [], people: [], clients: [], history: [] }); }
+    if (pa.startsWith("/api/v3/crm/")) { if (!/\/crm\/(team|history|people|views)$/.test(pa)) W.live.push(pa); return J(200, { mode: "real", available: true, total: 0, needs: [], people: [], clients: [], history: [], views: [] }); } /* views: the saved views of the People page, a read */
     if (pa === "/api/v3/copy/request") { const id = U.searchParams.get("id"); W.one.push(id); if (FAKE[id]) return J(200, shape(SH.requestAnswer, { mode: "real", available: true, request: FAKE[id] })); return r.continue(); }
     if (pa === "/api/v3/boot") return J(404, { error: { code: "not-found", message: "the store of this test answers on the state route" } }); /* the start read falls back to the state route, answered here */
     if (pa === "/api/v3/state" && q.method() === "GET") { const skip = (U.searchParams.get("skip") || "").split(",").filter(Boolean), ks = Object.keys(W.db).filter(k => !skip.some(x => k.startsWith(x))); return J(200, { docs: Object.fromEntries(ks.map(k => [k, W.db[k]])), at: Object.fromEntries(ks.map(k => [k, "t0"])), me: { userId: "u-test", email: "person3@example.test" } }); }
     if (pa.startsWith("/api/v3/state/")) { const k = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { try { W.db[k] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, key: k, at: "t1" }); } return W.db[k] ? J(200, { key: k, value: W.db[k], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document" } }); }
     if (/people-search|\/pdl/.test(pa)) return J(503, { error: { code: "unavailable", message: "not reached in this test" } });
     return r.continue(); });
-  await p.goto(base + "?view=o01-home&nopdl=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1200);
+  await p.goto(base + "?view=o01-home&nopdl=1&chrome=0" + (W.sample ? "&nostore=1" : ""), { waitUntil: "load" }); await p.waitForTimeout(1200);
   if (o.needs) await p.evaluate(async ns => { const X = window.O01X; ns.forEach(x => X.needs.push({ ...x, i: X.needs.length })); X.save("needs"); await window.AppStore.flush(); }, o.needs.map(x => ({ ...BASEN, ...x })));
   return W;
 }
-const openNeed = async (W, need) => { await W.p.evaluate(nm => { const X = window.O01X, i = X.needs.findIndex(x => x.need === nm); X.open = X.needs[i]; X.ui.open = i; X.save("ui"); try { localStorage.setItem("app.openNeed", String(X.open.id != null ? X.open.id : `${X.open.client}|${X.open.need}`)); } catch (e) { /* none */ } window.APP.go("o01-need"); }, need); await W.p.waitForTimeout(1300); };
-const reload = async W => { await W.p.evaluate(() => window.AppStore.flush()); await W.p.goto(W.base + "?view=o01-need&nopdl=1&chrome=0", { waitUntil: "load" }); await W.p.waitForTimeout(1600); };
+const openNeed = async (W, need) => { await W.p.evaluate(nm => { const X = window.O01X, i = X.needs.findIndex(x => x.need === nm); X.open = X.needs[i]; X.ui.open = i; X.save("ui"); try { localStorage.setItem("app.openNeed", String(X.open.id != null ? X.open.id : `${X.open.client}|${X.open.need}`)); } catch (e) { /* none */ } window.APP.go("o01-need"); }, need); await W.p.waitForTimeout(1300); await brief(W.p); };
+/* the card sits on the Brief tab; the page opens the tab it kept last (sessionStorage), so the test picks Brief */
+const brief = async p => { const t = p.locator('#view [role="tab"][data-s-tab="brief"]'); if (await t.count()) { await t.first().click(); await p.waitForTimeout(400); } };
+const reload = async W => { await W.p.evaluate(() => window.AppStore.flush()); await W.p.goto(W.base + "?view=o01-need&nopdl=1&chrome=0" + (W.sample ? "&nostore=1" : ""), { waitUntil: "load" }); await W.p.waitForTimeout(1600); await brief(W.p); };
 /* the card as a person reads it: per line its label, its value, the small line under it, its mark and the tip of the mark */
 const card = p => p.evaluate(() => { const c = document.querySelector('[data-tp="brief"] [data-s-client]') || document.querySelector("[data-s-client]"); if (!c) return null;
   const rows = [...c.querySelectorAll(".o01nt-pr")].map(r => { const v = r.querySelector(".v"), sub = r.querySelector(".o01nc-sub"), m = r.querySelector(".o01nc-edm");
@@ -75,12 +77,14 @@ await blk("NF-B6", async () => { const OLDF = process.env.NF_OLD || "", SHF = pr
     p.on("pageerror", e => errs.push(String(e.message).slice(0, 200))); await p.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
     await p.route(u => new URL(u).pathname.startsWith("/api/"), r => r.fulfill({ status: 503, contentType: "application/json", body: "{}" }));
     if (OLDF) await p.route("**/app/ui/screen-need.js*", r => r.fulfill({ status: 200, contentType: "text/javascript", path: path.join(OLDF, "screen-need.js") }));
-    await p.goto(SAMPLE + "?view=o01-need&nopdl=1&nostore=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1200);
+    await p.goto(SAMPLE + "?view=o01-need&tab=brief&nopdl=1&nostore=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1200);
     const m = await p.evaluate(() => { const c = document.querySelector('[data-tp="brief"] [data-s-client]'), v = c && c.querySelector('[data-s-cl="place"] .o01nc-t'); if (!v) return null; const cs = getComputedStyle(v), r = v.getBoundingClientRect();
-      return { text: v.textContent, tip: v.getAttribute("data-tip") || v.getAttribute("title"), h: Math.round(r.height), lh: parseFloat(cs.lineHeight), ws: cs.whiteSpace, to: cs.textOverflow, cut: v.scrollWidth > v.clientWidth, rows: [...c.querySelectorAll(".o01nt-pr > .k")].map(k => k.innerText.trim()) }; });
+      return { text: v.textContent, tip: v.getAttribute("data-tip") || v.getAttribute("title"), h: Math.round(r.height), lh: parseFloat(cs.lineHeight), ws: cs.whiteSpace, to: cs.textOverflow, cut: v.scrollWidth > v.clientWidth, rows: [...c.querySelectorAll(".o01nt-pr > .k")].map(k => k.innerText.trim()), fold: [...c.querySelectorAll(".o01nc-fold")].map(f => f.innerText.replace(/\s+/g, " ").trim()).join(" | ") }; });
     console.log(`NF-B6 measures at ${w} ` + JSON.stringify(m)); if (SHF) { const el = await p.$('[data-tp="brief"] [data-s-client]'); if (el) await el.screenshot({ path: path.join(SHF, `b6-card-${OLDF ? "red" : "green"}-${w}.png`) }); }
-    say(!!m && !!m.text && m.tip === m.text && m.ws === "nowrap" && m.to === "ellipsis" && m.h <= Math.ceil(m.lh) + 1 && (w !== 1280 || m.cut) && ["Reference", "Start", "End", "Answer due", "Expertise"].every(k => m.rows.includes(k)) && errs.length === 0,
-      `NF-B6 at ${w}: the card's Place value is one line with an ellipsis (cut at 1280), its full text in its tooltip (title); Reference, Start, End, Answer due and Expertise stay`, { m, errs });
+    /* no value of the card is cut: a long Place wraps under itself (lane-need.css, "no value of the need's card is cut"); the fields the copy holds no
+       value for are named on the folded line "Not in the CRM: ..." */
+    say(!!m && !!m.text && m.tip === m.text && !m.cut && m.rows.includes("Place") && ["Reference", "Start", "End", "Answer due", "Expertise"].every(k => m.rows.includes(k) || new RegExp("Not in the CRM:[^|]*\\b" + k + "\\b").test(m.fold)) && errs.length === 0,
+      `NF-B6 at ${w}: the card's Place value shows whole (a long one wraps), its full text in its tooltip (title); Reference, Start, End, Answer due and Expertise each have a line or are named on the line "Not in the CRM"`, { m, errs });
     await p.close(); } });
 if (process.env.CARD_ONLY === "nf") { console.log(bad ? `RESULT ${bad} of ${n} steps BAD` : `RESULT all ${n} steps OK`); clearTimeout(kill); await b.close(); process.exit(bad ? 1 : 0); }
 await blk("step 1", async () => { const W = await world(REALB, { needs: NEEDS }), p = W.p; await openNeed(W, "Invented signalling lead"); const c = await card(p);
@@ -96,7 +100,9 @@ await blk("step 1", async () => { const W = await world(REALB, { needs: NEEDS })
 /* (2) Not in CRM vs Not set */
 await blk("step 2", async () => { const W = await world(REALB, { needs: NEEDS }), p = W.p; await openNeed(W, "Invented empty request"); const c = await card(p);
   const empties = c ? CRMLINES.filter(k => k !== "Reference").map(k => [k, V(c, k)]) : [];
-  say(!!c && empties.every(([, v]) => v === "Not in the CRM") && V(c, "Reference") === "REQ-9002" && !/Not set/.test(c.text.replace(/Closes\s*Not set/, "")), "(2) a request whose copy holds no contact, place, dates, expertise or team: each of those lines says 'Not in the CRM', never 'Not set'", empties);
+  /* a field the CRM holds no value for has no line of its own: ONE quiet line after the last names them, "Not in the CRM: Contact, Place, ..." (screen-need.js, CLF) */
+  const folded = ((c ? c.text : "").match(/Not in the CRM: ([^\n]+)/) || [])[1] || "", named = folded.split(/,\s*/).map(x => x.trim());
+  say(!!c && empties.every(([k, v]) => v === "(no line)" && named.includes(k)) && V(c, "Reference") === "REQ-9002" && !/Not set/.test(c.text.replace(/Closes\s*Not set/, "")), "(2) a request whose copy holds no contact, place, dates, expertise or team: each of those fields is named on the one line 'Not in the CRM: ...', never 'Not set'", { folded, empties });
   await shotCard(p, "card-not-in-crm.png");
   await openNeed(W, "Invented Moonshine need"); const a = await card(p);
   say(!!a && ["Contact", "Place", "Start", "End", "Answer due", "Expertise", "Team"].every(k => V(a, k) === "Not set") && !a.by.Reference && !/Not in the CRM/.test(a.text), "(2) a need not made from a request keeps 'Not set' on the lines a person fills, and has no Reference line", a && a.rows.map(r => [r.k, r.v]));
@@ -137,12 +143,13 @@ await blk("step 4", async () => { const W = await world(REALB, { needs: NEEDS })
   say(W.errs.length === 0, "no page error (edit)", W.errs.slice(0, 3)); await p.close(); });
 
 /* (6) sample mode */
-await blk("step 6", async () => { const W = await world(SAMPLE), p = W.p; await openNeed(W, await p.evaluate(() => window.O01X.needs[0].need)); let c = await card(p);
+await blk("step 6", async () => { const W = await world(SAMPLE, { sample: true }), p = W.p; await openNeed(W, await p.evaluate(() => window.O01X.needs[0].need)); let c = await card(p);
   say(!!c && V(c, "Contact") === "Project director" && V(c, "Place") === "Antwerp · 4 days on site", "(6) sample mode: the sample need keeps its invented lines", c && c.rows.map(r => [r.k, r.v]));
   const f = await openField(p, "Place"); await p.keyboard.press("ControlOrMeta+a"); await p.keyboard.type("Invented sample town"); await p.keyboard.press("Enter"); await p.waitForTimeout(400); c = await card(p);
   say(!!f && f.value === "Antwerp · 4 days on site" && V(c, "Place") === "Invented sample town" && c.by.Place.mark === "edited", "(6) sample mode: the place opens in a field and saves the same way", { f, place: c && c.by.Place });
   await shotCard(p, "card-sample.png"); await reload(W); c = await card(p);
-  say(!!c && V(c, "Place") === "Invented sample town", "(6) sample mode: the edit stays after a reload", c && c.by.Place);
+  /* the sample front (nostore=1) keeps an edit in memory only and writes nothing, so a reload shows the sample value again; real mode keeps an edit across a reload (checked above) */
+  say(!!c && V(c, "Place") === "Antwerp · 4 days on site", "(6) sample mode: the edit is kept in memory only; after a reload the sample value is back", c && c.by.Place);
   say(W.errs.length === 0 && W.outside.length === 0, "no page error, nothing outside localhost (sample)", { errs: W.errs.slice(0, 2), outside: W.outside.slice(0, 2) }); await p.close(); });
 
 /* (8) two sizes: no page error, opening a field moves no other line */

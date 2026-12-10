@@ -1,22 +1,26 @@
 /* The Nexus AI runner: it runs one AI step as one Nexus AI task. The task of each step is made once from the step's
    folder by `npm run setup:nexus-ai` (setup.mjs), which prints the NEXUS_TASK_<STEP> lines to set; then run() sends
-   only the input: POST <NEXUS_BASE_URL>/v1/tasks/<id>/run { input } (the stand-in: server/ai/fixtures/task-api-stub.mjs)
-   and answers the task's output with sample: false. The settings and the key come from the environment (client.mjs);
-   the key typed in Connections is tested by connect.test({ key }). A step folder is never read here. */
+   only the input: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute { input }, header "api-key" (the
+   stand-in: server/ai/fixtures/task-api-stub.mjs), and answers the task's output with sample: false. A model named
+   for the step in the settings file (ai_steps.<step>.model) goes in modelOverride { modelName, modelProvider }, the
+   provider from connector_settings.ai-steps.nexus.model_provider. The address and the key come from the environment
+   (client.mjs); the key typed in Connections is tested by connect.test({ key }) on GET /skills/tasks?limit=1.
+   A step folder is never read here. */
 
 import { isDeepStrictEqual } from "node:util";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { runInput } from "../../../server/connectors/contracts/ai-steps.mjs";
-import { KEY_VAR, BASE_VAR, taskVar, settingOf, callTasks } from "./client.mjs";
+import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap } from "./client.mjs";
 
 export { taskVar };
 
 const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
 
-/** The task's answer as a map: `output` (or `data.output`), a JSON text of an object read as that object. */
+/** The task's answer as a map: `data.output` (or `output`), a JSON text of an object read as that object. */
 export function outputOf(body) {
-  let out = isMap(body) ? (body.output ?? (isMap(body.data) ? body.data.output : undefined)) : undefined;
+  const data = unwrap(body);
+  let out = isMap(data) && data.output != null ? data.output : isMap(body) ? body.output : undefined;
   if (typeof out === "string") {
     try { out = JSON.parse(out); } catch { throw new ConnectorError("refused", "the task answered a text that is not JSON"); }
   }
@@ -31,7 +35,15 @@ function recordedAnswer({ input, cases }) {
   return { output: hit ? hit.expected : {}, sample: true };
 }
 
-export default function create({ settings, env = process.env } = {}) {
+/** The modelOverride of one run: the step's model and the provider of the connector's settings. */
+export function modelOverrideOf(model, own = {}) {
+  const provider = typeof own?.model_provider === "string" ? own.model_provider.trim() : "";
+  if (!provider) throw new ConnectorError("invalid", "a model is named for this step but no provider: set connector_settings.ai-steps.nexus.model_provider in the settings file");
+  if (!PROVIDERS.includes(provider)) throw new ConnectorError("invalid", `the model provider must be one of ${PROVIDERS.join(", ")}`);
+  return { modelName: model, modelProvider: provider };
+}
+
+export default function create({ settings, own = {}, env = process.env } = {}) {
   const recorded = settings === null;
   const need = (name) => {
     const v = settingOf(env, name);
@@ -47,10 +59,11 @@ export default function create({ settings, env = process.env } = {}) {
         const base = settingOf(env, BASE_VAR);
         if (!base) return { state: "failed", reason: `no address of the task API: set ${BASE_VAR}` };
         try {
-          await callTasks({ base, key: k }, "GET", "/v1/tasks", undefined, { timeoutMs: 10000, what: "the test" });
+          await callTasks({ base, key: k }, "GET", "/skills/tasks?limit=1", undefined, { timeoutMs: 10000, what: "the test" });
         } catch (e) {
-          if (e?.code === "not-found") return { state: "connected" };
-          if (e?.code === "refused") return { state: "failed", reason: "the task API refused the key" };
+          if (e?.status === 401 || e?.status === 403) return { state: "failed", reason: "the task API refused the key: check that it is the organisation's key, whole" };
+          if (e?.code === "not-found") return { state: "failed", reason: `the task API was not found at this address: check ${BASE_VAR}` };
+          if (e?.code === "refused") return { state: "failed", reason: "the task API refused the test" };
           if (e?.code === "rate-limited") return { state: "failed", reason: "the task API asks to wait before the next call" };
           return { state: "failed", reason: "the task API did not answer" };
         }
@@ -66,7 +79,8 @@ export default function create({ settings, env = process.env } = {}) {
       const base = need(BASE_VAR);
       const id = settingOf(env, taskVar(step));
       if (!id) throw new ConnectorError("not-connected", `no Nexus task for the step ${step}: set ${taskVar(step)} (npm run setup:nexus-ai prints it)`);
-      const { body } = await callTasks({ base, key }, "POST", `/v1/tasks/${encodeURIComponent(id)}/run`, { input, ...(model ? { model } : {}) }, { what: `the step ${step}` });
+      const sent = { input, ...(model ? { modelOverride: modelOverrideOf(model, own) } : {}) };
+      const { body } = await callTasks({ base, key }, "POST", `/skills/tasks/${encodeURIComponent(id)}/execute`, sent, { what: `the step ${step}` });
       return { output: outputOf(body), sample: false };
     },
   };

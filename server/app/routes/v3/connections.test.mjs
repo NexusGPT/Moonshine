@@ -413,7 +413,7 @@ test("cards C1: one card per connector of the settings, with its kind, name, lab
   delete process.env[ENV_CRM];
   const r = await ask(await serve(fakeDb()), "GET", "/api/v3/connections", { user: MEMBER });
   assert.equal(r.status, 200, r.text);
-  assert.deepEqual(r.body.cards.map((c) => c.kind), ["crm", "people-search", "messaging", "file-reading", "typing-suggestions", "company-logos", "sign-in", "scheduled-jobs", "ai-steps"]);
+  assert.deepEqual(r.body.cards.map((c) => c.kind), ["crm", "people-search", "messaging", "file-reading", "typing-suggestions", "company-logos", "sign-in", "scheduled-jobs", "ai-steps", "email"]);
   const crm = cardsOf(r).crm;
   assert.deepEqual([crm.name, crm.label, crm.kindWords, crm.state, crm.source, crm.last4], ["fixture", "Fixture CRM", "CRM", "waits for its key", null, null]);
   assert.deepEqual(crm.can, ["test"], "a member may test, not type a key");

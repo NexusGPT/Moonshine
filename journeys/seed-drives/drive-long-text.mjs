@@ -1,7 +1,7 @@
 // happened", a pasted job text of about 1,700 characters). Headless; both sizes (1440x900, 1280x800); MODES=sample,real (APP_BASE the
 // sample front, REAL_BASE the front over the invented database; port 4000 for real is refused). Every AI route is played inside the page
 // (no AI call); people-search and any address leaving localhost are aborted. Invented texts only. SHOTS=<folder> writes the captures.
-// L1 a 1,700-character text is sent once to write-search, never to read-search; the played answer fills Location, Languages, Keywords
+// L1 a 1,700-character text is sent once to write-search, never to read-search; the played answer fills Location, Languages, Keywords (real mode; sample mode asks no AI)
 // L2 a played 400 for the length says "This text is too long: 12,480 characters, at most 12,000. ..." and keeps the text; no read-search
 // L3 a played 503 for a long text shows today's line, no read-search; for a short sentence read-search is still asked (today's way)
 // L4 the long text is in the body size, folded to 4 lines, "Show all" unfolds it, "Show less" folds it; "Change" stays in view
@@ -36,7 +36,7 @@ async function page(vp) {
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "intent-1", live: true, fields: [], identified: [], session: q.session || "00000000-0000-4000-8000-000000000001" }) }).catch(() => {}); });
   return { pg, errs, calls };
 }
-const open = async (pg, base, real, k) => { await pg.goto(real ? `${base}?view=o01-search&chrome=0&nopdl=1` : `${base}?view=o01-search&chrome=0&store=lt-${k}-${Date.now() % 1000000}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900); };
+const open = async (pg, base, real, k) => { await pg.goto(real ? `${base}?view=o01-search&chrome=0&nopdl=1` : `${base}?view=o01-search&chrome=0&nostore=1&store=lt-${k}-${Date.now() % 1000000}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900); };
 const setText = async (pg, s) => { await pg.click("[data-s-q]"); await pg.fill("[data-s-q]", s); await pg.locator("[data-s-q]").dispatchEvent("input"); await pg.waitForTimeout(900); };
 const run = async pg => { await pg.click(".o01bx [data-s-run]"); await pg.waitForSelector("[data-s-read]", { timeout: 15000 }); await pg.waitForTimeout(500); };
 const look = pg => pg.evaluate(() => { const s = document.querySelector("[data-s-sent]"), w = s && s.closest(".o01s-sent"), cs = s && getComputedStyle(s), more = document.querySelector("[data-lt-more]"), chg = document.querySelector("[data-s-edit]"), cr = chg && chg.getBoundingClientRect(), via = document.querySelector("[data-s-readvia]");
@@ -49,10 +49,11 @@ const LINE_LONG = "This text is too long: 12,480 characters, at most 12,000. Sho
 for (const mode of MODES) for (const vp of SIZES) { const base = mode === "real" ? REALB : BASE, real = mode === "real", Z = `${mode} ${W(vp)}`;
   /* L1 + L4 */
   { const { pg, errs, calls } = await page(vp); try { await open(pg, base, real, "l1"); await setText(pg, LONG); await run(pg); const L = await look(pg);
-      const f1 = []; if (calls.write.length !== 1) f1.push("write calls " + calls.write.length); if (calls.write[0] && calls.write[0].sentence !== LONG) f1.push("sent text differs, length " + String(calls.write[0].sentence || "").length);
-      if (calls.read.length) f1.push("read-search calls " + calls.read.length); for (const v of ["Ghent", "Dutch", "French", "tender"]) if (!L.read.includes(v)) f1.push("not filled: " + v);
+      const f1 = []; if (!real) { if (calls.write.length || calls.read.length) f1.push(`AI calls in sample mode: write ${calls.write.length}, read ${calls.read.length}`); }
+      else { if (calls.write.length !== 1) f1.push("write calls " + calls.write.length); if (calls.write[0] && calls.write[0].sentence !== LONG) f1.push("sent text differs, length " + String(calls.write[0].sentence || "").length);
+        if (calls.read.length) f1.push("read-search calls " + calls.read.length); for (const v of ["Ghent", "Dutch", "French", "tender"]) if (!L.read.includes(v)) f1.push("not filled: " + v); }
       if (L.via) f1.push("a line under the box: " + L.via); if (errs.length) f1.push(errs.join(" | "));
-      line(!f1.length, `L1 ${Z} a 1,700-character text: one write-search call, no read-search, Location, Languages and Keywords filled`, f1.join("; "));
+      line(!f1.length, real ? `L1 ${Z} a 1,700-character text: one write-search call, no read-search, Location, Languages and Keywords filled` : `L1 ${Z} a 1,700-character text: sample mode asks no AI (the box's own reader reads it)`, f1.join("; "));
       const f4 = []; if (L.fs !== L.bodyFs) f4.push(`font ${L.fs}, body ${L.bodyFs}`); if (!(L.h <= L.lh * 4 + 1 && L.h >= L.lh * 4 - 1)) f4.push(`folded height ${L.h}, 4 lines ${L.lh * 4}`); if (L.more !== "Show all") f4.push("button " + L.more);
       if (!L.chg || !L.chg.visible || L.chg.bottom > L.chg.vh || L.chg.right > L.chg.vw || L.chg.top < 0) f4.push("Change not in view " + JSON.stringify(L.chg));
       await shot(pg, `long-folded-${mode}-${W(vp)}`);
@@ -61,6 +62,8 @@ for (const mode of MODES) for (const vp of SIZES) { const base = mode === "real"
         await pg.click("[data-lt-more]"); await pg.waitForTimeout(300); const C = await look(pg); if (!(C.h <= L.lh * 4 + 1)) f4.push("height after Show less " + C.h); if (C.more !== "Show all") f4.push("button after Show less " + C.more); }
       line(!f4.length, `L4 ${Z} the long text in the body size, folded to 4 lines, Show all and Show less, Change in view`, f4.join("; "));
     } catch (e) { line(false, `L1 L4 ${Z}`, e.message); } await pg.close(); }
+  /* L2 and L3 play the AI's answers: sample mode asks no AI (public/app/ui/screen.js readRun, AppStore.off), so they run in real mode */
+  if (real) {
   /* L2 */
   { const { pg, calls } = await page(vp); try { pg.__w = "400"; await open(pg, base, real, "l2"); await setText(pg, HUGE); await run(pg); const L = await look(pg); const f = [];
       if (L.via !== LINE_LONG) f.push("line " + JSON.stringify(L.via)); if (L.read.includes(LINE_OLD)) f.push("the old line shows"); if (L.text !== HUGE) f.push("text not kept, length " + String(L.text || "").length); if (calls.read.length) f.push("read-search calls " + calls.read.length);
@@ -76,6 +79,7 @@ for (const mode of MODES) for (const vp of SIZES) { const base = mode === "real"
       if (L.via !== LINE_OLD) f.push("line " + JSON.stringify(L.via)); if (calls.read.length !== 1) f.push("read-search calls " + calls.read.length);
       line(!f.length, `L3 ${Z} a played 503 for a short sentence: read-search asked once, today's line`, f.join("; "));
     } catch (e) { line(false, `L3s ${Z}`, e.message); } await pg.close(); }
+  }
   /* L5 */
   { const { pg } = await page(vp); try { await open(pg, base, real, "l5"); const s60 = SHORT.slice(0, 60); await setText(pg, s60); await run(pg); const L = await look(pg); const f = [];
       if (s60.length !== 60) f.push("sentence length " + s60.length); if (L.fs !== "17px") f.push("font " + L.fs); if (L.more !== null) f.push("a fold button"); if (/o01lt/.test(L.wrapCls)) f.push("class " + L.wrapCls);

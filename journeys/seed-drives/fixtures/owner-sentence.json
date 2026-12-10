@@ -1,0 +1,23 @@
+{
+  "note": "Invented: one sentence of a recruiter, the pieces the sentence service marks in it, and the read-search engine's answer to it (drive-read-search.mjs).",
+  "sentence": "Consultant in Belgium or France, 1-5 years experience, Studied engineering, top of his class in engineering",
+  "sentence_service_last_answer": {
+    "fields": [
+      { "text": "Consultant", "type": "job title" },
+      { "text": "Belgium", "type": "location" },
+      { "text": "France", "type": "location" },
+      { "text": "1-5 years experience", "type": "years of experience" },
+      { "text": "Studied", "type": "degree" }
+    ]
+  },
+  "engine_answer": {
+    "available": true, "ms": 900, "dropped": [], "set_aside": [],
+    "criteria": [
+      { "field": "titles", "include": [{ "value": "Consultant", "words": "Consultant", "origin": "said", "sure": true, "intended_field": null }], "exclude": [], "range": null },
+      { "field": "loc", "include": [{ "value": "Belgium", "words": "Belgium", "origin": "said", "sure": true, "intended_field": null }, { "value": "France", "words": "France", "origin": "said", "sure": true, "intended_field": null }], "exclude": [], "range": null },
+      { "field": "years", "include": [], "exclude": [], "range": { "min": 1, "max": 5, "words": "1-5 years experience", "origin": "said" } },
+      { "field": "field", "include": [{ "value": "Engineering", "words": "engineering", "origin": "said", "sure": true, "intended_field": null }], "exclude": [], "range": null }
+    ],
+    "evaluate": [{ "label": "top of class", "words": "top of his class in engineering", "why": "no field holds it" }]
+  }
+}

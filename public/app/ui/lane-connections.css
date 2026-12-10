@@ -576,7 +576,7 @@
 .o01cx-evp{position:absolute;right:calc(100% + 12px);top:0;width:300px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--sh-lg);padding:14px 16px;z-index:5}
 .o01cx-evp header{display:flex;align-items:center;gap:8px;margin-bottom:6px}.o01cx-evp header b{flex:1}.o01cx-evp p{margin:0 0 8px}.o01cx-evp small{color:var(--faint)}
 .o01cx-x{all:unset;cursor:pointer;width:26px;height:26px;display:grid;place-items:center;border-radius:7px;color:var(--sub)}.o01cx-x:hover{background:var(--inset)}.o01cx-x .ic{width:15px;height:15px}
-.o01cx-strip{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}
+.o01cx-strip{display:grid;grid-template-columns:repeat(var(--cx-cols,9),1fr);gap:8px}
 .o01cx-st{all:unset;box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 10px 9px;box-shadow:var(--sh-xs);display:grid;gap:6px;min-width:0;cursor:pointer}
 .o01cx-st .ic{width:17px;height:17px}.o01cx-st b{font-size:12px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.o01cx-st small{display:flex;align-items:center;gap:6px;color:var(--sub);font-size:11.5px;white-space:nowrap}
 .o01cx-st.warn{border-color:var(--warn-line);background:var(--warn-soft)}.o01cx-st.bad{border-color:var(--bad-line);background:var(--bad-soft)}.o01cx-st:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
@@ -594,9 +594,9 @@
 .o01cx-steps{margin:0;padding:0 0 0 18px;display:grid;gap:4px;color:var(--faint);font-size:13px}.o01cx-steps .on{color:var(--text);font-weight:600}.o01cx-steps .done{color:var(--good)}
 .o01cx-heat{display:grid;gap:4px;margin-bottom:10px}.o01cx-heat small{color:var(--sub);font-size:11.5px}.o01cx-heat span{display:grid;grid-template-columns:repeat(24,1fr);gap:1px}
 .o01cx-heat i{height:6px;border-radius:1px;background:var(--inset)}.o01cx-heat i.good{background:var(--good)}.o01cx-heat i.bad{background:var(--bad)}
-/* narrow: one column; the strip is 3 by 3; the key box wraps so Test is always whole */
+/* narrow: one column; the strip at most 3 a row (screen-connections.js cols()); the key box wraps so Test is always whole */
 @media (max-width:1100px){.o01cx-cols{flex-direction:column;align-items:stretch}.o01cx-right{width:auto}.o01cx-evp{position:static;width:auto;margin-top:10px;box-shadow:var(--sh)}}
-@media (max-width:700px){.o01cx{padding:16px 14px 40px}.o01cx-head h3{font-size:21px}.o01cx-strip{grid-template-columns:repeat(3,1fr)}.o01cx-key{flex-wrap:wrap}.o01cx-in-k{flex:1 1 100%}
+@media (max-width:700px){.o01cx{padding:16px 14px 40px}.o01cx-head h3{font-size:21px}.o01cx-strip{grid-template-columns:repeat(var(--cx-cols-s,3),1fr)}.o01cx-key{flex-wrap:wrap}.o01cx-in-k{flex:1 1 100%}
   .o01cx-rb .st,.o01cx-rb .nm{display:none}.o01cx-rb .k{flex:1;width:auto}.o01cx-top{flex-wrap:wrap}.o01cx-top .o01cx-sp{display:none}.o01cx-top .o01cx-chip{margin-left:50px}}
 @media (prefers-reduced-motion:reduce){.o01cx-spin{animation:none}}
 /* The Connect window on this page (public/app/_kit/connect-kit.js draws it; no stylesheet of the kit names its parts yet):

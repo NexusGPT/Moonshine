@@ -16,11 +16,11 @@ const check = (settingsFile) => {
   return { code: r.status, lines: (r.stdout + r.stderr).trim().split("\n") };
 };
 
-test("the fixture settings: one line per loaded fixture connector, nine, exit 0", () => {
+test("the fixture settings: one line per loaded fixture connector, ten, exit 0", () => {
   const r = check("server/connectors/fixtures/settings.yaml");
   assert.equal(r.code, 0, r.lines.join("\n"));
   assert.deepEqual(r.lines.filter((l) => l.startsWith("connector ")).map((l) => l.split(" ")[1]), KINDS.map((k) => `${k}/fixture`));
-  assert.equal(r.lines.at(-1), "9 connectors loaded from server/connectors/fixtures/settings.yaml");
+  assert.equal(r.lines.at(-1), "10 connectors loaded from server/connectors/fixtures/settings.yaml");
 });
 
 test("a CRM connector whose index.mjs throws: one line naming it and the reason, exit 1", () => {

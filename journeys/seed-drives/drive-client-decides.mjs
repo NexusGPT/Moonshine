@@ -1,7 +1,7 @@
 // The mark can be set in the Contacts tab and in the Contacts card of the right column; the Teams tab shows it.
 // A click in either place must change the three at once, both ways, with no reload, and stay the same after a tab switch.
 // In the Contacts tab the word "decides" stays whole beside the longest contact name (the name is cut, never the mark).
-// node drive-client-decides.mjs   APP_BASE = the SAMPLE address (nothing is saved: nostore=1); VP=1440 or VP=1280 runs one size.
+// node drive-client-decides.mjs   APP_BASE = the app over the sample database, signed in (real mode: the CRM copy of the sample); VP=1440 or VP=1280 runs one size.
 // CAPS=<dir> also writes a picture after each step. The client is reached as a recruiter does: the clients list, a click on a line,
 // the panel's expand. The line picked is the client of the list whose copy holds the longest contact name (no name is written here).
 import "./lib/env.mjs";
@@ -11,7 +11,7 @@ const pw = await import("playwright");
 const { chromium } = pw.default || pw;
 const CAPS = process.env.CAPS || "";
 const kill = setTimeout(() => { console.log("HARD TIMEOUT"); process.exit(3); }, 300000);
-const U = q => APP_BASE + "?" + q + "&nostore=1&nopdl=1";
+const U = q => APP_BASE + "?" + q + "&nopdl=1";
 const b = await chromium.launch({ headless: true });
 let bad = 0, n = 0, outside = 0; const errs = [];
 async function step(name, act, check) {

@@ -28,7 +28,7 @@ const n = (pg, sel) => pg.locator(sel).count(), settle = pg => pg.waitForTimeout
   ok(await n(pg, ".o01ov .o01ib-sh.nt") === 1 && await pg.locator(".o01ov").evaluate(e => e.matches(":popover-open")), "New thread opens a sheet in the shared popup layer");
   await pg.locator('.o01ov [data-s-ntch="ol"]').click(); await settle(pg); await pg.locator(".o01ov [data-s-ntok]").click(); await settle(pg);
   ok(await n(pg, sub) === 3 && await n(pg, `${sub}.on`) === 1, "the new thread is a third line under the person, selected", await n(pg, sub));
-  ok(await n(pg, ".o01ib-cv .o01ib-ne") === 1 && await n(pg, ".o01ib-cv textarea") === 1 && /Outlook/.test(await pg.locator(".o01ib-cv .o01ib-rc").innerText()), "it opens empty, with a reply box fixed to its channel");
+  ok(await n(pg, ".o01ib-cv .o01ib-ne") === 1 && await n(pg, ".o01ib-cv textarea") === 1 && (await pg.locator(".o01ib-cv .o01ib-rc").innerText()).toLowerCase().includes(String(await pg.evaluate(() => window.APPSERVICE.emailName)).toLowerCase()), "it opens empty, with a reply box fixed to its channel (the e-mail, by the name the page gives it)");
   await pg.locator('.o01ib-fb [data-s-menu="who"]').click(); await settle(pg); await pg.locator('.o01ib-fm [data-s-who="1"]').click(); await settle(pg);
   const held = await pg.evaluate(() => [...document.querySelectorAll(".o01ib-r[data-s-th] .o01ib-fs .o01ib-wa")].map(e => e.className.includes("w-col")));
   ok(held.length >= 2 && held.every(Boolean), "the contact filter keeps only the threads a colleague holds", held.length);

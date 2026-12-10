@@ -7,6 +7,8 @@
                      a failure names the function and the expected shape
      not-found       a function with an unknown id throws ConnectorError "not-found"
      private-part    no answer carries a person's protected part (gender, birth date, age, ...: server/connectors/protected.mjs)
+                     ConnectorError "not-connected" passes where the function's contract words name it and the connector
+                     does not claim to be connected (off: true, or connect.test({}) answers no "connected")
      connect-test    connect.test({}) answers { state: "connected" } or { state: "failed", reason }
      connect-window  connect-window.js is beside index.mjs ("connect-window: missing" otherwise)
      window-calls    the window names no route but /api/v3/connections/<kind>/<name>/
@@ -35,6 +37,13 @@ export function sectionFirstValues(sections, file = LISTS_FILE) {
   }));
 }
 
+/** Whether a function that threw e passes: not-connected is the contract's own answer of a connector that is off or has no
+    key, where the function's words name it (the e-mail kind's send()); it passes when the connector does not claim to be
+    connected, and fails when it does. */
+export function passesNotConnected(e, spec, claimsConnected) {
+  return e?.code === "not-connected" && /\bnot-connected\b/.test(spec?.words ?? "") && !claimsConnected;
+}
+
 export async function runContract(kind, name) {
   const results = [];
   const add = (test, ok, detail = "") => { results.push({ test, ok, detail }); if (!ok && failedFns) failedFns.add(test); };
@@ -52,9 +61,23 @@ export async function runContract(kind, name) {
   const contract = await contractOf(kind);
   const answers = [];
   failedFns = new Set();
+  /* connect.test({}) once, before the functions: its answer is checked as connect-test below, and it says whether the
+     connector claims to be connected (an "off" connector, off: true, never claims it) */
+  let tested = null;
+  if (typeof c.connect?.test === "function") {
+    try { tested = { out: await c.connect.test({}) }; } catch (e) { tested = { err: e }; }
+  }
+  const claimsConnected = c.off !== true && tested?.out?.state === "connected";
+  /* the functions that answered not-connected where their contract allows it, and the functions built on their answer */
+  const notConnected = new Set();
   for (const [fn, spec] of Object.entries(contract.functions)) {
     if (typeof c[fn] !== "function") {
       if (spec.required) add(fn, false, `${fn}() is missing; expected a function answering ${shapeText(spec.output)}`);
+      continue;
+    }
+    if (spec.from && notConnected.has(spec.from)) {
+      notConnected.add(fn);
+      add(fn, true, `${fn}() not run: ${spec.from}() answered not-connected`);
       continue;
     }
     if (spec.from && failedFns.has(spec.from)) {
@@ -72,7 +95,12 @@ export async function runContract(kind, name) {
     try {
       out = await c[fn](input);
     } catch (e) {
-      add(fn, false, `${fn}() threw ${e?.code ? e.code + ": " : ""}${e?.message ?? e}; expected an answer ${shapeText(spec.output)}`);
+      if (passesNotConnected(e, spec, claimsConnected)) {
+        notConnected.add(fn);
+        add(fn, true, `${fn}() answered not-connected: the connector is off or not connected`);
+        continue;
+      }
+      add(fn, false, `${fn}() threw ${e?.code ? e.code + ": " : ""}${e?.message ?? e}; expected an answer ${shapeText(spec.output)}${e?.code === "not-connected" && claimsConnected ? " (connect.test() answers connected)" : ""}`);
       continue;
     }
     const p = spec.output.safeParse(out);
@@ -91,14 +119,11 @@ export async function runContract(kind, name) {
   const leaks = answers.flatMap(([fn, out]) => protectedPaths(out).map((p) => `${fn}() answered ${p}`));
   add("private-part", leaks.length === 0, leaks.length ? `${leaks.join("; ")}: no connector keeps a person's gender, birth date or age` : "");
 
-  if (typeof c.connect?.test !== "function") add("connect-test", false, "connect.test() is missing; expected { state: \"connected\" } or { state: \"failed\", reason }");
+  if (!tested) add("connect-test", false, "connect.test() is missing; expected { state: \"connected\" } or { state: \"failed\", reason }");
+  else if (tested.err) add("connect-test", false, `connect.test() threw ${tested.err?.message ?? tested.err}`);
   else {
-    try {
-      const r = connectTestOutput.safeParse(await c.connect.test({}));
-      add("connect-test", r.success, r.success ? "" : `connect.test() answered a wrong shape: expected ${shapeText(connectTestOutput)}; ${firstIssue(r.error)}`);
-    } catch (e) {
-      add("connect-test", false, `connect.test() threw ${e?.message ?? e}`);
-    }
+    const r = connectTestOutput.safeParse(tested.out);
+    add("connect-test", r.success, r.success ? "" : `connect.test() answered a wrong shape: expected ${shapeText(connectTestOutput)}; ${firstIssue(r.error)}`);
   }
 
   const win = path.join(loaded.dir, "connect-window.js");

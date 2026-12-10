@@ -39,7 +39,7 @@ const { output, sample } = await runStep("read-need", { text });
 The settings file names the runner of each step (`ai_steps.<step>.runner`), else the runner of `connectors.ai-steps`:
 
 - `canned`: calls no model. For an input equal to one of the step's cases it answers that case's expected output; for any other input the first case's expected output with `sample: true`. A first start needs no key.
-- `nexus`: the Nexus task runner (`connectors/ai-steps/nexus/`).
+- `nexus`: the Nexus task runner (`connectors/ai-steps/nexus/`): one Nexus AI task per step, run on `POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute` with the key in the header `api-key`; its README tells how to make the tasks.
 - `direct`: a model called through the common chat interface (`connectors/ai-steps/direct/`).
 
 A runner is a connector of the kind `ai-steps`: its contract is `server/connectors/contracts/ai-steps.mjs` (`run({ step, prompt, input, inputSchema, outputSchema, cases, model? })` -> `{ output, sample }`).
@@ -59,5 +59,5 @@ An answer with `sample: true` is shown with the sample-answer line of `public/ap
 
 - `server/ai/fixtures/fixture-echo/`: a step folder (three cases).
 - `server/ai/fixtures/chat-stub.mjs`: the common chat interface, `complete({ model, messages })` -> `{ content }`, with invented answers.
-- `server/ai/fixtures/task-api-stub.mjs`: the Nexus task API on 127.0.0.1, with invented answers.
+- `server/ai/fixtures/task-api-stub.mjs`: the Nexus task API on 127.0.0.1 (`/api/public/v1/skills/tasks`, header `api-key`), with invented answers; any other address answers 404.
 - `server/connectors/fixtures/ai-steps/`: a runner of the direct kind over the chat stub: `npm run cases -- fixture-echo --runner fixture` prints "3 of 3 pass".

@@ -23,7 +23,7 @@ const b = await chromium.launch({ headless: true }), ctx = await b.newContext({ 
 const errs = []; pg.on("pageerror", e => errs.push(String(e.message).slice(0, 200)));
 await pg.route(u => !/^(localhost|127\.0\.0\.1)$/.test(new URL(u).hostname), r => r.abort());
 /* no AI, no people search, no outside service: answered 503 here (the page's other /api calls go to the server of the invented database) */
-await pg.route(u => /^\/api\/app\/v3\/(ai\/|people-search)/.test(new URL(u).pathname), r => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable" } }) }));
+await pg.route(u => /^\/api\/v3\/(ai\/|people-search)/.test(new URL(u).pathname), r => r.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "unavailable" } }) }));
 if (HIDEOFF) await pg.route(u => new URL(u).pathname.endsWith("/app/ui/data.js"), async r => { const res = await r.fetch(), t = await res.text(); if (!t.includes("const HIDE_SAMPLE = true;")) errs.push("the switch line is not in data.js"); return r.fulfill({ status: 200, contentType: "text/javascript", body: t.replace("const HIDE_SAMPLE = true;", "const HIDE_SAMPLE = false;") }); });
 let bad = 0, n = 0; const say = (ok, l, x) => { n++; if (!ok) bad++; console.log((ok ? "OK  " : "BAD ") + l + (x === undefined ? "" : " " + JSON.stringify(x).slice(0, 700))); };
 const go = async (view, arg) => { await pg.goto(REAL + `?view=${view}${arg ? "&" + arg : ""}&nopdl=1&store=${SC}`, { waitUntil: "load" }); await pg.waitForTimeout(2200); };
