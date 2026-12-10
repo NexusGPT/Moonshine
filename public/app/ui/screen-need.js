@@ -410,6 +410,9 @@
   /* the step of person p on need n: the step saved on the person for that need (o01st), else the status stored with the add (a.s), else the stage */
   const stepN = (K, n, p, key) => { if (!p) return 0; const o = OFF && n === data(K).open ? Q.mem["o01st:" + K.idx(p)] : p.o01st && typeof p.o01st === "object" ? p.o01st[key == null ? keyN(n) : key] : undefined;
     if (o != null && !isNaN(+o)) return Math.max(0, Math.min(5, +o)); const a = addedOf(n, p); if (a && typeof a === "object" && a.s != null && !isNaN(+a.s)) return Math.max(0, Math.min(5, +a.s)); return pstOf(K, p); };
+  /* New: a person the last run of a search of need n found (its add carries that run) and still at the first step */
+  const newIn = (K, n, p) => { const a = addedOf(n, p); if (!a || typeof a !== "object" || !a.run || stepN(K, n, p) !== 0) return false;
+    const it = a.sx != null && Number.isInteger(+a.sx) ? data(K).searches[+a.sx] : null; return !!(it && it.run && it.run.id === a.run); };
   const skipN = (K, n, p, key) => { const s = OFF && n === data(K).open ? Q.mem["o01skip:" + K.idx(p)] : p.o01skip && typeof p.o01skip === "object" ? p.o01skip[key == null ? keyN(n) : key] : undefined; return !!(s && typeof s === "object"); };
   /* ONE function: the people of need n now. { places, who, all (members, skipped ones too), people (not skipped: the People tab's list), count, review } */
   const needPeople = (K, n) => { K = K || window.APP; const none = { places: [], who: [], all: [], people: [], count: 0, review: 0 }; if (!n || !K || !K.P) return none;
@@ -704,8 +707,8 @@
     id: "need", title: "People", file: "people-contract-and-claim-manager",
     cols: columns,
     name: { l: "Name", g: "Person", w: 236, v: p => String(p.short || ""), q: p => [p.name, p.short, window.APP ? window.APP.city(p) : ""].join(" "),
-      td: (p, rank) => { const K = window.APP, RKc = rankOf(K), R = REAL(), inB = R ? !!(p.bo && p.bo.id) : RKc.pos.get(p) % 3 === 1, fi = RKc.lp.has(p) ? RKc.lp.get(p) : -1, fresh = !R && fi > -1 && fi < ((data(K).open || {}).new || 5);
-        return `<em class="o01nt-rk num" data-tip="Rank by score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}${fresh ? `<i class="o01new" data-tip="New since the last run"></i>` : ""}</b><small>${K.esc(K.city(p))}${p.years_total != null ? ` · ${p.years_total} years` : ""}</small></span><span class="pf">${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("search")}</a>` : ""}${inB ? `<i data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}</span>${noContact(p) ? DNC(K) : ""}`; } },
+      td: (p, rank) => { const K = window.APP, RKc = rankOf(K), R = REAL(), inB = R ? !!(p.bo && p.bo.id) : RKc.pos.get(p) % 3 === 1, fi = RKc.lp.has(p) ? RKc.lp.get(p) : -1, fresh = R ? newIn(K, data(K).open, p) : fi > -1 && fi < ((data(K).open || {}).new || 5);
+        return `<em class="o01nt-rk num" data-tip="Rank by score">${rank}</em>${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}${fresh ? R ? `<span class="pill t-info o01nt-nw" data-tip="New since the last run"><i class="o01new"></i>New</span>` : `<i class="o01new" data-tip="New since the last run"></i>` : ""}</b><small>${K.esc(K.city(p))}${p.years_total != null ? ` · ${p.years_total} years` : ""}</small></span><span class="pf">${p.linkedin ? `<a href="${K.esc(p.linkedin)}" target="_blank" rel="noopener" data-tip="Open in ${window.APPSERVICE.search}">${K.ic("search")}</a>` : ""}${inB ? `<i data-tip="Also in the CRM">${K.ic("database")}</i>` : ""}</span>${noContact(p) ? DNC(K) : ""}`; } },
     rows: K => rankOf(K).list.filter(p => Q.step == null || stp(K, p) >= Q.step).concat(Q.step == null ? rankOf(K).skipped : []),
     hidden: (p, f) => !!Q.hideSkipped && !!skipOf(window.APP, p) && !f.some(x => x.c === "status" && x.op === "in" && [].concat(x.v).includes("Skipped")), 
     key: p => window.APP.idx(p), tie: (a, b) => { const K = window.APP, X = data(K); if (!critOkN(X)) return 0; const g = (failsGate(K, a) ? 1 : 0) - (failsGate(K, b) ? 1 : 0); return g || b.score - a.score; },

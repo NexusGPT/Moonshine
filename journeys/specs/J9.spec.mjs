@@ -74,6 +74,9 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python and Airflow.\n%%EOF\n");
 
   const SENTENCE = "Data engineer in Ghent with Python and Airflow";
+  // the sentence that runs (J9#6): one skill removed, one added
+  const RUN_SENTENCE = "Data engineer in Ghent with Python and Spark";
+  let total = 0; // the people the run finds: "<n> of <total> read"
   const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[^.]+$'"))[0].n);
   const usageNow = async () => (await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key"));
   let runsBefore = 0;
@@ -154,7 +157,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     usageBefore = await usageNow();
     const box = sel(page, "search:sentence");
     await expect(box, M).toBeVisible();
-    await box.fill("Data engineer in Ghent with Python and Spark"); // "Airflow" removed, "Spark" added
+    await box.fill(RUN_SENTENCE); // "Airflow" removed, "Spark" added
     await box.dispatchEvent("input"); // drive-search.mjs:112
     await page.keyboard.press("ControlOrMeta+Enter"); // Run search (mod Enter)
     await expect(page.getByText(new RegExp(WORDS["search:sampleLine"], "i")).first(), M).toBeVisible(); // the read criteria, canned runner
@@ -174,33 +177,39 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const mine = searches.find((s) => JSON.stringify(s).includes("Spark"));
     expect(mine, M).toBeTruthy();
     expect(JSON.stringify(mine), M).not.toContain("Airflow");
-  });
 
+  });
   await step("J9#7", async () => {
     const M = "J9: expected: the run ends by itself";
     // L1: restart the running app inside a step, on the same scratch database
     expect(typeof app.restart, "J9#7: needs the runner part L1: restart the running app inside a step and wait until it answers again").toBe("function");
     await expect(sel(page, "results:count").first(), M).toContainText(/\d+/);
-    await expect(page.locator("#view").getByText(/of 10/).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText(/\d+ of \d+/).first(), M).toBeVisible(); // "a run at 6 of 10": rows read of the people found
+    total = Number(/\d+ of (\d+)/.exec(await page.locator("#view").innerText())?.[1] ?? 0);
+    expect(total, M).toBeGreaterThanOrEqual(3);
     await expect(sel(page, "results:stop").first(), M).toBeVisible();
     await expect(sel(page, "results:count").first(), M).toContainText("3"); // 3 rows read
     await app.restart();
     await expect(sel(page, "results:stop"), M).toHaveCount(0, { timeout: 40000 }); // ends by itself
-    await expect(sel(page, "results:person"), M).toHaveCount(10);
+    await expect(sel(page, "results:person"), M).toHaveCount(total);
     const names = (await sel(page, "results:person").locator("b.nm .e").allInnerTexts()).map((t) => t.trim()); // the name cell (the row's first line is the avatar's initials)
-    expect(new Set(names).size, M).toBe(10); // each name once
+    expect(new Set(names).size, M).toBe(total); // each name once
     const runs = await plant.sql("select key, value from app_state where key ~ '^@server/people-run\\.[^.]+$'");
     expect(runs.length, M).toBe(runsBefore + 1);
-    const run = runs.at(-1).value;
-    expect((run.docs ?? []).reduce((n, d) => n + (Number(d?.n) || 0), 0), M).toBe(10); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.mjs savePeople)
-    const found = (await plant.sql("select value from app_state where key = 'x.found'"))[0]?.value;
-    expect(JSON.stringify(found ?? {}).length, M).toBeGreaterThan(2);
+    const run = runs.at(-1).value, runId = runs.at(-1).key.replace("@server/people-run.", "");
+    expect((run.docs ?? []).reduce((n, d) => n + (Number(d?.n) || 0), 0), M).toBe(total); // the run's people, kept in its page documents ({ k, n }: server/app/routes/v3/people-run.mjs savePeople)
+    // the run wrote its people as found people of the need (the first step): a person of the sample agency is that person (its roster id),
+    // anyone else a found record (x.found.<k>); the need holds each once, at step 0, with the run that found it
+    const foundOfN1 = async () => { const v = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+      const n = (Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []).find((x) => x?.id === n1);
+      return (n?.added ?? []).filter((a) => a && a.run === runId && a.s === 0).length; };
+    await expect.poll(foundOfN1, { message: M, timeout: 15000 }).toBe(total);
     expect(JSON.stringify(await usageNow()), M).not.toBe(JSON.stringify(usageBefore)); // usage grew by one run's calls
   });
 
   await step("J9#8", async () => {
     const M = "J9: expected: the Need page opens";
-    await expect(page.locator("#view .chip").filter({ hasText: /Spark/ }).first(), M).toBeVisible(); // the criteria as chips
+    await expect(page.locator("#view [data-crit-line] .o01sr-crl-g[data-cl='titles']").first(), M).toContainText(/engineer/i); // the criteria as chips (the criteria line, screen-searches-crit.js line())
     const rows = sel(page, "results:person");
     await expect(rows.first(), M).toBeVisible();
     newPeople = [];
@@ -224,11 +233,11 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   await step("J9#9", async () => {
     const M = "J9: expected: the new people in the ranking";
     // a reading step: the "New" marks come from J9#7; read before any other click
-    expect(newPeople.length, M).toBe(10);
+    expect(newPeople.length, M).toBe(total);
     await sel(page, "need:peopleTab").filter({ hasText: /People/ }).first().click();
     const rows = sel(page, "need:row");
     await expect(rows.first(), M).toBeVisible();
-    await expect(rows.filter({ hasText: /\bNew\b/ }), M).toHaveCount(10);
+    await expect(rows.filter({ hasText: /\bNew\b/ }), M).toHaveCount(total);
     const scores = (await rows.allInnerTexts()).map((t) => Number((t.match(/\b(\d{2,3})\b/) ?? [])[1]));
     expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // the table is ranked by score
     for (const p of newPeople) {

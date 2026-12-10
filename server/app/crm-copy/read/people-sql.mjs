@@ -2,12 +2,20 @@
    `p` is crm_person. The same WHERE serves the page, the count, the views and the facets, so they cannot disagree. */
 
 import { params, todayIso, plusDays } from "./common.mjs";
+import { experienceOf, yearsTotal } from "../../../../src/contracts/crm-connector.mjs";
 
 const ISO_DAY = `'^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$'`;
 const AVAIL = "coalesce(p.real_availability, p.availability)";
 /** The names of a person's skills as lower case texts with no accent: the `skills` text split on commas, semicolons and line ends, then the tools' names. */
 const SKILL_KEYS = `(select lower(unaccent(btrim(x))) as k from regexp_split_to_table(coalesce(p.skills, ''), '[,;\\r\\n]+') x
   union all select lower(unaccent(btrim(case jsonb_typeof(t) when 'string' then t #>> '{}' when 'object' then t ->> 'tool' end))) from jsonb_array_elements(p.tools) t)`;
+
+/** The CRM's experience codes whose band starts within [min, max] years of work (the connector's own bands, read through the contract);
+    a person with no stated experience is in none of them. */
+const BAND_FLOORS = Array.from({ length: 21 }, (_, code) => [code, yearsTotal([], experienceOf(code), new Date())]).filter(([, y]) => Number.isInteger(y));
+export function bandsWithin(min, max) {
+  return BAND_FLOORS.filter(([, y]) => (min == null || y >= min) && (max == null || y <= max)).map(([code]) => code);
+}
 
 /** The condition "this consultant is free from today to today + days". */
 function freeWithin(P, days) {
@@ -40,6 +48,7 @@ export function whereOf(req, { skipView = false, forceLive = false } = {}) {
       where o.company_id = any(${P.add(req.clients)}::text[]) and pos.removed_at is null and o.removed_at is null)`);
   }
   if (req.ids.length) c.push(`p.id = any(${P.add(req.ids)}::text[])`);
+  if (req.minYears != null || req.maxYears != null) c.push(`p.experience = any(${P.add(bandsWithin(req.minYears, req.maxYears))}::int[])`);
   if (req.exceptIds.length && !skipView) c.push(`p.id <> all(${P.add(req.exceptIds)}::text[])`);
   for (const w of req.words) {
     c.push(`(p.name_search like ${P.add(`%${w}%`)} or p.search @@ to_tsquery('simple', ${P.add(`${w}:*`)}))`);

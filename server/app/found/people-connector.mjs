@@ -37,7 +37,7 @@ export async function peopleConnector({ settings, db, check = true } = {}) {
     if (k.error && check) throw new KeyFault(k.error);
     if (!byDb.has(db)) byDb.set(db, new Map());
     c = await load(byDb.get(db), name, { settings: s, db });
-  } else c = await load(loaded, name, { settings: s });
+  } else c = await load(loaded, name, { settings: s, ...(db && typeof db.query === "function" ? { db } : {}) }); /* with the database, a key typed on Connections reaches the connector at its next call */
   return { name: c.name, label: c.label, connector: counted(c.name, c.connector) };
 }
 /** Tests only. */

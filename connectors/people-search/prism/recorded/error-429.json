@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "too_many_running",
+    "message": "5 searches are already running on the account."
+  }
+}

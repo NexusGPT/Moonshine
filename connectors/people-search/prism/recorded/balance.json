@@ -1,0 +1,16 @@
+{
+  "_recorded": "Invented reply written by hand in the service shape (GET /api/v1/balance, 200). Nothing here comes from a live call.",
+  "available_credits": 1840,
+  "grants": [
+    {
+      "credits": 2000,
+      "remaining": 1840,
+      "expires_at": "2027-12-31T23:59:59.000Z"
+    }
+  ],
+  "overage": {
+    "limit": 0,
+    "used_this_month": 0
+  },
+  "monthly_credit_limit": null
+}

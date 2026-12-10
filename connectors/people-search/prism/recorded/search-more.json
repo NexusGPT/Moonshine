@@ -1,0 +1,61 @@
+{
+  "_recorded": "Invented reply written by hand in the service's shape (POST /api/v1/searches/{id}/more, mode fast, 200). Every person and employer is invented. Nothing here comes from a live call.",
+  "id": "00000000-0000-4000-8000-000000000008",
+  "mode": "fast",
+  "status": "done",
+  "query": "Find people matching \"planner\".",
+  "created_at": "2026-11-30T10:02:00.000Z",
+  "completed_at": "2026-11-30T10:02:24.000Z",
+  "credits_reserved": 100,
+  "credits_charged": 2,
+  "results": [
+    {
+      "id": "per_d4e5f6a7b8c9d0e1f2a3b4c5",
+      "name": "Tobiah Quellmar",
+      "headline": "Works planner at Talmerei",
+      "summary": null,
+      "location": "Leuven, Belgium",
+      "linkedin_url": "https://www.linkedin.com/in/tobiah-quellmar-inv",
+      "photo_url": "https://pics.invalid/prism-person-4",
+      "total_experience_years": 11,
+      "current_title": "Works planner",
+      "current_company": "Talmerei",
+      "experience": [
+        { "title": "Works planner", "company": "Talmerei", "start_date": "2019-01", "end_date": null, "is_current": true }
+      ],
+      "education": [],
+      "skills": ["Scheduling"],
+      "languages": ["French"],
+      "email": null,
+      "match_score": 70,
+      "match_reason": "Invented reason: plans works.",
+      "intent": { "band": "unlikely", "open_to_work": false },
+      "feedback": null
+    },
+    {
+      "id": "per_e5f6a7b8c9d0e1f2a3b4c5d6",
+      "name": "Saskia Ondervel",
+      "headline": "Planning lead at Sorrelune",
+      "summary": null,
+      "location": "Namur, Belgium",
+      "linkedin_url": null,
+      "photo_url": null,
+      "total_experience_years": 14,
+      "current_title": "Planning lead",
+      "current_company": "Sorrelune",
+      "experience": [
+        { "title": "Planning lead", "company": "Sorrelune", "start_date": "2018-05", "end_date": null, "is_current": true }
+      ],
+      "education": [],
+      "skills": [],
+      "languages": [],
+      "email": null,
+      "match_score": 66,
+      "match_reason": "Invented reason: leads planning.",
+      "intent": null,
+      "feedback": null
+    }
+  ],
+  "error": null,
+  "parent_id": "00000000-0000-4000-8000-000000000007"
+}

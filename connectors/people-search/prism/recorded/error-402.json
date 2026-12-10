@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "insufficient_credits",
+    "message": "Prepaid credits plus any overage cannot cover the most this request could cost."
+  }
+}

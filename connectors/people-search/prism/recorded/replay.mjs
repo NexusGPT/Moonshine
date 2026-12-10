@@ -1,0 +1,38 @@
+/* The recorded replies of this folder (invented, written by hand in the service's shape; never from a live call), chosen
+   for one request as the service would answer it:
+     POST /searches                     like_person_ids given: search-similar.json; else search-page1.json
+     POST /searches/{id}/more           search-more.json
+     POST /people/{person_id}/refresh   the one recorded person, else the 404 reply
+     GET  /balance                      balance.json
+   reply(method, route, body) -> { status, body }   (pure: no network) */
+
+import { readFileSync } from "node:fs";
+
+const cache = new Map();
+export function recorded(file) {
+  if (!cache.has(file)) cache.set(file, JSON.parse(readFileSync(new URL(`./${file}`, import.meta.url), "utf8")));
+  return structuredClone(cache.get(file));
+}
+
+export function reply(method, route, body = null) {
+  if (method === "POST" && route === "/searches") {
+    return { status: 200, body: recorded(Array.isArray(body?.like_person_ids) && body.like_person_ids.length ? "search-similar.json" : "search-page1.json") };
+  }
+  if (method === "POST" && /^\/searches\/[^/]+\/more$/.test(route)) return { status: 200, body: recorded("search-more.json") };
+  const r = /^\/people\/([^/]+)\/refresh$/.exec(route);
+  if (method === "POST" && r) {
+    const rec = recorded("refresh-ysolde-vantreck.json");
+    return decodeURIComponent(r[1]) === rec.person.id ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
+  }
+  if (method === "GET" && route === "/balance") return { status: 200, body: recorded("balance.json") };
+  return { status: 404, body: recorded("error-404.json") };
+}
+
+/** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests). */
+export function replayFetch(base) {
+  return async (url, init = {}) => {
+    const u = new URL(url), route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
+    const { status, body } = reply(init.method || "GET", route, init.body ? JSON.parse(init.body) : null);
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  };
+}

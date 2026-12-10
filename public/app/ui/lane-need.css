@@ -600,3 +600,5 @@ html.still .o01nx-dots,html.still .o01cl-dots{transition:none}html.still .o01nt-
 .o01ne-b .btn{height:36px;padding:0 14px}
 @media (prefers-reduced-motion:reduce){.o01ne.o01ne-in{animation:none}}
 html.still .o01ne.o01ne-in{animation:none}
+.o01nt-nw{margin-left:6px;vertical-align:middle}
+.o01nt-nw .o01new{margin:0 2px 0 0}

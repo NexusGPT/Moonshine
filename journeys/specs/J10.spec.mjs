@@ -54,7 +54,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: 10, people: [], invented: true },
   ]);
   await plant.doc("x.ui", { open: 0 });
-  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key like '@server/people-run.%'"))[0].n);
+  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n);
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
 
   await step("J10#1", async () => {
@@ -200,7 +200,7 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     for (const v of [picked, "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "head of data", "Open to work"]) {
       expect(mine.toLowerCase(), `${M} (the stored search holds ${v})`).toContain(v.toLowerCase()); // as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
     }
-    const runs = await plant.sql("select key from app_state where key like '@server/people-run.%'");
+    const runs = await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'");
     expect(runs.length, M).toBe(before + 1);
   });
 });

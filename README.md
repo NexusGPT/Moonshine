@@ -122,6 +122,7 @@ Nine kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default 
 | | `pdl` | a people data service; recorded invented answers until its paid switch is on | yes |
 | | `renidly` | a people search service | yes |
 | | `nexus-similar` | people search and similar people, through a hosted tool | yes |
+| | `prism` | a people search that takes a plain-English sentence; calls nothing until its paid switch is on | yes |
 | `messaging` | **`dry-run`** | nothing: it writes down what it would send | no |
 | | `unipile` | your own LinkedIn and mail accounts; sends only with its live switch on | yes |
 | `file-reading` | **`builtin`** | PDF, Word and text files, read on this machine | no |
@@ -181,7 +182,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
   - `connectors/crm`: `connectors/crm/sample`, `connectors/crm/folio` (the small example to copy: a CRM connector written from the guide alone, on recorded invented replies), and the example CRM connector of a real CRM.
   - `connectors/file-reading`: `connectors/file-reading/builtin`, `connectors/file-reading/address`.
   - `connectors/messaging`: `connectors/messaging/dry-run`, `connectors/messaging/unipile`.
-  - `connectors/people-search`: `connectors/people-search/sample`, `connectors/people-search/pdl`, `connectors/people-search/renidly`, `connectors/people-search/nexus-similar`.
+  - `connectors/people-search`: `connectors/people-search/sample`, `connectors/people-search/pdl`, `connectors/people-search/renidly`, `connectors/people-search/nexus-similar`, `connectors/people-search/prism`.
   - `connectors/scheduled-jobs`: `connectors/scheduled-jobs/timer`, `connectors/scheduled-jobs/caller`.
   - `connectors/sign-in`: `connectors/sign-in/local`, `connectors/sign-in/nexus`.
   - `connectors/typing-suggestions`: `connectors/typing-suggestions/off`, `connectors/typing-suggestions/ai-autocomplete`.
@@ -210,7 +211,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 - **E-mail.** The app sends none. An invitation is a one-time code the team lead hands over.
 - **Phones.** Only the Welcome screen is laid out for a phone.
 - **The older click tests.** Of the older click tests, 33 pass, 4 are dropped with a reason and 97 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
-- **The journeys.** 19 of the 29 click-through journeys pass whole on a fresh installation, run after run: J3, J4, J5, J7, J8, J10, J11, J12, J14, J15, J16, J17, J18, J19, J22, J23, J25, J26 and J28, listed in `journeys/passing.json`. `npm run journeys -- --passing` runs exactly those; `npm run journeys` runs all 29 and names each one outside the list that passed whole. The others are being brought in line with the screens.
+- **The journeys.** 23 of the 29 click-through journeys pass whole on a fresh installation, run after run: J2, J3, J4, J5, J7, J8, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J22, J23, J24, J25, J26 and J28, listed in `journeys/passing.json`. `npm run journeys -- --passing` runs exactly those; `npm run journeys` runs all 29 and names each one outside the list that passed whole. The others are being brought in line with the screens.
 - **A stopped test run leaves its scratch database behind.** Drop such a database by hand.
 
 ## Contributing, security, licence

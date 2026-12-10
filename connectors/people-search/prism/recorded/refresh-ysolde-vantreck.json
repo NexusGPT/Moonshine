@@ -1,0 +1,30 @@
+{
+  "_recorded": "Invented reply written by hand in the service's shape (POST /api/v1/people/{person_id}/refresh, 200). The person, employers and school are invented. Nothing here comes from a live call.",
+  "person": {
+    "id": "per_a1b2c3d4e5f6a7b8c9d0e1f2",
+    "name": "Ysolde Vantreck",
+    "headline": "Senior planner at Brivane",
+    "summary": "Invented summary: planner of site work.",
+    "location": "Ghent, Belgium",
+    "linkedin_url": "https://www.linkedin.com/in/ysolde-vantreck-inv",
+    "photo_url": "https://pics.invalid/prism-person-1",
+    "total_experience_years": 8,
+    "current_title": "Senior planner",
+    "current_company": "Brivane",
+    "experience": [
+      { "title": "Senior planner", "company": "Brivane", "start_date": "2021-03", "end_date": null, "is_current": true },
+      { "title": "Site assistant", "company": "Lumenhal", "start_date": "2017", "end_date": "2021-02", "is_current": false }
+    ],
+    "education": [
+      { "school": "Invented school of planning", "degree": "MSc", "field": "Engineering", "start_date": "2012", "end_date": "2017" }
+    ],
+    "skills": ["Scheduling", "Cost control", "Site logistics"],
+    "languages": ["Dutch", "English", "French"],
+    "email": null,
+    "match_score": null,
+    "match_reason": null,
+    "intent": { "band": "likely", "open_to_work": true },
+    "feedback": { "verdict": "accepted", "reason": null, "note": "Invented note.", "updated_at": "2026-11-30T11:00:00.000Z" }
+  },
+  "credits_charged": 1
+}

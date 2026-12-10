@@ -513,6 +513,7 @@
       ...(S.runP.src ? { src: S.runP.src, filtered: +S.runP.filtered || 0, ns: S.runP.ns || [] } : {}), ...(S.runPrev && S.runPrev.length ? { prev: S.runPrev.slice() } : {}) };
     S.isNew = () => false; S.foundAt = () => S.last; S.last = clock();
     if (R.run && R.run.s === i) R.run.tot = Math.max(1, S.people.length);
+    runToNeed(K, i, ps);
   }
   /* renidly-run: what a renidly run answer adds to the run's progress: its source, the rows the after-checks left out (progress.filtered) and
      the fields not searched with the server's reason, kept small ({ label, reason }) */
@@ -842,8 +843,13 @@
     if (NW.n === n && NW.k === k) return NW.set; const w = new Set(), g = new Set((n.gone || []).filter(v => typeof v === "string"));
     (n.added || []).forEach(a => { const fs = a && typeof a === "object" ? [a.who, a.id != null ? "id:" + a.id : null].filter(Boolean) : a != null ? [/^(bo|id):/.test(String(a)) ? String(a) : "id:" + a] : []; if (fs.some(v => g.has(v))) return; fs.forEach(v => w.add(v)); });
     (window.O01NEEDPPL ? window.O01NEEDPPL.of(n).who : []).forEach(v => v && w.add(v)); NW = { n, k, set: w }; return w; };
-  const inNeedW = (K, p) => { if (!SS || !SS.real || R.sel == null || !p) return false; const n = needOfS(K, model(K).L[R.sel]); if (!n) return false; const w = needWho(K, n);
-    return w.has(whoP(p)) || (p.id != null && w.has("id:" + p.id)); };
+  /* the person of Moonshine for a person of a search: the person of the page with its id, else the sample agency's person whose roster id the
+     sample people search answers (one person, never a second record of it); null when the page holds neither */
+  const ownOf = (K, p) => { const id = svcId(p); return id ? K.P.find(q => q && !q.pdl && (String(q.id) === id || q.roster === id)) || null : null; };
+  const heldOf = (K, p) => ownOf(K, p) || (p && p.id != null ? K.P.find(q => q && q.xf && String(q.id) === String(p.id)) : null) || p;
+  /* "In the need": the need holds the person (any search brought it) at the step after found or further; a person a run found stands at the first step */
+  const inNeedW = (K, p) => { if (!SS || !SS.real || R.sel == null || !p) return false; const n = needOfS(K, model(K).L[R.sel]); if (!n) return false; const w = needWho(K, n), q = heldOf(K, p);
+    return (w.has(whoP(q)) || (q.id != null && w.has("id:" + q.id))) && (!window.O01NEEDPPL || window.O01NEEDPPL.step(n, q) >= 1); };
   const inNeed = (K, p) => pst(K, p) >= 1 || R.added.has(pid(K, p)) || inNeedW(K, p);
   /* Such a person sits in one folded group at the bottom, greyed, with no rank and a grey ring. */
   const askLine = (K, i) => `<span class="o01sr-ask" data-ask-add>Fails a must-have. Add anyway?<button class="o01lk" data-sr-add-yes="${i}">Add anyway</button><button class="o01lk" data-sr-add-no>Cancel</button></span>`;
@@ -860,13 +866,30 @@
      Sample mode, or a search with no need: today's behaviour (the Searches screen's own list), need null. */
   /* Returns { need, added, had }. */
   const goneForms = q => [whoP(q), q && q.id != null ? "id:" + q.id : null].filter(Boolean);
-  function addPeople(K, n, qs, meta) { meta = meta || {}; n.added = Array.isArray(n.added) ? n.added : []; let added = 0, had = 0, ch = false;
-    const at = new Date().toISOString(), by = (window.O01ME && window.O01ME.name) || null;
+  /* meta.s: the step the people take (default 1, "Add to the need"; a run's people 0, found); meta.run, meta.sx: the run and the place of the search that
+     found them (the need page marks them New while that run is the search's last). A person the need holds at a lower step is moved up to meta.s
+     (counted as added); never down. */
+  function addPeople(K, n, qs, meta) { meta = meta || {}; n.added = Array.isArray(n.added) ? n.added : []; let added = 0, had = 0, ch = false, dch = false;
+    const at = new Date().toISOString(), by = (window.O01ME && window.O01ME.name) || null, s = meta.s != null ? meta.s : 1, X = data(K), key = String(n.id != null ? n.id : X.needs.indexOf(n));
+    const lift = (q, w, fs) => { const st = window.O01NEEDPPL ? window.O01NEEDPPL.step(n, q) : 0; if (st >= s) return false;
+      const a = n.added.find(a => a && typeof a === "object" && (fs.includes(a.who) || (a.id != null && fs.includes("id:" + a.id))));
+      if (a) Object.assign(a, { s, status: "Kept", at, by }); else n.added.push({ who: w, id: q.id, mode: "real", status: "Kept", s, search: meta.search || null, at, by });
+      if (q.o01st && typeof q.o01st === "object" && q.o01st[key] != null && +q.o01st[key] < s) { q.o01st[key] = s; dch = true; } return true; };
     qs.forEach(q => { const w = whoP(q); if (!q || !w) return; const fs = goneForms(q); let back = false;
       if (Array.isArray(n.gone) && n.gone.some(v => fs.includes(v))) { n.gone = n.gone.filter(v => !fs.includes(v)); ch = back = true; }
       NW.k = null; const has = n.added.some(a => a && typeof a === "object" ? fs.includes(a.who) || (a.id != null && fs.includes("id:" + a.id)) : fs.includes(String(a)) || fs.includes("id:" + a));
-      if (!has && !needWho(K, n).has(w)) { n.added.push({ who: w, id: q.id, mode: "real", status: "Kept", s: meta.s != null ? meta.s : 1, search: meta.search || null, at, by }); ch = true; added++; } else if (back) added++; else had++; });
-    NW.k = null; if (ch) data(K).save("needs"); return { need: n, added, had }; }
+      if (!has && !needWho(K, n).has(w)) { n.added.push({ who: w, id: q.id, mode: "real", status: s >= 1 ? "Kept" : "Found", s, search: meta.search || null, ...(meta.run ? { run: meta.run } : {}), ...(meta.sx != null ? { sx: meta.sx } : {}), at, by }); ch = true; added++; }
+      else if (back) added++; else if (lift(q, w, fs)) { ch = true; added++; } else had++; });
+    NW.k = null; if (dch) X.save("data"); if (ch) X.save("needs"); return { need: n, added, had }; }
+  /* The people of a run of a search are found people of its need (the first step), written by the run: each page of every run comes here (addRunPeople),
+     a run read again after a reload too (a person the need holds already is not added twice). Real mode, a search with a need. */
+  function runToNeed(K, i, ps) {
+    const S = model(K).L[i], X = data(K), n = SS && SS.real && S ? needOfS(K, S) : null; if (!n || !ps.length || typeof X.keepFound !== "function") return;
+    const ids = new Set(ps.map(x => x && str(x.id)).filter(Boolean)), mine = S.people.filter(p => p && p.pdl && ids.has(svcId(p))), rid = S.runId || (S.run && S.run.id) || null;
+    Promise.all(mine.map(p => { const own = ownOf(K, p); if (own) return own; const pv = privOf(p) || {}; return X.keepFound(p, { search: S.name, gender: pv.gender, birthYear: pv.birthYear }).catch(() => null); }))
+      .then(qs => { const g = new Set((n.gone || []).map(String)); qs = qs.filter(q => q && !goneForms(q).some(v => g.has(v))); /* a person taken out of the need stays out */
+        if (!qs.length) return; const r = addPeople(K, n, qs, { search: S.name, s: 0, sx: S.at, run: rid });
+        if (r.added && document.querySelector("#view .scr.v-o01-searches")) again(K); }); }
   window.O01NEEDADD = (n, qs, meta) => addPeople(window.APP, n, qs, meta);
   /* need-found (W1, W2): real mode, a search with a need. Each person added (places of this page, a found person's place is negative) joins the need through
      addPeople. A CRM person not yet among the people of Moonshine joins them (saved with "data").
@@ -883,6 +906,7 @@
       .then(r => r.ok ? r.json() : null).then(j => { const got = new Map((j && Array.isArray(j.people) ? j.people : []).filter(x => x && x.lite !== true).map(x => [str(x.id), x]));
         ps.forEach(p => { const x = got.get(svcId(p)); if (x) { fillRn(K, p, x); RNF.delete(p.id); } else { RNF.set(p.id, "fail"); short.push(p); } }); }).catch(() => { ps.forEach(p => RNF.set(p.id, "fail")); short.push(...ps); })));
     return read.then(() => Promise.all(places.map(i => { const p = per(K, i); if (!p) return null;
+      if (p.pdl && ownOf(K, p)) return ownOf(K, p);
       if (p.pdl) { const pv = privOf(p) || {}; return X.keepFound(p, { search: S.name, gender: pv.gender, birthYear: pv.birthYear }).then(q => { if (!q) { failed.push(p); R.added.delete(i); } return q; }); }
       if (p.bo && p.bo.id != null) { let q = K.P.find(x => x && x.bo && x.bo.id === p.bo.id) || null; if (!q) { K.P.push(p); q = p; dataCh = true; } return q; }
       return p; }))).then(qs => { if (dataCh) X.save("data"); const r = addPeople(K, n, qs.filter(Boolean), { search: S.name }); r.failed = failed;
@@ -899,9 +923,9 @@
       .then(res => { if (!res) return again(K);
         /* reason-b (R1): a reason only for the people the add really added (keepAdded's `added`, read by identity: the need holds them now and did not before,
            or a removal of them was cleared); none for `failed`, none for `had`. Sample mode or a search with no need of its own (need null): every asked person not failed. */
-        const real = !!(SS && SS.real && needOfS(K, S) === n), w0 = real ? new Set(needWho(K, n)) : null, g0 = real ? new Set((n.gone || []).map(String)) : null;
-        Promise.resolve(go()).then(ka => { const bad = new Set((ka && ka.failed) || []), w1 = real && ka && ka.need ? needWho(K, n) : null;
-          const got = p => { if (bad.has(p)) return false; if (!w1) return true; const fs = goneForms(p); return fs.some(v => g0.has(v)) ? fs.some(v => w1.has(v)) : !fs.some(v => w0.has(v)) && fs.some(v => w1.has(v)); };
+        const real = !!(SS && SS.real && needOfS(K, S) === n), was = real ? new Set(res.map(r => r.person).filter(p => inNeedW(K, p))) : null;
+        Promise.resolve(go()).then(ka => { const bad = new Set((ka && ka.failed) || []), after = real && ka && ka.need;
+          const got = p => { if (bad.has(p)) return false; if (!after) return true; NW.k = null; return !was.has(p) && inNeedW(K, p); };
           res.forEach(r => { if (got(r.person)) RS.save(n, r.person, "yes", r.reason); }); again(K); }); }); };
   /* the message of an add: "added to the need" only when a need got the person */
   const addMsg = (K, r, one, k, tail) => r.failed && r.failed.length ? `${r.failed.map(p => p.short || p.name || "This person").join(", ")} could not be saved. Try again.` : !r.need ? (one ? `${one}: ${AW.stage(1)}` : `${AW.stage(1)}: ${k} people`) : !r.added && r.had ? (one ? `${one} is already in the need` : `${k} people already in the need`) : (one ? `${one} added to the need${tail || ""}` : `${r.added} people added to the need${r.had ? `, ${r.had} already in it` : ""}`);

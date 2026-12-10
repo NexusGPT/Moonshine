@@ -1,0 +1,85 @@
+{
+  "_recorded": "Invented reply written by hand in the service's shape (POST /api/v1/searches, mode fast, 200). Every person, employer and school is invented. Nothing here comes from a live call.",
+  "id": "00000000-0000-4000-8000-000000000007",
+  "mode": "fast",
+  "status": "done",
+  "query": "Find people matching \"planner\".",
+  "created_at": "2026-11-30T10:00:00.000Z",
+  "completed_at": "2026-11-30T10:00:31.000Z",
+  "credits_reserved": 100,
+  "credits_charged": 3,
+  "results": [
+    {
+      "id": "per_a1b2c3d4e5f6a7b8c9d0e1f2",
+      "name": "Ysolde Vantreck",
+      "headline": "Planner at Brivane",
+      "summary": "Invented summary: planner of site work.",
+      "location": "Ghent, Belgium",
+      "linkedin_url": "https://www.linkedin.com/in/ysolde-vantreck-inv",
+      "photo_url": "https://pics.invalid/prism-person-1",
+      "total_experience_years": 8,
+      "current_title": "Planner",
+      "current_company": "Brivane",
+      "experience": [
+        { "title": "Planner", "company": "Brivane", "start_date": "2021-03", "end_date": null, "is_current": true },
+        { "title": "Site assistant", "company": "Lumenhal", "start_date": "2017", "end_date": "2021-02", "is_current": false }
+      ],
+      "education": [
+        { "school": "Invented school of planning", "degree": "MSc", "field": "Engineering", "start_date": null, "end_date": null }
+      ],
+      "skills": ["Scheduling", "Cost control"],
+      "languages": ["Dutch", "English"],
+      "email": "ysolde.vantreck@mail.invalid",
+      "match_score": 88,
+      "match_reason": "Invented reason: plans site work.",
+      "intent": { "band": "likely", "open_to_work": true },
+      "feedback": null
+    },
+    {
+      "id": "per_b2c3d4e5f6a7b8c9d0e1f2a3",
+      "name": "Corwin Halbeck",
+      "headline": "Site engineer at Lumenhal",
+      "summary": null,
+      "location": "Antwerp, Belgium",
+      "linkedin_url": "https://www.linkedin.com/in/corwin-halbeck-inv",
+      "photo_url": null,
+      "total_experience_years": 5,
+      "current_title": "Site engineer",
+      "current_company": "Lumenhal",
+      "experience": [
+        { "title": "Site engineer", "company": "Lumenhal", "start_date": "2020-09", "end_date": null, "is_current": true }
+      ],
+      "education": [],
+      "skills": ["Planning"],
+      "languages": ["Dutch"],
+      "email": null,
+      "match_score": 74,
+      "match_reason": "Invented reason: plans works on site.",
+      "intent": { "band": "might", "open_to_work": false },
+      "feedback": null
+    },
+    {
+      "id": "per_c3d4e5f6a7b8c9d0e1f2a3b4",
+      "name": "Neliah Brustor",
+      "headline": "Cost engineer at Ostrelle",
+      "summary": null,
+      "location": "Brussels, Belgium",
+      "linkedin_url": null,
+      "photo_url": null,
+      "total_experience_years": null,
+      "current_title": "Cost engineer",
+      "current_company": "Ostrelle",
+      "experience": [],
+      "education": [],
+      "skills": [],
+      "languages": [],
+      "email": null,
+      "match_score": null,
+      "match_reason": null,
+      "intent": null,
+      "feedback": null
+    }
+  ],
+  "error": null,
+  "parent_id": null
+}

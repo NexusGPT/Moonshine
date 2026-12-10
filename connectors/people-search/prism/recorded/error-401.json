@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "unauthorized",
+    "message": "The API key is missing, wrong or revoked."
+  }
+}

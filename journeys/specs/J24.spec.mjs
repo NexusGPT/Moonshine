@@ -1,7 +1,7 @@
 /* J24 · Find anyone of the CRM on the People page (docs/JOURNEYS.md J24.1 to J24.6; rows: docs/test-plan/tests-criteria-people.md).
    Signed in: R1 (L3). Planted at the head: crm_person rows "Yara Pellinor" (consultant, on the bench), "Tomas Grenwald" (consultant, free in 30 days)
    and P01 (the first invented person of sample/roster.json) with the same e-mail as in the people document; crm_positioning and crm_action for Yara
-   ("Interview with Brivane Group"); one crm_sync_run row that ended today at 08:00; N1 "Data engineer". Everything is invented.
+   ("Interview with Brivane Group"); one crm_sync_run row that ended yesterday at 08:00 (05:00 when the test runs between 07:00 and 09:00); N1 "Data engineer". Everything is invented.
    Red first today: J24#1, "J24: expected: the find box narrows the table" (no person is signed in; the People page draws no planted CRM person).
 
    Differences from the plan (findings, listed in HANDOFF.md):
@@ -54,7 +54,11 @@ const LOC = {
 /*LOC-END*/
 
 const M = (t) => `J24: expected: ${t}`;
-const todayAt = (h) => { const d = new Date(); d.setHours(h, 0, 0, 0); return d; };
+/* The earlier copy ended yesterday: a time of today can lie after the test's own copy when the test runs early in the day.
+   Its hour differs from the hour the test runs in, so the tile's time changes with the new copy. */
+const PLANT_H = [7, 8].includes(new Date().getHours()) ? 5 : 8;
+const PLANT_HM = `${String(PLANT_H).padStart(2, "0")}:00`;
+const yesterdayAt = (h) => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(h, 0, 0, 0); return d; };
 
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
@@ -74,7 +78,7 @@ async function plantHead({ plant, ids }) {
   await plant.rows("crm_positioning", [{ crm_id: String(pos), person_id: `resource:${yara}`, opportunity_id: String(ids.next()), state: 1, comments: "Interview with Brivane Group" }]);
   // an action is about a person by its kind and its plain crm_id (server/app/crm-copy/read/person.mjs:57)
   await plant.rows("crm_action", [{ crm_id: String(act), type_of: 1, about_kind: "resource", about_id: String(yara), body: "Interview with Brivane Group", action_date: new Date() }]);
-  await plant.rows("crm_sync_run", [{ id: `run-${run}`, kind: "nightly", started_by: "journey-plant", started_at: todayAt(7), ended_at: todayAt(8), state: "done", progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } } }]);
+  await plant.rows("crm_sync_run", [{ id: `run-${run}`, kind: "nightly", started_by: "journey-plant", started_at: yesterdayAt(PLANT_H - 1), ended_at: yesterdayAt(PLANT_H), state: "done", progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } } }]);
   return { n1, people, yara, tomas, mira, run };
 }
 
@@ -95,7 +99,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await expect(rowOf(YARA), m).toBeVisible(); // every person of the CRM copy and of the searches
     await expect(rowOf(TOMAS), m).toBeVisible();
     await expect(L("tileSources").or(L("sourcesLine")).filter({ visible: true }).first(), m).toContainText(/CRM/); // the sources: the Sources tile, or its line on the count tile when the window is narrow
-    await expect(L("copyTime"), m).toHaveAttribute("data-tip", /08:00/); // the tile's time of the last copy (compare with the planted run)
+    await expect(L("copyTime"), m).toHaveAttribute("data-tip", new RegExp(PLANT_HM)); // the tile's time of the last copy (compare with the planted run)
     // P01 of the CRM copy has its own line, beside P01 of the searches (signed J24.1: every person of the CRM copy and of the searches; two records with one e-mail are merged on the duplicates tile, J20)
     await expect(L("row").and(page.locator(`[data-t-row="candidate:${head.mira}"]`)), m).toHaveCount(1);
     await expect(rowOf(MIRA).first(), m).toBeVisible();
@@ -204,7 +208,7 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     expect(["R1", CAST.R1.email], m).toContain(last.started_by); // started by R1: its id (the built-in copy) or its e-mail (the copy through a CRM connector, routes/v3/crm-sync.mjs)
     expect(last.ended_at, m).not.toBeNull();
     expect(Object.keys(last.progress ?? {}).length, m).toBeGreaterThan(0); // per-object counts
-    const shown = (await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? [];
-    expect(shown.join(","), m).not.toBe(lineBefore.join(",")); // the tile's time is later than 08:00
+    // the person waits: the page shows the end of the copy on its next read of the copy's status
+    await expect.poll(async () => ((await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? []).join(","), { message: m }).not.toBe(lineBefore.join(",")); // the tile's time is the new copy's
   });
 });

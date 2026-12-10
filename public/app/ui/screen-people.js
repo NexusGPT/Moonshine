@@ -180,7 +180,7 @@
      The table asks for the lines on screen only (spec.remote of screen-table.js). The people of Moonshine who are not in CRM come first. */
   /* REAL: the copy's list whenever the copy holds rows, whatever the live CRM's
      state (the sample CRM connector fills it on a new installation); the app's own people come first in it ("In Moonshine only").
-     An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Asked once at load. */
+     An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Asked at load and again when People opens (copyNow). */
   const copyHolds = () => {
     try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/copy", false); x.send(); if (x.status !== 200) return false;
       const j = JSON.parse(x.responseText), c = (j && j.counts) || {}; return !!j && j.available !== false && ((+c.candidate || 0) + (+c.resource || 0)) > 0; } catch (e) { return false; } };
@@ -190,7 +190,7 @@
   const plainEmpty = (root, K) => { if (!window.O01MODE || window.O01MODE.mode !== "real") return; const st = T.state || {}; if (filtered(st)) return;
     const box = root.querySelector(".o01nt-empty"); if (!box || box.hasAttribute("data-pp-empty0")) return; box.setAttribute("data-pp-empty0", "");
     box.innerHTML = `<span class="tile t-soft">${K.ic("users")}</span><b>${EMPTY0[0]}</b><small>${EMPTY0[1]}</small><button class="btn sm pri" data-go="o01-search">${K.ic("search")}New search</button>`; };
-  const OC = window.O01COPY, COPY =!!OC && (OC.mode === "real" ? copyHolds() : !/[?&]copy=0(&|$)/.test(location.search));
+  const OC = window.O01COPY; let COPY = !!OC && (OC.mode === "real" ? copyHolds() : !/[?&]copy=0(&|$)/.test(location.search));
   /* CRM gives the experience as a band; the cell is 90 px wide (the drawing), so the band is written short: "6 to 10 years" as "6-10 years". The filter, the sort and the export keep CRM's own words. */
   const xpNone = l => /^no experience$/i.test(String(l || "").trim());
   const xpShort = l => xpNone(l) ? "Not stated" : String(l); 
@@ -273,6 +273,9 @@
         if (!r.ok) break; const j = await r.json(); (j.people || []).forEach(p => p && p.id != null && out.push(String(p.id))); after = j.next || null; if (!after) break; }
       CV.ids[vid] = out; CV.busy[vid] = false; if (T.state.view === vid) { T.state._qk = undefined; REMOTE.query({ q: T.state.q, f: T.state.f, sort: T.state.sort, view: T.state.view }); } again(K); })().catch(() => { CV.ids[vid] = []; CV.busy[vid] = false; again(K); });
     return null; }
+  /* the bound of an Experience filter in whole years of work, or null while the box is empty */
+  const yrs = f => { const n = Math.floor(+[].concat(f.v)[0]); return [].concat(f.v)[0] === "" || !Number.isFinite(n) || n < 0 ? null : Math.min(100, n); };
+  const yrsOk = (p, f) => { const b = yrs(f), y = p.years_total; return b == null || (typeof y === "number" && (f.op === "lte" ? y <= b : y >= b)); };
   /* the state of the table (find, filters, view, sort) as the question the copy answers */
   function qOf(K, st) {
     const v = st.view, q = { removed: st.q ? "with" : "without" }; /* a person gone from CRM is a grey line only when a find reaches them: one number everywhere */
@@ -287,6 +290,7 @@
       else if (f.c === "loc") q.towns = xs;
       else if (f.c === "owner") q.owners = xs.map(x => CP.oid[x]).filter(Boolean);
       else if (f.c === "avail") { const a = AV.find(x => x[0] === xs[0]); if (a) { q.view = a[1]; if (a[2]) q.withinDays = a[2]; } }
+      else if (f.c === "exp" && yrs(f) != null) q[f.op === "lte" ? "maxYears" : "minYears"] = yrs(f);
       else if (f.c === "needs") q.ids = needPeople(K, xs).slice(0, 200); });
     if (q.ids && !q.ids.length) q.ids = ["none:0"];
     if (q.states && !q.states.length) delete q.states;
@@ -296,8 +300,8 @@
   }
   /* the people of Moonshine who are not in CRM that belong to the open view (the same rule gives the number on the tab) */
   const inV = (K, p, v) => v === "inneed" ? ms(K, p).length > 0 : v === "notcontacted" ? furthest(K, p) < 2 : true;
-  const aList = (K, st, words) => { const fs = st.f || [], nf = fs.filter(f => f.c === "needs"); if (fs.length !== nf.length || !(!st.view || ["all", "notcontacted", "inneed"].includes(st.view))) return [];
-    const names = nf.flatMap(f => [].concat(f.v)), X = data(K); return sortA(K, only(K).filter(p => inV(K, p, st.view) && (!names.length || ms(K, p).some(m => names.includes(X.needs[m.n].need))) && words.every(w => hay(p).includes(w))), st); };
+  const aList = (K, st, words) => { const fs = st.f || [], nf = fs.filter(f => f.c === "needs"), xf = fs.filter(f => f.c === "exp"); if (fs.length !== nf.length + xf.length || !(!st.view || ["all", "notcontacted", "inneed"].includes(st.view))) return [];
+    const names = nf.flatMap(f => [].concat(f.v)), X = data(K); return sortA(K, only(K).filter(p => inV(K, p, st.view) && (!names.length || ms(K, p).some(m => names.includes(X.needs[m.n].need))) && xf.every(f => yrsOk(p, f)) && words.every(w => hay(p).includes(w))), st); };
   const A_KEY = { state: (K, p) => furthest(K, p), exp: (K, p) => p.years_total, loc: (K, p) => K.city(p), owner: (K, p) => ownerOf(K, p).n, name: (K, p) => p.name };
   function sortA(K, A, st) { const s = (st.sort || [])[0], f = s && A_KEY[s.k]; if (!f) return A;
     const v = A.map(p => { const x = f(K, p); return [p, x == null || x === "" || x === "Not stated" ? null : x]; });
@@ -354,6 +358,11 @@
     line: i => { const a = hA(); if (a && i === 0) return GH.a; const j = i - a, A = CP.A.length; if (j < A) return CP.A[j]; if (hB() && j === A) return GH.b; return CP.lines.get(j - A - hB()); },
     need(a, b) { if (!CP.ready) return; const A = off0(), c1 = Math.min(b - A, CP.total); if (c1 <= 0) return; for (let p = Math.floor(Math.max(0, a - A) / PG); p <= Math.floor((c1 - 1) / PG); p++) if (!CP.pages.has(p) && !CP.pend.has(p)) more(p); },
     query: ask,
+    /* every line of the view, for a file: the pages not read yet are asked first (at most 100 pages of 50) */
+    async every() { if (!CP.ready) return []; const tk = CP.shown, n = Math.min(CP.total, 100 * PG);
+      for (let p = 0; p * PG < n; p++) { if (CP.pages.has(p)) continue; const r = await OC.people({ ...CP.q, offset: p * PG, limit: PG }, "pp-x" + p); if (tk !== CP.shown) break;
+        if (!r || r.stale || r.available === false) continue; CP.pages.set(p, r.people); r.people.forEach((l, j) => { LN.add(l); CP.lines.set(p * PG + j, l); CP.byId.set(l.id, l); }); }
+      return [...CP.A, ...Array.from({ length: n }, (_, i) => CP.lines.get(i)).filter(Boolean)]; },
     cN: () => CP.ready ? (impN() !== null ? impN() : CP.A.length + CP.total) : 0,
     count: () => fmt(REMOTE.cN()),
     of: () => CP.ready && filtered(CP.stt) ? ` of ${fmt(allCount(window.APP))}` : "",
@@ -364,7 +373,7 @@
     foot(first) {
       if (!CP.ready) return ""; const st = CP.stt, n = REMOTE.cN(), c = n; if (!n) return "";
       if (st.q) return `<b>${fmt(c)} found</b><span>in ${CP.took < 10 ? "under 0.01" : (CP.took / 1000).toFixed(2)} s · in names, titles and skills</span>`;
-      if ((st.f || []).length) return `<b>${fmt(c)} of ${fmt(allCount(window.APP))}</b><span>· ${st.f.map(f => [].concat(f.v).join(" or ") + (f.c === "loc" ? "" : "")).join(", ")}</span>`;
+      if ((st.f || []).length) return `<b>${fmt(c)} of ${fmt(allCount(window.APP))}</b><span>· ${st.f.map(f => f.c === "exp" ? `experience ${f.op === "lte" ? "at most" : "at least"} ${[].concat(f.v)[0]} years` : [].concat(f.v).join(" or ")).join(", ")}</span>`;
       const a = Math.min(n, Math.floor(first / PG) * PG + 1), b = Math.min(n, a + PG - 1);
       return `<b>${fmt(a)} to ${fmt(b)} of ${fmt(c)}</b>${st.view && st.view !== "all" && st.view !== "inneed" && st.view !== "notcontacted" && !(st.sort || []).length ? "<span>· sorted by availability, the soonest free first</span>" : ""}`;
     },
@@ -381,7 +390,7 @@
       return { items, note: "", menuNote: true };
     },
     menuNote: (id, fx) => fx && fx.menuNote ? `Most frequent among these ${fmt(REMOTE.cN())}` : fx ? fx.note : "",
-    can: { sort: ["state", "exp", "loc", "owner", "avail", "upd"], filter: ["state", "skills", "loc", "owner", "needs", "avail"], find: ["skills", "loc"] },
+    can: { sort: ["state", "exp", "loc", "owner", "avail", "upd"], filter: ["state", "skills", "loc", "owner", "needs", "avail", "exp"], find: ["skills", "loc"] },
   };
   /* the status of the copy: the tile, the banner, the polling while an import runs */
   /* The server calls a heartbeat
@@ -626,7 +635,7 @@
   }
   const DUPS = K => { if (RL(K)) return K.P.filter(p => Q.bdp[p.id]); const R = ranked(K); return [R[1], R[4]].filter(Boolean); };
   const dupLeft = K => DUPS(K).filter(p => !Q.dup.done.has(idx(K, p)) && !Q.removed.has(idx(K, p)));
-  const T = window.O01TABLE({
+  const mkT = () => window.O01TABLE({
     oneLabel: true, /* labels-two: a group that shows one column has one label, as on the Clients list (screen-table.js head) */
     id: "people", title: "People", file: "app-people", store: "ui.people", /* the view and filters kept for the person, also in ui.people */
     cols: COPY ? colsCopy : columns,
@@ -648,6 +657,9 @@
     roll: ps => { const K = window.APP, v = ps.map(p => bestM(K, p).sc).filter(x => x != null), avg = v.length ? Math.round(v.reduce((a, x) => a + x, 0) / v.length) : null; return `${avg == null ? "" : `<span class="o01nt-ga">Average score<b class="num">${avg}</b></span>`}<span class="o01nt-gf">${faces(K, ps.map(real).slice(0, 4), 20, 4)}</span>`; },
     bulk: K => COPY ? `<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button><button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button><button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>` :`<button class="btn sm pri" data-pp-bulk="need">${K.ic("briefcase")}Add to a need</button><button class="btn sm" data-pp-bulk="seq">${K.ic("workflow")}Add to a sequence</button>${data(K).real ? `<button class="btn sm" disabled data-tip="${NOW}">${K.ic("database")}Add to the CRM</button>` : `<button class="btn sm" data-pp-bulk="crm">${K.ic("database")}Add to the CRM</button>`}<button class="btn sm" data-pp-bulk="rm">${K.ic("trash-2")}Remove</button>`,
   });
+  let T = mkT();
+  /* an empty copy at load is asked again each time the People screen opens; once it holds people the table is built again on the copy */
+  const copyNow = () => { if (COPY || !OC || OC.mode !== "real" || document.querySelector(".o01pp-page") || !copyHolds()) return; COPY = true; T = mkT(); if (window.O01PEOPLE) window.O01PEOPLE.T = T; };
   const ticked = K => COPY ? uniq([...T.state.tick].map(k => typeof k === "string" && k.includes(":") ? (personOf(K, k) || {}).id : (K.P[pid(k)] || {}).id)).map(id => K.P.find(p => p.id === id)).filter(Boolean) : uniq([...T.state.tick].map(pid)).map(i => K.P[i]).filter(Boolean);
 
   /* ---------------- the strip above the table ---------------- */
@@ -892,6 +904,7 @@
     acts: K => `${data(K).real ? "" : `<button class="btn" data-pp-new="cv">${K.ic("upload")}<span class="lbl">Import CVs</span></button>`}<button class="btn" data-pp-new="hand">${K.ic("user-plus")}<span class="lbl">Add a person</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
     html(K, st0) {
       const st = st0 || "loaded";
+      copyNow();
       if (st !== Q.last) { Q.last = st; setState(K, st); }
       if (COPY) copySt(K);
       if (dReal()) doublesLoad(K);

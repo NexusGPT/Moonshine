@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "internal_error",
+    "message": "Something failed on our side. Nothing started."
+  }
+}

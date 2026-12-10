@@ -51,6 +51,16 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
 
+## prism
+
+`connectors/people-search/prism/` searches with the service Prism, which takes one plain-English sentence and answers profiles ranked against it.
+
+- search() makes one sentence of the keywords and the values of the sections, and starts a fast search (it answers in the same request; up to 100 seconds). Only exact matches go to the service's own fields: Locations to `requirements.locations`, Industries to `preferences.industries`, and Seniority and Company headcount to `preferences.seniority` and `preferences.company_size` where a value is one of the service's own. It asks for one page of the core (100 people; `APP_PRISM_PAGE_SIZE` sets 1 to 100) and never for e-mails. The next page asks the service for more results of the search before.
+- getProfile() is the service's refresh: it uses credits. similar() takes an id this connector found (`per_` and 24 hex characters); any other id is refused with no call. There is no cost(): the rate per person is in the account's agreement with the service.
+- The paid switch: `APP_PRISM_LIVE=1` lets search(), getProfile() and similar() call the service; any other value calls nothing and answers not-connected. The Connect window's test reads the balance, which uses no credits.
+- The key: typed on Connections, else the file named by `APP_PRISM_KEY_FILE` (default `~/.app-secrets/prism.key`), else `APP_PRISM_API_KEY`. `APP_PRISM_BASE` sets the address (tests point it at a stand-in).
+- A person keeps the contract's fields only: the picture, the e-mail, the match score and reason, the intent band and the feedback are dropped.
+
 ## Prove it
 
 `npm run test:connector -- people-search <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/people-search/` is the smallest connector that passes: copy it to start.

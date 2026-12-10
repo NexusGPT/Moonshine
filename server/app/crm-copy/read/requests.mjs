@@ -63,6 +63,8 @@ export function parsePeople(body) {
     clients: list(b, "clients", 10, textItem(40)).map((c) => c.replace(/^company:/, "")),
     ids: list(b, "ids", 200, textItem(60)),
     exceptIds: list(b, "exceptIds", 500, textItem(60)),
+    minYears: whole(b, "minYears", 0, 100, null),
+    maxYears: whole(b, "maxYears", 0, 100, null),
     removed: choice(b, "removed", ["with", "without", "only"], "with"),
     sort,
     dir: choice(b, "dir", ["asc", "desc"], DESC_FIRST.has(sort) ? "desc" : "asc"),

@@ -40,7 +40,7 @@ contact_rules:
 # Check one before you choose it: npm run test:connector -- <kind> <name>
 connectors:
   crm: sample                   # invented people and clients; also: the example CRM connector in connectors/crm/
-  people-search: sample         # invented people; also: pdl, renidly, nexus-similar
+  people-search: sample         # invented people; also: pdl, renidly, nexus-similar, prism
   messaging: dry-run            # writes the message down, sends nothing; also: unipile
   file-reading: builtin         # reads PDF, Word and text files on this machine; also: address
   typing-suggestions: off       # no suggestions while typing; also: ai-autocomplete

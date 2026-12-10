@@ -153,8 +153,15 @@
         const cur = S.f.find(f => f.c === id && f.op === "in"), on = cur ? [].concat(cur.v) : [], l = card.querySelector("[data-t-fl]"), nt = card.querySelector("[data-t-fnote]");
         if (l) l.innerHTML = fitems(K, c, on); if (nt) nt.textContent = note(id, fx); K.icons && K.icons(); });
     }
+    /* remote: the number columns the answer can filter (spec.remote.can.filter), each by a lower or an upper bound */
+    const RNUM = OPS.num.filter(([o]) => o !== "eq");
+    const rnum = C => C.filter(c => c.t === "num" && !c.quick && (rm().can.filter || []).includes(c.id));
     function filterPop(K, C) {
-      if (rm()) return `<div class="o01nt-pop o01nt-fp r"><header><b>Filters</b><span class="sp"></span>${S.f.length ? `<button class="lnk" data-t-fclr>Clear all</button>` : ""}</header>${S.f.length ? S.f.map((f, i) => `<div class="o01nt-fr"><span class="w">${i ? "and" : "Where"}</span><span class="o01nt-nv e">${fLabel(C, f)}</span><button class="btn icon xs" data-t-fx="${i}" data-tip="Remove this filter">${K.ic("x")}</button></div>`).join("") : `<p class="o01nt-none">No filter yet. Pick a column below.</p>`}<footer>${C.filter(c => c.quick).map(c => `<button class="btn sm" data-t-menu="qf:${c.id}">${K.ic("plus")}${K.esc(c.l)}</button>`).join("")}</footer></div>`;
+      if (rm()) { const nc = rnum(C), ed = f => nc.find(c => c.id === f.c);
+        const row = (f, i) => { const c = ed(f); return c ? `<select data-t-fc="${i}">${nc.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${K.esc(x.l)}</option>`).join("")}</select>
+          <select data-t-fo="${i}">${RNUM.map(([o, l]) => `<option value="${o}" ${o === f.op ? "selected" : ""}>${l}</option>`).join("")}</select>
+          <input data-t-fv="${i}" type="number" min="0" value="${K.esc([].concat(f.v)[0] || "")}" placeholder="${K.esc(c.u || "Number")}">` : `<span class="o01nt-nv e">${fLabel(C, f)}</span>`; };
+        return `<div class="o01nt-pop o01nt-fp r"><header><b>Filters</b><span class="sp"></span>${S.f.length ? `<button class="lnk" data-t-fclr>Clear all</button>` : ""}</header>${S.f.length ? S.f.map((f, i) => `<div class="o01nt-fr"><span class="w">${i ? "and" : "Where"}</span>${row(f, i)}<button class="btn icon xs" data-t-fx="${i}" data-tip="Remove this filter">${K.ic("x")}</button></div>`).join("") : `<p class="o01nt-none">No filter yet. Pick a column below.</p>`}<footer>${C.filter(c => c.quick).map(c => `<button class="btn sm" data-t-menu="qf:${c.id}">${K.ic("plus")}${K.esc(c.l)}</button>`).join("")}${nc.length ? `<button class="btn sm" data-t-fadd>${K.ic("plus")}Add a filter</button>` : ""}</footer></div>`; }
       const fc = [colById(C, "name"), ...C.filter(c => c.t)];
       const val = (f, i, c) => f.op === "empty" || f.op === "full" ? `<span class="o01nt-nv"></span>`
         : c.t === "enum" ? `<select data-t-fv="${i}">${opts(K, c).map(o => `<option ${[].concat(f.v)[0] === o ? "selected" : ""}>${K.esc(o)}</option>`).join("")}</select>`
@@ -390,8 +397,13 @@
       if (old) old.remove(); if (w && S.q) w.insertAdjacentHTML("beforeend", suggest(K, C));
       K.icons && K.icons();
     }
+    /* remote: every line of the view is asked from the answer (spec.remote.every) before the file is made */
     function download(K, which) {
-      const C = cols(K), vis = C.filter(c => !S.hide.has(c.id)), ps = which === "ticked" ? base(K).filter(p => S.tick.has(spec.key(p))) : rowsOf(K, C);
+      const C = cols(K), vis = C.filter(c => !S.hide.has(c.id));
+      if (rm() && rm().every) { rm().every().then(all => write(K, vis, which === "ticked" ? all.filter(p => S.tick.has(spec.key(p))) : all)); return; }
+      write(K, vis, which === "ticked" ? base(K).filter(p => S.tick.has(spec.key(p))) : rowsOf(K, C));
+    }
+    function write(K, vis, ps) {
       const q = v => `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`;
       const csv = [[spec.name.l, ...vis.map(c => c.l)].map(q).join(","), ...ps.map(p => [spec.name.v(p), ...vis.map(c => c.v ? c.v(p) : "")].map(q).join(","))].join("\n");
       const name = `${spec.file || "people"}-2026-12-04.csv`;
@@ -481,6 +493,7 @@
         else if (d.tPdf != null) { S.menu = null; pdf(K); }
         else if (d.tQv) { const v = d.v, f = S.f.find(x => x.c === d.tQv && x.op === "in"); if (!f) S.f.push({ c: d.tQv, op: "in", v: [v] }); else { const a = [].concat(f.v), i = a.indexOf(v); if (i < 0) a.push(v); else a.splice(i, 1); f.v = a; if (!a.length) S.f = S.f.filter(x => x !== f); } }
         else if (d.tQclr) S.f = S.f.filter(x => !(x.c === d.tQclr && x.op === "in"));
+        else if (d.tFadd != null && rm()) { const c = rnum(cols(K))[0]; if (c) S.f.push({ c: c.id, op: "gte", v: "" }); }
         else if (d.tFadd != null) { const C = cols(K), c = C.find(x => x.id === "status") || C[0]; S.f.push({ c: c.id, op: OPS[c.t][0][0], v: c.t === "enum" ? opts(K, c)[0] : "" }); }
         else if (d.tFx != null) S.f.splice(+d.tFx, 1);
         else if (d.tFclr != null) S.f = [];

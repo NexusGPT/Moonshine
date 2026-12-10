@@ -1,0 +1,61 @@
+{
+  "_recorded": "Invented reply written by hand in the service's shape (POST /api/v1/searches with like_person_ids, mode fast, 200). Every person and employer is invented. Nothing here comes from a live call.",
+  "id": "00000000-0000-4000-8000-000000000009",
+  "mode": "fast",
+  "status": "done",
+  "query": "Find people with a profile like the people given.",
+  "created_at": "2026-11-30T10:05:00.000Z",
+  "completed_at": "2026-11-30T10:05:20.000Z",
+  "credits_reserved": 100,
+  "credits_charged": 2,
+  "results": [
+    {
+      "id": "per_f6a7b8c9d0e1f2a3b4c5d6e7",
+      "name": "Elric Mavendor",
+      "headline": "Planner at Kadenwyck",
+      "summary": null,
+      "location": "Ghent, Belgium",
+      "linkedin_url": "https://www.linkedin.com/in/elric-mavendor-inv",
+      "photo_url": "https://pics.invalid/prism-person-6",
+      "total_experience_years": 7,
+      "current_title": "Planner",
+      "current_company": "Kadenwyck",
+      "experience": [
+        { "title": "Planner", "company": "Kadenwyck", "start_date": "2020", "end_date": null, "is_current": true }
+      ],
+      "education": [],
+      "skills": ["Scheduling"],
+      "languages": ["Dutch"],
+      "email": null,
+      "match_score": 81,
+      "match_reason": "Invented reason: a planner like the person given.",
+      "intent": { "band": "might", "open_to_work": false },
+      "feedback": null
+    },
+    {
+      "id": "per_a7b8c9d0e1f2a3b4c5d6e7f8",
+      "name": "Liora Penhallow",
+      "headline": "Planner at Ibervane",
+      "summary": null,
+      "location": "Bruges, Belgium",
+      "linkedin_url": null,
+      "photo_url": null,
+      "total_experience_years": 6,
+      "current_title": "Planner",
+      "current_company": "Ibervane",
+      "experience": [
+        { "title": "Planner", "company": "Ibervane", "start_date": "2021-06", "end_date": null, "is_current": true }
+      ],
+      "education": [],
+      "skills": [],
+      "languages": [],
+      "email": null,
+      "match_score": 77,
+      "match_reason": "Invented reason: plans like the person given.",
+      "intent": null,
+      "feedback": null
+    }
+  ],
+  "error": null,
+  "parent_id": null
+}
