@@ -2,6 +2,7 @@
 // searches screen shows its reading: added values tagged and searched, unsure values dashed until kept, the set-aside line, the fallback.
 // Headless. Every route the page asks is answered inside this test (the AI route, the sentence service); a request leaving localhost is
 // aborted. A fresh test copy of the store per run (store=wrs-<n>&nopdl=1): Run search asks the AI only with the store on (nostore=1 asks nothing).
+// Two parts, each under the runner's 240 s: this file alone runs part 1 (R1 to R10, layout); drive-read-search-2.mjs runs part 2 (F1 to E5).
 // SHOTS=<folder> writes the captures.
 import "./lib/env.mjs";
 import { sampleScope } from "./lib/scope.mjs";
@@ -73,8 +74,30 @@ const layout = pg => pg.evaluate(() => { const bad = []; document.querySelectorA
   const s = document.querySelector("#view .scr"); return { leftEdge: bad.slice(0, 5), pageScroll: document.documentElement.scrollHeight > innerHeight + 1, scrScroll: s ? s.scrollHeight > s.clientHeight + 1 : false }; });
 const shot = async (pg, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); const el = await pg.$(".o01sr-main"); await pg.screenshot({ path: path.join(SHOTS, name + ".png") }); if (el) await el.screenshot({ path: path.join(SHOTS, name + "-bar.png") }); };
 
+/* Two parts, each under the runner's 240 s: this file runs part 1 (R1 to R10 and the layout); drive-read-search-2.mjs runs part 2 (F1 to E5). */
+const PART = process.env.DRIVE_READ_SEARCH_PART === "2" ? 2 : 1;
+const T1 = c => ({ available: true, ms: 900, dropped: [], set_aside: [], criteria: [{ field: "titles", include: [V("Forward Deployed Engineer", "FDE")], exclude: [], range: null }, ...c] });
+let A = null;
+if (PART === 1) {
+/* ---- R6: no reading (available false), a failed route, a route that never answers: the box's pieces and one quiet line ---- */
+const R6 = [];
+async function r6(mode) { const P = await page({ mode, delay: 300 });
+  try { const { pg, calls, errs } = P; await openSearch(pg, scope("f-" + mode)); await setText(pg, SENT); await pg.click(".o01bx [data-s-run]");
+    const at = await waitOpen(pg, 46000); await pg.waitForTimeout(600);
+    if (at < 0) R6.push(mode + ": did not open"); if (mode === "never" && (at < 39500 || at > 43500)) R6.push("never: read after " + at + " ms"); /* the reading waits 40 s for the engine */
+    const i = await last(pg), F = (i && i.fields) || {};
+    if (!i || i.text !== SENT) R6.push(mode + ": sentence lost " + (i && i.text));
+    if (!((F.titles || {}).inc || []).includes("FDE") || !((F.loc || {}).inc || []).includes("Belgium") || JSON.stringify((F.years || {}).range) !== "[5,30]") R6.push(mode + ": not the box's pieces " + JSON.stringify(F));
+    if (calls.length !== 1) R6.push(mode + ": calls " + calls.length);
+    const B = await bar(pg); if (!B || B.line !== "The AI reading was not available; the marks of the box were used." || B.uns.length) R6.push(mode + ": line " + JSON.stringify(B && B.line));
+    const pop = await pg.locator(".toast.bad,[role=alertdialog],#pop.on").count(); if (pop) R6.push(mode + ": a popup");
+    if (errs.filter(x => !/500/.test(x) || mode !== "fail").length) R6.push(mode + ": page errors " + errs.join(" ; "));
+    if (mode === "off") { await shot(pg, "1440-fallback"); await pg.setViewportSize({ width: 1280, height: 720 }); await pg.waitForTimeout(400); await shot(pg, "1280-fallback"); const ly = await layout(pg); if (ly.leftEdge.length || ly.pageScroll) R6.push("off: layout 1280 " + JSON.stringify(ly)); }
+  } catch (e) { R6.push(mode + ": " + String(e).slice(0, 200)); } await P.pg.close(); }
+/* the route that never answers keeps its page waiting 40 s: that page runs beside the drives below, the time it measures is the page's own */
+const never = r6("never");
 /* ---- the main drive: a sentence with said, added and unsure values and all three kinds of set-aside; two pieces changed by hand ---- */
-const A = await page();
+A = await page();
 let it = null, R1 = [], R2 = [], R3 = [], R4 = [], R5 = [], R7 = [], R8 = [];
 try { const { pg, calls } = A; await openSearch(pg, scope("a"));
   await setText(pg, "Senior FDE in"); await setText(pg, SENT);
@@ -153,27 +176,12 @@ line(!R3.length, "R3 an added value shows with the tag added and is searched", R
 line(!R4.length, "R4 an unsure value is a dashed chip, not searched; Keep and Not this on a click; nothing opens or runs by itself", R4.join(" | "));
 line(!R5.length, "R5 set_aside is one quiet line; a protected trait is never a chip, a keyword or a criterion", R5.join(" | "));
 
-/* ---- R6: no reading (available false), a failed route, a route that never answers: the box's pieces and one quiet line ---- */
-const R6 = [];
-for (const mode of ["off", "fail", "never"]) { const P = await page({ mode, delay: 300 });
-  try { const { pg, calls, errs } = P; await openSearch(pg, scope("f-" + mode)); await setText(pg, SENT); const t0 = Date.now(); await pg.click(".o01bx [data-s-run]");
-    const at = await waitOpen(pg, 46000); await pg.waitForTimeout(600); 
-    if (at < 0) R6.push(mode + ": did not open"); if (mode === "never" && (at < 39500 || at > 43500)) R6.push("never: read after " + at + " ms"); /* the reading waits 40 s for the engine */
-    const i = await last(pg), F = (i && i.fields) || {};
-    if (!i || i.text !== SENT) R6.push(mode + ": sentence lost " + (i && i.text));
-    if (!((F.titles || {}).inc || []).includes("FDE") || !((F.loc || {}).inc || []).includes("Belgium") || JSON.stringify((F.years || {}).range) !== "[5,30]") R6.push(mode + ": not the box's pieces " + JSON.stringify(F));
-    if (calls.length !== 1) R6.push(mode + ": calls " + calls.length);
-    const B = await bar(pg); if (!B || B.line !== "The AI reading was not available; the marks of the box were used." || B.uns.length) R6.push(mode + ": line " + JSON.stringify(B && B.line));
-    const pop = await pg.locator(".toast.bad,[role=alertdialog],#pop.on").count(); if (pop) R6.push(mode + ": a popup");
-    if (errs.filter(x => !/500/.test(x) || mode !== "fail").length) R6.push(mode + ": page errors " + errs.join(" ; "));
-    if (mode === "off") { await shot(pg, "1440-fallback"); await pg.setViewportSize({ width: 1280, height: 720 }); await pg.waitForTimeout(400); await shot(pg, "1280-fallback"); const ly = await layout(pg); if (ly.leftEdge.length || ly.pageScroll) R6.push("off: layout 1280 " + JSON.stringify(ly)); }
-  } catch (e) { R6.push(mode + ": " + String(e).slice(0, 200)); } await P.pg.close(); }
+await r6("off"); await r6("fail"); await never;
 line(!R6.length, "R6 available false, a failed route or no answer in 16 s: the box's pieces are stored and one quiet line, no popup", R6.join(" | "));
 line(!R7.length, "R7 the reading is kept with the search: a reload shows the same tags, chips, kept and removed values and line", R7.join(" | "));
 line(!R8.length, "R8 a field of study from the engine is stored and sent as it is", R8.join(" | "));
 
 /* ---- R4b: an unsure value on the exclude side (emp) is a suggestion: not sent until kept, sent after Keep ---- */
-const T1 = c => ({ available: true, ms: 900, dropped: [], set_aside: [], criteria: [{ field: "titles", include: [V("Forward Deployed Engineer", "FDE")], exclude: [], range: null }, ...c] });
 const R4b = [];
 { const P = await page({ delay: 200 }); try { const { pg } = P; pg.__ans = T1([{ field: "emp", include: [], exclude: [V("Contract", "no freelancers", "said", false)], range: null }]);
   await openSearch(pg, scope("r4b")); await setText(pg, "FDE in Belgium, no freelancers"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); await pg.waitForTimeout(700);
@@ -217,6 +225,8 @@ const fresh = x => !!x && Array.isArray(x.identified) && x.identified.length ===
 for (const [k, t] of [["a", "a whole sentence replaced in one input: the next question has identified [] and no session"], ["b", "a stored sentence, then sentence two before its answer: sentence two is asked afresh"], ["c", "a text that only grows keeps the identified list and the session"], ["d", "a word changed in the middle: a fresh question, and a left-out piece stays left out"]])
   line(!R10[k].length, "R10" + k + " " + t, R10[k].join(" | "));
 
+}
+if (PART === 2) {
 const OWN = JSON.parse(fs.readFileSync(path.join(HERE, "fixtures/owner-sentence.json"), "utf8")); /* an invented sentence and its answers */
 const OSAY = OWN.sentence_service_last_answer.fields.map(x => [x.text, x.type]);
 const F = { 1: [], 2: [], 3: [], 4: [], 5: [] };
@@ -440,7 +450,9 @@ const E5 = { a: [], b: [], c: [] };
 line(!E5.a.length, "E5a the employer kind shows in Job titles as one value tagged added, with its reason line, and is sent by its concept", E5.a.join(" | "));
 line(!E5.b.length, "E5b removing it removes it from the request and hides its reason line", E5.b.join(" | "));
 line(!E5.c.length, "E5c it survives a reload, and so does its removal", E5.c.join(" | "));
+}
 
+if (PART === 1) {
 /* ---- captures: all sure, both sizes; layout at both sizes on the main drive's screen ---- */
 const LY = [];
 for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) { const P = await page({ vp, mode: "sure", delay: 200 });
@@ -449,6 +461,7 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
   } catch (e) { LY.push(String(e).slice(0, 200)); } await P.pg.close(); }
 if (A.pg) { await A.pg.setViewportSize({ width: 1440, height: 900 }); const ly = await layout(A.pg); if (ly.leftEdge.length || ly.pageScroll) LY.push("1440 main " + JSON.stringify(ly)); }
 line(!LY.length, "layout: 0 page errors, no page scroll at 1440x900 and 1280x720, no box with a coloured or thicker left edge", LY.join(" | "));
+}
 await b.close();
 
 const n = res.filter(Boolean).length; console.log(n === res.length ? `RESULT all ${n} lines OK` : `RESULT ${res.length - n} of ${res.length} lines FAILED`); process.exit(n === res.length ? 0 : 1);

@@ -8,7 +8,10 @@
 // Point 2 (judge line 6): the first rows of "Latest activity" in the panel, compared with the test's own reading of the client record:
 //   an action with an author shows a round face with the author's initials, else an icon; its title is the kind of action; its second line is the
 //   start of its text (none when the action has no text); a proposal of people to a need shows the send icon and "N people proposed to <need>".
+// The copy of this repository holds no client with actions and proposals: the script answers one whole invented client record itself
+// (fixtures/drive-clients-read7-tindrabel.mjs), listed first: through the page's sample copy in sample mode, on the copy routes in real mode.
 import "./lib/env.mjs";
+import { record, line, inSample, route } from "./fixtures/drive-clients-read7-tindrabel.mjs";
 import path from "node:path";
 import os from "node:os";
 import { crmWord } from "../lib/crm-word.mjs";
@@ -25,6 +28,7 @@ const say = (ok, l, x) => { n++; if (!ok) bad++; console.log((ok ? "OK   " : "BA
 const note = l => console.log("INFO      [" + tag + "] " + l);
 const load = () => os.loadavg().map(x => x.toFixed(1)).join(" ");
 const READ_POST = /\/api\/v3\/copy\/(clients|people)$/;
+const REC = record();
 
 async function newPage(w, h, stopped, errs) {
   const p = await b.newPage({ viewport: { width: w, height: h } }); p.setDefaultTimeout(30000);
@@ -46,6 +50,7 @@ const EXPECT = `(rec => { const u = xs => { const s = new Set(); return (xs || [
 for (const mode of ["sample", "real"]) for (const [W, H] of [[1440, 900], [1280, 800]]) {
   tag = mode + " " + W + "x" + H; const stopped = [], errs = [];
   const pg = await newPage(W, H, stopped, errs);
+  if (mode === "sample") await pg.addInitScript(inSample, { rec: REC, ln: line(REC) }); else await route(pg, REC);
   const url = (mode === "sample" ? SAMPLE_BASE + "?view=o01-clients&nostore=1&nopdl=1" : REAL_BASE + "?view=o01-clients&nopdl=1");
   try {
     await pg.goto(url, { waitUntil: "load" }); await settle(pg); await pg.waitForTimeout(1500);

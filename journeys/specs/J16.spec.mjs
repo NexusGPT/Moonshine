@@ -80,8 +80,11 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
   await plant.doc("x.needs", await plant.criteria([{ ...need1(me), crit: [crit("c1", "Data pipelines", 60), crit("c2", "Cloud platforms", 40)] }]));
   // x.inbox keeps only the state of each conversation (screen-inbox.js:96): waiting on R1: P04 and P06; the application waits for nobody yet; the rest answered
-  const answered = { unread: false, own: 0, status: "answered", snooze: null, archived: false, need: 0, added: false, replies: [] };
-  const waiting = (person) => ({ ...answered, status: "waiting", person });
+  // each conversation stores its person's id as the page stores it when a thread is started (screen-inbox.js whoOf: "id:<p.id>")
+  const placed = roster.slice(0, 10).map((r, i) => (i === 2 ? petra : r));
+  const answered0 = { unread: false, own: 0, status: "answered", snooze: null, archived: false, need: 0, added: false, replies: [] };
+  const answeredBy = (person) => ({ ...answered0, person, who: "id:" + placed[person].id });
+  const waiting = (person) => ({ ...answeredBy(person), status: "waiting" });
   // the messages of the three waiting conversations (signed J16.3: the reply, an earlier contact by a colleague; J16.5: the application with its CV)
   const ago = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const dragosMsgs = [{ by: 1, at: ago(400), t: `Hello ${P04.firstName}, a client looks for a data engineer. Open to talk?` }, { by: "them", at: ago(390), t: "Not now, thank you." },
@@ -90,8 +93,8 @@ test("J16: Answer in the Inbox", async ({ page, app, ids, plant }) => {
   const fahdMsgs = [{ by: "them", at: ago(2), t: "Hello, I apply for data roles. My CV is attached." }];
   await plant.doc("x.inbox", { c: {
     dragos: { ...waiting(3), msgs: dragosMsgs }, esra: { ...waiting(5), msgs: esraMsgs },
-    fahd: { ...waiting(2), own: null, need: null, msgs: fahdMsgs, application: { via: "Website form", at: ago(2), file: ["petra-quillane-cv.pdf, 2 pages", "180 KB"] } }, amelie: { ...answered, person: 8 }, bernard: { ...answered, person: 1 }, steven: { ...answered, person: 9 },
-    kevin: { ...answered, person: 4 }, ronny: { ...answered, person: 6 }, reginald: { ...answered, person: 0 }, rietje: { ...answered, person: 7, own: 1 } } });
+    fahd: { ...waiting(2), own: null, need: null, msgs: fahdMsgs, application: { via: "Website form", at: ago(2), file: ["petra-quillane-cv.pdf, 2 pages", "180 KB"] } }, amelie: answeredBy(8), bernard: answeredBy(1), steven: answeredBy(9),
+    kevin: answeredBy(4), ronny: answeredBy(6), reginald: answeredBy(0), rietje: { ...answeredBy(7), own: 1 } } });
 
   const waitingN = async () => Number(await at(page, "list").getAttribute("data-n-me"));
   await step("J16#1", async () => {

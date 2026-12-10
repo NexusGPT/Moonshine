@@ -249,6 +249,8 @@
   }
   function body(K, r) {
     const rec = Q.rec.get(r.id);
+    /* no record and none asked for (a reading of the lines again cleared it): the panel asks for its record again and fills when it comes */
+    if (rec === undefined) loadRec(K, r.id);
     if (rec === undefined || rec === null) return `<div data-cls-loading>${sec(K, "needs", "briefcase-business", "Needs", "", "", sk(2), "")}${sec(K, "contacts", "contact", "Contacts", "", "", sk(2), "")}${sec(K, "activity", "activity", "Latest activity", "", "", sk(2), "")}</div>`;
     if (rec.available === false || !rec.client) return `<div class="o01cls-note" data-cls-nores>${K.ic("cloud-off")}<span>${K.esc(rec.reason || "The copy does not hold this record")}</span><button class="btn sm" data-cls-recretry="${K.esc(r.id)}">${K.ic("rotate-cw")}Try again</button></div>`;
     const arg = "client=" + encodeURIComponent(r.name), nd = needsRows(K, r, rec);

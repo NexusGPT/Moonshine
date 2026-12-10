@@ -231,9 +231,10 @@
     RC.list = r.clients.filter(c => c && c.name).slice(0, 50).map((c, i) => ({ ...c, o: i, isClient: (+c.needs || 0) > 0 || (+c.openNeeds || 0) > 0, picture: logoOf(c.logo) })).sort((a, b) => (b.isClient === true) - (a.isClient === true) || a.o - b.o); redraw(K);
   }
   /* the client's first open CRM request is picked, as a click on it does, when the client is picked or when the list arrives after it;
-     its team (the contact's department) becomes the team. true when a request was picked (the page is drawn again). */
+     its team (the contact's department) becomes the team. true when a request was picked (the page is drawn again).
+     A job text already pasted or read from a file is kept: no request is picked over it. */
   function pickFirst(K, X) {
-    if (!XR || S.req != null || S.pool || !S.client || S.picked1 === S.client) return false;
+    if (!XR || S.req != null || S.pool || !S.client || S.picked1 === S.client || String(S.jd || "").trim() || S.file) return false;
     const held = new Set(X.needs.map(n => n.boId).filter(Boolean)), fi = RB.list.findIndex(b => b && b.c === S.client && !held.has(b.id));
     if (fi < 0) return false;
     const b = RB.list[fi]; S.picked1 = S.client; /* once per client: a request the person cleared is not picked again */
@@ -1202,7 +1203,7 @@
         /* empty-states r2 (popup "From a job description" of the empty Needs screen): a client and a pasted text (or a file's name) handed over; the
            popup then opens step 2. A text file's text arrives as the text; a PDF, Word or PowerPoint file arrives by its name on the Upload tab. */
         else if (pk.from === "jd") { const fl = pk.file && typeof pk.file === "object" ? { name: String(pk.file.name || "Job description"), text: !!pk.file.text } : false, tx = String(pk.jd || "");
-          Object.assign(S, { client: pk.client ? String(pk.client) : null, team: null, pool: !pk.client, req: null, reqObj: null, boId: null, place: null, carry: null, tab: fl && !tx ? "upload" : "paste", tpl: null, file: fl, jd: tx, title: "", titled: false, wby: null, reqNoText: false, ac: XR ? [] : S.ac, w: XR ? {} : S.w, drafted: false });
+          Object.assign(S, { client: pk.client ? String(pk.client) : null, team: null, pool: !pk.client, req: null, reqObj: null, boId: null, place: null, carry: null, tab: fl && !tx ? "upload" : "paste", tpl: null, file: fl, jd: tx, title: "", titled: false, wby: null, reqNoText: false, ac: XR ? [] : S.ac, w: XR ? {} : S.w, drafted: false, picked1: pk.client ? String(pk.client) : null }); /* the handed-over client's requests are not picked over the handed-over text */
           if (tx && !S.titled) S.title = guessTitle(X, tx) || ""; loadWeights(X); }
         /* 6 Dec (side bar, "New need for this client"): the flow opens with that client picked and nothing else decided */
         else if (pk.client) { /* 6 Dec (client page, "New need" on a team): the team of the client arrives picked; a team New need does not know yet is kept as a team typed in Moonshine */

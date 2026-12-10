@@ -217,6 +217,7 @@ for (const size of SIZES) { const SZ = size.join("x");
     await tap(P, ".e29-ov [data-ep-go]"); await P.pg.waitForTimeout(1100);
     const g = await ev(P, () => ({ cur: document.body.dataset.cur, st: window.APP.state(), ta: (document.querySelector("#view [data-s-jd]") || {}).value || "", paste: !!document.querySelector('#view [data-s-tab="paste"].on'), t: (document.querySelector("#view") || {}).innerText || "" }));
     say(g.cur === "o01-newneed" && g.st === "jd" && g.paste && g.ta === TXT && /Invented Client Helmway/.test(g.t), `ES-E12 ${SZ} "Read it" opens New need on its job description step with the client and the text handed over`, { cur: g.cur, st: g.st, paste: g.paste, text: g.ta === TXT, client: /Invented Client Helmway/.test(g.t) });
+    await shot(P, `newneed-jd-${size[0]}`);
     say(P.other.filter(x => /people-search/.test(x)).length === 0, `ES-E12 ${SZ} nothing is searched by the popup`, P.other.slice(n0));
     say(P.errs.length === 0, `ES-E12 ${SZ} no page error`, P.errs.slice(0, 2)); await close(P); }
   /* ---- E13: the popup "New sequence" (popup-sequence.html) ---- */

@@ -95,7 +95,7 @@
     return TH;
   }
   /* real mode: the conversations of the saved x.inbox, one thread per entry whose person is on the page. The person is the one
-     whose id the entry stored (`who`, as whoOf below), else the entry's place in K.P (`person`). An entry of a thread started on the
+     whose id the entry stored (`who`, as whoOf below); an entry with no `who` shows nobody (its place in K.P, `person`, is never read). An entry of a thread started on the
      page (an entry of `made` with the same id) is left to the made list (doc below): it shows only under the person whose id the made
      entry stored, and its `person` is never read. Each message keeps its writer
      (`by`: "them", or a place in K.T.members), its day and its time (an ISO time, or "HH:MM" with the day written as "8 December").
@@ -116,7 +116,8 @@
       const e = E[id]; if (!e || typeof e !== "object") return;
       /* a thread started on the page is drawn by the made list (doc, madeAt), under the person whose id it stored; never here by its place */
       if (M.has(id)) return;
-      const p = e.who != null ? ids.get(e.who) : Number.isInteger(e.person) && K.P[e.person] ? e.person : undefined; if (p == null) return;
+      /* only the person whose id the entry stored; a place alone (`person` with no `who`) names nobody */
+      const p = e.who != null ? ids.get(e.who) : undefined; if (p == null) return;
       const ms = [], all = (Array.isArray(e.msgs) ? e.msgs : []).filter(m => m && typeof m.t === "string").map(m => ({ m, w: msOf(m) }));
       let last = null; all.forEach(({ m, w }, i) => { const d = dayLabel(w, m.day); if (d && d !== last) { ms.push({ day: d }); last = d; }
         ms.push({ by: m.by === "them" ? "them" : Number.isInteger(m.by) ? m.by : 0, at: hhmm(w, m.at), t: m.t, ...(i === 0 && e.application && e.application.file ? { file: e.application.file } : {}) }); });

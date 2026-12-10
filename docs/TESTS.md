@@ -21,7 +21,7 @@ drive-client-records.mjs | green
 drive-client-review3.mjs | green
 drive-client-tabs.mjs | green
 drive-client.mjs | dropped: checked by J25 step 2, J25 step 3, J25 step 5 and J25 step 6 (journeys/specs/J25.spec.mjs: the way in from the Clients list, the frame with its nine tabs and the Overview tiles, a card unfolded, the pop-up with find, Open the tab and Escape)
-drive-clients-read7.mjs | todo: seed-drives-fixtures
+drive-clients-read7.mjs | green
 drive-clients.mjs | dropped: its counts, sorts, find hits and speed lines rest on the seed sample of 1,624 client lines, which this repository does not hold (its sample holds 5 clients); the Clients list itself, its strip of tiles, find box, columns, the count equal to the rows and the panel beside the list are checked by J25 step 1 and J25 step 2 (journeys/specs/J25.spec.mjs)
 drive-closed-everywhere.mjs | green
 drive-connections-cards.mjs | dropped: it checks the Connections cards of named providers (a messaging broker's accounts, a mail provider's status, a named people search's key and credits), which Moonshine does not draw; the neutral Connections screen is checked by J17 step 1 to J17 step 6
@@ -38,8 +38,8 @@ drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), 
 drive-empty-spacing.mjs | green
 drive-empty-sweep.mjs | green
 drive-empty-view-2.mjs | todo: app-fault
-drive-empty-view.mjs | todo: seed-drives-timeout
-drive-empty.mjs | todo: app-fault
+drive-empty-view.mjs | green
+drive-empty.mjs | green
 drive-file-viewer.mjs | dropped: it reads invented PowerPoint and Word files from journeys/seed-drives/fixtures/viewer/, a folder that is not in the repository; the viewer opened from a person's Files is checked by J26 step 2
 drive-found-once.mjs | green
 drive-home-first.mjs | green
@@ -92,8 +92,9 @@ drive-person-copy.mjs | green
 drive-person-full.mjs | dropped: it checks the "Get full info" button and its credit for the profile of one named outside people search (the invented profile carries that vendor's name as its source and the steps read that name on screen); the core names no outside people search
 drive-place-pick.mjs | green
 drive-profile.mjs | dropped: checked by J14 step 2 (score tab), J14 step 3 (passages, clear), J14 step 4 (dry-run message), J14 step 5 (note), J14 step 6 (add to the CRM), J14 step 7 (next person) and J22 step 5 (skip with a reason on the profile)
-drive-read-search.mjs | todo: seed-drives-timeout
-drive-review-fix-b.mjs | todo: app-fault
+drive-read-search-2.mjs | green
+drive-read-search.mjs | green
+drive-review-fix-b.mjs | green
 drive-run-size.mjs | dropped: it reads the run size through the credit sentence of one named outside people search and the answer shape of another; the core names no outside people search
 drive-search-all.mjs | green
 drive-search-keep.mjs | green
@@ -114,7 +115,7 @@ drive-small-texts.mjs | green
 drive-small-three.mjs | green
 drive-stale-page-need.mjs | green
 drive-stale-page-real.mjs | green
-drive-start.mjs | todo: seed-drives-timing
+drive-start.mjs | green
 drive-stored-places.mjs | green
 drive-table-speed.mjs | green
 drive-team.mjs | dropped: checked by J18 step 1 (figures, member panel), J18 step 2 (keys), J18 step 3 (invite, dry run), J18 step 4 and J18 step 5 (rules of contact, the wait) and J18 step 6 (bring a person back)
