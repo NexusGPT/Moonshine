@@ -984,6 +984,8 @@
     CL.dockKey = key;
     CL.dock = window.O01CALDOCK.create({ people: calPersons(X, ppl), criteria: sc.map(c => ({ id: c.id, name: c.name, w0: tot > 0 ? +w0[c.id] || 0 : 1 })), musts: (S.ac || []).filter(c => c.must).map(c => ({ id: c.id, name: c.name })),
       saved: (R.list || []).filter(e => e && e.a != null && e.b != null),
+      /* the footer's "Next" is quiet while the panel has pairs to show; filled again when the calibration cannot run or its weights were used */
+      onView(v) { const nb = document.querySelector("#view .o01nn-ft [data-s-next]"); if (nb) nb.classList.toggle("pri", v.step === "empty" || v.used); },
       onSave(list, w, applied) {
         const R2 = calR(); if (!R2.w0) R2.w0 = { ...S.w }; if (!("wby0" in R2)) R2.wby0 = S.wby;
         R2.list = list; R2.at = list.length; R2.skipped = false; R2.done = false; if (S.cal === "later") S.cal = "now";

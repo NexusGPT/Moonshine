@@ -64,9 +64,9 @@ if (window.O01MODE.mode === "real" && window.TEAM && Array.isArray(window.TEAM.m
 /* They
    leave too; a real need's criteria are the ones added to the model (New need, the Criteria screen, X.addCrit), kept in spec._add. */
 if (window.O01MODE.mode === "real" && !O01OWN() && window.DATA && Array.isArray(window.DATA.criteria)) window.DATA.criteria.length = 0;
-window.O01FOUNDRAW = new Map(window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people) ? window.DATA.people.filter(p => p && p.xf && p.id != null).map(p => [String(p.id), JSON.stringify(p)]) : []);
+window.O01FOUNDRAW = new Map(window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people) ? window.DATA.people.filter(p => p && p.xf && p.id != null && (O01OWN() || p.pdl || p.src === "crm")).map(p => [String(p.id), JSON.stringify(p)]) : []);
 /* every line of a found id as read, in order (O01FOUNDRAW keeps the last line's text only): two lines of one id each keep their own text */
-window.O01FOUNDRAWS = new Map(); if (window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people)) window.DATA.people.forEach(p => { if (p && p.xf && p.id != null) { const k = String(p.id); if (!window.O01FOUNDRAWS.has(k)) window.O01FOUNDRAWS.set(k, []); window.O01FOUNDRAWS.get(k).push(JSON.stringify(p)); } });
+window.O01FOUNDRAWS = new Map(); if (window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people)) window.DATA.people.forEach(p => { if (p && p.xf && p.id != null && (O01OWN() || p.pdl || p.src === "crm")) { const k = String(p.id); if (!window.O01FOUNDRAWS.has(k)) window.O01FOUNDRAWS.set(k, []); window.O01FOUNDRAWS.get(k).push(JSON.stringify(p)); } });
 if (window.O01MODE.mode === "real" && window.DATA && Array.isArray(window.DATA.people)) window.DATA.people.forEach(p => { if (p && (p.xf || O01OWN())) ["positions", "languages", "skills", "education", "evaluation", "to_check"].forEach(k => { if (!Array.isArray(p[k])) p[k] = []; }); });
 /* A people document of the database that a sample-mode page saved earlier still holds the built-in sample people (ids "sample-<n>"):
    in real mode they leave too; a stored person that is not an object leaves. */

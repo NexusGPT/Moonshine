@@ -131,3 +131,10 @@ html.still .o01cl2-sync svg.lucide-loader{animation:none}
 .o01cl2-dock{min-width:0;position:sticky;top:0;align-self:start}
 .o01cl2-dock .o01pp-rz{display:none}
 @media (max-width:1320px){.o01cl2-grid.o01cl2-pnon{grid-template-columns:236px minmax(0,1fr) 340px}}
+/* a need title in the Needs card wraps to two lines and the line under a name in the Contacts card (role, team) wraps too; words wrap whole */
+[data-cl2-card="needs"] .o01cl2-t b{white-space:normal;overflow:visible;text-overflow:clip}
+[data-cl2-card="contacts"] .o01cl2-t small{white-space:normal;overflow:visible;text-overflow:clip}
+/* in the Needs card the line under a need's title wraps onto a second line and is never cut; the state mark stays at the right, top-aligned with the title */
+[data-cl2-card="needs"] .o01cl2-r{align-items:flex-start}
+[data-cl2-card="needs"] .o01cl2-t small{white-space:normal;overflow:visible;text-overflow:clip}
+[data-cl2-card="needs"] .o01cl2-r>.pill{flex:none;margin-top:1px}

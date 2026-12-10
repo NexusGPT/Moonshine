@@ -1,31 +1,30 @@
 /* A scratch database for the schedule tests: ms_scratch_core_schedule_<pid>_<hex> on the local Postgres of the lane
-   (SCHEDULE_TEST_PG, else postgres://atlas@127.0.0.1:54329), made with app_state only, dropped at the end. */
+   (SCHEDULE_TEST_PG, else postgres://atlas@127.0.0.1:54329), made with app_state only, dropped at the end. It carries the
+   mark of journeys/lib/scratch-db.mjs, so a stopped test process drops it and the next start drops what a killed one left. */
 
-import { randomBytes } from "node:crypto";
-import pg from "pg";
 import { createDatabase } from "../../db/index.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
+import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
 
 const SERVER = process.env.SCHEDULE_TEST_PG || "postgres://atlas@127.0.0.1:54329";
 
 export async function scratchDatabase() {
-  const name = `ms_scratch_core_schedule_${process.pid}_${randomBytes(3).toString("hex")}`;
-  const admin = new pg.Client({ connectionString: `${SERVER}/postgres` });
-  await admin.connect();
-  await admin.query(`create database "${name}"`);
-  await admin.end();
-  const db = createDatabase({ connectionString: `${SERVER}/${name}`, applicationName: "schedule-test" });
-  await ensureState(db);
-  return {
-    db,
-    async drop() {
+  const scratch = await testScratchDb({ adminUrl: `${SERVER}/postgres`, prefix: "ms_scratch_core_schedule_" });
+  const db = createDatabase({ connectionString: scratch.url, applicationName: "schedule-test" });
+  const drop = async () => {
+    try {
       await db.close?.();
-      const a = new pg.Client({ connectionString: `${SERVER}/postgres` });
-      await a.connect();
-      await a.query(`drop database if exists "${name}" with (force)`);
-      await a.end();
-    },
+    } finally {
+      await scratch.drop();
+    }
   };
+  try {
+    await ensureState(db);
+  } catch (e) {
+    await drop();
+    throw e;
+  }
+  return { db, drop };
 }
 
 export async function putDoc(db, key, value) {

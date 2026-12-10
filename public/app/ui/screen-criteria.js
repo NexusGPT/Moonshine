@@ -159,7 +159,6 @@
   /* How Moonshine computes it: the rule of the criterion in decide.js (no AI). Words of a group are joined by OR, groups by AND or OR,
      a nice-to-have turns the number into points by IF steps, a must-have passes at its pass line. An edit writes X.model.rules[c.id]
      and saves "rules". A rule never edited is derived from the words of the criterion: it carries the mark "sample", like the step values. */
-  const UNIT = { years: "years", total: "years", found: "found", flag: "", level: "level" };
   function ruleBlock(K, m, c) {
     if (!m.ruleOf || !window.AppDecide) return "";
     const R = m.ruleOf(c), own = !!(m.rules && m.rules[c.id]), DEC = window.AppDecide, smp = t => `<em class="o01cr-smp" data-tip="${t}">sample</em>`;
@@ -169,9 +168,8 @@
       const gw = ["years", "found", "flag"].includes(pt.measure || "years");
       const gs = (pt.groups || []).map((g, gi) => `${gi ? `<button class="o01cr-dmj" data-cr-join="${pi}" data-tip="Groups joined by AND or by OR. Click to change">${pt.join === "or" ? "OR" : "AND"}</button>` : ""}<span class="o01cr-dmg">${g.not ? `<b class="o01cr-dmn">NOT</b>` : ""}${(g.words || []).map((w, wi) => `${wi ? `<i>or</i>` : ""}<span class="chip sm">${K.esc(w)}<button class="o01x" data-cr-rmw="${pi}:${gi}:${wi}" data-tip="Remove this word">${K.ic("x")}</button></span>`).join("")}<input class="o01cr-dmi" data-cr-addw="${pi}:${gi}" placeholder="or a word" spellcheck="false"></span>`).join("");
       const words = gw ? `<div class="o01cr-dmw">${gs}<button class="btn xs" data-cr-addg="${pi}">${K.ic("plus")}Add a group</button></div>` : "";
-      const u = UNIT[pt.measure || "years"];
-      const line = c.must ? `<div class="o01cr-dml"><span>Passes at</span><input type="number" min="0" step="1" class="o01cr-dmx" data-cr-min="${pi}" value="${pt.min == null ? 1 : pt.min}"><span>${u}</span></div>`
-        : (pt.steps || []).length ? `<div class="o01cr-dml">${[...pt.steps].map((st, si) => ({ st, si })).sort((a, b) => a.st.at - b.st.at).map(({ st, si }) => `<span class="o01cr-dmif"><b>IF</b><input type="number" min="0" step="1" class="o01cr-dmx" data-cr-at="${pi}:${si}" value="${st.at}"><span>${u} or more</span><b>THEN</b><input type="number" min="0" max="10" step="1" class="o01cr-dmx" data-cr-pts="${pi}:${si}" value="${st.s}"><span>points</span></span>`).join("")}${smp("Step values are a sample until the team sets them")}</div>` : "";
+      const line = c.must ? `<div class="o01cr-dml"><span>${K.esc(leastLine(pt))}</span></div>`
+        : (pt.steps || []).length ? `<div class="o01cr-dml"><span>${K.esc(countsLine(pt))}</span></div>` : "";
       return head + words + line;
     }).join("");
     return `<div class="o01cr-dm" data-cr-rule="${c.id}"><div class="o01cr-dmh"><b>How ${K.esc(window.APPBRAND.name)} computes it</b><span class="chip sm">${K.ic("calculator")}No AI</span>${own ? "" : smp("Derived from the words of the criterion until you edit it")}</div>${parts}</div>`;
@@ -199,14 +197,21 @@
       <div class="o01ybtn"><button class="btn pri" data-s-round>${K.ic("scale")}Calibrate</button></div>
       </section>`;
   }
+  /* the person's line under the name in "How a score is computed" takes two lines at most; past two lines whole words leave its end
+     and it ends in "…"; the full text stays in its tip. Measured on the drawn line (its height), nothing is stored. */
+  function fitWho(root) {
+    root.querySelectorAll(".o01ywho .t small[data-tip]").forEach(e => { const full = e.getAttribute("data-tip"), lh = parseFloat(getComputedStyle(e).lineHeight) || 16, two = () => e.getBoundingClientRect().height <= lh * 2 + 1;
+      e.textContent = full; if (two()) return; const w = full.split(" ");
+      for (let k = w.length - 1; k > 0; k--) { e.textContent = w.slice(0, k).join(" ").replace(/[\s,·&-]+$/, "") + "…"; if (two()) return; } });
+  }
   function example(K, m, top) {
     if (!top.length) return `<section class="card o01yc"><div class="mh"><h3>How a score is computed</h3></div><p class="muted" data-cr-nopeople>No person in this need yet: the score shows here with the first person.</p></section>`;
     const p = (C.pid && top.find(x => x.id === C.pid)) || top[C.p % top.length], allC = ok() && m.crit.every(c => m.read(p, c).computed);
     return `<section class="card o01yc"><div class="mh"><h3>How a score is computed</h3><span class="sp"></span><button class="btn icon sm" data-s-p="-1" data-tip="Previous person">${K.ic("chevron-left")}</button><button class="btn icon sm" data-s-p="1" data-tip="Next person">${K.ic("chevron-right")}</button></div>
-      <div class="o01ywho">${K.av(p, 34)}<div class="t"><b>${K.esc(p.short)}</b><small>${K.esc(p.current)}</small></div>${ok() ? K.ring(p, 34) : XX.noScore(34)}</div>
+      <div class="o01ywho">${K.av(p, 34)}<div class="t"><b>${K.esc(p.short)}</b><small data-tip="${K.esc(p.current)}">${K.esc(p.current)}</small></div>${ok() ? K.ring(p, 34) : XX.noScore(34)}</div>
       <div class="o01yx"><div class="th"><span>Criterion</span><span>Read</span><span>Read by</span><span>${allC ? "Result" : "Counts as"}</span><span>Weight</span><span>Points</span></div>
-        ${!ok() ? `<div><span class="e muted">No score yet</span></div>` : ""}${!ok() ? "" : m.musts.map(c => { const r = m.read(p, c); return `<div><span class="e">${K.esc(c.name)}</span><span>${yn(r)}</span><span class="num">${r.computed ? "computed" : pct(r.sure) + "%"}</span><span class="m ${r.status === "not_met" ? "out" : ""}">${r.status === "not_met" ? "out of the list" : "stays in the list"}</span></div>`; }).join("")}
-        ${!ok() ? "" : m.scored.map(c => { const r = m.read(p, c); return `<div><span class="e">${K.esc(c.name)}</span><span class="num">${r.v}/10</span><span class="num">${r.computed ? "computed" : pct(r.sure) + "%"}</span><span class="num">${m.counts(p, c).toFixed(1)}</span><span class="num">${Math.round(wShare(m, c))}%</span><span class="num b">${(m.pts(p, c) * 100 / (wTot(m) || 1)).toFixed(1)}</span></div>`; }).join("")}
+        ${!ok() ? `<div><span class="e muted">No score yet</span></div>` : ""}${!ok() ? "" : m.musts.map(c => { const r = m.read(p, c); const by = r.computed ? "computed" : pct(r.sure) + "%"; return `<div><span class="e">${K.esc(c.name)}</span><span>${yn(r)}<small class="o01cr-rb2">${by}</small></span><span class="num">${by}</span><span class="m ${r.status === "not_met" ? "out" : ""}">${r.status === "not_met" ? "out of the list" : "stays in the list"}</span></div>`; }).join("")}
+        ${!ok() ? "" : m.scored.map(c => { const r = m.read(p, c); const by = r.computed ? "computed" : pct(r.sure) + "%"; return `<div><span class="e">${K.esc(c.name)}</span><span class="num">${r.v}/10<small class="o01cr-rb2">${by}</small></span><span class="num">${by}</span><span class="num">${m.counts(p, c).toFixed(1)}</span><span class="num">${Math.round(wShare(m, c))}%</span><span class="num b">${(m.pts(p, c) * 100 / (wTot(m) || 1)).toFixed(1)}</span></div>`; }).join("")}
         <div class="sum"><span>Score</span><span></span><span></span><span></span><span class="num">100%</span><span class="num b" data-s-score>${ok() ? m.score(p) : "–"}</span></div></div>
       ${ok() ? wNote(K, m) : ""}<p class="o01yform">${allC ? "<b>Result</b> = the value the formula computes<br>Points = weight × result ÷ 10." : `<b>Counts as</b> = sure × value + (1 − sure) × ${m.S.neutral}<br><b>Points</b> = share of the weight × counts as ÷ 10`}</p></section>`;
   }
@@ -367,11 +372,6 @@
       ${yb ? `<div class="pe-l"><button class="ck only${pt.only ? " on" : ""}" data-a="only" data-i="${i}">${gic(pt.only ? "check-square" : "square")}${gic("filter")}only the roles kept by ${AZ[c.parts.indexOf(yb)]}, the computed rule</button><span class="w sml">The decision model reads less. A person with no kept role gets 0 and is not judged.</span></div>` : ""}
       <textarea class="ask" rows="2" data-in="ask" data-i="${i}" data-fid="ask-${i}" placeholder="The question the decision model answers, for example: can the person lead a negotiation alone?">${gesc(pt.ask)}</textarea></div>`;
   }
-  function atEd(pt, i, j, s) {
-    if (pt.measure === "level") return `<select class="sel xs" data-ch="stpat" data-i="${i}" data-j="${j}">${LEVEL16().map((l, k) => `<option value="${k}"${k === s.at ? " selected" : ""}>${l}</option>`).join("")}</select>`;
-    if (pt.measure === "flag") return `<small>${s.at ? "true" : "false"}</small>`;
-    return `<span class="atw"><em>≥</em><input class="num" data-in="stpat" data-i="${i}" data-j="${j}" data-fid="at-${i}-${j}" value="${s.at}" aria-label="From"><small>${pt.measure === "found" ? "found" : "y"}</small></span>`;
-  }
   function scaleEd(pt, i, c) {
     if (c.type === "must") {
       if (pt.kind === "read") return `<div class="gt"><span class="w">Passes when the decision model answers yes. Yes means</span><input class="txt" data-in="yes" data-i="${i}" data-fid="yes-${i}" value="${gesc(pt.yes)}" placeholder="what counts as yes"></div>`;
@@ -429,7 +429,6 @@
     const bits = l.map(x => { const o = r.parts[x.i]; const lb = x.pt.kind === "read" && o.pending ? jLabel(p0, x.pt) : o.label; return must ? `${gesc(lb)}` : `${AZ[x.i]} = ${gesc(lb)}${x.pt.kind === "calc" ? ` → ${o.pts} points` : ""}`; }).join(" · "), waitJ = l.some(x => x.pt.kind === "read" && r.parts[x.i] && r.parts[x.i].pending);
     return `${rows}${rules}<div class="f-x" data-cr-ex><span>Example</span>${gesc(p0.name)}: ${bits} → <b>${must && waitJ ? "not judged yet" : must ? (r.pass ? "passes" : "fails") : (l.length > 1 ? gesc(r.expr) : r.score + " of 10") + (r.fired.length ? `, then the IF rule gives ${r.score}` : "")}</b>${waitJ && !AppStore.off && (C.judge[p0.id] || {}).state !== "wait" && !!XX.judge ? `<button class="btn xs" data-cr-judge="${gesc(p0.id)}" data-tip="The decision model reads the sections of this person and answers the question">Ask the decision model</button>` : ""}</div>`;
   }
-  const exPts = pt => { const st = sorted16(pt), mid = st[Math.min(2, st.length - 1)] || { at: 0, s: 0 }, v = pt.measure === "years" || pt.measure === "total" ? mid.at + 1 : mid.at, hit = st.filter(x => v >= x.at).pop() || { s: 0 }; return `${atL(pt, v)} gives ${hit.s} points`; };
   /* addwin: the scale in plain words ("10 years or more gives 10", ..., "less gives 0"); a judged part: what each level looks like */
   function plainScale(pt) {
     if (pt.kind === "read") return [...(pt.levels || [])].sort((a, b) => b.s - a.s).map(l => `${l.s}: ${gesc(l.t || "not written yet")}`).join(" · ");
@@ -450,16 +449,12 @@
   const leastLine = pt => !pt ? "" : pt.kind === "read" ? `Passes when ${window.APPBRAND.name} answers yes; a person leaves the results only on a sure no.` : pt.measure === "flag" ? "Passes when it is true." : `Passes at ${mustCmp(pt).replace("≥ ", "")}${pt.measure === "years" || pt.measure === "total" ? " or more" : " or above"}.`;
   function levelsH(K, c) { if (!Array.isArray(c.lv) || !c.lv.length) c.lv = lv0(c); const m = XX && XX.model; return `${track(K, m, c, [])}<div class="o01cr-lvs">${c.lv.map((_, k) => level(K, m, c, [], k)).join("")}</div>`; }
   function hostScale(c, pt, must) {
-    if (must) return `<p class="g5-plain">${gesc(leastLine(pt))}</p>`;
-    const cl = countsLine(pt); return `${levelsH(GK, c)}${cl ? `<p class="g5-plain" data-cr-plain>${gesc(cl)}</p>` : ""}`;
+    if (must) return `<p class="g5-plain" data-cr-ro>${gesc(leastLine(pt))}</p>`;
+    const cl = countsLine(pt); return `${levelsH(GK, c)}${cl ? `<p class="g5-plain" data-cr-plain data-cr-ro>${gesc(cl)}</p>` : ""}`;
   }
   /* addwin: the points go down as the years go down; a step that breaks the order is refused and said */
   function orderOk(pt) { const st = sorted16(pt); for (let k = 1; k < st.length; k++) if (st[k].s < st[k - 1].s) return false; return true; }
   function ptsEd(pt, i) { return `<p class="g5-plain" data-cr-ro>${gesc(countsLine(pt) || ptsDesc(pt))}</p>`; } 
-  function ptsEdOld(pt, i) {
-    const unit = pt.measure === "found" ? "found" : pt.measure === "years" || pt.measure === "total" ? "years" : "";
-    return `<div class="g5-pt">${pt.steps.map((s, j) => s.at <= 0 && pt.measure !== "flag" ? `<div class="g5-pr" data-cr-otherwise><span class="w">otherwise</span>${gic("arrow-right")}<input class="num s" data-in="stps" data-i="${i}" data-j="${j}" data-fid="s-${i}-${j}" value="${s.s}" aria-label="Points otherwise"><span class="w">points</span></div>` : `<div class="g5-pr"><span class="w">from</span>${pt.measure === "level" ? atEd(pt, i, j, s) : pt.measure === "flag" ? `<b>${s.at ? "true" : "false"}</b>` : `<input class="num" data-in="stpat" data-i="${i}" data-j="${j}" data-fid="at-${i}-${j}" value="${s.at}" aria-label="From">`}<span class="w">${unit}</span>${gic("arrow-right")}<input class="num s" data-in="stps" data-i="${i}" data-j="${j}" data-fid="s-${i}-${j}" value="${s.s}" aria-label="Points"><span class="w">points</span>${j ? `<button class="x" data-a="steprm" data-i="${i}" data-j="${j}" aria-label="Remove this line">${gic("x")}</button>` : ""}</div>`).join("")}${pt.measure === "flag" ? "" : `<button class="mini wide" data-a="stepadd" data-i="${i}">${gic("plus")}another line</button>`}<p class="hint">A person gets the points of the last line reached. Example: ${exPts(pt)}.</p></div>`;
-  }
   const STOPW16 = new Set("the a an of in on at to for and or not with without no more when who has have had is are was were be person people years year experience least most points count counts counted do does did their that this than as by from into it its also only must should each every role roles work worked working".split(" "));
   const cleanW = w => w.trim().split(/\s+/).filter(x => x && !STOPW16.has(x)).join(" ");
   const mustWords = tx => /\b(must|required|mandatory|has to|needs to)\b/i.test(tx);
@@ -555,11 +550,11 @@
   const typ = (t, txt) => `<span class="g5-typ" data-t="${t}">${gic(t === "must" ? "shield-check" : "gauge")}${txt || ""}</span>`;
   function list16(K, X) {
     const m = X.model, tot = m.scored.reduce((a, c) => a + (m.S.w[c.id] || 0), 0) || 1;
-    const row = c => { const must = !!c.must, w = m.S.w[c.id] || 0, open = C.unf === c.id; return `<tr class="r${open ? " on" : ""}" data-type="${must ? "must" : "nice"}" data-cr-row="${c.id}" data-crit="${c.id}" aria-expanded="${open}"><td class="g5-cc"><b>${gesc(c.name)}${c.isNew ? `<em class="o01cr-smp" data-tip="This criterion is computed on the sample profiles of the need">sample</em>` : ""}</b><small>${gesc(c.def)}</small></td><td class="nr">${must ? `<span class="gatew">gate</span>` : `<b>${w}</b><small>${Math.round(w * 100 / tot)}% of the match</small>`}</td><td class="g5-go">${gic("chevron-right")}</td></tr>${open ? `<tr class="g5-u" data-detail="${c.id}"><td colspan="3"><div class="g5-uw"><div class="fml fmini">${formulaH(toDraft(m, c), true)}</div><button class="cb" data-cr-edit="${c.id}">${gic("pencil")}Edit</button></div></td></tr>` : ""}`; };
-    return `<section class="card o01ya o01cr-g16"><div class="mh"><h3>Assessment criteria</h3><span class="cntb">${m.crit.length}</span><span class="muted">${m.musts.length} must-haves · ${m.scored.length} nice-to-haves</span>${wTot(m) !== 100 ? `<span class="muted" data-cr-wnote>· weights add up to ${wTot(m)}, ${K.esc(window.APPBRAND.name)} rescales them to 100%</span>` : ""}${C.note ? `<span class="note">${gic("check")}${gesc(C.note)}</span>` : ""}<span class="sp"></span><button class="btn sm pri" data-cr-rb>${gic("plus")}Add criteria</button></div>
+    const row = c => { const must = !!c.must, w = m.S.w[c.id] || 0, open = C.unf === c.id; return `<tr class="r${open ? " on" : ""}" data-type="${must ? "must" : "nice"}" data-cr-row="${c.id}" data-crit="${c.id}" aria-expanded="${open}"><td class="g5-cc"><b>${gesc(c.name)}${c.isNew ? `<em class="o01cr-smp" data-tip="This criterion is computed on the sample profiles of the need">sample</em>` : ""}</b><small>${gesc(c.def)}</small></td><td class="nr">${must ? `<span class="gatew">${gic("shield-check")}Yes or no</span>` : `<b>${w}</b><small>${Math.round(w * 100 / tot)}% of the match</small>`}</td><td class="g5-go">${gic("chevron-right")}</td></tr>${open ? `<tr class="g5-u" data-detail="${c.id}"><td colspan="3"><div class="g5-uw"><div class="fml fmini">${formulaH(toDraft(m, c), true)}</div><button class="cb" data-cr-edit="${c.id}">${gic("pencil")}Edit</button></div></td></tr>` : ""}`; };
+    return `<section class="card o01ya o01cr-g16"><div class="mh"><h3>Assessment criteria</h3><span class="cntb">${m.crit.length}</span><span class="muted">${m.musts.length} must-have, ${m.scored.length} scored</span>${wTot(m) !== 100 ? `<span class="muted" data-cr-wnote>· weights add up to ${wTot(m)}, ${K.esc(window.APPBRAND.name)} rescales them to 100%</span>` : ""}${C.note ? `<span class="note">${gic("check")}${gesc(C.note)}</span>` : ""}<span class="sp"></span><button class="btn sm pri" data-cr-rb>${gic("plus")}Add criteria</button></div>
       <table class="tbl t5"><thead><tr><th>Criterion</th><th class="nr">Weight</th><th></th></tr></thead><tbody>
-      <tr class="g5-band"><td colspan="3">${typ("must", "Must-haves")}<small>a person must pass every one</small></td></tr>${m.musts.map(row).join("")}
-      <tr class="g5-band"><td colspan="3">${typ("nice", "Nice-to-haves")}<small>each one scores 0 to 10, weighted into the match</small></td></tr>${m.scored.map(row).join("")}
+      <tr class="g5-band"><td colspan="3">${typ("must", "Must-have, yes or no")}<small>A person leaves the results only on a sure no.</small></td></tr>${m.musts.map(row).join("")}
+      <tr class="g5-band"><td colspan="3">${typ("nice", "Scored from 0 to 10, with a weight")}<small>its weight sets its share of the match</small></td></tr>${m.scored.map(row).join("")}
       <tr class="addrow"><td colspan="3"><button data-cr-add>${gic("plus")}Add a criterion</button></td></tr></tbody></table></section>`;
   }
   /* Re-draw only the popup, in place: no entrance animation, the same scroll, the cursor in the same field. */
@@ -888,7 +883,7 @@
     title: "Criteria", icon: "list-checks", nav: "o01-criteria",
     states: [["loaded", "Criteria of the need: one opened"], ["unconfirmed", "Criteria not confirmed yet"], ["lines", "Every criterion folded"], ["scale", "A scale opened: 5 levels"], ["edit", "A level in two paragraphs, a level added"], ["add", `Add: a ${window.APPSERVICE.searchName} field`], ["add-intr", "Add: an intrinsic"], ["new-intr", "Add: a new intrinsic being named"], ["new-intr-made", "Add: the new intrinsic ready to add"], ["add-own", "Add: start from a sentence"], ["added", "The new criterion in the list"]],
     crumbs: K => { const n = openN(data(K)); return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}<a data-go="o01-need">${K.esc(n.need)}</a>${K.ic("chevron-right")}<b>Criteria</b>`; },
-    acts: K => `<button class="btn" data-go="o01-need">${K.ic("users")}<span class="lbl">People</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
+    acts: K => `<button class="btn" data-go="o01-need">${K.ic("users")}<span class="lbl">People</span></button><button class="btn${C.view === "calib" ? "" : " pri"}" data-go="o01-search" data-cr-newsearch>${K.ic("plus")}<span class="lbl">New search</span></button>`,
     html(K, st) {
       GK = K; const X = data(K), m = X.model;
       if (X.real && !X.open) return `<div class="o01 o01nd"><div class="o01col"><section class="card o01ptw big" data-cr-noneed><div class="o01nt-empty"><span class="tile t-soft">${K.ic("list-checks")}</span><b>No need yet</b><small>Criteria belong to a need. Create a need first, then write its criteria.</small><button class="btn sm pri" data-go="o01-newneed">${K.ic("plus")}New need</button></div></section></div></div>`;
@@ -948,8 +943,10 @@
       return C.view === "calib" ? calView(K, X) : main(K, X);
     },
     mount(root, K) {
+      fitWho(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitWho(root)); if (!window.O01CRFIT) { window.O01CRFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .o01ywho"); if (r) fitWho(r.closest(".scr") || document); }); }
       GK = K; const X = data(K), m = X.model;
       if (C.view === "calib") { const h = root.querySelector("[data-cr-dock]"); if (h && window.O01CALDOCK) calDock(K, X).mount(h); }
+      { const ns = document.querySelector("[data-cr-newsearch]"); if (ns) ns.classList.toggle("pri", C.view !== "calib"); } /* the top bar may be drawn before the view is known */
       root.addEventListener("click", e => { if (C.view === "calib" && e.target.closest("[data-cr-calx],[data-cal-hand]")) { e.stopImmediatePropagation(); calClose(K); } });
       if (C.back) { const ln = `<a class="lnk o01cr-back" data-go="o01-searches" data-arg="${K.esc(C.back)}" data-cr-back>${K.ic("arrow-left")}Back to the search</a>`; 
         if (root.firstElementChild) root.firstElementChild.insertAdjacentHTML("afterbegin", ln); const hd = root.querySelector("[data-rb-win] .rb-hd .sp"); if (hd) hd.insertAdjacentHTML("afterend", ln); K.icons(); }
@@ -994,7 +991,7 @@
           touch(c, t); if (c.id !== "draft") saveSpec(m);
         }
       });
-      root.addEventListener("change", e => { if (C.pop && inPop(e.target)) return popChange(e, K, X); const t = e.target; if (t.matches("[data-cr-min],[data-cr-at],[data-cr-pts]")) { const c = m.crit.find(x => x.id === t.closest("[data-cr-rule]").dataset.crRule), v = Math.max(0, Math.round(+t.value || 0)); if (!c) return; const R = ruleW(m, c), d = t.dataset; if (d.crMin) R.parts[+d.crMin].min = v; else { const [pi, si] = (d.crAt || d.crPts).split(":").map(Number), st = R.parts[pi].steps[si]; if (d.crAt) st.at = v; else st.s = Math.min(10, v); } ruleSaved(K, m); return; } if (t.matches("[data-s-team]")) { pref().team = t.checked; if (live()) AppStore.save("ui.criteria"); return; } if (t.matches("[data-s-w]")) { setW(m, t.dataset.sW, +t.value); again(K, true); } else if (t.matches("[data-s-aw]") && C.add) { C.add.w = +t.value; again(K, true); } });
+      root.addEventListener("change", e => { if (C.pop && inPop(e.target)) return popChange(e, K, X); const t = e.target; if (t.matches("[data-s-team]")) { pref().team = t.checked; if (live()) AppStore.save("ui.criteria"); return; } if (t.matches("[data-s-w]")) { setW(m, t.dataset.sW, +t.value); again(K, true); } else if (t.matches("[data-s-aw]") && C.add) { C.add.w = +t.value; again(K, true); } });
       root.addEventListener("click", e => {
         if (C.rb && !C.pop && e.target.closest("[data-rb-veil]")) return rbClick(e, K, X);
         if (e.target.closest("[data-cr-rb]")) { C.rb = { st: "empty", text: "", props: [], left: [], reason: "", anim: true, scroll: 0 }; C.note = ""; C.focus = "[data-rb-text]"; return again(K, true); }

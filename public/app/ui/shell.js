@@ -98,7 +98,7 @@
   const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0, "", "tab=people")}${kline("run", "o01-searches", "run", "Next run", esc(run(e.n)))}</div>`;
   /* need-close r1 (C4): the three dots of a need's line, shown on hover and on keyboard focus; the menu is the Needs page's own (screen-need.js O01NEEDCLOSE) */
   const sbDots = e => window.O01NEEDCLOSE ? `<button type="button" class="o01cl-dots" data-sb-dots aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${esc(e.n.need)}">${svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</button>` : "";
-  const nline = (e, on) => `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;
+  const nline = (e, on) => `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t" data-tip="${esc(e.n.need)}">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;
   const openNeedOf = () => X.open && M.flatMap(c => c.needs).find(e => e.n === X.open);
   const ctxEmpty = () => `<div class="o01cl-e"><b>No need yet</b><a data-sb-new>New need for this client</a></div>`;
   /* the count beside "Needs" follows the needs (a tester saw 5 beside a list of 6 after a need was made): it was drawn once, at start */

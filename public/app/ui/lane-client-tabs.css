@@ -82,3 +82,9 @@
 .o01cl2t-found:empty{display:none}.o01cl2t-found{order:2}.o01cl2t-find{order:3}
 .o01cl2t-pill{white-space:nowrap}
 @media (max-width:1320px){.o01cl2-panel .o01cl2-stats label{min-height:2.5em}}
+/* Everyone proposed, the need under a person: the need title reads whole on its line (cut only when longer than the column, with its full text in a
+   tip); the team and the date follow and wrap */
+.o01cl2-tr.o01cl2t-tr .o01cl2-who small.o01cl2t-nd{white-space:normal;overflow:visible;text-overflow:clip}
+.o01cl2t-nt{display:inline-block;max-width:100%;vertical-align:top;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01cl2t-th,.o01cl2-tr.o01cl2t-tr{column-gap:10px}
+.o01cl2t-rs small,.o01cl2t-rs small *{white-space:normal}

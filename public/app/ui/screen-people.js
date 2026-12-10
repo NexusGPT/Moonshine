@@ -464,7 +464,7 @@
     const skc = xs => xs && xs.length ? `<span class="o01pp-sks" data-pp-sks>${xs.map((x, i) => `<span class="o01cp"${i < 2 ? "" : " hidden"} data-tip="${K.esc(x)}">${mark(K, x)}</span>`).join("")}<span class="o01cp m num"${xs.length > 2 ? "" : " hidden"} data-tip="${K.esc(xs.slice(2).join(" · "))}">+${Math.max(0, xs.length - 2)}</span></span>` : na;
     const stCell = p => { const n = nms(p); if (isL(p) && p.removedAt) return `<span class="o01pp-gl">Gone since ${K.esc(dm(p.removedAt))}</span>`; if (isL(p) ? p.doNotContact : n.dnc) return `<span class="pill t-bad o01pp-dnc" data-tip="Do not contact: ${K.esc(window.APPBRAND.name)} offers no message, sequence or send for this person">${K.ic("ban")}Do not contact</span>`; return n.state ? `<span class="pill t-${tone(n.state.label)}"><span class="o01pp-pt">${K.esc(n.state.label === "Bench" ? "On the bench" : n.state.label)}</span></span>` : !isL(p) && !(p.bo && p.bo.id) ? `<span class="o01na o01pp-nobo">Not in the CRM</span>` : stPill(K, furthest(K, p)); }; 
     const avail = p => { const a = nms(p).availability; if (a == null || a === "") return na; return /^\d{4}-\d\d-\d\d/.test(a) ? `<span class="o01st"><b class="e">${Date.parse(a) > Date.now() ? "Free on " : "Since "}${K.esc(dm(a))}</b>${nms(p).state && nms(p).state.label === "Bench" ? `<small class="e">No mission yet</small>` : ""}</span>` : e(a); };
-    const own = p => { const o = isL(p) ? nms(p).owner : (ownerOf(K, p).n !== "Not stated" ? { name: fullOwner(ownerOf(K, p).n) } : null); return o && o.name ? `<span class="o01pp-own"><span class="av o01pp-avb" style="--s:22px">${K.esc(ini(o.name))}</span><span class="e" data-tip="${K.esc(o.name)}">${K.esc(o.name)}</span></span>` : na; }; /* review-fix-b P1: a name beyond two lines ends in dots, its full text in the tip */
+    const own = p => { const o = isL(p) ? nms(p).owner : (ownerOf(K, p).n !== "Not stated" ? { name: fullOwner(ownerOf(K, p).n) } : null); return o && o.name ? `<span class="o01pp-own"><span class="av o01pp-avb" style="--s:22px">${K.esc(ini(o.name))}</span><span class="e" data-tip="${K.esc(o.name)}" data-pp-own="${K.esc(o.name)}">${K.esc(o.name)}</span></span>` : na; }; /* fitChips shows the full name, or its short form, measured; the tip holds the full name */
     const ndChip = m => { const n = nd(m.n); return `<span class="o01pp-nd" data-pp-t="${K.esc(n.need)}" data-tip="${K.esc(`${n.need}, ${n.client} ${n.clientTeam}: ${STEPS[m.s]}, ${m.nc ? "no score until the assessment criteria are confirmed" : m.sc == null ? "not scored yet" : "score " + m.sc}`)}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span><i class="o01pp-dot t-${STONE[m.s]}">${K.ic(SIC[m.s])}</i>${m.nc ? data(K).noScore(16) : `<b class="num">${m.sc == null ? "?" : m.sc}</b>`}</span>`; };
     const bestOf = p => { const q = kpOf(K, p); return q ? bestM(K, q) : { sc: null }; };
     return fitCols([
@@ -481,7 +481,7 @@
       { id: "lang", g: "Profile", l: "Languages", w: 190, t: "list", v: p => nms(p).languages || [], td: p => cps(nms(p).languages, 2) },
       { id: "src", g: "Profile", l: "Source", w: 140, t: "enum", opts: Object.keys(SRC), v: p => isL(p) ? "CRM" : srcOf(K, p), td: p => { const s = isL(p) ? "CRM" : srcOf(K, p); return `<span class="o01pp-src s-${s.toLowerCase()}" data-tip="${SRC[s][1]}">${K.ic(SRC[s][0])}${s === "LinkedIn" ? (window.APPSERVICE.searchHead === "People search" ? "People search" : `${window.APPSERVICE.searchHead} search`) : s === "CRM" ? "CRM" : s}</span>`; } },
       { id: "owner", g: cons ? "Manager" : "Owner", l: cons ? "Manager" : "Owner", w: 136, t: "text", quick: true, v: p => (nms(p).owner || {}).name || "", td: own },
-      { id: "needs", g: "Needs", l: "In needs", ql: "Need", w: 206, t: "list", quick: !cons, v: p => mine(p).map(m => nd(m.n).need), td: p => { const m = mine(p); return m.length ? `<span class="o01pp-nds">${m.slice(0, 1).map(ndChip).join("")}${m.length > 1 ? `<span class="o01pp-more" data-tip="Also in ${K.esc(m.slice(1).map(x => nd(x.n).need).join(", "))}">+${m.length - 1}</span>` : ""}</span>` : `<span class="o01na">No need yet</span>`; } },
+      { id: "needs", g: "Needs", l: "In needs", ql: "Need", w: 206, cl: "o01pp-ndcol", t: "list", quick: !cons, v: p => mine(p).map(m => nd(m.n).need), td: p => { const m = mine(p); return m.length ? `<span class="o01pp-nds">${m.slice(0, 1).map(ndChip).join("")}${m.length > 1 ? `<span class="o01pp-more" data-tip="Also in ${K.esc(m.slice(1).map(x => nd(x.n).need).join(", "))}">+${m.length - 1}</span>` : ""}</span>` : `<span class="o01na">No need yet</span>`; } },
       { id: "count", g: "Needs", l: "Number of needs", w: 96, td: p => `<span class="o01pp-cnt num">${mine(p).length}</span>`, v: p => mine(p).length },
       { id: "best", g: "Needs", l: "Best score", w: 92, v: p => { const b = bestOf(p).sc; return b == null ? "" : b; }, td: p => { const b = bestOf(p); return mine(p).length ? sc(b.sc, 30, b.nc) : na; } },
       { id: "status", g: "Needs", l: "Furthest step", w: 140, v: p => { const q = kpOf(K, p); return q ? STEPS[furthest(K, q)] : ""; }, td: p => { const q = kpOf(K, p); return q && mine(p).length ? stPill(K, furthest(K, q)) : na; } },
@@ -519,6 +519,24 @@
         10 letters stay visible; else it leaves the chip (tile, state mark and score stay). The chip's tip carries the full title.
      All writes, then all reads, then all writes: two layouts for the whole table, never one per cell. */
   const ND0 = pg => [...pg.querySelectorAll(".o01pp-nds")].map(s => ({ cell: s.closest(".bc") })).filter(x => x.cell);
+  /* The Owner cell never ends in an ellipsis. The full name when it fits on one line; else the first name and the first letter of the last word
+     with a full stop; else the first name alone. Chosen by measuring the text in the cell (fitChips: at each draw, and again when the cell's width
+     changes), never by a count of letters. A leading title (Dr, Mme...) is not shown in a short form; a name written "LAST First" (the first word
+     in capitals, a later one not) reads the later word as the first name. A one-word name stays whole. The tip and the column's value (sort,
+     filter) keep the full name; nothing stored changes. */
+  const OTTL = /^(mr|mrs|ms|miss|mme|mlle|m|dr|prof|me|sir)\.?$/i, CAPW = x => /^\p{Lu}[\p{Lu}'’-]+$/u.test(x);
+  const ownForms = s => { const all = String(s || "").trim().split(/\s+/).filter(Boolean), w = all.filter((x, i) => !(i < all.length - 1 && OTTL.test(x)));
+    if (w.length < 2) return [all.join(" ")];
+    let given = w[0], fam = w[w.length - 1]; if (CAPW(w[0]) && !CAPW(fam)) { given = w.find(x => !CAPW(x)); fam = w[0]; }
+    return [all.join(" "), given + " " + [...fam][0] + ".", given]; };
+  /* the length of the start of a title that holds its first ten letters or digits; the whole title when it holds ten or fewer */
+  const TEN = t => { let c = 0; for (let i = 0; i < t.length; i++) if (/[\p{L}\p{N}]/u.test(t[i]) && ++c === 10) return i + 1; return t.length; };
+  function fitOwners(OW) {
+    OW.forEach(e => { const f = e.getAttribute("data-pp-own"); if (e.textContent !== f) e.textContent = f; });
+    let over = OW.filter(e => e.scrollWidth > e.clientWidth);
+    for (let k = 1; k < 3 && over.length; k++) { const f = over.map(e => ownForms(e.getAttribute("data-pp-own"))); over.forEach((e, i) => { if (f[i][k]) e.textContent = f[i][k]; });
+      over = over.filter((e, i) => f[i][k] && e.scrollWidth > e.clientWidth); }
+    CP.ownOver = over.length; /* a first name alone still wider than its cell: the ellipsis of the CSS stays its last resort */ }
   const room = c => { const cs = getComputedStyle(c); return c.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); };
   /* the cells are watched: a cell whose width changes after the draw (the columns fitted again, a column shown or hidden, a width dragged) and the
      page's fonts arriving each measure the chips again, once per frame */
@@ -526,15 +544,16 @@
   function fitChips() {
     const pg = document.querySelector(".o01pp-page"); if (!pg) return;
     if (!CP.chRO && window.ResizeObserver) { CP.chRO = new ResizeObserver(fitSoon); if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon); }
+    const OW = [...pg.querySelectorAll(".o01pp-own .e[data-pp-own]")];
     const SK = [...pg.querySelectorAll("[data-pp-sks]")].map(s => ({ s, cell: s.closest(".bc"), cs: [...s.children].filter(c => !c.classList.contains("m")), m: s.querySelector(".o01cp.m") })).filter(x => x.cell && x.m);
     if (CP.chRO) { if ((CP.chN || 0) > 800) { CP.chRO.disconnect(); CP.chSeen = new WeakSet(); CP.chN = 0; } /* lines gone from the list are let go now and then */
-      const seen = CP.chSeen || (CP.chSeen = new WeakSet()); new Set([...SK, ...ND0(pg)].map(x => x.cell)).forEach(c => { if (!seen.has(c)) { seen.add(c); CP.chN = (CP.chN || 0) + 1; CP.chRO.observe(c); } }); } /* a cell is watched once: no loop of first notices */
+      const seen = CP.chSeen || (CP.chSeen = new WeakSet()); new Set([...SK, ...ND0(pg), ...OW.map(e => ({ cell: e.closest(".bc") })).filter(x => x.cell)].map(x => x.cell)).forEach(c => { if (!seen.has(c)) { seen.add(c); CP.chN = (CP.chN || 0) + 1; CP.chRO.observe(c); } }); } /* a cell is watched once: no loop of first notices */
     const ND = [...pg.querySelectorAll(".o01pp-nds")].map(s => ({ s, cell: s.closest(".bc"), c: s.querySelector(".o01pp-nd[data-pp-t]"), m: s.querySelector(".o01pp-more") })).filter(x => x.cell && x.c);
     SK.forEach(x => { x.cs.forEach(c => { c.hidden = false; c.classList.remove("o01pp-cut1"); c.style.maxWidth = ""; }); x.m.hidden = false; x.m.textContent = "+9"; });
     ND.forEach(x => { if (!x.c.querySelector(".e")) { const e = document.createElement("span"); e.className = "e"; e.textContent = x.c.dataset.ppT; x.c.insertBefore(e, x.c.querySelector(".o01pp-dot")); } const e = x.c.querySelector(".e"); e.style.maxWidth = ""; const t = x.c.dataset.ppT || "";
-      x.p = document.createElement("span"); x.p.className = "e"; x.p.textContent = t.length > 10 ? t.slice(0, 10) + "…" : t; x.p.style.cssText = "position:absolute;visibility:hidden;max-width:none;overflow:visible"; x.c.appendChild(x.p); x.c.classList.add("o01pp-ndw"); });
+      x.p = document.createElement("span"); x.p.className = "e"; x.p.textContent = (k => k < t.length ? t.slice(0, k) + "…" : t)(TEN(t)); x.c.classList.remove("o01pp-ndnt"); x.p.style.cssText = "position:absolute;visibility:hidden;max-width:none;overflow:visible"; x.c.appendChild(x.p); x.c.classList.add("o01pp-ndw"); });
     SK.forEach(x => { x.W = room(x.cell); x.g = parseFloat(getComputedStyle(x.s).columnGap) || 0; x.w = x.cs.map(c => c.getBoundingClientRect().width); x.m1 = x.m.getBoundingClientRect().width; });
-    ND.forEach(x => { x.W = room(x.cell); x.g = parseFloat(getComputedStyle(x.s).columnGap) || 0; x.cw = x.c.getBoundingClientRect().width; x.ew = x.c.querySelector(".e").getBoundingClientRect().width; x.tw = x.p.getBoundingClientRect().width; x.mw = x.m ? x.m.getBoundingClientRect().width : 0; });
+    ND.forEach(x => { x.W = room(x.cell); x.g = parseFloat(getComputedStyle(x.s).columnGap) || 0; x.cw = x.c.getBoundingClientRect().width; x.ew = x.c.querySelector(".e").getBoundingClientRect().width; x.tw = x.p.getBoundingClientRect().width; x.mw = x.m ? x.m.getBoundingClientRect().width : 0; const tl = x.c.querySelector(":scope > .tile, :scope > .o01lgo"); x.tl = tl ? tl.getBoundingClientRect().width : 0; x.cg = parseFloat(getComputedStyle(x.c).columnGap) || 0; });
     SK.forEach(x => { x.m.textContent = "+99"; });
     SK.forEach(x => { x.m2 = x.m.getBoundingClientRect().width; });
     SK.forEach(x => { const n = x.w.length, mw = r => r < 10 ? x.m1 : x.m2; let k = n, used = x.w.reduce((a, v) => a + v, 0) + x.g * (n - 1);
@@ -542,11 +561,16 @@
       x.cs.forEach((c, i) => { c.hidden = i >= Math.max(k, 1); });
       if (!k) { x.cs[0].classList.add("o01pp-cut1"); if (n > 1) x.cs[0].style.maxWidth = Math.max(24, Math.floor(x.W - x.g - mw(n - 1))) + "px"; }
       const sh = Math.max(k, 1); x.m.hidden = sh >= n; x.m.textContent = "+" + (n - sh); x.m.setAttribute("data-tip", x.cs.slice(sh).map(c => c.getAttribute("data-tip")).join(" · ")); });
-    /* The title shows whole; else cut by an ellipsis while at least 10 letters and "…" fit (x.tw, drawn in the title's
-       own font); else it leaves the chip. The chip's tip holds the full title in every case */
-    ND.forEach(x => { x.p.remove(); x.c.classList.remove("o01pp-ndw"); const e = x.c.querySelector(".e"), room = x.W - (x.m ? x.g + x.mw : 0) - (x.cw - x.ew);
-      const whole = x.ew <= room, cut = !whole && x.tw <= room; if (cut) e.style.maxWidth = Math.floor(room) + "px"; else if (!whole) e.remove();
-      x.c.classList.toggle("o01pp-ndt", !whole && !cut); });
+    /* The title shows whole; else cut by an ellipsis while at least 10 letters (TEN counts letters, not characters) and "…" fit (x.tw, drawn in
+       the title's own font). Where the title would fall under ten letters, the client's tile leaves that chip (its client stays in the chip's tip)
+       and gives its width to the title; the "+N" and the step mark stay; else the title leaves the chip. The chip's tip holds the full title in every case */
+    ND.forEach(x => { x.p.remove(); x.c.classList.remove("o01pp-ndw"); const e = x.c.querySelector(".e"), room0 = x.W - (x.m ? x.g + x.mw : 0) - (x.cw - x.ew);
+      const fit = r => x.ew <= r ? "whole" : x.tw <= r ? "cut" : "";
+      let room = room0, how = fit(room0), noTile = false; if (!how && x.tl) { const r2 = room0 + x.tl + x.cg; if (fit(r2)) { room = r2; how = fit(r2); noTile = true; } }
+      x.c.classList.toggle("o01pp-ndnt", noTile);
+      if (how === "cut") e.style.maxWidth = Math.floor(room) + "px"; else if (!how) e.remove();
+      x.c.classList.toggle("o01pp-ndt", !how); });
+    fitOwners(OW);
   }
   function measureFit(K) { if (!COPY || panelOpen()) return; const bw = document.querySelector(".o01pp-page .o01bw"); if (!bw || !bw.clientWidth) return;
     const aw = bw.clientWidth; if (Math.abs(aw - (CP.aw || 0)) > 1) { CP.aw = aw; again(K); } }

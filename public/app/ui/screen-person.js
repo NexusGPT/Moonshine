@@ -468,19 +468,46 @@
     const facts = [rec.gender ? `<span>${K.ic("user")}${E(String(rec.gender).charAt(0).toUpperCase() + String(rec.gender).slice(1))}</span>` : "", Number.isInteger(rec.birthYear) ? `<span>${K.ic("cake")}Born in ${rec.birthYear}</span>` : ""].filter(Boolean).join("");
     return sec("Contact", p.vendor === "renidly" ? 0 : rows.length, rows.join("") + marks) + (facts ? `<section class="card o01pn-s" data-pn-found-facts><h3>From the search<span class="sp"></span><small class="o01pn-none">${E(rec.search ? "Found by " + rec.search : "Found by a search")}</small></h3><div class="o01pn-meta">${facts}</div></section>` : "");
   }
+  /* The last line of the "CRM record" card, as on a client's page (screen-client.js syncLine, the About card): when the copy last read this person and
+     "Sync now". The time: the copy's own last read of the person (detailSyncedAt) when its answer gives one, else the copy's last finished run
+     (syncedAt of the person's answer, else of the copy's status); in sample mode the sample copy's time. No time known: no line. A person not in the
+     CRM (found by a search only) has no line. "Sync now" starts the read the client's page starts (O01COPY.sync.start("manual")); while it runs the
+     line says so and the link is off; in sample mode no call is made: the running state shows for a moment, then "just now". */
+  const SY = { on: false, fail: false, at: 0, t: null, st: null, ask: false };
+  const inCrm = (K, p) => !!p && (REAL(K) ? !!(p.bo && p.bo.id) : !(p.xf || p.pdl || p.src === "found"));
+  const agoOf = iso => { const t = iso ? Date.parse(iso) : NaN; if (!isFinite(t)) return ""; const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 2 ? "just now" : m < 90 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  function syncIso(K, p) {
+    if (SY.at) return new Date(SY.at).toISOString();
+    const a = REAL(K) && p.bo && p.bo.id ? B.copy[p.bo.id] : null, C = window.O01COPY;
+    if (a && (a.detailSyncedAt || a.syncedAt)) return a.detailSyncedAt || a.syncedAt;
+    if (!SY.st && C && typeof C.peek === "function") { const k = C.peek("status"); if (k && k.available !== false) SY.st = k; }
+    if (!SY.st && !SY.ask && C && C.status) { SY.ask = true; Promise.resolve(C.status()).then(s => { SY.ask = false; if (s && s.available !== false) { SY.st = s; paintSync(K); } }, () => { SY.ask = false; }); }
+    return SY.st && SY.st.syncedAt ? SY.st.syncedAt : null;
+  }
+  const syncLine = (K, p) => { if (!inCrm(K, p)) return ""; const iso = syncIso(K, p), when = iso ? agoOf(iso) : "";
+    if (!when && !SY.on && !SY.fail) return `<div class="o01pn-sync" data-pn-syncline hidden></div>`;
+    return `<div class="o01pn-sync" data-pn-syncline>${K.ic(SY.on ? "loader" : "refresh-cw")}<span>${SY.on ? "Syncing with the CRM" : SY.fail ? "The sync did not start" : `Synced with the CRM ${K.esc(when)}`}</span><span class="sp"></span>${SY.on ? "" : `<button class="o01pn-syncnow" data-pn-syncnow>${SY.fail ? "Try again" : "Sync now"}</button>`}</div>`; };
+  const syncHere = () => !!document.querySelector("#view .scr.v-o01-person");
+  const paintSync = K => { const el = document.querySelector("#view [data-pn-syncline]"), p = syncHere() && person(K); if (el && p) { el.outerHTML = syncLine(K, p); if (K.icons) K.icons(); } };
+  function syncDone(K, ok) { clearTimeout(SY.t); SY.on = false; SY.fail = !ok; if (ok) SY.at = Date.now(); if (!syncHere()) return; const C = window.O01COPY;
+    if (ok && C && C.mode === "real") { SY.at = 0; SY.st = null; C.forget(); const p = person(K), id = p && p.bo && p.bo.id; if (id && B.ask[id] !== "loading") { delete B.ask[id]; readCrm(K, p); } again(K); } else paintSync(K); }
+  function syncPoll(K, n) { SY.t = setTimeout(() => { const C = window.O01COPY; if (!syncHere()) { SY.on = false; return; } C.forget(); Promise.resolve(C.status()).then(st => { if (st && st.run && n < 150) syncPoll(K, n + 1); else syncDone(K, true); }).catch(() => syncDone(K, false)); }, 4000); }
+  function syncNow(K) { const C = window.O01COPY; if (!C || !C.sync || SY.on) return; SY.on = true; SY.fail = false; paintSync(K);
+    if (C.mode !== "real") { SY.t = setTimeout(() => syncDone(K, true), 1400); return; }
+    Promise.resolve(C.sync.start("manual")).then(r => { if (r && r.available === false) return syncDone(K, false); syncPoll(K, 0); }).catch(() => syncDone(K, false)); }
   function recordReal(K, p) {
     if (!p.bo || !p.bo.id) return sec("CRM record", 0, `<p class="o01pn-none">Not in the CRM. This person was found outside the CRM.</p>`);
     const b = p.bo, raw = B.raw[b.id] || {}, st = B.ask[b.id], E = v => K.esc(dec(v)), ns = v => v == null || v === "" ? "Not stated" : v, wait = st === "loading" ? "Reading the CRM" : null;
     const f = [["Record", String(b.id).split(":").pop()], ["State in the CRM", b.state && b.state.label], ["Title", p.headline || ((p.positions || [])[0] || {}).title], ["Place", p.location], ["Availability", b.availability],
       ["Owner", b.owner && b.owner.name], ["In CRM since", bday(b.since)], ["Needs in the CRM", raw.inNeeds != null ? String(raw.inNeeds) : wait], ["Email", raw.email || wait], ["Phone", raw.phone || wait]];
-    return sec("CRM record", 0, `${raw.off ? offLine(K, raw.off) : ""}<div class="o01pn-rec">${f.map(([l, v]) => `<div><small>${l}</small><b class="e">${E(ns(v))}</b></div>`).join("")}</div>`);
+    return sec("CRM record", 0, `${raw.off ? offLine(K, raw.off) : ""}<div class="o01pn-rec">${f.map(([l, v]) => `<div><small>${l}</small><b class="e">${E(ns(v))}</b></div>`).join("")}</div>${syncLine(K, p)}`);
   }
   function record(K, p) {
     if (REAL(K)) return recordReal(K, p);
     const i = K.idx(p), pos = (p.positions || [])[0] || {}, E = v => K.esc(dec(v));
-    const f = [["Record", "BND-" + (40210 + i * 137)], ["Status in the CRM", "Candidate"], ["Current title", pos.title || "Not stated"], ["Company", pos.company || "Not stated"], ["Place", K.city(p) || p.location || "Not stated"], ["Availability", "From 2 January"], ["Daily rate wished", "650 to 720 EUR"], ["Last synced", "4 min ago"]];
+    const f = [["Record", "BND-" + (40210 + i * 137)], ["Status in the CRM", "Candidate"], ["Current title", pos.title || "Not stated"], ["Company", pos.company || "Not stated"], ["Place", K.city(p) || p.location || "Not stated"], ["Availability", "From 2 January"], ["Daily rate wished", "650 to 720 EUR"]];
     return sec("CRM record", 0, `<div class="o01pn-rec">${f.map(([l, v]) => `<div><small>${l}</small><b class="e">${E(v)}</b></div>`).join("")}</div>
-      <div class="o01pn-lab"><b>Documents</b></div><div class="o01pn-sk"><span class="chip">${K.ic("file-text")}CV from ${window.APPSERVICE.search}, generated</span><span class="chip">${K.ic("file-text")}Call notes, 2 December</span></div>`,
+      <div class="o01pn-lab"><b>Documents</b></div><div class="o01pn-sk"><span class="chip">${K.ic("file-text")}CV from ${window.APPSERVICE.search}, generated</span><span class="chip">${K.ic("file-text")}Call notes, 2 December</span></div>${syncLine(K, p)}`,
       `${SMP}<button class="btn sm" data-act="soon" data-tip="Not connected here: the record shows sample values">${K.ic("external-link")}Open in the CRM</button>`);
   }
   /* Messages: SAMPLE, made from the status in each need (the product has no message store per person yet). Newest first. */
@@ -607,9 +634,10 @@
       if (S.sheet) { const o = root.querySelector(".o01ov"); if (o) o.style.top = root.scrollTop + "px"; }
       root.addEventListener("click", e => {
         if (e.target.closest("a[href]")) return;
-        const t = e.target.closest("[data-pn-retry],[data-pn-add],[data-pn-tab],[data-pn-card],[data-pn-ch],[data-pn-addnote],[data-pn-to],[data-pn-st],[data-pn-ok],[data-pn-shut],[data-pn-ov]");
+        const t = e.target.closest("[data-pn-syncnow],[data-pn-retry],[data-pn-add],[data-pn-tab],[data-pn-card],[data-pn-ch],[data-pn-addnote],[data-pn-to],[data-pn-st],[data-pn-ok],[data-pn-shut],[data-pn-ov]");
         if (!t) return; const d = t.dataset, p = person(K); if (!p) return; const i = K.idx(p), X = data(K), D = my();
         e.stopPropagation();
+        if (t.hasAttribute("data-pn-syncnow")) { syncNow(K); return; }
         if (t.hasAttribute("data-pn-retry")) { const id = p.bo && p.bo.id; if (id && B.ask[id] !== "loading") { delete B.ask[id]; delete B.hist[id]; delete B.raw[id]; readCrm(K, p); again(K); } return; }
         if (t.hasAttribute("data-pn-ov")) { if (e.target === t) { S.sheet = false; again(K); } return; }
         if (t.hasAttribute("data-pn-shut")) { S.sheet = false; again(K); return; }

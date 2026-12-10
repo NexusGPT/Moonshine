@@ -31,6 +31,10 @@
     const by = new Map(ready.map(p => [p.id, p]));
     const S = { st: "choose", picked: null, ticks: [], noReason: false, other: "", editing: false, msg: "", result: null, before: null, named: [], skipChanged: false, blind: true, set: null, end: false, endOpen: false, acc: {}, used: null };
     let list = [], session = null, host = null, pr = null, msgT = null, lastRoom = -1;
+    /* the bar's "Round N · M people left" belongs to the pair on screen. N: the number of that pair (each new pair adds one, whatever the answer);
+       M: the people not yet shown when it appeared. Kept per answer in meta (beside list, so nothing saved changes shape), so an undone pair comes
+       back with its own N and M. The bar does not read the engine's live "shown" set: it holds the pair on screen once it is drawn and drops it on undo. */
+    const meta = [];
     const toA = e => e.k === "cannot" ? { ids: [e.a, e.b], cannotTell: true } : e.k === "same" ? { ids: [e.a, e.b], equal: true, reasons: e.reasons || [], other: e.other || "", noReason: !!e.noReason }
       : { ids: [e.a, e.b], best: e.k === "A" ? e.a : e.b, reasons: e.reasons || [], other: e.other || "", noReason: !!e.noReason };
     if (ready.length >= MIN && E) {
@@ -44,8 +48,9 @@
     const differs = ids => crit.filter(c => { const v = ids.map(id => by.get(id).scores[c.id] || 0); return Math.max(...v) - Math.min(...v) >= 2; }).map(c => c.id);
     function draw() {
       if (!session || S.set) return;
+      const no = list.length + 1, left0 = leftOf([]);
       const x = session.nextSet(2, { hold: true });
-      if (x) { S.set = { ids: x.ids, differs: x.differs }; return; }
+      if (x) { S.set = { ids: x.ids, differs: x.differs, no, left: left0 }; return; }
       /* the engine offers no pair (no two people left trade one criterion against another, or they score under its floor): the two people
          not shown yet with the best current assessment are compared, as the screen of before did. The engine's answer and its weights are unchanged. */
       const shown = new Set(session.state().shown), w = W();
@@ -53,8 +58,9 @@
       let left = open.filter(p => musts.every(m => !p.musts || p.musts[m.id] !== false));
       if (left.length < 2) left = open; 
       if (left.length < 2) { S.end = true; return; }
-      S.set = { ids: [left[0].id, left[1].id], differs: differs([left[0].id, left[1].id]), plain: true };
+      S.set = { ids: [left[0].id, left[1].id], differs: differs([left[0].id, left[1].id]), plain: true, no, left: left0 };
     }
+    const leftOf = ids => { const sh = new Set((session && session.state().shown) || []); return ready.filter(p => !sh.has(p.id) && !ids.includes(p.id)).length; }; /* the people not shown yet, read before the pair on screen is drawn (the first pair of 10 reads 10) */
     const leftN = () => { const sh = new Set((session && session.state().shown) || []); return ready.filter(p => !sh.has(p.id)).length; }; /* lead: the people of the need not shown yet, must-haves or not */
     function barNote() {
       if (!S.set || S.end) return "";
@@ -71,12 +77,12 @@
 
     /* ---- the thin bar ---- */
     function barHtml() {
-      const st = session.state(), q = st.quality || { value: 0, word: "just started", gainOfLast: 0 }, n = list.filter(e => e.k !== "cannot").length;
+      const st = session.state(), q = st.quality || { value: 0, word: "just started", gainOfLast: 0 }, rN = S.set && S.set.no ? S.set.no : list.length + 1, rM = S.set && S.set.left != null ? S.set.left : leftN();
       const g = list.length && q.gainOfLast ? `<span class="cd-gain ${q.gainOfLast > 0 ? "up" : "dn"}" data-cd-gain="${q.gainOfLast}">${q.gainOfLast > 0 ? "+" : ""}${q.gainOfLast}</span>` : "";
       return `<div class="cd-bar" data-cd-bar data-cal-nav><b class="cd-ttl">Calibration</b>
         <span class="cd-q" title="How good the calibration is: it rises as your answers agree"><span class="cd-ql">Quality</span><span class="cd-track"><i style="width:${q.value}%"></i><u title="Good enough to search"></u></span><b class="num" data-cd-quality="${q.value}">${q.value}%</b><span class="cd-qw" data-cd-qword>${esc(q.word)}</span>${g}</span>
-        <span class="cd-round" data-cd-round>Round ${n + 1} · ${leftN()} ${leftN() === 1 ? "person" : "people"} left</span>${barNote()}<span class="cd-sp"></span>
-        <button type="button" class="cd-sw" role="switch" aria-checked="${S.blind}" data-cd-blind title="Key N"><i></i>Names hidden</button>
+        <span class="cd-round" data-cd-round>Round ${rN} · ${rM} ${rM === 1 ? "person" : "people"} left</span>${barNote()}<span class="cd-sp"></span>
+        <button type="button" class="cd-sw" role="switch" aria-checked="${S.blind}" data-cd-blind title="Key N"><i></i>${S.blind ? "Names hidden" : "Names shown"}</button>
         ${S.end ? "" : `<button type="button" class="cd-tb cd-ico cd-learn${S.endOpen ? " on" : ""}" data-cd-learned aria-pressed="${S.endOpen}" aria-label="What ${esc(PN())} learned" title="What ${esc(PN())} learned">${LEARN}<span class="cd-lbl">What ${esc(PN())} learned</span><span class="cd-lbs">Learned</span></button>`}
         <button type="button" class="cd-tb cd-ico" data-cd-undo ${list.length ? "" : "disabled"} title="Undo (key Z)" aria-label="Undo">${UNDO}<span class="cd-lbl">Undo</span></button>
         ${cfg.onLater ? `<button type="button" class="cd-tb cd-later" data-cal-later>Calibrate later</button>` : ""}</div>`;
@@ -160,17 +166,31 @@
     }
     function mount(el) {
       host = el; ACTIVE = ctl;
-      if (!session) { el.innerHTML = `<div class="cd" data-cd>${emptyHtml()}</div>`; return; }
+      if (!session) { el.innerHTML = `<div class="cd" data-cd>${emptyHtml()}</div>`; view(); return; }
       draw();
       el.innerHTML = `<div class="cd" data-cd>${barHtml()}<div class="cd-stage" data-cd-stage>${S.end || S.endOpen ? endHtml() : `<div class="cd-pair"><div data-cd-col="a" data-cal-card="A"></div><div data-cd-col="b" data-cal-card="B"></div></div><div class="cd-dock" data-cd-dock data-state="${S.st}"><div class="cd-card" role="group" aria-label="Decision"><div class="cd-in">${dockHtml()}</div></div></div>`}</div></div>`;
       size(); shade();
       if (!S.end && !S.endOpen) {
         const [ca, cb] = el.querySelectorAll("[data-cd-col]");
         pr = window.O01CALPROF.pair(ca, cb, by.get(S.set.ids[0]), by.get(S.set.ids[1]), { blind: S.blind, criteria: crit, musts, weights: W(), unread, labels: ["Candidate A", "Candidate B"] });
-        focusSide(); fit(); room();
+        focusSide(); fit(); room(); mores(); if (pr) pr.level();
       }
-      wire();
+      wire(); tip(); view();
     }
+    /* About and each role description keep their short form; when the text is longer than shown, a "more" link opens it and "less" closes it
+       (a button: reachable by keys); none when the text fits */
+    function mores() {
+      if (!host) return;
+      host.querySelectorAll("[data-cd-col] .pk-clamp2, [data-cd-col] .pk-clamp3").forEach(el => {
+        const nx = el.nextElementSibling, has = nx && nx.hasAttribute("data-cd-more");
+        if (el.classList.contains("pk-open") || el.scrollHeight > el.clientHeight + 1) { if (!has) el.insertAdjacentHTML("afterend", '<button type="button" class="pk-more" data-cd-more aria-expanded="false">more</button>'); }
+        else if (has) nx.remove();
+      });
+    }
+    /* the tip of the "learned" button says the words the button shows at this width */
+    function tip() { const b = host && host.querySelector("[data-cd-learned]"); if (!b) return; const l = [...b.querySelectorAll(".cd-lbl, .cd-lbs")].find(e => getComputedStyle(e).display !== "none"); const w = l ? l.textContent : "What " + PN() + " learned"; b.title = w; b.setAttribute("aria-label", w); }
+    /* the host learns the state on screen, to draw its own buttons quiet while pairs are to be answered */
+    function view() { if (cfg.onView) { try { cfg.onView({ step: session ? (S.end || S.endOpen ? "end" : S.st) : "empty", used: !!S.used, end: !!S.end }); } catch (e) { /* the host's drawing only */ } } }
     /* the end card's shadow over its foot shows while content of its body lies under the foot */
     function shade() {
       const b = host && host.querySelector(".ce-body"), c = b && b.closest(".ce-card"); if (!b) return;
@@ -195,7 +215,7 @@
       focusSide(); room(); wireInput();
       if (document.activeElement && card.contains(document.activeElement) && !S.editing) document.activeElement.blur();
     }
-    function rebar() { const b = host.querySelector("[data-cd-bar]"); if (b) { const t = document.createElement("div"); t.innerHTML = barHtml(); b.replaceWith(t.firstElementChild); } }
+    function rebar() { const b = host.querySelector("[data-cd-bar]"); if (b) { const t = document.createElement("div"); t.innerHTML = barHtml(); b.replaceWith(t.firstElementChild); } tip(); }
     function say(m) { S.msg = m; clearTimeout(msgT); const s = host.querySelector("[data-cd-msg]"); if (s) s.innerHTML = WARN + esc(m); msgT = setTimeout(() => { S.msg = ""; const s2 = host && host.querySelector("[data-cd-msg]"); if (s2) s2.innerHTML = ""; }, 4000); }
     function wireInput() {
       const inp = host.querySelector("[data-cd-other]"); if (!inp) return;
@@ -211,20 +231,20 @@
 
     /* ---- actions ---- */
     function choose(k) { if (S.st !== "choose") return; S.picked = k; S.ticks = []; S.noReason = false; S.other = ""; S.editing = false; S.msg = ""; S.st = "why"; redock(true); }
-    function cannot() { if (S.st !== "choose") return; const ids = S.set.ids; session.answer({ ids, cannotTell: true }); list.push({ a: ids[0], b: ids[1], k: "cannot" }); save(); next(); }
+    function cannot() { if (S.st !== "choose") return; const ids = S.set.ids; session.answer({ ids, cannotTell: true }); list.push({ a: ids[0], b: ids[1], k: "cannot" }); meta.push({ no: S.set.no, left: S.set.left }); save(); next(); }
     function confirm() {
       if (!S.ticks.length && !S.other.trim() && !S.noReason) { say(EMPTY_MSG); return; }
       const ids = S.set.ids, k = S.picked === "a" ? "A" : S.picked === "b" ? "B" : "same", e = { a: ids[0], b: ids[1], k, reasons: S.ticks.slice(), other: S.other.trim(), noReason: S.noReason };
-      S.before = W(); S.named = S.ticks.slice(); S.result = session.answer(toA(e)); list.push(e); save();
+      S.before = W(); S.named = S.ticks.slice(); S.result = session.answer(toA(e)); list.push(e); meta.push({ no: S.set.no, left: S.set.left }); save();
       if (S.skipChanged) return next();
       S.st = "changed"; rebar(); redock(true); if (pr) pr.setAssessment(S.result.weights);
     }
     function next() { S.set = null; S.st = "choose"; S.picked = null; S.result = null; S.msg = ""; mount(host); }
     function undo() {
       if (!list.length) return;
-      if (S.st === "changed") { session.undo(); list.pop(); save(); S.st = "choose"; S.picked = null; S.result = null; rebar(); redock(true); if (pr) pr.setAssessment(W()); return; }
-      const last = list.pop(); session.release(); session.undo(); save();
-      S.set = { ids: [last.a, last.b], differs: differs([last.a, last.b]) }; S.end = false; S.endOpen = false; S.used = null; S.st = "choose"; S.picked = null; S.result = null; mount(host);
+      if (S.st === "changed") { session.undo(); list.pop(); meta.pop(); save(); S.st = "choose"; S.picked = null; S.result = null; rebar(); redock(true); if (pr) pr.setAssessment(W()); return; }
+      const last = list.pop(), lm = meta.length > list.length ? meta.pop() : null; session.release(); session.undo(); save();
+      S.set = { ids: [last.a, last.b], differs: differs([last.a, last.b]), no: lm && lm.no ? lm.no : list.length + 1, left: lm && lm.left != null ? lm.left : leftOf([]) }; S.end = false; S.endOpen = false; S.used = null; S.st = "choose"; S.picked = null; S.result = null; mount(host);
     }
     function blind(v) { S.blind = v; rebar(); if (pr) pr.setBlind(v); if (host.querySelector(".cd-card")) redock(false); }
     function act(t) {
@@ -243,6 +263,7 @@
       else if (d.ceAcc || d.ceRef) { S.acc[d.ceAcc || d.ceRef] = !!d.ceAcc; S.used = null; mount(host); }
       else if (t.hasAttribute("data-ce-use")) useWeights();
       else if (t.hasAttribute("data-ce-goon")) { S.endOpen = false; mount(host); }
+      else if (t.hasAttribute("data-cd-more")) { const el = t.previousElementSibling, open = !el.classList.contains("pk-open"); el.classList.toggle("pk-open", open); t.textContent = open ? "less" : "more"; t.setAttribute("aria-expanded", open); if (pr) pr.level(); room(); }
       else if (t.hasAttribute("data-cd-learned")) { S.endOpen = !S.endOpen; mount(host); }
     }
     function key(e) {
@@ -256,7 +277,7 @@
         if (k === "Escape") { e.preventDefault(); S.other = t.value; t.blur(); return true; }
         return false;
       }
-      if (k === "Enter" && t && t.tagName === "BUTTON" && host.contains(t)) return false;
+      if ((k === "Enter" || k === " ") && t && t.closest && t.closest("button, a, input, select, textarea, summary, [role='button'], [role='switch'], [role='checkbox'], [role='link'], [tabindex]")) return false; /* a focused control keeps its own Enter and Space */
       if (t && t.closest && t.closest("button, a, [role='button'], [tabindex]") && !host.contains(t)) return false;
       if (S.endOpen && !S.end && k === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); S.endOpen = false; mount(host); return true; }
       if (!session || S.end || S.endOpen) { if (k === "z" && list.length) { e.preventDefault(); undo(); return true; } return false; }
@@ -274,7 +295,7 @@
       openEnd: () => { if (session && host) { S.endOpen = true; mount(host); } }, /* the end card while pairs are left (a later "What Moonshine learned" button, and the click test) */
       saved: () => S.used ? { accepted: S.used.accepted.slice(), weights: { ...S.used.weights } } : null,
       calib: () => ({ picks: list.filter(e => e.k !== "cannot").map(e => ({ a: e.a, b: e.b, k: e.k })), w0: Object.fromEntries(crit.map(c => [c.name, c.w0])), at: new Date().toISOString() }),
-      resize: () => { if (host) { size(); fit(); room(); shade(); } },
+      resize: () => { if (host) { size(); fit(); room(); shade(); mores(); tip(); } },
       destroy() { clearTimeout(msgT); if (ACTIVE === ctl) ACTIVE = null; if (host) host.__cd = null; host = null; } };
     return ctl;
   }

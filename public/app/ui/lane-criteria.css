@@ -518,3 +518,21 @@ button.o01cr-sh:hover b{color:var(--blue-ink)}
 .o01crc{min-height:0}
 .o01crc-dock{min-width:0}
 .o01crc-st{padding:14px}
+
+/* in "How a score is computed" a criterion name wraps onto a second line inside its cell and is never cut, only between words (a single word wider
+   than the cell may break); the other columns keep their widths and stay on one line (screen.css .o01yx).
+   Below 1440 the column "Read by" leaves the table; its value is a second, smaller line under "Read" and the Criterion column takes the width. */
+.o01yx>div>span.e{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word;hyphens:manual;line-height:1.3}
+.o01yx .o01cr-rb2{display:none}
+@media (max-width:1439px){
+  .o01yx>div{grid-template-columns:minmax(0,1fr) 54px 58px 44px 40px}
+  .o01yx>div>span:nth-child(3){display:none}
+  .o01yx .m{grid-column:3 / 6}
+  .o01yx>div>span:nth-child(2){white-space:normal;line-height:1.25}
+  .o01yx .o01cr-rb2{display:block;font:400 10.5px/1.2 var(--font);color:var(--faint);white-space:nowrap}
+}
+/* the person's line under the name: two lines at most (fitWho in screen-criteria.js cuts past two lines at a word; full text in the tip) */
+.o01ywho .t small{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+/* a must-have's mark reads "Yes or no" with its shield, as in the New need step */
+.o01cr-g16 .gatew{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.o01cr-g16 .gatew .ic{width:12px;height:12px}

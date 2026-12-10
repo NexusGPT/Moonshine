@@ -1064,9 +1064,12 @@
      Run search runs it for this need through New search's own confirm step; with no sentence it runs the search written in chips; with neither it is off. */
   const SXPH = "Write who you look for, in one sentence, or start from one of the four ways.", SXOFF = "Write who you look for first";
   const SF = () => window.O01SEARCHFOR || null;
-  const sxDraft = n => { const f = SF(); return f ? f.draft(NKEY(n)) : ""; };
+  /* The key the Searches tab gives New search (its draft, its host) names this need only: NKEY is "client|title" for a need with no id, so a shared one
+     gets the need's uid (else its place) added, and the search is kept on the open need. Nothing stored is rewritten. */
+  const SKEY = n => { const k = NKEY(n), X = window.O01X, L = X && Array.isArray(X.needs) ? X.needs : []; if (!n || L.filter(m => m && NKEY(m) === k).length < 2) return k; return k + "#" + (n.uid != null ? n.uid : L.indexOf(n)); };
+  const sxDraft = n => { const f = SF(); return f ? f.draft(SKEY(n)) : ""; };
   const sxChips = (K, X, n) => { const g = X.groupsOf(n).filter(x => x.inc.length || x.exc.length); return g.length ? g : null; }; /* r12: this need's own search criteria (data.js X.groupsOf), never another need's */
-  const sxRun = (K, X, n, text) => { const f = SF(); if (!f) return; const t = String(text || "").trim(); if (!t && !sxChips(K, X, n)) return; if (NSX() && NSX().run(t)) return; f.run(NKEY(n), t); }; /* need-search (N1): read in the card, no page change */
+  const sxRun = (K, X, n, text) => { const f = SF(); if (!f) return; const t = String(text || "").trim(); if (!t && !sxChips(K, X, n)) return; if (NSX() && NSX().run(t)) return; f.run(SKEY(n), t); }; /* need-search (N1): read in the card, no page change */
   const NSX = () => window.O01NSX || null;
   const sxState = (b, on) => { if (!b) return; b.setAttribute("aria-disabled", String(!on)); if (on) b.removeAttribute("data-tip"); else b.dataset.tip = SXOFF; }; /* aria-disabled, not disabled: a disabled button gets no pointer, so its tip would not sit by it */
   function searchesHTML(K, X, n) {
@@ -1080,7 +1083,7 @@
       return `<div class="o01nt-slr o01nt-slk" data-s-sline="${j}" role="button" tabindex="0" data-tip="Open the ${k === 1 ? "person" : "people"} of this search"><span class="tile sm t-soft">${K.ic(s.ic || "search")}</span><span class="tx"><b>${K.esc(SN(s))}</b> · ${K.esc(s.sched || "")}</span><small class="num">${fmt(k)} ${k === 1 ? "person" : "people"}</small>${nw ? K.pill(fmt(nw) + " new", "info") : K.pill(s.state || "Scheduled", "mute")}</div>`; };
     const sxh = x => `<div class="o01nt-sxh"><span class="o01nt-lab">Who do you look for</span><span class="sp"></span><small>${REAL() ? `${window.APPSERVICE.searchHead} and CRM` : `${window.APPSERVICE.searchHead} and CRM · about 240 people`}</small>${x || ""}</div>`, H = NSX();
     /* need-search (N1): step 1, the sentence read in this card by New search's own code; the list stays under it */
-    if (H && H.s1On(NKEY(n))) return `${H.s1HTML(K, sxh)}<section class="card o01nt-sl">${ss.length ? ss.map(line).join("") : none(K, "search", "No search yet", "Write who you look for above, or start from one of the four ways.")}</section>${H.wayHTML(K)}`;
+    if (H && H.s1On(SKEY(n))) return `${H.s1HTML(K, sxh)}<section class="card o01nt-sl">${ss.length ? ss.map(line).join("") : none(K, "search", "No search yet", "Write who you look for above, or start from one of the four ways.")}</section>${H.wayHTML(K)}`;
     return `<section class="card o01nt-sx" data-s-run>${sxh()}
       ${mk ? `<div class="o01nt-sxi ${dr.trim() ? "o01nt-sxo" : ""}" data-s-sxchips>${mk}</div>` : ""}<label class="o01nt-sxq ${mk ? "under" : ""}"><span class="o01q o01nt-sxm"><span class="o01hl" data-s-sxhl aria-hidden="true">${K.esc(dr)}</span><textarea data-s-sq rows="2" spellcheck="false" autocomplete="off" aria-label="Who do you look for" placeholder="${SXPH}">${K.esc(dr)}</textarea></span></label>
       <div class="o01nt-sxf"><span class="o01nt-seg" role="group" aria-label="How to run it"><button class="on" aria-pressed="true">Search</button><button disabled aria-pressed="false" data-tip="Agents come in a later version">Agent</button></span><span class="chip sm">${K.ic("clock")}${REAL() ? (ss.length ? "As scheduled" : "No schedule yet") : "Every Monday 07:00"}</span><span class="sp"></span>${ways.map(([i, t, s]) => `<button class="btn xs" data-s-way="${s}" ${NSX() ? `data-nsx-way="${s}"` : `data-go="o01-search" data-arg="state=${s}&from=need-searches"`}>${K.ic(i)}${t}</button>`).join("")}<button class="btn sm pri" data-s-runsearch style="position:relative" aria-disabled="${!on}" ${on ? "" : `data-tip="${SXOFF}"`}>${K.ic("search")}Run search${K.kbd("mod ↵")}</button></div></section>
@@ -1089,11 +1092,11 @@
   /* the live parts of the Searches tab: the field keeps this need's draft as it is typed, Run search and Cmd or Ctrl with Enter run it, a search line opens its people */
   function mountSearches(root, K, X, n) {
     /* need-search (N9): the hosted screens are mounted by their own code; the tab is drawn again in place (no page change) */
-    if (NSX()) NSX().mount({ K, X, n, key: NKEY(n), list: () => searchesOf(X, n), panel: () => root.querySelector('[data-tp="searches"]'), repaint: anim => paintSearches(root, K, X, n, anim), fold: v => foldView(root, v) });
+    if (NSX()) NSX().mount({ K, X, n, key: SKEY(n), list: () => searchesOf(X, n), panel: () => root.querySelector('[data-tp="searches"]'), repaint: anim => paintSearches(root, K, X, n, anim), fold: v => foldView(root, v) });
     const card = root.querySelector('[data-tp="searches"] [data-s-run]'), cq = q => card ? card.querySelector(q) : null; /* need-search: at step 1 the list is wired with no typing card */
     const ta = cq("[data-s-sq]"), rb = cq("[data-s-runsearch]"), chips = cq("[data-s-sxchips]"), f0 = SF();
     if (f0 && f0.box && ta) f0.box(K, ta, cq("[data-s-sxhl]")); /* r12: what is typed is marked as in the New search box (screen.js, one reading) */
-    if (ta) ta.addEventListener("input", () => { const v = ta.value, f = SF(); if (f) f.setDraft(NKEY(n), v); sxState(rb, !!(v.trim() || sxChips(K, X, n))); if (chips) chips.classList.toggle("o01nt-sxo", !!v.trim()); });
+    if (ta) ta.addEventListener("input", () => { const v = ta.value, f = SF(); if (f) f.setDraft(SKEY(n), v); sxState(rb, !!(v.trim() || sxChips(K, X, n))); if (chips) chips.classList.toggle("o01nt-sxo", !!v.trim()); });
     if (ta) ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); sxRun(K, X, n, ta.value); } });
     if (rb) rb.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (rb.getAttribute("aria-disabled") === "true") { if (ta) ta.focus(); return; } sxRun(K, X, n, ta ? ta.value : ""); });
     const list = root.querySelector('[data-tp="searches"] .o01nt-sl'), open = el => { const s = searchesOf(X, n)[+el.dataset.sSline]; if (!s) return;

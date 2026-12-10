@@ -2,9 +2,16 @@
    the end. The administrator connection (JOURNEYS_ADMIN_URL, else DATABASE_URL) is only used to
    issue CREATE DATABASE and DROP DATABASE; it must name a database on this machine.
    The prefix of the made name is JOURNEYS_DB_PREFIX (default "ms_journeys_"). No connection string
-   is ever printed. */
+   is ever printed.
+   Each database made here carries a mark, a comment on the database: "scratch-mark" and the maker's process id,
+   host name and start time. A runner that is stopped (SIGINT, SIGTERM, an uncaught error once stopOnCrash() is
+   called) drops the databases it made before it exits (atStop). reapOrphans drops the databases of one prefix
+   whose mark names a process that no longer runs on this host; an unmarked database, another prefix or a
+   running maker is kept. */
 
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
+import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { REPO } from "./repo-copy.mjs";
@@ -38,6 +45,156 @@ export function scratchName(prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journ
   return `${prefix}${stamp}_${process.env.JOURNEYS_RUNNER_PID || process.pid}_${t}`.slice(0, 63);
 }
 
+const MARK_WORD = "scratch-mark";
+const STARTED = new Date(Date.now() - process.uptime() * 1000).toISOString();
+
+/** The mark of a database this process makes: its process id, the host name and the start time of this process. */
+export function scratchMark() {
+  return `${MARK_WORD} ${JSON.stringify({ pid: process.pid, host: os.hostname(), started: STARTED })}`;
+}
+
+/** The maker a comment names ({ pid, host, started }), or null when the comment is not a mark. */
+export function readMark(comment) {
+  if (typeof comment !== "string" || !comment.startsWith(`${MARK_WORD} `)) return null;
+  try {
+    const m = JSON.parse(comment.slice(MARK_WORD.length + 1));
+    return Number.isInteger(m?.pid) && m.pid > 0 && typeof m.host === "string" ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+function processRuns(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === "EPERM";
+  }
+}
+
+const SAFE_NAME = /^[a-z_][a-z0-9_]*$/;
+const quote = (text) => `'${text.replace(/'/g, "''")}'`;
+
+async function withAdmin(adminUrl, fn) {
+  assertLocal(adminUrl);
+  const { Client } = pgModule();
+  const c = new Client({ connectionString: adminUrl });
+  await c.connect();
+  try {
+    return await fn(c);
+  } finally {
+    await c.end();
+  }
+}
+
+/* What runs when the process is stopped: the drops of the databases it made and what a runner adds (its app). */
+const stops = new Set();
+let signalsSet = false;
+let stopping = null;
+
+function stopAll() {
+  if (!stopping) {
+    stopping = (async () => {
+      for (const fn of [...stops].reverse()) {
+        try { await fn(); } catch (e) { console.error(`scratch-db: at stop: ${e.message}`); }
+      }
+    })();
+  }
+  return stopping;
+}
+
+function exitAfterStop(code) {
+  const guard = setTimeout(() => process.exit(code), 15000);
+  guard.unref();
+  stopAll().then(() => process.exit(code));
+}
+
+/** Runs `fn` when the process gets SIGINT or SIGTERM (and on an uncaught error after stopOnCrash()); the last added runs
+    first. Answers the function that takes it back. */
+export function atStop(fn) {
+  stops.add(fn);
+  if (!signalsSet) {
+    signalsSet = true;
+    process.on("SIGINT", () => exitAfterStop(130));
+    process.on("SIGTERM", () => exitAfterStop(143));
+  }
+  return () => stops.delete(fn);
+}
+
+let crashSet = false;
+/** A runner's uncaught error also runs the stops before the process exits (exit 1). */
+export function stopOnCrash() {
+  if (crashSet) return;
+  crashSet = true;
+  const crash = (e) => {
+    console.error(`scratch-db: uncaught: ${e?.stack || e}`);
+    exitAfterStop(1);
+  };
+  process.on("uncaughtException", crash);
+  process.on("unhandledRejection", crash);
+}
+
+/** Makes an empty database `name`, marks it and drops it when the process is stopped. Answers its drop (one drop, however
+    often it is called). */
+async function makeMarked(adminUrl, name) {
+  if (!SAFE_NAME.test(name)) throw new Error(`scratch-db: ${name} is not a database name of letters, digits and underscores`);
+  await withAdmin(adminUrl, async (c) => {
+    await c.query(`create database ${name}`);
+    await c.query(`comment on database ${name} is ${quote(scratchMark())}`);
+  });
+  let dropping = null;
+  let untie = () => {};
+  const drop = () => {
+    if (!dropping) {
+      dropping = withAdmin(adminUrl, (c) => c.query(`drop database if exists ${name} with (force)`)).then(() => { untie(); });
+    }
+    return dropping;
+  };
+  untie = atStop(drop);
+  return drop;
+}
+
+/**
+ * Drops the databases of `prefix` whose mark names a process that no longer runs on this host. Keeps an unmarked
+ * database, one marked on another host and one whose maker runs.
+ * @returns {Promise<string[]>} the names dropped
+ */
+export async function reapOrphans({ adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_" } = {}) {
+  if (!SAFE_NAME.test(prefix)) throw new Error("scratch-db: the prefix must be lower-case letters, digits and underscores");
+  const host = os.hostname();
+  return withAdmin(adminUrl, async (c) => {
+    const r = await c.query(
+      "select datname, shobj_description(oid, 'pg_database') as mark from pg_database where datname like $1 order by 1",
+      [`${prefix.replace(/_/g, "\\_")}%`],
+    );
+    const dropped = [];
+    for (const { datname, mark } of r.rows) {
+      const m = readMark(mark);
+      if (!m || m.host !== host || m.pid === process.pid || processRuns(m.pid)) continue;
+      if (!datname.startsWith(prefix) || !SAFE_NAME.test(datname)) continue;
+      await c.query(`drop database if exists ${datname} with (force)`);
+      dropped.push(datname);
+    }
+    return dropped;
+  });
+}
+
+/**
+ * A scratch database for a test file: <prefix><pid>_<hex>, empty, marked, dropped when the process is stopped.
+ * SCRATCH_DB_PREFIX, when set, takes the place of `prefix`. The databases of the prefix left by a stopped process are
+ * dropped first (reapOrphans).
+ * @returns {Promise<{ name: string, url: string, drop: () => Promise<void> }>}
+ */
+export async function testScratchDb({ adminUrl = process.env.DATABASE_URL, prefix } = {}) {
+  if (!adminUrl) throw new Error("scratch-db: set DATABASE_URL (a database on this machine)");
+  const p = process.env.SCRATCH_DB_PREFIX || prefix;
+  await reapOrphans({ adminUrl, prefix: p });
+  const name = `${p}${process.pid}_${randomBytes(3).toString("hex")}`;
+  const drop = await makeMarked(adminUrl, name);
+  return { name, url: urlFor(adminUrl, name), drop };
+}
+
 function urlFor(adminUrl, name) {
   const u = assertLocal(adminUrl);
   u.pathname = `/${name}`;
@@ -52,27 +209,8 @@ export async function createScratchDb({ repoRoot, adminUrl = process.env.JOURNEY
   if (!adminUrl) throw new Error("scratch-db: set JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine)");
   assertLocal(adminUrl);
   const name = scratchName(prefix, tag);
-  const { Client } = pgModule();
-  const admin = new Client({ connectionString: adminUrl });
-  await admin.connect();
-  try {
-    await admin.query(`create database ${name}`);
-  } finally {
-    await admin.end();
-  }
+  const drop = await makeMarked(adminUrl, name);
   const url = urlFor(adminUrl, name);
-  let dropped = false;
-  const drop = async () => {
-    if (dropped) return;
-    dropped = true;
-    const c = new Client({ connectionString: adminUrl });
-    await c.connect();
-    try {
-      await c.query(`drop database if exists ${name} with (force)`);
-    } finally {
-      await c.end();
-    }
-  };
   try {
     const runner = await import(pathToFileURL(path.join(repoRoot, "server/app/migrations/runner.mjs")).href);
     const applied = await runner.up({ connectionString: url, allowRemote: false });

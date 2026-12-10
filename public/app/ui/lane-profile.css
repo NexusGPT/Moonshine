@@ -72,7 +72,7 @@
 /* the other needs of this person */
 .o01pf-also{display:flex;align-items:center;gap:6px;min-width:0;flex:0 1 auto}
 .o01pf-also>small{color:var(--faint);font-size:11.5px;flex:none}
-.o01pf-on{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 4px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12px;color:var(--text);min-width:0;max-width:200px;cursor:pointer}
+.o01pf-on{display:flex;align-items:center;gap:6px;height:28px;padding:0 9px 0 4px;border:1px solid var(--line);border-radius:9px;background:#fff;font-size:12px;color:var(--text);min-width:0;cursor:pointer}
 .o01pf-on:hover{background:var(--hover)}
 .o01pf-on .tile.xs,.o01pf-on .o01lgo{flex:none}
 .o01pf-on b{font:600 11.5px/1 var(--num);color:var(--sub);flex:none}
@@ -317,7 +317,6 @@
   .o01pf-id{grid-template-columns:96px minmax(0,1fr) auto;column-gap:16px}
   .o01pf-id>.av{--s:96px!important;width:96px;height:96px}
   .o01pf-ban{padding-left:136px}
-  .o01pf-on{max-width:140px}
   .o01pf-jump>button{padding:0 7px}
   .o01pf-jh>span{display:none}
   .o01pf-bh .btn{flex:none}
@@ -479,3 +478,9 @@
 .o01pf-page.quiet .o01rs-hb.rise,.o01pf-page .o01rs-hb.rise{animation:o01rs-rise .16s var(--ease)!important}
 @media (prefers-reduced-motion:reduce){html .o01pf-page.quiet .o01rs-hb.rise,html .o01pf-page .o01rs-hb.rise{animation:none!important}}
 html.still .o01pf-page.quiet .o01rs-hb.rise,html.still .o01pf-page .o01rs-hb.rise{animation:none!important}
+
+/* a label of "Also in" has no fixed cap: it takes the room the bar has before the spacer; when the bar is really full, fitAlso (screen-profile.js)
+   cuts it at a word and its tip holds the full name. */
+.o01pf-on{flex:0 1 auto}
+.o01pf-on>.e{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01pf-bar>.sp{flex:1 1 0;min-width:0}

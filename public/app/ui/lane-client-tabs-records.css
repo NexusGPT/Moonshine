@@ -95,3 +95,17 @@
 .o01cl2r-files [data-cl2r-file]{cursor:pointer}
 .o01cl2r-files [data-cl2r-file].on{background:var(--inset)}
 @media (max-width:1320px){.o01cl2-grid.o01cl2r-view{grid-template-columns:236px minmax(0,1fr) min(44%,460px)}}
+/* Contacts. Role and Team wrap at a word and are never cut; the e-mail has its own line under the name, across the Person, Role and Team columns
+   (reads whole); where it still cannot, it ends in "…" and its tip holds the address. The buttons stay at the right. */
+.o01cl2r-crow{row-gap:2px}
+.o01cl2r-crow>.o01cl2r-role,.o01cl2r-crow>.o01cl2r-tm{white-space:normal;overflow:visible;overflow-wrap:normal}
+.o01cl2r-crow>.o01cl2r-emc{grid-column:1 / 5;grid-row:2;padding-left:40px;min-width:0;overflow:hidden}
+.o01cl2r-crow>.o01cl2-who{grid-row:1;grid-column:1}.o01cl2r-crow>.o01cl2r-role{grid-row:1;grid-column:2}.o01cl2r-crow>.o01cl2r-tm{grid-row:1;grid-column:3}
+.o01cl2r-crow>span:nth-last-child(2){grid-row:1;grid-column:4}.o01cl2r-crow>.o01cl2r-ca{grid-row:1;grid-column:5}
+.o01cl2r-emc .o01cl2r-em{display:block;font:400 12px/1.25 var(--font);color:var(--faint);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:-4px}
+@container (max-width:560px){
+  .o01cl2r-crow>.o01cl2r-emc{grid-column:1 / 3}
+  .o01cl2r-crow>span:nth-last-child(2){grid-column:2}.o01cl2r-crow>.o01cl2r-ca{grid-column:3}
+  .o01cl2r-emc .o01cl2r-em{display:block!important}
+  .o01cl2r-sub2{white-space:normal!important;overflow:visible!important}
+}

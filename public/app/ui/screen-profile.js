@@ -126,10 +126,20 @@
         <button class="btn" data-pf-skip ${s < 0 || X.needClosed(X.open) ? "disabled" : ""}>${K.ic("minus")}Skip${K.kbd("X")}</button>
         ${canC(K, p) ? "" : "<!--"}<button class="btn" data-pf-seq>${K.ic("workflow")}${sq != null ? "In the sequence " + K.esc(SEQS[sq][0]) : s >= 2 ? `In the sequence ${window.APPSERVICE.networkHead} first touch` : "Add to a sequence"}</button>${canC(K, p) ? "" : "-->"}
         ${X.real && !b ? (cwAsk(K), `<button class="btn" ${cwOn() && !S.cwBusy ? "data-pf-crm" : `disabled data-tip="${K.esc(S.cwBusy ? "Writing to the CRM" : cwWhy())}"`}>${K.ic(S.cwBusy ? "loader" : "database")}Add to the CRM</button>`) : `<button class="btn" data-pf-crm ${b ? "data-pf-tab=\"crm\"" : ""}>${K.ic(b ? "external-link" : "database")}${b ? "CRM record" : "Add to the CRM"}</button>`}
-        <span class="sp"></span>${also.length ? `<div class="o01pf-also"><small>Also in</small>${also.map(o => `<span class="o01pf-on" data-pf-need="${X.needs.indexOf(o.n)}" data-tip="${K.esc(o.n.need + ", " + o.n.client + ": " + o.st.toLowerCase() + (o.sc == null ? ", no score yet" : ", score " + o.sc) + ". Sample: open this need")}">${window.O01LOGO(K, o.n, "xs")}<span class="e">${K.esc(o.n.need)}</span>${o.cl ? `<span class="pill t-${o.cl.tone === "ink" ? "ink" : "mute"}" data-pf-closed>${K.esc(o.cl.text)}</span>` : o.sc == null ? "" : `<b class="num">${o.sc}</b>`}</span>`).join("")}</div>` : ""}</div>${S.rs && S.rs.pi === S.pi ? `<div class="o01rs-hb ${S.rs.fresh ? "rise" : ""}" data-pf-rs><div data-pf-rsline></div><button class="btn sm" data-pf-rsundo>Undo</button><button class="btn pri sm" data-pf-rssave disabled>Save<span class="kbds"><kbd>↵</kbd></span></button></div>` : ""}</section>`;
+        <span class="sp"></span>${also.length ? `<div class="o01pf-also"><small>Also in</small>${also.map(o => `<span class="o01pf-on" data-pf-need="${X.needs.indexOf(o.n)}" data-tip="${K.esc(o.n.need + ", " + o.n.client + ": " + o.st.toLowerCase() + (o.sc == null ? ", no score yet" : ", score " + o.sc) + ". Sample: open this need")}">${window.O01LOGO(K, o.n, "xs")}<span class="e" data-pf-full="${K.esc(o.n.need)}">${K.esc(o.n.need)}</span>${o.cl ? `<span class="pill t-${o.cl.tone === "ink" ? "ink" : "mute"}" data-pf-closed>${K.esc(o.cl.text)}</span>` : o.sc == null ? "" : `<b class="num">${o.sc}</b>`}</span>`).join("")}</div>` : ""}</div>${S.rs && S.rs.pi === S.pi ? `<div class="o01rs-hb ${S.rs.fresh ? "rise" : ""}" data-pf-rs><div data-pf-rsline></div><button class="btn sm" data-pf-rsundo>Undo</button><button class="btn pri sm" data-pf-rssave disabled>Save<span class="kbds"><kbd>↵</kbd></span></button></div>` : ""}</section>`;
   }
 
   /* ---------------- the profile of the people search, in its own structure ---------------- */
+  /* a label of "Also in" takes the room the bar has; only when the bar is really full is it cut, at a word, ending in "…".
+     The full need name stays in data-pf-full and in the label's tip. Measured on the drawn label (scrollWidth against clientWidth); nothing is stored. */
+  function fitAlso(root) {
+    const es = [...root.querySelectorAll(".o01pf-also .e[data-pf-full]")], k = new Map(es.map(e => [e, e.getAttribute("data-pf-full").split(" ")]));
+    es.forEach(e => { e.textContent = e.getAttribute("data-pf-full"); });
+    /* while a label is cut, the label with the most words left loses its last word (the longest gives way first), then all are measured again */
+    for (let guard = 0; guard < 40; guard++) { if (!es.some(e => e.scrollWidth > e.clientWidth)) return;
+      const e = es.filter(x => k.get(x).length > 1).sort((a, b) => k.get(b).join(" ").length - k.get(a).join(" ").length)[0]; if (!e) return;
+      const w = k.get(e).slice(0, -1); k.set(e, w); e.textContent = w.join(" ").replace(/[\s,·&-]+$/, "") + "…"; }
+  }
   const span = (f, t) => { const a = +f || 0, now = t === "now", b = now ? YEAR : +t || 0; if (!a && !b) return ""; if (!a) return String(b); if (!b) return String(a); const n = b - a; return `${a} to ${now ? "today" : b} · ${n < 1 ? "under 1 year" : n === 1 ? "1 year" : n + " years"}`; };
   function marker(K, cid) {
     const plain = s => K.esc(dec(s)), H = hitsOf(K, cid); if (!H) return { hl: plain, has: () => false };
@@ -375,6 +385,7 @@
       return `<div class="o01 o01pf-page ${S.quiet ? "quiet" : ""}">${head(K, X, p, R)}<div class="o01pf-grid">${profile(K, p)}${side(K, X, p)}</div>${sheet(K, X, p)}</div>`;
     },
     mount(root, K) {
+      fitAlso(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitAlso(root)); if (!window.O01PFFIT) { window.O01PFFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .o01pf-also"); if (r) fitAlso(r.closest(".scr") || document); }); }
       { const host = root.querySelector("[data-pf-rsline]"), RS = window.O01REASON, r = S.rs, p0 = cur(K); if (host && RS && r) { const save = root.querySelector("[data-pf-rssave]");
           const L = S.rsLine = RS.line(host, { K, X: data(K), need: data(K).open, person: p0, kind: r.kind, onChange: v => { r.reason = v; if (save) save.disabled = !RS.valid(v); }, onSave: () => rsSave(K, cur(K)) }); if (r.reason) L.set(r.reason); L.focus(); r.fresh = false; } }
       /* Escape typed in the reason box closes the line (the shell gives no Escape from a text box to esc(K)); the line's own menu closes first in reason.js */

@@ -35,6 +35,9 @@
      6. stops that app by its pid, prints the SQL errors by table and drops that scratch database; at the end, checks
         the record numbers handed out, shows that no scratch database of the run is left, and prints the total
         "journeys: all: <n> passed, <n> failed, <n> did not run" (the merged results.json in the run's folder).
+   At its start the runner drops the scratch databases of its prefix left by a run that no longer runs on this host (their
+   mark, journeys/lib/scratch-db.mjs). Stopped by SIGINT, SIGTERM or an uncaught error, it stops the app and drops the
+   databases it made before it exits (130, 143, 1).
    Exit code: Playwright's (0 all passed, 1 a test failed), 2 a runner problem, 75 no place in the queue.
 
    Settings (environment): JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine, used only to
@@ -51,7 +54,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeRepoCopy, REPO } from "./lib/repo-copy.mjs";
-import { createScratchDb, listScratch, dropScratch } from "./lib/scratch-db.mjs";
+import { createScratchDb, listScratch, dropScratch, atStop, stopOnCrash, reapOrphans } from "./lib/scratch-db.mjs";
 import { startApp } from "./lib/app-server.mjs";
 import { safePort } from "./lib/parts.mjs";
 import { serviceStandIn } from "./lib/stand-ins.mjs";
@@ -163,8 +166,15 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
   let control = null;
   let messaging = null;
   let code = 2;
+  let untie = () => {};
   try {
     db = await createScratchDb({ repoRoot: copy.root, prefix });
+    // Stopped by a signal or an uncaught error: what this journey started stops, then its database is dropped.
+    untie = atStop(async () => {
+      if (control) await control.close();
+      if (messaging) await messaging.stop();
+      if (app) await app.stop();
+    });
     say(`journeys: ${name}: scratch database ${db.name} made; ${db.applied.at(-1)}`);
     if (withStandIn) messaging = await serviceStandIn("messaging");
     const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(messaging ? { MOONSHINE_FIXTURE_MESSAGING_STATUS: messaging.url } : {}), ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
@@ -203,6 +213,7 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
     say(`journeys: ${name}: runner problem: ${e.message}`);
     code = 2;
   } finally {
+    untie();
     if (control) await control.close();
     if (messaging) await messaging.stop();
     if (app) await app.stop();
@@ -273,6 +284,15 @@ async function main() {
   const runDir = path.join(outRoot, `run-${stamp}-${process.pid}`);
   mkdirSync(path.join(runDir, "ids-state"), { recursive: true });
   const prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_";
+  stopOnCrash();
+  try {
+    const reaped = await reapOrphans({ prefix });
+    for (const n of reaped) say(`journeys: scratch database ${n} of a stopped run: dropped`);
+  } catch (e) { say(`journeys: could not look for scratch databases of stopped runs: ${e.message}`); }
+  // Stopped: the databases a test made under this runner's process id are dropped too.
+  atStop(async () => {
+    for (const n of (await listScratch({ prefix })).filter((x) => x.includes(`_${process.pid}_`) || x.endsWith(`_${process.pid}`))) await dropScratch(n, { prefix });
+  });
   say(`journeys: ${files.length} spec file(s); run folder ${runDir}`);
 
   let code = 2;

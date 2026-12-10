@@ -308,3 +308,16 @@ html.still .o01dl.on .o01dl-s{animation:none!important}
 .o01pf-fxlab{margin-top:12px}
 .o01pf-fxat{font-weight:400;font-size:12px}
 .o01pf-fxfail{display:flex;align-items:center;gap:6px}
+/* The last line of the "CRM record" card: the words, icon, sizes and colours of the client's About card (lane-client.css .o01cl2-sync), run to the
+   card's edges under a top rule, its text on the card's own left edge */
+.o01pn-sync{display:flex;align-items:center;gap:7px;margin:16px -18px -16px;padding:10px 18px;border-top:1px solid var(--line-2);font:400 12px/1.2 var(--font);color:var(--faint);min-width:0}
+.o01pn-sync[hidden]{display:none}
+.o01pn-rec+.o01pn-sync{margin-top:0}
+.o01pn-sync .ic,.o01pn-sync svg{width:12px;height:12px;flex:none}
+.o01pn-sync>span:not(.sp){min-width:0}
+.o01pn-sync .sp{flex:1}
+.o01pn-syncnow{all:unset;box-sizing:border-box;font:500 12px/1.2 var(--font);color:var(--blue-ink);cursor:pointer;border-radius:5px;padding:2px 4px;margin:-2px -4px;flex:none}
+.o01pn-syncnow:hover{text-decoration:underline;text-underline-offset:2px}.o01pn-syncnow:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+.o01pn-sync .ic[data-lucide="loader"],.o01pn-sync svg.lucide-loader{animation:o01dl-spin 1s linear infinite}
+@media (prefers-reduced-motion:reduce){.o01pn-sync svg.lucide-loader,.o01pn-sync .ic[data-lucide="loader"]{animation:none}}
+html.still .o01pn-sync svg.lucide-loader{animation:none}

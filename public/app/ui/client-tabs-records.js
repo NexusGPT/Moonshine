@@ -83,11 +83,11 @@
   }
 
   /* ================= Contacts ================= */
-  const COLS = "minmax(160px,1.1fr) minmax(104px,1fr) minmax(0,.9fr) 76px 82px"; 
+  const COLS = "minmax(170px,1.3fr) minmax(80px,1fr) minmax(80px,1fr) 78px 82px"; /* the columns share the full width; Role and Team wrap at a word, never cut; the e-mail has its own line under the name (.o01cl2r-emc) */
   function contactRow(c, x, d) {
     const dec = !!d[x.id], tag = dec ? `<span class="o01cl2-dec">decides</span>` : "", lead = x.lastContact ? shortDay(x.lastContact) : "never", tm = teamOf(x);
     return `<div class="o01cl2-tr o01cl2r-crow" data-cl2r-crow="${esc(x.id)}" data-team="${esc(tm)}" data-dec="${dec ? 1 : 0}" data-find="${esc(norm([x.name, x.role, x.department, x.email, x.town].join(" ")))}" style="grid-template-columns:${COLS}">
-      <span class="o01cl2-who">${P.av(x.name)}<span><b>${esc(x.name)}${tag}</b><small class="o01cl2r-em">${esc(x.email || "")}</small><small class="o01cl2r-sub2">${esc([x.role, tm].filter(Boolean).join(" · "))}</small></span></span>
+      <span class="o01cl2-who">${P.av(x.name)}<span><b>${esc(x.name)}${tag}</b><small class="o01cl2r-sub2">${esc([x.role, tm].filter(Boolean).join(" · "))}</small></span></span>${x.email ? `<span class="o01cl2r-emc"><small class="o01cl2r-em" data-tip="${esc(x.email)}">${esc(x.email)}</small></span>` : ""}
       <span class="o01cl2r-role">${esc(x.role || "")}</span><span class="o01cl2r-tm">${esc(tm)}</span><span>${esc(lead)}</span>
       <span class="o01cl2r-ca"><button class="o01cl2-db" data-cl2r-decide="${esc(x.id)}" aria-pressed="${dec}" data-tip="${dec ? "Remove the mark: decides" : "Mark as the one who decides"}" aria-label="${dec ? "Remove the mark: decides for " : "Mark as the one who decides: "}${esc(x.name)}">${ic(c, "user-check")}</button>${x.email ? `<a class="o01cl2-db" href="mailto:${esc(x.email)}" data-tip="Write to ${esc(x.name)}" aria-label="Write to ${esc(x.name)}">${ic(c, "mail")}</a>` : ""}${x.phone ? `<a class="o01cl2-db" href="tel:${esc(String(x.phone).replace(/[^+\d]/g, ""))}" data-tip="Call ${esc(x.name)}" aria-label="Call ${esc(x.name)}">${ic(c, "phone")}</a>` : ""}</span></div>`;
   }

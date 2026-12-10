@@ -9,8 +9,8 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 import { randomBytes } from "node:crypto";
-import pg from "pg";
 import { createDatabase } from "../db/index.mjs";
+import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 import { loadState, buildState } from "./index.mjs";
 import { prepareRows } from "./rows.mjs";
 import { seedDemo } from "./run.mjs";
@@ -30,6 +30,7 @@ const ROOT = join(HERE, "../../..");
 const IDENT = `zz-demo-identity-${randomBytes(4).toString("hex")}`;
 
 let adminUrl;
+let scratch;
 let scratchName;
 let scratchUrl;
 let db;
@@ -62,14 +63,9 @@ describe("Moonshine seed: state demo and its additive door", () => {
     adminUrl = process.env.DATABASE_URL;
     assert.ok(adminUrl, "DATABASE_URL is not set: these tests need the local Postgres");
     assert.ok(["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname), "tests run on the local Postgres only");
-    scratchName = `zz_seed_demo_${process.pid}_${randomBytes(3).toString("hex")}`;
-    const u = new URL(adminUrl);
-    u.pathname = `/${scratchName}`;
-    scratchUrl = u.toString();
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`create database "${scratchName}"`);
-    await admin.end();
+    scratch = await testScratchDb({ adminUrl, prefix: "zz_seed_demo_" });
+    scratchName = scratch.name;
+    scratchUrl = scratch.url;
     const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: scratchUrl }, encoding: "utf8" });
     assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
     db = createDatabase({ connectionString: scratchUrl, applicationName: "app-seed-demo-test" });
@@ -77,12 +73,11 @@ describe("Moonshine seed: state demo and its additive door", () => {
   });
 
   after(async () => {
-    if (db) await db.close();
-    if (!scratchName) return;
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`drop database if exists "${scratchName}" with (force)`);
-    await admin.end();
+    try {
+      if (db) await db.close();
+    } finally {
+      await scratch?.drop();
+    }
   });
 
   it("T1 on a database holding base, demo loads and every base row is unchanged (but the demo person's identity)", async () => {

@@ -176,7 +176,7 @@
 
   /* ---------- the members ---------- */
   function needCell(K, m) {
-    const ns = m.needs, rest = ns.slice(2), nm = n => `<span class="o01tm-nn" data-tm-need><b data-tm-title>${K.esc(n.need)}</b><small>${K.esc(n.client)}</small></span>`;
+    const ns = m.needs, rest = ns.slice(2), nm = n => `<span class="o01tm-nn" data-tm-need data-tip="${K.esc(n.need + " · " + n.client)}">${window.O01LOGO(K, n, "xs")}<b data-tm-title data-tm-full="${K.esc(n.need)}">${K.esc(n.need)}</b></span>`;
     if (!ns.length) return `<span class="o01tm-nd o01tm-nd2"><span class="muted">No need yet</span></span>`;
     return `<span class="o01tm-nd o01tm-nd2"><span class="t"><span class="o01tm-nl2">${nm(ns[0])}</span>${ns[1] ? `<span class="o01tm-nl2">${nm(ns[1])}${rest.length ? `<em class="o01tm-nmore num" data-tm-more data-tip="${K.esc(ns.map(n => n.need + ", " + n.client).join("; "))}">+${rest.length}</em>` : ""}</span>` : ""}</span></span>`;
   }
@@ -359,6 +359,13 @@
       <footer><span class="muted">${K.ic("info")}Dry run: ${K.esc(window.APPBRAND.name)} sends nothing for real.</span><span class="sp"></span><span class="o01tm-need" data-s-mailhint ${ok ? "hidden" : ""}>Type the work email to send</span><button class="btn" data-s-shut>Cancel</button><button class="btn pri" data-s-send ${ok ? "" : "disabled"}>${K.ic("send")}Send the invitation</button></footer></div></div>`;
   }
 
+  /* a need title wider than its cell loses whole words from its end and ends in "…"; the full title stays in data-tm-full and in the tip.
+     Measured on the drawn cell (scrollWidth against clientWidth), never by a letter count; nothing is stored. */
+  function fitNeeds(root) {
+    root.querySelectorAll(".o01tm-nn [data-tm-full]").forEach(b => { const full = b.getAttribute("data-tm-full"); b.textContent = full;
+      if (b.scrollWidth <= b.clientWidth) return; const w = full.split(" ");
+      for (let k = w.length - 1; k > 0; k--) { b.textContent = w.slice(0, k).join(" ").replace(/[\s,·&-]+$/, "") + "…"; if (b.scrollWidth <= b.clientWidth) return; } });
+  }
   /* ---------- the screen ---------- */
   const mem = () => DOC.members[M.sel] || {};
   const again = K => { const r = document.querySelector("#view .scr"); M.top = r ? r.scrollTop : 0; M.keep = true; K.redraw(); };
@@ -386,6 +393,7 @@
     },
     mount(root, K) {
       if (M.keep) root.scrollTop = M.top; M.keep = false;
+      fitNeeds(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitNeeds(root)); if (!window.O01TMFIT) { window.O01TMFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .scr.v-o01-team"); if (r) fitNeeds(r); }); }
       if (M.edit || M.ro != null) { const c = root.querySelector(M.ro != null ? '[data-rule="cli"]' : `[data-rule="${M.edit}"]`); if (c && c.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom && !M.top) root.scrollTop += c.getBoundingClientRect().top - root.getBoundingClientRect().top - 12; }
       root.addEventListener("click", e => {
         if (e.target.closest("[data-go],[data-peek],[data-act]")) return;

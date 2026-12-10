@@ -12,8 +12,8 @@ import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
-import { randomBytes } from "node:crypto";
 import { checkTarget } from "./runner.mjs";
+import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -68,32 +68,25 @@ const NONE = { tables: 0, columns: 0, constraints: 0, indexes: 0, stateKeys: 0, 
 
 for (const variant of [[], ["--no-crm-copy"]]) {
   describe(`migrate-seed-db on a seed database${variant.length ? " without the CRM copy tables" : ""}`, { skip }, () => {
-    let adminUrl, name, url, db;
+    let adminUrl, scratch, url, db;
     before(async () => {
       assert.ok(CRM_WORD && ROLE_WORD, "CRM_WORD and ROLE_WORD must name the two old words");
       adminUrl = process.env.DATABASE_URL;
       assert.ok(adminUrl, "DATABASE_URL is not set");
       checkTarget(adminUrl);
-      name = `ms_scratch_mig_${process.pid}_${randomBytes(3).toString("hex")}`;
-      const u = new URL(adminUrl);
-      u.pathname = `/${name}`;
-      url = u.toString();
-      const admin = new pg.Client({ connectionString: adminUrl });
-      await admin.connect();
-      await admin.query(`create database "${name}"`);
-      await admin.end();
+      scratch = await testScratchDb({ adminUrl, prefix: "ms_scratch_mig_" });
+      url = scratch.url;
       const b = node(BUILD, [...words(), ...variant], url);
       assert.equal(b.code, 0, b.err);
       db = new pg.Client({ connectionString: url });
       await db.connect();
     });
     after(async () => {
-      if (db) await db.end();
-      if (!name) return;
-      const admin = new pg.Client({ connectionString: adminUrl });
-      await admin.connect();
-      await admin.query(`drop database "${name}"`);
-      await admin.end();
+      try {
+        if (db) await db.end();
+      } finally {
+        await scratch?.drop();
+      }
     });
 
     let seedState;

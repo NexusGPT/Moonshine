@@ -10,7 +10,6 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { createAppRouter } from "../../router.mjs";
@@ -20,13 +19,14 @@ import { createRequestHandler } from "../gate.mjs";
 import { invitationCheck } from "../invitations.mjs";
 import { readPersonByIdentity } from "../person-query.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
+import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
 const PASSWORD = "Invented-pass-6631!";
 
-let adminUrl, name, url, db, raw, server, base, local, lead, teamId;
+let adminUrl, scratch, url, db, raw, server, base, local, lead, teamId;
 
 async function call(method, p, { cookie, body } = {}) {
   const h = { origin: base };
@@ -45,14 +45,8 @@ const signUp = (email, who, code) => call("POST", "/api/auth/sign-up/email", { b
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
   assert.ok(adminUrl, "DATABASE_URL is not set: this test needs the local Postgres");
-  name = `ms_scratch_coreid_i${process.pid}_${randomBytes(3).toString("hex")}`;
-  const u = new URL(adminUrl);
-  u.pathname = `/${name}`;
-  url = u.toString();
-  const admin = new pg.Client({ connectionString: adminUrl });
-  await admin.connect();
-  await admin.query(`create database "${name}"`);
-  await admin.end();
+  scratch = await testScratchDb({ adminUrl, prefix: "ms_scratch_coreid_i" });
+  url = scratch.url;
   const env = { ...process.env, DATABASE_URL: url };
   delete env.APP_MIGRATE_ALLOW_REMOTE;
   assert.equal(spawnSync(process.execPath, [MIGRATE, "up"], { env, encoding: "utf8" }).status, 0);
@@ -76,15 +70,15 @@ before(async () => {
 });
 
 after(async () => {
-  useSignIn(null);
-  if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
-  await local?.close?.();
-  if (raw) await raw.end();
-  if (db) await db.close();
-  const admin = new pg.Client({ connectionString: adminUrl });
-  await admin.connect();
-  await admin.query(`drop database if exists "${name}" with (force)`);
-  await admin.end();
+  try {
+    useSignIn(null);
+    if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+    await local?.close?.();
+    if (raw) await raw.end();
+    if (db) await db.close();
+  } finally {
+    await scratch?.drop();
+  }
 });
 
 const invite = (email, who = "Invented Person") => call("POST", "/api/actions/add-member", { cookie: lead, body: { name: who, email, teamId, industries: [] } });

@@ -11,10 +11,10 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
-import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { RECORD_SCHEMAS, TECHNICAL_SCHEMAS } from "../../../src/contracts/records.mjs";
 import { checkTarget, listScripts } from "./runner.mjs";
+import { testScratchDb } from "../../../journeys/lib/scratch-db.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -65,6 +65,7 @@ function fieldsOf(schema) {
 }
 
 let adminUrl;
+let scratch;
 let scratchName;
 let scratchUrl;
 let db;
@@ -138,25 +139,19 @@ describe("Migrations", () => {
     adminUrl = process.env.DATABASE_URL;
     assert.ok(adminUrl, "DATABASE_URL is not set: these tests need the local Postgres");
     checkTarget(adminUrl); // throws unless 127.0.0.1 or localhost
-    scratchName = `ms_scratch_mig_${process.pid}_${randomBytes(3).toString("hex")}`;
-    const u = new URL(adminUrl);
-    u.pathname = `/${scratchName}`;
-    scratchUrl = u.toString();
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`create database "${scratchName}"`);
-    await admin.end();
+    scratch = await testScratchDb({ adminUrl, prefix: "ms_scratch_mig_" });
+    scratchName = scratch.name;
+    scratchUrl = scratch.url;
     db = new pg.Client({ connectionString: scratchUrl });
     await db.connect();
   });
 
   after(async () => {
-    if (db) await db.end();
-    if (!scratchName) return;
-    const admin = new pg.Client({ connectionString: adminUrl });
-    await admin.connect();
-    await admin.query(`drop database "${scratchName}"`);
-    await admin.end();
+    try {
+      if (db) await db.end();
+    } finally {
+      await scratch?.drop();
+    }
   });
 
   it("refuses a host other than 127.0.0.1 or localhost, before any connection", () => {

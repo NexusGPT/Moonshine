@@ -71,6 +71,13 @@ button.o01pp-k.warn .tile{background:#fdf0d5;color:#9a6200}
 /* read8 (judge-people-8, line 3): the owner's name is one line, as the clients list draws the same column (.o01pp-own of screen-clients.js, the
    app's .e rule): a name longer than the cell ends with an ellipsis and its tip holds it whole */
 .o01pp-page .o01pp-own .e{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* fitChips (screen-people.js, fitOwners) writes the full name or its short form, measured, so the ellipsis above is only a last resort. Every need
+   chip of the column gets the same room first: a 16 px client tile, gaps of 2 px inside the chip, the Needs cells' side padding 8 px (head and lines
+   alike; the column keeps its width). Only a chip that still cannot show ten letters beside its "+N" drops its tile (o01pp-ndnt) */
+.o01pp-page .o01tb .bc.o01pp-ndcol{padding-left:8px;padding-right:8px}
+.o01pp-page [data-t-row] .o01pp-nd{gap:2px}
+.o01pp-page [data-t-row] .o01pp-nd>.tile,.o01pp-page [data-t-row] .o01pp-nd>.o01lgo{width:16px;height:16px;border-radius:5px;font-size:9px}
+.o01pp-page [data-t-row] .o01pp-nd.o01pp-ndnt>.tile,.o01pp-page [data-t-row] .o01pp-nd.o01pp-ndnt>.o01lgo{display:none}
 .o01pp-bd{display:flex;align-items:center;gap:6px;min-width:0}
 .o01pp-bd .ic{width:13px;height:13px;color:var(--sub);flex:none}
 .o01pp-bd b{font:600 12px/1 var(--num);color:var(--ink)}

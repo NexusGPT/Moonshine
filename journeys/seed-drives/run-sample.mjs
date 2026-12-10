@@ -12,7 +12,7 @@ import path from "node:path";
 import net from "node:net";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { createScratchDb } from "../lib/scratch-db.mjs";
+import { createScratchDb, atStop, stopOnCrash, reapOrphans } from "../lib/scratch-db.mjs";
 import { startApp } from "../lib/app-server.mjs";
 import { REPO } from "../lib/repo-copy.mjs";
 
@@ -25,6 +25,7 @@ const limit = Number(arg("--timeout") || 240) * 1000;
 const workers = Math.max(1, Math.min(8, Number(arg("--workers") || 4)));
 const logs = process.env.SEED_DRIVES_LOGS || "";
 const taken = new Set();
+const PREFIX = "ms_scratch_seed_drives_";
 
 /** A port from 6100 to 6119 that nobody of this run holds and that is free now; the caller releases it with taken.delete. */
 async function takePort() {
@@ -42,10 +43,12 @@ export const carried = () => fs.readdirSync(here).filter((f) => /\.mjs$/.test(f)
 /** Starts an app on a scratch database of its own. Answers { url, stop() }; stop() ends the app and drops the database. */
 async function freshApp(tag) {
   const adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL;
-  const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: "ms_scratch_seed_drives_", tag });
+  const db = await createScratchDb({ repoRoot: REPO, adminUrl, prefix: PREFIX, tag });
   const port = await takePort();
   let app = null;
-  const stop = async () => { try { if (app) await app.stop(); } finally { taken.delete(port); await db.drop(); } };
+  /* Stopped by a signal or an uncaught error: the app stops, then the database is dropped (scratch-db.mjs). */
+  const untie = atStop(async () => { if (app) await app.stop(); });
+  const stop = async () => { untie(); try { if (app) await app.stop(); } finally { taken.delete(port); await db.drop(); } };
   try {
     app = await startApp({ root: REPO, databaseUrl: db.url, port, logFile: path.join(process.env.TMPDIR || "/tmp", `seed-drives-server-${process.pid}-${port}.log`), env: { MOONSHINE_TEST_HOOKS: "1" } });
   } catch (e) { await stop(); throw e; }
@@ -64,6 +67,9 @@ function runOne(script, url) {
 }
 
 async function main() {
+  stopOnCrash();
+  const reaped = await reapOrphans({ adminUrl: process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix: PREFIX });
+  for (const n of reaped) console.log(`scratch database ${n} of a stopped run: dropped`);
   if (process.argv.includes("--serve")) {
     const a = await freshApp("serve");
     console.log("app on " + a.url + " (pid " + a.pid + ")");
