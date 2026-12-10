@@ -18,7 +18,8 @@
   const pst = (K, p) => { const s = K.stage(p); return p === sub(K) ? 5 : s === "Interview" ? 4 : s === AW.KEY.replied ? 3 : s === AW.KEY.contacted ? 2 : s === "Kept" ? 1 : 0; };
   const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], DAYL = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  const NOW = new Date(2026, 11, 4, 10, 0); 
+  /* the clock the next runs count from: the time of this machine for a signed-in person, a fixed hour for the sample pages */
+  const NOW0 = new Date(2026, 11, 4, 10, 0), clockNow = () => window.O01MODE && window.O01MODE.mode === "real" ? new Date() : new Date(NOW0);
   const wd = d => (d.getDay() + 6) % 7;
 
   /* ---------------- the schedule of a search ---------------- */
@@ -33,10 +34,27 @@
       return f.n === 1 && wkd ? `Every weekday at ${f.at}` : `${ev} on ${d.length === 7 ? "every day" : d.map(i => DAY[i]).join(", ")} at ${f.at}`; }
     return `${ev} on the ${ord(f.dom)} at ${f.at}`;
   }
-  /* The next runs, counted from NOW. A week or a month count starts at the week or the month of NOW. */
-  function nextRuns(f, k = 3) {
-    if (f.rep === "once") return [f.date];
-    const out = [], [hh, mm] = f.at.split(":").map(Number), mon0 = new Date(NOW); mon0.setDate(NOW.getDate() - wd(NOW)); mon0.setHours(0, 0, 0, 0);
+  /* A schedule read from its stored words, for a search stored with words and no schedule: "Every weekday at 07:00", "Once, 2 December",
+     "Weekly Monday 09:00", "Every 2 weeks on Mon, Thu at 07:00", "Every day at 07:00", "Every 3 months on the 1st at 12:00". null when the words
+     name no time to run at. */
+  function readSched(text) {
+    const t = String(text || "").trim(), lo = t.toLowerCase(); if (!t) return null;
+    const hm = /(\d{1,2}):(\d{2})/.exec(t), at = hm ? `${hm[1].padStart(2, "0")}:${hm[2]}` : null, n = +((/every (\d+)/.exec(lo) || [])[1] || 1);
+    if (/^once\b/.test(lo)) { const date = t.replace(/^once\b[,\s]*/i, "").replace(/(,\s*)?(at\s*)?\d{1,2}:\d{2}.*$/, "").trim(); return { rep: "once", n: 1, date, at: at || "09:00" }; }
+    if (!at) return null;
+    const days = DAYL.map((d, i) => new RegExp(`\\b${d.slice(0, 3).toLowerCase()}`).test(lo.replace(/\bweekdays?\b/g, "")) ? i : -1).filter(i => i >= 0);
+    if (/\bhour/.test(lo)) return { rep: "hour", n, at };
+    if (/\bweekday/.test(lo)) return { rep: "week", n: 1, days: [0, 1, 2, 3, 4], at };
+    if (/every day|\bdaily\b/.test(lo)) return { rep: "day", n: 1, at };
+    if (/\bmonth/.test(lo)) { const dom = +((/(\d{1,2})(st|nd|rd|th)\b/.exec(lo) || [])[1] || 0); return dom ? { rep: "month", n, dom, at } : null; }
+    if (days.length) return { rep: "week", n, days, at };
+    if (/\bdays?\b/.test(lo)) return { rep: "day", n, at };
+    return null;
+  }
+  /* The next runs, counted from the clock. A week or a month count starts at the week or the month of the clock. */
+  function nextDates(f, k = 3) {
+    if (f.rep === "once") return [];
+    const NOW = clockNow(), out = [], [hh, mm] = f.at.split(":").map(Number), mon0 = new Date(NOW); mon0.setDate(NOW.getDate() - wd(NOW)); mon0.setHours(0, 0, 0, 0);
     for (let d = 0; d < 800 && out.length < k; d++) {
       const day = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() + d);
       const hours = f.rep === "hour" ? Array.from({ length: 24 }, (_, h) => h).filter(h => h >= hh && h <= 18 && (h - hh) % f.n === 0) : [hh];
@@ -47,9 +65,27 @@
       if (!ok) continue;
       for (const h of hours) { const t = new Date(day); t.setHours(h, mm, 0, 0); if (t > NOW && out.length < k) out.push(t); }
     }
-    return out.map(t => { const dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5), hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
-      return dd === 0 ? `Today ${hm}` : dd === 1 ? `Tomorrow ${hm}` : dd < 7 ? `${DAYL[wd(t)]} ${hm}` : `${DAY[wd(t)]} ${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}, ${hm}`; });
+    return out;
   }
+  function nextRuns(f, k = 3) { return f.rep === "once" ? [f.date] : nextDates(f, k).map(whenText); }
+  function whenText(t) { const NOW = clockNow(); { const dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5), hm = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
+      return dd === 0 ? `Today ${hm}` : dd === 1 ? `Tomorrow ${hm}` : dd < 7 ? `${DAYL[wd(t)]} ${hm}` : `${DAY[wd(t)]} ${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}, ${hm}`; }
+  }
+  /* The next run in the few words of a row, the tile and the side bar: "Thu 07:00" within six days, "14 Dec" later; "None" for no next run */
+  function shortText(t) { const NOW = clockNow(), dd = Math.round((new Date(t).setHours(0, 0, 0, 0) - new Date(NOW).setHours(0, 0, 0, 0)) / 864e5);
+    return dd < 7 ? `${DAY[wd(t)]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}` : `${t.getDate()} ${MONTH[t.getMonth()].slice(0, 3)}`; }
+  const nextOf = f => { const t = f && f.rep !== "once" ? nextDates(f, 1)[0] : null; return t ? shortText(t) : "None"; };
+  /* The schedule of a stored search: its own, else the one its words read as (readSched), else every Monday at 07:00 */
+  const schedOf = it => it && it.f && typeof it.f === "object" ? it.f : readSched(it && it.sched) || { rep: "week", n: 1, days: [0], at: "07:00" };
+  /* The next run of the searches of need n (its place in the list of needs; all searches when n is null): the earliest of the searches
+     that run again (not paused, archived, a draft or run once), as the rows write it; "None" when none runs again. The Searches tile
+     "Next run" and the side bar's line "Next run" of the open need both read it. */
+  function nextOfNeed(items, n) {
+    const ts = (Array.isArray(items) ? items : []).filter(it => it && typeof it === "object" && !it.paused && !it.archived && it.draft !== true && (n == null || it.need == null || +it.need === n))
+      .map(it => schedOf(it)).filter(f => f.rep !== "once").map(f => nextDates(f, 1)[0]).filter(Boolean).sort((a, b) => a - b);
+    return ts.length ? shortText(ts[0]) : "None";
+  }
+  window.O01SRNEXT = (X, need) => { const i = X && need && Array.isArray(X.needs) ? X.needs.indexOf(need) : -1; return nextOfNeed(X && X.searches, i >= 0 ? i : null); };
 
   /* ---------------- the searches ---------------- */
   let SS;
@@ -78,14 +114,15 @@
     A.at = 0; B.at = 1;
     /* The searches added to the need (New search, Duplicate): every item of X.searches after the first two, a draft (a search being set) aside. */
     const XS = X.searches.slice(base).map((it, j) => it && it.draft === true ? null : ({ k: "x" + (j + base), cls: it.src === "CRM" ? "b" : "a", at: j + base, name: it.name || "Search", src: it.src || "LinkedIn", ic: (it.ic === "linkedin" ? "search" : it.ic) || (it.src === "CRM" ? "database" : it.src === "Moonshine" ? "users" : "search"),
-      found: it.found || 0, fresh: it.fresh || 0, state: it.state || "Scheduled", last: it.last || "Not run yet", sched0: it.sched, f: it.f || { rep: "week", n: 1, days: [0], at: "07:00" },
+      found: it.found || 0, fresh: it.fresh || 0, state: it.state || "Scheduled", last: it.last || "Not run yet", sched0: it.sched, f: JSON.parse(JSON.stringify(schedOf(it))),
       said: !it.crit && !it.fields && (it.way === "sentence" || it.way === "file") && !!str(it.text),
       crit: !it.crit && !it.fields && (it.way === "sentence" || it.way === "file") && str(it.text) ? readSentence(X, it.text) : Array.isArray(it.fieldsFound) && !it.crit ? X.groups.filter(g => it.fieldsFound.some(l => String(l).toLowerCase() === g.l.toLowerCase() || g.l.toLowerCase().startsWith(String(l).toLowerCase()))).filter(g => g.inc.length || g.exc.length).map(g => ({ id: g.id, l: g.l, ic: g.ic, inc: [...g.inc], exc: [...g.exc] })) : Array.isArray(it.crit) ? it.crit.filter(c => c && c.id && Array.isArray(c.inc)).map(c => ({ id: c.id, l: c.l && c.l !== c.id ? c.l : "", ic: c.ic || "list-checks", inc: [...c.inc], exc: [...(c.exc || [])] })) : [], people: [], mine: true, isNew: () => false, foundAt: () => it.last || "Not run yet", runs: it.runs || [], pool: 0 })).filter(Boolean);
     const SEEDS = RL ? [] : [A, B];
     [...SEEDS, ...XS].forEach(s => { const it = X.searches[s.at] || {};
-      if (it.f) s.f = JSON.parse(JSON.stringify(it.f)); s.hasF = !!it.f; /* need-found: a schedule set by a person (not the default) */ if (it.f && it.sched) s.sched0 = it.sched; if (it.name) s.name = it.name;
+      if (it.f) s.f = JSON.parse(JSON.stringify(it.f)); s.hasF = !!it.f || (RL && !!readSched(it.sched)); /* need-found: a schedule set by a person (not the default), or read from its stored words */ if (it.f && it.sched) s.sched0 = it.sched; if (it.name) s.name = it.name;
       s.sentence = it.way === "sentence" && str(it.text) ? str(it.text) : ""; s.named = !!it.named; if (s.sentence && !s.named) s.name = s.sentence; s.created = Date.parse(it.at || "") || 0;
       if (it.paused != null) s.paused = !!it.paused; if (it.state) s.state = it.state; if (it.last) s.last = it.last;
+      if (RL && !it.last && s.state === "Done" && s.f.rep === "once" && str(s.f.date)) s.last = str(s.f.date); /* a search run once and done ran on its date */
       if (it.src) { s.src = it.src; s.ic = it.ic || s.ic; } s.archived = !!it.archived;
       if (it.fields) s.crit = critFrom(X, it.fields, s.crit);
       { const kg = Array.isArray(it.kg) ? it.kg : it.fields && it.fields.key && Array.isArray(it.fields.key.groups) ? it.fields.key.groups : null;
@@ -118,7 +155,16 @@
       if (RL && s.src === "CRM") { s.bq = it.bq != null ? it.bq : null; s.bkind = it.bkind || "candidates"; s.bdays = it.bdays || null; s.btotal = it.btotal || 0; s.bpage = it.bpage || 0;
         if (window.O01SO) window.O01SO.load(s, it); /* own-match r1 (M7): the mode, the toggle, the ranks and reasons kept with the item */
         const lines = Array.isArray(it.blines) ? it.blines : []; s.people = lines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || X.crm.toPerson(l)); s.found = s.people.length; s.pool = s.btotal || s.found;
-        s.isNew = () => false; s.foundAt = () => it.last || "Not run yet"; s.runs = RUNS(it.runs); } });
+        s.isNew = () => false; s.foundAt = () => it.last || "Not run yet"; s.runs = RUNS(it.runs); }
+      /* a people search with no list of its own whose people the page holds as found people (x.found: each record names its search): those
+         people are its people; found is their count, new the ones its need holds at the first step, so the tiles and the row count the same people */
+      if (RL && s.src !== "CRM" && s.src !== "Moonshine" && !(Array.isArray(it.pdlPeople) && it.pdlPeople.length) && !s.run) {
+        const nm0 = str(it.name || s.name), own = nm0 ? K.P.filter(p => p && p.xf && str(p.search) === nm0) : [];
+        if (own.length) { s.people = own; s.found = own.length; s.pool = own.length; s.ownFound = true;
+          { const at = own.map(p => Date.parse(p.foundAt || "")).filter(Number.isFinite); if (!it.last && at.length) s.last = stampOf(Math.max(...at)); } /* its last run: when it found its people */
+          s.isNew = p => { const n = needOfS(K, s); return !!n && heldIn(K, n, p) && window.O01NEEDPPL.step(n, p) === 0; };
+          s.foundAt = p => p && p.foundAt ? stampOf(p.foundAt) : it.last || "Earlier";
+          Object.defineProperty(s, "fresh", { configurable: true, enumerable: true, get: () => s.people.filter(p => s.isNew(p)).length, set: v => { Object.defineProperty(s, "fresh", { value: v, writable: true, configurable: true, enumerable: true }); } }); } } });
     const L = RL ? XS : [A, B, E, ...XS];
     L.forEach(s => { s.sched = s.sched0 || schedText(s.f); });
     return SS = { L, top, inB, n: X.count(X.searches), real: RL };
@@ -860,6 +906,11 @@
   const inNeedW = (K, p) => { if (!SS || !SS.real || R.sel == null || !p) return false; const n = needOfS(K, model(K).L[R.sel]); if (!n) return false; const w = needWho(K, n), q = heldOf(K, p);
     return (w.has(whoP(q)) || (q.id != null && w.has("id:" + q.id))) && (!window.O01NEEDPPL || window.O01NEEDPPL.step(n, q) >= 1); };
   const inNeed = (K, p) => pst(K, p) >= 1 || R.added.has(pid(K, p)) || inNeedW(K, p);
+  /* need n holds person p (any step), and: p is in the need of search S (held at the step after found or further), for the list of searches */
+  const heldIn = (K, n, p) => { if (!n || !p || !window.O01NEEDPPL) return false; const w = needWho(K, n), q = heldOf(K, p); return w.has(whoP(q)) || (q.id != null && w.has("id:" + q.id)); };
+  const inNeedOf = (K, S, p) => { const n = SS && SS.real ? needOfS(K, S) : null; return !!n && heldIn(K, n, p) && window.O01NEEDPPL.step(n, heldOf(K, p)) >= 1; };
+  /* an ISO time as the rows write a time: "7 December 07:00" */
+  const stampOf = v => { const d = new Date(v); return isNaN(d) ? String(v || "") : `${d.getDate()} ${MONTH[d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
   /* Such a person sits in one folded group at the bottom, greyed, with no rank and a grey ring. */
   const askLine = (K, i) => `<span class="o01sr-ask" data-ask-add>Fails a must-have. Add anyway?<button class="o01lk" data-sr-add-yes="${i}">Add anyway</button><button class="o01lk" data-sr-add-no>Cancel</button></span>`;
   const isOut = (K, p) => { if (p && p.lite && p.vendor === "renidly") return false; if (p && RDH.has(p)) return false; /* renidly-full F2: a person read during a round still going stays in its place until the end */  const X = data(K); return !!X.critOK() && (X.model.outOf ? X.model.outOf(p) : X.model.musts.some(c => { const r = X.model.read(p, c); return r.status === "not_met" && !(r.r && r.r.pending); })); }; /* Part C: outOf keeps the answer per person (data.js) */
@@ -990,15 +1041,15 @@
   /* ---- the list in real mode (REAL-MODE.md): the searches the store holds, no seed, no invented figure; a calm empty state ---- */
   function listReal(K, X, M) {
     const n = X.open, LS = M.L.map((S, i) => [S, i]).filter(([S]) => !S.archived), ppl = new Set(); LS.forEach(([S]) => S.people.forEach(p => ppl.add(p)));
-    const all = [...ppl], nb = all.filter(p => p && p.bo).length, inN = all.filter(p => inNeed(K, p)).length, narc = M.L.filter(S => S.archived).length;
-    const nx = LS.map(([S]) => S).filter(S => !S.paused && S.f.rep !== "once").map(S => nextRuns(S.f, 1)[0]).filter(Boolean)[0] || "None";
+    const all = [...ppl], nb = all.filter(p => p && p.bo).length, inN = all.filter(p => inNeed(K, p) || LS.some(([S]) => S.people.includes(p) && inNeedOf(K, S, p))).length, narc = M.L.filter(S => S.archived).length;
+    const nx = (ts => ts.length ? shortText(ts[0]) : "None")(LS.map(([S]) => S).filter(S => !S.paused && !S.draft && S.f.rep !== "once").map(S => nextDates(S.f, 1)[0]).filter(Boolean).sort((a, b) => a - b)); /* the earliest, as nextOfNeed */
     const nwT = new Set(); LS.forEach(([S]) => S.people.forEach(p => { try { if (p && S.isNew && S.isNew(p)) nwT.add(p); } catch (e) { /* not told: not new */ } })); /* new today: the people a search marks new (the blue dot of a search), each once */
     const kp = [["People found", all.length, "users", `${nb} also in the CRM`], ["New today", nwT.size, "sparkles", "Marked with a blue dot"], ["Put in the need", inN, "bookmark", `of ${all.length} found`], ["Next run", nx, "clock", "Every search of this need"]];
     const row = (S, i) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
         <span class="tile t-soft o01sr-src ${S.cls || S.k}">${K.ic(S.ic)}</span>
         <span class="o01sr-nm"><span class="o01sr-nmr"><b title="${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}">${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</b>${latestOf(M) === S ? `<i class="o01sr-ait o01sr-latest" data-sr-latest>latest</i>` : ""}</span><small>${S.sentence && !S.named ? "From a sentence · " : ""}${S.crit.slice(0, 4).map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", "))).join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextRuns(S.f, 1)[0])}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -1044,13 +1095,13 @@
     if (M.real) return listReal(K, X, M);
     const L = M.L.slice(0, 2), n = X.open, nw = M.top.filter(L[0].isNew), sel = M.top.filter(p => pst(K, p) >= 1).length;
     const LS = M.L.map((S, i) => [S, i]).filter(([S]) => !S.draft && S.at != null && !S.archived), narc = M.L.filter(S => S.archived).length;
-    const nx = nextRuns(L[0].f, 1)[0] || "None";
+    const nx = nextOf(L[0].f);
     const kp = [["People found", M.top.length, "users", `${L[1].people.length} also in the CRM`], ["New today", nw.length, "sparkles", "Marked with a blue dot"], ["Put in the need", sel, "bookmark", `of ${M.top.length} found`], ["Next run", L[0].paused ? "Paused" : nx, "clock", K.esc(L[0].name)]];
     const row = (S, i) => `<div class="o01sr-row ${S.paused ? "off" : ""}" data-sr-open="${i}" style="--i:${i}">
         <span class="tile t-soft o01sr-src ${S.cls || S.k}">${K.ic(S.ic)}</span>
         <span class="o01sr-nm"><span class="o01sr-nmr"><b title="${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}">${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</b>${latestOf(M) === S ? `<i class="o01sr-ait o01sr-latest" data-sr-latest>latest</i>` : ""}</span><small>${S.sentence && !S.named ? "From a sentence · " : ""}${S.crit.slice(0, 4).map(g => K.esc(g.inc.concat(g.exc.map(x => "not " + x.toLowerCase())).join(", "))).join(" · ")}</small></span>
         <span class="o01sr-sc"><b data-tip="${K.esc(S.sched)}">${K.esc(S.sched)}</b>${dots(K, S.f)}</span>
-        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextRuns(S.f, 1)[0])}</small></span>
+        <span class="o01sr-lr"><b>${K.esc(S.last)}</b><small>${S.paused ? "Paused by you" : S.f.rep === "once" ? "No next run" : "Next " + K.esc(nextOf(S.f))}</small></span>
         <span class="o01sr-fd"><b class="num">${S.found}</b><small>found</small>${spark(K, S)}</span>
         <span class="o01sr-nw">${S.fresh ? `<span class="pill t-info"><i class="o01new"></i>${S.fresh} new</span>` : `<span class="o01na">None new</span>`}</span>
         <span class="o01sr-stc">${stPill(K, S, i)}</span>
@@ -1358,7 +1409,7 @@
       rows = (r0 => R.seg === "out" ? r0.filter(p => isOut(K, p)) : r0)(R.o01skNm && nNm ? FL.rows.filter(nm) : FL.rows);  /* K7: the chip shows the people who do not match */
     const wdOn = !running && isWd(S) && S.at != null, shown = running ? rows.slice(0, R.run.read) : rows, skel = running ? Math.max(0, R.run.tot - R.run.read) : wdOn && R.wdRun.size ? 5 : 0;
     const dot = `<i class="o01sr-dt">·</i>`, facts = [S.sentence && !S.named ? `<span data-sr-from>From a sentence</span>` : "", simFact(K, S), `<span>${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}</span>`, `<span>${K.esc(S.sched)}</span>`,
-      `<span data-lastrun>${/^not run/i.test(S.last || "") || !S.last ? "Not run yet" : "Last run " + K.esc(S.last.toLowerCase())}</span>`, S.f.rep !== "once" && !S.paused && !S.draft ? `<span>Next run ${K.esc(nextRuns(S.f, 1)[0])}</span>` : ""].filter(Boolean).join(dot);
+      `<span data-lastrun>${/^not run/i.test(S.last || "") || !S.last ? "Not run yet" : "Last run " + K.esc(S.last.replace(/^(Today|Yesterday)\b/, w => w.toLowerCase()))}</span>`, S.f.rep !== "once" && !S.paused && !S.draft ? `<span>Next run ${K.esc(nextOf(S.f))}</span>` : ""].filter(Boolean).join(dot);
     const head = `<section class="card o01sr-sh1 o01sr-hd2">${K.arg && K.arg("from") === "need" ? `<button type="button" class="btn o01nsx-back" data-nsx-back aria-label="Back to the need" data-tip="Back to the need's Searches tab">${K.ic("minimize-2")}<span>Back to the need</span></button>` : ""}<span class="tile o01sr-src o01sr-glass" data-sr-headtile data-tip="${K.esc(String(S.src).replace(/\bCrm\b/g, "CRM"))}">${K.ic("search")}</span><div class="tt">${R.ren ? `<input class="o01sr-ren" data-sr-name ${(window.O01SNAME ? window.O01SNAME(S) : S.name) === S.name ? `value="${K.esc(S.name)}"` : `value="" placeholder="${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}"`} maxlength="80" aria-label="Name of the search">` : `<h1 title="${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}">${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</h1>`}
         <small class="o01sr-facts">${facts}</small></div>
       <span class="sp"></span>${stPill(K, S, R.sel)}
@@ -1700,7 +1751,7 @@
           if (R.sel == null && !still()) { R.sel = i; R.find = ""; R.tick = new Set(); } /* Run now on a row of the list opens the search on its run: the run line and the rows filling */
           if (R.sel == null) { R.busy.add(i); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: running now`); if (!still()) setTimeout(() => { R.busy.delete(i); S.last = clock(); put(K, S, ["last"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: run done, 0 new people`); }, 2400); return again(K); }
           R.person = null; startRun(K, i, 0); askPDL(K, i); return again(K); }
-        if (d.srPause != null) { const S = M.L[+d.srPause]; S.paused = !S.paused; put(K, S, ["paused"]); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* a pause is kept at once, not after the store's pause between saves */ K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextRuns(S.f, 1)[0].toLowerCase()}`); return again(K); }
+        if (d.srPause != null) { const S = M.L[+d.srPause]; S.paused = !S.paused; put(K, S, ["paused"]); if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush(); /* a pause is kept at once, not after the store's pause between saves */ K.toast(`${(window.O01SNAME ? window.O01SNAME(S) : S.name)}: ${S.paused ? "paused. It runs again when you resume it" : "resumed, next run " + nextOf(S.f)}`); return again(K); }
         if (d.srSched != null) { const S = M.L[+d.srSched]; R.sched = +d.srSched; R.draft = { ...S.f, days: [...(S.f.days || [0])], dom: S.f.dom || 1 }; return again(K); }
         if (d.srRep) { const f = R.draft; f.rep = d.srRep; if (f.rep === "once") f.date = f.date || "Monday 7 December"; if (f.rep === "week" && !f.days.length) f.days = [0]; f.dom = f.dom || 1; return again(K); }
         if (d.srN) { R.draft.n = Math.max(1, Math.min(12, R.draft.n + +d.srN)); return again(K); }

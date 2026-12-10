@@ -136,7 +136,7 @@
   const faces = (K, bs, s) => K.bfaces((bs || []).map(asMe), s);
   /* Sample mode: the first need is the one of the sample CRM request. */
   const fromCrm = n => !!(n && (n.boId || (!REAL() && n.i === 0)));
-  const srcTag = (K, n) => fromCrm(n) ? `<span class="chip sm o01nsrc" data-s-src="crm">${K.ic("database")}Synced from the CRM</span>` : `<span class="chip sm o01nsrc" data-s-src="app">${K.ic("pen-line")}Made in Moonshine</span>`;
+  const srcTag = (K, n) => fromCrm(n) ? `<span class="chip sm o01nsrc" data-s-src="crm">${K.ic("database")}Synced from the CRM</span>` : `<span class="chip sm o01nsrc" data-s-src="app">${K.ic("pen-line")}Made in ${K.esc(window.APPBRAND.name)}</span>`;
   const cfoot = (K, n) => `<footer>${faces(K, n.own, 24)}${n.team ? `<span class="o01tm">${K.esc(n.team)} team</span>` : ""}${srcTag(K, n)}<span class="sp"></span>${due(K, n)}</footer>`;
   const srcs = (K, n) => { if (REAL()) { const X = data(K), k = searchesOf(X, n).length; /* r12: a search with no need counts on no need */ return `<span data-tip="Searches of this need">${K.ic("search")}${k ? `${k} search${k > 1 ? "es" : ""}` : "No search yet"}</span>`; }
     const ns = n.i === 0 ? 2 : 1; return `<span data-tip="Sources of its searches">${K.ic("search")}${ns > 1 ? K.ic("database") : ""}${ns} search${ns > 1 ? "es" : ""}</span>`; };
@@ -925,8 +925,8 @@
     return `<div class="o01nt-props">${ks.filter(k => !empty.has(k)).map(k => clRow(K, n, k)).join("")}${own ? `<div class="o01nt-pr" data-s-cl="owner">${K.ic("user-round")}<span class="k">Owner</span><span class="v">${K.esc(own)}</span></div>` : ""}<div class="o01nt-pr" data-s-cl="crm">${K.ic("database")}<span class="k">CRM</span><span class="v">${clTag(K, n)}</span></div>${folded}</div>`; };
   /* On this card the tag never repeats the line's label "CRM": a short word beside it, the full sentence in its tip and its accessible name.
      The other pages keep srcTag's long tag. */
-  const clTag = (K, n) => { const fb = fromCrm(n), full = fb ? "Synced from the CRM" : "Made in Moonshine";
-    return `<span class="chip sm o01nsrc" data-s-src="${fb ? "crm" : "app"}" data-tip="${full}" role="img" aria-label="${full}">${K.ic(fb ? "database" : "pen-line")}${fb ? "Synced" : "Moonshine only"}</span>`; };
+  const clTag = (K, n) => { const fb = fromCrm(n), full = fb ? "Synced from the CRM" : `Made in ${K.esc(window.APPBRAND.name)}`;
+    return `<span class="chip sm o01nsrc" data-s-src="${fb ? "crm" : "app"}" data-tip="${full}" role="img" aria-label="${full}">${K.ic(fb ? "database" : "pen-line")}${fb ? "Synced" : `${K.esc(window.APPBRAND.name)} only`}</span>`; };
   function clientCard(K, X, n) {
     CLX.k = null; /* a new drawing of the page starts folded */
     if (clWait(n) && !CLQ[n.boId]) setTimeout(() => clRead(K, X, n), 0); /* the one read of the copy, once the card is on the page */
@@ -1111,7 +1111,7 @@
   const tabsBar = (K, X, n, tab) => `<nav class="o01nt-tabs" role="tablist">${TABS.map(([id, ic, l]) => `<button role="tab" data-s-tab="${id}" class="${tab === id ? "on" : ""}" aria-selected="${tab === id}">${K.ic(ic)}${l}${id === "brief" ? "" : `<span class="n" data-s-tn="${id}">${fmt(id === "people" ? peopleCount(n) : id === "searches" ? searchesOf(X, n).length : noteCount(n))}</span>`}</button>`).join("")}<span class="o01nt-saved" data-s-saved></span><i class="o01nt-ul"></i></nav>`;
   const clientPop = K => `<div class="o01ov" data-s-clpop><div class="o01sheet o01nt-clw" role="dialog" aria-label="New client"><header><span class="tile sm t-soft">${K.ic("building-2")}</span><h2>New client</h2><span class="sp"></span><button class="btn icon sm" data-s-clx aria-label="Close" data-tip="Close  Esc">${K.ic("x")}</button></header>
     <div class="o01nt-clb"><label><span>Client name</span><input data-s-ncl-name autocomplete="off" spellcheck="false"></label><label><span>Team of the client</span><input data-s-ncl-team autocomplete="off" spellcheck="false" placeholder="Team or department"></label><label><span>Contact person</span><input data-s-ncl-contact autocomplete="off" spellcheck="false" placeholder="Name or role"></label><label><span>Place</span><input data-s-ncl-place autocomplete="off" spellcheck="false" placeholder="City"></label><p class="o01nt-note2" data-s-nclbo hidden>${K.ic("database")}A client with this name exists in the CRM. Moonshine links the two.</p></div>
-    <footer><small class="o01nt-fsm">Saved in Moonshine only</small><span class="sp"></span><button class="btn sm" data-s-clx>Cancel</button><button class="btn sm pri" data-s-ncl-ok disabled>Create the client</button></footer></div></div>`;
+    <footer><small class="o01nt-fsm">Saved in ${K.esc(window.APPBRAND.name)} only</small><span class="sp"></span><button class="btn sm" data-s-clx>Cancel</button><button class="btn sm pri" data-s-ncl-ok disabled>Create the client</button></footer></div></div>`;
   /* ---- the live parts of the page, wired once per drawing of the screen (mount) ---- */
   const setUrlTab = t => { try { const u = new URL(location.href); if (u.searchParams.get("tab") === t) return; u.searchParams.set("tab", t); history.replaceState(history.state, "", u); } catch (e) { /* no address change */ } };
   function placeUl(root, instant) { const nav = root.querySelector(".o01nt-tabs"), ul = nav && nav.querySelector(".o01nt-ul"), on = nav && nav.querySelector("[data-s-tab].on"); if (!ul || !on) return;

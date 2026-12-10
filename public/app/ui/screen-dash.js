@@ -15,7 +15,7 @@
   /* the six stage names of the settings (ui/words.js) and their short forms; a person's step is kept as its number 0 to 5 */
   const AW = window.APPWORDS, STEPS = AW.stages, SHORT = STEPS.map((_, i) => AW.short(i));
   const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"], STONE = ["mute", "ink", "sky", "warn", "good", "info"];
-  const SCOL = ["#dfe5ec", "#bcdaf4", "#86bfee", "#3f9ce3", "#0078d7", "#141414"];
+  const SCOL = ["#dfe5ec", "color-mix(in srgb, var(--blue) 25%, #fff)", "color-mix(in srgb, var(--blue) 50%, #fff)", "color-mix(in srgb, var(--blue) 75%, #fff)", "var(--blue)", "#141414"];
   const KEYS = ["found", "kept", "contacted", "replied", "interview", "submitted"];
   /* SAMPLE: this week per need (the first figure is the "week" of data.js), and the team's week before. */
   const WEEK = { "Contract & Claim Manager": [2, 2, 2, 1, 1, 1], "Bid Manager": [4, 2, 2, 1, 0, 0], "Loyalty Program Manager": [5, 2, 2, 1, 0, 0], "Validation Engineer": [6, 1, 1, 0, 0, 0], "HSE Advisor": [2, 2, 1, 0, 0, 0] };
@@ -108,7 +108,7 @@
     return ms.map(m => ({ n: String(m.n), i: m.i || ini(m.n), me: !!(me && me.name === m.n), ind: [], rev: 0, rep: 0, int: 0 })); };
   const isOwn = (n, b) => !!b && (n.own || []).some(o => o === b || (o && o.n === b.n));
   const owned = (X, b) => X.needs.filter(n => isOwn(n, b));
-  const PAL = ["#0078d7", "#4b5563", "#7cc4ea", "#aab2bd"];
+  const PAL = ["var(--blue)", "#4b5563", "#7cc4ea", "#aab2bd"];
   const clients = X => { const m = new Map(); X.needs.forEach(n => { if (!m.has(n.client)) m.set(n.client, { name: n.client, n0: n, col: n.col || PAL[m.size % 4], needs: [] }); m.get(n.client).needs.push(n); }); return [...m.values()]; };
   function crmOf(K, X, n, c) { /* people from CRM at each step: the first need counts its people, the others take a fifth (SAMPLE) */
     if (RL() && per() === "week" && Array.isArray(n.added) && n.added.some(a => a && !isNaN(Date.parse(a.at)))) { /* this week: the dated adds of the last 7 days whose person came from the CRM */
@@ -152,7 +152,7 @@
   /* ---- small parts ---- */
   const N = (v, cls = "") => `<b class="num ${cls}" data-ds-n="${v}">${v}</b>`;
   const LG = (K, n, s) => window.O01LOGO(K, n, s);
-  const mini = (n, c) => `<div class="o01mf"><div class="o01mfl">${SHORT.map((s, i) => `<span><small>${s}</small><b class="num ${c[i] ? "" : "z"}">${c[i]}</b></span>`).join("")}</div>${F.svg([{ col: n.state === "paused" ? "#aab2bd" : "#0078d7", v: c }], { h: 30, min: 4, pad: .09, solid: true, cls: "mini", align: "left" })}</div>`;
+  const mini = (n, c) => `<div class="o01mf"><div class="o01mfl">${SHORT.map((s, i) => `<span><small>${s}</small><b class="num ${c[i] ? "" : "z"}">${c[i]}</b></span>`).join("")}</div>${F.svg([{ col: n.state === "paused" ? "#aab2bd" : "var(--blue)", v: c }], { h: 30, min: 4, pad: .09, solid: true, cls: "mini", align: "left" })}</div>`;
   const status = (K, n) => n.state === "paused" ? K.pill("Paused", "mute", "pause") : (window.O01NEED && typeof window.O01NEED.running === "function" && window.O01NEED.running(n) ? `<span class="pill t-good"><i class="live"></i>Searching</span>` : K.pill("Open", "good", "briefcase"));
   const delta = (a, b) => { const d = a - b; return `<em class="o01ds-dl ${d > 0 ? "up" : d < 0 ? "dn" : ""}" data-tip="${a} against ${b} the week before">${d > 0 ? "+" + d : d < 0 ? "−" + -d : "same"}</em>`; };
   const act = (k, a, inner, cls = "", tip = "") => `<a class="${cls} ${D.pn && D.pn.k === k && String(D.pn.a) === String(a) ? "on" : ""}" data-s-k="${k}" data-s-a="${a}"${tip ? ` data-tip="${tip}"` : ""}>${inner}</a>`;
@@ -162,8 +162,8 @@
   T.funnel = (K, X, sz) => {
     const p = per(), c = tot(X, p), cl = clients(X);
     let layers, leg;
-    if (D.split === "client") { layers = cl.map(x => ({ col: x.col, v: STEPS.map((_, i) => x.needs.reduce((a, n) => a + cnt(n, p)[i], 0)) })); leg = cl.map((x, j) => `<span><i style="background:${x.col}"></i><em class="nm" data-tip="${K.esc(x.name)}">${K.esc(x.name)}</em><b class="num">${layers[j].v[0]}</b></span>`).join(""); }
-    else { const bo = STEPS.map((_, i) => X.needs.reduce((a, n) => a + crmOf(K, X, n, cnt(n, p))[i], 0)); layers = [{ col: "#0078d7", v: c.map((v, i) => v - bo[i]) }, { col: "#374151", v: bo }]; leg = `<span><i style="background:#0078d7"></i><em class="nm" data-tip="${window.APPSERVICE.searchHead}">${window.APPSERVICE.searchHead}</em><b class="num">${layers[0].v[0]}</b></span><span><i style="background:#374151"></i><em class="nm" data-tip="CRM">CRM</em><b class="num">${bo[0]}</b></span>`; }
+    if (D.split === "client") { layers = cl.map(x => ({ col: x.col, v: STEPS.map((_, i) => x.needs.reduce((a, n) => a + cnt(n, p)[i], 0)) })); leg = cl.map((x, j) => `<span><i style="background:${F.paint(x.col)}"></i><em class="nm" data-tip="${K.esc(x.name)}">${K.esc(x.name)}</em><b class="num">${layers[j].v[0]}</b></span>`).join(""); }
+    else { const bo = STEPS.map((_, i) => X.needs.reduce((a, n) => a + crmOf(K, X, n, cnt(n, p))[i], 0)); layers = [{ col: "var(--blue)", v: c.map((v, i) => v - bo[i]) }, { col: "#374151", v: bo }]; leg = `<span><i style="background:var(--blue)"></i><em class="nm" data-tip="${window.APPSERVICE.searchHead}">${window.APPSERVICE.searchHead}</em><b class="num">${layers[0].v[0]}</b></span><span><i style="background:#374151"></i><em class="nm" data-tip="CRM">CRM</em><b class="num">${bo[0]}</b></span>`; }
     return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${X.count(X.needs)} needs · ${perL().toLowerCase()}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
         <div class="o01seg o01ds-sp" data-tip="Split the ribbon">${[["client", "Client"], ["source", "Source"]].map(([id, l]) => `<button class="${D.split === id ? "on" : ""}" data-s-split="${id}">${l}</button>`).join("")}</div></div>
       <div class="o01flow o01ds-fl">${F.svg(layers, { h: 150, glow: true })}<div class="o01fcs">${STEPS.map((l, i) => F.col(K, sz === "x" ? l : SHORT[i], SIC[i], c[i], i ? c[i - 1] : 0, `data-s-k="step" data-s-a="${i}"`, D.pn && D.pn.k === "step" && D.pn.a === i)).join("")}</div></div>
@@ -171,7 +171,7 @@
   };
   T.states = (K, X, sz) => {
     const run = X.needs.filter(n => n.state !== "paused"), pau = X.needs.filter(n => n.state === "paused"), soon = X.needs.filter(n => { const d = daysLeft(n.closes); return d != null && d <= 10; });
-    const seg = [["run", "Open", run.length, "#0078d7"], ["paused", "Paused", pau.length, "#c3c9d1"]];
+    const seg = [["run", "Open", run.length, "var(--blue)"], ["paused", "Paused", pau.length, "#c3c9d1"]];
     return `<div class="mh"><h3>Needs by state</h3><span class="sp"></span>${act("state", "closed", `${K.ic("archive")}<b class="num">${closedN()}</b> closed`, "o01ds-cl", "Closed needs of the team, not counted in the open needs")}</div>
       <div class="o01ds-b o01ds-st"><div class="o01ds-big">${act("state", "all", `${N(X.count(X.needs))}<small>open</small>`, "o01ds-bg")}
           <div class="o01ds-sb">${seg.map(([id, l, v, col]) => v ? `<a data-s-k="state" data-s-a="${id}" style="flex:${v};background:${col}" data-tip="${v} ${l.toLowerCase()}"></a>` : "").join("")}</div></div>
@@ -220,7 +220,7 @@
   T.src = (K, X, sz) => {
     const c = tot(X, per()), bo = X.needs.reduce((a, n) => a + crmOf(K, X, n, cnt(n, per()))[0], 0), li = c[0] - bo;
     return `<div class="mh"><h3>Sources</h3><span class="sp"></span>${SMP("CRM share of the needs other than the first is drawn")}<span class="muted">people sourced</span></div>
-      <div class="o01ds-b o01ds-so">${[["LinkedIn", "linkedin", li, "#0078d7"], ["CRM", "database", bo, "#374151"]].map(([l, i, v, col]) => `<div class="o01ds-sr">${K.ic(i)}<span>${l === "CRM" ? "CRM" : window.APPSERVICE.searchHead}</span><i><u style="width:${pct(v, c[0])}%;background:${col}"></u></i><b class="num">${v}</b><em class="num">${pct(v, c[0])}%</em></div>`).join("")}</div>`;
+      <div class="o01ds-b o01ds-so">${[["LinkedIn", "linkedin", li, "#0078d7"], ["CRM", "database", bo, "#374151"]].map(([l, i, v, col]) => `<div class="o01ds-sr">${K.ic(i)}<span>${l === "CRM" ? "CRM" : window.APPSERVICE.searchHead}</span><i><u style="width:${pct(v, c[0])}%;background:${F.paint(col)}"></u></i><b class="num">${v}</b><em class="num">${pct(v, c[0])}%</em></div>`).join("")}</div>`;
   };
   T.close = (K, X, sz) => {
     const ns = X.needs.filter(n => n.closes).sort((a, b) => daysLeft(a.closes) - daysLeft(b.closes));
@@ -238,7 +238,7 @@
   T.weekly = (K, X, sz) => {
     const w = X.weeks, t = w.linkedin.map((v, i) => v + w.app[i]), mx = Math.max(...t);
     if (!(mx > 0)) return `<div class="mh"><h3>${K.esc(AW.stage(1))} per week</h3></div>${EMPTY(K, "chart-column", "No one selected yet. People you select in a need show here each week.")}`;
-    return `<div class="mh"><h3>${K.esc(AW.stage(1))} per week</h3><span class="sp"></span><span class="o01leg"><span><i style="background:#0078d7"></i>${window.APPSERVICE.searchHead}</span><span><i style="background:#141414"></i>CRM</span></span></div>
+    return `<div class="mh"><h3>${K.esc(AW.stage(1))} per week</h3><span class="sp"></span><span class="o01leg"><span><i style="background:var(--blue)"></i>${window.APPSERVICE.searchHead}</span><span><i style="background:#141414"></i>CRM</span></span></div>
       <div class="o01ds-b o01ds-wc">${t.map((v, i) => `<span class="o01ds-wcb" data-tip="Week of ${w.labels[i]}: ${w.linkedin[i]} from ${window.APPSERVICE.search}, ${w.app[i]} from the CRM"><span class="c" style="height:${Math.round(v / mx * 100)}%"><i class="b" style="flex:${w.app[i]}"></i><i class="a" style="flex:${w.linkedin[i]}"></i></span><small>${w.labels[i]}</small></span>`).join("")}</div>`;
   };
 
@@ -246,7 +246,7 @@
   const dnc = p => { const X = window.O01X; return !!(X && typeof X.canContact === "function" && X.canContact(p) === false); };
   const prow = (K, p, extra = "", st = null) => `<div class="o01ds-pr" data-peek="${K.idx(p)}">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short || p.name || "")}</b><small>${K.esc(p.current || "")}</small></span><span class="o01ds-x e">${K.esc(K.city(p) || "")}</span>${extra}${dnc(p) ? `<span class="pill t-bad">${K.ic("ban")}Do not contact</span>` : ""}${(s => `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>`)(st != null ? st : pst(K, p))}${K.ring(p, 28)}<button class="btn icon sm o01ds-po" data-s-person="${K.idx(p)}" data-tip="Open the profile page">${K.ic("arrow-up-right")}</button></div>`;
   const nrow = (K, n, v, lbl, body = "", extra = "") => `<div class="o01ds-nb"><div class="o01ds-nh" data-go="o01-need" data-s-open="${window.O01X ? window.O01X.needs.indexOf(n) : n.i}" data-tip="Open this need">${LG(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${n.clientTeam ? ` · ${K.esc(n.clientTeam)}` : ""}</small></span>${extra}${BF(K, n.own, 20)}<span class="o01ds-nv"><b class="num">${v}</b><small>${lbl}</small></span>${K.ic("chevron-right", "go")}</div>${body}</div>`;
-  const split = (K, X, vs) => { const all = vs.reduce((a, b) => a + b, 0); return all ? `<div class="o01ds-ps">${X.needs.map((n, i) => vs[i] ? `<i style="flex:${vs[i]};background:${n.col || PAL[i % 4]}" data-tip="${K.esc(n.need)}: ${vs[i]}"></i>` : "").join("")}</div>` : ""; };
+  const split = (K, X, vs) => { const all = vs.reduce((a, b) => a + b, 0); return all ? `<div class="o01ds-ps">${X.needs.map((n, i) => vs[i] ? `<i style="flex:${vs[i]};background:${F.paint(n.col || PAL[i % 4])}" data-tip="${K.esc(n.need)}: ${vs[i]}"></i>` : "").join("")}</div>` : ""; };
   function panel(K, X) {
     const p = per(), k = D.pn.k, a = D.pn.a, needs = X.needs;
     let ic = "filter", title = "", n = 0, subl = "", body = "";

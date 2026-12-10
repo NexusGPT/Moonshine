@@ -89,16 +89,13 @@
     (Array.isArray(X.clients) ? X.clients : []).forEach(c => { if (c && !by.has(c)) by.set(c, []); });
     return [...by.keys()].sort(X.real ? (a, b) => (last.has(b) ? last.get(b) : -1) - (last.has(a) ? last.get(a) : -1) || a.localeCompare(b) : (a, b) => a.localeCompare(b)).map(name => { const needs = by.get(name).map(n => { const rv = NN && NN.review ? NN.review(n) : +n.new || 0, rp = rm[n.i] || 0, so = closing(n.closes), live = X.needOpen(n) && !/^(paused|filled|archived)/.test(String(n.state || ""));
         return { n, key: nkey(n), rv, rp, so, w: rv + rp || (so ? 1 : 0), dot: rv + rp ? "b" : so ? "w" : live ? "g" : "q" }; }); return { name, needs, w: needs.reduce((a, x) => a + x.w, 0) }; }); };
-  /* the next run of the first scheduled search: the day name and the hour ("Mon 07:00") */
-  const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-  const run = () => { const s = (X.searches || []).map(x => String(x.sched || "")).find(x => /^Every/.test(x)) || "", m = /^Every (\w+)(?: day)? at (\d{1,2}):(\d{2})/.exec(s); if (!s) return "None"; /* 6 Dec: "Not scheduled" was wider than the line and was cut in real mode */ if (!m) return s.replace(/^Every /, "");
-    const now = new Date(), at = k => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + k, +m[2], +m[3]); return d; }, ok = d => d > now && (m[1] === "weekday" ? d.getDay() % 6 !== 0 : m[1] === "day" ? true : DN.findIndex(x => x.toLowerCase() === m[1].slice(0, 3).toLowerCase()) === d.getDay());
-    for (let k = 0; k < 8; k++) if (ok(at(k))) return DN[at(k).getDay()] + " " + m[2].padStart(2, "0") + ":" + m[3]; return m[2].padStart(2, "0") + ":" + m[3]; };
+  /* the next run of the searches of need n, as the Searches screen writes it in its tile "Next run" (screen-searches.js O01SRNEXT) */
+  const run = n => window.O01SRNEXT ? window.O01SRNEXT(X, n) : "None";
   /* ---- drawing ---- */
   const tag = (v, k) => v ? `<span class="sbt ${k}">${v}</span>` : "";
   const cTag = c => c.w ? tag(c.w, "b") : c.needs.length ? tag(c.needs.length, "q") : "";
   const kline = (id, go, ic, label, v, cls, arg) => `<a class="o01cl-k" data-sb-k="${id}" ${arg ? `data-sb-go="${go}" data-sb-arg="${arg}"` : `data-go="${go}"`}>${IC[ic]} ${label} <b class="${cls || ""}">${v}</b></a>`;
-  const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0, "", "tab=people")}${kline("run", "o01-searches", "run", "Next run", esc(run()))}</div>`;
+  const info = e => `<div class="o01cl-i">${kline("review", "o01-need", "review", "To review", e.rv, e.rv ? "b" : "", "filter=review&tab=people")}${kline("replies", "o01-inbox", "replies", "Replies waiting", e.rp, e.rp ? "b" : "")}${kline("people", "o01-need", "people", "People", window.O01NEED ? window.O01NEED.count(e.n) : 0, "", "tab=people")}${kline("run", "o01-searches", "run", "Next run", esc(run(e.n)))}</div>`;
   /* need-close r1 (C4): the three dots of a need's line, shown on hover and on keyboard focus; the menu is the Needs page's own (screen-need.js O01NEEDCLOSE) */
   const sbDots = e => window.O01NEEDCLOSE ? `<button type="button" class="o01cl-dots" data-sb-dots aria-haspopup="menu" aria-expanded="false" aria-label="Actions on ${esc(e.n.need)}">${svg('<circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/>')}</button>` : "";
   const nline = (e, on) => `<div class="o01cl-n ${on ? "on" : ""}" role="link" tabindex="0" data-sb-n="${esc(e.key)}"><span class="o01cl-d ${e.dot}"></span><span class="t">${esc(e.n.need)}</span>${on ? "" : tag(e.w, "b")}${sbDots(e)}</div>`;

@@ -21,7 +21,9 @@
     team: { ok: v => v.trim().length > 0, why: "Type a team name." }
   };
   const ARROW = '<path d="M5 12h14M13 6l6 6-6 6"/>', TURN = '<path d="M21 12a9 9 0 1 1-6.2-8.6"/>';
-  const W = { state: null, info: null, busy: false, refusal: "", product: "Moonshine" };
+  const W = { state: null, info: null, busy: false, refusal: "", product: "Moonshine", lead: "team lead" };
+  /* the lead's role word of the settings (words.roles.lead of the boot read), with its article: "a team lead", "an account lead" */
+  const aLead = () => (/^[aeiou]/i.test(W.lead) ? "an " : "a ") + W.lead;
   window.MSWELCOME = W; /* read by the page test */
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -45,13 +47,13 @@
     password: { label: "Password", type: "password", auto: "new-password", ph: "At least 10 characters" },
     signinPassword: { key: "password", label: "Password", type: "password", auto: "current-password", ph: "" },
     setup: { key: "code", label: "Setup code", type: "text", auto: "off", ph: "", help: "Shown once in the server's console when it started." },
-    invite: { key: "code", label: "Invitation code", type: "text", auto: "off", ph: "", help: "Your team lead has it. It works once, for 7 days." },
+    invite: { key: "code", label: "Invitation code", type: "text", auto: "off", ph: "", get help() { return "Your " + W.lead + " has it. It works once, for 7 days."; } },
     team: { label: "Team name", type: "text", auto: "organization", ph: "" }
   };
   const STATES = {
-    first: () => ({ title: "Create the first account", sub: "You become the administrator and a team lead.", fields: ["name", "email", "password"].concat(W.info && W.info.signUpCode === "setup" ? ["setup"] : []), button: "Create the first account", note: "No API key needed to start.", top: null }),
-    signin: () => ({ title: "Sign in", sub: "Welcome back.", fields: ["email", "signinPassword"], button: "Sign in", note: "", top: { text: "Invited by your team lead?", link: "Create your account", to: "invited" } }),
-    invited: () => ({ title: "Create your account", sub: "Your team lead invited this e-mail.", fields: ["name", "email", "password", "invite"], button: "Create my account", note: "", top: { text: "Already have an account?", link: "Sign in", to: "signin" } }),
+    first: () => ({ title: "Create the first account", sub: "You become the administrator and " + aLead() + ".", fields: ["name", "email", "password"].concat(W.info && W.info.signUpCode === "setup" ? ["setup"] : []), button: "Create the first account", note: "No API key needed to start.", top: null }),
+    signin: () => ({ title: "Sign in", sub: "Welcome back.", fields: ["email", "signinPassword"], button: "Sign in", note: "", top: { text: "Invited by your " + W.lead + "?", link: "Create your account", to: "invited" } }),
+    invited: () => ({ title: "Create your account", sub: "Your " + W.lead + " invited this e-mail.", fields: ["name", "email", "password", "invite"], button: "Create my account", note: "", top: { text: "Already have an account?", link: "Sign in", to: "signin" } }),
     team: () => ({ title: "Name your team", sub: "You can change it later on the Team screen.", fields: ["team"], button: "Open " + W.product, note: "", top: null }),
     elsewhere: () => ({ title: "Sign in", sub: "Welcome back.", fields: [], button: "Continue with " + wayLabel(), note: "", top: null })
   };
@@ -168,6 +170,8 @@
   async function start() {
     const [wel, ses, app, hz] = await Promise.all([read("/api/welcome"), read("/api/auth/get-session"), read("/api/v3/boot/app"), read("/api/healthz")]);
     const brand = app.body && app.body.brand;
+    const lead = app.body && app.body.words && app.body.words.roles && app.body.words.roles.lead;
+    if (lead) W.lead = String(lead).toLowerCase();
     if (brand && brand.name) { W.product = brand.name; $("pname").textContent = brand.name; document.title = brand.name + " · Welcome"; }
     /* the accent of the settings file colours what the design draws in the moon colour (the words "your own.", the dots, the bars, the ring) */
     if (brand && /^#[0-9a-fA-F]{6}$/.test(String(brand.accent || ""))) document.documentElement.style.setProperty("--moon", brand.accent);
