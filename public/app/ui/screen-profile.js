@@ -464,7 +464,7 @@
    Every number is computed from X.model when the page draws. */
 (function () {
   const ST = { who: null, wf: false, open: {}, scale: {}, must: {} };
-  const COLS = ["var(--chart)", "color-mix(in srgb, var(--chart) 72%, #fff)", "color-mix(in srgb, var(--chart) 40%, #fff)", "color-mix(in srgb, var(--chart) 22%, #fff)"], ROW = 36;
+  const COLS = ["var(--blue)", "color-mix(in srgb, var(--chart) 72%, #fff)", "color-mix(in srgb, var(--chart) 40%, #fff)", "color-mix(in srgb, var(--chart) 22%, #fff)"], ROW = 36;
   const f2 = v => String(Math.round(v * 100) / 100);
   window.O01SCOREALT = function (K, X, p, H) {
     const M = X.model, sc = M.scored, nt = M.S.neutral, E = K.esc, who = K.idx ? K.idx(p) : p.id;
