@@ -109,3 +109,12 @@
   .o01cl2r-emc .o01cl2r-em{display:block!important}
   .o01cl2r-sub2{white-space:normal!important;overflow:visible!important}
 }
+
+/* The tabs of records on a phone: the chips as one row that scrolls inside itself, the find box and every chip 44 px high */
+@media (max-width:760px){
+  .o01cl2r-bar{flex-wrap:nowrap;gap:8px}
+  .o01cl2r-bar .o01cl2-chips{flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01cl2r-bar .o01cl2-chips::-webkit-scrollbar{display:none}
+  .o01cl2r-bar .btn{flex:none;height:44px;min-width:44px;justify-content:center;font-size:14px}
+  .o01cl2r-fi{height:44px;width:160px}
+}

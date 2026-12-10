@@ -321,3 +321,56 @@ html.still .o01dl.on .o01dl-s{animation:none!important}
 .o01pn-sync .ic[data-lucide="loader"],.o01pn-sync svg.lucide-loader{animation:o01dl-spin 1s linear infinite}
 @media (prefers-reduced-motion:reduce){.o01pn-sync svg.lucide-loader,.o01pn-sync .ic[data-lucide="loader"]{animation:none}}
 html.still .o01pn-sync svg.lucide-loader{animation:none}
+
+/* A person's page on a phone: the head (the initials or picture, the name, the role, the place); its actions are the top bar's.
+   One column: the tabs as one row that scrolls inside itself, the CRM record, the needs, the profile (experience, education, skills,
+   the files with the CV) and the history */
+@media (max-width:760px){
+  .o01pn-page{display:flex;flex-direction:column;gap:12px}
+  .o01pn-ban{height:40px}
+  .o01pn-id{grid-template-columns:64px minmax(0,1fr);column-gap:14px;padding:0 14px 14px}
+  .o01pn-id>.av{--s:64px!important;width:64px!important;height:64px!important;margin-top:-24px;font-size:22px}
+  .o01pn-id>.av img{width:64px;height:64px}
+  .o01pn-who{padding-top:8px}
+  .o01pn-who h1{flex-wrap:wrap;row-gap:4px;font-size:20px;overflow-wrap:anywhere}
+  .o01pn-who>p{font-size:15px}
+  .o01pn-meta{gap:4px 12px;font-size:14px}
+  .o01pn-meta>a{min-height:44px}
+  .o01pn-acts{display:none}
+  /* one column */
+  .o01pn-grid{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}
+  .o01pn-side>*{align-self:stretch}
+  .o01pn-main{display:contents}
+  .o01pn-grid>*,.o01pn-main>*{order:3;min-width:0}
+  .o01pn-main>.o01pn-tabs{order:0;position:sticky;top:0;z-index:4;display:flex;gap:2px;margin:0 -16px;padding:4px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;border:0;border-radius:0;background:var(--canvas)}
+  .o01pn-main>.o01pn-tabs::-webkit-scrollbar{display:none}
+  .o01pn-tabs .tab{flex:none;height:44px;padding:0 12px;font-size:15px}
+  .o01pn-main>.o01pn-ph1{order:1;display:flex;flex-direction:column;gap:12px}
+  .o01pn-grid>.o01pn-side{order:2;position:static;max-height:none;overflow:visible;padding:0}
+  .o01pn-main>.o01pn-two{order:5;grid-template-columns:minmax(0,1fr);gap:12px}
+  .o01pn-main>:is(.o01cv-slot,.o01pc-files,.o01cv){order:6}
+  .o01pn-main>.o01pn-ph9{order:7;display:flex;flex-direction:column;gap:12px}
+  .o01pn-s{padding:16px}
+  .o01pn-s h3{flex-wrap:wrap;row-gap:4px;min-height:24px}
+  .o01pn-tx,.o01pn-gb>p{font-size:15px}
+  .o01pn-gb>b{font-size:15px}
+  .o01pn-gb>small,.o01pn-lg small{font-size:13px}
+  .o01pn-sk .chip{height:32px;font-size:14px}
+  .o01pn-rec{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+  .o01pn-rec small{font-size:12px}
+  .o01pn-rec b{font-size:14px;overflow-wrap:anywhere}
+  .o01pn-ch2{min-height:56px}
+  .o01pn-sh b{font-size:16px}
+  .o01pn-addb{align-self:stretch;height:44px;justify-content:center;font-size:15px}
+  .o01pn-page .o01pn-s :is(.btn,.lnk,button):not(.tab){min-height:44px}
+  .o01pn-page textarea{font-size:16px}
+  .o01pn-page kbd,.o01pn-page .kbds{display:none}
+  /* the sheet "Add to a need": from the bottom, its main button of full width */
+  .o01pn-page .o01ov{place-items:end stretch;padding:0}
+  .o01pn-sheet{width:100%!important;max-width:none;max-height:85vh;max-height:85dvh;margin:0;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .o01pn-sheet>footer{flex-wrap:wrap;gap:8px}
+  .o01pn-sheet>footer>.muted,.o01pn-sheet>footer>.sp{flex:1 1 100%}
+  .o01pn-sheet>footer .btn{flex:1 1 0;height:44px;justify-content:center}
+  .o01pn-sheet>footer .btn.pri{flex:1 1 100%;order:9}
+  .o01pn-sheet :is(.o01pn-pick,.o01seg button){min-height:48px}
+}

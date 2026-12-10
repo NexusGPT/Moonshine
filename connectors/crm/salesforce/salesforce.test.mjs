@@ -1,0 +1,236 @@
+/* Tests of the Salesforce CRM connector (connectors/crm/salesforce/) on its recorded invented replies, and on a fake
+   fetch that answers the invented token and error bodies of recorded/replies.json: no network.
+   Run: node --test connectors/crm/salesforce/salesforce.test.mjs */
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { protectedPaths } from "../../../server/connectors/protected.mjs";
+import { person, need, client } from "../../../server/connectors/contracts/crm.mjs";
+import create, { createSalesforce, objectsOf, isoTime } from "./index.mjs";
+
+const LIVE = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).live;
+const ADDRESS = "https://invented-agency.example.test";
+const KEY = "invented-client-id-3MVGinvented|invented-client-secret-77AB";
+const SECRET = "invented-client-secret-77AB";
+const noCall = () => { throw new Error("the connector called out"); };
+const sf = (own = {}) => createSalesforce({ fetch: noCall, own });
+
+/** A fake fetch: the token address answers token(), every other address answers data(url) ({ status, body }). */
+function fakeFetch({ token = () => LIVE.token, data = () => ({ status: 200, body: { totalSize: 0, done: true, records: [] } }) } = {}) {
+  const calls = [];
+  const fetch = async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    const r = String(url).endsWith("/services/oauth2/token") ? token() : data(String(url));
+    if (r instanceof Error) throw r;
+    return { status: r.status, json: async () => r.body };
+  };
+  return { fetch, calls };
+}
+const live = (f, own = {}) => createSalesforce({ address: ADDRESS, key: KEY, own, fetch: f.fetch });
+const code = (c) => (e) => e.name === "ConnectorError" && e.code === c;
+
+test("a Contact comes back as a person: name, title, account, mailing city and country, e-mail, Task and Event history", async () => {
+  const p = await sf().getPerson({ id: "003INVENTED0000001" });
+  assert.equal(person.safeParse(p).success, true);
+  assert.equal(p.name, "Ysolde Vantreck");
+  assert.equal(p.headline, "Plant manager");
+  assert.equal(p.email, "ysolde.vantreck@example.test");
+  assert.equal(p.location, "Antwerp, Belgium");
+  assert.deepEqual(p.positions, [{ title: "Plant manager", company: "Brivane Group", from: null, to: null }]);
+  assert.deepEqual(p.history.map((h) => [h.at, h.kind]), [["2025-11-12T10:00", "event"], ["2025-11-05T14:02", "task"], ["2025-11-03T09:30", "task"]]);
+  const bare = await sf().getPerson({ id: "003INVENTED0000003" });
+  assert.deepEqual([bare.headline, bare.location, bare.positions, bare.history], [null, null, [], []]);
+});
+
+test("an Opportunity is a need (open, won, lost) and an Account a client; own: the account of the setting", async () => {
+  const all = await sf().listNeeds({ state: "all" });
+  const more = await sf().listNeeds({ state: "all", after: all.next });
+  const needs = [...all.items, ...more.items];
+  assert.ok(needs.every((n) => need.safeParse(n).success));
+  assert.deepEqual(needs.map((n) => n.state), ["open", "open", "won", "lost"]);
+  assert.deepEqual(needs[0], { id: "006INVENTED0000001", title: "Plant manager, Antwerp", client: { id: "001INVENTED0000001", name: "Brivane Group" }, state: "open", openedOn: "2025-09-02", owner: "Liora Penhallow", description: "A plant manager for the Antwerp site, packaging lines." });
+  assert.equal(needs[3].client, null);
+  const open = await sf().listNeeds({});
+  assert.deepEqual([open.items.map((n) => n.state), open.next], [["open", "open"], null]);
+  assert.deepEqual((await sf({ needs_state: "all" }).listNeeds({})).items.length, 2, "needs_state all: the first page of every need");
+  const clients = (await sf({ own_account_id: "001INVENTED0000002" }).listClients({})).items;
+  assert.ok(clients.every((c) => client.safeParse(c).success));
+  assert.deepEqual(clients, [{ id: "001INVENTED0000001", name: "Brivane Group", site: "https://brivane.example.test", own: false }, { id: "001INVENTED0000002", name: "Sorrelune Systems", site: null, own: true }]);
+});
+
+test("paging: the locator of nextRecordsUrl is the cursor; leads follow the contacts when lead_people is on", async () => {
+  const one = await sf().listPeople({});
+  assert.deepEqual([one.items.length, one.next], [3, "contact:01gINVENTED0000001-3"]);
+  const two = await sf().listPeople({ after: one.next });
+  assert.deepEqual([two.items.map((p) => p.name), two.next], [["Tobiah Quellmar", "Saskia Ondervel"], null]);
+  const withLeads = sf({ lead_people: true });
+  const last = await withLeads.listPeople({ after: (await withLeads.listPeople({ after: one.next })).next });
+  assert.deepEqual([last.items.map((p) => p.name), last.items[0].positions[0].company, last.next], [["Elric Mavendor"], "Lumenhal", null]);
+  assert.equal((await withLeads.getPerson({ id: "00QINVENTED0000001" })).history[0].kind, "event");
+  await assert.rejects(sf().listPeople({ after: "lead:" }), code("invalid"));
+  await assert.rejects(sf().listClients({ after: "../sobjects" }), code("invalid"));
+  assert.deepEqual((await sf().listPeople({ query: "vantreck" })).items.map((p) => p.id), ["003INVENTED0000001"]);
+
+  const f = fakeFetch({ data: (url) => (url.includes("/query/") ? { status: 200, body: { totalSize: 3, done: true, records: [] } } : { status: 200, body: { totalSize: 3, done: false, nextRecordsUrl: "/services/data/v62.0/query/01gINVENTEDLIVE-2", records: [] } }) });
+  const c = live(f);
+  assert.equal((await c.listClients({})).next, "01gINVENTEDLIVE-2");
+  assert.equal((await c.listClients({ after: "01gINVENTEDLIVE-2" })).next, null);
+  assert.equal(f.calls.at(-1).url, `${ADDRESS}/services/data/v62.0/query/01gINVENTEDLIVE-2`);
+});
+
+test("a name query is a SOQL LIKE with the quote and the wildcards escaped", async () => {
+  const f = fakeFetch();
+  await live(f).listPeople({ query: "O'Brien 50%" });
+  const soql = new URL(f.calls.at(-1).url).searchParams.get("q");
+  assert.equal(soql, "SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Name LIKE '%o\\'brien%' AND Name LIKE '%50%'");
+});
+
+test("an unknown id throws not-found, live and recorded", async () => {
+  await assert.rejects(sf().getPerson({ id: "no-such-person" }), code("not-found"));
+  await assert.rejects(sf().getNeed({ id: "no-such-need" }), code("not-found"));
+  await assert.rejects(live(fakeFetch()).getPerson({ id: "003INVENTED0000099" }), code("not-found"));
+  await assert.rejects(live(fakeFetch()).getNeed({ id: "006INVENTED0000099" }), code("not-found"));
+});
+
+test("each Salesforce error answer maps to the contract's error", async () => {
+  const cases = [
+    [LIVE.limitExceeded, "rate-limited"], [{ status: 429, body: null }, "rate-limited"], [LIVE.forbidden, "refused"],
+    [LIVE.notFound, "not-found"], [LIVE.malformed, "invalid"], [LIVE.serverDown, "unavailable"], [{ status: 500, body: null }, "unavailable"],
+    [new Error("socket hang up"), "unavailable"],
+  ];
+  for (const [answer, want] of cases) await assert.rejects(live(fakeFetch({ data: () => answer })).listClients({}), code(want), want);
+  await assert.rejects(live(fakeFetch({ token: () => LIVE.tokenRefused })).listClients({}), code("refused"));
+  await assert.rejects(live(fakeFetch({ token: () => new Error("no route") })).listClients({}), code("unavailable"));
+});
+
+test("totalSize is the whole count of the query on every page of a paged recorded answer (REST API guide, Query)", () => {
+  const replies = JSON.parse(readFileSync(new URL("./recorded/replies.json", import.meta.url), "utf8")).replies;
+  const firsts = Object.entries(replies).filter(([k, r]) => k.includes("/query?q=") && r.body?.done === false);
+  assert.equal(firsts.length, 3, "three paged recorded queries: Contact, every Opportunity, Account");
+  for (const [k, first] of firsts) {
+    const pages = [first.body];
+    while (pages.at(-1).done === false) pages.push(replies[`GET ${pages.at(-1).nextRecordsUrl}`].body);
+    const whole = pages.reduce((n, p) => n + p.records.length, 0);
+    assert.deepEqual(pages.map((p) => p.totalSize), pages.map(() => whole), k);
+  }
+});
+
+test("only documented signs decide an error: the status, and REQUEST_LIMIT_EXCEEDED with 403; an unknown errorCode changes nothing", async () => {
+  const unknown = (status) => ({ status, body: [{ message: "invented message", errorCode: "INVENTED_UNKNOWN_CODE" }] });
+  const cases = [
+    [{ status: 403, body: [{ message: "invented message", errorCode: "REQUEST_LIMIT_EXCEEDED" }] }, "rate-limited"], [{ status: 429, body: null }, "rate-limited"],
+    [unknown(403), "refused"], [unknown(400), "invalid"], [unknown(404), "not-found"], [unknown(409), "unavailable"], [unknown(500), "unavailable"], [{ status: 503, body: null }, "unavailable"],
+    [{ status: 400, body: [{ message: "invented message", errorCode: "invalid_client" }] }, "invalid"],
+  ];
+  for (const [answer, want] of cases) await assert.rejects(live(fakeFetch({ data: () => answer })).listClients({}), code(want), `${answer.status} ${want}`);
+});
+
+test("a token refusal is told by the status of the token request, whatever its body", async () => {
+  const bodies = [null, {}, LIVE.tokenRefused.body, { error: "invented_unknown_code" }, [{ errorCode: "INVENTED_UNKNOWN_CODE" }]];
+  for (const status of [400, 401, 403, 404]) {
+    for (const body of bodies) await assert.rejects(live(fakeFetch({ token: () => ({ status, body }) })).listClients({}), code("refused"), `${status} ${JSON.stringify(body)}`);
+  }
+  await assert.rejects(live(fakeFetch({ token: () => ({ status: 429, body: null }) })).listClients({}), code("rate-limited"));
+  for (const status of [500, 503]) await assert.rejects(live(fakeFetch({ token: () => ({ status, body: null }) })).listClients({}), code("unavailable"), String(status));
+});
+
+test("an ended session is told by status 401 alone, with any body", async () => {
+  for (const body of [null, [{ message: "invented message", errorCode: "INVENTED_UNKNOWN_CODE" }], LIVE.sessionEnded.body]) {
+    let n = 0;
+    const g = fakeFetch({ data: () => (n++ === 0 ? { status: 401, body } : { status: 200, body: { totalSize: 0, done: true, records: [] } }) });
+    assert.deepEqual((await live(g).listClients({})).items, [], JSON.stringify(body));
+    assert.equal(g.calls.filter((x) => x.url.endsWith("/oauth2/token")).length, 2, JSON.stringify(body));
+    await assert.rejects(live(fakeFetch({ data: () => ({ status: 401, body }) })).listClients({}), code("refused"), JSON.stringify(body));
+  }
+});
+
+test("the token is asked once and kept; an ended session signs in again once, then refuses", async () => {
+  const f = fakeFetch();
+  const c = live(f);
+  await c.listClients({});
+  await c.listNeeds({});
+  assert.equal(f.calls.filter((x) => x.url.endsWith("/oauth2/token")).length, 1);
+  const tokenCall = f.calls[0];
+  assert.equal(tokenCall.url, `${ADDRESS}/services/oauth2/token`);
+  assert.equal(tokenCall.init.method, "POST");
+  assert.deepEqual(Object.fromEntries(new URLSearchParams(tokenCall.init.body)), { grant_type: "client_credentials", client_id: "invented-client-id-3MVGinvented", client_secret: SECRET });
+  assert.equal(f.calls[1].init.headers.authorization, `Bearer ${LIVE.token.body.access_token}`);
+
+  let n = 0;
+  const g = fakeFetch({ data: () => (n++ === 0 ? LIVE.sessionEnded : { status: 200, body: { totalSize: 0, done: true, records: [] } }) });
+  assert.deepEqual((await live(g).listClients({})).items, []);
+  assert.equal(g.calls.filter((x) => x.url.endsWith("/oauth2/token")).length, 2);
+  await assert.rejects(live(fakeFetch({ data: () => LIVE.sessionEnded })).listClients({}), code("refused"));
+});
+
+test("the key never leaves: the secret goes only in the body of the token request, never in an answer, an error or a log", async () => {
+  const said = [];
+  const keep = { log: console.log, error: console.error, warn: console.warn };
+  console.log = console.error = console.warn = (...a) => said.push(a.join(" "));
+  try {
+    const f = fakeFetch({ data: (url) => (url.includes("Account") ? LIVE.limitExceeded : { status: 200, body: { totalSize: 0, done: true, records: [] } }) });
+    const c = live(f);
+    const errors = [];
+    for (const run of [() => c.listClients({}), () => c.listNeeds({}), () => c.getPerson({ id: "no-such-person" })]) {
+      try { said.push(JSON.stringify(await run())); } catch (e) { errors.push(`${e.code} ${e.message} ${e.stack}`); }
+    }
+    const bad = live(fakeFetch({ token: () => LIVE.tokenRefused }));
+    said.push(JSON.stringify(await bad.connect.test({ key: KEY })), JSON.stringify(await c.connect.test({})));
+    const text = [...said, ...errors, JSON.stringify(c), c.mode()].join("\n");
+    assert.ok(!text.includes(SECRET) && !text.includes("invented-client-id-3MVGinvented") && !text.includes(LIVE.token.body.access_token), "a key or a token in an answer, an error or a log");
+    for (const x of f.calls) {
+      assert.ok(!x.url.includes(SECRET), "the secret in an address");
+      if (!x.url.endsWith("/oauth2/token")) assert.ok(!String(x.init.body ?? "").includes(SECRET) && !JSON.stringify(x.init.headers).includes(SECRET), "the secret beyond the token request");
+    }
+  } finally {
+    Object.assign(console, keep);
+  }
+});
+
+test("connect.test: a typed key is tested and kept in memory; a key with no address or the wrong form fails", async () => {
+  const f = fakeFetch();
+  const c = createSalesforce({ fetch: f.fetch });
+  assert.equal(c.mode(), "recorded");
+  assert.match((await c.connect.test({ key: "only-one-part" })).reason, /client id and the client secret/);
+  assert.match((await c.connect.test({ key: KEY })).reason, /instance address is not set/);
+  assert.deepEqual(await c.connect.test({ key: `${ADDRESS}|${KEY}` }), { state: "connected" });
+  assert.equal(c.mode(), "live");
+  await c.listClients({});
+  assert.ok(f.calls.at(-1).url.startsWith(`${ADDRESS}/services/data/v62.0/query?q=`));
+  assert.match((await createSalesforce({ fetch: f.fetch }).connect.test({ key: `http://plain.example.test|${KEY}` })).reason, /instance address/);
+  assert.deepEqual(await sf().connect.test({}), { state: "connected" }, "no key: the recorded replies answer");
+});
+
+test("the settings name other objects and fields; a birth date, a gender or an age is never read", async () => {
+  const own = { person_object: "Candidate__c", person_title: "Job_Title__c", person_company: "Employer__r.Name", need_object: "Job__c" };
+  const f = fakeFetch();
+  await live(f, own).listPeople({});
+  await live(f, own).listNeeds({});
+  const soql = f.calls.filter((x) => x.url.includes("query?q=")).map((x) => new URL(x.url).searchParams.get("q"));
+  assert.deepEqual(soql, ["SELECT Id, Name, Job_Title__c, Email, Employer__r.Name, MailingCity, MailingCountry FROM Candidate__c", "SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Job__c WHERE IsClosed = false"]);
+  for (const bad of [{ person_title: "Birthdate" }, { person_city: "GenderIdentity" }, { lead_title: "Age__c" }]) assert.throws(() => objectsOf(bad), /never reads/);
+  for (const bad of [{ person_object: "Contact WHERE Id != null" }, { need_title: "Name, Birthdate" }]) assert.throws(() => objectsOf(bad), /not a Salesforce object or field name/);
+  assert.throws(() => createSalesforce({ own: { api_version: "latest" } }), /api_version/);
+  const read = JSON.stringify(objectsOf({}));
+  assert.ok(!/birth|gender|phone|\bage\b/i.test(read), "the table of objects names no protected field and no phone");
+});
+
+test("no answer carries gender, birth date or age", async () => {
+  const c = sf({ lead_people: true });
+  const one = await c.listPeople({});
+  const two = await c.listPeople({ after: one.next });
+  const three = await c.listPeople({ after: two.next });
+  const people = [...one.items, ...two.items, ...three.items];
+  assert.equal(people.length, 6);
+  const answers = [people, ...(await Promise.all(people.map((p) => c.getPerson({ id: p.id })))), await c.listNeeds({ state: "all" }), await c.listClients({})];
+  assert.deepEqual(answers.flatMap((a) => protectedPaths(a)), []);
+});
+
+test("create(): the address of the settings, else of the environment; the key of the registry, else of the environment", () => {
+  assert.equal(create({ env: {} }).mode(), "recorded");
+  assert.equal(create({ env: { MOONSHINE_KEY_CRM_SALESFORCE: KEY } }).mode(), "recorded", "a key with no address answers recorded");
+  assert.equal(create({ own: { address: ADDRESS }, env: {}, key: KEY }).mode(), "live");
+  assert.equal(create({ env: { MOONSHINE_SALESFORCE_URL: ADDRESS, MOONSHINE_KEY_CRM_SALESFORCE: KEY } }).mode(), "live");
+  assert.equal(isoTime("2025-11-03T09:30:00.000+0100"), "2025-11-03T08:30");
+});

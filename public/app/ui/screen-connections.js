@@ -98,6 +98,11 @@
     ST.save("x.connections");
     return ST.flush().catch(e => console.info("[app connections] save: " + (e && e.message || e)));
   }
+  const PHONE = () => !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+  /* the top bar's History (a phone) does what the page's own History does */
+  document.addEventListener("click", e => { const p = e.target.closest && e.target.closest("[data-cx-px]"); if (!p) return; const b = document.querySelector(`#view [data-cx-${p.dataset.cxPx}]`); if (b) b.click(); });
+  /* the window crosses 760 px: the top bar is drawn again, with or without the phone's History */
+  if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.body.dataset.cur === "o01-connections" && window.APP && window.APP.redraw) window.APP.redraw(); });
   const N = { cards: null, me: null, err: "", busy: {}, msg: {}, open: null, ev: null, all: null, copy: null, asked: false, tab: "connectors" };
   /* the sample of ?nostore=1: invented, as the picked page draws it */
   const SAMPLE = () => [
@@ -368,7 +373,7 @@
     if (N.tab === "team") { loadTeam(); return `<div class="o01cx"><div class="o01cx-head"><div><h3>Connections</h3><p>The accounts of each member of your team</p></div></div>${tabs}${teamTab(K)}</div>`; }
     return `<div class="o01cx">
       <div class="o01cx-head"><div><h3>Connections</h3><p>${cards.length} connector${cards.length === 1 ? "" : "s"}, as named in the settings file${OFFLINE ? ". Sample: no server is asked" : ""}</p></div><span class="o01cx-sp"></span>
-        <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all ${N.all ? "disabled" : ""}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
+        <button class="o01cx-btn" data-cx-history>${K.ic("history")}History</button><button class="o01cx-btn pri" data-cx-all data-phone-main ${N.all ? "disabled" : `aria-label="Test all"`}>${N.all ? `<i class="o01cx-spin"></i>Testing ${N.all.done} of ${N.all.of}` : `${K.ic("play")}Test all ${K.kbd("T")}`}</button></div>
       ${tabs}
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       ${banner(K, cards)}${strip(K, cards)}
@@ -382,7 +387,8 @@
     title: "Connections", icon: "plug", nav: "o01-connections",
     states: [["loaded", "Loaded"]],
     crumbs: () => `<b>Connections</b>`,
-    acts: () => "",
+    /* on a phone "Test all" is the top bar's main action (data-phone-main) and History is in its "more actions" sheet */
+    acts: K => PHONE() && N.cards && N.tab !== "team" ? `<button class="btn" data-cx-px="history">${K.ic("history")}<span class="lbl">History</span></button>` : "",
     html(K) { if (!N.asked) { N.asked = true; load(); } return page(K); },
     mount(root, K) {
       if (N.keep) { root.scrollTop = N.top; N.keep = false; }

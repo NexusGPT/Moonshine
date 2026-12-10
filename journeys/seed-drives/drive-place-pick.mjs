@@ -3,6 +3,7 @@
 // case), keys and click, Escape, free text, the chip, the criteria the run sends. Every people-search route answers inside the page; any other
 // people-search address and every address off this machine is refused; every address carries nopdl=1. SHOTS=<folder> writes the pictures.
 import "./lib/env.mjs";
+import { sampleScope } from "./lib/scope.mjs";
 import path from "node:path"; import fs from "node:fs"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.APP_BASE || "http://localhost:5471/app/ui/index.html", REALB = process.env.REAL_BASE || "http://localhost:5472/app/ui/index.html";
@@ -54,9 +55,9 @@ async function page(vp, base, real) {
     if (p === "/api/v3/unipile/accounts") return J(200, { accounts: [] });
     if (p === "/api/v3/outlook/status") return J(200, { connected: false, account: null, since: null });
     return J(503, { error: { code: "unavailable", message: "not reached in this test" } }); }); }
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   let run = -1; const rid = k => "run-inv-top-" + k;
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
+  await pg.route(u => /^\/api\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
     const p = new URL(r.request().url()).pathname, m = r.request().method(), body = (() => { try { return JSON.parse(r.request().postData() || "{}"); } catch { return {}; } })();
     const send = (o, st = 200) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) }).catch(() => {});
     if (p.endsWith("/status")) return send({ source: "renidly", live: true, switchedOn: true, hasKey: true, cap: null, page: 50 });
@@ -83,6 +84,7 @@ async function page(vp, base, real) {
     criteria: [{ field: "titles", include: [V("Invented planner", "Invented planner")], exclude: [], range: null }, { field: "key", include: [V("invented phrase one", "invented phrase one"), V("invented phrase two", "invented phrase two")], exclude: [], range: null }] }) }) : r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.route("**/api/v3/autocomplete", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "intent-1", live: true, fields: [], identified: [], session: "00000000-0000-4000-8000-000000000001" }) }));
   const scope = "dst-" + (Date.now() % 1000000) + "-" + Math.random().toString(36).slice(2, 6);
+  if (!real) await sampleScope(pg, scope); /* the scope starts with the sample need */
   await pg.goto(real ? `${base}?view=o01-searches&chrome=0&nopdl=1` : `${base}?view=o01-search&chrome=0&store=${scope}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900);
   return { pg, errs, outside, starts, bodies, gets };
 }

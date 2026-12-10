@@ -138,3 +138,56 @@ html.still .o01cl2-sync svg.lucide-loader{animation:none}
 [data-cl2-card="needs"] .o01cl2-r{align-items:flex-start}
 [data-cl2-card="needs"] .o01cl2-t small{white-space:normal;overflow:visible;text-overflow:clip}
 [data-cl2-card="needs"] .o01cl2-r>.pill{flex:none;margin-top:1px}
+
+/* A client's page on a phone: the head (the logo tile, the name, the place); its tabs as one row that scrolls inside itself and stays under
+   the top bar; the open tab, then the side cards; each table's row a card, its name first, its state at the right, its facts under it */
+@media (max-width:760px){
+  .o01cl2-grid,.o01cl2-grid.o01cl2-pnon,.o01cl2-grid.o01cl2r-view{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .o01cl2-grid>*{min-width:0}
+  .o01cl2-left{display:contents}
+  .o01cl2-id{order:1}
+  .o01cl2-id .o01nt-clh .t b{font-size:18px}
+  .o01cl2-id .o01nt-clh .t small{font-size:14px;white-space:normal}
+  .o01cl2-acts{display:none}
+  .o01cl2-mcard{order:2;position:sticky;top:0;z-index:4;margin:0 -16px;padding:4px 16px;border:0;border-radius:0;box-shadow:none;background:var(--canvas)}
+  .o01cl2-menu{flex-direction:row;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01cl2-menu::-webkit-scrollbar{display:none}
+  .o01cl2-menu>.o01cl2-mark{display:none}
+  .o01cl2-menu>button{flex:none;height:44px;padding:0 12px;font-size:15px}
+  .o01cl2-menu>button.on{background:var(--inset)}
+  .o01cl2-menu>button .n{margin-left:6px;font-size:13px}
+  .o01cl2-mid{order:3}
+  .o01cl2-right,.o01cl2-grid.o01cl2-pnon>.o01cl2-right{order:4;display:flex}
+  .o01cl2-grid.o01cl2r-view>.o01cl2-right{display:none}
+  .o01cl2-dock,.o01cl2r-vslot{order:3;position:static}
+  .o01cl2-stats{grid-template-columns:minmax(0,1fr);gap:12px}
+  .o01cl2-r{min-height:56px;flex-wrap:wrap;row-gap:6px}
+  .o01cl2-r .o01cl2-t{flex:1 1 0;min-width:0}
+  .o01cl2-r:has(.o01cl2-when) .o01cl2-t{flex:1 1 calc(100% - 52px)}
+  .o01cl2-r:has(.o01cl2-when)>.o01cl2-t+*{margin-left:43px}
+  .o01cl2-t b{font-size:15px}
+  .o01cl2-t small{font-size:13px}
+  .o01cl2 .card :is(.btn,.lnk):not(.o01cl2-menu>*){min-height:44px;display:inline-flex;align-items:center}
+  .o01cl2 .card .btn.icon{min-width:44px;justify-content:center}
+  .o01cl2 input{font-size:16px}
+  .o01cl2 kbd,.o01cl2 .kbds{display:none}
+  /* a table: each row a card */
+  .o01cl2-th{display:none}
+  .o01cl2-tr,.o01cl2-tr.o01cl2t-tr,.o01cl2-tr.o01cl2r-crow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:12px 12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs);font-size:14px}
+  .o01cl2-tr:last-child{margin-bottom:12px}
+  .o01cl2-tr>*{order:3;flex:1 1 45%;min-width:0;white-space:normal!important;overflow:visible!important}
+  .o01cl2-tr>:first-child{order:1;flex:1 1 calc(100% - 140px);font-size:15px}
+  .o01cl2-tr>.o01cl2r-emc{display:none!important}
+  .o01cl2-tr>.o01cl2r-ca{order:9;flex:1 1 100%;justify-content:flex-end}
+  .o01cl2 .o01cl2-db{width:44px;height:44px}
+  .o01cl2-tr .o01cl2-who b{display:block}
+  .o01cl2-tr>:not(:first-child):has(>.pill:only-child){order:2;flex:none}
+  .o01cl2-tr>:not(:first-child):empty{display:none}
+  .o01cl2-tr>:first-child~*:not(:has(>.pill:only-child))[data-ph-l]{display:flex;flex-direction:column;gap:4px}
+  .o01cl2-tr>[data-ph-l]:not(:has(>.pill:only-child))::before{content:attr(data-ph-l);font:500 12px/1 var(--font);color:var(--sub)}
+  .o01cl2-tr .o01cl2-who b{font-size:15px}
+  /* a card's list opened whole, and every popup of the page: a sheet from the bottom */
+  .o01cl2 .o01ov{place-items:end stretch;padding:0}
+  .o01cl2-sheet,.o01cl2 .o01ov>.o01sheet{width:100%!important;max-width:none;max-height:85vh;max-height:85dvh;margin:0;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .o01cl2 .o01ov .o01sheet>footer .btn.pri{flex:1 1 100%;justify-content:center}
+}

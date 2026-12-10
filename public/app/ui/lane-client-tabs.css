@@ -88,3 +88,12 @@
 .o01cl2t-nt{display:inline-block;max-width:100%;vertical-align:top;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .o01cl2t-th,.o01cl2-tr.o01cl2t-tr{column-gap:10px}
 .o01cl2t-rs small,.o01cl2t-rs small *{white-space:normal}
+
+/* A client's tab on a phone: its chips as one row that scrolls inside itself, the find box and every chip 44 px high */
+@media (max-width:760px){
+  .o01cl2t-bar{flex-wrap:nowrap;gap:8px}
+  .o01cl2t-bar>div,.o01cl2t-bar .o01cl2-chips{display:flex;flex:1 1 auto;min-width:0;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01cl2t-bar .o01cl2-chips::-webkit-scrollbar{display:none}
+  .o01cl2t-bar .btn{flex:none;height:44px;font-size:14px}
+  .o01cl2t-find,.o01cl2t-find:focus-within{flex:none;width:96px;height:44px;margin-left:0}
+}

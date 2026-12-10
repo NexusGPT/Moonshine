@@ -347,3 +347,45 @@ html.still .o01sp-seed,html.still .o01sp-find,html.still .o01sp-ed,html.still .o
 .o01sw-why .ic{width:13px;height:13px;flex:none}
 .o01sw-nu{display:flex;align-items:flex-start;gap:6px;margin-top:8px;font-size:12px;line-height:1.4}
 .o01sw-nu .ic{width:13px;height:13px;flex:none;margin-top:2px;color:var(--faint)}
+
+/* the search start screen on a phone: one column; the box of full width first, its sources wrapping and Run search of full width at its foot;
+   the criteria and the sentences to try as chips that wrap; the ways two by two; the need's settings and its searches after them */
+@media (max-width:760px){
+  .o01s{flex-direction:column;align-items:stretch;gap:12px;padding-top:16px}
+  .o01s>.o01sm,.o01s>.o01sa{flex:none;width:auto;max-width:none;min-width:0}
+  .o01s .o01sa{gap:12px}
+  .o01s .o01box .o01q .o01hl,.o01s .o01box .o01q textarea{font-size:16px}
+  .o01s .o01box .o01bx{flex-wrap:wrap;row-gap:8px}
+  .o01s .o01bx>.sp{display:none}
+  .o01s .o01bx .btn.icon{width:44px;height:44px}
+  .o01s .o01bx .chip,.o01s .o01bx .o01sl-av{height:44px;font-size:14px}
+  .o01s .o01bx [data-s-run]{flex:1 0 100%;height:44px;justify-content:center}
+  .o01s .o01bx .o01prev{flex:1 0 100%;white-space:normal;font-size:13px}
+  .o01s .kbd,.o01s kbd,.o01s .o01bx [data-s-run] .kbds{display:none}
+  .o01s .o01sl-cr{margin:0;row-gap:8px}
+  .o01s .o01sl-cr-p{height:auto;min-height:36px;padding:6px 12px;font-size:14px;white-space:normal;line-height:1.3}
+  .o01s .o01sl-cr-ed{min-height:44px;min-width:44px;justify-content:center}
+  .o01s .o01ways{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .o01s .o01way small{font-size:13px}
+  .o01s .o01try{flex-direction:row;flex-wrap:wrap;gap:8px}
+  .o01s .o01try .o01lab{flex:1 0 100%}
+  .o01s .o01try button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:var(--pill-r);background:var(--canvas);color:var(--text);font-size:15px;line-height:1.3}
+  .o01s .o01try button>.ic{display:none}
+  .o01s .o01set .o01r{min-height:44px;font-size:15px;gap:12px}
+  .o01s .o01set .o01r b{min-width:0;text-align:right}
+  .o01s .o01set .mh{flex-wrap:wrap;row-gap:4px;min-height:44px}
+  .o01s .o01set .li{min-height:56px}
+  .o01s .o01set .li .t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the sheets of the four ways: the head wraps under the title, every control 44 px high, Cancel then the main button of full width at the foot */
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>header{flex-wrap:wrap;row-gap:2px}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>header>.muted{order:5;flex:1 0 100%;font-size:13px;white-space:normal}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>header>.sp{flex:1}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual) :is(.btn,.chip,.o01in,.tab,button,input:not([type=checkbox]):not([type=radio]),select){min-height:44px}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual) .o01sp-i{min-width:44px;justify-content:center}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual) .btn.icon{min-width:44px;justify-content:center}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual) :is(.kbd,kbd,.o01sl-keys){display:none}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>footer{flex-wrap:wrap;row-gap:8px}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>footer>:first-child{flex:1 0 100%;min-width:0}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>footer>.sp{display:none}
+  .o01ov>.o01sheet:is(.w-similar,.w-jd,.w-boolean,.w-manual)>footer>.btn{flex:1 0 100%;height:44px;justify-content:center}
+}

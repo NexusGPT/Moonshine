@@ -1,0 +1,78 @@
+/* The shell on a phone: a window of 760 px or less. Above that width no rule of this file applies.
+   The bottom bar, the sheet of "More", the phone form of the top bar and the sheets of the menus are drawn by shell.js.
+   The phone rules of a screen are at the end of that screen's own style file. Tokens come from the kit. */
+@media (max-width:760px){
+  :root{--o01bb-h:calc(56px + env(safe-area-inset-bottom));--fs:15px}
+  input,textarea,select{font-size:16px}
+  /* one column: no side bar, the main box fills the window */
+  .app{display:block;height:100vh;height:100dvh}
+  .app>.side:not(:popover-open){display:none}
+  .app .main{height:100%;margin:0;border:0;border-radius:0;box-shadow:none}
+  .idb{display:none}
+  /* the top bar: 52 px, the back arrow or the mark, the page's name, the main action, the other actions in one sheet */
+  .top{position:sticky;top:0;z-index:5;height:52px;gap:8px;padding:0 8px 0 4px;background:var(--canvas)}
+  .top .crumbs{display:none}
+  .o01tb-back,.o01tb-mark{display:inline-grid;place-items:center;width:44px;height:44px;flex:none;border:0;background:transparent;border-radius:var(--r-md);color:var(--ink);cursor:pointer}
+  .o01tb-back .ic,.o01tb-back svg{width:20px;height:20px}
+  .o01tb-mark [data-brand-mark],.o01tb-mark img{width:24px;height:24px}
+  .o01tb-name{flex:1;min-width:0;font:600 16px/1.2 var(--font);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .top .tacts{margin-left:0;gap:4px}
+  .top .tacts>*:not(.btn.pri):not(.o01tb-more){display:none}
+  .top .tacts .btn{height:44px;min-width:44px;justify-content:center;font-size:14px}
+  .top .tacts .btn.pri .lbl{display:inline}
+  .top .tacts .btn.pri.o01tb-io{padding:0}
+  .top .tacts .btn.pri.o01tb-io .lbl{display:none}
+  .top .tacts .btn.o01tb-more{padding:0;width:44px}
+  .kbds,.top [data-act=help]{display:none!important}
+  /* the bottom bar: five places of equal width, an icon over its label */
+  .o01bb{position:fixed;left:0;right:0;bottom:0;z-index:30;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));height:var(--o01bb-h);padding-bottom:env(safe-area-inset-bottom);background:var(--canvas);border-top:1px solid var(--line-2)}
+  .o01bb-i{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;height:56px;padding:0;border:0;background:transparent;color:var(--sub);font:500 11px/1 var(--font);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .o01bb-i.on{color:var(--ink);font-weight:600}
+  .o01bb-ic{position:relative;display:inline-grid;place-items:center}
+  .o01bb-i .ic,.o01bb-i svg{width:22px;height:22px;color:currentColor}
+  .o01bb-i .cnt{position:absolute;top:-6px;left:13px;font-weight:500}
+  .o01bb-t{max-width:100%;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* the sheets: the side bar as the sheet of "More", the actions of the top bar, a screen's menu, the kit's small menu */
+  .side:popover-open,.o01ps:popover-open,.o01menu:popover-open,#pop:popover-open{position:fixed;inset:auto 0 0 0;width:auto;max-width:none;max-height:85vh;max-height:85dvh;margin:0;overflow:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:2px;padding:8px 12px calc(12px + env(safe-area-inset-bottom));background:var(--canvas);border:1px solid var(--line);border-bottom:0;border-radius:var(--r) var(--r) 0 0;box-shadow:var(--sh-lg);color:var(--text);animation:o01sheet .22s var(--ease) both}
+  .side:popover-open::backdrop,.o01ps:popover-open::backdrop,.o01menu:popover-open::backdrop,#pop:popover-open::backdrop{background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .side:popover-open::before,.o01ps:popover-open::before,.o01menu:popover-open::before,#pop:popover-open::before{content:"";align-self:center;flex:none;width:36px;height:4px;margin:0 0 8px;border-radius:var(--pill-r);background:var(--line)}
+  @keyframes o01sheet{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+  /* the sheet of "More": the side bar without its brand and the four places of the bottom bar */
+  .side:popover-open{transition:transform .2s var(--ease)}
+  .side:popover-open .brand,.side:popover-open .nav>.glabel,.side:popover-open .nav .ni:is([data-go="o01-home"],[data-go="o01-needs"],[data-go="o01-people"],[data-go="o01-inbox"]),.side:popover-open .o01clm{display:none}
+  .side:popover-open .nav{flex:none;overflow:visible;gap:2px}
+  .side:popover-open .sfield{height:44px;font-size:16px;margin:0 0 6px}
+  .side:popover-open .sfield .kbds{display:none}
+  .side:popover-open .ni{height:auto;min-height:44px;font-size:15px}
+  .side:popover-open .ni .t{display:block}
+  .side:popover-open .nav .ni.on{background:var(--inset);color:var(--ink)}
+  .side:popover-open .o01cl-scr{max-height:none;overflow:visible}
+  .side:popover-open :is(.o01cl-c,.o01cl-n){min-height:44px}
+  .side:popover-open .me{min-height:52px;margin-top:6px;border-top:1px solid var(--line-2);border-radius:0;padding-top:10px}
+  .collapsed .side:popover-open{width:auto}
+  .collapsed .side:popover-open :is(.t,.glabel,.cnt,.accm,.sfield>span){display:revert}
+  .collapsed .side:popover-open :is(.ni,.sfield){justify-content:flex-start;padding:0 8px}
+  /* the actions of the top bar */
+  .o01ps-i{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 10px;border:0;border-radius:var(--r-md);background:transparent;color:var(--text);font:500 15px/1.2 var(--font);text-align:left;cursor:pointer}
+  .o01ps-i:hover,.o01ps-i:focus-visible{background:var(--hover)}
+  .o01ps-i .ic,.o01ps-i svg{width:18px;height:18px;flex:none;color:var(--sub)}
+  .o01ps-grip{display:none}
+  /* a screen's menu and the kit's small menu */
+  .o01menu:popover-open a{min-height:52px}
+  #pop:popover-open{min-width:0;top:auto!important;left:0!important;right:0!important;bottom:0!important}
+  #pop:popover-open .pop-up{width:auto!important}
+  #pop:popover-open :is(.po,[role=menuitem]){min-height:44px}
+  #pop:popover-open .two{flex-direction:column-reverse}
+  #pop:popover-open .two .btn{width:100%;height:44px;justify-content:center}
+  /* a popup of a screen: the box sits at the bottom, at full width; its main button at full width */
+  .o01ov[popover]:popover-open{place-items:end stretch;padding:0}
+  .o01ov[popover]:popover-open>*{width:100%!important;max-width:none!important;max-height:85vh;max-height:85dvh;overflow:auto;margin:0;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom);animation:o01sheet .22s var(--ease) both}
+  .o01ov[popover]:popover-open>* .btn.pri:last-child{width:100%;height:44px;justify-content:center}
+  /* the page: one column, never wider than the window, clear of the bottom bar */
+  .view .o01{flex-shrink:0;padding:16px 16px calc(var(--o01bb-h) + 16px);gap:12px}
+  .view .scr{overflow-x:hidden}
+  .toast{bottom:calc(var(--o01bb-h) + 12px)}
+}
+@media (max-width:760px) and (prefers-reduced-motion:reduce){
+  .side:popover-open,.o01ps:popover-open,.o01menu:popover-open,#pop:popover-open,.o01ov[popover]:popover-open>*{animation:none;transition:none}
+}

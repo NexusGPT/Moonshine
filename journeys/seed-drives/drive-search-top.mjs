@@ -4,6 +4,7 @@
 // refused); every address carries nopdl=1. MODES=sample,real (APP_BASE the sample front, REAL_BASE the front over the invented database,
 // never port 4000), both sizes 1440x900 and 1280x800. SHOTS=<folder> writes the pictures. Each line "OK" or "BAD"; the last line "exit=<n bad>".
 import "./lib/env.mjs";
+import { sampleScope } from "./lib/scope.mjs";
 import path from "node:path"; import fs from "node:fs"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.APP_BASE || "http://localhost:5337/app/ui/index.html", REALB = process.env.REAL_BASE || "http://localhost:5338/app/ui/index.html";
@@ -55,9 +56,9 @@ async function page(vp, base, real) {
     if (p === "/api/v3/unipile/accounts") return J(200, { accounts: [] });
     if (p === "/api/v3/outlook/status") return J(200, { connected: false, account: null, since: null });
     return J(503, { error: { code: "unavailable", message: "not reached in this test" } }); }); }
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   let run = -1; const rid = k => "run-inv-top-" + k;
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
+  await pg.route(u => /^\/api\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
     const p = new URL(r.request().url()).pathname, m = r.request().method(), body = (() => { try { return JSON.parse(r.request().postData() || "{}"); } catch { return {}; } })();
     const send = (o, st = 200) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) }).catch(() => {});
     if (p.endsWith("/status")) return send({ source: "renidly", live: true, switchedOn: true, hasKey: true, cap: null, page: 50 });
@@ -84,6 +85,7 @@ async function page(vp, base, real) {
     criteria: [{ field: "titles", include: [V("Invented planner", "Invented planner")], exclude: [], range: null }, { field: "key", include: [V("invented phrase one", "invented phrase one"), V("invented phrase two", "invented phrase two")], exclude: [], range: null }] }) }) : r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.route("**/api/v3/autocomplete", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "intent-1", live: true, fields: [], identified: [], session: "00000000-0000-4000-8000-000000000001" }) }));
   const scope = "dst-" + (Date.now() % 1000000) + "-" + Math.random().toString(36).slice(2, 6);
+  if (!real) await sampleScope(pg, scope); /* the scope starts with the sample need */
   await pg.goto(real ? `${base}?view=o01-searches&chrome=0&nopdl=1` : `${base}?view=o01-search&chrome=0&store=${scope}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900);
   return { pg, errs, outside, starts, bodies, gets };
 }
@@ -95,7 +97,8 @@ const firstRun = async (pg, real) => {
   await pg.click(".o01bx [data-s-run]"); for (let t = 0; t < 40 && !(await pg.locator("[data-s-go]").count()); t++) await pg.waitForTimeout(250); await pg.waitForTimeout(700);
   await pg.click("[data-s-go]"); if (await pg.locator("[data-s-gook]").count()) await pg.click("[data-s-gook]"); };
 /* the run is over and the profiles are read: Run now is back, no reading counter or round line */
-const settle = async pg => { for (let t = 0; t < 100; t++) { const v = await pg.evaluate(() => !!document.querySelector("#view [data-sr-runnow]") && !document.querySelector("#view [data-rd-line], #view [data-o01sk-reading]") && /of \d/.test((document.querySelector("#view [data-sr-lines]") || {}).innerText || "")); if (v) break; await pg.waitForTimeout(200); } await pg.waitForTimeout(500); };
+/* the page reads the new profiles one by one, one each 650 ms (screen-searches.js READ_MS); the strip says "Reading profiles" meanwhile */
+const settle = async pg => { for (let t = 0; t < 300; t++) { const v = await pg.evaluate(() => !!document.querySelector("#view [data-sr-runnow]") && !/Reading profiles/.test((document.querySelector("#view") || {}).innerText || "") && !document.querySelector("#view [data-rd-line], #view [data-o01sk-reading]") && /of \d/.test((document.querySelector("#view [data-sr-lines]") || {}).innerText || "")); if (v) break; await pg.waitForTimeout(200); } await pg.waitForTimeout(500); };
 /* what the top of the results shows, measured */
 const measure = pg => pg.evaluate(() => {
   const card = document.querySelector("#view .o01sr-res"), bar = card && card.querySelector(".mh"), strip = card && card.querySelector("[data-o01sk-strip]");

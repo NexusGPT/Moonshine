@@ -1,0 +1,188 @@
+{
+  "_invented": "Invented recorded replies of HubSpot's CRM API v3: every person, company, owner, address, id and text here is invented. Each key is one request (method, path, then the after of a page, the query of a search or the ids of a batch read); each value is the status and body HubSpot would answer.",
+  "replies": {
+    "GET /crm/v3/objects/contacts": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "51001", "properties": { "firstname": "Maelis", "lastname": "Drovanek", "email": "maelis.drovanek@example.test", "jobtitle": "Freight planner", "company": "Tindrabel Freight", "city": "Antwerp", "country": "Belgium", "hs_object_id": "51001", "createdate": "2026-02-03T08:15:00.000Z", "lastmodifieddate": "2026-11-20T10:02:00.000Z" }, "createdAt": "2026-02-03T08:15:00.000Z", "updatedAt": "2026-11-20T10:02:00.000Z", "archived": false },
+          { "id": "51002", "properties": { "firstname": "Oskarn", "lastname": "Telbrisse", "email": null, "jobtitle": "Site engineer", "company": "Vardelune Works", "city": "Liege", "country": "Belgium", "hs_object_id": "51002", "createdate": "2026-02-04T09:00:00.000Z", "lastmodifieddate": "2026-10-01T14:30:00.000Z" }, "createdAt": "2026-02-04T09:00:00.000Z", "updatedAt": "2026-10-01T14:30:00.000Z", "archived": false },
+          { "id": "51003", "properties": { "firstname": "Ferelith", "lastname": "Ambrecourt", "email": "ferelith.ambrecourt@example.test", "jobtitle": "Lab analyst", "company": "Quessmoor Labs", "city": "Leuven", "country": null, "hs_object_id": "51003", "createdate": "2026-03-10T11:45:00.000Z", "lastmodifieddate": "2026-09-12T16:20:00.000Z" }, "createdAt": "2026-03-10T11:45:00.000Z", "updatedAt": "2026-09-12T16:20:00.000Z", "archived": false },
+          { "id": "51004", "properties": { "firstname": "Joryn", "lastname": "Kastelvar", "email": "joryn.kastelvar@example.test", "jobtitle": null, "company": null, "city": "Ghent", "country": "Belgium", "hs_object_id": "51004", "createdate": "2026-04-22T07:30:00.000Z", "lastmodifieddate": "2026-04-22T07:30:00.000Z" }, "createdAt": "2026-04-22T07:30:00.000Z", "updatedAt": "2026-04-22T07:30:00.000Z", "archived": false }
+        ],
+        "paging": { "next": { "after": "51005", "link": "https://api.hubapi.com/crm/v3/objects/contacts?after=51005" } }
+      }
+    },
+    "GET /crm/v3/objects/contacts?after=51005": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "51005", "properties": { "firstname": "Mirabeth", "lastname": "Ounsley", "email": null, "jobtitle": "Quality manager", "company": "Quessmoor Labs", "city": "Namur", "country": "Belgium", "hs_object_id": "51005", "createdate": "2026-05-02T12:00:00.000Z", "lastmodifieddate": "2026-08-30T09:10:00.000Z" }, "createdAt": "2026-05-02T12:00:00.000Z", "updatedAt": "2026-08-30T09:10:00.000Z", "archived": false },
+          { "id": "51006", "properties": { "firstname": "Taddeo", "lastname": "Vrenhalt", "email": "taddeo.vrenhalt@example.test", "jobtitle": "Process engineer", "company": "Vardelune Works", "city": null, "country": null, "hs_object_id": "51006", "createdate": "2026-05-15T13:20:00.000Z", "lastmodifieddate": "2026-07-01T08:00:00.000Z" }, "createdAt": "2026-05-15T13:20:00.000Z", "updatedAt": "2026-07-01T08:00:00.000Z", "archived": false },
+          { "id": "51007", "properties": { "firstname": null, "lastname": null, "email": "pell.hasterwick@example.test", "jobtitle": null, "company": null, "city": null, "country": null, "hs_object_id": "51007", "createdate": "2026-06-01T10:00:00.000Z", "lastmodifieddate": "2026-06-01T10:00:00.000Z" }, "createdAt": "2026-06-01T10:00:00.000Z", "updatedAt": "2026-06-01T10:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "POST /crm/v3/objects/contacts/search?query=ounsley": {
+      "status": 200,
+      "body": {
+        "total": 1,
+        "results": [
+          { "id": "51005", "properties": { "firstname": "Mirabeth", "lastname": "Ounsley", "email": null, "jobtitle": "Quality manager", "company": "Quessmoor Labs", "city": "Namur", "country": "Belgium", "hs_object_id": "51005", "createdate": "2026-05-02T12:00:00.000Z", "lastmodifieddate": "2026-08-30T09:10:00.000Z" }, "createdAt": "2026-05-02T12:00:00.000Z", "updatedAt": "2026-08-30T09:10:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/objects/contacts/51001": {
+      "status": 200,
+      "body": {
+        "id": "51001", "properties": { "firstname": "Maelis", "lastname": "Drovanek", "email": "maelis.drovanek@example.test", "jobtitle": "Freight planner", "company": "Tindrabel Freight", "city": "Antwerp", "country": "Belgium", "hs_object_id": "51001", "createdate": "2026-02-03T08:15:00.000Z", "lastmodifieddate": "2026-11-20T10:02:00.000Z" }, "createdAt": "2026-02-03T08:15:00.000Z", "updatedAt": "2026-11-20T10:02:00.000Z", "archived": false,
+        "associations": { "notes": { "results": [ { "id": "71001", "type": "contact_to_note" }, { "id": "71002", "type": "contact_to_note" } ] } }
+      }
+    },
+    "POST /crm/v3/objects/notes/batch/read?ids=71001%2C71002": {
+      "status": 200,
+      "body": {
+        "status": "COMPLETE",
+        "results": [
+          { "id": "71001", "properties": { "hs_note_body": "<p>Invented call: open to a planner role.</p>", "hs_timestamp": "2026-11-12T09:30:00.000Z", "hs_object_id": "71001", "hs_createdate": "2026-11-12T09:31:00.000Z", "hs_lastmodifieddate": "2026-11-12T09:31:00.000Z" }, "createdAt": "2026-11-12T09:31:00.000Z", "updatedAt": "2026-11-12T09:31:00.000Z", "archived": false },
+          { "id": "71002", "properties": { "hs_note_body": "<p>Invented note: met at an invented fair &amp; asked for news.</p>", "hs_timestamp": "2026-10-20T15:00:00.000Z", "hs_object_id": "71002", "hs_createdate": "2026-10-20T15:02:00.000Z", "hs_lastmodifieddate": "2026-10-20T15:02:00.000Z" }, "createdAt": "2026-10-20T15:02:00.000Z", "updatedAt": "2026-10-20T15:02:00.000Z", "archived": false }
+        ],
+        "startedAt": "2026-11-25T10:00:00.000Z",
+        "completedAt": "2026-11-25T10:00:00.120Z"
+      }
+    },
+    "GET /crm/v3/objects/contacts/51002": {
+      "status": 200,
+      "body": { "id": "51002", "properties": { "firstname": "Oskarn", "lastname": "Telbrisse", "email": null, "jobtitle": "Site engineer", "company": "Vardelune Works", "city": "Liege", "country": "Belgium", "hs_object_id": "51002", "createdate": "2026-02-04T09:00:00.000Z", "lastmodifieddate": "2026-10-01T14:30:00.000Z" }, "createdAt": "2026-02-04T09:00:00.000Z", "updatedAt": "2026-10-01T14:30:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/51003": {
+      "status": 200,
+      "body": { "id": "51003", "properties": { "firstname": "Ferelith", "lastname": "Ambrecourt", "email": "ferelith.ambrecourt@example.test", "jobtitle": "Lab analyst", "company": "Quessmoor Labs", "city": "Leuven", "country": null, "hs_object_id": "51003", "createdate": "2026-03-10T11:45:00.000Z", "lastmodifieddate": "2026-09-12T16:20:00.000Z" }, "createdAt": "2026-03-10T11:45:00.000Z", "updatedAt": "2026-09-12T16:20:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/51004": {
+      "status": 200,
+      "body": { "id": "51004", "properties": { "firstname": "Joryn", "lastname": "Kastelvar", "email": "joryn.kastelvar@example.test", "jobtitle": null, "company": null, "city": "Ghent", "country": "Belgium", "hs_object_id": "51004", "createdate": "2026-04-22T07:30:00.000Z", "lastmodifieddate": "2026-04-22T07:30:00.000Z" }, "createdAt": "2026-04-22T07:30:00.000Z", "updatedAt": "2026-04-22T07:30:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/51005": {
+      "status": 200,
+      "body": { "id": "51005", "properties": { "firstname": "Mirabeth", "lastname": "Ounsley", "email": null, "jobtitle": "Quality manager", "company": "Quessmoor Labs", "city": "Namur", "country": "Belgium", "hs_object_id": "51005", "createdate": "2026-05-02T12:00:00.000Z", "lastmodifieddate": "2026-08-30T09:10:00.000Z" }, "createdAt": "2026-05-02T12:00:00.000Z", "updatedAt": "2026-08-30T09:10:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/51006": {
+      "status": 200,
+      "body": { "id": "51006", "properties": { "firstname": "Taddeo", "lastname": "Vrenhalt", "email": "taddeo.vrenhalt@example.test", "jobtitle": "Process engineer", "company": "Vardelune Works", "city": null, "country": null, "hs_object_id": "51006", "createdate": "2026-05-15T13:20:00.000Z", "lastmodifieddate": "2026-07-01T08:00:00.000Z" }, "createdAt": "2026-05-15T13:20:00.000Z", "updatedAt": "2026-07-01T08:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/51007": {
+      "status": 200,
+      "body": { "id": "51007", "properties": { "firstname": null, "lastname": null, "email": "pell.hasterwick@example.test", "jobtitle": null, "company": null, "city": null, "country": null, "hs_object_id": "51007", "createdate": "2026-06-01T10:00:00.000Z", "lastmodifieddate": "2026-06-01T10:00:00.000Z" }, "createdAt": "2026-06-01T10:00:00.000Z", "updatedAt": "2026-06-01T10:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/contacts/no-such-person": {
+      "status": 404,
+      "body": { "status": "error", "message": "Object not found.  objectId are usually numeric.", "correlationId": "invented-0000-404", "context": { "id": ["no-such-person"] }, "category": "OBJECT_NOT_FOUND" }
+    },
+    "GET /crm/v3/objects/companies": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "61001", "properties": { "name": "Vardelune Works", "domain": "vardelune.example.test", "hs_object_id": "61001", "createdate": "2026-01-10T09:00:00.000Z", "hs_lastmodifieddate": "2026-09-01T09:00:00.000Z" }, "createdAt": "2026-01-10T09:00:00.000Z", "updatedAt": "2026-09-01T09:00:00.000Z", "archived": false },
+          { "id": "61002", "properties": { "name": "Quessmoor Labs", "domain": null, "hs_object_id": "61002", "createdate": "2026-01-11T09:00:00.000Z", "hs_lastmodifieddate": "2026-08-01T09:00:00.000Z" }, "createdAt": "2026-01-11T09:00:00.000Z", "updatedAt": "2026-08-01T09:00:00.000Z", "archived": false }
+        ],
+        "paging": { "next": { "after": "61003", "link": "https://api.hubapi.com/crm/v3/objects/companies?after=61003" } }
+      }
+    },
+    "GET /crm/v3/objects/companies?after=61003": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "61003", "properties": { "name": "Tindrabel Freight", "domain": "tindrabel.example.test", "hs_object_id": "61003", "createdate": "2026-01-12T09:00:00.000Z", "hs_lastmodifieddate": "2026-07-01T09:00:00.000Z" }, "createdAt": "2026-01-12T09:00:00.000Z", "updatedAt": "2026-07-01T09:00:00.000Z", "archived": false },
+          { "id": "61004", "properties": { "name": "Sorrelune Systems", "domain": "sorrelune.example.test", "hs_object_id": "61004", "createdate": "2026-01-13T09:00:00.000Z", "hs_lastmodifieddate": "2026-06-01T09:00:00.000Z" }, "createdAt": "2026-01-13T09:00:00.000Z", "updatedAt": "2026-06-01T09:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/objects/companies/61001": {
+      "status": 200,
+      "body": { "id": "61001", "properties": { "name": "Vardelune Works", "domain": "vardelune.example.test", "hs_object_id": "61001" }, "createdAt": "2026-01-10T09:00:00.000Z", "updatedAt": "2026-09-01T09:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/companies/61002": {
+      "status": 200,
+      "body": { "id": "61002", "properties": { "name": "Quessmoor Labs", "domain": null, "hs_object_id": "61002" }, "createdAt": "2026-01-11T09:00:00.000Z", "updatedAt": "2026-08-01T09:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/companies/61003": {
+      "status": 200,
+      "body": { "id": "61003", "properties": { "name": "Tindrabel Freight", "domain": "tindrabel.example.test", "hs_object_id": "61003" }, "createdAt": "2026-01-12T09:00:00.000Z", "updatedAt": "2026-07-01T09:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/deals": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "81001", "properties": { "dealname": "Freight planner", "pipeline": "default", "dealstage": "appointmentscheduled", "createdate": "2026-11-02T08:00:00.000Z", "closedate": "2027-01-15T00:00:00.000Z", "hubspot_owner_id": "91001", "description": "Invented need: plans road and rail freight.", "hs_object_id": "81001" }, "createdAt": "2026-11-02T08:00:00.000Z", "updatedAt": "2026-11-20T08:00:00.000Z", "archived": false, "associations": { "companies": { "results": [ { "id": "61003", "type": "deal_to_company" } ] } } },
+          { "id": "81002", "properties": { "dealname": "Site engineer", "pipeline": "default", "dealstage": "closedwon", "createdate": "2026-10-14T08:00:00.000Z", "closedate": "2026-11-30T00:00:00.000Z", "hubspot_owner_id": "91002", "description": null, "hs_object_id": "81002" }, "createdAt": "2026-10-14T08:00:00.000Z", "updatedAt": "2026-11-30T08:00:00.000Z", "archived": false, "associations": { "companies": { "results": [ { "id": "61001", "type": "deal_to_company" } ] } } }
+        ],
+        "paging": { "next": { "after": "81003", "link": "https://api.hubapi.com/crm/v3/objects/deals?after=81003" } }
+      }
+    },
+    "GET /crm/v3/objects/deals?after=81003": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "81003", "properties": { "dealname": "Lab analyst", "pipeline": "default", "dealstage": "qualifiedtobuy", "createdate": "2026-11-20T08:00:00.000Z", "closedate": null, "hubspot_owner_id": null, "description": "Invented need: runs the invented lab's tests.", "hs_object_id": "81003" }, "createdAt": "2026-11-20T08:00:00.000Z", "updatedAt": "2026-11-21T08:00:00.000Z", "archived": false, "associations": { "companies": { "results": [ { "id": "61002", "type": "deal_to_company" } ] } } },
+          { "id": "81004", "properties": { "dealname": "Quality auditor", "pipeline": "default", "dealstage": "closedlost", "createdate": "2026-09-01T08:00:00.000Z", "closedate": "2026-10-01T00:00:00.000Z", "hubspot_owner_id": null, "description": null, "hs_object_id": "81004" }, "createdAt": "2026-09-01T08:00:00.000Z", "updatedAt": "2026-10-01T08:00:00.000Z", "archived": false },
+          { "id": "81005", "properties": { "dealname": "Annual renewal", "pipeline": "77001", "dealstage": "77002", "createdate": "2026-08-01T08:00:00.000Z", "closedate": null, "hubspot_owner_id": "91001", "description": null, "hs_object_id": "81005" }, "createdAt": "2026-08-01T08:00:00.000Z", "updatedAt": "2026-08-02T08:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/objects/deals/81001": {
+      "status": 200,
+      "body": { "id": "81001", "properties": { "dealname": "Freight planner", "pipeline": "default", "dealstage": "appointmentscheduled", "createdate": "2026-11-02T08:00:00.000Z", "closedate": "2027-01-15T00:00:00.000Z", "hubspot_owner_id": "91001", "description": "Invented need: plans road and rail freight.", "hs_object_id": "81001" }, "createdAt": "2026-11-02T08:00:00.000Z", "updatedAt": "2026-11-20T08:00:00.000Z", "archived": false, "associations": { "companies": { "results": [ { "id": "61003", "type": "deal_to_company" } ] } } }
+    },
+    "GET /crm/v3/objects/deals/81002": {
+      "status": 200,
+      "body": { "id": "81002", "properties": { "dealname": "Site engineer", "pipeline": "default", "dealstage": "closedwon", "createdate": "2026-10-14T08:00:00.000Z", "closedate": "2026-11-30T00:00:00.000Z", "hubspot_owner_id": "91002", "description": null, "hs_object_id": "81002" }, "createdAt": "2026-10-14T08:00:00.000Z", "updatedAt": "2026-11-30T08:00:00.000Z", "archived": false, "associations": { "companies": { "results": [ { "id": "61001", "type": "deal_to_company" } ] } } }
+    },
+    "GET /crm/v3/objects/deals/81005": {
+      "status": 200,
+      "body": { "id": "81005", "properties": { "dealname": "Annual renewal", "pipeline": "77001", "dealstage": "77002", "createdate": "2026-08-01T08:00:00.000Z", "closedate": null, "hubspot_owner_id": "91001", "description": null, "hs_object_id": "81005" }, "createdAt": "2026-08-01T08:00:00.000Z", "updatedAt": "2026-08-02T08:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/objects/deals/no-such-need": {
+      "status": 404,
+      "body": { "status": "error", "message": "Object not found.  objectId are usually numeric.", "correlationId": "invented-0000-405", "context": { "id": ["no-such-need"] }, "category": "OBJECT_NOT_FOUND" }
+    },
+    "GET /crm/v3/pipelines/deals": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "default", "label": "Sales pipeline", "displayOrder": 0, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "77001", "label": "Invented renewals", "displayOrder": 1, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/pipelines/deals/default/stages": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "appointmentscheduled", "label": "Appointment scheduled", "displayOrder": 0, "metadata": { "isClosed": "false", "probability": "0.2" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "qualifiedtobuy", "label": "Qualified to buy", "displayOrder": 1, "metadata": { "isClosed": "false", "probability": "0.4" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "closedwon", "label": "Closed won", "displayOrder": 2, "metadata": { "isClosed": "true", "probability": "1.0" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "closedlost", "label": "Closed lost", "displayOrder": 3, "metadata": { "isClosed": "true", "probability": "0.0" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/pipelines/deals/77001/stages": {
+      "status": 200,
+      "body": {
+        "results": [
+          { "id": "77002", "label": "Invented renewal talks", "displayOrder": 0, "metadata": { "isClosed": "false", "probability": "0.5" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "77003", "label": "Invented renewal signed", "displayOrder": 1, "metadata": { "isClosed": "true", "probability": "1.0" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false },
+          { "id": "77004", "label": "Invented renewal dropped", "displayOrder": 2, "metadata": { "isClosed": "true", "probability": "0.0" }, "createdAt": "2026-01-05T09:00:00.000Z", "updatedAt": "2026-01-05T09:00:00.000Z", "archived": false }
+        ]
+      }
+    },
+    "GET /crm/v3/owners/91001": {
+      "status": 200,
+      "body": { "id": "91001", "email": "ysolde.vantreck@example.test", "firstName": "Ysolde", "lastName": "Vantreck", "userId": 92001, "type": "PERSON", "createdAt": "2026-01-01T09:00:00.000Z", "updatedAt": "2026-01-01T09:00:00.000Z", "archived": false }
+    },
+    "GET /crm/v3/owners/91002": {
+      "status": 200,
+      "body": { "id": "91002", "email": "corwin.halbeck@example.test", "firstName": "Corwin", "lastName": "Halbeck", "userId": 92002, "type": "PERSON", "createdAt": "2026-01-01T09:00:00.000Z", "updatedAt": "2026-01-01T09:00:00.000Z", "archived": false }
+    }
+  }
+}

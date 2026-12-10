@@ -1,8 +1,11 @@
-/* The people-search contract: search() and getProfile(); optional cost() and similar().
+/* The people-search contract: search() and getProfile(); optional cost(), similar() and searchCriteria().
    What a connector may keep of a raw record is the rawPerson shape below and nothing else: never a gender,
    a birth date or an age (the contract test "private-part" fails when an answer carries one).
    search() takes the values of the seven sections of "Select manually", as public/app/ui/lists.js lists them
-   (SECTIONS below); the contract test "section-values" sends one value of each. Guide: docs/connectors/people-search.md. */
+   (SECTIONS below); the contract test "section-values" sends one value of each.
+   searchCriteria() takes a need's criteria themselves (CRITERIA below, as criteriaOf of server/app/routes/v3/people-search.mjs
+   cleans them); a connector that has it is asked through it for a need's search and a run, one without it through search().
+   Guide: docs/connectors/people-search.md. */
 
 import { z } from "zod";
 import { id, maybeText, position, language } from "./_shapes.mjs";
@@ -23,13 +26,27 @@ export const rawPerson = z.object({
 
 const sectionValues = z.object(Object.fromEntries(SECTIONS.map((s) => [s, z.array(z.string().min(1)).optional()]))).strict();
 
+const words = z.array(z.string());
+/** One field of the criteria's fields: included and left-out values, a range, and the field's own parts. */
+const criteriaField = z.object({
+  inc: words, exc: words, range: z.tuple([z.number().nullable(), z.number().nullable()]).nullable(),
+  when: z.string().optional(), employer: z.object({ concept: z.string() }).strict().optional(), groups: z.array(words).optional(),
+}).strict();
+/** A need's criteria, as criteriaOf of server/app/routes/v3/people-search.mjs cleans them. */
+export const CRITERIA = z.object({
+  titles: words, skills: words, locations: words, companies: words, languages: words, industries: words, keywords: words,
+  yearsMin: z.number().int().min(0).nullable(), fields: z.record(z.string(), criteriaField).optional(),
+}).strict();
+const pageOut = { people: z.array(rawPerson), total: z.number().int().nullable(), next: z.number().int().nullable() };
+const exampleCriteria = { titles: ["Planner"], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null };
+
 export default {
   kind: "people-search",
   functions: {
     search: {
       required: true,
       input: z.object({ sections: sectionValues, keywords: z.string().optional(), page: z.number().int().min(1).optional() }).strict(),
-      output: z.object({ people: z.array(rawPerson), total: z.number().int().nullable(), next: z.number().int().nullable() }).strict(),
+      output: z.object(pageOut).strict(),
       example: { sections: {}, keywords: "planner" },
       words: "people for the chosen values of the seven sections and the keywords; next: the next page number or null",
     },
@@ -56,6 +73,17 @@ export default {
       from: "search",
       example: async (c) => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
       words: "optional: people similar to one profile",
+    },
+    searchCriteria: {
+      required: false,
+      input: z.object({ criteria: CRITERIA, page: z.number().int().min(1).optional() }).strict(),
+      output: z.object({
+        ...pageOut,
+        notSearched: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), values: words.optional(), reason: z.string().min(1) }).strict()).optional(),
+        filtered: z.number().int().min(0).optional(),
+      }).strict(),
+      example: { criteria: exampleCriteria, page: 1 },
+      words: "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why; filtered: the rows of this page its own checks left out",
     },
   },
 };

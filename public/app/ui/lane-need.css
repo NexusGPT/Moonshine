@@ -602,3 +602,121 @@ html.still .o01nx-dots,html.still .o01cl-dots{transition:none}html.still .o01nt-
 html.still .o01ne.o01ne-in{animation:none}
 .o01nt-nw{margin-left:6px;vertical-align:middle}
 .o01nt-nw .o01new{margin:0 2px 0 0}
+/* the head's actions named again in the top bar (screen-need.js headActs) are for the phone's "more actions" sheet only */
+.top .tacts>.o01nd-ha{display:none}
+
+/* a need's page on a phone: the head on one line, the tabs in one row that scrolls inside itself and stays under the top bar, the funnel as
+   chips that filter, each person a card, Filter as a sheet, the person's panel as a sheet of the full height, every tab one column */
+@media (max-width:760px){
+  .v-o01-need .o01nd,.v-o01-need .o01nd.open{display:block}
+  .v-o01-need .o01col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  /* the head: the client tile, the need's title, "client · team" */
+  .v-o01-need .o01nh{gap:12px;min-width:0}
+  .v-o01-need .o01nh>:not(.tile):not(.o01lgo):not(.tt){display:none}
+  .v-o01-need .o01nh h1{font-size:20px}
+  .v-o01-need .o01nh small{font-size:14px}
+  .v-o01-need .o01nh small>a{padding:14px 0}
+  .v-o01-need [data-s-client] .o01nt-pr .v.o01nc-ev{min-height:44px}
+  .v-o01-need .o01nt-clh .t :is(a,[data-go],[role=link]){padding-block:14px;margin-block:-14px}
+  .v-o01-need .o01nt-q input{height:42px}
+  .v-o01-need .o01nt-props :is(a,button,[role=button],[data-s-ced]){min-height:44px;display:inline-flex;align-items:center}
+  /* the funnel: its steps as one row of chips with their counts; a tap filters */
+  .v-o01-need .o01flow.need,.v-o01-need .o01flow.need.fold{height:auto;overflow:visible;background:none;border:0;box-shadow:none;padding:0;margin:0 -16px}
+  .v-o01-need .o01flow.need>:not(.o01fcs){display:none}
+  .v-o01-need .o01flow.need .o01fcs{position:static;display:flex;gap:8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;padding:0 16px}
+  .v-o01-need .o01flow.need .o01fcs::-webkit-scrollbar{display:none}
+  .v-o01-need .o01flow.need .o01fc{flex:none;flex-direction:row;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--pill-r);background:var(--canvas);box-shadow:var(--sh-xs)}
+  .v-o01-need .o01flow.need .o01fc.on{background:var(--inset);border-color:var(--ink)}
+  .v-o01-need .o01flow.need .o01fc.on::after{display:none}
+  .v-o01-need .o01flow.need .o01fc .l{font-size:14px;color:var(--text);overflow:visible}
+  .v-o01-need .o01flow.need .o01fc .v b{font-size:15px}
+  .v-o01-need .o01flow.need .o01fc .pc{display:none}
+  /* the tabs: one row that scrolls inside itself, under the top bar while the page scrolls */
+  .v-o01-need .o01nt-tabs{position:sticky;top:0;z-index:20;margin:0 -16px;padding:0 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;background:var(--canvas)}
+  .v-o01-need .o01nt-tabs::-webkit-scrollbar{display:none}
+  .v-o01-need .o01nt-tabs [data-s-tab]{flex:none;height:44px;padding:0 12px;font-size:15px}
+  .v-o01-need .o01nt-tabs .n{font-size:13px}
+  .v-o01-need .o01nt-tps,.v-o01-need .o01nt-tp{min-width:0}
+  /* Brief, Searches and Notes: one column, the page's own part first, the side cards after it, every card of full width */
+  .v-o01-need .o01nt-bg,.v-o01-need .o01nt-bg.notes{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:0}
+  .v-o01-need .o01nt-bg>*{width:auto;min-width:0;max-width:none;position:static}
+  .v-o01-need .o01nt-rail{display:flex;flex-direction:column;gap:12px}
+  .v-o01-need .o01nt-ch,.v-o01-need .o01nt-dh{min-height:44px;flex-wrap:wrap}
+  .v-o01-need .ned{font-size:15px}
+  .v-o01-need .ned-card{padding:16px}
+  .v-o01-need .ned-grip,.v-o01-need .ned kbd,.v-o01-need .o01nt-tp kbd,.v-o01-need .o01nt-tp .kbd{display:none}
+  .v-o01-need .ned-ph{flex-wrap:wrap;row-gap:2px}
+  .v-o01-need :is(.ned-btn,.ned-cmp,.o01nt-tp .btn,.o01nt-tp .chip,.o01nt-tp .lnk,.o01nt-tp .o01nt-seg button){min-height:44px}
+  .v-o01-need .o01nt-tp :is(.btn,.lnk){display:inline-flex;align-items:center}
+  .v-o01-need .o01nt-props>*{min-height:44px;align-items:center}
+  .v-o01-need .o01nt-bml>*{min-height:48px}
+  .v-o01-need .o01nt-slr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;row-gap:4px;align-items:center;min-height:56px;padding:10px 14px}
+  .v-o01-need .o01nt-slr>.tile{grid-row:1 / 3}
+  .v-o01-need .o01nt-slr>.tx{grid-column:2;white-space:normal;font-size:14px}
+  .v-o01-need .o01nt-slr>.tx b{display:block;white-space:normal;font-size:15px}
+  .v-o01-need .o01nt-slr>small{grid-column:2;grid-row:3;font-size:13px}
+  .v-o01-need .o01nt-slr>.pill{grid-column:3;grid-row:1}
+  .v-o01-need .o01nt-slr>.btn{grid-column:1 / -1;width:100%;justify-content:center}
+  /* Criteria and schedule: its chips wrap under its title */
+  .v-o01-need .o01ddh{flex-wrap:wrap;row-gap:6px;min-height:44px;font-size:15px}
+  .v-o01-need .o01ddh>.sp{display:none}
+  .v-o01-need .o01dd .o01ddh span.chip{min-height:0}
+  /* the people: the head (title, views, export), the search and one Filter button */
+  .v-o01-need .o01ptw{overflow:visible}
+  .v-o01-need .o01nt-mh{flex-wrap:wrap;row-gap:8px}
+  .v-o01-need .o01nt-mh>.o01nt-vt{order:9;flex:1 1 100%;margin:0 -14px;padding:1px 14px}
+  .v-o01-need .o01nt-mh>.o01nt-pw{margin-left:auto}
+  .v-o01-need .o01nt-mh>.o01nt-pw~.o01nt-pw{margin-left:0}
+  .v-o01-need .o01nt-vt button,.v-o01-need .o01nt-mh .btn{height:44px;font-size:14px}
+  .v-o01-need .o01nt-bar{flex-wrap:nowrap;gap:8px}
+  .v-o01-need .o01nt-bar>:not(.o01nt-qw):not(.o01nt-pw:has([data-t-menu=filter])):not(.o01nt-n):not(.btn){display:none}
+  .v-o01-need .o01nt-bar>.o01nt-qw{flex:1;min-width:0}
+  .v-o01-need .o01nt-q{width:100%;height:44px}
+  .v-o01-need .o01nt-q kbd,.v-o01-need .o01nt-q .kbd{display:none}
+  .v-o01-need .o01nt-bar .btn{height:44px;font-size:14px}
+  .v-o01-need .o01nt-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .v-o01-need .o01nt-fc{height:36px;flex:none}
+  .v-o01-need .o01nt-fc button{width:36px;height:36px}
+  /* the table as a list of cards: the name and the role line, the score at the right, the step pill, the two strongest criteria as chips */
+  .v-o01-need .o01bw{overflow:visible;border:0}
+  .v-o01-need .o01tb.ppl.big.o01nt-tb{display:flex;flex-direction:column;gap:12px;width:auto;min-width:0;padding:0 14px 14px;border:0}
+  .v-o01-need .o01tb.ppl.big.o01nt-tb .o01tr.th{display:none}
+  .v-o01-need .o01tb.ppl.big.o01nt-tb .o01tr:not(.th){display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:8px;width:auto;min-height:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs)}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc{display:none;position:static;width:auto;min-width:0;height:auto;padding:0;border:0;background:none!important;box-shadow:none}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc.who{display:flex;order:1;flex:1 1 0;align-items:center;gap:10px;min-height:44px}
+  .v-o01-need .o01nt-tb .o01tr>.bc.who .o01nt-rk,.v-o01-need .o01nt-tb .o01tr>.bc.who .pf{display:none}
+  .v-o01-need .o01nt-tb .o01tr>.bc.who .t b{font-size:15px}
+  .v-o01-need .o01nt-tb .o01tr>.bc.who .t small{font-size:13px}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has(.ring){display:flex;order:2;flex:none}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has([data-ph-role]){display:block;order:3;flex:1 1 100%;margin:-6px 0 0 40px;font-size:14px;color:var(--sub)}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has(.o01stt),.v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has(.o01skc){display:flex;order:4;flex:none}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has(.o01skc){flex:1 1 100%;flex-wrap:wrap}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc.cr:has([data-ph-top]){display:flex;order:5;flex:none;max-width:100%}
+  .v-o01-need .o01nt-tb .o01stt{height:44px;font-size:14px}
+  .v-o01-need .o01nt-tb .o01tr>.bc.who .t small{display:none}
+  .v-o01-need .o01nt-tb .o01tr:not(.th)>.bc:has([data-ph-role]){margin-top:-22px}
+  .v-o01-need .o01nt-mh .o01nt-save{display:none}
+  .v-o01-need .o01nt-tb [data-ph-top]{display:inline-flex;flex-direction:row;align-items:center;gap:6px;height:36px;line-height:1;max-width:100%;padding:0 10px;border:1px solid var(--line);border-radius:var(--pill-r);background:var(--inset);font-size:13px;color:var(--text)}
+  .v-o01-need .o01nt-tb [data-ph-top]::before{content:attr(data-ph);min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--sub)}
+  .v-o01-need .o01nt-tb .o01cv[data-ph-top] b{flex:none;font-size:13px}
+  .v-o01-need .o01nt-tb .o01cv[data-ph-top] i{display:none}
+  .v-o01-need .o01nt-tb .o01lv[data-ph-top] .ic{display:none}
+  .v-o01-need .o01nt-tb .o01tr.grp:not(.th){box-shadow:none;border:0;background:none;padding:4px 0 0}
+  .v-o01-need .o01nt-tb .o01tr.grp:not(.th)>.bc{display:flex}
+  /* Filter: a sheet from the bottom over the darkened, blurred page */
+  .v-o01-need .o01nt-pw:has(>.o01nt-pop)::before{content:"";position:fixed;inset:0;z-index:40;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .v-o01-need .o01nt-pw>.o01nt-pop{position:fixed;inset:auto 0 0 0!important;z-index:41;width:auto!important;min-width:0;max-height:85vh;max-height:85dvh;overflow:auto;padding:8px 12px calc(12px + env(safe-area-inset-bottom));border-radius:var(--r) var(--r) 0 0;border-bottom:0;font-size:15px;animation:o01sheet .22s var(--ease) both}
+  .v-o01-need .o01nt-pw>.o01nt-pop :is(button,input,select,.o01in){min-height:44px}
+  .v-o01-need .o01nt-pw>.o01nt-pop .o01nt-fr{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  .v-o01-need .o01nt-pw>.o01nt-pop footer{flex-wrap:wrap;margin:10px 0 0}
+  .v-o01-need .o01nt-pw>.o01nt-pop footer .btn.pri{flex:1 1 100%;justify-content:center}
+  /* a person's panel: a sheet of the full height, the close button at its top, its own actions at its bottom */
+  .v-o01-need .o01nd>aside.o01pn.person,.v-o01-need .o01nd.open>aside.o01pn.person{position:fixed;inset:0 0 auto 0;z-index:45;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--canvas)}
+  .v-o01-need .o01pn.person>header{min-height:56px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .v-o01-need .o01pn.person .o01pt2{flex-wrap:wrap;row-gap:6px}
+  .v-o01-need .o01pn.person .o01pt2 .btn.icon{width:44px;height:44px}
+  .v-o01-need .o01pn.person .o01pb{flex:1;font-size:15px}
+  .v-o01-need .o01pn.person>footer{flex-wrap:wrap;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .v-o01-need .o01pn.person>footer .btn{flex:1 1 0;height:44px;justify-content:center;font-size:15px}
+  .v-o01-need .o01pn.person>footer .kbds,.v-o01-need .o01pn.person kbd{display:none}
+}

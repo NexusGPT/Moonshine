@@ -62,3 +62,21 @@ test("the cost of a similar search: likely and ceiling credits, the ceiling grow
   assert.ok(at50.ceiling > at40.ceiling);
   assert.deepEqual(await D.similarCostOf({ ...c, connector: { ...c.connector, cost: undefined } }, { seeds, depth: 4, max: 40 }), { likely: null, ceiling: null, unit: null });
 });
+
+test("a connector without searchCriteria() is asked through search() with the query of the criteria, as before; one with it gets the criteria", async () => {
+  const c = await D.peopleConnector(), crit = { titles: ["Planner"], skills: [], locations: ["Antwerp"], companies: [], languages: [], industries: [], keywords: [], yearsMin: null };
+  assert.equal(D.byCriteria(c), false);
+  D.forgetConnectorCalls();
+  const plain = await D.searchPageOf(c, { criteria: crit, page: 1 });
+  assert.deepEqual(plain, await c.connector.search({ ...D.queryOf(crit), page: 1 }), "the same answer as search() of the query");
+  assert.equal(D.connectorCalls("fixture", "search"), 2);
+  const asked = [];
+  const withIt = { ...c, connector: { ...c.connector, search: async () => { throw new Error("search() asked"); },
+    searchCriteria: async (input) => { asked.push(input); return { people: [], total: null, next: null, notSearched: [], filtered: 1 }; } } };
+  assert.equal(D.byCriteria(withIt), true);
+  assert.deepEqual(await D.searchPageOf(withIt, { criteria: crit, page: 2 }), { people: [], total: null, next: null, notSearched: [], filtered: 1 });
+  assert.deepEqual(asked, [{ criteria: crit, page: 2 }]);
+  /* a run started through search() goes on through search() and its own query */
+  const q = { sections: {}, keywords: "planner" };
+  await assert.rejects(D.searchPageOf(withIt, { criteria: crit, query: q, page: 1, criteriaFirst: false }), /search\(\) asked/);
+});

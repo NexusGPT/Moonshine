@@ -10,6 +10,9 @@
 //    the foot says some clients could not be read, with no "copy".
 import "./lib/env.mjs";
 import path from "node:path";
+import { crmWord } from "../lib/crm-word.mjs";
+/* the word of the CRM product (read from connectors/crm/, never written here): a label or a sentence of the core says "CRM", never the product */
+const PRODUCT = new RegExp("\\b" + crmWord(path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..")) + "\\b", "i");
 const APP_BASE = process.env.APP_BASE || "http://localhost:5529/app/ui/index.html";
 const APP_REAL = process.env.APP_REAL || "http://localhost:5530/app/ui/index.html";
 const CAPS = process.env.CAPS || "";
@@ -46,9 +49,9 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
   const rule = async label => {
     const r = await read(); if (r.err) return r;
     const out = [];
-    r.groups.forEach(g => { if (g.span === 1 && g.label) out.push(["one column, a group label too", g.label]); if (g.span > 1 && !g.label) out.push(["several columns, no group label", g.span]); if (/CRM/.test(g.label)) out.push(["names the CRM product", g.label]); });
+    r.groups.forEach(g => { if (g.span === 1 && g.label) out.push(["one column, a group label too", g.label]); if (g.span > 1 && !g.label) out.push(["several columns, no group label", g.span]); if (PRODUCT.test(g.label)) out.push(["names the CRM product", g.label]); });
     if (r.groups.reduce((a, g) => a + g.span, 0) !== r.cols.length) out.push(["group spans do not add up to the columns", r.groups.map(g => g.span), r.cols.length]);
-    r.cols.forEach(c => { if (!c.label) out.push(["a column with no label"]); if (/CRM/.test(c.label)) out.push(["names the CRM product", c.label]); if (!SORT.has(c.label)) SORT.set(c.label, c.sort); else if (SORT.get(c.label) && !c.sort) out.push(["a column lost its sort", c.label]); });
+    r.cols.forEach(c => { if (!c.label) out.push(["a column with no label"]); if (PRODUCT.test(c.label)) out.push(["names the CRM product", c.label]); if (!SORT.has(c.label)) SORT.set(c.label, c.sort); else if (SORT.get(c.label) && !c.sort) out.push(["a column lost its sort", c.label]); });
     const g = r.groups.map(x => x.span + ":" + (x.label || "-")), cl = r.cols.map(c => c.label + (c.sort ? "" : "(no sort)"));
     console.log(`  head ${W} ${label}: groups ${JSON.stringify(g)} columns ${JSON.stringify(cl)}`);
     return out.length ? { out, groups: g } : true;

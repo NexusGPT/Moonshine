@@ -1,7 +1,8 @@
 /* The example CRM connector (kind crm, docs/connectors/crm.md): the five functions of the contract on the seed's
    reads of lib/, calling the CRM through a Nexus tool.
 
-   create({ env }) answers the connector. From the environment (names only; a value is never logged or answered):
+   It also offers the People page's saved views: views() and viewPeople({ id, after? }) (lib/connector/views.mjs).
+   create({ env, now? }) answers the connector (now: the clock of the views, a test's fixed day). From the environment (names only; a value is never logged or answered):
      CRM_TOOL_ID, CRM_CREDENTIAL_ID   the Nexus tool and the credential that reach the CRM (lib/nexus/crm-wiring.mjs)
      CRM_RELAY_API_KEY (or the file CRM_RELAY_KEY_FILE), CRM_RELAY_BASE_URL   the Nexus key and address, read at call
                                       time (lib/nexus/tool-client.mjs); a key typed on Connections reaches connect.test
@@ -18,6 +19,7 @@ import { guardExecute, writesOn } from "./lib/connector/guard.mjs";
 import { recordedExecute } from "./lib/connector/recorded.mjs";
 import { listNeeds, getNeed, listPeople, getPerson, listClients } from "./lib/connector/reads.mjs";
 import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.mjs";
+import { views, viewPeople } from "./lib/connector/views.mjs";
 
 export const LABEL = "CRM (example connector, through a Nexus tool)";
 const NOT_SET_UP_RE = /not set up/i;
@@ -35,13 +37,12 @@ function noting(execute, signal) {
   };
 }
 
-export default function create({ env = process.env } = {}) {
+export default function create({ env = process.env, now = () => new Date() } = {}) {
   const writes = writesOn(env);
   const toolFor = (e) => crmExecuteFromEnv(e);
   const { missing, execute: liveExecute } = toolFor(env);
   const mode = missing.length ? "recorded" : "live";
   const execute = guardExecute(mode === "live" ? liveExecute : recordedExecute, { writes });
-  const now = () => new Date();
   /** deps of one function call: its own signal. */
   const deps = (run = execute) => { const signal = {}; return { execute: noting(run, signal), now, signal }; };
 
@@ -74,5 +75,7 @@ export default function create({ env = process.env } = {}) {
     listPeople: (input) => { const d = deps(); return listPeople(d, input); },
     getPerson: (input) => { const d = deps(); return getPerson(d, input); },
     listClients: (input) => { const d = deps(); return listClients(d, input); },
+    views: async () => views(),
+    viewPeople: (input) => { const d = deps(); return viewPeople(d, input); },
   };
 }

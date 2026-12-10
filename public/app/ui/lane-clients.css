@@ -46,7 +46,8 @@
 /* under the table, and the bodies with nothing to list */
 .o01cls-ft{display:flex;align-items:center;gap:6px;padding:10px 16px;font:400 12px/1.3 var(--font);color:var(--faint);border-top:1px solid var(--line)}
 .o01cls-ft b{color:var(--sub);font-weight:500}
-.o01cls-empty{display:flex;flex-direction:column;align-items:center;gap:10px;padding:74px 20px 84px;text-align:center}
+/* in the place of the table's own empty line: held to the visible width of a list that scrolls sideways (as .o01nt-empty), so it sits in the middle of what is seen */
+.o01cls-empty{position:sticky;left:0;box-sizing:border-box;width:var(--vw,100%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:74px 20px 84px;text-align:center}
 .o01cls-empty b{font:650 16px/1.2 var(--font);color:var(--ink)}
 .o01cls-empty p{max-width:430px;margin:0;color:var(--sub);font:400 13px/1.5 var(--font)}
 .o01cls-load{padding:18px;display:flex;flex-direction:column;gap:12px}
@@ -165,3 +166,76 @@ html.still .o01cls-page.quiet .o01nt-pop.o01pp-popin{animation:none!important}
 /* Without this space the tile's column, centred, put its title 4 px
    under the Relationship title and its big number 3 px over the drawing's. Measured: probe-tiles logs of lane small-texts. */
 .o01cls-strip>[data-cls-tile="open"] .o01cls-big{margin-top:7.5px} /* 7.5, not the drawing's 8: with 8 the tile grows the strip at 1280 by half a pixel (83.3 to 83.8, probe-rows-1.log); 7.5 keeps both tops within 1 px */
+
+/* Clients on a phone: the tiles as one row that scrolls inside itself, the views as chips, the search at full width and one Filter button
+   whose sheet holds the quick filters and Filter; each client a card; the client beside the list as a sheet of the full height */
+@media (max-width:760px){
+  .o01cls-page,.o01cls-page.o01nd.open{display:block}
+  .o01cls-page.o01cls-fix{height:auto;overflow:visible}
+  .o01cls-page>.o01col,.o01cls-fix>.o01col{display:flex;flex-direction:column;gap:12px;height:auto;min-width:0}
+  /* the tiles */
+  .o01cls-strip,.o01cls-page.open .o01cls-strip{display:flex;gap:12px;margin:0 -16px;padding:2px 16px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01cls-strip::-webkit-scrollbar{display:none}
+  .o01cls-strip>.card{flex:0 0 240px;min-height:88px;padding:12px 14px}
+  .o01cls-strip .o01pp-k>div>small{font-size:13px}
+  .o01cls-strip .btn.icon{width:44px;height:44px}
+  /* the card of the table: its head, the views, the search and the Filter button */
+  .o01cls-page .o01nt-card,.o01cls-fix .o01nt-card{display:block;overflow:visible;background:transparent;border:0;box-shadow:none}
+  .o01cls-page .o01nt-mh,.o01cls-page.o01nd.open .o01nt-mh{flex-wrap:wrap;row-gap:8px;padding:0}
+  .o01cls-page .o01nt-mh>.o01nt-vt,.o01cls-page.o01nd.open .o01nt-mh .o01nt-vt{order:9;display:flex;flex:1 1 100%;gap:8px;margin:0 -16px;padding:1px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01cls-page .o01nt-mh>.o01nt-vt::-webkit-scrollbar{display:none}
+  .o01cls-page .o01nt-vt button,.o01cls-page .o01nt-vt button[hidden]{display:inline-flex;flex:none;align-items:center;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--pill-r);background:var(--canvas);font-size:14px}
+  .o01cls-page .o01nt-vt button.on{background:var(--inset);border-color:var(--ink);color:var(--ink)}
+  .o01cls-page .o01nt-mh>.o01nt-pw,.o01cls-page .o01nt-mh .o01nt-save{display:none}
+  .o01cls-page .o01nt-bar,.o01cls-page.open .o01nt-bar{flex-wrap:nowrap;gap:8px;padding:8px 0 0;border:0;background:transparent}
+  .o01cls-page .o01nt-bar .o01nt-pw:not(:has(>.o01nt-pop)):not(:has(>[data-t-menu=filter])){display:none}
+  .o01cls-page .o01nt-bar>.sp,.o01cls-page .o01nt-bar>.o01nt-qmw,.o01cls-page .o01nt-bar .o01nt-qfs .o01nt-pw>.btn,.o01cls-page .o01nt-bar>.o01nt-pw>.btn:not([data-t-menu=filter]){display:none}
+  .o01cls-page .o01nt-bar .o01nt-qfs{display:contents}
+  .o01cls-page .o01nt-bar>.o01nt-qw,.o01cls-page.open .o01nt-qw{flex:1;min-width:0}
+  .o01cls-page .o01nt-q,.o01cls-page.open .o01nt-q,.o01cls-page.open .o01nt-bar .o01nt-qw .o01nt-q{flex:1 1 auto;width:100%;height:44px}
+  .o01cls-page .o01nt-q .kbds,.o01cls-page .o01nt-q kbd{display:none}
+  .o01cls-page .o01nt-bar .btn{height:44px;font-size:14px}
+  .o01cls-page .o01nt-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  /* Filter and each quick filter: a sheet from the bottom over the darkened, blurred page */
+  .o01cls-page .o01nt-pw:has(>.o01nt-pop)::before{content:"";position:fixed;inset:0;z-index:40;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .o01cls-page .o01nt-pw>.o01nt-pop{position:fixed;inset:auto 0 0 0!important;z-index:41;width:auto!important;min-width:0;max-width:none;max-height:85vh;max-height:85dvh;overflow:auto;margin:0;padding:8px 12px calc(12px + env(safe-area-inset-bottom));border-radius:var(--r) var(--r) 0 0;border-bottom:0;font-size:15px;transform:none;animation:o01sheet .22s var(--ease) both}
+  .o01cls-page .o01nt-pw>.o01nt-pop :is(button,input,select,.o01in){min-height:44px;font-size:15px}
+  .o01cls-page .o01nt-pw>.o01nt-pop input{font-size:16px}
+  .o01cls-page .o01nt-pw>.o01nt-pop .o01nt-fr{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  .o01cls-page .o01nt-pw>.o01nt-pop footer{flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .o01cls-page .o01nt-pw>.o01nt-pop footer .btn{flex:1 1 calc(50% - 4px);height:44px;justify-content:center}
+  .o01cls-page .o01nt-pw>.o01nt-pop footer .btn.pri{flex:1 1 100%}
+  /* the table as a list of cards: the logo tile, the name and "sector · town", the relationship at the right; the open needs and the last activity */
+  .o01cls-page .o01bw,.o01cls-fix .o01bw{overflow:visible;border:0;min-height:0}
+  .o01cls-page .o01bw .o01tb.o01nt-tb{display:flex;flex-direction:column;gap:12px;width:auto!important;min-width:0!important;padding:0;border:0}
+  .o01cls-page .o01bw .o01tb.o01nt-tb>.o01nt-body{display:flex;flex-direction:column;gap:12px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr.th{display:none}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th){display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 10px;width:auto!important;min-width:0;height:auto;min-height:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs);cursor:pointer}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc{display:none;position:static;width:auto!important;min-width:0;height:auto;padding:0;border:0;background:none!important;box-shadow:none}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.who{display:flex;order:1;flex:1 1 55%;align-items:center;gap:10px;min-height:44px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .pf{display:none}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t{min-width:0}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01cls-c-rel{display:flex;order:2;flex:none;align-self:center;font-size:13px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc:is(.o01cls-c-nd,.o01cls-c-last){display:flex;order:3;flex:1 1 40%;flex-direction:column;align-items:flex-start;gap:5px;font-size:14px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc:is(.o01cls-c-nd,.o01cls-c-last)::before{font:500 12px/1 var(--font);color:var(--sub)}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01cls-c-nd::before{content:"Open needs"}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01cls-c-last::before{content:"Last activity"}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc .o01cls-nds{flex-wrap:wrap;max-width:100%}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc .o01pp-nd{max-width:100%;font-size:13px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc .o01cls-last{display:flex;flex-direction:column;min-width:0;font-size:14px}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr>.bc .o01cls-last small{font-size:13px;white-space:normal}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr.grp:not(.th){box-shadow:none;border:0;background:none;padding:4px 0 0}
+  .o01cls-page .o01bw .o01tb.o01nt-tb .o01tr.grp:not(.th)>.bc{display:flex}
+  .o01cls-page .o01cls-ft{padding:4px 2px;border:0;font-size:13px}
+  /* the client beside the list: a sheet of the full height, its own actions at its bottom */
+  .o01cls-page.o01nd aside.o01cls-pn,.o01cls-page.o01nd.o01cls-fix aside.o01cls-pn{position:fixed;inset:0 0 auto 0;z-index:45;display:flex;flex-direction:column;width:auto!important;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--canvas);animation:o01sheet .22s var(--ease) both}
+  .o01cls-pn>header{min-height:56px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .o01cls-pn>header .btn.icon{width:44px;height:44px}
+  .o01cls-pn .o01pb{flex:1;min-height:0;overflow-y:auto;font-size:15px}
+  .o01cls-pn .o01pb :is(.btn,.lnk,a[data-go]){min-height:44px;display:inline-flex;align-items:center}
+  .o01cls-pn .o01cls-pa{order:9;display:flex;flex:none;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line-2)}
+  .o01cls-pn .o01cls-pa .btn{flex:1 1 0;height:44px;justify-content:center;font-size:15px}
+  .o01cls-pn kbd,.o01cls-pn .kbds{display:none}
+}

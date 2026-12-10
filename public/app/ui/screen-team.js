@@ -14,6 +14,8 @@
   /* A signed-in person: the mode answer of the server says real (data.js window.O01MODE). Read here without building the
      screens' shared document (window.O01), so the Team screen's list does not depend on it. */
   const signedIn = () => !!(window.O01MODE && window.O01MODE.mode === "real");
+  /* a phone: a window of 760 px or less */
+  const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"], TODAY = 4;
   /* The three accounts a member connects, in the messaging connector's channel words (ui/words.js APPSERVICE; the paid message is its
      own seat) and neutral icons: the core names no outside product. */
@@ -387,13 +389,16 @@
       KK = K; if (st !== M.last) init(K, st);
       const ms = members(K), sel = M.sel != null ? ms[M.sel] : null;
       let body;
-      if (M.tab === "members") body = sel && M.full ? memberFull(K, sel, ms) : `<div class="o01split ${sel ? "open" : ""}"><div class="o01lw">${table(K, ms)}</div>${sel ? memberPanel(K, sel, ms) : ""}</div>`;
-      else body = `<div class="o01split ${M.ro != null ? "open" : ""}"><div class="o01lw">${rulesView(K, ms)}</div>${M.ro != null ? roPanel(K) : ""}</div>`;
-      return `<div class="o01 o01tm-root ${sel ? "o01tm-sel" : ""} ${M.full ? "o01tm-fullp" : ""} t-${M.tab}">${M.full && sel ? "" : head(K, ms, !!sel || M.ro != null)}${body}</div>${M.invite ? inviteSheet(K, ms) : ""}`;
+      /* on a phone the panel beside the list is a sheet over the list (the app's popup layer) */
+      const ph = PH(), side = h => ph && h ? `<div class="o01ov o01tm-pov" data-s-close>${h}</div>` : h;
+      if (M.tab === "members") body = sel && M.full ? memberFull(K, sel, ms) : `<div class="o01split ${sel ? "open" : ""}"><div class="o01lw">${table(K, ms)}</div>${sel ? side(memberPanel(K, sel, ms)) : ""}</div>`;
+      else body = `<div class="o01split ${M.ro != null ? "open" : ""}"><div class="o01lw">${rulesView(K, ms)}</div>${M.ro != null ? side(roPanel(K)) : ""}</div>`;
+      return `<div class="o01 o01tm-root ${sel ? "o01tm-sel" : ""} ${M.full ? "o01tm-fullp" : ""} t-${M.tab}">${M.full && sel ? "" : head(K, ms, !ph && (!!sel || M.ro != null))}${body}</div>${M.invite ? inviteSheet(K, ms) : ""}`;
     },
     mount(root, K) {
       if (M.keep) root.scrollTop = M.top; M.keep = false;
-      fitNeeds(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitNeeds(root)); if (!window.O01TMFIT) { window.O01TMFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .scr.v-o01-team"); if (r) fitNeeds(r); }); }
+      fitNeeds(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitNeeds(root)); if (!window.O01TMFIT) { window.O01TMFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .scr.v-o01-team"); if (r) fitNeeds(r); });
+        if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.querySelector("#view .scr.v-o01-team")) KK.redraw(); }); }
       if (M.edit || M.ro != null) { const c = root.querySelector(M.ro != null ? '[data-rule="cli"]' : `[data-rule="${M.edit}"]`); if (c && c.getBoundingClientRect().bottom > root.getBoundingClientRect().bottom && !M.top) root.scrollTop += c.getBoundingClientRect().top - root.getBoundingClientRect().top - 12; }
       root.addEventListener("click", e => {
         if (e.target.closest("[data-go],[data-peek],[data-act]")) return;
@@ -401,6 +406,7 @@
         const t = e.target.closest("[data-s-tab],[data-s-mem],[data-s-close],[data-s-full],[data-s-unfull],[data-s-nav],[data-s-edit],[data-s-cancel],[data-s-save],[data-s-lim],[data-s-wait],[data-s-who],[data-s-cdel],[data-s-ro],[data-s-back],[data-s-undo],[data-s-scope],[data-s-shut],[data-s-role],[data-s-send],[data-s-add],[data-s-drop],[data-s-manage],[data-s-mrole],[data-s-mteam],[data-s-mtgt],[data-s-mact],[data-s-tnew],[data-s-remind],[data-s-free]");
         if (!t) return;
         if (t.hasAttribute("data-s-shut") && ov && t.classList.contains("o01ov")) return;
+        if (t.hasAttribute("data-s-close") && t.classList.contains("o01ov") && e.target !== t) return;
         const d = t.dataset;
         if (d.sTab) { M.tab = d.sTab; M.sel = null; M.full = false; M.ro = null; M.edit = null; }
         else if (d.sMem != null) { M.sel = M.sel === +d.sMem ? null : +d.sMem; M.manage = false; }
@@ -441,7 +447,7 @@
         else if (d.sRemind != null) { K.toast("Not sent: dry run. The reminder would go to " + d.sRemind); return; }
         again(K);
       });
-      root.addEventListener("mousedown", e => { if (e.target.classList && e.target.classList.contains("o01ov")) { M.invite = false; again(K); } });
+      root.addEventListener("mousedown", e => { if (e.target.classList && e.target.classList.contains("o01ov") && M.invite) { M.invite = false; again(K); } });
       root.addEventListener("change", e => { const t = e.target; if (t.matches("[data-s-mname]") && t.value.trim()) { mem().n = t.value.trim(); mem().i = mem().n.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase(); keep(); K.toast("Name saved"); again(K); return; } if (t.matches("[data-s-share]")) { const i = +t.dataset.sShare; if (!M.share.delete(i)) M.share.add(i); again(K); } });
       root.addEventListener("input", e => { const t = e.target; if (t.matches("[data-s-tname]")) M.newTeam = t.value; if (t.matches("[data-s-mail]")) { M.mail = t.value; const b = root.querySelector("[data-s-send]"); if (b) b.disabled = !/\S+@\S+\.\S+/.test(M.mail); const h = root.querySelector("[data-s-mailhint]"); if (h) h.hidden = !b || !b.disabled; } });
       const mi = root.querySelector("[data-s-mail]"); if (mi && M.invite && !M.mail && new URLSearchParams(location.search).get("still") !== "1") mi.focus();

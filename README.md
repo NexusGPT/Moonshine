@@ -122,6 +122,8 @@ Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default n
 | `crm` | **`sample`** | invented people, clients and needs in its own files | no |
 | | the example CRM connector, in `connectors/crm/` | a real CRM, through a hosted tool | yes |
 | | `folio` | an invented CRM, on recorded invented replies until you give its address and key; the small example to copy | yes, for live calls |
+| | `hubspot` | HubSpot's contacts, companies and deals, read only; on recorded invented replies until you give its key; checked against the public documentation, not yet run against a live account | yes, for live calls |
+| | `salesforce` | Salesforce's Contact, Account and Opportunity records, read only; on recorded invented replies until you give its keys; checked against the public guides, not yet run against a live org | yes, for live calls |
 | `people-search` | **`sample`** | the ten invented people of `sample/roster.json` | no |
 | | `pdl` | a people data service; recorded invented answers until its paid switch is on | yes |
 | | `renidly` | a people search service | yes |
@@ -216,8 +218,8 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 - **AI on a real model.** The AI steps are proven on their stand-in answers only. A run on a real model needs your own key and is not done.
 - **Live outside services.** The connectors of real services are tested on recorded invented answers, never against the live service.
 - **Password reset by e-mail.** Not built. The e-mail connector sends an invitation's one-time code and nothing else, and it is tested against a stand-in mail server on the same machine only.
-- **Phones.** Only the Welcome screen is laid out for a phone.
-- **The older click tests.** Of the older click tests, 57 pass, 25 are dropped with a reason and 52 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
+- **Phones.** Every screen has a phone layout. It is checked in a phone-size browser window only, never yet on a real phone.
+- **The older click tests.** Of the older click tests, 71 pass, 33 are dropped with a reason and 30 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
 
 ## Contributing, security, licence
 

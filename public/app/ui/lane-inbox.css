@@ -350,3 +350,78 @@ button.o01ib-nh{cursor:pointer}
 /* open-rest: a thread of a closed need: the pill of the Needs page after the need name; it goes to the next line when the name needs the room */
 .o01ib-fs [data-ib-closed]{flex:none;white-space:nowrap}
 .o01ib-r .o01ib-fs:has([data-ib-closed]){flex-wrap:wrap;row-gap:3px}
+
+/* the inbox on a phone: two levels. The list of conversations at full width; a tapped conversation alone on the screen (the top bar's back
+   arrow returns to the list), without the bottom bar, its reply box at the bottom; the profile or a thread read beside takes its place.
+   The state line is one line that opens on a tap; the menus are sheets from the bottom (shell.js). */
+@media (max-width:760px){
+  .view .o01.o01ib{height:100%;min-height:0}
+  .view .o01.o01ib.o01ib-one{padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  body:has(.o01ib-one) .o01bb{display:none}
+  .o01ib-sp,.o01ib-sp.prof,.o01ib-sp.bes,.o01ib-sp.prof.nolist,.o01ib-sp.bes.nolist{grid-template-columns:minmax(0,1fr);transition:none}
+  .o01ib-one .o01ib-lc,.o01ib:not(.o01ib-one) .o01ib-rs,.o01ib-sp:is(.prof,.bes)>.o01ib-cv,.o01ib-bl{display:none}
+  /* the list */
+  .o01ib-lh{padding:12px 12px 10px}
+  .o01ib-lh .o01ib-q{flex:none;height:44px}
+  .o01ib-fbt{height:44px;font-size:14px;border-radius:var(--r-md)}
+  .o01ib-clr{height:44px;font-size:14px}
+  .o01ib-lw{padding:4px 6px 10px}
+  .o01ib-r{min-height:44px;padding:12px 8px;gap:12px}
+  .o01ib-r .av{width:40px!important;height:40px!important}
+  .o01ib-nb{gap:4px}
+  .o01ib-nb .l1 b{font-size:15px}
+  .o01ib-tm{font-size:13px}
+  .o01ib-fs .nd{font-size:14px}
+  .o01ib-nb .l2.tx{flex-direction:column;align-items:stretch;gap:4px}
+  .o01ib-nb .l2.tx .sn{font-size:15px;color:var(--sub)}
+  .o01ib-tp,.o01ib-n3{font-size:13px}
+  .o01ib-nt{min-height:44px;font-size:14px}
+  .o01ib-hid{font-size:14px}
+  .o01ib-hid .btn{height:44px}
+  .o01ib-lf{font-size:13px}
+  .o01ib-lf>span:last-child{display:none}
+  /* the conversation */
+  .o01ib-ch{flex-wrap:wrap;row-gap:6px;padding:10px 12px 8px;gap:6px}
+  .o01ib-ch>.o01ib-who{flex:1 1 100%;min-height:44px}
+  .o01ib-ch>.o01ib-nc{height:44px;font-size:14px;max-width:100%}
+  .o01ib-ch>.o01ib-gap,.o01ib-ch>.btn[data-s-prof]{display:none}
+  .o01ib-ch .btn{height:44px;min-width:44px;justify-content:center;font-size:14px}
+  .o01ib-sl2{align-items:center;min-height:44px;padding:0 12px;font-size:14px;cursor:pointer}
+  .o01ib-sl2>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01ib-sl2[aria-expanded="true"]>span{white-space:normal;overflow:visible;padding:8px 0}
+  .o01ib-sl2 .ic{margin-top:0}
+  .o01ib-m{padding:12px 14px 14px 12px;max-width:none}
+  .o01ib-bw header b{font-size:14px}
+  .o01ib-bw .to,.o01ib-bw .via,.o01ib-bw header .o01ib-tm{font-size:13px}
+  .o01ib-bb{font-size:15px}
+  .o01ib-fl .btn{height:44px}
+  .o01ib-cp{margin:0 8px 8px}
+  .o01ib-cp textarea{font-size:16px}
+  .o01ib-cf{flex-wrap:wrap;row-gap:8px;padding:6px 8px 8px}
+  .o01ib-rc{flex:1 1 100%;font-size:13px}
+  .o01ib-lg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));flex:1 1 100%;margin:0}
+  .o01ib-lg button{height:44px;font-size:14px;justify-content:center}
+  .o01ib-cf>.o01ib-gap{display:none}
+  .o01ib-cf .btn{height:44px;min-width:44px;justify-content:center;font-size:14px}
+  .o01ib-cf .btn.pri{flex:1}
+  .o01ib-dh{flex-wrap:wrap}
+  .o01ib-cp.ro{font-size:14px}
+  .o01ib-cp.ro .btn{height:44px}
+  /* the profile and a thread read beside, in the conversation's place */
+  .o01ib-pp>header .btn,.o01ib-pp>footer .btn,.o01ib-bs .btn{height:44px;min-width:44px;justify-content:center}
+  .o01ib-pp>header small{font-size:13px}
+  .o01ib-pb{font-size:15px}
+  .o01ib-ph button,.o01ib-to,.o01ib-nh{min-height:44px}
+  .o01ib-to .o01ib-fs{flex:1 1 auto;min-width:0}
+  .o01ib-to .o01ib-fs .nd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01ib-fa .btn{height:44px}
+  /* the menus as sheets */
+  .o01ib-mn.o01menu:popover-open{width:auto;animation:o01sheet .22s var(--ease) both}
+  .o01ib-mn.o01menu button{min-height:48px;font-size:15px}
+  .o01ib-mn.o01menu .t small,.o01ib-mn.o01menu em{font-size:13px}
+  /* the sheets of the screen: a new thread, add to a need */
+  .o01ib-so{min-height:56px}
+  .o01ib-sh footer{flex-wrap:wrap}
+  .o01ib-sh footer .muted{flex:1 1 100%}
+  .o01ib-sh footer .btn{height:44px;flex:1;justify-content:center}
+}

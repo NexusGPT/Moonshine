@@ -1,0 +1,43 @@
+{
+  "_note": "Invented data, written by hand in the CRM tool's answer shape (JSON:API). Nothing here was recorded from a live call. Names from sample/invented-names.json. State: 1 Bench, 2 Mission, 6 Staff, 0 Left; realAvailability is the day the consultant is free.",
+  "action": "searchResources",
+  "result": {
+    "meta": { "totals": { "rows": 6 } },
+    "data": [
+      {
+        "id": "701", "type": "resource",
+        "attributes": { "creationDate": "2025-02-03T09:00:00+0100", "updateDate": "2026-11-28T09:00:00+0100", "civility": 0, "firstName": "Tobiah", "lastName": "Quellmar", "title": "Invented site engineer", "state": 1, "availability": "2026-11-28", "realAvailability": "2026-11-28", "skills": "Site works, Planning", "tools": [], "languages": [], "email1": "tobiah.quellmar@example.test" },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } } }
+      },
+      {
+        "id": "702", "type": "resource",
+        "attributes": { "creationDate": "2024-06-10T09:00:00+0200", "updateDate": "2026-11-20T09:00:00+0100", "civility": 0, "firstName": "Elric", "lastName": "Mavendor", "title": "Invented contract planner", "state": 2, "availability": "2027-01-15", "realAvailability": "2027-01-15", "skills": "Contracts; Scheduling", "tools": [], "languages": [], "email1": "elric.mavendor@example.test" },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } } }
+      },
+      {
+        "id": "703", "type": "resource",
+        "attributes": { "creationDate": "2023-09-01T09:00:00+0200", "updateDate": "2026-10-02T09:00:00+0200", "civility": 0, "firstName": "Dariusz", "lastName": "Feltrane", "title": "Invented cost engineer", "state": 2, "availability": "2027-06-30", "realAvailability": "2027-06-30", "skills": "Costing", "tools": [], "languages": [], "email1": "dariusz.feltrane@example.test" },
+        "relationships": { "mainManager": { "data": { "id": "901", "type": "resource" } } }
+      },
+      {
+        "id": "704", "type": "resource",
+        "attributes": { "creationDate": "2024-01-15T09:00:00+0100", "updateDate": "2026-11-01T09:00:00+0100", "civility": 0, "firstName": "Bram", "lastName": "Tolvaneer", "title": "Invented site planner", "state": 2, "availability": "2026-12-01", "realAvailability": "2026-12-01", "skills": "Planning", "tools": [], "languages": [], "email1": "bram.tolvaneer@example.test" },
+        "relationships": { "mainManager": { "data": { "id": "901", "type": "resource" } } }
+      },
+      {
+        "id": "705", "type": "resource",
+        "attributes": { "creationDate": "2022-03-01T09:00:00+0100", "updateDate": "2026-08-01T09:00:00+0200", "civility": 0, "firstName": "Amaya", "lastName": "Corvellin", "title": "Invented quantity surveyor", "state": 0, "availability": "2026-08-01", "realAvailability": "2026-08-01", "skills": "Surveys", "tools": [], "languages": [], "email1": "amaya.corvellin@example.test" },
+        "relationships": { "mainManager": { "data": null } }
+      },
+      {
+        "id": "706", "type": "resource",
+        "attributes": { "creationDate": "2025-05-05T09:00:00+0200", "updateDate": "2026-11-11T09:00:00+0100", "civility": 0, "firstName": "Ines", "lastName": "Vandaal", "title": "Invented project manager", "state": 2, "availability": "", "realAvailability": "", "skills": "Project management", "tools": [], "languages": [], "email1": "ines.vandaal@example.test" },
+        "relationships": { "mainManager": { "data": { "id": "900", "type": "resource" } } }
+      }
+    ],
+    "included": [
+      { "id": "900", "type": "resource", "attributes": { "firstName": "Corwin", "lastName": "Halbeck" } },
+      { "id": "901", "type": "resource", "attributes": { "firstName": "Liora", "lastName": "Penhallow" } }
+    ]
+  }
+}

@@ -23,13 +23,20 @@
   const EMPTY_MSG = "Pick a reason, or No particular reason.";
   const MIN = 2;
   let ACTIVE = null;
+  /* a phone (a window of 760 px or less): the two candidates one at a time with a switch "Candidate A | Candidate B" under the bar, a swipe
+     sideways changes the candidate; the names switch, "Learned" and "Calibrate later" are copied into the top bar's actions (the shell shows them
+     in its "more actions" sheet). Nothing of this is drawn on a wider window. */
+  const MQ = window.matchMedia ? window.matchMedia("(max-width:760px)") : null;
+  const phone = () => !!(MQ && MQ.matches);
+  const EYE = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><circle cx="8" cy="8" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+  const LATER = '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 4.8V8l2.2 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>';
 
   function create(cfg) {
     const E = window.CalibEngine, crit = cfg.criteria || [], musts = cfg.musts || [];
     const ready = cfg.people.slice();
     const unread = crit.filter(c => ready.every(p => !(p.scores[c.id] > 0))).map(c => c.id);
     const by = new Map(ready.map(p => [p.id, p]));
-    const S = { st: "choose", picked: null, ticks: [], noReason: false, other: "", editing: false, msg: "", result: null, before: null, named: [], skipChanged: false, blind: true, set: null, end: false, endOpen: false, acc: {}, used: null };
+    const S = { st: "choose", picked: null, ticks: [], noReason: false, other: "", editing: false, msg: "", result: null, before: null, named: [], skipChanged: false, blind: true, set: null, end: false, endOpen: false, acc: {}, used: null, show: "a" };
     let list = [], session = null, host = null, pr = null, msgT = null, lastRoom = -1;
     /* the bar's "Round N · M people left" belongs to the pair on screen. N: the number of that pair (each new pair adds one, whatever the answer);
        M: the people not yet shown when it appeared. Kept per answer in meta (beside list, so nothing saved changes shape), so an undone pair comes
@@ -168,15 +175,30 @@
       host = el; ACTIVE = ctl;
       if (!session) { el.innerHTML = `<div class="cd" data-cd>${emptyHtml()}</div>`; view(); return; }
       draw();
-      el.innerHTML = `<div class="cd" data-cd>${barHtml()}<div class="cd-stage" data-cd-stage>${S.end || S.endOpen ? endHtml() : `<div class="cd-pair"><div data-cd-col="a" data-cal-card="A"></div><div data-cd-col="b" data-cal-card="B"></div></div><div class="cd-dock" data-cd-dock data-state="${S.st}"><div class="cd-card" role="group" aria-label="Decision"><div class="cd-in">${dockHtml()}</div></div></div>`}</div></div>`;
+      const two = phone() && !S.end && !S.endOpen;
+      el.innerHTML = `<div class="cd" data-cd${two ? ` data-cd-show="${S.show}"` : ""}>${barHtml()}${two ? abHtml() : ""}<div class="cd-stage" data-cd-stage>${S.end || S.endOpen ? endHtml() : `<div class="cd-pair"><div data-cd-col="a" data-cal-card="A"></div><div data-cd-col="b" data-cal-card="B"></div></div><div class="cd-dock" data-cd-dock data-state="${S.st}"><div class="cd-card" role="group" aria-label="Decision"><div class="cd-in">${dockHtml()}</div></div></div>`}</div></div>`;
       size(); shade();
       if (!S.end && !S.endOpen) {
         const [ca, cb] = el.querySelectorAll("[data-cd-col]");
         pr = window.O01CALPROF.pair(ca, cb, by.get(S.set.ids[0]), by.get(S.set.ids[1]), { blind: S.blind, criteria: crit, musts, weights: W(), unread, labels: ["Candidate A", "Candidate B"] });
         focusSide(); fit(); room(); mores(); if (pr) pr.level();
       }
-      wire(); tip(); view();
+      wire(); tip(); view(); tops();
     }
+    /* the phone's switch of the two candidates; the labels are the dock's own (the first names when the names are shown) */
+    function abHtml() { const L = labels(); return `<div class="cd-ab" role="group" aria-label="Which candidate" data-cd-ab>${["a", "b"].map(k => `<button type="button" data-cd-show="${k}" aria-pressed="${S.show === k}">${esc(cap(L[k]))}</button>`).join("")}</div>`; }
+    function show(k) { S.show = k; const c = host && host.querySelector("[data-cd]"); if (!c || !c.hasAttribute("data-cd-show")) return; c.dataset.cdShow = k; c.querySelectorAll("[data-cd-ab] [data-cd-show]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.cdShow === k))); }
+    /* the copies in the top bar's actions, on a phone only; each one presses the dock's own button */
+    function tops() {
+      const acts = document.querySelector("#top .tacts"); if (!acts) return;
+      acts.querySelectorAll("[data-cd-tb]").forEach(b => b.remove());
+      if (!phone() || !host || !host.isConnected || !session) return;
+      const bl = host.querySelector("[data-cd-blind]"), le = host.querySelector("[data-cd-learned]"), la = host.querySelector("[data-cal-later]");
+      const one = (k, ic, t) => `<button type="button" class="btn" data-cd-tb="${k}" aria-label="${esc(t)}">${ic}</button>`;
+      acts.insertAdjacentHTML("beforeend", (bl ? one("blind", EYE, S.blind ? "Show the names" : "Hide the names") : "") + (le ? one("learned", LEARN, le.getAttribute("aria-label") || "Learned") : "") + (la ? one("later", LATER, la.textContent.trim()) : ""));
+    }
+    function tb(k) { const b = host && host.querySelector(k === "blind" ? "[data-cd-blind]" : k === "learned" ? "[data-cd-learned]" : "[data-cal-later]"); if (b && !b.disabled) act(b); }
+    function remount() { if (host && host.isConnected) mount(host); else tops(); }
     /* About and each role description keep their short form; when the text is longer than shown, a "more" link opens it and "less" closes it
        (a button: reachable by keys); none when the text fits */
     function mores() {
@@ -215,7 +237,8 @@
       focusSide(); room(); wireInput();
       if (document.activeElement && card.contains(document.activeElement) && !S.editing) document.activeElement.blur();
     }
-    function rebar() { const b = host.querySelector("[data-cd-bar]"); if (b) { const t = document.createElement("div"); t.innerHTML = barHtml(); b.replaceWith(t.firstElementChild); } tip(); }
+    function rebar() { const b = host.querySelector("[data-cd-bar]"); if (b) { const t = document.createElement("div"); t.innerHTML = barHtml(); b.replaceWith(t.firstElementChild); } tip();
+      const ab = host.querySelector("[data-cd-ab]"); if (ab) { const t = document.createElement("div"); t.innerHTML = abHtml(); ab.replaceWith(t.firstElementChild); } tops(); }
     function say(m) { S.msg = m; clearTimeout(msgT); const s = host.querySelector("[data-cd-msg]"); if (s) s.innerHTML = WARN + esc(m); msgT = setTimeout(() => { S.msg = ""; const s2 = host && host.querySelector("[data-cd-msg]"); if (s2) s2.innerHTML = ""; }, 4000); }
     function wireInput() {
       const inp = host.querySelector("[data-cd-other]"); if (!inp) return;
@@ -226,11 +249,15 @@
     function wire() {
       if (host.__cd === ctl) return wireInput(); host.__cd = ctl;
       host.addEventListener("click", e => { const t = e.target.closest("button"); if (t && host.contains(t) && !t.disabled && host.__cd === ctl) act(t); });
+      /* a phone: a swipe sideways over the candidate shows the other one */
+      let x0 = null, y0 = 0;
+      host.addEventListener("touchstart", e => { const s = e.target.closest && e.target.closest("[data-cd-stage]"); x0 = s && phone() && e.touches.length === 1 ? e.touches[0].clientX : null; y0 = x0 == null ? 0 : e.touches[0].clientY; }, { passive: true });
+      host.addEventListener("touchend", e => { if (x0 == null || host.__cd !== ctl) return; const p = e.changedTouches[0], dx = p.clientX - x0, dy = p.clientY - y0; x0 = null; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) show(dx < 0 ? "b" : "a"); }, { passive: true });
       wireInput();
     }
 
     /* ---- actions ---- */
-    function choose(k) { if (S.st !== "choose") return; S.picked = k; S.ticks = []; S.noReason = false; S.other = ""; S.editing = false; S.msg = ""; S.st = "why"; redock(true); }
+    function choose(k) { if (S.st !== "choose") return; S.picked = k; S.ticks = []; S.noReason = false; S.other = ""; S.editing = false; S.msg = ""; S.st = "why"; redock(true); if (k === "a" || k === "b") show(k); } /* a phone shows the chosen one */
     function cannot() { if (S.st !== "choose") return; const ids = S.set.ids; session.answer({ ids, cannotTell: true }); list.push({ a: ids[0], b: ids[1], k: "cannot" }); meta.push({ no: S.set.no, left: S.set.left }); save(); next(); }
     function confirm() {
       if (!S.ticks.length && !S.other.trim() && !S.noReason) { say(EMPTY_MSG); return; }
@@ -249,7 +276,8 @@
     function blind(v) { S.blind = v; rebar(); if (pr) pr.setBlind(v); if (host.querySelector(".cd-card")) redock(false); }
     function act(t) {
       const d = t.dataset;
-      if (d.cdChoose) choose(d.cdChoose);
+      if (d.cdShow) show(d.cdShow);
+      else if (d.cdChoose) choose(d.cdChoose);
       else if (t.hasAttribute("data-cd-cannot")) cannot();
       else if (d.cdReason) { const k = d.cdReason, i = S.ticks.indexOf(k); if (i >= 0) S.ticks.splice(i, 1); else S.ticks.push(k); t.classList.toggle("on", i < 0); t.setAttribute("aria-pressed", i < 0); if (S.noReason) { S.noReason = false; redock(false); } }
       else if (t.hasAttribute("data-cd-noreason")) { S.noReason = !S.noReason; if (S.noReason) { S.ticks = []; S.other = ""; S.editing = false; } redock(false); }
@@ -296,12 +324,16 @@
       saved: () => S.used ? { accepted: S.used.accepted.slice(), weights: { ...S.used.weights } } : null,
       calib: () => ({ picks: list.filter(e => e.k !== "cannot").map(e => ({ a: e.a, b: e.b, k: e.k })), w0: Object.fromEntries(crit.map(c => [c.name, c.w0])), at: new Date().toISOString() }),
       resize: () => { if (host) { size(); fit(); room(); shade(); mores(); tip(); } },
-      destroy() { clearTimeout(msgT); if (ACTIVE === ctl) ACTIVE = null; if (host) host.__cd = null; host = null; } };
+      remount, tb,
+      destroy() { clearTimeout(msgT); if (ACTIVE === ctl) ACTIVE = null; if (host) host.__cd = null; host = null; tops(); } };
     return ctl;
   }
   if (!window.O01CALDOCKKEYS) { window.O01CALDOCKKEYS = 1;
     document.addEventListener("keydown", e => { if (ACTIVE) ACTIVE.key(e); }, true);
-    window.addEventListener("resize", () => { if (ACTIVE) ACTIVE.resize(); }); }
+    window.addEventListener("resize", () => { if (ACTIVE) ACTIVE.resize(); });
+    /* the phone's copies in the top bar press the dock's own buttons; a change of width draws the dock again in its form for that width */
+    document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("#top [data-cd-tb]"); if (b && ACTIVE) ACTIVE.tb(b.dataset.cdTb); });
+    if (MQ) MQ.addEventListener("change", () => { if (ACTIVE) ACTIVE.remount(); }); }
   function mountNeed(el, o) {
     let ctl = null;
     ctl = create({ people: o.people || [], criteria: (o.criteria || []).map(c => ({ id: c.id, name: c.name, w0: +c.w || 0 })), musts: o.musts || [], saved: o.saved || [],

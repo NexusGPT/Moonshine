@@ -422,7 +422,7 @@
   function stepper(K, st) {
     const i = at(st);
     /* the sections of the flow as the product's tabs: named, no number; a filled section shows a check and opens on a click */
-    return `<nav class="o01nn-steps">${STEPS.map(([id, l, icn], j) => {
+    return `<nav class="o01nn-steps" data-nn-n="${i + 1}" data-nn-m="${STEPS.length}" style="--nn-p:${(i + 1) / STEPS.length}">${STEPS.map(([id, l, icn], j) => {
       const s = j === i ? "now" : j < i || (j <= S.max && st !== "done") ? "done" : "later", can = j <= S.max && st !== "done" && j < STEPS.length - 1 && j !== i;
       return `<${can ? "button" : "div"} class="tab o01nn-st ${s} ${j === i ? "on" : ""}" ${can ? `data-s-step="${id}"` : ""} ${j === i ? 'aria-current="step"' : ""}>${K.ic(icn)}<b>${l}</b>${s === "done" ? `<span class="o01nn-ck">${K.ic("check")}</span>` : ""}</${can ? "button" : "div"}>`; }).join("")}</nav>`;
   }
@@ -1163,6 +1163,19 @@
 
   /* ---------------- the view ---------------- */
   const BODY = { start, jd, criteria, calibrate, schedule, done };
+  /* on a phone (a window of 760 px or less) the side column of a step folds into one block "Summary" at the top: its button opens and
+     closes it. The button is drawn only at that width; it carries the hidden attribute, which lane-newneed.css undoes on a phone only */
+  const PHONE = window.matchMedia ? window.matchMedia("(max-width:760px)") : null;
+  let sumOpen = false;
+  function phoneSum(root) {
+    if (!PHONE || !PHONE.matches) return;
+    root.querySelectorAll(".o01nn-body>aside.o01nn-col").forEach(a => { if (a.querySelector(":scope>[data-nn-sum]")) return;
+      a.classList.toggle("o01nn-sumo", sumOpen);
+      a.insertAdjacentHTML("afterbegin", `<button type="button" class="o01nn-sumb" data-nn-sum hidden aria-expanded="${sumOpen}">${window.APP.ic("list")}<b>Summary</b>${window.APP.ic("chevron-down")}</button>`);
+      a.firstElementChild.addEventListener("click", e => { e.stopPropagation(); sumOpen = !sumOpen; a.classList.toggle("o01nn-sumo", sumOpen); e.currentTarget.setAttribute("aria-expanded", String(sumOpen)); }); });
+    window.APP.icons();
+  }
+  if (PHONE) PHONE.addEventListener("change", () => { const r = document.querySelector("#view .scr.v-o01-newneed"); if (r) phoneSum(r); });
   reg("o01-newneed", {
     title: "New need", icon: "briefcase", nav: "o01-needs",
     states: [["start", "1 Client and team"], ["jd", "2 Job description"], ["criteria", "3 Criteria"], ["calibrate", "4 Calibration"], ["schedule", "5 Schedule"], ["done", "The first search runs"]],
@@ -1207,6 +1220,7 @@
     mount(root, K, st) {
       const X = data(K), $ = s => root.querySelector(s);
       if (S.keep) root.scrollTop = S.top; S.keep = false; S.quiet = false; S.swap = false; if (S.ntxAnim && root.querySelector("[data-s-notext]")) S.ntxAnim = false; /* N2: the box enters once */
+      phoneSum(root);
       const go = to => { S.open = null; S.nt = false; S.swap = true; K.setState(to); };
       if (st === "criteria") mountSearch(root, K, X);
       /* addwin: the shared add window takes its own clicks, typing and keys; the head's "Add criteria" (key N) opens it */

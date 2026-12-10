@@ -609,3 +609,67 @@
 .ck-last4{color:var(--faint);font-size:12px}
 .ck-test{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--ink);background:var(--ink);color:#fff;font:600 13px/1 var(--font);cursor:pointer;justify-self:start}.ck-test[disabled]{opacity:.7}.ck-test:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
 .ck-state{font-size:12.5px;color:var(--sub)}.ck-state[data-state=connected]{color:var(--good)}.ck-state[data-state=failed]{color:var(--bad)}
+
+/* Connections on a phone: "Test all" is the top bar's main action and History is in its "more actions" sheet; the tiles of the kinds
+   2 a row; each connector's card in one column (its name and state pill, its sentence, the key box at full width, Test and Connect as
+   two equal halves); "What works now", "Today" and "History" after the list; Repair and the Connect window as sheets from the bottom */
+@media (max-width:760px){
+  .o01cx{padding:16px 16px calc(var(--o01bb-h) + 16px);gap:12px;font-size:15px}
+  .o01cx-head>[data-cx-history],.o01cx-head>[data-cx-all]{display:none}
+  .o01cx-head h3{font-size:22px}
+  .o01cx-head p{font-size:14px}
+  .o01cx-head[role=tablist]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .o01cx-btn{height:44px;justify-content:center;font-size:14px}
+  .o01cx-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .o01cx-st{min-height:44px;padding:12px}
+  .o01cx-st b{font-size:14px}
+  .o01cx-st small{font-size:13px}
+  .o01cx-cols{gap:12px}
+  .o01cx-left,.o01cx-right{gap:12px}
+  .o01cx-card{padding:16px}
+  .o01cx-lab{font-size:13px}
+  .o01cx-n{font-size:12px}
+  .o01cx-top{flex-wrap:nowrap;align-items:flex-start;gap:10px}
+  .o01cx-top .o01cx-tt{flex:1}
+  .o01cx-top .o01cx-tt small{font-size:13px}
+  .o01cx-top .o01cx-chip{margin-left:0}
+  .o01cx-chip{font-size:13px}
+  .o01cx-why{font-size:15px}
+  .o01cx-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .o01cx-in-k{grid-column:1 / -1;height:44px}
+  .o01cx-in-k input{height:42px;font-size:16px}
+  .o01cx-note,.o01cx-msg,.o01cx-cl,.o01cx-ct,.o01cx-kv2{font-size:13px}
+  .o01cx-rb{min-height:48px}
+  .o01cx-rb .k{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .o01cx-kv{padding:10px 0}
+  .o01cx-ev{min-height:44px;align-items:center}
+  .o01cx-ev time{width:52px;font-size:13px}
+  .o01cx-x{width:44px;height:44px}
+  .o01cx-copy>.o01cx-btn,.o01cx-stops .o01cx-btn{justify-self:stretch;width:100%}
+  .o01cx-ban{flex-wrap:wrap}
+  .o01cx-ban .o01cx-btn{flex:1 1 100%}
+  /* the Team tab: All | Needs attention as two halves; each member a card (the name, then the accounts and the limits two a row) */
+  .o01cn-team>.o01cx-head{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:4px}
+  .o01cn-team>.o01cx-head>.o01cx-lab{grid-column:1 / -1;margin:0}
+  .o01cn-team>.o01cx-head>.o01cx-sp,.o01cn-trw.th{display:none}
+  .o01cn-tt{padding:0}
+  .o01cn-trw{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:12px;padding:12px 4px;min-height:44px}
+  .o01cn-trw>.o01cn-tb{grid-column:1 / -1}
+  .o01cn-tb .t b{font-size:15px}
+  .o01cn-tb .t small,.o01cn-tc .t small,.o01cn-tu b small{font-size:13px}
+  .o01cn-tc .t b,.o01cn-tu b{font-size:14px}
+  .o01cn-tu b{white-space:normal;line-height:1.3}
+  .o01cn-pa>div{flex-wrap:wrap}
+  .o01cn-pa .t b{font-size:14px}
+  .o01cn-pa .t small{font-size:13px;white-space:normal}
+  .o01cn-pa .o01cx-btn{flex:1 1 100%}
+  .o01cn-inv-l{min-height:44px}
+  .o01cx-veil{align-items:flex-end}
+  .o01cx-rep{width:100%;max-width:none;border-radius:var(--r) var(--r) 0 0;padding-bottom:calc(16px + env(safe-area-inset-bottom));animation:o01sheet .22s var(--ease) both}
+  .o01cx-rep .o01cx-btn.pri{justify-self:stretch}
+  body:has(.v-o01-connections) .ck-veil{align-items:flex-end!important}
+  body:has(.v-o01-connections) .ck-card{width:100%;min-width:0!important;max-width:none!important;border-radius:var(--r) var(--r) 0 0!important;padding-bottom:calc(20px + env(safe-area-inset-bottom))!important;font-size:15px}
+  body:has(.v-o01-connections) .ck-key{height:44px;font-size:16px}
+  body:has(.v-o01-connections) .ck-test{justify-self:stretch;height:44px}
+  body:has(.v-o01-connections) .ck-close{width:44px;height:44px}
+}

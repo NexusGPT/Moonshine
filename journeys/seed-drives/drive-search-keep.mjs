@@ -4,6 +4,7 @@
 // no outside call. Both sizes (1440x900, 1280x800); MODES=sample,real (APP_BASE the sample front, REAL_BASE the front over the invented
 // database). SHOTS=<folder> writes the pictures. Each line "OK" or "BAD"; the last line is "exit=<n bad>".
 import "./lib/env.mjs";
+import { sampleScope } from "./lib/scope.mjs";
 import path from "node:path"; import fs from "node:fs"; import { fileURLToPath } from "node:url";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.APP_BASE || "http://localhost:5319/app/ui/index.html", REALB = process.env.REAL_BASE || "http://localhost:5320/app/ui/index.html";
@@ -54,9 +55,9 @@ async function page(vp, base, { slow = 0, real = false, personDelay = 0, failSta
     if (p === "/api/v3/unipile/accounts") return J(200, { accounts: [] });
     if (p === "/api/v3/outlook/status") return J(200, { connected: false, account: null, since: null });
     return J(503, { error: { code: "unavailable", message: "not reached in this test" } }); }); }
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
+  await pg.route(u => /^\/api\/v3\/people-search(\/|$)/.test(new URL(u).pathname), r => r.abort()); /* never the live paid search */
   let run = -1; const rid = k => "run-inv-keep-" + k;
-  await pg.route(u => /^\/api\/app\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
+  await pg.route(u => /^\/api\/v3\/people-search(\/(run|run\/stop|count|status|usage|person|person\/cost)|\/runs?\/[^/]+)?$/.test(new URL(u).pathname), async r => {
     const p = new URL(r.request().url()).pathname, m = r.request().method(), body = (() => { try { return JSON.parse(r.request().postData() || "{}"); } catch { return {}; } })();
     const send = (o, st = 200) => r.fulfill({ status: st, contentType: "application/json", body: JSON.stringify(o) }).catch(() => {});
     if (p.endsWith("/status")) return send({ source: "renidly", live: true, switchedOn: true, hasKey: true, cap: null, page: 50 });
@@ -84,6 +85,7 @@ async function page(vp, base, { slow = 0, real = false, personDelay = 0, failSta
     criteria: [{ field: "titles", include: [V("Forklift driver", "Forklift driver")], exclude: [], range: null }, { field: "loc", include: [V("Belgium", "Belgium")], exclude: [], range: null }] }) }) : r.fulfill({ status: 200, contentType: "application/json", body: '{"available":false}' }));
   await pg.route("**/api/v3/autocomplete", r => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ source: "intent-1", live: true, fields: [], identified: [], session: "00000000-0000-4000-8000-000000000001" }) }));
   const scope = "dsk-" + (Date.now() % 1000000) + "-" + Math.random().toString(36).slice(2, 6);
+  if (!real) await sampleScope(pg, scope); /* the scope starts with the sample need */
   await pg.goto(real ? `${base}?view=o01-searches&chrome=0&nopdl=1` : `${base}?view=o01-search&chrome=0&store=${scope}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(900);
   return { pg, errs, outside, starts, goons, persons, preqs, reads, earlierAsks, scope };
 }
@@ -99,7 +101,8 @@ const state = pg => pg.evaluate(() => { const t = s => ((document.querySelector(
   return { lines: t("[data-sr-lines]"), done: t("[data-run-done]"), rd: t("[data-rd-end]"), rdOn: !!document.querySelector("#view [data-rd-line]"), miss: t("[data-pdl-miss]"), counts: t("[data-o01sk-counts]"),
     nm: t("[data-o01sk-nm]"), runnow: !!document.querySelector("#view [data-sr-runnow]"), rows: [...document.querySelectorAll("#view .o01tb.ppl [data-sr-person]")].map(e => e.innerText.replace(/\s+/g, " ").trim().slice(0, 40)) }; });
 /* waits until the run is over: Run now is back and no reading round is going */
-const settle = async pg => { for (let t = 0; t < 80; t++) { const s = await state(pg); if (s.runnow && !s.rdOn && s.lines) break; await pg.waitForTimeout(200); } await pg.waitForTimeout(500); return state(pg); };
+/* the page reads the new profiles one by one, one each 650 ms (screen-searches.js READ_MS): 100 profiles take more than a minute */
+const settle = async pg => { for (let t = 0; t < 600; t++) { const s = await state(pg); if (s.runnow && !s.rdOn && s.lines) break; await pg.waitForTimeout(200); } await pg.waitForTimeout(500); return state(pg); };
 
 for (const mode of MODES) for (const vp of SIZES) { const base = mode === "real" ? REALB : BASE, Z = `${mode} ${W(vp)}`;
   /* the evening of 7 Dec: three runs of one search */

@@ -166,3 +166,63 @@
 .cd{container-type:inline-size}
 @container (min-width:1360px){.cd-bar{gap:10px}.cd-track{width:96px}.cd-tb{padding:0 8px}}
 @container (max-width:1359.98px){.cd-ico .cd-lbl{display:none}.cd-learn .cd-lbs{display:inline}.cd-nf{display:none}.cd-ns{display:inline}.cd-ico[data-cd-undo]{padding:0 8px}}
+
+/* The calibration on a phone (a window of 760 px or less). The line "Quality ... Round n · N people left" stays under the top bar on one line; the
+   names switch, "Learned" and "Calibrate later" are in the top bar's "more actions" (calib-dock.js copies them there). Under the line, the switch
+   "Candidate A | Candidate B" (two equal halves) stays too, and one candidate shows at a time; the page scrolls, not the column. The choice bar
+   stays fixed above the bottom bar: Candidate A and Candidate B, then About equal and Cannot tell, four buttons of 44 px; no keyboard letters. */
+@media (max-width:760px){
+  .cd{overflow:visible;font-size:15px}
+  .cd .cd-k,.cd .cd-ksp{display:none}
+  .cd-bar{position:sticky;top:0;z-index:4;gap:8px;padding:0 0 0 12px;background:#fff;border-radius:12px 12px 0 0}
+  .cd-bar>.cd-ttl,.cd-bar>.cd-sw,.cd-bar>.cd-learn,.cd-bar>.cd-later,.cd-bar>.cd-plain,.cd-bar>.cd-sp{display:none}
+  .cd-q{gap:6px;font-size:13px}
+  .cd-track{width:44px}
+  .cd-q .cd-qw,.cd-q .cd-gain{display:none}
+  .cd-round{flex:1 1 auto!important;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:13px;text-align:right}
+  .cd-bar>.cd-tb[data-cd-undo]{width:44px;height:44px;padding:0;justify-content:center;border:0;border-radius:0 12px 0 0;background:transparent}
+  .cd-ab{position:sticky;top:44px;z-index:4;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px;padding:2px;margin:0;background:var(--cf-bg);border-bottom:1px solid var(--cf-line)}
+  .cd-ab button{height:44px;min-width:0;padding:0 8px;border:0;border-radius:8px;background:transparent;color:var(--cf-sub);font:500 15px/1 var(--cf-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+  .cd-ab button[aria-pressed="true"]{background:#fff;color:var(--cf-ink);font-weight:600;box-shadow:0 1px 2px rgba(15,17,21,.1)}
+  /* the stage: one column of the page's height, room at its end for the choice bar */
+  .cd-stage{position:static;height:auto!important;min-height:0;border-radius:0 0 12px 12px}
+  .cd-pair{position:static;display:block;padding:12px}
+  .cd-pair>div{overflow:visible}
+  .cd[data-cd-show="a"] [data-cd-col="b"],.cd[data-cd-show="b"] [data-cd-col="a"]{display:none}
+  .cd-pair .pk-profile .pk-gap{display:none}
+  .cd-pair .pk-line,.cd-pair .pk-org,.cd-pair .pk-asm,.cd-pair .pk-clamp3,.cd-pair .pk-clamp2{font-size:15px}
+  .cd-pair .pk-line.pk-muted,.cd-pair .pk-where,.cd-pair .pk-foot{font-size:14px}
+  .cd-pair .pk-more{min-height:44px;font-size:15px}
+  .cd-pair .pk-asm-row{min-height:48px;height:auto;gap:8px;padding:0 12px}
+  .cd-pair .pk-asm-bar{display:none}
+  /* the choice bar: fixed above the bottom bar, at full width */
+  .cd-dock{position:fixed;left:8px;right:8px;bottom:calc(var(--o01bb-h) + 8px);width:auto;z-index:20}
+  .cd-card{width:auto;max-height:calc(100vh - var(--o01bb-h) - 160px);max-height:calc(100dvh - var(--o01bb-h) - 160px);overflow:auto}
+  .cd-row{height:auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .cd-row>.cd-mid,.cd-row .cd-qs{display:contents}
+  .cd-row .cd-ask{display:none}
+  .cd-call{order:1;width:auto;height:44px;justify-content:center;font-size:15px}
+  .cd-row .cd-qb{order:2;height:44px;justify-content:center;padding:0 8px;border-radius:10px;background:var(--cf-bg);font-size:15px}
+  .cd-head{height:auto;min-height:44px;flex-wrap:wrap}
+  .cd-head .cd-qb{height:44px;font-size:15px}
+  .cd-msg{flex:1 1 100%;order:3;white-space:normal}
+  .cd-grid{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(44px,auto)}
+  .cd-tile,.cd-oth input{font-size:15px}
+  .cd-oth input{font-size:16px}
+  .cd-foot{flex-wrap:wrap;gap:8px;padding-left:0}
+  .cd-foot .cd-qb{height:44px;font-size:15px}
+  .cd .cd-go,.cd .cd-next{flex:1 1 100%;width:100%;margin-left:0}
+  .cd-cells{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cd-say{flex:1 1 100%;font-size:14px}
+  .cd-skip{height:44px;font-size:14px}
+  /* the end card ("What ... learned"): in the page, its button of full width at its end */
+  .ce-wrap{position:static;padding:12px}
+  .ce-card{width:auto;max-height:none}
+  .ce-body{overflow:visible;padding:16px 16px 0}
+  .ce-row{grid-template-columns:minmax(0,1fr) auto;row-gap:4px;padding:8px 12px}
+  .ce-cn,.ce-ptx{font-size:15px}
+  .ce-prop{flex-wrap:wrap}
+  .ce-sb{height:44px;font-size:14px}
+  .ce-foot{flex-wrap:wrap;padding:12px 16px 16px}
+  .ce-foot .ce-qb,.ce-foot .ce-use{flex:1 1 100%;justify-content:center}
+}

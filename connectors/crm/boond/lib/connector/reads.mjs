@@ -68,7 +68,7 @@ function toNeed(line, description = null) {
   };
 }
 
-function toPerson(line, { email = null, positions = [], history = [] } = {}) {
+export function toPerson(line, { email = null, positions = [], history = [] } = {}) {
   const location = [line.city, line.country].filter(Boolean).join(", ");
   return {
     id: line.id,
@@ -110,7 +110,7 @@ export async function listPeople(deps, { query, after } = {}) {
 }
 
 /** The history of one person, newest first, at most 50 lines. */
-async function historyOf(deps, kind, crmId) {
+export async function historyOf(deps, kind, crmId) {
   const a = await callCrm(deps, ACTIONS_OF[kind], { id: crmId });
   return listOf(a.data, "history")
     .map((raw) => {

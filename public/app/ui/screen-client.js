@@ -263,7 +263,7 @@
     const c = ctx(), old = root.querySelector(".o01cl2-panel.on"), nw = root.querySelector(`[data-cl2-panel="${t}"]`); if (!nw) return false;
     if (old === nw) { setUrlTab(t); return true; }
     closePop();
-    if (!nw.dataset.filled) { nw.innerHTML = tabHtml(t, c); nw.dataset.filled = "1"; c.K.icons(); mountTab(nw, t, c); }
+    if (!nw.dataset.filled) { nw.innerHTML = tabHtml(t, c); nw.dataset.filled = "1"; c.K.icons(); mountTab(nw, t, c); phoneLabels(nw); }
     if (t !== "candidates") dockClose(); /* review-fix-c (C6): the docked person belongs to the Candidates list */
     if (old) old.classList.remove("on", "o01-keep"); nw.classList.remove("o01-keep"); nw.classList.add("on"); Q.tab = t; /* the kit marks a panel that stayed open over a redraw "o01-keep" (no replay); a panel a person comes back to rises in like the others */
     root.querySelectorAll("[data-cl2-tab]").forEach(b => { const on = b.dataset.cl2Tab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -301,6 +301,16 @@
       c.redraw(); const nb = document.querySelector(`#view [data-cl2-card="contacts"] [data-cl2-decide="${CSS.escape(id)}"]`); if (nb) nb.focus({ preventScroll: true }); return; }
   }
   document.addEventListener("click", onClick);
+  /* on a phone a table's row is a card: each cell after the first carries the name of its column (data-ph-l), shown above its value */
+  function phoneLabels(el) {
+    if (!el || !matchMedia("(max-width:760px)").matches) return;
+    el.querySelectorAll(".o01cl2-th").forEach(th => { const ls = [...th.children].map(s => s.textContent.trim());
+      /* a row with more cells than the head (a cell the wide table shows only in its narrow form) is matched from its end */
+      for (let r = th.nextElementSibling; r; r = r.nextElementSibling) { if (!r.classList.contains("o01cl2-tr")) continue; const off = Math.max(0, r.children.length - ls.length); [...r.children].forEach((s, i) => { const l = ls[i - off]; if (i - off > 0 && l) s.setAttribute("data-ph-l", l); }); } });
+  }
+  /* a top bar action on a phone clicks the head's own quick button; the window crossing 760 px draws the page again */
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cl2-px]"); if (!b) return; const q = document.querySelector(`#view .o01cl2-acts [data-cl2-quick="${b.dataset.cl2Px}"]`); if (q) { e.stopPropagation(); q.click(); } });
+  if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (here() && window.APP) window.APP.redraw(); });
   document.addEventListener("input", e => { if (e.target.matches && e.target.matches("[data-cl2-find]")) findIn(e.target.closest(".o01ov"), e.target.value); });
 
   /* ================= the contract of the other tabs ================= */
@@ -316,13 +326,14 @@
   reg("o01-client", {
     title: "Client", icon: "building-2",
     crumbs: K => `<a data-go="o01-clients">Clients</a>${K.ic("chevron-right")}<b>${K.esc(nameOf())}</b>`,
-    acts: K => `<button class="btn pri" data-cl2-newneed="top">${K.ic("plus")}<span class="lbl">New need</span></button>`,
+    /* on a phone the head's quick buttons go in the top bar's "more actions" sheet */
+    acts: K => `<button class="btn pri" data-cl2-newneed="top">${K.ic("plus")}<span class="lbl">New need</span></button>${matchMedia("(max-width:760px)").matches ? [["notes", "sticky-note", "Notes"], ["conversations", "messages-square", "Conversations"], ["people", "user-plus", "Find people"]].map(([k, i, t]) => `<button class="btn" data-cl2-px="${k}">${K.ic(i)}<span class="lbl">${t}</span></button>`).join("") : ""}`,
     html(K) { const X = data(K); ensure(K); Q.tab = tabOfUrl(); const c = ctx();
       return `<div class="o01 o01cl2" data-cl2-root><div class="o01cl2-grid"><aside class="o01cl2-left">${idcard(c)}${menu(c, Q.tab)}</aside><section class="o01cl2-mid">${mid(c, Q.tab)}</section><aside class="o01cl2-right">${right(c)}</aside></div>${Q.pop && c.rec && CARDS[Q.pop] ? popHtml(Q.pop, c) : ""}</div>`; },
     mount(root, K) { const el = root.querySelector(".o01cl2") || root; Q.root = el; const c = ctx(), panel = el.querySelector(".o01cl2-panel.on"); placeMark(el, true);
       if (panel) mountTab(panel, Q.tab, c);
       const p = el.querySelector(".o01ov[data-cl2-pop]"); if (p) { p.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); e.preventDefault(); closePop(); } }); }
-      setUrlTab(Q.tab); if (D.id && Q.tab === "candidates") dockDraw(); else D.id = null; },
+      setUrlTab(Q.tab); if (D.id && Q.tab === "candidates") dockDraw(); else D.id = null; phoneLabels(el); },
     esc() { return closePop() || dockClose(); },
     key(k, e, K) { if (e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !/^[1-9]$/.test(k) || document.querySelector(".o01ov[data-cl2-pop]")) return false; return setTab(Q.root || document.querySelector("#view .o01cl2"), TABS[+k - 1]) || false; },
   });

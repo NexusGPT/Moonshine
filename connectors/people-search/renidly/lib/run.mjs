@@ -1,7 +1,7 @@
-/* people-run.mjs keeps the run, its
-   documents and its routes; this file reads the pages.
-   The run document (people-run.mjs) gets, on this vendor: vendor "renidly", rq { queries: [{ params, cursor, exhausted, calls }], after,
-   rest, filtered, excluded }, notSearched. The queries of the plan are read in order, RENIDLY_PAGE people a call, by cursor, until the run's
+/* The reading rules of a plan (plan.mjs renidlyPlan): the connector's searchCriteria() (../index.mjs) reads its pages with
+   advanceRenidly; the caller keeps the state between requests.
+   The state: rq { queries: [{ params, cursor, exhausted, calls }], after, rest, filtered, excluded, used }. The queries of the plan are
+   read in order, RENIDLY_PAGE people a call, by cursor, until the run's
    max is reached or every query is exhausted. A person is taken once: by the vendor's id and by LinkedIn handle (the seen keys, kept in the
    run's id documents as "<id>" and "h:<handle>"). The people of `exclude` (already in the need: an id or a handle) are left out after
    reading. The after-checks (plan.mjs afterCheck) keep a row only when it holds a word of each other group, each other language, and no
@@ -9,7 +9,6 @@
    that page is kept (mapped, no picture) in the run's rest document, read first when the run goes on: no page is asked twice.
    One request makes at most `pages` vendor calls. */
 
-import { searchPage } from "./client.mjs";
 import { mapSearchRow } from "./map.mjs";
 import { afterWhy } from "./plan.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
@@ -44,10 +43,13 @@ export const hasMore = (run) => !!(run.rq && (run.rq.rest > 0 || run.rq.queries.
 const handleOf = (p) => (p.handle ? String(p.handle).toLowerCase() : p.linkedin ? (/\/in\/([^/?#]+)/.exec(p.linkedin) || [])[1]?.toLowerCase() ?? null : null);
 export const seenKeys = (p) => [p.id ? String(p.id) : null, handleOf(p) ? "h:" + handleOf(p) : null].filter(Boolean);
 
-/** Reads on. deps: { key, opts (client options), seen: Set, loadRest(), saveRest(people), save(people, keys) }. Returns the people taken.
+/** Reads on. deps: { key, opts (client options), seen: Set, loadRest(), saveRest(people), save(people, keys), read?, map? }. Returns the
+    people taken. read(params, cursor) answers one page as client.mjs searchPage does ({ ok, rows, next, more } or a failure; it may throw
+    instead), by default searchPage with deps.key and deps.opts; map(row) makes the person the checks read, by default mapSearchRow.
     Sets run.status (running, done, failed), run.error and run.failKind; run.total is null while running and the count taken when done. */
 export async function advanceRenidly(run, pages, deps) {
   const got = [], newKeys = [], rq = run.rq, ex = new Set(excludeKeys(run.exclude || []));
+  const read = deps.read || (async (params, cursor) => (await import("./client.mjs")).searchPage(deps.key, params, cursor, deps.opts)), map = deps.map || mapSearchRow;
   const left = () => run.max - (run.taken || 0);
   /* one row in order: true when it was looked at, false when the max is reached before it */
   const take = (p) => {
@@ -69,12 +71,12 @@ export async function advanceRenidly(run, pages, deps) {
     if (!q || calls >= pages) break;
     if ((rq.used || 0) >= renidlyBudget(run.max)) { run.status = "done"; run.budgetStop = true; run.reason = budgetReason(rq.used); break; }
     calls += 1; rq.used = (rq.used || 0) + 1;
-    const pg = await searchPage(deps.key, q.params, q.cursor, deps.opts);
+    const pg = await read(q.params, q.cursor);
     if (!pg.ok) { run.status = "failed"; run.failKind = pg.kind; run.failReason = pg.reason; run.failStatus = pg.status; break; }
     run.pages = (run.pages || 0) + 1; q.calls += 1;
     q.cursor = pg.more ? pg.next : null; if (!pg.more) q.exhausted = true;
     rq.read = (rq.read || 0) + pg.rows.length; /* K3: every line the vendor answered */
-    rest = consume(pg.rows.map(mapSearchRow));
+    rest = consume(pg.rows.map(map));
   }
   if (rq.rest > 0 || rest.length) await deps.saveRest(rest);
   rq.rest = rest.length;

@@ -456,3 +456,99 @@ html.still .o01pp-page.quiet .o01pp-pn .o01cv-in{animation:none!important}
 .o01pp-steps>span{min-height:37.5px}
 /* line 13 at 1280: "Gone from the CRM" shows whole on the Removed tile's one line (L4): Furthest step and CRM give it room, the strip's total stays */
 @media (max-width:1360px){.o01pp-strip{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1.1fr) minmax(0,1fr) minmax(0,1.1fr)}}
+
+/* People on a phone: the tiles as one row that scrolls inside itself, the views as chips, the search at full width and one Filter
+   button whose sheet holds the quick filters, Filter and Sort; each person a card; the person beside the list as a sheet of the full height */
+@media (max-width:760px){
+  .o01pp-page,.o01pp-page.open{display:block}
+  .o01pp-page.o01pp-fix{height:auto;overflow:visible}
+  .o01pp-page>.o01col,.o01pp-fix>.o01col{display:flex;flex-direction:column;gap:12px;height:auto;min-width:0}
+  /* the tiles */
+  .o01pp-strip,.o01pp-page.open .o01pp-strip{display:flex;gap:12px;margin:0 -16px;padding:2px 16px 4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01pp-strip::-webkit-scrollbar{display:none}
+  .o01pp-strip>.card,.o01pp-strip .o01pp-k{flex:0 0 240px;min-height:88px;padding:12px 14px}
+  .o01pp-strip .o01pp-k>div>small{font-size:13px}
+  .o01pp-strip .o01pp-k:first-child>.o01pp-t{flex:1 1 auto;min-width:0}
+  .o01pp-strip .o01pp-k>div>small.o01pp-src1{white-space:normal}
+  .o01pp-strip .o01pp-k :is(button,.btn){min-height:44px}
+  /* the card of the table: its head, the views, the search and the Filter button */
+  .o01pp-page .o01nt-card,.o01pp-fix .o01nt-card{display:block;overflow:visible;background:transparent;border:0;box-shadow:none}
+  .o01pp-page .o01nt-mh{flex-wrap:wrap;row-gap:8px;padding:0}
+  .o01pp-page .o01nt-mh>.o01nt-vt{order:9;display:flex;flex:1 1 100%;gap:8px;margin:0 -16px;padding:1px 16px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .o01pp-page .o01nt-mh>.o01nt-vt::-webkit-scrollbar{display:none}
+  .o01pp-page .o01nt-vt button,.o01pp-page .o01nt-vt button[hidden]{display:inline-flex;flex:none;align-items:center;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:var(--pill-r);background:var(--canvas);font-size:14px}
+  .o01pp-page .o01nt-vt button.on{background:var(--inset);border-color:var(--ink);color:var(--ink)}
+  .o01pp-page .o01nt-mh>.o01nt-pw{display:none}
+  .o01pp-page .o01nt-mh .o01nt-save{display:none}
+  .o01pp-page .o01nt-bar{flex-wrap:nowrap;gap:8px;padding:8px 0 0;border:0;background:transparent}
+  .o01pp-page .o01nt-bar .o01nt-pw:not(:has(>.o01nt-pop)):not(:has(>[data-t-menu=filter])){display:none}
+  .o01pp-page .o01nt-bar>.sp,.o01pp-page .o01nt-bar>.o01nt-qmw,.o01pp-page .o01nt-bar .o01nt-qfs .o01nt-pw>.btn,.o01pp-page .o01nt-bar>.o01nt-pw>.btn:not([data-t-menu=filter]){display:none}
+  .o01pp-page .o01nt-bar>.o01nt-pw:has(>[data-t-menu=cols]){display:none}
+  .o01pp-page .o01nt-bar .o01nt-qfs{display:contents}
+  .o01pp-page .o01nt-bar>.o01nt-qw{flex:1;min-width:0}
+  .o01pp-page .o01nt-q{flex:1 1 auto;width:100%;height:44px}
+  .o01pp-page .o01nt-q .kbds,.o01pp-page .o01nt-q kbd{display:none}
+  .o01pp-page .o01nt-bar .btn{height:44px;font-size:14px}
+  .o01pp-page .o01nt-bar.sel{flex-wrap:wrap}
+  .o01pp-page .o01nt-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  /* Filter, Sort and each quick filter: a sheet from the bottom over the darkened, blurred page */
+  .o01pp-page .o01nt-pw:has(>.o01nt-pop)::before{content:"";position:fixed;inset:0;z-index:40;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .o01pp-page .o01nt-pw>.o01nt-pop{position:fixed;inset:auto 0 0 0!important;z-index:41;width:auto!important;min-width:0;max-width:none;max-height:85vh;max-height:85dvh;overflow:auto;margin:0;padding:8px 12px calc(12px + env(safe-area-inset-bottom));border-radius:var(--r) var(--r) 0 0;border-bottom:0;font-size:15px;transform:none;animation:o01sheet .22s var(--ease) both}
+  .o01pp-page .o01nt-pw>.o01nt-pop :is(button,input,select,.o01in){min-height:44px;font-size:15px}
+  .o01pp-page .o01nt-pw>.o01nt-pop input{font-size:16px}
+  .o01pp-page .o01nt-pw>.o01nt-pop .o01nt-fr{grid-template-columns:minmax(0,1fr);row-gap:6px}
+  .o01pp-page .o01nt-pw>.o01nt-pop footer{flex-wrap:wrap;gap:8px;margin:10px 0 0}
+  .o01pp-page .o01nt-pw>.o01nt-pop footer .btn{flex:1 1 calc(50% - 4px);height:44px;justify-content:center}
+  .o01pp-page .o01nt-pw>.o01nt-pop footer .btn.pri{flex:1 1 100%}
+  /* the table as a list of cards: initials, name and role, the CRM state at the right; two skills and the count of the others;
+     "experience · place"; the needs with their score */
+  .o01pp-page .o01bw,.o01pp-fix .o01bw{overflow:visible;border:0;min-height:0}
+  .o01pp-page .o01bw .o01tb.o01nt-tb{display:flex;flex-direction:column;gap:12px;width:auto!important;min-width:0!important;padding:0;border:0}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr.th{display:none}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th){display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:8px;width:auto!important;min-width:0;height:auto;min-height:0;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs);cursor:pointer}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc{display:none;position:static;width:auto!important;min-width:0;height:auto;padding:0;border:0;background:none!important;box-shadow:none}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.who{display:flex;order:1;flex:1 1 0;align-items:center;gap:10px;min-height:44px}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .pf{display:none}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t{min-width:0}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.who .t small{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01pp-c-st{display:flex;order:2;flex:none;max-width:45%}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.o01pp-c-st .o01na{font-size:13px;color:var(--sub);white-space:nowrap}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01pp-c-sk{display:flex;order:3;flex:1 1 100%}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.o01pp-c-sk .o01cp{font-size:13px}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01pp-c-xp{display:flex;order:4;flex:none;font-size:14px;color:var(--text)}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01pp-c-loc{display:flex;gap:0;order:5;flex:1 1 0;min-width:0;font-size:14px;color:var(--text)}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc.o01pp-c-xp+.bc.o01pp-c-loc::before{content:"·";margin-right:8px;color:var(--sub)}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.o01pp-c-loc .o01pp-loc{gap:0;padding:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.o01pp-c-loc .o01pp-loc .ic,.o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc.o01pp-c-loc .o01pp-loc svg{display:none}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr:not(.th)>.bc:is(.o01pp-ndcol,.o01pp-c-nd){display:flex;order:6;flex:1 1 100%;padding:0}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc:is(.o01pp-ndcol,.o01pp-c-nd) .o01pp-nds{flex-wrap:wrap;gap:6px}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc:is(.o01pp-ndcol,.o01pp-c-nd) .o01pp-nd{height:32px;max-width:100%;font-size:13px}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr>.bc .o01na{font-size:13px}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr.grp:not(.th){box-shadow:none;border:0;background:none;padding:4px 0 0}
+  .o01pp-page .o01bw .o01tb.o01nt-tb .o01tr.grp:not(.th)>.bc{display:flex}
+  .o01pp-page .o01bw .o01tb.o01nt-tb>.o01nt-body{display:flex;flex-direction:column;gap:12px}
+  .o01pp-page .o01pp-ft{padding:4px 2px;border:0;background:transparent;font-size:13px}
+  /* the person beside the list: a sheet of the full height, its own actions at its bottom */
+  .o01pp-page>aside.o01pp-pn,.o01pp-page.o01nd.o01pp-fix>aside.o01pp-pn{position:fixed;inset:0 0 auto 0;z-index:45;display:flex;flex-direction:column;width:auto!important;height:100vh;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;background:var(--canvas);animation:o01sheet .22s var(--ease) both}
+  .o01pp-pn .o01pp-rz{display:none}
+  .o01pp-pn>header{min-height:56px;padding-top:calc(10px + env(safe-area-inset-top))}
+  .o01pp-pn>header .tt b{font-size:16px}
+  .o01pp-pn>header .tt small{font-size:13px}
+  .o01pp-pn .o01pt2{flex-wrap:wrap;row-gap:6px}
+  .o01pp-pn .o01pt2 .btn.icon,.o01pp-pn .o01pt2 .o01pp-li{width:44px;height:44px}
+  .o01pp-pn .o01pb{flex:1;min-height:0;overflow-y:auto;font-size:15px}
+  .o01pp-pn .o01pp-pnn,.o01pp-pn .o01pp-pna{min-height:48px}
+  .o01pp-pn .o01pp-rowl{flex-wrap:wrap;row-gap:6px}
+  .o01pp-pn .o01pb :is(.btn,.lnk){min-height:44px;display:inline-flex;align-items:center}
+  .o01pp-pn>footer{flex:none;flex-wrap:wrap;gap:8px;padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+  .o01pp-pn>footer>.sp{display:none}
+  .o01pp-pn>footer .btn{flex:1 1 0;height:44px;justify-content:center;font-size:15px}
+  .o01pp-pn kbd,.o01pp-pn .kbds{display:none}
+  /* a sheet of this page (add to a need, duplicates, removed, a new person) sits at the bottom at full width */
+  .o01pp-ov{place-items:end stretch;padding:0}
+  .o01pp-ov>.o01sheet{width:100%!important;max-width:none!important;max-height:85vh;max-height:85dvh;margin:0;border-radius:var(--r) var(--r) 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .o01pp-ov>.o01sheet :is(.btn,button){min-height:44px}
+  .o01pp-ov>.o01sheet>footer{flex-wrap:wrap}
+  .o01pp-ov>.o01sheet>footer .btn.pri{flex:1 1 100%;justify-content:center}
+}

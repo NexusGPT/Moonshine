@@ -13,6 +13,15 @@
    its recorded replies (recorded/: invented data written by hand in the provider's shape) and never calls out. The server
    always loads it with its settings, so it calls the provider.
 
+   searchCriteria({ criteria, page }): the search from a need's criteria themselves, by the plan of lib/plan.mjs (renidlyPlan: one query
+   per title, the current job, the country, a context word in the summary) read by the rules of lib/run.mjs (advanceRenidly): the
+   queries in order by cursor, a person once (by id and by handle), the after-checks (a row is kept only when it holds a word of each
+   other keyword group and each other language), and the budget of calls: renidlyBudget(page x PAGE) calls in all, the people asked so
+   far standing for the run's max. One page is the calls in order until one keeps somebody (so it holds at most PAGE people and
+   no rest of a provider page is left over), or until every query is read or the budget is spent (next null). The state of each
+   criteria after each page is kept in memory (MEMO_MAX searches) so page n+1 goes on where page n stopped; page n+1 before page n is
+   refused. notSearched is the plan's; filtered the rows of this page the after-checks left out. Same paid switch and key as search().
+
    What a raw record keeps: the contract's person only (lib/connector/person.mjs, an allow-list); the private part
    (gender, birth date, age) and every picture address are dropped before anything is answered or stored. */
 
@@ -25,6 +34,9 @@ import { renidlyGet } from "./lib/connector/call.mjs";
 import { toPerson } from "./lib/connector/person.mjs";
 import { queriesOf } from "./lib/connector/sections.mjs";
 import { replayFetch, NOBODY } from "./recorded/replay.mjs";
+import { renidlyPlan } from "./lib/plan.mjs";
+import { advanceRenidly, runState, hasMore } from "./lib/run.mjs";
+import { mapSearchRow } from "./lib/map.mjs";
 
 export const KEY_VAR = "APP_RENIDLY_API_KEY";
 export const KEY_FILE_VAR = "APP_RENIDLY_KEY_FILE";
@@ -36,6 +48,8 @@ export const BASE = "https://renidly.com/api/data/v1";
 export const PAGE = 50;
 /** One credit a search call that finds people, one a full record (lib/client.mjs SEARCH_PRICE, CONTACT_PRICES.record). */
 export const COSTS = Object.freeze({ search: 1, profile: 1 });
+/** The criteria searches whose reading state is kept for their next page; the oldest goes first. */
+export const MEMO_MAX = 200;
 
 /** The server's setting of the key: the file named by APP_RENIDLY_KEY_FILE, else APP_RENIDLY_API_KEY; "" when neither. Never logged. */
 export function settingKey(env) {
@@ -76,6 +90,40 @@ export default async function create({ settings = null, env = process.env, db = 
     return { rows: r.data, next: next ? page + 1 : null };
   }
 
+  /* the reading state of a criteria search before each page it may be asked: `<criteria>#<page>` -> { run, seen, notSearched } */
+  const reads = new Map();
+  const keep = (k, v) => { reads.delete(k); reads.set(k, v); while (reads.size > MEMO_MAX) reads.delete(reads.keys().next().value); };
+  async function searchCriteria({ criteria, page = 1 } = {}) {
+    if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+    if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1");
+    const at = JSON.stringify(criteria ?? null);
+    let st;
+    if (page === 1) {
+      const plan = renidlyPlan(criteria && typeof criteria === "object" ? criteria : {});
+      if (plan.error) throw new ConnectorError("invalid", plan.error);
+      if (!plan.queries.length) throw new ConnectorError("invalid", "give at least one criterion to search");
+      st = { run: { status: "running", max: 0, taken: 0, rq: runState(plan) }, seen: [], notSearched: plan.notSearched };
+    } else {
+      if (!reads.has(`${at}#${page}`)) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
+      st = structuredClone(reads.get(`${at}#${page}`));
+    }
+    const { run, notSearched } = st, seen = new Set(st.seen), key = await keyNow(), filteredBefore = run.rq.filtered;
+    run.max = page * PAGE; run.status = "running";
+    const read = async (params, cursor) => {
+      const r = await get("/people/search", { ...params, limit: PAGE, ...(cursor ? { cursor } : {}) }, key);
+      if (!Array.isArray(r.data)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
+      const pg = r.pagination || {}, next = typeof pg.next_cursor === "string" && pg.next_cursor ? pg.next_cursor : null;
+      return { ok: true, rows: r.data, next, more: pg.has_more === true && !!next && r.data.length > 0 };
+    };
+    const deps = { read, map: (row) => ({ ...mapSearchRow(row), raw: row }), seen, loadRest: async () => [], saveRest: async () => {}, save: async () => {} };
+    const got = [];
+    while (!got.length && run.status === "running") got.push(...(await advanceRenidly(run, 1, deps)));
+    const next = hasMore(run) && !run.budgetStop ? page + 1 : null;
+    if (next) keep(`${at}#${next}`, structuredClone({ run, seen: [...seen], notSearched }));
+    return { people: got.map((p) => toPerson(p.raw)), total: null, next, notSearched: notSearched.map(({ id, label, values, reason }) => ({ id, label, ...(values ? { values } : {}), reason })),
+      filtered: run.rq.filtered - filteredBefore };
+  }
+
   return {
     label: "Renidly",
     connect: {
@@ -107,6 +155,7 @@ export default async function create({ settings = null, env = process.env, db = 
       }
       return { people, total: null, next };
     },
+    searchCriteria,
     async getProfile({ id }) {
       if (typeof id !== "string" || !id.trim()) throw new ConnectorError("invalid", "an id is needed");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);

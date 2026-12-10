@@ -134,7 +134,7 @@ for (const [name, text, want] of CASES) {
 }
 
 /* ---------------------------------------------------------------- M: the page measured, both sizes */
-const LAB = (() => { const css = fs.readFileSync(path.join(PUB, "app/ui/lane-need.css"), "utf8"), m = /\.o01nt-lab\{([^}]*)\}/.exec(css); return m ? m[1] : ""; })();
+const LAB = (() => { const css = fs.readFileSync(path.join(PUB, "ui/lane-need.css"), "utf8"), m = /\.o01nt-lab\{([^}]*)\}/.exec(css); return m ? m[1] : ""; })();
 const measure = pg => pg.evaluate(() => {
   const v = document.querySelector("[data-o01bt]"); if (!v || !v.offsetParent) return { view: false };
   const R = e => e.getBoundingClientRect(), cs = e => getComputedStyle(e), kids = [...v.children].filter(e => e.matches(".o01bt-h,.o01bt-in,.o01bt-ul,.o01bt-p") && !e.matches(".o01bt-off"));

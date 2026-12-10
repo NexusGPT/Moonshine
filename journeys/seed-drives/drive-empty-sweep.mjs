@@ -111,7 +111,7 @@ async function tiles(P) {
 const SWEEP_SEL = '[class*="-empty"],[class*="-none"],[class*="-nil"],.e29-s,.e29-tab,.e29-nocl,.o01none,.empty,[data-e29-needs],[data-e29-empty],.o01pn-missing';
 async function sweep(P) {
   return ev(P, ([L0, SEL]) => { const { R, vis, content, inner, textBox, r1 } = eval(L0);
-    let els = [...document.querySelectorAll(SEL)].filter(e => vis(e) && !e.closest(".o01ov,dialog") && /\p{L}/u.test(e.textContent || "")); /* a cell that shows only a figure (a faint 0) is not an empty line */
+    let els = [...document.querySelectorAll(SEL)].filter(e => vis(e) && !e.closest(".o01ov,dialog,[data-t-row]") && /\p{L}/u.test(e.textContent || "")); /* a cell that shows only a figure (a faint 0), or a line of a table (a quiet "none" value in a cell), is not an empty line */
     els = els.filter(e => !els.some(o => o !== e && o.contains(e)));
     return els.map(e => {
       const c = e.closest(".card") && e.closest(".card") !== e ? e.closest(".card") : (e.closest("aside,nav") || e.parentElement), I = inner(c), cs = getComputedStyle(c);
@@ -141,7 +141,7 @@ const placeOk = p => placeOk0(p) || noTitle14(p);
 /* ---- the extra measures of the rule (R3 to R6), on the same elements as sweep(), in the same order ---- */
 async function rule(P) {
   return ev(P, ([L0, SEL]) => { const { R, vis, textBox } = eval(L0);
-    let els = [...document.querySelectorAll(SEL)].filter(e => vis(e) && !e.closest(".o01ov,dialog") && /\p{L}/u.test(e.textContent || ""));
+    let els = [...document.querySelectorAll(SEL)].filter(e => vis(e) && !e.closest(".o01ov,dialog,[data-t-row]") && /\p{L}/u.test(e.textContent || "")); /* a line of a table (its quiet "none" value in a cell) is not an empty line */
     els = els.filter(e => !els.some(o => o !== e && o.contains(e)));
     return els.map(e => {
       const svg = [...e.querySelectorAll("svg")].find(vis), es = getComputedStyle(e);

@@ -17,7 +17,8 @@ const FILE_PREFIX = "@server/person-file.";
 export const LIMITS = Object.freeze({ experiences: 40, degrees: 20, certifications: 30, languages: 20, tools: 60, experienceText: 2000 });
 /** The most file ids read from one person's list (a guard; a person has a few files). */
 export const MAX_FILES = 100;
-const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
+/** A person id as the CRM contract allows it (personKey of src/contracts/crm-connector.mjs): the kind, then 1 to 40 letters, digits, "_" or "-". */
+export const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
 const NO_TABLE = "42P01";
 const LOG = "[person-cv]";
 

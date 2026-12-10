@@ -28,6 +28,11 @@
   const save = () => window.AppStore.save("ui.person");
   /* Page memory: the tab, the open card, the open sheet, the person they belong to, the place of the scroll. */
   const S = { tab: "profile", open: -1, sheet: false, to: -1, st: 1, pi: null, last: null, top: 0, keep: false };
+  /* a phone: a window of 760 px or less */
+  const PHONE = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
+  /* an action of the top bar on a phone clicks the head's own button; the window crossing 760 px draws the page again */
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-pn-px]"); if (!b) return; const t = document.querySelector(`#view .o01pn-acts ${b.dataset.pnPx}`); if (t) { e.stopPropagation(); t.click(); } });
+  if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.querySelector("#view .scr.v-o01-person") && window.APP) window.APP.redraw(); });
   /* On open, a person from CRM is read again (X.crm.person) and refreshed with X.crm.add, which keeps
      what Moonshine added (status, judged readings); notes and needs live in Moonshine documents. The email, the phone and the number of needs in CRM
      stay in page memory only (B.raw), shown on this page only. The history (X.crm.history) is read on open, newest first, "from CRM". */
@@ -227,7 +232,7 @@
     const skel = () => `<div class="o01cv-sk" aria-busy="true"><i></i><i></i><i></i></div>`;
     const inner = (person, mode) => { const s = st[person]; if (!s || s.st === "none") return ""; if (s.st === "wait") return s.slow ? skel() : ""; return mode === "short" ? short(person) : full(person); };
     /* the slot: display: contents, so an empty slot takes no place and adds no gap */
-    const slot = (person, mode) => { if (!real() || !person || !/^(candidate|resource):\d+$/.test(person)) return ""; load(person); return `<div class="o01cv-slot" data-cv="${KEYK(person)}" data-cv-mode="${mode}">${inner(person, mode)}</div>`; };
+    const slot = (person, mode) => { if (!real() || !person || !/^(candidate|resource):[A-Za-z0-9_-]{1,40}$/.test(person)) return ""; load(person); return `<div class="o01cv-slot" data-cv="${KEYK(person)}" data-cv-mode="${mode}">${inner(person, mode)}</div>`; };
     function paint(person) {
       document.querySelectorAll(".o01cv-slot[data-cv]").forEach(el => { if (el.dataset.cv === person) el.innerHTML = inner(person, el.dataset.cvMode); });
       const u = U(person); if (st[person] && st[person].st === "ok") u.fresh = false;
@@ -561,7 +566,9 @@
   }
   function mainCol(K, p, L) {
     const R0 = REAL(K), H = R0 ? histOf(K, p) : null, nn = (my().notes[nkey(K, p)] || []).length + (R0 ? 0 : NOTES0.length), nm = R0 ? (H.lines || []).length : msgs(K, p, L).length;
-    const body = S.tab === "record" ? record(K, p) : S.tab === "conv" ? conv(K, p, L) : S.tab === "notes" ? notes(K, p) : S.tab === "activity" ? activity(K, p, L) : profile(K, p);
+    /* on a phone the Profile tab is the one column of the page: the CRM record first, the needs (the side column), the profile, the history last */
+    const body = S.tab === "record" ? record(K, p) : S.tab === "conv" ? conv(K, p, L) : S.tab === "notes" ? notes(K, p) : S.tab === "activity" ? activity(K, p, L)
+      : PHONE() ? `<div class="o01pn-ph1">${record(K, p)}</div>${profile(K, p)}<div class="o01pn-ph9">${activity(K, p, L)}</div>` : profile(K, p);
     return `<div class="o01pn-main"><div class="tabs o01pn-tabs">${TABS.map(([id, l, i]) => `<button class="tab ${S.tab === id ? "on" : ""}" data-pn-tab="${id}">${K.ic(i)}${l}${id === "conv" && nm ? `<span class="cnt">${nm}</span>` : id === "notes" && nn ? `<span class="cnt">${nn}</span>` : ""}</button>`).join("")}</div>${body}</div>`;
   }
 
@@ -612,7 +619,10 @@
     title: "Person", icon: "user", nav: "o01-people",
     states: [["loaded", "Two needs, cards folded"], ["open", "One need's score unfolded"], ["conversations", "Conversations"], ["none", "A person in no need"], ["missing", "A person not found"]],
     crumbs: K => { const p = person(K); return `<a data-go="o01-people">People</a>${K.ic("chevron-right")}<b>${p ? K.esc(p.short || K.first(p)) : "Not found"}</b>`; },
-    acts: K => `<button class="btn" data-go="o01-people">${K.ic("arrow-left")}<span class="lbl">People</span></button>`,
+    /* on a phone the head's actions are the top bar's: "Add to a need" its main action, the others in its "more actions" sheet; each clicks the head's own button */
+    acts: K => { const p = PHONE() && person(K); if (!p) return `<button class="btn" data-go="o01-people">${K.ic("arrow-left")}<span class="lbl">People</span></button>`;
+      const crm = p.bo && p.bo.id, fx = /data-pfx-get/.test(FX.head(K, p));
+      return `<button class="btn pri" data-pn-px="[data-pn-add]">${K.ic("plus")}<span class="lbl">Add to a need</span></button>${fx ? `<button class="btn" data-pn-px="[data-pfx-get]">${K.ic("linkedin")}<span class="lbl">Get full info</span></button>` : ""}<button class="btn" data-pn-px="[data-crm-write]">${K.ic(crm ? "sticky-note" : "database")}<span class="lbl">${crm ? "Note in the CRM" : "Add to the CRM"}</span></button><button class="btn" data-go="o01-people">${K.ic("users")}<span class="lbl">All people</span></button>`; },
     html(K, st0) {
       const st = st0 || "loaded", p = person(K);
       NS = REAL(K) ? "Not stated" : "Not on this profile";

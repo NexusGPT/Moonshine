@@ -38,16 +38,16 @@
   const unsure = new Set();
   let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
   /* The start read (lane perf-start, 6 Dec): ONE synchronous request, GET v3/boot (server/app/routes/v3/boot.mjs). Its top level is the state
-     answer plus `status`; its parts `crm` (the mode question of data.js) and `signin` (who signs in, screen-welcome.js) wait on
-     window.APPBOOT for those two files, which then ask nothing. No answer 200 from the boot route (an older server: 404): the state route,
-     as before, and the two files ask their own routes. */
+     answer plus `status`; its parts `crm` (the mode question of data.js), `signin` (who signs in, screen-welcome.js) and `app` (the settings part, asked with with=app: the words of words.js, the connectors of
+     data.js, the CRM views of screen-people.js) wait on window.APPBOOT for those files, which then ask nothing. No answer 200 from the boot route (an older server: 404): the state route,
+     as before, and those files ask their own routes. */
   if (!OFF) {
     try {
-      const read = url => { const x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return x; }, QS = (SQ ? SQ + "&" : "?") + "skip=" + LAZY.join(",");
+      const read = url => { const x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return x; }, QS = (SQ ? SQ + "&" : "?") + "skip=" + LAZY.join(",") + "&with=app";
       let x = read(API + "boot" + QS); if (x.status !== 200) x = read(API + "state" + QS);
       const r = x.status === 200 ? JSON.parse(x.responseText) : null, st = r && typeof r.status === "number" ? r.status : x.status;
       startStatus = st;
-      if (r && r.crm && r.signin) window.APPBOOT = { crm: r.crm, signin: r.signin };
+      if (r && r.crm && r.signin) window.APPBOOT = { crm: r.crm, signin: r.signin, ...(r.app && typeof r.app === "object" && !r.app.error ? { app: r.app } : {}) };
       if (st === 200 && r) { Object.assign(stored, r.docs || {}); Object.assign(at, r.at || {}); for (const k in stored) seen[k] = JSON.stringify(stored[k]); me = r.me ? { ...r.me, ...(r.person && r.person.status === 200 && r.person.body ? { name: r.person.body.name, team: r.person.body.team, role: r.person.body.role } : {}) } : null; online = true; } /* the person part: the name and the team */
       else lastError = "the state answered " + st;
     } catch (e) { lastError = String((e && e.message) || e); }
@@ -107,11 +107,71 @@
     try { console.error("AppStore: the stored document \"" + key + "\" could not be read (" + why + "); the page goes on without it"); } catch (e) { /* no console */ }
     if (document.body) badge();
   }
+  /* The outbox: when the page goes away, every document that leaves (waiting, or with its write on its way and not yet answered) is
+     also kept in localStorage, so that it crosses a reload: the next start read may come before that write reaches the database (the
+     new page's read and the old page's write meet the server together), or the write may die with the page (a body beyond the
+     keepalive budget). One entry per key: { n, tab, t, who, base, value, via? }
+       value  the document the write sends ({ v, d }), the one copy kept
+       base   the version that write is based on; via: a fingerprint (fp) of the write of that key that was already on its way
+       n, tab the write the entry belongs to (n grows in each page; tab names the page): only the answer of THAT write removes it
+       t      when it was written; who: the signed-in person.
+     At a start, an entry of this person whose key still stands at base (or holds the write of via) is read in place of the stored
+     document and saved again on the key's first read. An entry leaves when: its write is answered ok, or refused for good (a 4xx but
+     401, 408 and 429; a 409 means the key moved on); the server already holds it, or its key moved on, at a start; it is older than
+     OUT_AGE (any person's, at a start and at every write of the outbox); the person signs out (clearOutbox). At most OUT_MAX entries
+     and OUT_CHARS characters in all: the oldest leave first; an entry that does not fit is not kept, and its write leaves all the same. */
+  const OUTBOX = "app-store.outbox" + (SCOPE ? "." + SCOPE : ""), pend = new Set(), sent = {}; /* sent: the body of each key's write on its way, until it is answered */
+  const OUT_MAX = 20, OUT_CHARS = 1000000, OUT_AGE = 15 * 60000, TAB = Math.random().toString(36).slice(2, 10), adopt = {}; /* adopt: key -> the entry read at start, until its write again starts */
+  let wseq = 0, outOff = false; /* wseq: the number of this page's last write; outOff: the person signed out, the page keeps no more entry */
+  const outRead = (name) => { try { const o = JSON.parse(localStorage.getItem(name || OUTBOX) || "{}"); return plain(o) ? o : {}; } catch (e) { return {}; } };
+  const outWrite = (o, name) => { try { if (Object.keys(o).length) localStorage.setItem(name || OUTBOX, JSON.stringify(o)); else localStorage.removeItem(name || OUTBOX); } catch (e) { /* no storage or no room: the keepalive write alone */ } };
+  const young = e => plain(e) && typeof e.t === "number" && Date.now() - e.t < OUT_AGE && Date.now() >= e.t - 60000;
+  const prune = o => { for (const k of Object.keys(o)) if (!young(o[k])) delete o[k]; return o; };
+  /* outPut(list of [key, entry]): the entries in, within the bounds; the oldest leave first, an entry alone beyond OUT_CHARS is not kept */
+  const outPut = list => { if (outOff || !list.length) return; const o = prune(outRead());
+    list.forEach(([k, e]) => { if (JSON.stringify({ [k]: e }).length + 2 <= OUT_CHARS) o[k] = e; else delete o[k]; });
+    const old = Object.keys(o).sort((a, b) => o[a].t - o[b].t || o[a].n - o[b].n);
+    let size = JSON.stringify(o).length;
+    while (old.length && (old.length > OUT_MAX || size > OUT_CHARS)) { const k = old.shift(); size -= JSON.stringify({ [k]: o[k] }).length - 1; delete o[k]; }
+    outWrite(o); };
+  const outDone = (key, n) => { const o = outRead(), e = o[key]; if (plain(e) && e.n === n && e.tab === TAB) { delete o[key]; outWrite(o); } };
+  /* canon: JSON with the keys of every object sorted, so a document reads the same whether it comes from the page or from the
+     database (jsonb gives the keys back in its own order); fp: a short fingerprint of it */
+  const sorted = x => Array.isArray(x) ? x.map(sorted) : plain(x) ? Object.keys(x).sort().reduce((a, k) => (a[k] = sorted(x[k]), a), {}) : x;
+  const canon = x => JSON.stringify(sorted(JSON.parse(JSON.stringify(x === undefined ? null : x))));
+  const fp = x => { const s = canon(x); let a = 0x811c9dc5, b = 0x9747b28c;
+    for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995); b ^= b >>> 15; }
+    return (a >>> 0).toString(36) + "." + (b >>> 0).toString(36) + "." + s.length; };
+  /* outKeep: the entry of a write that starts while the page goes away (gone: the pagehide listeners and their promise steps; a page still there runs its next task and clears it); s: the write of that key on its way; n: the write that starts */
+  let gone = false; const kept = new Set(); /* kept: the keys whose entry this leave wrote */
+  /* who: the signed-in person whose page read the state (start read 200), named as the server names the owner of a person's rows: the
+     person's id ("u:"), else the e-mail in lower case ("e:"), so an id and an e-mail never stand for one another; an entry carries it, and
+     only a page of that same person reads it. A page that read no state (no one signed in) keeps no entry: its writes are refused, never pending. */
+  const who = () => startStatus !== 200 || !me ? "" : me.userId != null && me.userId !== "" ? "u:" + me.userId : me.email ? "e:" + String(me.email).trim().toLowerCase() : "";
+  const entry = (value, base, n, via) => ({ n, tab: TAB, t: Date.now(), who: who(), base, value, ...(via ? { via } : {}) });
+  const outKeep = (key, value, s, n) => { if (!who() || outOff) return; kept.add(key); outPut([[key, entry(value, s ? s.base : key in at ? at[key] : null, n, s ? fp(JSON.parse(s.value)) : null)]]); };
+  function outApply(key) {
+    const o = outRead(), e = o[key]; if (!(key in o)) return;
+    if (!young(e) || !plain(e.value) || !e.who) { delete o[key]; outWrite(o); return; }
+    if (e.who !== who()) return; /* another person's entry stays for that person, until it is too old */
+    const now = key in stored ? canon(stored[key]) : undefined;
+    if (now !== canon(e.value) && ((key in at ? at[key] : null) === e.base || (e.via && now !== undefined && fp(stored[key]) === e.via))) { stored[key] = e.value; pend.add(key); adopt[key] = e; return; }
+    delete o[key]; outWrite(o); /* the server holds it, or the key moved on */
+  }
+  /* clearOutbox(): the signed-in person's entries leave, in every scope, and this page keeps no more (the person signs out) */
+  function clearOutbox() {
+    outOff = true; const w = who(); if (!w) return;
+    try { for (let i = localStorage.length - 1; i >= 0; i--) { const name = localStorage.key(i); if (!name || !/^app-store\.outbox(\.|$)/.test(name)) continue;
+      const o = outRead(name); let hit = false; for (const k of Object.keys(o)) if (!plain(o[k]) || o[k].who === w) { delete o[k]; hit = true; } if (hit) outWrite(o, name); } } catch (e) { /* no storage */ }
+  }
+  if (!OFF) { const o = outRead(), n = Object.keys(o).length; prune(o); if (Object.keys(o).length !== n) outWrite(o); } /* too old: any person's */
+  if (!OFF && online) Object.keys(outRead()).forEach(k => { if (k in stored || !LAZY.some(p => k.startsWith(p))) outApply(k); }); /* a lazy key: at its load */
   function get(key, seed, version) {
     if (key in docs) return docs[key];
     const v = version == null ? 1 : version, s = stored[key];
     ver[key] = v;
     docs[key] = readStored(key, s, v, () => (typeof seed === "function" ? seed() : seed));
+    if (pend.delete(key) && fromStore.has(key)) saveBody(key, stored[key]); /* an outbox entry read in place of the stored document: that entry, as read, saved again */
     return docs[key];
   }
   function load(key, version) {
@@ -123,7 +183,7 @@
       if (r.status === 404) return null;
       let j = null; try { j = await r.json(); } catch (e) { /* no JSON body */ }
       if (!r.ok || !j || !("value" in j)) throw new Error("the document " + key + " could not be read (" + r.status + ")");
-      stored[key] = j.value; if (j.at) at[key] = j.at; seen[key] = JSON.stringify(j.value);
+      stored[key] = j.value; if (j.at) at[key] = j.at; seen[key] = JSON.stringify(j.value); outApply(key);
       if (docs[key] == null) { delete docs[key]; return get(key, null, version); }
       return docs[key];
     }).finally(() => { delete loading[key]; });
@@ -172,11 +232,16 @@
        64 KB of such bodies in flight, so a larger one, or one beyond what is left of that, leaves as a plain write */
     const ka = body.length + kaBytes < KEEPALIVE_MAX;
     if (ka) kaBytes += body.length;
-    let r;
+    const n = ++wseq; /* this write; its answer may remove the outbox entry of this write only */
+    if (adopt[key]) { const a = adopt[key], o = outRead(), e = o[key]; delete adopt[key]; if (plain(e) && e.n === a.n && e.tab === a.tab) { e.n = n; e.tab = TAB; outWrite(o); } } /* the entry read at start now belongs to this write */
+    if (gone) outKeep(key, value, sent[key], n);
+    let r; sent[key] = { value: JSON.stringify(value), base: key in at ? at[key] : null, ka, n };
     try { r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body, ...(ka ? { keepalive: true } : {}) }); }
     catch (e) { unsure.add(key); throw e; }
     finally { if (ka) kaBytes -= body.length; }
-    unsure.delete(key);
+    unsure.delete(key); if (sent[key] && sent[key].n === n) delete sent[key];
+    /* answered: held (ok), moved on (409), or refused for good (any other 4xx but 401, 408 and 429): the entry of this write leaves */
+    if (r.ok || (r.status >= 400 && r.status < 500 && ![401, 408, 429].includes(r.status))) outDone(key, n);
     if (r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* no JSON body */ } if (j && j.at) at[key] = j.at; seen[key] = JSON.stringify(JSON.parse(body).value); }
     return r;
   }
@@ -302,19 +367,21 @@
   /* J10.9: a save still waiting (the 0.4 s grouping) when the page goes away (a reload, a closed tab) was lost: flush() sent one key, awaited
      it, and the page was gone before the next; that write itself was cut ("aborted" in the server log). Now every waiting key leaves at once,
      with keepalive; a key whose write is still on its way, or whose last write got no answer (unsure), leaves too (put, last). A write that fails stays waiting, for this page if it
-     comes back (back and forward cache). */
-  const sendAll = () => { if (OFF || OLDER || !dirty.size) return; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
+     comes back (back and forward cache). Each of these documents, and each write still on its way, is kept in the outbox first (above). */
+  const sendAll = () => { if (OFF || OLDER) return; const ks = [...dirty], fly = Object.keys(sent).filter(k => !dirty.has(k) && !kept.has(k));
+    if (fly.length && who()) outPut(fly.map(k => [k, entry(JSON.parse(sent[k].value), sent[k].base, sent[k].n)])); /* the waiting keys: put, below */
+    if (!ks.length) return; clearTimeout(timer); dirty.clear();
     ks.forEach(k => { const last = busy.has(k) || unsure.has(k); inflight++; busy.add(k);
       put(k, last).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; if (!last) busy.delete(k); }); }); };
   /* onLeave(fn) -> off(): fn runs when the page goes away, before the waiting writes leave. A change fn starts (in a promise
      chain, with no request) is made before sendAll: the browser runs every promise step between two listeners of one event. */
   const leaving = new Set();
   const onLeave = fn => { leaving.add(fn); return () => leaving.delete(fn); };
-  window.addEventListener("pagehide", () => { [...leaving].forEach(f => { leaving.delete(f); try { f(); } catch (e) { /* the page's own step */ } }); });
+  window.addEventListener("pagehide", () => { gone = true; setTimeout(() => { gone = false; kept.clear(); }, 0); [...leaving].forEach(f => { leaving.delete(f); try { f(); } catch (e) { /* the page's own step */ } }); });
   window.addEventListener("pagehide", sendAll);
-  window.addEventListener("pageshow", () => { if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
+  window.addEventListener("pageshow", () => { gone = false; kept.clear(); if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
   document.addEventListener("DOMContentLoaded", badge);
-  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, onLeave, keys: () => Object.keys(docs) };
+  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, onLeave, clearOutbox, keys: () => Object.keys(docs) };
   /* The shared data of the kit (people, need, criteria, home figures) is one stored document. */
   if (window.DATA) window.DATA = get("data", window.DATA, window.DATA_VERSION || 1);
 })();

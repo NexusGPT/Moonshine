@@ -1,4 +1,5 @@
-/* A search run: every page of the people-search connector of the settings (server/app/found/people-connector.mjs) for one search,
+/* A search run: every page of the people-search connector of the settings (server/app/found/people-connector.mjs) for one search
+   (its searchCriteria() from the criteria when it has one, else its search()),
    up to the run's maximum. One request reads at most RUN_PAGES pages of search() and answers the people of these pages; the next request
    (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
 
@@ -15,15 +16,18 @@
 
    The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.mjs), value
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
-   pages, docs, ids, error, idle, budgetStop?, reason? }. A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run
-   ends (budget { calls, used }, budgetStop and reason in each answer). The people are in documents RUN_PREFIX + runId + ".p<k>" of at most DOC_MAX characters each.
+   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered? }. by "criteria": the run started on a connector with
+   searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
+   notSearched is the first page's, filtered the sum of the pages'; both are answered (filtered in progress) when the connector gave them.
+   A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run ends (budget { calls, used }, budgetStop and
+   reason in each answer). The people are in documents RUN_PREFIX + runId + ".p<k>" of at most DOC_MAX characters each.
    A page that fails keeps what arrived: status "failed" with the plain sentence of its error word (failOf); never the connector's message.
    No route of this file reads a setting of an outside service. Who may call: a signed-in person of the app's group; a run is its owner's. */
 
 import { randomUUID } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
-import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS } from "../../found/people-connector.mjs";
+import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS, byCriteria, searchPageOf } from "../../found/people-connector.mjs";
 import { afterPage, afterFull, missOf, budgetOf } from "../../found/hooks.mjs"; /* found-store: the permanent store, after each write of today */
 
 export const RUN_PREFIX = "@server/people-run.";
@@ -190,7 +194,7 @@ async function advance(ctx, pc, run, pages, id) {
   for (let i = 0; i < pages && run.status === "running"; i++) {
     const t0 = Date.now();
     let r;
-    try { r = await pc.connector.search({ ...run.query, page: run.next }); } catch (err) {
+    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria" }); } catch (err) {
       const f = failOf(err);
       console.error(`${LOG} run=${id} page ${run.next} answered ${f.code}`);
       run.status = "failed"; run.error = f.message; if (f.outOfCredits) run.outOfCredits = true; break;
@@ -198,6 +202,8 @@ async function advance(ctx, pc, run, pages, id) {
     try { await recordUsage(ctx.db, { at: new Date(t0).toISOString(), userId: run.userId, vendor: pc.name, size: r.people.length, profiles: r.people.length, total: r.total, status: 200, ms: Date.now() - t0 }); }
     catch (err) { console.error(`${LOG} run=${id} usage record not written: ${logSafe(err?.message ?? err)}`); }
     run.pages = (run.pages || 0) + 1;
+    if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
+    if (Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
     const room = run.max - run.taken, fresh = [];
     for (const p of r.people) { if (fresh.length >= room) break; if (!p || seen.has(p.id)) continue; seen.add(p.id); fresh.push(personOf(p, pc.name)); }
@@ -217,10 +223,11 @@ async function advance(ctx, pc, run, pages, id) {
   run.at = new Date().toISOString();
   return got;
 }
-const progressOf = (run) => ({ taken: run.taken || 0, total: run.total, done: run.status !== "running", pages: run.pages || 0, found: run.found ?? null, max: run.max });
+const progressOf = (run) => ({ taken: run.taken || 0, total: run.total, done: run.status !== "running", pages: run.pages || 0, found: run.found ?? null, max: run.max,
+  ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}) });
 const answerOf = (id, run, people, from) => ({ runId: id, status: run.status, progress: progressOf(run), people, from, source: run.source, ranked: run.ranked !== false,
   ...(run.ranked === false ? { line: PLACE_ONLY } : {}), ...(run.error ? { error: run.error } : {}), ...(run.outOfCredits ? { outOfCredits: true } : {}), ...(run.keywordsCut ? { keywordsCut: run.keywordsCut } : {}),
-  ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}), budget: { calls: callBudget(run.max), used: run.idle || 0 },
+  ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}), ...(run.notSearched ? { notSearched: run.notSearched } : {}), budget: { calls: callBudget(run.max), used: run.idle || 0 },
   ...(run.budgetStop ? { budgetStop: true, reason: run.reason } : {}) });
 
 export const routes = [
@@ -262,7 +269,7 @@ export const routes = [
         }
       }
       const run = { v: 3, source: pc.name, userId: who.userId ?? null, startedAt: new Date().toISOString(), at: null, criteria: c, query, exclude: [...new Set(b.exclude || [])].slice(0, 10000),
-        next: 1, status: "running", taken: 0, total: null, found: null, max: mx.max ?? RUN_MAX_DEFAULT, pages: 0, docs: [], ids: [], error: null, ranked: ranks(c), ...(kCut ? { keywordsCut: kCut } : {}) };
+        next: 1, status: "running", taken: 0, total: null, found: null, max: mx.max ?? RUN_MAX_DEFAULT, pages: 0, docs: [], ids: [], error: null, ranked: ranks(c), ...(byCriteria(pc) ? { by: "criteria" } : {}), ...(kCut ? { keywordsCut: kCut } : {}) };
       const got = await advance(ctx, pc, run, RUN_PAGES, id);
       await saveRun(ctx.db, id, run);
       console.log(`${LOG} run=${id} started source=${pc.name} taken=${run.taken} status=${run.status}`);

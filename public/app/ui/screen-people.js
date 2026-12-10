@@ -32,6 +32,10 @@
   /* What a person changes here, kept in the database by person id (only the state "loaded" reads and writes it: the drawn states stay as drawn). */
   const MY = () => window.AppStore.get("ui.people", { person: null, w: null, removed: {}, crm: [], seq: [], dups: {} }, 1);
   const byId = (K, id) => K.P.findIndex(p => p.id === id);
+  /* a phone: a window of 760 px or less */
+  const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
+  /* on a phone the one Filter sheet also leads to Sort (its own button is not shown there) */
+  const phoneSort = (root, K) => { if (!PH()) return; const f = root.querySelector(".o01nt-bar .o01nt-pw>.o01nt-pop.o01nt-fp:not(.s)>footer"); if (f && !f.querySelector("[data-pp-phsort]")) f.insertAdjacentHTML("beforeend", `<button class="btn sm" data-t-menu="sort" data-pp-phsort>${K.ic("arrow-up-down")}Sort</button>`); };
   function load(K) {
     const my = MY(), ok = i => i > -1;
     Q.removed = new Map(Object.entries(my.removed || {}).map(([id, r]) => [byId(K, id), r]).filter(x => ok(x[0])));
@@ -140,7 +144,7 @@
     const ndChip = (K, m) => { const n = nd(m.n); return `<span class="o01pp-nd" data-tip="${K.esc(`${n.need}, ${n.client} ${n.clientTeam}: ${STEPS[m.s]}, ${m.nc ? "no score until the assessment criteria are confirmed" : m.sc == null ? "not scored yet" : "score " + m.sc}`)}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span><i class="o01pp-dot t-${STONE[m.s]}">${K.ic(SIC[m.s])}</i>${m.nc ? data(K).noScore(16) : `<b class="num">${m.sc == null ? "?" : m.sc}</b>`}</span>`; };
     return [
       /* 4 Dec, fix2-table: with a person open beside the list the column fits whole in the narrower table (its chips shorten with dots) */
-      { id: "needs", g: "Needs", l: "Needs", w: Q.person != null ? 320 : 500, t: "list", quick: true, group: true, opts: ON.map(n => n.need),
+      { id: "needs", g: "Needs", l: "Needs", cl: "o01pp-c-nd", w: Q.person != null ? 320 : 500, t: "list", quick: true, group: true, opts: ON.map(n => n.need),
         v: p => p._m ? [nd(p._m.n).need] : ms(K, p).map(m => nd(m.n).need),
         gl: v => { const n = X.needs.find(x => x.need === v) || X.needs.find(Boolean) || {}; return `${LG(K, n, "xs")}<b class="o01nt-gl">${K.esc(v)}</b><span class="o01pp-gc">${K.esc(n.client)} · ${K.esc(n.clientTeam)}</span>`; },
         td: p => { const m = ms(K, p), mine = p._m ? m.filter(x => x.n === p._m.n) : m, rest = p._m ? m.filter(x => x.n !== p._m.n) : []; return `<span class="o01pp-nds">${mine.slice(0, 2).map(x => ndChip(K, x)).join("")}${rest.length ? `<span class="o01pp-more" data-tip="Also in ${K.esc(rest.map(x => nd(x.n).need).join(", "))}">+${plural(rest.length, "need")}</span>` : ""}</span>`; } },
@@ -156,10 +160,10 @@
       { id: "title", g: "Profile", l: "Job title", w: 180, t: "text", v: p => pos(p).title || "", td: p => e(pos(p).title) },
       { id: "company", g: "Profile", l: "Company", w: 164, t: "enum", group: true, v: p => String(pos(p).company || "").trim(),
         td: p => { const c = String(pos(p).company || "").trim(); return c ? `<button class="o01nt-rel" data-t-pick="company" data-v="${K.esc(c)}" data-tip="Show only the people of ${K.esc(c)}"><i class="o01ct">${K.esc(c[0].toUpperCase())}</i><span class="e">${K.esc(c)}</span></button>` : na; } },
-      { id: "loc", g: "Profile", l: "Location", w: 150, t: "text", v: p => K.city(p), td: p => `<span class="o01pp-loc">${K.ic("map-pin")}${e(K.city(p))}</span>` },
-      { id: "exp", g: "Profile", l: "Experience", w: 108, t: "num", u: "years", v: p => p.years_total == null ? "" : p.years_total, td: p => p.years_total != null ? `<span class="num">${p.years_total} years</span>` : na },
+      { id: "loc", g: "Profile", l: "Location", w: 150, cl: "o01pp-c-loc", t: "text", v: p => K.city(p), td: p => `<span class="o01pp-loc">${K.ic("map-pin")}${e(K.city(p))}</span>` },
+      { id: "exp", g: "Profile", l: "Experience", w: 108, cl: "o01pp-c-xp", t: "num", u: "years", v: p => p.years_total == null ? "" : p.years_total, td: p => p.years_total != null ? `<span class="num">${p.years_total} years</span>` : na },
       { id: "lang", g: "Profile", l: "Languages", w: 190, t: "list", v: p => (p.languages || []).map(l => l.name), td: p => chips((p.languages || []).map(l => l.name), 2) },
-      { id: "skills", g: "Profile", l: "Skills", w: 240, t: "list", v: p => p.skills || [], td: p => chips(p.skills, 2) },
+      { id: "skills", g: "Profile", l: "Skills", w: 240, cl: "o01pp-c-sk", t: "list", v: p => p.skills || [], td: p => chips(p.skills, 2) },
       { id: "source", g: "Source", l: "Source", w: 132, t: "enum", opts: Object.keys(SRC), quick: true, group: true, v: p => srcOf(K, p),
         gl: v => `${K.ic(SRC[v][0])}<b class="o01nt-gl">${v === "LinkedIn" ? (window.APPSERVICE.searchHead === "People search" ? "People search" : `${window.APPSERVICE.searchHead} search`) : v}</b>`, td: p => { const s = srcOf(K, p); return `<span class="o01pp-src s-${s.toLowerCase()}" data-tip="${SRC[s][1]}">${K.ic(SRC[s][0])}${s === "LinkedIn" ? (window.APPSERVICE.searchHead === "People search" ? "People search" : `${window.APPSERVICE.searchHead} search`) : s}</span>`; } }, 
       { id: "owner", g: "Owner", l: "Owner", w: 140, t: "enum", quick: true, group: true, opts: OWN(K).map(o => o.n), v: p => ownerOf(K, p).n,
@@ -180,7 +184,7 @@
      The table asks for the lines on screen only (spec.remote of screen-table.js). The people of Moonshine who are not in CRM come first. */
   /* REAL: the copy's list whenever the copy holds rows, whatever the live CRM's
      state (the sample CRM connector fills it on a new installation); the app's own people come first in it ("In Moonshine only").
-     An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Asked at load and again when People opens (copyNow). */
+     An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Real mode asks when People opens (copyNow) or a person of the copy is opened from another screen (openPerson), never at the load of a page. */
   const copyHolds = () => {
     try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/copy", false); x.send(); if (x.status !== 200) return false;
       const j = JSON.parse(x.responseText), c = (j && j.counts) || {}; return !!j && j.available !== false && ((+c.candidate || 0) + (+c.resource || 0)) > 0; } catch (e) { return false; } };
@@ -190,7 +194,7 @@
   const plainEmpty = (root, K) => { if (!window.O01MODE || window.O01MODE.mode !== "real") return; const st = T.state || {}; if (filtered(st)) return;
     const box = root.querySelector(".o01nt-empty"); if (!box || box.hasAttribute("data-pp-empty0")) return; box.setAttribute("data-pp-empty0", "");
     box.innerHTML = `<span class="tile t-soft">${K.ic("users")}</span><b>${EMPTY0[0]}</b><small>${EMPTY0[1]}</small><button class="btn sm pri" data-go="o01-search">${K.ic("search")}New search</button>`; };
-  const OC = window.O01COPY; let COPY = !!OC && (OC.mode === "real" ? copyHolds() : !/[?&]copy=0(&|$)/.test(location.search));
+  const OC = window.O01COPY; let COPY = !!OC && OC.mode !== "real" && !/[?&]copy=0(&|$)/.test(location.search); /* real mode: asked when People first draws (copyNow), not at every page load */
   /* CRM gives the experience as a band; the cell is 90 px wide (the drawing), so the band is written short: "6 to 10 years" as "6-10 years". The filter, the sort and the export keep CRM's own words. */
   const xpNone = l => /^no experience$/i.test(String(l || "").trim());
   const xpShort = l => xpNone(l) ? "Not stated" : String(l); 
@@ -468,15 +472,15 @@
     const ndChip = m => { const n = nd(m.n); return `<span class="o01pp-nd" data-pp-t="${K.esc(n.need)}" data-tip="${K.esc(`${n.need}, ${n.client} ${n.clientTeam}: ${STEPS[m.s]}, ${m.nc ? "no score until the assessment criteria are confirmed" : m.sc == null ? "not scored yet" : "score " + m.sc}`)}">${LG(K, n, "xs")}<span class="e">${K.esc(n.need)}</span><i class="o01pp-dot t-${STONE[m.s]}">${K.ic(SIC[m.s])}</i>${m.nc ? data(K).noScore(16) : `<b class="num">${m.sc == null ? "?" : m.sc}</b>`}</span>`; };
     const bestOf = p => { const q = kpOf(K, p); return q ? bestM(K, q) : { sc: null }; };
     return fitCols([
-      { id: "state", g: "CRM", l: cons ? "State" : "CRM state", w: 136, t: "enum", quick: !cons, opts: [], v: p => nms(p).state ? nms(p).state.label : "Not in the CRM", td: stCell },
+      { id: "state", g: "CRM", l: cons ? "State" : "CRM state", w: 136, cl: "o01pp-c-st", t: "enum", quick: !cons, opts: [], v: p => nms(p).state ? nms(p).state.label : "Not in the CRM", td: stCell },
       { id: "kind", g: "CRM", l: "Type", w: 112, v: p => isL(p) ? p.kind : "", td: p => isL(p) ? e(p.kind === "consultant" ? "Consultant" : "Candidate") : na },
       { id: "bnum", g: "CRM", l: "CRM record", w: 130, v: p => isL(p) ? String(p.id).split(":").pop() : "", td: p => isL(p) ? `<span class="o01pp-bd">${K.ic("database")}<b class="num">${K.esc(String(p.id).split(":").pop())}</b></span>` : na },
       { id: "since", g: "CRM", l: "In the CRM since", w: 130, v: p => isL(p) ? p.since || "" : "", td: p => isL(p) && p.since ? `<span class="num">${K.esc(longDay(p.since))}</span>` : na },
       { id: "upd", g: "CRM", l: "Updated in the CRM", w: 140, t: "text", v: p => isL(p) ? p.updatedAt || "" : "", td: p => isL(p) && p.updatedAt ? `<span class="num">${K.esc(longDay(p.updatedAt))}</span>` : na },
       { id: "title", g: "Profile", l: "Job title", w: 180, v: p => nms(p).title || "", td: p => e(nms(p).title) },
-      { id: "skills", g: "Profile", l: "Skills", fl: "skill", w: 204, t: "list", quick: true, v: p => nms(p).skills || [], td: p => skc(nms(p).skills) },
-      { id: "exp", g: "Profile", l: "Experience", w: 108, t: "num", v: p => (nms(p).experience || {}).label || "", td: p => { const x = nms(p).experience; return x && x.label && x.code !== -1 && !xpNone(x.label) ? `<span class="num e" data-tip="${K.esc(x.label)}, as written in the CRM">${K.esc(xpShort(x.label))}</span>` : na; } },
-      { id: "loc", g: "Profile", l: "Location", fl: "town", w: 118, t: "text", quick: true, v: p => nms(p).city || "", td: p => nms(p).city ? `<span class="o01pp-loc">${K.ic("map-pin")}${mark(K, nms(p).city)}</span>` : na },
+      { id: "skills", g: "Profile", l: "Skills", fl: "skill", w: 204, cl: "o01pp-c-sk", t: "list", quick: true, v: p => nms(p).skills || [], td: p => skc(nms(p).skills) },
+      { id: "exp", g: "Profile", l: "Experience", w: 108, cl: "o01pp-c-xp", t: "num", v: p => (nms(p).experience || {}).label || "", td: p => { const x = nms(p).experience; return x && x.label && x.code !== -1 && !xpNone(x.label) ? `<span class="num e" data-tip="${K.esc(x.label)}, as written in the CRM">${K.esc(xpShort(x.label))}</span>` : na; } },
+      { id: "loc", g: "Profile", l: "Location", fl: "town", w: 118, cl: "o01pp-c-loc", t: "text", quick: true, v: p => nms(p).city || "", td: p => nms(p).city ? `<span class="o01pp-loc">${K.ic("map-pin")}${mark(K, nms(p).city)}</span>` : na },
       { id: "country", g: "Profile", l: "Country", w: 110, v: p => nms(p).country || "", td: p => e(nms(p).country) },
       { id: "lang", g: "Profile", l: "Languages", w: 190, t: "list", v: p => nms(p).languages || [], td: p => cps(nms(p).languages, 2) },
       { id: "src", g: "Profile", l: "Source", w: 140, t: "enum", opts: Object.keys(SRC), v: p => isL(p) ? "CRM" : srcOf(K, p), td: p => { const s = isL(p) ? "CRM" : srcOf(K, p); return `<span class="o01pp-src s-${s.toLowerCase()}" data-tip="${SRC[s][1]}">${K.ic(SRC[s][0])}${s === "LinkedIn" ? (window.APPSERVICE.searchHead === "People search" ? "People search" : `${window.APPSERVICE.searchHead} search`) : s === "CRM" ? "CRM" : s}</span>`; } },
@@ -558,6 +562,7 @@
     SK.forEach(x => { x.m2 = x.m.getBoundingClientRect().width; });
     SK.forEach(x => { const n = x.w.length, mw = r => r < 10 ? x.m1 : x.m2; let k = n, used = x.w.reduce((a, v) => a + v, 0) + x.g * (n - 1);
       if (used > x.W) { k = 0; let run = 0; for (let i = 0; i < n - 1; i++) { run += x.w[i] + (i ? x.g : 0); if (run + x.g + mw(n - i - 1) <= x.W) k = i + 1; else break; } }
+      if (PH()) k = Math.min(k, 2); /* a phone shows two skills and the count of the others */
       x.cs.forEach((c, i) => { c.hidden = i >= Math.max(k, 1); });
       if (!k) { x.cs[0].classList.add("o01pp-cut1"); if (n > 1) x.cs[0].style.maxWidth = Math.max(24, Math.floor(x.W - x.g - mw(n - 1))) + "px"; }
       const sh = Math.max(k, 1); x.m.hidden = sh >= n; x.m.textContent = "+" + (n - sh); x.m.setAttribute("data-tip", x.cs.slice(sh).map(c => c.getAttribute("data-tip")).join(" · ")); });
@@ -925,7 +930,9 @@
     states: [["loaded", "Every person"], ["filter", "One need and one client"], ["search", "A search with its filters"], ["group", "Grouped by need"], ["person", "A person beside the list"],
       ["ticked", "Three people ticked"], ["add-need", "Add the ticked to a need"], ["duplicates", "Merge two records"], ["removed", "Removed people"], ["empty", "No one matches"]],
     crumbs: K => `<b>People</b>`,
-    acts: K => `${data(K).real ? "" : `<button class="btn" data-pp-new="cv">${K.ic("upload")}<span class="lbl">Import CVs</span></button>`}<button class="btn" data-pp-new="hand">${K.ic("user-plus")}<span class="lbl">Add a person</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
+    /* on a phone "Add a person" is the main action of the top bar; the shell puts the others in its "more actions" sheet */
+    acts: K => PH() ? `<button class="btn pri" data-pp-new="hand">${K.ic("user-plus")}<span class="lbl">Add a person</span></button>${data(K).real ? "" : `<button class="btn" data-pp-new="cv">${K.ic("upload")}<span class="lbl">Import CVs</span></button>`}<button class="btn" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`
+      : `${data(K).real ? "" : `<button class="btn" data-pp-new="cv">${K.ic("upload")}<span class="lbl">Import CVs</span></button>`}<button class="btn" data-pp-new="hand">${K.ic("user-plus")}<span class="lbl">Add a person</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
     html(K, st0) {
       const st = st0 || "loaded";
       copyNow();
@@ -939,7 +946,7 @@
     },
     mount(root, K) {
       if (COPY) sizePage(root);
-      T.mount(root, K); plainEmpty(root, K); if (COPY) { fitChips(); rollNums(); settle(); paintMarks(); if (!CP.rz) { CP.rz = 1; window.addEventListener("resize", () => { const r = document.querySelector("#view .scr"); if (r) sizePage(r); cancelAnimationFrame(CP.fitR); CP.fitR = requestAnimationFrame(() => { if (document.querySelector(".o01pp-page")) { measureFit(window.APP); fitChips(); } }); }); } }
+      T.mount(root, K); plainEmpty(root, K); phoneSort(root, K); if (!Q.phw && window.matchMedia) { Q.phw = 1; matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.querySelector("#view .scr.v-o01-people")) window.APP.redraw(); }); } if (COPY) { fitChips(); rollNums(); settle(); paintMarks(); if (!CP.rz) { CP.rz = 1; window.addEventListener("resize", () => { const r = document.querySelector("#view .scr"); if (r) sizePage(r); cancelAnimationFrame(CP.fitR); CP.fitR = requestAnimationFrame(() => { if (document.querySelector(".o01pp-page")) { measureFit(window.APP); fitChips(); } }); }); } }
       if (COPY && !CP.fitM) { CP.fitM = 1; requestAnimationFrame(() => { CP.fitM = 0; measureFit(K); }); } 
       /* 4 Dec, fix-table: a removed person leaves every need, so the side menu count of the current need drops with them and says the
          same as the tile "people in Moonshine" (the reader saw 10 in the menu beside 8 on the tile) */
@@ -1041,7 +1048,7 @@
   window.O01PEOPLE = { T, Q, ms, msAll, rollNums, log: CP.log }; /* ms(K, person): the OPEN needs a person is in (open-rule); msAll(K, person): every need, a closed one too (a history); the Inbox profile reads ms so both screens agree */
   /* 6 Dec (client page, Candidates tab): another screen opens one person of the copy here; the page comes up with that person's panel beside the list.
      id = the copy's id of the person ("candidate:12", "resource:7"). Answers false when the copy is off or the id is not one of the copy. */
-  window.O01PEOPLE.openPerson = id => { if (!COPY || !id || !String(id).includes(":")) return false; PEND = String(id); window.APP.go("o01-people"); return true; };
+  window.O01PEOPLE.openPerson = id => { if (id && String(id).includes(":")) copyNow(); if (!COPY || !id || !String(id).includes(":")) return false; PEND = String(id); window.APP.go("o01-people"); return true; };
   /* review-fix-c (C6), additive: the same person panel for another screen's list (the client page's Candidates); rec = the copy's answer for id. The People page's own state is put back as it was. */
   window.O01PEOPLE.panelFor = (K, id, rec) => { const s = [CP.cen, CP.person, CP.pcF, CP.pcH, Q.pnNew]; CP.cen = id; CP.person = rec || { loading: true, id }; Q.pnNew = false;
     try { return panelCopy(K); } finally { [CP.cen, CP.person, CP.pcF, CP.pcH, Q.pnNew] = s; } };

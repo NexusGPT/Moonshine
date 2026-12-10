@@ -27,7 +27,7 @@ async function open([w, h], st) {
     if (pa.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "not in this test" });
     if (pa === "/api/v3/ai/read-need") return J(200, READ(st.years));
     if (pa === "/api/v3/state" && q.method() === "GET") return J(200, { docs: st.store, at: {}, me: { userId: "u-test", email: "invented.user@example.test" } });
-    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice(20)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t" + Object.keys(st.store).length }); }
+    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t" + Object.keys(st.store).length }); }
       return key in st.store ? J(200, { value: st.store[key], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document under this key" } }); }
     return J(503, { error: { code: "unavailable", message: "the service is not reached in this test" } }); });
   await p.goto(APP_BASE + "?view=o01-newneed&nopdl=1&chrome=0", { waitUntil: "load" }); await p.waitForTimeout(1500);
@@ -83,7 +83,7 @@ for (const sz of SIZES) { const W = sz[0];
     say(!!L2 && L2.set && !L2.clear && !L2.slider && !L2.min && !L2.max, `Y3 at ${W}: "Clear" goes back to no range (empty boxes, "Add a range")`, L2 && { text: L2.text });
     for (let i = 0; i < 6 && !(st.store["x.searches"] && (st.store["x.searches"].d || []).length); i++) { await p.click("[data-s-next]", { timeout: 2000 }).catch(() => {}); await p.waitForTimeout(900); } /* criteria, calibration, schedule, first search: the need and its search are stored on the way */
     const d = st.store["x.searches"] && st.store["x.searches"].d || [], it = d[d.length - 1] || {};
-    say(!!it.name && !(it.fields && it.fields.years) && !(it.search && it.search.years), `Y4 at ${W}: no range stores no range: the need's first search carries no years`, { name: it.name, fieldsYears: it.fields && it.fields.years, searchYears: it.search && it.search.years });
+    say(!!it.name && !(it.fields && it.fields.years) && !(it.search && it.search.years), `Y4 at ${W}: no range stores no range: the need's first search carries no years`, { name: it.name, fieldsYears: it.fields && it.fields.years, searchYears: it.search && it.search.years, stored: Object.keys(st.store), step: await p.evaluate(() => (document.querySelector("#view .scr .o01nn") || {}).dataset?.step) });
     say(p.errs.length === 0, `Y3, Y4 at ${W}: no page error`, p.errs); await p.close(); } catch (e) { say(false, `Y3, Y4 at ${W}: ran to its end`, String(e).split("\n")[0].slice(0, 220)); }
   /* the widths of the slider track: the same at both sizes (fixed width) */
 }

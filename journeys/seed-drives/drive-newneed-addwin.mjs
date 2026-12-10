@@ -26,7 +26,7 @@ async function open(mode, [w, h], st) {
     if (pa === "/api/v3/copy/clients") return J(200, { mode: "real", available: true, total: 1, offset: 0, limit: 50, clients: [CL("82001", "Invented Rail Works")] });
     if (pa.startsWith("/api/v3/copy/") || pa.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "not in this test" });
     if (pa === "/api/v3/state" && q.method() === "GET") return J(200, { docs: st.store, at: {}, me: { userId: "u-test", email: "invented.user@example.test" } });
-    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice(20)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t1" }); }
+    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t1" }); }
       return key in st.store ? J(200, { value: st.store[key], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document under this key" } }); }
     return J(503, { error: { code: "unavailable", message: "the service is not reached in this test" } }); });
   await p.goto((mode === "sample" ? SAMPLE : REAL) + "?view=o01-newneed&nopdl=1&chrome=0" + (mode === "sample" ? "&nostore=1" : ""), { waitUntil: "load" }); await p.waitForTimeout(1500);
@@ -95,7 +95,7 @@ for (const mode of MODES) for (const sz of SIZES) { const tag = `${mode} ${sz[0]
           say(!!L8 && L8.nums.join(",") === "0,3,5,7,8,10" && L8.rm.includes(8), `S8 ${tag}: a click on the empty place 8 adds the level 8, with its cross`, L8);
           await clk(p, `#view [data-cr-win] [data-cr-scale] [data-s-rmlv="${L8.nums.indexOf(8)}"]`); await W(p); const L9 = await lev(p, "#view [data-cr-win] [data-cr-scale]");
           say(!!L9 && L9.nums.join(",") === "0,3,5,7,10", `S9 ${tag}: its cross removes the level 8`, L9);
-          const ed = p.locator("#view [data-cr-win] [data-cr-scale] [data-s-ed='lv'] >> nth=2"); await ed.click(); await p.keyboard.press("Meta+A"); await p.keyboard.type("Invented five from the window"); await W(p);
+          const ed = p.locator("#view [data-cr-win] [data-cr-scale] [data-s-ed='lv'] >> nth=2"); await ed.click(); await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("Invented five from the window"); await W(p);
           stepsSet = (await lev(p, "#view [data-cr-win] [data-cr-scale]")).texts; say(stepsSet[2] === "Invented five from the window", `S9b ${tag}: a level text is typed in the window`, stepsSet);
           if (OUT && sz[0] === 1440 && mode === "sample") await p.screenshot({ path: path.join(OUT, "built-06-window-levels.png") }); }
       } else say(!a.scale && a.least, `S10 ${tag} ${tp}: a must-have shows "The least to pass" and no scale`, { scale: a.scale, least: a.least });
@@ -123,7 +123,7 @@ for (const mode of MODES) for (const sz of SIZES) { const tag = `${mode} ${sz[0]
     await p.fill(`#view [data-s-rbody="${rid}"] [data-s-rname]`, "Invented words renamed"); await p.fill(`#view [data-s-rbody="${rid}"] [data-s-rdef]`, "Invented definition edited in place."); await W(p);
     await clk(p, `${RS} [data-s-lvn="8"]`); await W(p); const R2 = await lev(p, RS); say(!!R2 && R2.nums.join(",") === "0,3,5,7,8,10", `S22 ${tag}: in the row a click on the empty place 8 adds the level 8`, R2);
     await clk(p, `${RS} [data-s-rmlv="${R2.nums.indexOf(8)}"]`); await W(p); const R3 = await lev(p, RS); say(!!R3 && R3.nums.join(",") === "0,3,5,7,10", `S23 ${tag}: its cross removes it`, R3);
-    { const ed = p.locator(`${RS} [data-s-ed='lv'] >> nth=2`); await ed.click(); await p.keyboard.press("Meta+A"); await p.keyboard.type("Invented five in the row"); await p.keyboard.press("Tab"); await W(p); }
+    { const ed = p.locator(`${RS} [data-s-ed='lv'] >> nth=2`); await ed.click(); await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("Invented five in the row"); await p.keyboard.press("Tab"); await W(p); }
     await clk(p, `#view [data-s-ropen="${rid}"]`); await W(p); await clk(p, `#view [data-s-ropen="${rid}"]`); await W(p); const R4 = await lev(p, RS);
     say(!!R4 && R4.texts[2] === "Invented five in the row", `S23b ${tag}: the level text typed in the row is still there after a fold`, R4 && R4.texts);
     if (OUT && sz[0] === 1440 && mode === "sample") { await p.evaluate(sel => { const b = document.querySelector(sel); if (b) b.scrollIntoView({ block: "center" }); }, RS); await p.waitForTimeout(300); await p.screenshot({ path: path.join(OUT, "built-05-row-levels.png") }); }

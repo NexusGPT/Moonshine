@@ -7,6 +7,9 @@
    the closed needs, the CRM share of the needs other than the first, the dates of the replies. */
 (function () {
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
+  const PHONE = window.matchMedia("(max-width:760px)");
+  /* a top bar action of the phone (data-ds-px) clicks the header's button of the same name */
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".top [data-ds-px]"); if (!b) return; const t = document.querySelector(`#view .o01ds-hd [data-s-${b.dataset.dsPx}]`); if (t) t.click(); });
   let XX; const data = K => XX || (XX = window.O01(K));
   /* closed-everywhere r1 (K4) and open-rule: the Dashboard, Home and the client page ask the doorway of the data layer
      (data.js window.O01NEEDSHUT); no rule, outcome word or day format is kept here. */
@@ -166,7 +169,7 @@
     else { const bo = STEPS.map((_, i) => X.needs.reduce((a, n) => a + crmOf(K, X, n, cnt(n, p))[i], 0)); layers = [{ col: "var(--chart)", v: c.map((v, i) => v - bo[i]) }, { col: "#374151", v: bo }]; leg = `<span><i style="background:var(--chart)"></i><em class="nm" data-tip="${window.APPSERVICE.searchHead}">${window.APPSERVICE.searchHead}</em><b class="num">${layers[0].v[0]}</b></span><span><i style="background:#374151"></i><em class="nm" data-tip="CRM">CRM</em><b class="num">${bo[0]}</b></span>`; }
     return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${X.count(X.needs)} needs · ${perL().toLowerCase()}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
         <div class="o01seg o01ds-sp" data-tip="Split the ribbon">${[["client", "Client"], ["source", "Source"]].map(([id, l]) => `<button class="${D.split === id ? "on" : ""}" data-s-split="${id}">${l}</button>`).join("")}</div></div>
-      <div class="o01flow o01ds-fl">${F.svg(layers, { h: 150, glow: true })}<div class="o01fcs">${STEPS.map((l, i) => F.col(K, sz === "x" ? l : SHORT[i], SIC[i], c[i], i ? c[i - 1] : 0, `data-s-k="step" data-s-a="${i}"`, D.pn && D.pn.k === "step" && D.pn.a === i)).join("")}</div></div>
+      <div class="o01flow o01ds-fl">${F.svg(layers, { h: 150, glow: true })}<div class="o01fcs">${STEPS.map((l, i) => F.col(K, sz === "x" ? l : SHORT[i], SIC[i], c[i], i ? c[i - 1] : 0, `data-s-k="step" data-s-a="${i}" style="--w:${c[0] ? Math.min(1, c[i] / c[0]).toFixed(3) : 0}"`, D.pn && D.pn.k === "step" && D.pn.a === i)).join("")}</div></div>
       <div class="o01ft o01ds-hint">${K.ic("info")}Click a step to see its people</div>`;
   };
   T.states = (K, X, sz) => {
@@ -337,6 +340,8 @@
     title: "Dashboard", icon: "layout-dashboard", nav: "o01-dash",
     states: [["loaded", "The team, last 30 days"], ["step", "A funnel step, panel beside"], ["full", "The panel expanded"], ["tile", "A tile, panel beside"], ["edit", "Edit"], ["add", "The tile library"], ["period", "This week"]],
     crumbs: K => `<b>Dashboard</b>${D.edit ? `${K.ic("chevron-right")}<b>Edit</b>` : ""}`,
+    /* on a phone (760 px or less) the client filter and Edit of the header are the top bar's other actions: each one clicks the header's own button */
+    acts: K => !PHONE.matches || D.edit ? "" : `<button class="btn" data-ds-px="cli">${K.ic("building-2")}<span class="lbl">${D.client ? K.esc(D.client) : "All clients"}</span></button><button class="btn" data-ds-px="edit">${K.ic("pencil")}<span class="lbl">Edit the dashboard</span></button>`,
     html(K, st) {
       const X0 = data(K); KK = K; UPD = upd();
       /* No tile of zeros is drawn while nothing exists. */
@@ -381,7 +386,9 @@
         addEventListener("pointermove", mv); addEventListener("pointerup", up);
       });
       root.addEventListener("click", e => {
-        const po = e.target.closest("[data-s-person]"); if (po) { e.stopPropagation(); return K.go("o01-person", undefined, "p=" + po.dataset.sPerson); }
+        /* on a phone the panel is a sheet: a tap on its backdrop (the box around it) closes it */
+        if (PHONE.matches && e.target === w && w.classList.contains("open")) { D.pn = null; D.lib = false; D.full = false; return again(K); }
+        const po =e.target.closest("[data-s-person]"); if (po) { e.stopPropagation(); return K.go("o01-person", undefined, "p=" + po.dataset.sPerson); }
         const on = e.target.closest("[data-s-open]"); if (on) { const i = +on.dataset.sOpen, NO = window.O01NEED; if (!X.needs[i]) return;
           /* v3-need's handle opens the need by its key and goes to its page; without it, the menu link data-go opens it after these lines */
           if (NO && typeof NO.open === "function" && typeof NO.key === "function" && NO.open(NO.key(X.needs[i]))) { e.stopPropagation(); return; }

@@ -146,7 +146,7 @@
       }
       let ok = false;
       try { const r = await fetch("/api/auth/sign-out", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: "{}" }); ok = r.ok; } catch (e) { ok = false; }
-      if (ok) { location.replace("/app/ui/index.html"); return; }
+      if (ok) { if (window.AppStore && typeof window.AppStore.clearOutbox === "function") window.AppStore.clearOutbox(); location.replace("/app/ui/index.html"); return; } /* the person's outbox entries leave with the person */
       busy = false; hide(true); K.toast("Sign-out did not work. Try again.");
     }
     document.addEventListener("click", e => {
@@ -273,5 +273,125 @@
   /* 6 Dec (judge of the client page, fault 11): the main box hides what sticks out sideways (a panel waiting off screen); a focus jump or a script
      must never leave it scrolled there. Scroll events do not bubble, so this listens in the capture phase. */
   document.addEventListener("scroll", e => { const m = e.target; if (m && m.classList && m.classList.contains("main") && m.scrollLeft) m.scrollLeft = 0; }, true);
+})();
+
+/* The phone (a window of 760 px or less; the rules are in phone.css). Drawn only while the window is that narrow, and taken away when it
+   widens, so a wide window keeps every element it had.
+   - The bottom bar: Home, Needs, People and Inbox are the side bar's own items (their label, icon and count, read from the side bar each
+     time it changes), then "More".
+   - "More" shows the side bar itself as a sheet from the bottom, in the browser's top layer over the dark, blurred backdrop: its search
+     box, Dashboard, Sequences, the Clients tree, Connections, Team and the account row (phone.css hides the brand and the four items of
+     the bottom bar). A tap on the backdrop, a swipe down, Escape or a move to another screen closes it; the focus goes into the sheet
+     and back to "More".
+   - The top bar: a back arrow to the breadcrumb's parent (its last link), else the product mark; the page's name (the last breadcrumb
+     item); the page's main action (its primary button in the top bar, else the page's own element marked data-phone-main) as one
+     button; the other actions of the top bar in one "more actions" sheet that clicks the action itself.
+   - A menu of a screen (.o01menu) and the kit's small menu (#pop) open as sheets from the bottom in the top layer. */
+(function () {
+  const K = window.APP, app = document.getElementById("app"), top = document.getElementById("top"), side = document.querySelector(".side");
+  if (!K || !app || !top || !side || !window.matchMedia) return;
+  const MQ = window.matchMedia("(max-width:760px)"), esc = K.esc;
+  const BAR = ["o01-home", "o01-needs", "o01-people", "o01-inbox"];
+  const show = el => { try { if (!el.matches(":popover-open")) el.showPopover(); return true; } catch (e) { return false; } };
+  const hide = el => { try { if (el.matches(":popover-open")) el.hidePopover(); } catch (e) { /* already closed */ } };
+  const lift = el => { if (!el.hasAttribute("popover")) el.setAttribute("popover", "manual"); return show(el); };
+  const drop = el => { hide(el); el.removeAttribute("popover"); };
+  let bar = null, sheet = null, sig = "";
+  /* ---- the bottom bar ---- */
+  const sideItem = go => side.querySelector(`.nav .ni[data-go="${go}"]`);
+  function drawBar() {
+    if (!bar) return;
+    const cur = (window.SCREENS && window.SCREENS[document.body.dataset.cur] || {}).nav || document.body.dataset.cur;
+    const items = BAR.map(go => { const a = sideItem(go); if (!a) return ""; const ic = a.querySelector("svg,.ic"), t = a.querySelector(".t"), c = a.querySelector(".cnt");
+      return `<a class="o01bb-i${go === cur ? " on" : ""}" data-go="${go}"${go === cur ? ` aria-current="page"` : ""}><span class="o01bb-ic">${ic ? ic.outerHTML : ""}${c && c.textContent.trim() ? `<span class="cnt">${esc(c.textContent.trim())}</span>` : ""}</span><span class="o01bb-t">${esc(t ? t.textContent : "")}</span></a>`; }).join("")
+      + `<button type="button" class="o01bb-i${sheetOpen() ? " on" : ""}" data-bb-more aria-haspopup="dialog" aria-expanded="${sheetOpen()}">${K.ic("ellipsis")}<span class="o01bb-t">More</span></button>`;
+    if (items === sig) return; sig = items; bar.innerHTML = items; K.icons();
+  }
+  /* ---- the sheet of "More": the side bar ---- */
+  const sheetOpen = () => side.matches(":popover-open");
+  const moreBtn = () => bar && bar.querySelector("[data-bb-more]");
+  function openMore() { if (!lift(side)) return; side.classList.add("o01sheet-on"); side.scrollTop = 0; const f = side.querySelector(".sfield, a, button"); if (f) f.focus({ preventScroll: true }); sig = ""; drawBar(); }
+  function closeMore(back) { if (!sheetOpen()) return; side.style.transform = ""; hide(side); side.classList.remove("o01sheet-on"); sig = ""; drawBar(); const m = moreBtn(); if (back && m) m.focus(); }
+  /* ---- the top bar ---- */
+  const lastCrumb = c => { const els = [...c.children].filter(e => !e.classList.contains("ic") && e.tagName !== "svg" && e.textContent.trim()); return els[els.length - 1]; };
+  const actLabel = b => (b.getAttribute("aria-label") || b.dataset.tip || b.textContent || "").replace(/\s+/g, " ").trim();
+  const others = () => [...top.querySelectorAll(".tacts > :is(button,a)")].filter(b => !b.matches("[data-act=help], .btn.pri, [data-o01tb]") && actLabel(b));
+  function drawTop() {
+    const c = top.querySelector(".crumbs"); if (!c || top.querySelector("[data-o01tb]")) return;
+    const parents = [...c.querySelectorAll("a[data-go]")], up = parents[parents.length - 1], name = lastCrumb(c), B = window.APPBRAND || {};
+    const lead = up ? `<button type="button" class="o01tb-back" data-o01tb aria-label="Back to ${esc(up.textContent.trim())}">${K.ic("arrow-left")}</button>`
+      : `<span class="o01tb-mark" data-o01tb>${B.logo ? `<img src="${esc(B.logo)}" alt="${esc(B.name || "")}">` : `<span class="logo mark" data-brand-mark aria-hidden="true"></span>`}</span>`;
+    c.insertAdjacentHTML("beforebegin", lead + `<b class="o01tb-name" data-o01tb>${esc(name ? name.textContent.trim() : "")}</b>`);
+    const acts = top.querySelector(".tacts"); if (!acts) return;
+    if (!acts.querySelector(".btn.pri")) { const m = document.querySelector("#view [data-phone-main]"); if (m) acts.insertAdjacentHTML("beforeend", `<button type="button" class="btn pri" data-o01tb data-o01tb-main>${m.querySelector("svg,.ic") ? m.querySelector("svg,.ic").outerHTML : ""}<span class="lbl">${esc(actLabel(m))}</span></button>`); }
+    if (others().length) acts.insertAdjacentHTML("beforeend", `<button type="button" class="btn icon o01tb-more" data-o01tb data-o01tb-acts aria-haspopup="dialog" aria-label="More actions">${K.ic("ellipsis-vertical")}</button>`);
+    if (window.APPMARK && typeof window.APPMARK.draw === "function") window.APPMARK.draw(top);
+    K.icons(); fit();
+  }
+  /* the main action shows its label when the page's name keeps room; else its icon only */
+  function fit() { const n = top.querySelector(".o01tb-name"), p = top.querySelector(".tacts .btn.pri"); if (!n || !p) return; p.classList.remove("o01tb-io"); if (n.clientWidth < 96 && n.scrollWidth > n.clientWidth) p.classList.add("o01tb-io"); }
+  /* ---- a sheet of this file: the other actions of the top bar ---- */
+  let acts = null;
+  function openActs(from) {
+    const list = others(); if (!list.length) return;
+    acts = document.createElement("div"); acts.className = "o01ps"; acts.setAttribute("role", "dialog"); acts.setAttribute("aria-label", "More actions");
+    acts.innerHTML = `<div class="o01ps-grip"></div>${list.map((b, i) => `<button type="button" class="o01ps-i" data-ps="${i}">${b.querySelector("svg,.ic") ? b.querySelector("svg,.ic").outerHTML : ""}<span>${esc(actLabel(b))}</span></button>`).join("")}`;
+    acts._from = from; acts._list = list; document.body.appendChild(acts); lift(acts); K.icons();
+    const f = acts.querySelector("button"); if (f) f.focus();
+  }
+  function closeActs(back) { if (!acts) return; const a = acts; acts = null; drop(a); a.remove(); if (back && a._from && a._from.isConnected) a._from.focus(); }
+  /* ---- a screen's menu and the kit's small menu ---- */
+  function liftMenus() {
+    if (!MQ.matches) return;
+    document.querySelectorAll("#view .o01menu:not([popover])").forEach(lift);
+    const p = document.getElementById("pop");
+    if (p) { if (p.classList.contains("on")) { if (!p.matches(":popover-open")) { drop(p); lift(p); } } else if (p.hasAttribute("popover")) drop(p); }
+  }
+  /* ---- on and off with the width ---- */
+  function on() {
+    if (!bar) { bar = document.createElement("nav"); bar.className = "o01bb"; bar.setAttribute("aria-label", "Places"); app.appendChild(bar); sig = ""; }
+    if (!side.hasAttribute("popover")) side.setAttribute("popover", "manual");
+    drawBar(); drawTop(); liftMenus();
+  }
+  function off() {
+    closeMore(false); closeActs(false); if (bar) { bar.remove(); bar = null; } side.removeAttribute("popover"); side.classList.remove("o01sheet-on");
+    top.querySelectorAll("[data-o01tb]").forEach(e => e.remove());
+    document.querySelectorAll(".o01menu[popover]").forEach(drop); const p = document.getElementById("pop"); if (p && p.hasAttribute("popover")) drop(p);
+  }
+  const apply = () => (MQ.matches ? on() : off());
+  MQ.addEventListener("change", apply);
+  /* a new screen (the kit draws the top bar again) or a new count in the side bar */
+  let lastView = document.body.dataset.cur;
+  new MutationObserver(() => { if (!MQ.matches) return; if (document.body.dataset.cur !== lastView) { lastView = document.body.dataset.cur; closeMore(false); closeActs(false); } drawTop(); drawBar(); }).observe(top, { childList: true });
+  new MutationObserver(() => { if (MQ.matches) drawBar(); }).observe(side.querySelector(".nav") || side, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+  new MutationObserver(liftMenus).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("resize", () => { if (MQ.matches) fit(); });
+  /* the clicks: More, the bottom bar, the top bar's own buttons, and a tap on a backdrop (the click lands on the lifted box, outside its content) */
+  const outside = (el, e) => { const r = el.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  const screenEsc = () => { const id = document.body.dataset.cur, s = (window.SCREENS || {})[id]; if (s && s.esc) s.esc(K); };
+  document.addEventListener("click", e => {
+    if (!MQ.matches) return; const t = e.target;
+    if (t.closest("[data-bb-more]")) { e.stopPropagation(); return sheetOpen() ? closeMore(true) : openMore(); }
+    if (t === side && outside(side, e)) { e.stopPropagation(); return closeMore(true); }
+    if (sheetOpen() && t.closest(".side [data-act=cmd]")) closeMore(false);
+    if (acts && t === acts && outside(acts, e)) { e.stopPropagation(); return closeActs(true); }
+    const ps = t.closest(".o01ps [data-ps]"); if (ps && acts) { e.stopPropagation(); const b = acts._list[+ps.dataset.ps]; closeActs(false); if (b && b.isConnected) b.click(); return; }
+    if (t.closest("[data-o01tb-acts]")) { e.stopPropagation(); return openActs(t.closest("[data-o01tb-acts]")); }
+    if (t.closest("[data-o01tb-main]")) { e.stopPropagation(); const m = document.querySelector("#view [data-phone-main]"); if (m) m.click(); return; }
+    if (t.closest(".o01tb-back")) { e.stopPropagation(); const c = top.querySelector(".crumbs"), ups = c ? [...c.querySelectorAll("a[data-go]")] : []; if (ups.length) ups[ups.length - 1].click(); return; }
+    const mn = t.classList && t.classList.contains("o01menu") && t.matches(":popover-open") ? t : null; if (mn && outside(mn, e)) { e.stopPropagation(); return screenEsc(); }
+    const p = document.getElementById("pop"); if (p && t === p && p.matches(":popover-open") && outside(p, e)) { e.stopPropagation(); K.closePop(); const c = document.querySelector("[data-me-menu][aria-expanded=true]"); if (c) c.setAttribute("aria-expanded", "false"); }
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (!MQ.matches || e.key !== "Escape") return;
+    if (acts) { e.preventDefault(); e.stopImmediatePropagation(); return closeActs(true); }
+    if (sheetOpen() && !document.querySelector("#pop.on,#cmd.open")) { e.preventDefault(); e.stopImmediatePropagation(); return closeMore(true); }
+  }, true);
+  /* a swipe down on the sheet of "More" (from its top, the sheet not scrolled) closes it */
+  let y0 = null;
+  side.addEventListener("touchstart", e => { y0 = sheetOpen() && side.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  side.addEventListener("touchmove", e => { if (y0 == null) return; const d = e.touches[0].clientY - y0; side.style.transform = d > 0 ? `translateY(${d}px)` : ""; }, { passive: true });
+  side.addEventListener("touchend", e => { if (y0 == null) return; const d = (e.changedTouches[0] || {}).clientY - y0; y0 = null; side.style.transform = ""; if (d > 80) closeMore(true); });
+  apply();
 })();
 

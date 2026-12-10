@@ -536,3 +536,63 @@ a.o01ds-ra{flex-direction:row;align-items:center;gap:14px}
 .t-funnel .mh.o01ds-h2{flex-wrap:wrap;row-gap:6px}
 .t-funnel .mh.o01ds-h2 .o01ds-leg{order:5;flex:1 0 100%;margin-right:0;justify-content:flex-start}
 .t-funnel .mh .o01ds-sp{flex:none} /* the Client / Source switch never shrinks (r2: it was squeezed out of the card at 1280) */
+
+/* the dashboard on a phone: the period switch in three equal parts, the client filter and Edit in the top bar's other actions,
+   every tile of full width one under another, the funnel as a list of rows, the figures two by two, a chart 160 px high,
+   the panel of a step as a sheet from the bottom */
+@media (max-width:760px){
+  .o01ds,.o01ds.o01ds-ed{height:auto;min-height:0}
+  .o01ds-hd{flex-wrap:wrap;row-gap:10px;min-width:0}
+  .o01ds-hd h1{font-size:22px;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .o01ds-hd>.sp,.o01ds-hd>.o01f,.o01ds-hd>[data-s-edit],.o01ds-hd>.o01ds-up{display:none}
+  .o01ds-pt{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .o01ds-hd>.o01ds-per{order:5;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .o01ds-hd>.o01ds-per button{height:44px;justify-content:center;font-size:14px}
+  .o01ds-hd>.o01ds-fx{order:6;height:44px}
+  .o01ds-eh{padding:8px}
+  .o01ds-eh .btn{height:44px}
+  .o01ds .kbd,.o01ds kbd{display:none}
+  .o01ds-w,.o01ds-w.open{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .o01ds-g{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .o01ds-gd{display:none}
+  .o01ds-t{flex:none;min-height:0}
+  .o01ds-t .mh{min-height:44px;flex-wrap:wrap;row-gap:4px}
+  .o01ds-t .mh .o01seg button{height:44px;min-width:64px;justify-content:center;font-size:14px}
+  .o01ds-t .mh .o01seg{padding:4px}
+  .o01ds-b{flex:none;font-size:15px}
+  /* the funnel: a row for each step, its figure and its share, a bar under it in the chart colour */
+  .t-funnel .mh .o01ds-leg,.o01ds-hint{display:none}
+  .o01flow.o01ds-fl{height:auto;flex:none;overflow:visible}
+  .o01flow.o01ds-fl .o01fsvg{display:none}
+  .o01flow.o01ds-fl .o01fcs{position:static;display:flex;flex-direction:column;padding:0 14px 4px}
+  .o01flow.o01ds-fl .o01fc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:6px;min-height:48px;padding:8px 0;border-left:0;border-top:1px solid var(--line-2)}
+  .o01flow.o01ds-fl .o01fc:first-child{border-top:0}
+  .o01flow.o01ds-fl .o01fc:hover{background:none}
+  .o01flow.o01ds-fl .o01fc .l{font-size:14px;color:var(--text)}
+  .o01flow.o01ds-fl .o01fc .v{flex-direction:row;align-items:center;gap:8px}
+  .o01flow.o01ds-fl .o01fc .v b{font-size:17px}
+  .o01flow.o01ds-fl .o01fc::before{content:"";grid-column:1 / 3;grid-row:2;height:6px;border-radius:var(--pill-r);background:linear-gradient(var(--chart),var(--chart)) 0 0 / calc(var(--w,0) * 100%) 100% no-repeat,var(--inset)}
+  /* the figures of a tile two by two */
+  .o01ds-stl,.o01ds-wk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .o01ds-stl a,.o01ds-wk a{min-height:44px;justify-content:center;padding:6px 8px}
+  .o01ds-stl a small,.o01ds-wk small{font-size:13px}
+  .o01ds-sl a{height:44px;font-size:14px;padding:0 12px}
+  .o01ds-cl{height:44px;font-size:14px;padding:0 12px}
+  .o01ds-rl{padding-bottom:4px}
+  .o01ds-rl .lnk{min-height:44px;font-size:14px}
+  .o01ds-mr:not(.th),.o01ds-cr{flex:none;min-height:48px;height:auto;max-height:none}
+  .o01ds-big small{font-size:14px}
+  .o01ds-bars,.o01ds .o01bars{height:160px;min-height:0;flex:none}
+  /* the panel of a step or a tile, the library of tiles: a sheet from the bottom over the darkened backdrop */
+  .o01ds-w.open::before{content:"";position:fixed;inset:0;z-index:40;background:rgba(15,17,21,.5);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  .o01ds-pn,.o01ds-w.full .o01ds-pn{position:fixed;inset:auto 0 0 0;z-index:41;height:auto;max-height:85vh;max-height:85dvh;margin:0;border-radius:var(--r) var(--r) 0 0;box-shadow:var(--sh-lg);padding-bottom:env(safe-area-inset-bottom)}
+  .o01ds-pn header .btn{min-width:44px;height:44px;justify-content:center}
+  .o01ds-pn header [data-s-full]{display:none}
+  .o01ds-pn .btn{min-height:44px;min-width:44px;justify-content:center}
+  .o01ds-pn footer{flex-wrap:wrap;row-gap:8px}
+  .o01ds-pn footer .btn{flex:1 0 100%;height:44px}
+  .o01ds-pn footer .o01ds-ft{font-size:13px}
+  /* a bar's parts are drawn only: the figures under the bar open the same list */
+  .o01ds-sb a,.o01ds-stb a{pointer-events:none}
+  .o01ds-big .o01ds-bg,.o01ds-big>a{min-height:44px;display:inline-flex;align-items:center}
+}

@@ -536,3 +536,124 @@ button.o01cr-sh:hover b{color:var(--blue-ink)}
 /* a must-have's mark reads "Yes or no" with its shield, as in the New need step */
 .o01cr-g16 .gatew{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .o01cr-g16 .gatew .ic{width:12px;height:12px}
+
+/* Criteria on a phone (a window of 760 px or less): one column, the list first, one card per criterion (its name, its type pill, its weight at the
+   right; a tap opens its editor as a sheet, screen-criteria.js), then the weights and "How a score is computed" with its rows one under another.
+   The editor and "Add criteria" are sheets from the bottom over the dark, blurred backdrop. The calibration's head is not shown: its line sits
+   under the top bar (calib-dock.css). */
+@media (max-width:760px){
+  .o01yt>.o01yh{flex-wrap:wrap;row-gap:4px;height:auto}
+  .o01yt>.o01yh>.tt{flex:1 1 0;min-width:0}
+  .o01yt>.o01yh>.muted{flex:1 1 100%;min-width:0;font-size:13px;white-space:normal}
+  .o01yt>.o01yh>.btn{height:44px}
+  .o01crc>.o01yh{display:none}
+  .o01yt .lnk.o01cr-back{min-height:44px;display:inline-flex;align-items:center}
+  /* the search criteria: the chips wrap; each one a tap of 44 px */
+  .o01ys .o01dh{flex-wrap:wrap;row-gap:8px;align-items:center}
+  .o01ys .o01dh>b{flex:1 1 100%;font-size:15px}
+  .o01ys .o01dh>small{display:none}
+  .o01ys .o01dh>.chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .o01ys .o01dh>.lnk,.o01ys .o01ymore{min-height:44px;display:inline-flex;align-items:center}
+  .o01ys .o01dh>.lnk{padding:0 8px}
+  .o01ysg .chip{min-height:44px}
+  /* one column: the list, then the weights and the score */
+  .o01yg{grid-template-columns:minmax(0,1fr)}
+  .o01yr2{min-width:0}
+  /* the list: its head, then one card per criterion */
+  .o01ya.o01cr-g16{padding:0;background:transparent;border:0;box-shadow:none;overflow:visible}
+  .o01ya.o01cr-g16>.mh{flex-wrap:wrap;row-gap:6px;padding:0 0 8px}
+  .o01ya.o01cr-g16>.mh h3{font-size:17px}
+  .o01ya.o01cr-g16>.mh .muted{margin-left:0;font-size:13px}
+  .o01ya.o01cr-g16>.mh [data-cr-wnote]{flex:1 1 100%}
+  .o01ya.o01cr-g16>.mh .btn{height:44px;font-size:14px}
+  .o01ya.o01cr-g16 .t5,.o01ya.o01cr-g16 .t5 tbody{display:flex;flex-direction:column;gap:12px}
+  .o01ya.o01cr-g16 .t5 thead,.o01ya.o01cr-g16 .t5 tr.g5-band,.o01ya.o01cr-g16 .t5 tr.g5-u{display:none}
+  .o01ya.o01cr-g16 .t5 tr.r{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;row-gap:6px;min-height:64px;padding:12px 14px;background:var(--canvas);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh-xs);cursor:pointer}
+  .o01ya.o01cr-g16 .t5 tr.r.on td{background:none}
+  .o01ya.o01cr-g16 .t5 tr.r>td{display:block;padding:0;border:0;min-width:0}
+  .o01ya.o01cr-g16 .t5 td.g5-cc{grid-column:1;grid-row:1}
+  .o01ya.o01cr-g16 .t5 td.g5-cc b{font-size:15px;line-height:1.3}
+  .o01ya.o01cr-g16 .t5 td.g5-cc small{display:none}
+  .o01ya.o01cr-g16 .t5 td.g5-cc::after{display:inline-flex;align-items:center;height:22px;margin-top:6px;padding:0 9px;border-radius:var(--pill-r);font-size:12.5px;font-weight:600;white-space:nowrap}
+  .o01ya.o01cr-g16 .t5 tr[data-type=must] td.g5-cc::after{content:"Must-have";background:var(--ink);color:#fff}
+  .o01ya.o01cr-g16 .t5 tr[data-type=nice] td.g5-cc::after{content:"Scored";background:var(--blue-soft);color:var(--blue-ink)}
+  .o01ya.o01cr-g16 .t5 td.nr{grid-column:2;grid-row:1;text-align:right}
+  .o01ya.o01cr-g16 .t5 td.nr b{font-size:17px}
+  .o01ya.o01cr-g16 .t5 tr.r>td.nr small{font-size:12px}
+  .o01ya.o01cr-g16 .t5 tr.r>td.g5-go{display:none}
+  .o01ya.o01cr-g16 .t5 tr.addrow{display:block}
+  .o01ya.o01cr-g16 .t5 tr.addrow>td{display:block;padding:0;border:0}
+  .o01ya.o01cr-g16 .t5 tr.addrow button{width:100%;height:44px;justify-content:center;font-size:15px}
+  /* the weights and "How a score is computed" */
+  .o01yr2 .o01yc{padding:14px}
+  .o01wl div{grid-template-columns:minmax(0,1fr) 72px 40px}
+  .o01wl span{font-size:15px}
+  .o01ybtn .btn{height:44px;font-size:15px}
+  .o01yc .mh .btn.icon{width:44px;height:44px}
+  .o01ywho .t b{font-size:15px}
+  .o01yx{font-size:14px}
+  .o01yx>div,.o01yx>div.th{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:4px;column-gap:8px;padding:10px 12px}
+  .o01yx>div>span:first-child{grid-column:1 / -1;text-align:left}
+  .o01yx>div>span{text-align:left}
+  .o01yx>div>span:nth-child(3){display:none}
+  .o01yx>div>span.e{font-weight:600;color:var(--ink)}
+  .o01yx>div.th>span:first-child{display:none}
+  .o01yx .m{grid-column:2 / 5;text-align:left}
+  .o01yx>div.sum>span:first-child{grid-column:1 / 2}
+  .o01yx>div.sum>span:empty{display:none}
+  .o01yx>div.sum>span:nth-child(4){grid-column:3}
+  .o01yx>div.sum>span:nth-child(5){grid-column:4}
+  .o01yform{font-size:13px}
+  /* the editor and "Add criteria": a sheet from the bottom, its main button of full width at its bottom */
+  .o01cr-veil[popover]:popover-open{align-items:flex-end;justify-content:stretch;padding:0;overflow:hidden}
+  .o01cr-veil.o01cr-g16{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .o01cr-veil>.win.one.g5,.o01cr-veil>.rb-win{width:100%!important;max-width:none;height:auto;max-height:85vh;max-height:85dvh;margin:0;overflow:auto;overscroll-behavior:contain;padding:16px 16px calc(16px + env(safe-area-inset-bottom));border-radius:var(--r) var(--r) 0 0;animation:o01sheet .22s var(--ease) both}
+  .o01cr-g16 .ed-head{flex-wrap:nowrap}
+  .o01cr-g16 .ed-head>.x.big{order:9;width:44px;height:44px}
+  .o01cr-g16 .name{flex:1 1 0;height:44px;font-size:16px}
+  .o01cr-g16 .g5-two{grid-template-columns:minmax(0,1fr);gap:16px}
+  .o01cr-g16 .g5-gen{flex-wrap:wrap}
+  .o01cr-g16 .g5-tabs{flex-wrap:wrap}
+  .o01cr-g16 .g5-tab,.o01cr-g16 .seg2 button,.o01cr-g16 .g5-seg button,.o01cr-g16 .mini,.o01cr-g16 .mini.wide,.o01cr-g16 .g5-tabs .mini.wide{height:44px;min-width:44px;font-size:14px}
+  .o01cr-g16 .chip{min-height:44px}
+  .o01cr-g16 .chip button{width:32px;height:44px;justify-content:center;align-items:center}
+  .o01cr-g16 .num{width:44px;height:44px;font-size:16px}
+  .o01cr-g16 .txt{height:44px}
+  .o01cr-g16 .o01cr-notes summary{min-height:44px;display:flex;align-items:center}
+  .o01cr-g16 .addp{flex-direction:column}
+  .o01cr-g16 .addp button{min-height:52px}
+  .o01cr-g16 .desc,.o01cr-g16 .txt,.o01cr-g16 .sel,.o01cr-g16 .ask,.o01cr-g16 .kw,.o01cr-g16 .pk-in input{font-size:16px}
+  .o01cr-g16 .desc,.o01cr-g16 .sel{height:44px}
+  .o01cr-g16 .wt button,.o01cr-g16 .x{width:44px;height:44px}
+  .o01cr-g16 .cb{height:44px;justify-content:center}
+  .o01cr-g16 .ed-foot{flex-wrap:wrap;position:sticky;bottom:calc(-16px - env(safe-area-inset-bottom));margin:0 -16px calc(-16px - env(safe-area-inset-bottom));padding:10px 16px calc(12px + env(safe-area-inset-bottom));background:var(--canvas)}
+  .o01cr-g16 .ed-foot>.sp{display:none}
+  .o01cr-g16 .ed-foot>.keep{flex:1 1 100%;min-height:44px}
+  .o01cr-g16 .ed-foot>.cb{flex:1 1 0}
+  .o01cr-g16 .ed-foot>.cb.pri{order:9;flex:1 1 100%;width:100%}
+  .o01cr-g16 .pk-g{grid-template-columns:minmax(0,1fr)}
+  .o01cr-g16 .pk-opt{min-height:52px}
+  .o01cr-g16 .pk-in{height:auto;min-height:44px;flex-wrap:wrap;padding:6px 10px}
+  .o01cr-g16 .pk-in .cb.pri{order:9;flex:1 1 100%}
+  .o01cr-g16 .cond.many{display:flex}
+  .o01cr-g16 .cond .cg{flex-wrap:wrap}
+  .o01cr-g16 .cond .chips{flex:1 1 100%;min-width:0}
+  .o01cr-g16 .kw{min-height:44px}
+  .o01cr-g16 .cond .jn{height:44px;margin-left:0;padding:0 12px;line-height:44px}
+  .o01cr-g16 .cond .neg{height:44px;font-size:14px}
+  .rb-win .rb-by{height:44px;font-size:14px}
+  .rb-win .rb-hd .x{width:44px;height:44px}
+  .rb-win .rb-t{font-size:16px}
+  .rb-win .rb-act .cb{flex:1 1 100%}
+  .rb-two{display:flex;flex-direction:column}
+  .rb-n{max-width:none;font-size:15px}
+  .rb-l{flex-wrap:wrap;height:auto;min-height:48px;padding:4px 8px}
+  .rb-op,.rb-r .x{width:44px;height:44px}
+  .rb-win .rb-ft{flex-wrap:wrap;gap:8px}
+  .rb-win .rb-ft>.sp{display:none}
+  .rb-win .rb-ft>.muted{flex:1 1 100%}
+  .rb-win .rb-ft>.cb{flex:1 1 0}
+  .rb-win .rb-ft>.cb.pri{order:9;flex:1 1 100%}
+  @media (prefers-reduced-motion:reduce){.o01cr-veil>.win.one.g5,.o01cr-veil>.rb-win{animation:none}}
+}
+

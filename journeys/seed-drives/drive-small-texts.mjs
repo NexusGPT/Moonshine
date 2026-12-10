@@ -7,7 +7,7 @@
 // S3 Clients list foot: the count and the sort only (no "drawn as you scroll").
 // S4 Client page with no client named: plain words that the client was not found, a button to the Clients list that opens it;
 //    neither "address" nor "copy" in the card.
-// S5 Client page: the label reads "In the CRM since <year>".   S6 Contacts tab: the foot reads "From the CRM." (or "From the CRM. <n> ... left out.").
+// S5 Client page (Brivane Group, a client of the invented copy): the label reads "In the CRM since <year>".   S6 Contacts tab: the foot reads "From the CRM." (or "From the CRM. <n> ... left out.").
 import "./lib/env.mjs";
 import path from "node:path";
 const APP_BASE = process.env.APP_BASE || "http://localhost:5527/app/ui/index.html";
@@ -102,12 +102,12 @@ for (const [W, H] of [[1440, 900], [1280, 800]]) {
 
   /* ---------- S5, S6 client page labels ---------- */
   await step("S5 Client page: the label reads \"In the CRM since <year>\"",
-    async () => { await pg.goto(U("view=o01-client&client=" + encodeURIComponent("Northvale Grid")), { waitUntil: "load" }); await pg.waitForFunction(() => { const s = document.querySelector("#view .scr.v-o01-client"); return !!s && !s.querySelector(".o01cl2-load"); }, null, { timeout: 20000 }); await pg.waitForTimeout(500); },
+    async () => { await pg.goto(U("view=o01-client&client=" + encodeURIComponent("Brivane Group")), { waitUntil: "load" }); await pg.waitForFunction(() => { const s = document.querySelector("#view .scr.v-o01-client"); return !!s && !s.querySelector(".o01cl2-load"); }, null, { timeout: 20000 }); await pg.waitForTimeout(500); },
     async () => { const t = await pg.locator('[data-tip="The day the client entered the CRM"]').allInnerTexts(); console.log(`  since ${W}: ${JSON.stringify(t)}`); return (t.length >= 1 && t.every(x => /^In the CRM since \d{4}$/.test(x.trim()))) || t; });
   await shot("s5-client-since", '[data-tip="The day the client entered the CRM"]');
   await step("S6 Contacts tab: the foot reads \"From the CRM.\"",
     async () => { await pg.evaluate(() => document.querySelector('.o01cl2-menu [data-cl2-tab="contacts"]').click()); await pg.waitForSelector(".o01cl2r-foot", { timeout: 15000 }); await pg.waitForTimeout(400); },
-    async () => { const t = (await pg.locator(".o01cl2r-foot").first().innerText()).replace(/\s+/g, " ").trim(); console.log(`  contacts foot ${W}: ${t}`); return (/^From the CRM(\. .+)?\.$/.test(t) && !/CRM/.test(t)) || t; });
+    async () => { const t = (await pg.locator(".o01cl2r-foot").first().innerText()).replace(/\s+/g, " ").trim(); console.log(`  contacts foot ${W}: ${t}`); return /^From the CRM(\. .+)?\.$/.test(t) || t; });
   await shot("s6-contacts-foot", '[data-cl2-card="contacts-tab"]');
   /* The strip's height and every tile's box as on the base 57b0e493 (same log, sample and real equal). */
   const DRAWN = { title: 83.0, big: 116.4 }, STRIP = { 1440: 84.1, 1280: 83.3 },

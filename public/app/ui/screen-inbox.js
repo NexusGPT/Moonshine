@@ -152,6 +152,12 @@
   const C = t => DD.c[t.id] || (DD.c[t.id] = { unread: !!t.unread, own: t.own, status: t.wait ? "waiting" : "answered", snooze: null, archived: false, need: t.need ? t.need.i : null, added: false, person: null, replies: [] });
   /* a change of the Inbox is written at once, not at the store's next round: it is kept across a reload that comes right after */
   /* the open conversation of this tab, kept for a reload */
+  const PHONE = () => !!(window.matchMedia && matchMedia("(max-width:760px)").matches);
+  const MN = () => PHONE() ? " o01menu" : ""; /* a menu of the screen opens as a sheet from the bottom on a phone (shell.js lifts .o01menu) */
+  /* the back link of the phone's breadcrumb closes the conversation before the kit draws the screen again */
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest("[data-ib-back]")) Object.assign(Q, { sel: null, prof: false, beside: null, draft: false, ai: null, menu: null, hmenu: false, more: false }); }, true);
+  /* the window crosses 760 px: the breadcrumb and the menus are drawn again for that width */
+  if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.body.dataset.cur === "o01-inbox" && window.APP && window.APP.redraw) window.APP.redraw(); });
   const SEL = { get: () => { try { return sessionStorage.getItem("app.inbox.sel") || ""; } catch (e) { return ""; } }, put: v => { try { sessionStorage.setItem("app.inbox.sel", v || ""); } catch (e) { /* no session storage: a reload opens the list alone */ } } };
   /* the change is in the store's waiting set at once, so a page that goes away a moment later still sends it (store.js, pagehide);
      the store writes one key after the other, each with the version the write before made */
@@ -224,7 +230,7 @@
   const mOpt = (on, attr, lead, a, b, c) => `<button class="${on ? "on" : ""}" ${attr} role="menuitemradio" aria-checked="${on}">${lead}<span class="t"><b>${a}</b>${b ? `<small>${b}</small>` : ""}</span><em class="num ${c ? "" : "z"}">${c}</em></button>`;
   function listHead(K, X, T) {
     const cnt = f => T.filter(f).length, tile = i => `<span class="tile xs t-soft">${K.ic(i)}</span>`, nd = Q.need != null ? X.needs[Q.need] : null;
-    const fb = (key, label, on, body) => `<span class="o01ib-mw"><button class="o01ib-fbt ${on ? "on" : ""}" data-s-menu="${key}" aria-haspopup="menu" aria-expanded="${Q.menu === key}"><span>${label}</span>${K.ic("chevron-down")}</button>${Q.menu === key ? `<div class="o01ib-mn o01ib-fm" role="menu">${body}</div>` : ""}</span>`;
+    const fb = (key, label, on, body) => `<span class="o01ib-mw"><button class="o01ib-fbt ${on ? "on" : ""}" data-s-menu="${key}" aria-haspopup="menu" aria-expanded="${Q.menu === key}"><span>${label}</span>${K.ic("chevron-down")}</button>${Q.menu === key ? `<div class="o01ib-mn${MN()} o01ib-fm" role="menu">${body}</div>` : ""}</span>`;
     return `<header class="o01ib-lh"><label class="o01in o01ib-q">${K.ic("search")}<input data-s-find data-surface-filter placeholder="Find a person" aria-label="Find a person" value="${K.esc(Q.q)}"></label>
       <div class="o01ib-fb" role="group" aria-label="Filters">
         ${fb("turn", Q.turn === "arch" ? "Archived" : Q.turn === "all" ? "Turn" : TURN.find(x => x[0] === Q.turn)[1], Q.turn !== "all", TURN.map(([id, l]) => mOpt(Q.turn === id, `data-s-turn="${id}"`, tile(id === "me" ? "user" : id === "col" ? "users" : id === "cand" ? "hourglass" : "layers"), l, "", cnt(t => id === "all" || turnOf(t) === id))).join("") + (archN() ? mOpt(Q.turn === "arch", `data-s-turn="arch"`, tile("archive"), "Archived", "", archN()) : ""))}
@@ -335,10 +341,10 @@
     const chip = Q.prof ? "" : n ? `<button class="o01ib-nc" data-s-prof data-tip="Open the profile">${LG(K, n, "xs")}<span>${K.esc(n.need)}</span>${real ? `<b class="num">${p.score}</b>` : ""}</button>`
       : (k => `<button class="o01ib-nc no" data-s-prof data-tip="Open the profile">${k ? `<span>No need on this thread</span><em>in ${k} need${k > 1 ? "s" : ""}</em>` : `<span>Not in a need</span>${prop ? `<em>could fit ${K.esc(prop.need)}</em><b class="num">${p.score}</b>` : ""}`}</button>`)(pneeds(K, p).length);
     const others = threadsOf(t.p).filter(x => x.id !== t.id), side = Q.prof || (Q.beside && tOf(Q.beside));
-    const bes = !others.length ? "" : `<span class="o01ib-mw"><button class="btn sm ${Q.beside ? "on" : ""}" data-s-menu="beside" aria-haspopup="menu" aria-expanded="${Q.menu === "beside"}">${K.ic("columns-2")}Read beside<span class="cnt">${others.length}</span></button>${Q.menu === "beside" ? `<div class="o01ib-mn o01ib-bm" role="menu">${others.map(o => `<button data-s-bes="${o.id}" role="menuitemradio" aria-checked="${Q.beside === o.id}" class="${Q.beside === o.id ? "on" : ""}">${facts(K, o)}<span class="o01ib-gap"></span>${turnPill(K, o)}</button>`).join("")}</div>` : ""}</span>`;
+    const bes = !others.length ? "" : `<span class="o01ib-mw"><button class="btn sm ${Q.beside ? "on" : ""}" data-s-menu="beside" aria-haspopup="menu" aria-expanded="${Q.menu === "beside"}">${K.ic("columns-2")}Read beside<span class="cnt">${others.length}</span></button>${Q.menu === "beside" ? `<div class="o01ib-mn${MN()} o01ib-bm" role="menu">${others.map(o => `<button data-s-bes="${o.id}" role="menuitemradio" aria-checked="${Q.beside === o.id}" class="${Q.beside === o.id ? "on" : ""}">${facts(K, o)}<span class="o01ib-gap"></span>${turnPill(K, o)}</button>`).join("")}</div>` : ""}</span>`;
     const sent = (c.replies || []).map(r => `<article class="o01ib-m w-me dry">${wav(K, t, ME)}<div class="o01ib-bw"><header><b>You</b><span class="to">to ${K.esc(K.first(p))}</span><span class="o01ib-tm num">${K.esc(r.day || "now")}</span></header><div class="o01ib-bb">${K.esc(r.t)}</div><span class="o01ib-dl">${K.ic("shield-check")}${dry(r.ch || t.ch)}</span></div></article>`).join("");
-    const hand = !Q.hmenu ? "" : `<div class="o01ib-mn o01ib-hm" role="menu">${K.T.members.map((b, i) => `<button class="${c.own === i ? "on" : ""}" data-s-hand="${i}" role="menuitemradio" aria-checked="${c.own === i}">${K.bfaces([b], 22)}<span class="t"><b>${i === ME ? "You" : K.esc(b.n)}</b></span>${c.own === i ? K.ic("check") : ""}</button>`).join("")}</div>`;
-    const more = !Q.more ? "" : `<div class="o01ib-mn o01ib-om" role="menu"><button data-s-unread role="menuitem">${K.ic("mail")}<span class="t"><b>Mark as unread</b></span></button><button data-s-snooze role="menuitem">${K.ic("alarm-clock")}<span class="t"><b>${c.snooze ? "Wake now" : "Snooze until tomorrow 09:00"}</b></span></button><button data-s-archive role="menuitem">${K.ic(c.archived ? "archive-restore" : "archive")}<span class="t"><b>${c.archived ? "Back to the inbox" : "Archive"}</b></span></button></div>`;
+    const hand = !Q.hmenu ? "" : `<div class="o01ib-mn${MN()} o01ib-hm" role="menu">${K.T.members.map((b, i) => `<button class="${c.own === i ? "on" : ""}" data-s-hand="${i}" role="menuitemradio" aria-checked="${c.own === i}">${K.bfaces([b], 22)}<span class="t"><b>${i === ME ? "You" : K.esc(b.n)}</b></span>${c.own === i ? K.ic("check") : ""}</button>`).join("")}</div>`;
+    const more = !Q.more ? "" : `<div class="o01ib-mn${MN()} o01ib-om" role="menu"><button data-s-unread role="menuitem">${K.ic("mail")}<span class="t"><b>Mark as unread</b></span></button><button data-s-snooze role="menuitem">${K.ic("alarm-clock")}<span class="t"><b>${c.snooze ? "Wake now" : "Snooze until tomorrow 09:00"}</b></span></button><button data-s-archive role="menuitem">${K.ic(c.archived ? "archive-restore" : "archive")}<span class="t"><b>${c.archived ? "Back to the inbox" : "Archive"}</b></span></button></div>`;
     return `<section class="card o01ib-cv" aria-label="Thread with ${K.esc(p.short)}"><header class="o01ib-ch">${side ? `<button class="btn sm o01ib-bl" data-s-list aria-label="Back to the list">${K.ic("arrow-left")}List</button>` : ""}<button class="o01ib-who" data-s-prof aria-expanded="${Q.prof}" data-tip="${Q.prof ? "Close the profile" : "Open the profile"}">${K.av(p, 36)}<span class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(CH[t.ch][0])}<i class="o01ib-sep"></i>${c.own === ME ? "Held by you" : c.own == null ? "Nobody took it yet" : "Held by " + K.esc(bN(K, c.own))}</small></span></button>${chip}<span class="o01ib-gap"></span>
         ${bes}<button class="btn sm ${Q.prof ? "on" : ""}" data-s-prof aria-pressed="${Q.prof}">${K.ic("user")}Profile</button>
         <span class="o01ib-mw"><button class="btn sm" data-s-hmenu aria-haspopup="menu" aria-expanded="${Q.hmenu}">${K.ic("user-check")}Hand over</button>${hand}</span>
@@ -440,6 +446,8 @@
   reg("o01-inbox", {
     title: "Inbox", icon: "inbox", nav: "o01-inbox",
     states: [["loaded", "The reading desk"], ["thread", "A conversation with the profile beside it"], ["application", "An application"], ["draft", "The reply drafted by Moonshine"], ["filter", "Waiting on you"], ["empty", "Nobody waits"], ["beside", "A colleague's thread read beside mine"], ["newthread", "A new thread with a person"]],
+    /* on a phone an open conversation fills the screen: the breadcrumb names it under a link back to the list (the top bar's back arrow) */
+    crumbs: K => { const t = PHONE() && Q.sel ? tOf(Q.sel) : null; return t ? `<a data-go="o01-inbox" data-ib-back>Inbox</a>${K.ic("chevron-right")}<b>${K.esc(K.P[t.p].short)}</b>` : `<b>Inbox</b>`; },
     /* real mode: no "sample" mark and no sample-only "New message"; the account button stays */
     acts: K => data(K).real ? `<span class="o01ib-sy">${syncLine()}</span><button class="btn" data-go="o01-connections">${K.ic("plug")}<span class="lbl">Accounts</span></button>`
       : `<span class="o01ib-sy">${syncLine()}${SMP}</span><button class="btn" data-go="o01-connections">${K.ic("plug")}<span class="lbl">Accounts</span></button><button class="btn pri" data-s-new>${K.ic("pen-line")}<span class="lbl">New message</span></button>`,
@@ -461,7 +469,7 @@
       const t2 = t && Q.beside && Q.beside !== t.id && tOf(Q.beside) && tOf(Q.beside).p === t.p ? tOf(Q.beside) : null; if (!t2) Q.beside = null;
       const side = t && Q.prof ? "prof" : t2 ? "bes" : "";
       const smp = /[?&]samples=1/.test(location.search) ? `<p class="o01ib-sbn" role="status">${K.ic("flask-conical")}<span>Sample conversations. Nothing here is real or saved.</span><a class="btn xs" href="?view=o01-inbox">Back to real data</a></p>` : "";
-      return `<div class="o01 o01ib ${smp ? "smp" : ""}">${smp}<div class="o01ib-sp ${side} ${side && !Q.list ? "nolist" : ""}">${list(K, X, T, rows)}${t ? conversation(K, X, t) + (Q.prof ? profile(K, X, t) : t2 ? beside(K, X, t2) : "") : rest(K, T)}</div>
+      return `<div class="o01 o01ib ${smp ? "smp" : ""}${t ? " o01ib-one" : ""}">${smp}<div class="o01ib-sp ${side} ${side && !Q.list ? "nolist" : ""}">${list(K, X, T, rows)}${t ? conversation(K, X, t) + (Q.prof ? profile(K, X, t) : t2 ? beside(K, X, t2) : "") : rest(K, T)}</div>
         ${t && Q.sheet ? sheet(K, X, t) : ""}${Q.nt ? ntSheet(K, X) : ""}</div>`;
     },
     mount(root, K) {
@@ -503,6 +511,8 @@
         ta.addEventListener("input", () => { if (Q.sel) Q.text[Q.sel] = ta.value; });
       }
       askConn(K);
+      /* on a phone the state line of the conversation is one line; a tap shows it whole */
+      const sl = root.querySelector(".o01ib-cv>.o01ib-sl2"); if (sl && PHONE()) { sl.tabIndex = 0; sl.setAttribute("aria-expanded", "false"); sl.addEventListener("click", () => sl.setAttribute("aria-expanded", String(sl.getAttribute("aria-expanded") !== "true"))); }
       const nb = document.querySelector("[data-s-new]"); if (nb) nb.onclick = () => K.toast(`Sample: a new message needs a connected ${window.APPSERVICE.networkName} or ${window.APPSERVICE.emailName} account. Nothing was sent.`);
       root.addEventListener("click", e => {
         if (e.target.closest("a[href],[data-peek],[data-go],[data-act]") && !e.target.closest("[data-s-turn]")) return;

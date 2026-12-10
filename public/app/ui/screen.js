@@ -54,7 +54,7 @@
     const F = window.O01FLOW, keys = ["found", "kept", "contacted", "replied", "interview", "submitted"], ns = homeNeeds(X), f = X.funnel.map(([l, v, icn], i) => [l, sumC(K, ns, i), icn]);
     const layers = ns.map(n => ({ col: n.col, v: cnts(K, n) })), leg = [...new Map(ns.map(n => [n.client, n.col])).entries()];
     return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3><span class="muted">${ns.length} open needs</span><span class="sp"></span><span class="o01leg">${leg.map(([c, col]) => `<span><i style="background:${F.paint(col)}"></i>${K.esc(c)}</span>`).join("")}</span></div>
-      <div class="o01flow home">${F.svg(layers, { h: 130, glow: true })}<div class="o01fcs">${f.map(([l, v, icn], i) => F.col(K, window.APPWORDS.short(i), icn, v, i ? f[i - 1][1] : 0, `data-go="o01-people" data-arg="step=${window.APPWORDS.KEYS[i].toLowerCase()}"`)).join("")}</div></div>
+      <div class="o01flow home">${F.svg(layers, { h: 130, glow: true })}<div class="o01fcs">${f.map(([l, v, icn], i) => F.col(K, window.APPWORDS.short(i), icn, v, i ? f[i - 1][1] : 0, `data-go="o01-people" data-arg="step=${window.APPWORDS.KEYS[i].toLowerCase()}" style="--w:${f[0][1] ? Math.min(1, v / f[0][1]).toFixed(3) : 0}"`)).join("")}</div></div>
       <div class="o01ft">${K.ic("info")}A percent is the share of the step before</div></div>`;
   }
   const createMenu = K => `<div class="o01menu"><a data-go="o01-newneed"><span class="tile sm t-ink">${K.ic("briefcase")}</span><span class="tx"><b>Need</b><small>A client's request, with its searches and its people</small></span>${K.kbd("N")}</a><a data-go="o01-sequences"><span class="tile sm t-soft">${K.ic("workflow")}</span><span class="tx"><b>Sequence</b><small>Steps of contact on a schedule</small></span>${K.kbd("S")}</a></div>`;
@@ -98,8 +98,8 @@
       const X = data(K);
       if (X.real && !X.count(X.needs)) return first(K, X); /* home-first r1 (H1): the Needs page's "No need yet" test (screen-need.js, o01-needs html) */
       return `<div class="o01 o01h"><header class="o01hd"><h1>${X.real ? (hfFirst(X) ? `${greet}, ${K.esc(hfFirst(X))}` : greet) : `${greet}, ${K.esc(K.H.member)}`}</h1><span class="sp"></span>
-          ${[["calendar", `Last ${HOME().days || 30} days`, "data-s-days data-tip=\"Last 30 or 7 days\""], ["building-2", HOME().client || "All clients", "data-s-client data-tip=\"Next client\""], ["users-round", "My needs", `data-s-mine aria-pressed="${!!HOME().mine}" data-tip="${HOME().mine ? "Showing my needs only" : "Show my needs only"}"`]].map(([i, l, a]) => `<button class="btn o01f" ${a}>${K.ic(i)}${K.esc(l)}${K.ic("chevron-down", "cv")}</button>`).join("")}
-          <div class="o01cn"><button class="btn pri" data-s-new>${K.ic("plus")}Create new${K.ic("chevron-down", "cv")}</button>${st === "create" ? createMenu(K) : ""}</div></header>
+          <div class="o01hd-f">${[["calendar", `Last ${HOME().days || 30} days`,"data-s-days data-tip=\"Last 30 or 7 days\""], ["building-2", HOME().client || "All clients", "data-s-client data-tip=\"Next client\""], ["users-round", "My needs", `data-s-mine aria-pressed="${!!HOME().mine}" data-tip="${HOME().mine ? "Showing my needs only" : "Show my needs only"}"`]].map(([i, l, a]) => `<button class="btn o01f" ${a}>${K.ic(i)}${K.esc(l)}${K.ic("chevron-down", "cv")}</button>`).join("")}</div>
+          <div class="o01cn"><button class="btn pri" data-s-new data-phone-main>${K.ic("plus")}Create new${K.ic("chevron-down", "cv")}</button>${st === "create" ? createMenu(K) : ""}</div></header>
         ${kpis(K, X)}
         <section class="o01c2">${weekly(K, X)}${funnel(K, X)}</section>
         <section class="o01c2 b">

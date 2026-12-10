@@ -29,9 +29,9 @@ const cutMapped = await import("./cut/mapped.mjs").catch(() => null);
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const NO_CUT = "not checked: the cut's mapped files (no scripts/cut/ in this copy)";
 
-/* The connectors of invented CRMs: the sample and the small example written from the guide. Their names are not a
-   product's, so the guides and the tests may say them. */
-const INVENTED_CRMS = ["sample", "folio"];
+/* The CRM connectors whose names the guides and the tests may say: the two invented ones (the sample and the small
+   example written from the guide) and the public products this repository names on purpose in its README. */
+const INVENTED_CRMS = ["sample", "folio", "hubspot", "salesforce"];
 /* The CRM connector names: the cut's word, else the folders of connectors/crm/ other than the invented ones (read, never written). */
 function crmNames() {
   if (cutWords) {

@@ -146,11 +146,17 @@ test("A5 who may call: no sign-in, or a session with no user id, is refused; a w
     assert.deepEqual([r.status, r.json.error && r.json.error.code], [401, "unauthenticated"], JSON.stringify(h));
     assert.ok(!r.text.includes("Quillmoor"), "nothing of the record");
   }
-  for (const bad of ["", "8201", "company:1", "candidate:", "candidate:x", `${P}.d`, "hold:candidate:8201"]) {
+  for (const bad of ["", "8201", "company:1", "candidate:", `candidate:${"x".repeat(41)}`, "candidate:a b", "candidate:é", `${P}.d`, "hold:candidate:8201"]) {
     const r = await get(`?person=${encodeURIComponent(bad)}`);
     assert.deepEqual([r.status, r.json.error.code, r.json.error.field], [400, "invalid", "person"], `person ${JSON.stringify(bad)}`);
   }
   assert.equal((await get(`?person=${P}`, { "x-vibe-auth-via": "app-token" })).status, 200);
+});
+
+test("A6 a text person id the CRM contract allows is read: 200, and no record here", async () => {
+  await plant();
+  const r = await get(`?person=${encodeURIComponent("resource:roster-1")}`);
+  assert.deepEqual([r.status, r.json.records], [200, []]);
 });
 
 test("A7 fairness: only the copy's routes import the CV module, and no other server file names its keys", () => {

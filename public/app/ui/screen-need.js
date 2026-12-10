@@ -106,6 +106,9 @@
      And then, have a high-level view of like statistics".
      One card: client, team, need, the funnel of its people, its searches, its members and its closing date. */
   const N = { view: "cards", sel: null, last: "" };
+  /* on a phone (a window of 760 px or less, phone.css) the list shows cards whatever view is kept; the list is drawn again when the width crosses that line */
+  const PHONE = window.matchMedia ? window.matchMedia("(max-width:760px)") : { matches: false };
+  if (PHONE.addEventListener) PHONE.addEventListener("change", () => { if (window.APP && document.querySelector("#view .o01nl")) window.APP.redraw(); });
   /* need-close r1: the ticked lines of the needs table (places in X.needs), the open menu of three dots, the open popup, the last undo */
   const NX = { tick: new Set(), menu: null, pop: null, undo: null, tt: 0 };
   /* 4 Dec, v3-need: the tab, the scope, the search and the view of the list are kept in AppStore "ui.needs" */
@@ -254,7 +257,7 @@
           <div class="o01seg">${["Mine", "My team", "All teams"].map((l, i) => `<button class="${i === u.scope ? "on" : ""}" data-s-scope="${i}">${l}</button>`).join("")}</div><span class="sp"></span>
           <label class="o01in q">${K.ic("search")}<input placeholder="Client, team or title" data-s-nq value="${K.esc(u.q || "")}"></label>
           <div class="o01seg">${[["cards", "layout-grid", "Cards"], ["table", "table-2", "Table"]].map(([id, i, l]) => `<button class="${N.view === id ? "on" : ""}" data-s-view="${id}">${K.ic(i)}${l}</button>`).join("")}</div></div>
-        <div class="o01split ${sel ? "open" : ""}"><div class="o01lw">${!X.count(X.needs) ? `<div class="o01nt-empty" data-s-noneed><span class="tile t-soft">${K.ic("briefcase")}</span><b>No need yet</b><small>Create a need from a CRM request</small><button class="btn sm pri" data-go="o01-newneed">${K.ic("plus")}Create a need from a CRM request</button></div>` : !ns.length ? nempty(K, X, u) : N.view === "table" ? table(K, ns, u.tab === "closed") : cards(K, ns)}${u.tab === "closed" ? "" : bgroup(K, X, u)}</div></div></div>`;
+        <div class="o01split ${sel ? "open" : ""}"><div class="o01lw">${!X.count(X.needs) ? `<div class="o01nt-empty" data-s-noneed><span class="tile t-soft">${K.ic("briefcase")}</span><b>No need yet</b><small>Create a need from a CRM request</small><button class="btn sm pri" data-go="o01-newneed">${K.ic("plus")}Create a need from a CRM request</button></div>` : !ns.length ? nempty(K, X, u) : N.view === "table" && !PHONE.matches ? table(K, ns, u.tab === "closed") : cards(K, ns)}${u.tab === "closed" ? "" : bgroup(K, X, u)}</div></div></div>`;
     },
     mount(root, K) {
       const qi = root.querySelector("[data-s-nq]");
@@ -685,16 +688,19 @@
     const two = (x, y) => x ? `<span class="o01st"><b class="e" data-tip="${K.esc(x)}">${K.esc(x)}</b>${y ? `<small class="e">${K.esc(y)}</small>` : ""}</span>` : na;
     const chips = (xs, k) => xs && xs.length ? xs.slice(0, k).map(x => `<span class="o01cp" data-tip="${K.esc(x)}">${K.esc(x)}</span>`).join("") + (xs.length > k ? `<span class="o01cp m num" data-tip="${K.esc(xs.slice(k).join(", "))}">+${xs.length - k}</span>` : "") : na;
     const stPill = s => `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>`;
+    /* a person's two strongest criteria (the most points: reading times weight; a must-have fills a place left), marked on their cells for the phone's card */
+    const tops = new Map(), top2 = p => { if (!tops.has(p)) { const ids = M.crit.filter(c => !c.must).map(c => ({ id: c.id, v: +M.read(p, c).v || 0, w: +M.S.w[c.id] || 0 })).sort((x, y) => y.v * y.w - x.v * x.w || y.v - x.v).slice(0, 2).map(x => x.id); M.crit.forEach(c => { if (c.must && ids.length < 2) ids.push(c.id); }); tops.set(p, ids); } return tops.get(p); };
+    const ph = (p, cr) => ` data-ph="${K.esc(cr.name)}"${top2(p).includes(cr.id) ? " data-ph-top" : ""}`;
     const crit = M.crit.map(cr => ({ id: "c-" + cr.id, g: "Match", l: cr.name, w: cr.must ? 116 : 108, cl: "cr", t: cr.must ? "enum" : "num", opts: cr.must ? LVS : null, group: !!cr.must, must: !!cr.must, gl: cr.must ? (lv => `<span class="pill t-${(LV[lv] || LV["Not stated"])[0]} o01lv">${K.ic((LV[lv] || LV["Not stated"])[1])}${K.esc(lv)}</span>`) : undefined,
       v: p => { if (X.scoreOf(p) == null) return null; const r = M.read(p, cr); return cr.must ? lvl(r) : r.v; },
       th: `<span class="e" data-tip="${K.esc(cr.name + ": " + cr.def)}">${K.esc(cr.name)}</span><small class="num">${cr.must ? "must" : M.S.w[cr.id] + "%"}</small>`,
       td: p => { if (X.scoreOf(p) == null) return ""; const r = M.read(p, cr), v = EV[r.status] || EV.not_stated, tip = K.esc(`${cr.name}: ${cr.must ? lvl(r) : r.v + "/10"}, ${how(r)}`);
-        const a = lvl(r), y = LV[a]; return cr.must ? `<span class="pill t-${y[0]} o01lv" data-tip="${K.esc(`${a}, ${how(r)}`)}">${K.ic(y[1])}${a}</span>` : `<span class="o01cv" data-tip="${tip}"><b class="num">${r.v}<small>/10</small></b><i><u class="t-${v[1]}" style="width:${pc(r.sure)}%"></u></i></span>`; } }));
+        const a = lvl(r), y = LV[a]; return cr.must ? `<span class="pill t-${y[0]} o01lv"${ph(p, cr)} data-tip="${K.esc(`${a}, ${how(r)}`)}">${K.ic(y[1])}${a}</span>` : `<span class="o01cv"${ph(p, cr)} data-tip="${tip}"><b class="num">${r.v}<small>/10</small></b><i><u class="t-${v[1]}" style="width:${pc(r.sure)}%"></u></i></span>`; } }));
     const srcOf = p => srcOfP(K, X, p); 
     return [
       { id: "status", g: "Pipeline", l: "Status", w: 138, t: "enum", opts: [...STEPS, "Skipped"], dir: ["Furthest step first", "Earliest step first"], group: true, quick: true, v: p => skipOf(K, p) ? "Skipped" : STEPS[stp(K, p)], gl: v => v === "Skipped" ? `<span class="pill t-mute">${K.ic("minus")}Skipped</span>` : stPill(STEPS.indexOf(v)),
         td: p => { const sk = skipOf(K, p); if (sk) return `<span class="o01skc"><button class="pill t-mute o01stt" data-t-menu="st:${K.idx(p)}" data-tip="Change the status">${K.ic("minus")}Skipped${K.ic("chevron-down")}</button>${sk.reason ? `<small class="o01skr" data-s-skr data-tip="${K.esc(sk.reason)}">${K.esc(sk.reason)}</small>` : ""}<a class="lnk o01sku" data-s-unskip="${K.idx(p)}" role="button" tabindex="0">Undo</a></span>`; const s = stp(K, p); return `<button class="pill t-${STONE[s]} o01stt" data-t-menu="st:${K.idx(p)}" data-tip="Change the status">${K.ic(SIC[s])}${STEPS[s]}${K.ic("chevron-down")}</button>`; } },
-      { id: "title", g: "Profile", l: "Job title", w: 176, t: "text", v: p => pos(p).title || "", td: p => e(pos(p).title) },
+      { id: "title", g: "Profile", l: "Job title", w: 176, t: "text", v: p => pos(p).title || "", td: p => e(pos(p).title).replace('<span class="e"', '<span class="e" data-ph-role') },
       { id: "company", g: "Profile", l: "Company", w: 164, t: "enum", group: true, v: p => String(pos(p).company || "").trim(),
         td: p => { const c = String(pos(p).company || "").trim(); return c ? `<button class="o01nt-rel" data-t-pick="company" data-v="${K.esc(c)}" data-tip="Show only the people of ${K.esc(c)}${pos(p).industry ? ", " + K.esc(pos(p).industry) : ""}"><i class="o01ct">${K.esc(c[0].toUpperCase())}</i><span class="e">${K.esc(c)}</span></button>` : na; } },
       { id: "score", g: "Match", l: "Score", w: rankOf(K).out ? 196 : 70, t: "num", v: p => X.scoreOf(p), td: p => `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="${K.esc(gateTip(K, p))}">${GATE_WORD}</span>` : ""}` },
@@ -1244,13 +1250,18 @@
       if (t.matches("[data-s-ncl-ok]")) { e.__o6 = true; const p = t.closest("[data-s-clpop]"), v = s => (p.querySelector(s).value || "").trim(); Object.assign(n, { client: v("[data-s-ncl-name]"), clientTeam: v("[data-s-ncl-team]") }); if (v("[data-s-ncl-contact]")) clSave(K, X, n, "contact", v("[data-s-ncl-contact]")); if (v("[data-s-ncl-place]")) clSave(K, X, n, "place", v("[data-s-ncl-place]")); X.save("needs"); closeClientPop(); K.redraw(); }
     });
   }
+  /* the head's own actions (pause or resume the searches, close or reopen the need) named again in the top bar, never shown on a wide screen
+     (lane-need.css): on a phone the shell lists them in its "more actions" sheet; a click there clicks the head's own button */
+  const headActs = K => { const n = data(K).open; if (!n) return ""; const p = n.state === "paused", one = (sel, ic, l) => `<button type="button" class="btn o01nd-ha" data-nd-ha="${sel}" aria-label="${l}">${K.ic(ic)}</button>`;
+    return SHUT(n) ? one("[data-nx-reopen]", "rotate-ccw", "Reopen") : one("[data-s-nst]", p ? "play" : "pause", p ? "Resume the searches" : "Pause the searches") + one("[data-nx-close]", "circle-check", "Close need"); };
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-nd-ha]"); if (!b) return; const h = document.querySelector("#view .o01nh " + b.dataset.ndHa); if (h) h.click(); });
   reg("o01-need", {
     title: "Need", icon: "briefcase", nav: "o01-need",
     states: [["loaded", "People of the need"], ["wide", "The table moved to the right"], ["cols", "The columns menu"], ["ticked", "Three people ticked"], ["edit", "Set the status of the ticked"], ["status", "Change one status"],
       ["group", "Grouped by status"], ["sort2", "Sorted on two levels"], ["filter", "Two filters"], ["search", "Search with its filters"], ["empty", "No one matches"], ["views", "A saved view"], ["save", "Save a view"], ["export", "Export"],
       ["open", "Criteria and schedule open"], ["step", "A funnel step picked"], ["person", "A person beside the table"]],
     crumbs: K => { const n = data(K).open; if (!n) return `<a data-go="o01-needs">Needs</a>`; return `<a data-go="o01-needs">Needs</a>${K.ic("chevron-right")}${n.client && n.client !== "No client" ? `<a data-go="o01-client" data-arg="client=${K.esc(encodeURIComponent(n.client))}" data-tip="Open the page of the client">${K.esc(n.client)}</a>${K.ic("chevron-right")}` : ""}<b>${K.esc(n.need)}</b>`; },
-    acts: K => `<button class="btn" data-go="o01-criteria">${K.ic("sliders-horizontal")}<span class="lbl">Calibrate</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>`,
+    acts: K => `<button class="btn" data-go="o01-criteria">${K.ic("sliders-horizontal")}<span class="lbl">Calibrate</span></button><button class="btn pri" data-go="o01-search">${K.ic("plus")}<span class="lbl">New search</span></button>${headActs(K)}`,
     html(K, st) {
       if (NSX() && document.querySelector("#view .scr.v-o01-need")) NSX().keepTop(); else if (NSX()) NSX().enter(); /* need-search: a full drawing while a search is open in the tab keeps the scroll; a visit from another screen opens no start window */
       const X = data(K), n = X.open;

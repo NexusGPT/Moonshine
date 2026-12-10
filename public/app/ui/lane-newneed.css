@@ -696,3 +696,61 @@ button.o01cal-later,.o01cal-dbl button.lnk{background:none;border:0;padding:0;fo
    other pop-ups of the app do on their backdrop. */
 .o01ov.o01nn-pop:popover-open { background: rgba(15,17,21,.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 .o01ov.o01nn-pop::backdrop { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* New need on a phone: one column; the steps as one line "Step n of m" over a thin bar; the side column folds into one block "Summary"
+   at the top (screen-newneed.js draws its button at this width only); the step's bar fixed above the bottom bar, its main button of full width */
+@media (max-width:760px){
+  .view .v-o01-newneed .o01nn{padding-bottom:calc(var(--o01bb-h) + 92px)}
+  .v-o01-newneed .o01nn-hd{gap:10px}
+  .v-o01-newneed .o01nn-hd>.tt{flex:1;min-width:0}
+  .v-o01-newneed .o01nn-hd>.tt :is(h1,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v-o01-newneed .o01nn-hd>.sp{display:none}
+  .v-o01-newneed .o01nn-steps{display:block;padding:12px 14px 14px;overflow:visible}
+  .v-o01-newneed .o01nn-steps>.o01nn-st{display:none}
+  .v-o01-newneed .o01nn-steps::before{content:"Step " attr(data-nn-n) " of " attr(data-nn-m);display:block;margin-bottom:10px;font:600 15px/1.2 var(--font);color:var(--ink)}
+  .v-o01-newneed .o01nn-steps::after{content:"";display:block;height:4px;border-radius:var(--pill-r);background:linear-gradient(var(--ink),var(--ink)) 0 0 / calc(var(--nn-p,0) * 100%) 100% no-repeat,var(--inset)}
+  .v-o01-newneed .o01nn-body{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+  .v-o01-newneed .o01nn-body>aside.o01nn-col:has(>[data-nn-sum]){order:-1;gap:12px}
+  .v-o01-newneed .o01nn-body>aside.o01nn-col:has(>[data-nn-sum]):not(.o01nn-sumo)>:not([data-nn-sum]){display:none}
+  .v-o01-newneed .o01nn-sumb[hidden]{display:flex}
+  .v-o01-newneed .o01nn-sumb{align-items:center;gap:10px;width:100%;min-height:52px;padding:0 16px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs);color:var(--ink);font:600 15px/1.2 var(--font);text-align:left;cursor:pointer}
+  .v-o01-newneed .o01nn-sumb b{flex:1;font-weight:600}
+  .v-o01-newneed .o01nn-sumb .ic,.v-o01-newneed .o01nn-sumb svg{width:18px;height:18px;flex:none;color:var(--sub);transition:transform .18s var(--ease)}
+  .v-o01-newneed .o01nn-sumo>.o01nn-sumb svg:last-child,.v-o01-newneed .o01nn-sumo>.o01nn-sumb .ic:last-child{transform:rotate(180deg)}
+  .v-o01-newneed .o01nn-cg{grid-template-columns:minmax(0,1fr)}
+  .v-o01-newneed .o01nn-c>.mh{flex-wrap:wrap;row-gap:8px}
+  .v-o01-newneed .o01nn-c>.mh>.o01in.q{flex-basis:100%;width:auto;height:44px}
+  .v-o01-newneed .o01nn-c .o01in{min-height:44px}
+  .v-o01-newneed .o01nn-c .o01in input{height:100%;min-height:42px}
+  .v-o01-newneed .o01nn-cl,.v-o01-newneed .o01nn-rq,.v-o01-newneed .o01nn-tm{min-height:56px}
+  .v-o01-newneed .o01nn-cl b,.v-o01-newneed .o01nn-cl small{white-space:normal}
+  .v-o01-newneed .o01nn-ft{position:fixed;left:0;right:0;bottom:var(--o01bb-h);z-index:20;margin:0;padding:10px 16px;gap:10px;border:0;border-top:1px solid var(--line-2);border-radius:0;box-shadow:none;background:var(--canvas)}
+  .v-o01-newneed .o01nn-ft::after,.v-o01-newneed .o01nn-ft>.sp,.v-o01-newneed .o01nn-ft>.o01nn-why,.v-o01-newneed .o01nn-ft>.o01nn-fn{display:none}
+  .v-o01-newneed .o01nn .o01nn-ft>[data-s-back]{flex:none;width:44px;height:44px;padding:0;justify-content:center;font-size:0;gap:0}
+  .v-o01-newneed .o01nn-ft>[data-s-back]:disabled{display:none}
+  .v-o01-newneed .o01nn .o01nn-ft>[data-s-next]{flex:1;min-width:0;height:44px;justify-content:center;font-size:15px}
+  .v-o01-newneed .o01nn :is(.btn,.tab,.o01seg button,.o01nn-days button,.o01nn-num button,.o01cal-later,.o01nn-tg){min-height:44px}
+  .v-o01-newneed .o01nn :is(.btn,.tab){font-size:14px}
+  .v-o01-newneed .o01nn :is(kbd,.kbd,.o01nn-kbd){display:none}
+  .v-o01-newneed .o01nn-tabs{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none}
+  .v-o01-newneed .o01nn-tabs::-webkit-scrollbar{display:none}
+  .v-o01-newneed .o01nn-tabs .tab{flex:none}
+  .v-o01-newneed .o01nn-rl.sm{grid-template-columns:minmax(0,1fr)}
+  .v-o01-newneed .o01nn-rq :is(b,small),.v-o01-newneed .o01nn-sc :is(b,small),.v-o01-newneed .o01way :is(b,small){white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+  .v-o01-newneed .o01nn-nm{flex-direction:column;align-items:stretch;gap:2px;height:auto;padding:8px 12px 0}
+  .v-o01-newneed .o01nn-nm input{height:44px;font-size:16px}
+  .v-o01-newneed .o01nn-dh{flex-wrap:wrap;row-gap:6px}
+  .v-o01-newneed .o01nn-key{flex-wrap:wrap;white-space:normal;row-gap:4px}
+  .v-o01-newneed .o01nn-scard>.mh *{white-space:normal}
+  .v-o01-newneed .o01nn-ways{grid-template-columns:minmax(0,1fr)}
+  .v-o01-newneed .o01nn-ways .o01way{min-height:56px}
+  .v-o01-newneed .o01nn-ah{flex-wrap:wrap;line-height:1.3}
+  .v-o01-newneed .o01nn-bnone{flex-wrap:wrap}
+  .v-o01-newneed .o01nn-bnone>span{flex-basis:calc(100% - 30px)}
+  .v-o01-newneed .o01nn-scs{grid-template-columns:minmax(0,1fr)}
+  .v-o01-newneed .o01nn-fr2 .l{width:100%;font-size:14px}
+  .v-o01-newneed .o01nn-fr2 .o01seg{max-width:100%;flex-wrap:wrap;height:auto}
+  .v-o01-newneed .o01nn-fr2 .o01seg button{flex:1 1 auto}
+  .v-o01-newneed .o01nn-fr2 .o01nn-days{flex-wrap:wrap}
+  .v-o01-newneed .o01nn-fr2 .chip{min-height:44px}
+}

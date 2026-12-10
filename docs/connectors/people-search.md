@@ -2,7 +2,7 @@
 
 A People search connector is the folder `connectors/people-search/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`people-search: <name>`). Its contract is `server/connectors/contracts/people-search.mjs` (zod shapes); this guide is written from it.
 
-What a connector may keep of a raw record is the shape below and nothing else: never a gender, a birth date or an age (the test "private-part" fails when an answer carries one, and the strict shape refuses the field). search() takes the values of the seven sections of "Select manually" (ind, func, level, csize, ctype, loc, lang), as the kept page file public/app/ui/lists.js lists them; the test "section-values" sends the first value of each section and expects people back. cost() answers the cost of an action in the connector's own unit word; the screen shows that word.
+What a connector may keep of a raw record is the shape below and nothing else: never a gender, a birth date or an age (the test "private-part" fails when an answer carries one, and the strict shape refuses the field). search() takes the values of the seven sections of "Select manually" (ind, func, level, csize, ctype, loc, lang), as the kept page file public/app/ui/lists.js lists them; the test "section-values" sends the first value of each section and expects people back. cost() answers the cost of an action in the connector's own unit word; the screen shows that word. searchCriteria(), optional, takes a need's criteria themselves, for a connector that searches better from them than from the seven sections.
 
 ## The folder
 
@@ -40,6 +40,15 @@ optional: people similar to one profile.
 - input: `{ id: text }`
 - answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … } } }`
 
+### searchCriteria() (optional)
+
+optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why; filtered: the rows of this page its own checks left out.
+
+- input: `{ criteria: { titles: array of text, skills: array of text, locations: array of text, companies: array of text, languages: array of text, industries: array of text, keywords: array of text, yearsMin: whole number or null, fields: { <field id>: { inc: array of text, exc: array of text, range: [number or null, number or null] or null, when: text (optional), employer: { concept: text } (optional), groups: array of array of text (optional) } } (optional) }, page: whole number (optional) }`
+- answer: `{ people: array of { … }, total: whole number or null, next: whole number or null, notSearched: array of { id: text, label: text, values: array of text (optional), reason: text } (optional), filtered: whole number (optional) }`
+
+The criteria are the ones the search route cleans (criteriaOf of `server/app/routes/v3/people-search.mjs`). A connector that has searchCriteria() is asked through it for a need's search and for a run (`server/app/found/people-connector.mjs` searchPageOf); a connector without it is asked through search() with the seven sections and one keyword text made of the criteria, as always. The screens show notSearched as "Not used by this search" and filtered in the run's counts. The contract test runs it when the connector has it.
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
@@ -60,6 +69,10 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 - The paid switch: `APP_PRISM_LIVE=1` lets search(), getProfile() and similar() call the service; any other value calls nothing and answers not-connected. The Connect window's test reads the balance, which uses no credits.
 - The key: typed on Connections, else the file named by `APP_PRISM_KEY_FILE` (default `~/.app-secrets/prism.key`), else `APP_PRISM_API_KEY`. `APP_PRISM_BASE` sets the address (tests point it at a stand-in).
 - A person keeps the contract's fields only: the picture, the e-mail, the match score and reason, the intent band and the feedback are dropped.
+
+## renidly
+
+`connectors/people-search/renidly/` offers searchCriteria(): the plan of `lib/plan.mjs` (one query per job title, the current job only, the country, a context word in the summary; the companies, industries, skills and years it cannot ask are in notSearched) read by the rules of `lib/run.mjs`: the queries in order by cursor, a person once, the after-checks (a row is kept only with a word of each other keyword group and each other language; the rows left out are filtered), and a budget of calls counted as for a run whose max is the people asked so far (page x 50). A page ends with the first call that keeps somebody. The reading state of a search is kept in memory for its next page. Same paid switch (`APP_RENIDLY_LIVE`) and key as its search().
 
 ## Prove it
 

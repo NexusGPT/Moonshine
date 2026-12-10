@@ -50,7 +50,7 @@ async function page(o) {
     if (m !== "GET" || p.startsWith("/api/v3/ai/") || p.startsWith("/api/v3/people-search")) return J(503, { error: { code: "unavailable", message: "not reached in this test" } });
     return r.continue();
   });
-  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-home"}${o.arg ? "&" + o.arg : ""}&nopdl=1`, { waitUntil: "load" }); await pg.waitForTimeout(o.wait || 1600);
+  await pg.goto((o.sample ? BASE : REAL) + `?view=${o.view || "o01-home"}${o.arg ? "&" + o.arg : ""}&nopdl=1${o.sample ? "&nostore=1" : ""}`, { waitUntil: "load" }) /* nostore=1: the page's sample mode */; await pg.waitForTimeout(o.wait || 1600);
   return P;
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
@@ -76,10 +76,10 @@ const store = order => { const d = clone(IDEAL); const byId = new Map(PEOPLE0.ma
   d.data.d.people = order.map(id => { const p = clone(byId.get(id)); if (id === "bo-inv-3") { p.stage = null; p.kept = false; delete p.o01st; } return p; });
   delete d["x.inbox"]; d["x.needs"].d.forEach(x => { x.people = []; delete x.gone; delete x.added; }); d["ui.table"] = { v: 1, d: {} };
   const S = d["x.searches"].d;
-  S[1] = { ...S[1], name: "Invented found search", state: "Running", found: 4, pdlPeople: clone(FOUNDS), pdl: { n: 4, total: 4 }, run: { id: "run-inv-1", status: "done", taken: 4, total: 4, running: false, line: "" } };
+  S[1] = { ...S[1], ok: OK /* a dated search shows its people once its criteria are confirmed (data.js searchOK) */, name: "Invented found search", state: "Running", found: 4, pdlPeople: clone(FOUNDS), pdl: { n: 4, total: 4 }, run: { id: "run-inv-1", status: "done", taken: 4, total: 4, running: false, line: "" } };
   S.push({ name: "Invented failed search", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 0, fresh: 0, state: "Running", need: 1, at: "2026-12-06T10:00:00.000Z", ok: OK, run: { id: "run-inv-2", status: "failed", taken: 0, total: null, running: false, line: "" }, pdlMiss: { t: "run", msg: "Invented reason: the vendor refused the request" } });
   S.push({ name: "Invented first search", src: "LinkedIn", ic: "search", sched: "Once", found: 0, fresh: 0, state: "Running", need: 1, way: "wizard", at: "2026-12-06T11:00:00.000Z" });
-  S.push({ name: "CRM", src: "CRM", ic: "database", sched: "Once", found: 1, fresh: 0, state: "Done", need: 1, at: AT, ok: OK, blines: [{ id: "bo-inv-3", name: "Invented Person Three" }], btotal: 1, bpage: 1 });
+  S.push({ name: "CRM", src: "CRM", ic: "database", sched: "Once", found: 1, fresh: 0, state: "Done", need: 1, at: AT, ok: OK, blines: [{ id: "bo-inv-3", name: "Mirabeth Ounsley" }], btotal: 1, bpage: 1 });
   S.push({ name: "Invented search with no need", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 1, fresh: 0, state: "Done", at: AT, ok: OK, pdlPeople: [fp(5)], pdl: { n: 1, total: 1 }, run: { id: "run-inv-3", status: "done", taken: 1, total: 1, running: false } });
   S.push({ name: "Invented second search", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 1, fresh: 0, state: "Done", need: 1, at: "2026-12-06T08:00:00.000Z", ok: OK, pdlPeople: [fp(1)], pdl: { n: 1, total: 1 }, run: { id: "run-inv-4", status: "done", taken: 1, total: 1, running: false } });
   S.push({ name: "Invented search of need C", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 5, fresh: 0, state: "Running", need: 2, at: "2026-12-06T12:00:00.000Z", ok: OK, pdlPeople: [6, 7, 8, 9, 10].map(k => fp(k)), pdl: { n: 5, total: 5 }, run: { id: "run-inv-5", status: "done", taken: 5, total: 5, running: false } });
@@ -133,7 +133,7 @@ for (const size of SIZES) {
     { const P = await srch(docs, 1, size); const log = []; await openRow(P, "Invented F4", log); await P.pg.keyboard.press("s"); await P.pg.waitForTimeout(500); await reason(P); const t = await toast(P); await flush(P);
       const ad = P.puts["x.needs"] ? addedOf(P.puts, 1).map(who) : []; say(ad.includes("id:pdl-inv-f4") && /added to the need/.test(t || ""), `W1 ${Z} the key s adds the open found person to need 1`, { added: ad, toast: t, log }); docs = merge(docs, P); await P.ctx.close(); }
     /* a CRM person added from the need's CRM search */
-    { const P = await srch(docs, 5, size); const log = []; await openRow(P, "Invented Three", log); await tap(P, "aside.o01sr-pp footer [data-sr-add]", log); await reason(P); const t = await toast(P); await flush(P);
+    { const P = await srch(docs, 5, size); const log = []; await openRow(P, "Mirabeth Ounsley", log); await tap(P, "aside.o01sr-pp footer [data-sr-add]", log); await reason(P); const t = await toast(P); await flush(P);
       const ad = P.puts["x.needs"] ? addedOf(P.puts, 1).map(who) : []; say(ad.includes("bo:bo-inv-3") && /added to the need/.test(t || ""), `W2 ${Z} a CRM person added from a search of need 1 joins the need's added by bo:<CRM id>`, { added: ad, toast: t, log }); docs = merge(docs, P); await P.ctx.close(); }
     /* a search with no need: today's behaviour, the message says Selected */
     { const P = await srch(docs, 6, size); const log = []; await openRow(P, "Invented F5", log); await tap(P, "aside.o01sr-pp footer [data-sr-add]", log); await reason(P); const t = await toast(P); await flush(P);
@@ -199,7 +199,7 @@ for (const size of SIZES) {
     const D = store(ORDER);
     { const { P, r, log: tl } = await needTab(D, 2, size); await shot(P, `w8-need-c-${Z}`);
       say(!!r.foundLine && /5 people found by 1 search\.\s*Open a search to review them\./.test(r.foundLine.text) && /\bon\b/.test(r.foundLine.tab) && r.foundLine.btn && r.empty !== "No one matches", `W8 ${Z} a need with nobody whose search found 5: "5 people found by 1 search. Open a search to review them." with a button`, { foundLine: r.foundLine, empty: r.empty, rows: r.rows, errs: P.errs, tabs: r.tabsSeen, log: tl });
-      say(r.sourced && /^Sourced 5\b|\b5\b/.test(r.sourced.text) && /found by 1 search/.test(r.sourced.tip || "") && /LinkedIn 5/.test(r.legend), `W8 ${Z} Sourced reads 5 (found by 1 search), LinkedIn 5`, { sourced: r.sourced, legend: r.legend });
+      say(r.sourced && /^Sourced 5\b|\b5\b/.test(r.sourced.text) && /found by 1 search/.test(r.sourced.tip || "") && /Sample people search \(invented people\) 5/.test(r.legend), `W8 ${Z} Sourced reads 5 (found by 1 search), the sample people search 5`, { sourced: r.sourced, legend: r.legend });
       await tap(P, "#view [data-s-opensrch]", []); await P.pg.waitForTimeout(800); const u = P.pg.url(); say(/view=o01-searches/.test(u) && /s=8/.test(u), `W8 ${Z} the button opens the newest search that found them`, { url: u.replace(/^.*\?/, "?") }); await P.ctx.close(); }
     { const { P, r } = await needTab(D, 1, size); say(r.sourced && /found by 2 searches/.test(r.sourced.tip || "") && r.sourced.text.includes("5") && /CRM 0/.test(r.legend), `W8 ${Z} need 1 (nobody added): Sourced = 4 + 1 found by its runs = 5, found by 2 searches; CRM 0`, { sourced: r.sourced, legend: r.legend }); await P.ctx.close(); }
   }
@@ -213,7 +213,7 @@ for (const size of SIZES) {
       const r = await ev(P, () => { const row = [...document.querySelectorAll("#view [data-t-row], #view .o01tr")].find(x => /Invented F1\b/.test(x.innerText)); const p = window.APP.P.find(q => q && q.id === "pdl-inv-f1");
         return { row: row ? row.innerText.replace(/\s+/g, " ").trim().slice(0, 300) : null, seen: row ? undefined : [...document.querySelectorAll("#view [data-t-row], #view .o01tr")].slice(0, 4).map(x => x.innerText.replace(/\s+/g, " ").trim().slice(0, 80)), view: row ? undefined : ((document.querySelector("#view") || {}).innerText || "").replace(/\s+/g, " ").slice(0, 300), onPerson: p ? { gender: "gender" in p, birthYear: "birthYear" in p, birthDate: "birthDate" in p } : null }; });
       const srcCard = await ev(P, () => { const c = [...document.querySelectorAll("#view .card, #view section")].find(x => /^Sources/.test((x.innerText || "").trim())); return c ? c.innerText.replace(/\s+/g, " ").trim() : null; });
-      say(!!r.row && /Invented role B/.test(r.row) && /LinkedIn\s*1(?!\d)/.test(srcCard || "") && P.errs.length === 0, `W4 ${Z} the People page lists the kept found person with its need in In needs; the Sources card counts it under LinkedIn (the source "Found by a LinkedIn search")`, { ...r, srcCard, errs: P.errs });
+      say(!!r.row && /Invented role B/.test(r.row) && /Sample people search \(invented people\)\s*1(?!\d)/.test(srcCard || "") && P.errs.length === 0, `W4 ${Z} the People page lists the kept found person with its need in In needs; the Sources card counts it under the sample people search`, { ...r, srcCard, errs: P.errs });
       say(!!r.onPerson && !r.onPerson.gender && !r.onPerson.birthYear && !r.onPerson.birthDate, `W4 ${Z} gender and birth year are not on the person the rules, filters, sorts and the AI read`, r.onPerson); await P.ctx.close(); }
     { const P0 = await page({ docs: D, size }); const pi = await ev(P0, () => window.APP.P.findIndex(p => p && p.id === "pdl-inv-f1")); await P0.ctx.close();
       const P = await page({ docs: D, size, view: "o01-person", arg: "p=" + pi, wait: 2000 }); await shot(P, `w4-person-${Z}`);
@@ -254,7 +254,7 @@ for (const size of SIZES) {
       say(!!st && !st.gone.includes("id:pdl-inv-f1") && st.n === 1 && r.rows.includes("pdl-inv-f1") && log.length === 0, `N3 ${Z} re-adding a removed found person clears the removal, saves it, one entry; after a reload it shows on the need`, { saved: st, rows: r.rows, log }); await P2.ctx.close(); }
     /* N4: a removed CRM person whose entry carries an id reads "Add to the need" on its search */
     { const D = store(ORDER); D["x.needs"].d[1].added = [{ who: "bo:bo-inv-3", id: "inv-m3", mode: "real", status: "Kept", s: 1 }]; D["x.needs"].d[1].gone = ["bo:bo-inv-3"];
-      const P = await srch(D, 5, size); const log = []; await openRow(P, "Invented Three", log); const f = await ev(P, () => ({ add: !!document.querySelector("aside.o01sr-pp footer [data-sr-add]"), inn: !!document.querySelector("aside.o01sr-pp footer .o01sr-inn") }));
+      const P = await srch(D, 5, size); const log = []; await openRow(P, "Mirabeth Ounsley", log); const f = await ev(P, () => ({ add: !!document.querySelector("aside.o01sr-pp footer [data-sr-add]"), inn: !!document.querySelector("aside.o01sr-pp footer .o01sr-inn") }));
       say(f.add === true && f.inn === false && log.length === 0, `N4 ${Z} a removed CRM person (its entry with an id) reads Add to the need on its search`, { ...f, log }); await P.ctx.close(); }
     /* N5: the person page's add uses the same add: one entry, the removal cleared, saved; after a reload the person shows */
     { const D = store(ORDER); D["x.needs"].d[1].added = [{ who: "bo:bo-inv-2", id: "inv-m2", mode: "real", status: "Kept", s: 1 }]; D["x.needs"].d[1].gone = ["bo:bo-inv-2"];
@@ -299,14 +299,14 @@ for (const size of SIZES) {
       S.push({ name: "Invented total search", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 6, fresh: 0, state: "Done", need: 1, at: AT, ok: OK, run: { id: "run-inv-t", status: "done", total: 7, running: false } });
       const { P, r } = await needTab(D, 1, size, "searches"); const L = nm => ((r.lines || []).find(x => x.name === nm) || {}).found || "";
       say(/^0 found · 0 in the need/.test(L("Invented found search")) && /^7 found · 0 in the need/.test(L("Invented total search")), `N10 ${Z} a run with no count shows what the search brought (0), not its stored 9; a run with a total shows 7, not its stored 6`, { a: L("Invented found search"), b: L("Invented total search") }); await P.ctx.close(); }
-    /* N11: the People page with its Source column switched on: a found person reads "LinkedIn search" */
+    /* N11: the People page with its Source column switched on: a found person reads the people search's name and "search" */
     { const D = store(ORDER); D["x.found"] = { v: D["x.searches"].v, d: { "pdl-inv-f1": { person: rec1(), search: "Invented found search", at: AT, by: "Invented Reader" } } };
       D["x.needs"].d[1].added = [{ who: "id:pdl-inv-f1", id: "pdl-inv-f1", mode: "real", status: "Kept", s: 1 }];
       const P = await page({ docs: D, size, view: "o01-people", wait: 2500, copy: true }); const log = []; try { await P.pg.fill("[data-t-q]", "Invented F1"); } catch (e) { log.push("no search box"); } await P.pg.waitForTimeout(1500);
       await tap(P, '#view [data-t-menu="cols"]', log); const on = await ev(P, () => { const c = document.querySelector('[data-t-col="src"]'); return c ? (c.matches("input") ? c.checked : !!c.querySelector("input:checked")) : null; });
       if (on === false) await tap(P, '[data-t-col="src"]', log); await P.pg.keyboard.press("Escape"); await P.pg.waitForTimeout(600);
       const row = await ev(P, () => { const x = [...document.querySelectorAll("#view .o01tr")].find(r => /Invented F1\b/.test(r.innerText)); return x ? x.innerText.replace(/\s+/g, " ").trim().slice(0, 260) : null; }); await shot(P, `n11-people-source-${Z}`);
-      say(!!row && /LinkedIn search/.test(row) && on !== null && P.errs.length === 0, `N11 ${Z} the People page with its Source column on: the found person reads LinkedIn search`, { on, row, log, errs: P.errs }); await P.ctx.close(); }
+      say(!!row && /Sample people search \(invented people\) search/.test(row) && on !== null && P.errs.length === 0, `N11 ${Z} the People page with its Source column on: the found person reads the sample people search`, { on, row, log, errs: P.errs }); await P.ctx.close(); }
   }
   if (PART.has("S")) {
     /* sample mode as today: need 0 lists the sample's ten people; an add on the sample search screen stores no found person */

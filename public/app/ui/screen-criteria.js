@@ -9,6 +9,7 @@
 (function () {
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
   let XX; const data = K => XX || (XX = window.O01(K));
+  const PHONE = () => !!(window.matchMedia && window.matchMedia("(max-width:760px)").matches); /* a window of 760 px or less: the phone form */
   const DEF = { c3: 40, c4: 25, i1: 35 }, YEAR = 2026, PICK = [0, 3, 5, 7, 10];
   const C = { p: 0, view: "main", q: 3, skip: 0, pick: null, why: new Set(), no: new Set(), pins: [], more: new Set(), txt: "", notes: 1, w0: { ...DEF }, from0: "team", cur: null, auto: false, last: null,
     open: new Set(["c3"]), sec: {}, lvp: null, add: null, added: [], mine: [], nf: null, orig: null, top: 0, keep: false, quiet: false, focus: "", hl: true, vals: false, sc: null, kept: { 0: "new", 1: "new" } };
@@ -946,6 +947,9 @@
       fitWho(root); if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitWho(root)); if (!window.O01CRFIT) { window.O01CRFIT = true; window.addEventListener("resize", () => { const r = document.querySelector("#view .o01ywho"); if (r) fitWho(r.closest(".scr") || document); }); }
       GK = K; const X = data(K), m = X.model;
       if (C.view === "calib") { const h = root.querySelector("[data-cr-dock]"); if (h && window.O01CALDOCK) calDock(K, X).mount(h); }
+      /* a phone: the calibration's head is not shown (its line sits under the top bar); its "Back to the criteria" is one of the top bar's actions */
+      { const acts = document.querySelector("#top .tacts"); if (acts) { acts.querySelectorAll("[data-cr-tb]").forEach(b => b.remove()); const bk = root.querySelector(".o01crc>.o01yh [data-cr-calx]");
+        if (bk && PHONE()) { acts.insertAdjacentHTML("beforeend", `<button type="button" class="btn" data-cr-tb aria-label="Back to the criteria">${K.ic("arrow-left")}</button>`); acts.lastElementChild.addEventListener("click", () => { const b = document.querySelector("#view .o01crc>.o01yh [data-cr-calx]"); if (b) b.click(); }); K.icons(); } } }
       { const ns = document.querySelector("[data-cr-newsearch]"); if (ns) ns.classList.toggle("pri", C.view !== "calib"); } /* the top bar may be drawn before the view is known */
       root.addEventListener("click", e => { if (C.view === "calib" && e.target.closest("[data-cr-calx],[data-cal-hand]")) { e.stopImmediatePropagation(); calClose(K); } });
       if (C.back) { const ln = `<a class="lnk o01cr-back" data-go="o01-searches" data-arg="${K.esc(C.back)}" data-cr-back>${K.ic("arrow-left")}Back to the search</a>`; 
@@ -999,7 +1003,8 @@
         if (jb) { const det = jb.closest("[data-detail]"), c = C.pop && inPop(jb) ? C.pop.draft : det ? toDraft(m, m.crit.find(x => x.id === det.dataset.detail)) : null; if (c) askJudge(K, X, c, jb.dataset.crJudge); return; }
         if (C.pop && inPop(e.target)) return popClick(e, K, X);
         const ed = e.target.closest("[data-cr-edit]"); if (ed) return openPop(K, X, ed.dataset.crEdit);
-        const op = e.target.closest("[data-cr-row]"); if (op) { C.unf = C.unf === op.dataset.crRow ? null : op.dataset.crRow; return again(K, true); }
+        const op = e.target.closest("[data-cr-row]"); if (op && PHONE()) return openPop(K, X, op.dataset.crRow); /* a phone: a tap on a criterion opens its editor as a sheet */
+        if (op) { C.unf = C.unf === op.dataset.crRow ? null : op.dataset.crRow; return again(K, true); }
         if (e.target.closest("[data-cr-add]")) { C.pop = { draft: null, isNew: false, pick: true, q: "", anim: true }; C.note = ""; C.focus = '[data-fid="q"]'; return again(K, true); }
         const rb = e.target.closest("[data-cr-rmw],[data-cr-join],[data-cr-addg]");
         if (rb) { const c = m.crit.find(x => x.id === rb.closest("[data-cr-rule]").dataset.crRule); if (!c) return; const R = ruleW(m, c), d = rb.dataset;

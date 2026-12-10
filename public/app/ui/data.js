@@ -99,9 +99,9 @@ window.O01 = function (K) {
      scripts/seed-sample.mjs) show only while the settings name the sample CRM connector. Under another CRM they are kept aside: shown in
      no list, the people written back as read at every save of "data" (SASIDE, added by the people list's toJSON), never deleted. */
   const sampleP = p => !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string", sampleN = n => !!n && n.seed === "sample";
-  let otherCrm = null; /* asked once, only when a sample line is held: the settings' CRM connector (GET /api/v3/boot/app, with the session) */
-  const OTHERCRM = () => { if (otherCrm === null) otherCrm = (() => { try { const x = new XMLHttpRequest(); x.open("GET", "/api/v3/boot/app", false); x.send();
-    const c = x.status === 200 ? JSON.parse(x.responseText).connectors : null; return !!(c && c.crm && c.crm.name && c.crm.name !== "sample"); } catch (e) { return false; } })(); return otherCrm; };
+  let otherCrm = null; /* asked once, only when a sample line is held: the settings' CRM connector (the app part of the start read of store.js, else GET /api/v3/boot/app, with the session) */
+  const OTHERCRM = () => { if (otherCrm === null) otherCrm = (() => { try { const B = window.APPBOOT && window.APPBOOT.app, x = B ? null : new XMLHttpRequest(); if (x) { x.open("GET", "/api/v3/boot/app", false); x.send(); }
+    const c = B ? B.connectors : x.status === 200 ? JSON.parse(x.responseText).connectors : null; return !!(c && c.crm && c.crm.name && c.crm.name !== "sample"); } catch (e) { return false; } })(); return otherCrm; };
   const SASIDE = [];
   if (REAL && O01OWN() && K.P.some(sampleP) && OTHERCRM()) for (let i = K.P.length - 1; i >= 0; i--) if (sampleP(K.P[i])) SASIDE.unshift(K.P.splice(i, 1)[0]);
   if (SASIDE.length) Object.defineProperty(K.P, "toJSON", { enumerable: false, configurable: true, value: function () { return [...this, ...SASIDE]; } });

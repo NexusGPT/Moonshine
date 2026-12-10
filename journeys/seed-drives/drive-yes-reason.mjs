@@ -67,7 +67,7 @@ const store = o => { const d = clone(IDEAL), O = o || {};
   d["x.needs"].d.forEach((x, i) => { delete x.gone; delete x.added; x.people = []; });
   d["x.needs"].d[1].added = [1, 2, 3, 4, 5].map(k => ({ who: "bo:bo-inv-" + k, id: "inv-m" + k, mode: "real", status: k === 2 || k === 3 ? "Sourced" : "Kept", s: k === 2 || k === 3 ? 0 : 1, search: "Invented search B", at: "2026-12-06T09:00:00.000Z" }));
   const S = d["x.searches"].d;
-  S[1] = { ...S[1], name: "Invented found search", state: "Done", found: 8, pdlPeople: [1, 2, 3, 4, 5, 6, 7, 8].map(k => fp(k)), pdl: { n: 8, total: 8 }, run: { id: "run-inv-1", status: "done", taken: 8, total: 8, running: false, line: "" } };
+  S[1] = { ...S[1], ok: { at: S[1].at, by: "Invented Reader" } /* a dated search shows its people once its criteria are confirmed (data.js searchOK) */, name: "Invented found search", state: "Done", found: 8, pdlPeople: [1, 2, 3, 4, 5, 6, 7, 8].map(k => fp(k)), pdl: { n: 8, total: 8 }, run: { id: "run-inv-1", status: "done", taken: 8, total: 8, running: false, line: "" } };
   S[2] = { ...S[2], state: O.run2 ? "Running" : "Done", run: O.run2 ? { id: "run-inv-2", status: "running", taken: 3, total: 40, running: true, line: "" } : { id: "run-inv-2", status: "done", taken: 0, total: 0, running: false, line: "" } };
   S.push({ name: "Invented big search", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 55, fresh: 0, state: "Done", need: 1, at: "2026-12-06T10:00:00.000Z", ok: OK0, pdlPeople: Array.from({ length: 55 }, (_, j) => fp(100 + j)), pdl: { n: 55, total: 55 }, run: { id: "run-inv-3", status: "done", taken: 55, total: 55, running: false } });
   S.push({ name: "Invented search with no need", src: "LinkedIn", ic: "linkedin", sched: "Once", found: 1, fresh: 0, state: "Done", at: "2026-12-06T11:00:00.000Z", ok: OK0, pdlPeople: [fp(90)], pdl: { n: 1, total: 1 }, run: { id: "run-inv-4", status: "done", taken: 1, total: 1, running: false } });
@@ -263,9 +263,9 @@ for (const size of SIZES) {
       const st = i => ev(P, i => { const p = window.APP.P[i]; return { st: (p.o01st || {})[1], seq: (p.o01seq || {})[1] || null }; }, i);
       const n0 = await props(P, 1);
       await tap(P, `#view [data-s-seqm="${i2}"]`, log); await tap(P, '#view [data-s-seqpick="1"]', log); const pp = await pop(P); await shot(P, `y4-seq-pop-${Z}`); await flush(P); const s0 = await st(i2);
-      say(!!pp && pp.title === "Why Selected?" && pp.sub === "1 person, into the sequence LinkedIn and email, three touches" && !s0.seq, `Y4 ${Z} the row menu's pick asks "Why Selected?" with "1 person, into the sequence LinkedIn and email, three touches" before anything is added`, { pp, s0, log });
+      say(!!pp && pp.title === "Why Selected?" && pp.sub === "1 person, into the sequence Network and email, three touches" && !s0.seq, `Y4 ${Z} the row menu's pick asks "Why Selected?" with "1 person, into the sequence Network and email, three touches" before anything is added`, { pp, s0, log });
       await typeIn(P, "[data-rs-pop] [data-rs-ln='0'] input", "Invented sequence reason"); await tap(P, "[data-rs-pop] [data-rs-ok]", log); await flush(P); const s1 = await st(i2), ch = choicePuts(P), n1 = await props(P, 1);
-      say(s1.seq === "LinkedIn and email, three touches" && s1.st === 1 && ch.length === 1 && ch[0].kind === "yes" && ch[0].person === "inv-m2", `Y4 ${Z} Save stores the choice, sets the Sourced person to Selected and adds them to the sequence`, { s1, choices: ch.map(c => [c.person, c.kind]), log });
+      say(s1.seq === "Network and email, three touches" && s1.st === 1 && ch.length === 1 && ch[0].kind === "yes" && ch[0].person === "inv-m2", `Y4 ${Z} Save stores the choice, sets the Sourced person to Selected and adds them to the sequence`, { s1, choices: ch.map(c => [c.person, c.kind]), log });
       say(n0 != null && n1 === n0 + 1, `Y7 ${Z} after the Save of Y4 the card "From your choices" counts one more choice (proposals n ${n0} to ${n1})`, { n0, n1 });
       /* Cancel adds nobody */
       await tap(P, `#view [data-s-seqm="${i3}"]`, log); await tap(P, '#view [data-s-seqpick="0"]', log); const pc = await pop(P); await tap(P, "[data-rs-pop] footer [data-rs-x]", log); await flush(P); const s3 = await st(i3);
@@ -273,7 +273,7 @@ for (const size of SIZES) {
       /* the ticked group: One (Selected, no reason), Two (has a yes reason now: no question), Three (Sourced), Five (Do not contact: refused before any question) */
       for (const i of [i1, i2, i3, i5]) await tap(P, `#view input[data-t-tick="${i}"]`, log);
       await tap(P, "#view [data-s-bseq]", log); const t0 = await toast(P), pg2 = await pop(P);
-      say(!!pg2 && pg2.sub === "2 people, into the sequence LinkedIn first touch" && pg2.lines === 2 && /1 marked Do not contact: not added/.test(t0 || ""), `Y4 ${Z} the ticked group asks only the 2 with no "yes" reason ("2 people, into the sequence LinkedIn first touch"); the Do not contact person is refused first`, { pg2, toast: t0, log });
+      say(!!pg2 && pg2.sub === "2 people, into the sequence Network first touch" && pg2.lines === 2 && /1 marked Do not contact: not added/.test(t0 || ""), `Y4 ${Z} the ticked group asks only the 2 with no "yes" reason ("2 people, into the sequence Network first touch"); the Do not contact person is refused first`, { pg2, toast: t0, log });
       await typeIn(P, "[data-rs-pop] [data-rs-all] input", "Invented group reason"); await tap(P, "[data-rs-pop] [data-rs-ok]", log); await flush(P);
       const S = {}; for (const [k, i] of [["one", i1], ["two", i2], ["three", i3], ["five", i5]]) S[k] = await st(i); const ch2 = choicePuts(P);
       say(S.one.seq === true && S.two.seq === true && S.three.seq === true && S.three.st === 1 && !S.five.seq && ch2.length === 3 && ch2.slice(1).map(c => c.person).sort().join() === "inv-m1,inv-m3", `Y4 ${Z} Save: the 2 get their choices, Three becomes Selected, One, Two and Three join the group's sequence (Two with no question), Five stays out`, { S, choices: ch2.map(c => c.person), log });
@@ -285,7 +285,7 @@ for (const size of SIZES) {
       for (const t of await ev(P, () => [...document.querySelectorAll("#view input[data-t-tick]")].filter(i => i.checked).map(i => i.dataset.tTick))) await tap(P, `#view input[data-t-tick="${t}"]`, log);
       await tap(P, `#view [data-t-row="${i4}"] .who .t`, log); await tap(P, `aside.o01pn.person [data-s-seq="${i4}"]`, log); const pq = await pop(P);
       await typeIn(P, "[data-rs-pop] [data-rs-ln='0'] input", "Invented panel reason"); await tap(P, "[data-rs-pop] [data-rs-ok]", log); await flush(P); const s4 = await st(i4), ch4 = choicePuts(P);
-      say(!!pq && pq.sub === "1 person, into the sequence LinkedIn first touch" && s4.seq === true && ch4.length === 4 && ch4[3].person === "inv-m4", `Y4 ${Z} the side panel's sequence button asks the reason, Save adds the person to the sequence`, { pq, s4, choices: ch4.map(c => c.person), log });
+      say(!!pq && pq.sub === "1 person, into the sequence Network first touch" && s4.seq === true && ch4.length === 4 && ch4[3].person === "inv-m4", `Y4 ${Z} the side panel's sequence button asks the reason, Save adds the person to the sequence`, { pq, s4, choices: ch4.map(c => c.person), log });
       say(P.errs.length === 0, `Y10 ${Z} no page error on the need page steps`, { errs: P.errs });
       await P.ctx.close(); }
   }
@@ -302,7 +302,7 @@ for (const size of SIZES) {
       await tap(P, `#view input[data-t-tick="${i}"]`, log); await tap(P, "#view [data-s-bseq]", log); const pp = await pop(P); const n0 = await props(P, 0);
       if (pp) { await typeIn(P, "[data-rs-pop] [data-rs-all] input, [data-rs-pop] [data-rs-ln='0'] input", "Invented sample sequence reason"); await tap(P, "[data-rs-pop] [data-rs-ok]", log); } const t = await toast(P); await flush(P); const n1 = await props(P, 0);
       const puts = [...new Set(P.putLog)], posts = P.reqs.filter(r => r[1] !== "GET" && r[2].startsWith("/api/"));
-      say(!!pp && /^1 person, into the sequence LinkedIn first touch$/.test(pp.sub || "") && /added to the sequence/.test(t || "") && n1 === n0 + 1 && puts.length === 0 && posts.length === 0 && P.errs.length === 0, `Y6 ${Z} sample mode, need page: the same question before a sequence; nothing written to a server`, { pp, n0, n1, toast: t, puts, posts: posts.map(r => r[2]), errs: P.errs, log });
+      say(!!pp && /^1 person, into the sequence Network first touch$/.test(pp.sub || "") && /added to the sequence/.test(t || "") && n1 === n0 + 1 && puts.length === 0 && posts.length === 0 && P.errs.length === 0, `Y6 ${Z} sample mode, need page: the same question before a sequence; nothing written to a server`, { pp, n0, n1, toast: t, puts, posts: posts.map(r => r[2]), errs: P.errs, log });
       await P.ctx.close(); }
   }
   if (PART.has("Y8")) {

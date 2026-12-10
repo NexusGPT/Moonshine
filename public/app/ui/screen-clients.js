@@ -154,14 +154,14 @@
       { id: "town", g: "Client", l: "Town", w: 130, t: "enum", quick: true, group: true, opts: TWN(), v: r => r.town, td: r => r.town ? `<span class="e">${mark(r.town, q())}</span>` : none("Not stated") },
       num("contacts", "Client", "Contacts", 92, r => r.l.contacts, r => has(r.l, "contacts") ? `<span class="num">${r.l.contacts}</span>` : ""),
       num("proposals", "Client", "Proposals", 100, r => r.l.proposals, r => has(r.l, "proposals") ? `<span class="num">${r.l.proposals}</span>` : ""),
-      { id: "rel", g: "Relationship", l: "Relationship", w: 190, t: "enum", quick: true, group: true, opts: WORDS, dir: ["Strongest first", "Weakest first"], v: r => r.word, gl: v => `<b class="o01nt-gl">${K.esc(v)}</b>`, td: r => relHtml(r) },
+      { id: "rel", g: "Relationship", l: "Relationship", w: 190, cl: "o01cls-c-rel", t: "enum", quick: true, group: true, opts: WORDS, dir: ["Strongest first", "Weakest first"], v: r => r.word, gl: v => `<b class="o01nt-gl">${K.esc(v)}</b>`, td: r => relHtml(r) },
       num("req12", "Relationship", "Requests in 12 months", 150, r => r.l.relationship && r.l.relationship.requests12, r => r.lvl ? `<span class="num">${r.l.relationship.requests12}</span>` : ""),
       num("fil12", "Relationship", "Filled in 12 months", 144, r => r.l.relationship && r.l.relationship.filled12, r => r.lvl ? `<span class="num">${r.l.relationship.filled12}</span>` : ""),
-      num("openreq", "Work", "Open needs", 220, r => r.l.openNeeds, r => ndHtml(K, r), { dir: ["Most open needs first", "Fewest first"] }),
+      num("openreq", "Work", "Open needs", 220, r => r.l.openNeeds, r => ndHtml(K, r), { dir: ["Most open needs first", "Fewest first"], cl: "o01cls-c-nd" }),
       { id: "needs", g: "Work", l: "Needs", w: 200, t: "list", quick: true, opts: [], v: r => nameList(r), td: r => `<span class="e">${K.esc(nameList(r).join(", "))}</span>` },
       num("placed", "Work", "Placed now", 76, r => r.l.placedNow, r => has(r.l, "placedNow") ? (r.l.placedNow ? `<span class="num">${r.l.placedNow}</span>` : none("0")) : ""),
       num("acc", "Work", "Accepted", 112, r => has(r.l, "sent") ? share(r) : null, r => !has(r.l, "sent") ? "" : r.l.sent > 0 ? `<span class="o01cls-acc"><b class="num">${share(r)}%</b><small class="num">${r.l.accepted || 0} of ${r.l.sent}</small></span>` : none("No proposal yet"), { u: "%" }),
-      num("last", "Contact", "Last contact", 164, r => r.l.lastContact || null, r => lastHtml(K, r, q()), { dir: ["Most recent first", "Longest ago first"] }),
+      num("last", "Contact", "Last contact", 164, r => r.l.lastContact || null, r => lastHtml(K, r, q()), { dir: ["Most recent first", "Longest ago first"], cl: "o01cls-c-last" }),
       num("lastdays", "Contact", "Days since last contact", 168, r => r.days, r => r.days == null ? none("Never") : `<span class="num">${r.days}</span>`, { u: "days" }),
       { id: "owner", g: "Owner", l: "Owner", w: 150, t: "enum", quick: true, group: true, opts: OWN(), v: r => r.owner || "Not assigned", td: r => ownHtml(K, r, q()) },
       { id: "mine", g: "Owner", l: "Mine", w: 96, t: "enum", opts: ["Mine", "Not mine"], v: r => isMine(r) ? "Mine" : "Not mine", td: r => isMine(r) ? `<span class="o01cls-mine">Mine</span>` : none("No") },
@@ -329,7 +329,8 @@
     title: "Clients", icon: "building-2", nav: "o01-clients",
     states: [["loaded", "All clients"], ["panel", "A client beside the list"], ["find", "A find with a filter"], ["empty", "Before the first import"]],
     crumbs: K => `<b>Clients</b>`,
-    acts: K => `<button class="btn" data-cls-export>${K.ic("download")}<span class="lbl">Export</span></button><button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,
+    /* a phone (a window of 760 px or less) shows no export */
+    acts: K => `${matchMedia("(max-width:760px)").matches ? "" : `<button class="btn" data-cls-export>${K.ic("download")}<span class="lbl">Export</span></button>`}<button class="btn pri" data-cls-newneed="">${K.ic("plus")}<span class="lbl">New need</span></button>`,
     html(K, st0) {
       const st = st0 || "loaded"; if (st !== Q.last) { Q.last = st; setState(K, st); }
       const fresh = !document.querySelector(".o01cls-page"); if (fresh) Q.logoAsked = false;
@@ -344,7 +345,7 @@
       Q.slide = false; return out;
     },
     mount(root, K) {
-      if (Q.phase === "ready" || Q.phase === "part" || Q.phase === "empty" || Q.phase === "off") { T.mount(root, K); order(root); words(root);
+      if (Q.phase === "ready" || Q.phase === "part" || Q.phase === "empty" || Q.phase === "off") { T.mount(root, K); order(root); words(root); phoneFilter(root, K);
         { const sg = root.querySelector("[data-t-sugg]"), qi = root.querySelector("[data-t-q]"); if (sg && qi && document.activeElement !== qi) sg.remove(); } /* a find that is set by a state shows no pop-up */
         if (Q.reveal) { const id = Q.reveal; Q.reveal = null; Q.keep = false; const ids = T.state._vis || [], i = ids.indexOf(id);
           if (i > 5) { const nx = i + 1 < ids.length; T.state.foc = ids[nx ? i + 1 : i - 1]; T.key(nx ? "k" : "j", { preventDefault() { /* the table asks */ } }, K); } } /* the open line is scrolled into view, as the keys J and K do */
@@ -394,6 +395,14 @@
     if (b.hasAttribute("data-cls-export")) { e.stopPropagation(); T.state.menu = T.state.menu === "export" ? null : "export"; T.state._pn = T.state.menu ? 1 : 0; again(K); return; } 
     e.stopPropagation(); window.O01NNPICK = b.dataset.clsNewneed ? { client: String(b.dataset.clsNewneed) } : null; K.go("o01-newneed"); }, true); }
   function size(root) { const pg = root && root.querySelector(".o01cls-page"); if (!pg || !root.clientHeight) return; const h = Math.max(320, root.clientHeight); if (h !== Q.clh || pg.style.getPropertyValue("--clh") !== h + "px") { Q.clh = h; pg.style.setProperty("--clh", h + "px"); } }
+  /* on a phone the one Filter sheet also leads to each quick filter and to Sort (their own buttons are not shown there) */
+  function phoneFilter(root, K) {
+    if (!matchMedia("(max-width:760px)").matches) return; const f = root.querySelector(".o01nt-bar .o01nt-pw>.o01nt-pop.o01nt-fp:not(.s)>footer"); if (!f || f.querySelector("[data-cls-phf]")) return;
+    const qs = [...root.querySelectorAll('.o01nt-bar .o01nt-qfs [data-t-menu^="qf:"]')].map(b => `<button class="btn sm" data-t-menu="${K.esc(b.dataset.tMenu)}" data-cls-phf>${K.ic("plus")}${K.esc((b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim())}</button>`).join("");
+    f.insertAdjacentHTML("afterbegin", qs); f.insertAdjacentHTML("beforeend", `<button class="btn sm" data-t-menu="sort" data-cls-phf>${K.ic("arrow-up-down")}Sort</button>`); K.icons();
+  }
+  /* the window crosses 760 px: the page and its top bar are drawn again for that width */
+  if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (document.querySelector("#view .scr.v-o01-clients") && window.APP) window.APP.redraw(); });
   if (!window.O01CLSRZ) { window.O01CLSRZ = 1; let rq = 0; window.addEventListener("resize", () => { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; const pg = document.querySelector(".o01cls-page"); if (pg) size(pg.parentElement); }); }, { passive: true }); }
   window.O01CLIENTS = { T, Q };
 })();

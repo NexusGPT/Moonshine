@@ -402,3 +402,117 @@ html.still .o01rt.o01rt-in .o01rt-tb .o01rt-tr,html.still .o01rt-why.o01rt-out{a
   .o01tm-nl2,.o01tm-nl2 .o01tm-nn{gap:4px}
   .o01tm-nl2 .o01tm-nmore{background:none;padding:3px 0}
 }
+
+/* the team on a phone: the head, Members | Rules of contact, the figures two by two; each member a card (avatar, name, role, then needs,
+   accounts, sends this week and replies); the rules of contact one under another; a member or a person beside the list, and the
+   invitation, are sheets (screen-team.js draws the panel in the app's popup layer on a phone) */
+@media (max-width:760px){
+  .o01tm-hd{flex-wrap:wrap;row-gap:12px}
+  .o01tm-hd>.tt{flex:1 1 calc(100% - 64px);min-width:0}
+  .o01tm-hd>.sp{display:none}
+  .o01tm-hd .tt h1{font-size:20px;white-space:normal}
+  .o01tm-hd .tt small{flex-wrap:wrap;font-size:13px}
+  .o01tm-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 100%}
+  .o01tm-tabs button{height:44px;justify-content:center;font-size:14px}
+  .o01tm-ks{grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line-2)}
+  .o01tm-k{border-left:0;background:var(--canvas)}
+  .o01tm-k.o01tm-w{grid-column:1 / -1}
+  .o01tm-kh small{font-size:13px;white-space:normal}
+  .o01tm-kv{flex-wrap:wrap;row-gap:4px}
+  .o01tm-ku{font-size:13px;white-space:normal}
+  /* the members as cards */
+  .o01tm-tw{background:transparent;border:0;box-shadow:none;overflow:visible}
+  .o01tm-tb{display:flex;flex-direction:column;gap:12px}
+  .o01tm-tr.o01tm-th{display:none}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs)}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(1){grid-column:1 / -1;grid-row:1;display:flex}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(2){grid-column:1 / -1;grid-row:2;justify-self:start;display:block;margin:-4px 0 0 44px}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6)){display:flex;flex-direction:column;align-items:flex-start;gap:5px;font-size:15px;text-align:left}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:is(:nth-child(3),:nth-child(4),:nth-child(5),:nth-child(6))::before{font:500 12px/1 var(--font);color:var(--sub)}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(3)::before{content:"Needs"}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(4)::before{content:"Accounts"}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(5)::before{content:"Sends this week"}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:nth-child(6)::before{content:"Replies"}
+  .o01tm-root .o01tm-tw .o01tm-tr:not(.o01tm-pr):not(.o01tm-th)>:is(:nth-child(7),:nth-child(8)){display:none}
+  .o01tm-who{min-width:0}
+  .o01tm-who b,.o01tm-nd b{font-size:15px}
+  .o01tm-who small,.o01tm-nd small,.o01tm-ac small{font-size:13px}
+  .o01tm-nd .t{max-width:100%}
+  .o01tm-wk .o01tm-bars{display:none}
+  .o01tm-wk b,.o01tm-n{font-size:15px}
+  .o01tm-pr,.o01tm-tr.o01tm-pr,.o01tm-root.o01tm-sel .o01tm-tr.o01tm-pr{flex-wrap:wrap;border:1px dashed var(--line);border-radius:var(--r)}
+  .o01tm-pr .t{flex:1 1 calc(100% - 44px)}
+  .o01tm-pr .btn{flex:1 1 0;height:44px;justify-content:center}
+  .o01tm-first{flex-wrap:wrap;padding:14px;border:1px solid var(--line);border-radius:var(--r);background:var(--canvas);box-shadow:var(--sh-xs)}
+  .o01tm-first .t b{font-size:15px}.o01tm-first .t small{font-size:13px}
+  .o01tm-first .btn{flex:1 1 100%;height:44px;justify-content:center;font-size:15px}
+  .o01tm-tf{flex-wrap:wrap;padding:4px 2px;border:0;background:transparent;font-size:13px}
+  .o01tm-tf .muted{align-items:flex-start}
+  .o01tm-tf .lnk{min-height:44px;display:inline-flex;align-items:center;font-size:15px}
+  /* the rules of contact, one under another */
+  .o01tm-rg,.o01tm-rg.o01tm-one{grid-template-columns:minmax(0,1fr);gap:12px}
+  .o01tm-rh .tt b{font-size:15px;white-space:normal;overflow:visible;text-overflow:clip}
+  .o01tm-rh .tt small{font-size:13px}
+  .o01tm-rh .btn{height:44px;flex:none}
+  .o01tm-lr{grid-template-columns:28px minmax(0,1fr) auto auto;row-gap:22px;padding:12px 0 24px}
+  .o01tm-lr>.o01tm-cols{grid-column:2 / -1;grid-row:2}
+  .o01tm-lr .t b{font-size:15px}
+  .o01tm-lr .t small,.o01tm-busy small,.o01tm-lv small{font-size:12px}
+  .o01tm-lr .t small{white-space:normal}
+  .o01tm-step button{width:44px;height:44px}
+  .o01tm-rf{flex-wrap:wrap;row-gap:4px;font-size:13px}
+  .o01tm-rf>span{white-space:normal}
+  .o01tm-rf>.sp{display:none}
+  .o01tm-tn small,.o01tm-tx,.o01tm-tx small{font-size:13px}
+  .o01tm-mv .t b{font-size:15px}
+  .o01tm-mv .t small{font-size:13px}
+  .o01tm-cl{height:44px;font-size:15px}
+  .o01tm-cl button{width:44px;height:44px}
+  .o01tm-add{flex:1 1 100%;width:auto;height:44px}
+  .o01tm-or{min-height:56px;flex-wrap:wrap}
+  .o01tm-or .t b{font-size:15px}
+  .o01tm-or .t small{font-size:13px}
+  .o01tm-or .btn{height:44px}
+  .o01tm-pair{flex-wrap:wrap}
+  .o01tm-pair>.t{flex:1 1 100%;display:flex;flex-direction:column}
+  .o01tm-wo{min-height:56px;flex-wrap:wrap}
+  .o01tm-wo .t b{font-size:15px;white-space:normal}
+  .o01tm-wo .t small{font-size:13px;white-space:normal}
+  .o01tm-ed .o01tm-wo .o01seg span{height:44px;padding:0 12px}
+  .o01tm-opt{flex-wrap:wrap}
+  .o01tm-opt .o01seg{flex-wrap:wrap}
+  .o01tm-opt .o01seg button{height:44px;font-size:14px}
+  .o01tm-ef{flex-wrap:wrap;row-gap:8px}
+  .o01tm-ef .muted{flex:1 1 100%;white-space:normal}
+  .o01tm-ef>.sp{display:none}
+  .o01tm-ef .btn{flex:1 1 0;height:44px;justify-content:center}
+  .o01tm-ef .btn.pri{flex:2 1 0}
+  /* a member or a person beside the list, as a sheet */
+  .o01tm-pov>.o01pn{position:static;max-height:85vh;max-height:85dvh;border:0;animation:none}
+  .o01tm-pov>.o01pn>*{flex:none}
+  .o01tm-pov>.o01pn .o01pb{overflow:visible}
+  .o01tm-pov>.o01pn>header{flex-wrap:wrap;row-gap:8px}
+  .o01tm-pov>.o01pn>header>.tt{flex:1 1 calc(100% - 64px)}
+  .o01tm-pov>.o01pn>header .tt b{font-size:15px}
+  .o01tm-pov .btn{min-height:44px;min-width:44px;justify-content:center}
+  .o01tm-pov .o01seg button{height:44px}
+  .o01tm-pov textarea{font-size:16px}
+  .o01tm-pov>.o01pn>footer{flex-wrap:wrap}
+  .o01tm-pov>.o01pn>footer>.sp{display:none}
+  .o01tm-pov>.o01pn>footer .btn{flex:1 1 100%}
+  /* the invitation */
+  .o01tm-inv>header .btn.icon{width:44px;height:44px}
+  .o01tm-ib{grid-template-columns:minmax(0,1fr);overflow:visible}
+  .o01tm-il .o01in{height:44px}
+  .o01tm-roles{grid-template-columns:minmax(0,1fr)}
+  .o01tm-rl{min-height:56px}
+  .o01tm-rl .t b,.o01tm-st .t b{font-size:15px}
+  .o01tm-rl .t small,.o01tm-st .t small{font-size:13px}
+  .o01tm-sh2 label.li{min-height:56px}
+  .o01tm-ir{border-left:0;border-top:1px solid var(--line-2)}
+  .o01tm-inv>footer{flex-wrap:wrap;row-gap:8px}
+  .o01tm-inv>footer>.sp{display:none}
+  .o01tm-inv>footer .muted{flex:1 1 100%}
+  .o01tm-inv>footer .btn{flex:1 1 0;height:44px;justify-content:center}
+  .o01tm-inv>footer .btn.pri{flex:1 1 100%}
+}

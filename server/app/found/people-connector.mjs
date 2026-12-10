@@ -5,6 +5,10 @@
    peopleConnector({ settings? }) -> { name, label, connector }   loaded once per connector name (the registry's loadConnector)
    queryOf(criteria)              -> { sections, keywords? }     the input of search(): the seven sections of "Select manually"
    isEmpty(query)                 -> true when no section value and no keyword
+   byCriteria(c)                  -> true when the connector has the contract's optional searchCriteria()
+   searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered? }   one page of a search:
+                                     searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is not false), else
+                                     search({ ...(query || queryOf(criteria)), page }) as a connector without it has always been asked
    personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none)
    failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
    costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none
@@ -87,6 +91,12 @@ export function queryOf(c) {
   return words.length ? { sections, keywords: words.join(" ") } : { sections };
 }
 export const isEmpty = (q) => !q.keywords && !Object.keys(q.sections).length;
+
+export const byCriteria = (c) => typeof c.connector.searchCriteria === "function";
+export async function searchPageOf(c, { criteria, query, page = 1, criteriaFirst = true }) {
+  if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page });
+  return c.connector.search({ ...(query || queryOf(criteria)), page });
+}
 
 export function personOf(raw, source) {
   const r = raw && typeof raw === "object" ? raw : {};

@@ -653,3 +653,23 @@ test("R5 the employer kind is OR'd with the title phrases: exact clause for when
   /* a concept outside the table, or values sent by the caller, are not used */
   assert.equal(JSON.stringify(qq("any", { concept: "lawyer", industries: ["law practice"] })).includes("industry"), false);
 });
+
+/* The need's search through the one door: a connector with searchCriteria() is asked by the criteria and its notSearched and filtered are
+   answered; without it, search() as before and neither key appears. */
+test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSearched and filtered reach the answer; without it, search() and no new key", async () => {
+  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.mjs")).href);
+  const pc = await DOOR.peopleConnector({ check: false }), asked = [];
+  const P = { id: "pc-inv-1", name: "Saskia Ondervel", headline: "Invented planner", location: null, url: null, positions: [], education: [], skills: [], languages: [] };
+  const plain = await driveUsage({ body: UBODY, db: usageDb() });
+  assert.equal(plain.err, null, String(plain.err && plain.err.message));
+  assert.equal("notSearched" in plain.out || "filtered" in plain.out, false);
+  DOOR.forgetConnectorCalls();
+  DOOR.plantForTests(pc.name, "searchCriteria", async (input) => { asked.push(input); return { people: [P], total: null, next: 2, notSearched: [{ id: "comp", label: "Companies", values: ["Brivane"], reason: "no filter" }], filtered: 4 }; });
+  try {
+    const r = await driveUsage({ body: UBODY, db: usageDb() });
+    assert.equal(r.err, null, String(r.err && r.err.message));
+    assert.deepEqual([r.out.people.map((p) => p.id), r.out.next, r.out.notSearched, r.out.filtered], [["pc-inv-1"], 2, [{ id: "comp", label: "Companies", values: ["Brivane"], reason: "no filter" }], 4]);
+    assert.deepEqual(asked.map((a) => [a.page, a.criteria.fields.titles.inc, a.criteria.titles]), [[1, ["Contract manager"], []]]);
+    assert.equal(DOOR.connectorCalls(pc.name, "search"), 0, "search() is not asked when the connector searches by the criteria");
+  } finally { DOOR.plantForTests(); }
+});

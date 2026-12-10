@@ -28,6 +28,8 @@ const P = (i, level) => ({ id: "U-INV-" + i, name: "Invented Similar " + i, titl
 async function open(mode, size, opts = {}) {
   const [w, h] = size, ctx = await b.newContext({ viewport: { width: w, height: h } }), pg = await ctx.newPage(); pg.setDefaultTimeout(6000);
   const S = { est: [], runs: [], gets: [], ps: [], errs: [], DOCS: clone(IDEAL), SDOCS: {}, polls: 0 };
+  /* sample mode: the store starts with the documents the app holds (the sample need and its searches), read once through the session */
+  if (mode === "sample") { const r = await ctx.request.get(new URL(SAMPLE).origin + "/api/v3/state"); S.SDOCS = r.ok() ? ((await r.json()).docs || {}) : {}; }
   if (opts.stored) S.DOCS["x.searches"].d.push({ name: "Invented similar search", src: "LinkedIn", ic: "search", sched: "Once", found: 0, fresh: 0, state: "Running", need: 1, at: "2026-12-08T05:00:00.000Z", way: "similar",
     fields: {}, max: 100, ok: { at: "2026-12-08T05:00:00.000Z", by: "Invented Reader" }, sim: { seeds: [{ t: "li", url: GOOD }], parts: {}, depth: 3, max: 100 }, run: { id: "run-inv-sim-kept", kind: "similar", status: "running", taken: 0, total: null, running: true } });
   if (opts.parts) S.DOCS["x.searches"].d.push({ name: "Invented filtered similar search", src: "LinkedIn", ic: "search", sched: "Once", found: 0, fresh: 0, state: "Done", need: 1, at: "2026-12-08T05:00:00.000Z", way: "similar",
@@ -45,7 +47,7 @@ async function open(mode, size, opts = {}) {
     if (p === "/api/v3/similar/run" && m === "POST") { S.runs.push(body);
       if (opts.avail === false) return J(200, { available: false, reason: "Live paid calls are switched off on this server (test)" });
       return J(200, { runId: "run-inv-sim-1", need: body && body.need, status: "running", available: true, progress: { credits: 0, kept: 0 }, people: [], from: 0 }); }
-    if (/^\/api\/app\/v3\/similar\/run\/[^/]+$/.test(p)) { const id = p.split("/").pop(), from = +u.searchParams.get("from") || 0; S.gets.push({ id, from });
+    if (/^\/api\/v3\/similar\/run\/[^/]+$/.test(p)) { const id = p.split("/").pop(), from = +u.searchParams.get("from") || 0; S.gets.push({ id, from });
       if (opts.gone && id === "run-inv-sim-kept") return J(404, { error: { code: "not-found", message: "this run is not known on this server" } });
       S.polls++; const done = S.polls >= 2, all = done ? [P(1, 1), P(2, 1), P(3, 2)] : [P(1, 1), P(2, 1)];
       return J(200, { runId: id, need: "need", status: done ? "done" : "running", available: true, progress: { credits: done ? 12 : 6, kept: all.length }, people: all.slice(from), from, total: all.length,

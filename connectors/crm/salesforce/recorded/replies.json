@@ -1,0 +1,900 @@
+{
+ "_invented": "Invented recorded replies shaped as the Salesforce REST API's: every person, company, address, id, token and text here is invented. replies: each key is one request (method, path, the SOQL query decoded), each value the status and body answered. live: invented answers of the token address and error bodies, used by salesforce.test.mjs.",
+ "replies": {
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact": {
+   "status": 200,
+   "body": {
+    "totalSize": 5,
+    "done": false,
+    "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000001-3",
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+      },
+      "Id": "003INVENTED0000001",
+      "Name": "Ysolde Vantreck",
+      "Title": "Plant manager",
+      "Email": "ysolde.vantreck@example.test",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+       },
+       "Name": "Brivane Group"
+      },
+      "MailingCity": "Antwerp",
+      "MailingCountry": "Belgium"
+     },
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000002"
+      },
+      "Id": "003INVENTED0000002",
+      "Name": "Corwin Halbeck",
+      "Title": "Head of finance",
+      "Email": null,
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+       },
+       "Name": "Sorrelune Systems"
+      },
+      "MailingCity": "Lyon",
+      "MailingCountry": "France"
+     },
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000003"
+      },
+      "Id": "003INVENTED0000003",
+      "Name": "Neliah Brustor",
+      "Title": null,
+      "Email": "neliah.brustor@example.test",
+      "Account": null,
+      "MailingCity": null,
+      "MailingCountry": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query/01gINVENTED0000001-3": {
+   "status": 200,
+   "body": {
+    "totalSize": 5,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000004"
+      },
+      "Id": "003INVENTED0000004",
+      "Name": "Tobiah Quellmar",
+      "Title": "Lab director",
+      "Email": "tobiah.quellmar@example.test",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+       },
+       "Name": "Quessmoor Labs"
+      },
+      "MailingCity": "Leuven",
+      "MailingCountry": null
+     },
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000005"
+      },
+      "Id": "003INVENTED0000005",
+      "Name": "Saskia Ondervel",
+      "Title": "Buyer",
+      "Email": null,
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+       },
+       "Name": "Talmerei Systems"
+      },
+      "MailingCity": null,
+      "MailingCountry": "Netherlands"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Lead",
+       "url": "/services/data/v62.0/sobjects/Lead/00QINVENTED0000001"
+      },
+      "Id": "00QINVENTED0000001",
+      "Name": "Elric Mavendor",
+      "Title": "Operations lead",
+      "Email": "elric.mavendor@example.test",
+      "Company": "Lumenhal",
+      "City": "Ghent",
+      "Country": "Belgium"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000001' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+      },
+      "Id": "003INVENTED0000001",
+      "Name": "Ysolde Vantreck",
+      "Title": "Plant manager",
+      "Email": "ysolde.vantreck@example.test",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+       },
+       "Name": "Brivane Group"
+      },
+      "MailingCity": "Antwerp",
+      "MailingCountry": "Belgium"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000002' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000002"
+      },
+      "Id": "003INVENTED0000002",
+      "Name": "Corwin Halbeck",
+      "Title": "Head of finance",
+      "Email": null,
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+       },
+       "Name": "Sorrelune Systems"
+      },
+      "MailingCity": "Lyon",
+      "MailingCountry": "France"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000003' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000003"
+      },
+      "Id": "003INVENTED0000003",
+      "Name": "Neliah Brustor",
+      "Title": null,
+      "Email": "neliah.brustor@example.test",
+      "Account": null,
+      "MailingCity": null,
+      "MailingCountry": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000004' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000004"
+      },
+      "Id": "003INVENTED0000004",
+      "Name": "Tobiah Quellmar",
+      "Title": "Lab director",
+      "Email": "tobiah.quellmar@example.test",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+       },
+       "Name": "Quessmoor Labs"
+      },
+      "MailingCity": "Leuven",
+      "MailingCountry": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '003INVENTED0000005' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000005"
+      },
+      "Id": "003INVENTED0000005",
+      "Name": "Saskia Ondervel",
+      "Title": "Buyer",
+      "Email": null,
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+       },
+       "Name": "Talmerei Systems"
+      },
+      "MailingCity": null,
+      "MailingCountry": "Netherlands"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Account.Name, MailingCity, MailingCountry FROM Contact WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Title, Email, Company, City, Country FROM Lead WHERE Id = '00QINVENTED0000001' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Lead",
+       "url": "/services/data/v62.0/sobjects/Lead/00QINVENTED0000001"
+      },
+      "Id": "00QINVENTED0000001",
+      "Name": "Elric Mavendor",
+      "Title": "Operations lead",
+      "Email": "elric.mavendor@example.test",
+      "Company": "Lumenhal",
+      "City": "Ghent",
+      "Country": "Belgium"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 2,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Task",
+       "url": "/services/data/v62.0/sobjects/Task/00TINVENTED0000001"
+      },
+      "WhoId": "003INVENTED0000001",
+      "Subject": "Call: open to a plant role nearer home",
+      "CreatedDate": "2025-11-03T09:30:00.000+0000"
+     },
+     {
+      "attributes": {
+       "type": "Task",
+       "url": "/services/data/v62.0/sobjects/Task/00TINVENTED0000002"
+      },
+      "WhoId": "003INVENTED0000001",
+      "Subject": "E-mail: sent the role brief",
+      "CreatedDate": "2025-11-05T14:02:00.000+0000"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Event",
+       "url": "/services/data/v62.0/sobjects/Event/00UINVENTED0000001"
+      },
+      "WhoId": "003INVENTED0000001",
+      "Subject": "Meeting at the Antwerp office",
+      "StartDateTime": "2025-11-12T10:00:00.000+0000"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000002' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000002' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000003' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000003' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000004' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000004' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '003INVENTED0000005' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '003INVENTED0000005' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, CreatedDate FROM Task WHERE WhoId = '00QINVENTED0000001' ORDER BY CreatedDate DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 0,
+    "done": true,
+    "records": []
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT WhoId, Subject, StartDateTime FROM Event WHERE WhoId = '00QINVENTED0000001' ORDER BY StartDateTime DESC LIMIT 50": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Event",
+       "url": "/services/data/v62.0/sobjects/Event/00UINVENTED0000002"
+      },
+      "WhoId": "00QINVENTED0000001",
+      "Subject": "First call",
+      "StartDateTime": "2025-10-20T08:00:00.000+0000"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE IsClosed = false": {
+   "status": 200,
+   "body": {
+    "totalSize": 2,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+      },
+      "Id": "006INVENTED0000001",
+      "Name": "Plant manager, Antwerp",
+      "AccountId": "001INVENTED0000001",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+       },
+       "Name": "Brivane Group"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-09-02T08:14:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Liora Penhallow"
+      },
+      "Description": "A plant manager for the Antwerp site, packaging lines."
+     },
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+      },
+      "Id": "006INVENTED0000002",
+      "Name": "Head of finance",
+      "AccountId": "001INVENTED0000002",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+       },
+       "Name": "Sorrelune Systems"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-10-15T13:40:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Dariusz Feltrane"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity": {
+   "status": 200,
+   "body": {
+    "totalSize": 4,
+    "done": false,
+    "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000002-2",
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+      },
+      "Id": "006INVENTED0000001",
+      "Name": "Plant manager, Antwerp",
+      "AccountId": "001INVENTED0000001",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+       },
+       "Name": "Brivane Group"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-09-02T08:14:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Liora Penhallow"
+      },
+      "Description": "A plant manager for the Antwerp site, packaging lines."
+     },
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+      },
+      "Id": "006INVENTED0000002",
+      "Name": "Head of finance",
+      "AccountId": "001INVENTED0000002",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+       },
+       "Name": "Sorrelune Systems"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-10-15T13:40:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Dariusz Feltrane"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query/01gINVENTED0000002-2": {
+   "status": 200,
+   "body": {
+    "totalSize": 4,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000003"
+      },
+      "Id": "006INVENTED0000003",
+      "Name": "Lab analyst",
+      "AccountId": "001INVENTED0000003",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+       },
+       "Name": "Quessmoor Labs"
+      },
+      "IsClosed": true,
+      "IsWon": true,
+      "CreatedDate": "2025-04-01T07:05:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Liora Penhallow"
+      },
+      "Description": null
+     },
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000004"
+      },
+      "Id": "006INVENTED0000004",
+      "Name": "Buyer",
+      "AccountId": null,
+      "Account": null,
+      "IsClosed": true,
+      "IsWon": false,
+      "CreatedDate": "2025-03-11T10:00:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Amaya Corvellin"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000001' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000001"
+      },
+      "Id": "006INVENTED0000001",
+      "Name": "Plant manager, Antwerp",
+      "AccountId": "001INVENTED0000001",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+       },
+       "Name": "Brivane Group"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-09-02T08:14:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Liora Penhallow"
+      },
+      "Description": "A plant manager for the Antwerp site, packaging lines."
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000002' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000002"
+      },
+      "Id": "006INVENTED0000002",
+      "Name": "Head of finance",
+      "AccountId": "001INVENTED0000002",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+       },
+       "Name": "Sorrelune Systems"
+      },
+      "IsClosed": false,
+      "IsWon": false,
+      "CreatedDate": "2025-10-15T13:40:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Dariusz Feltrane"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000003' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000003"
+      },
+      "Id": "006INVENTED0000003",
+      "Name": "Lab analyst",
+      "AccountId": "001INVENTED0000003",
+      "Account": {
+       "attributes": {
+        "type": "Account",
+        "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+       },
+       "Name": "Quessmoor Labs"
+      },
+      "IsClosed": true,
+      "IsWon": true,
+      "CreatedDate": "2025-04-01T07:05:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Liora Penhallow"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, AccountId, Account.Name, IsClosed, IsWon, CreatedDate, Owner.Name, Description FROM Opportunity WHERE Id = '006INVENTED0000004' LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Opportunity",
+       "url": "/services/data/v62.0/sobjects/Opportunity/006INVENTED0000004"
+      },
+      "Id": "006INVENTED0000004",
+      "Name": "Buyer",
+      "AccountId": null,
+      "Account": null,
+      "IsClosed": true,
+      "IsWon": false,
+      "CreatedDate": "2025-03-11T10:00:00.000+0000",
+      "Owner": {
+       "attributes": {
+        "type": "User",
+        "url": "/services/data/v62.0/sobjects/User/005INVENTED0000001"
+       },
+       "Name": "Amaya Corvellin"
+      },
+      "Description": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id, Name, Website FROM Account": {
+   "status": 200,
+   "body": {
+    "totalSize": 4,
+    "done": false,
+    "nextRecordsUrl": "/services/data/v62.0/query/01gINVENTED0000003-2",
+    "records": [
+     {
+      "attributes": {
+       "type": "Account",
+       "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000001"
+      },
+      "Id": "001INVENTED0000001",
+      "Name": "Brivane Group",
+      "Website": "https://brivane.example.test"
+     },
+     {
+      "attributes": {
+       "type": "Account",
+       "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000002"
+      },
+      "Id": "001INVENTED0000002",
+      "Name": "Sorrelune Systems",
+      "Website": null
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query/01gINVENTED0000003-2": {
+   "status": 200,
+   "body": {
+    "totalSize": 4,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Account",
+       "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000003"
+      },
+      "Id": "001INVENTED0000003",
+      "Name": "Quessmoor Labs",
+      "Website": "https://quessmoor.example.test"
+     },
+     {
+      "attributes": {
+       "type": "Account",
+       "url": "/services/data/v62.0/sobjects/Account/001INVENTED0000004"
+      },
+      "Id": "001INVENTED0000004",
+      "Name": "Talmerei Systems",
+      "Website": "https://talmerei.example.test"
+     }
+    ]
+   }
+  },
+  "GET /services/data/v62.0/query?q=SELECT Id FROM Contact LIMIT 1": {
+   "status": 200,
+   "body": {
+    "totalSize": 1,
+    "done": true,
+    "records": [
+     {
+      "attributes": {
+       "type": "Contact",
+       "url": "/services/data/v62.0/sobjects/Contact/003INVENTED0000001"
+      },
+      "Id": "003INVENTED0000001"
+     }
+    ]
+   }
+  }
+ },
+ "live": {
+  "token": {
+   "status": 200,
+   "body": {
+    "access_token": "invented-access-token-not-a-real-one",
+    "instance_url": "https://invented-agency.example.test",
+    "id": "https://invented-agency.example.test/id/00DINVENTED0000001/005INVENTED0000001",
+    "issued_at": "1764924000000",
+    "signature": "invented-signature"
+   }
+  },
+  "tokenRefused": {
+   "status": 400,
+   "body": {
+    "error": "invalid_client",
+    "error_description": "invalid client credentials"
+   }
+  },
+  "sessionEnded": {
+   "status": 401,
+   "body": [
+    {
+     "message": "Session expired or invalid",
+     "errorCode": "INVALID_SESSION_ID"
+    }
+   ]
+  },
+  "limitExceeded": {
+   "status": 403,
+   "body": [
+    {
+     "message": "TotalRequests Limit exceeded.",
+     "errorCode": "REQUEST_LIMIT_EXCEEDED"
+    }
+   ]
+  },
+  "forbidden": {
+   "status": 403,
+   "body": [
+    {
+     "message": "The REST API is not enabled for this Organization.",
+     "errorCode": "API_DISABLED_FOR_ORG"
+    }
+   ]
+  },
+  "notFound": {
+   "status": 404,
+   "body": [
+    {
+     "message": "The requested resource does not exist",
+     "errorCode": "NOT_FOUND"
+    }
+   ]
+  },
+  "malformed": {
+   "status": 400,
+   "body": [
+    {
+     "message": "unexpected token: FROM",
+     "errorCode": "MALFORMED_QUERY"
+    }
+   ]
+  },
+  "serverDown": {
+   "status": 503,
+   "body": [
+    {
+     "message": "Service unavailable",
+     "errorCode": "SERVER_UNAVAILABLE"
+    }
+   ]
+  }
+ }
+}

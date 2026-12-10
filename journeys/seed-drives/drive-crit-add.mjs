@@ -38,7 +38,7 @@ async function open(mode, [w, h], st) {
     if (pa === "/api/v3/copy/request") return J(200, shape("requestAnswer", { mode: "real", available: true, request: shape("requestDetail", { ...REQ, text: TEXT, expertise: null, activities: [], tools: [], textFrom: "description", startDate: null, endDate: null, closingDate: null }) }));
     if (pa.startsWith("/api/v3/crm/")) return J(200, { mode: "real", available: false, reason: "not in this test" });
     if (pa === "/api/v3/state" && q.method() === "GET") return J(200, { docs: st.store, at: {}, me: { userId: "u-test", email: "invented.user@example.test" } });
-    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice(20)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t1" }); }
+    if (pa.startsWith("/api/v3/state/")) { const key = decodeURIComponent(pa.slice("/api/v3/state/".length)); if (q.method() === "PUT") { try { st.store[key] = JSON.parse(q.postData() || "{}").value; } catch (e) { /* not JSON */ } return J(200, { ok: true, at: "t1" }); }
       return key in st.store ? J(200, { value: st.store[key], at: "t0" }) : J(404, { error: { code: "not-found", message: "no document under this key" } }); }
     return J(503, { error: { code: "unavailable", message: "the service is not reached in this test" } }); });
   await p.goto((mode === "sample" ? SAMPLE : REAL) + (mode === "sample" ? "?view=o01-newneed&nopdl=1&nostore=1&chrome=0" : "?view=o01-newneed&nopdl=1&chrome=0") /* nostore turns the store off, which is sample mode */, { waitUntil: "load" }); await p.waitForTimeout(1500);
@@ -94,7 +94,7 @@ for (const mode of MODES) for (const sz of SIZES) { const W = sz[0];
   try { const st = { draft: "zero" }, p = await open(mode, sz, st); await toCrit(p, mode, how);
     /* keys only: Enter on "Add criteria", Enter on the kind, the name typed (the focus is in it), Enter on "Add to the need" */
     await p.focus("#view [data-s-addwin] >> nth=0"); await p.keyboard.press("Enter"); await p.waitForTimeout(500); await p.focus('#view [data-cr-win] [data-tpl="flag"]'); await p.keyboard.press("Enter"); await p.waitForTimeout(500);
-    await p.keyboard.press("Meta+A"); await p.keyboard.type("Invented typed by keyboard"); await p.focus('#view [data-cr-win] [data-a="save"]'); await p.keyboard.press("Enter"); await p.waitForTimeout(500); const a = await blk(p);
+    await p.keyboard.press("ControlOrMeta+A"); await p.keyboard.type("Invented typed by keyboard"); await p.focus('#view [data-cr-win] [data-a="save"]'); await p.keyboard.press("Enter"); await p.waitForTimeout(500); const a = await blk(p);
     say(a.rows.length === 1 && a.rows[0].must, `K1 ${tag}: by keys, "Add criteria", the kind and "Add to the need" add a must-have row`, { rows: a.rows });
     say(a.rows[0] && a.rows[0].name === "Invented typed by keyboard", `K1 ${tag}: the name typed by keyboard stays`, a.rows.map(r => r.name));
     await p.focus("#view [data-s-addwin] >> nth=0"); await p.keyboard.press("Space"); await p.waitForTimeout(500); await p.focus('#view [data-cr-win] [data-tpl="found"]'); await p.keyboard.press("Space"); await p.waitForTimeout(500); await p.focus('#view [data-cr-win] [data-a="save"]'); await p.keyboard.press("Space"); await p.waitForTimeout(500); const s = await blk(p);

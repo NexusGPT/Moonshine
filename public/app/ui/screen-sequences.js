@@ -10,6 +10,8 @@
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
   let XX; const data = K => XX || (XX = window.O01(K));
   const LG = (K, n, s) => window.O01LOGO(K, n, s);
+  /* a phone (a window of 760 px or less): the head's actions go to the top bar; a sequence beside the list and a step's editor open as sheets */
+  const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
   const AW = window.APPWORDS; /* the stage names of the settings (ui/words.js); AW.KEY: the fixed keys a person's stage is kept under */
 
   /* ---------- channels and variables ---------- */
@@ -430,8 +432,11 @@
   reg("o01-sequences", {
     title: "Sequences", icon: "workflow", nav: "o01-sequences",
     states: [["loaded", "The list"], ["panel", "A sequence beside the list"], ["open", "One sequence, its steps"], ["step", "A step being edited"], ["preview", "The message for one person"], ["people", "The people in it"], ["new", "New: blank or from a ready one"], ["draft", "A draft from a ready one, with its guide"], ["add", "Add people, then it starts"]],
-    crumbs: K => { const s = Q.seqs && seq(); return s && Q.mode !== "list" && Q.mode !== "new" ? `<a data-sq-list>Sequences</a>${K.ic("chevron-right")}<b>${K.esc(s.name)}</b>` : `<b>Sequences</b>`; },
-    acts: K => `<button class="btn pri" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span>${K.kbd("N")}</button>`,
+    /* on a phone the link to the list carries data-go too, so the top bar shows it as its back arrow */
+    crumbs: K => { const s = Q.seqs && seq(); return s && Q.mode !== "list" && Q.mode !== "new" ? `<a data-sq-list${PH() ? ` data-go="o01-sequences"` : ""}>Sequences</a>${K.ic("chevron-right")}<b>${K.esc(s.name)}</b>` : `<b>Sequences</b>`; },
+    acts: K => { const s = PH() && Q.seqs && Q.mode !== "list" && Q.mode !== "new" ? seq() : null;
+      if (s) return `<button class="btn pri" data-sq-px="addp" ${nCl(K, s) ? "disabled" : ""}>${K.ic("user-plus")}<span class="lbl">Add people</span></button>${s.state === "draft" || s.state === "archived" || (nCl(K, s) && s.state === "paused") ? "" : `<button class="btn" data-sq-px="pause">${K.ic(s.state === "paused" ? "play" : "pause")}<span class="lbl">${s.state === "paused" ? "Start again" : "Pause"}</span></button>`}<button class="btn" data-sq-px="dup">${K.ic("copy")}<span class="lbl">Duplicate</span></button><button class="btn" data-sq-px="arch">${K.ic(s.state === "archived" ? "archive-restore" : "archive")}<span class="lbl">${s.state === "archived" ? "Restore from the archive" : "Archive"}</span></button><button class="btn" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span></button>`;
+      return `<button class="btn pri" data-sq-new>${K.ic("plus")}<span class="lbl">New sequence</span>${K.kbd("N")}</button>`; },
     html(K, st) {
       Q.K = K; if (st !== Q.last || !Q.seqs) { Q.last = st; reset(K, st); }
       const s = seq();
@@ -443,10 +448,11 @@
         return `<div class="o01 o01sq"><div class="o01tl"><div class="tabs"><button class="tab ${Q.tabF === "all" ? "on" : ""}" data-sq-tf="all">In use<span class="cnt">${nA}</span></button><button class="tab ${Q.tabF === "draft" ? "on" : ""}" data-sq-tf="draft">Drafts<span class="cnt">${nD}</span></button><button class="tab ${Q.tabF === "arch" ? "on" : ""}" data-sq-tf="arch">Archived<span class="cnt">${nR}</span></button></div>
             <div class="o01seg">${["Mine", "My team", "All teams"].map((l, i) => `<button class="${Q.scope === ["mine", "team", "all"][i] ? "on" : ""}" data-sq-scope="${["mine", "team", "all"][i]}">${l}</button>`).join("")}</div><span class="sp"></span><label class="o01in q">${K.ic("search")}<input data-sq-q placeholder="Find a sequence"></label></div>
           ${overview(K)}
-          <div class="o01split o01sq-split ${s ? "open" : ""}"><div class="o01lw">${list(K)}</div>${s ? panel(K, s) : ""}</div>
+          <div class="o01split o01sq-split ${s ? "open" : ""}"><div class="o01lw">${list(K)}</div>${s ? (PH() ? `<div class="o01ov o01sq-pov" data-sq-ovx>${panel(K, s)}</div>` : panel(K, s)) : ""}</div>
           ${Q.mode === "new" ? newSheet(K) : ""}</div>`;
       }
       if (Q.mode === "new") return `<div class="o01 o01sq">${head(K, s)}${tabs(K, s)}<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div>${newSheet(K)}</div>`;
+      if ((Q.mode === "step" || Q.mode === "preview") && PH()) return `<div class="o01 o01sq o01sq-one">${head(K, s)}${guide(K, s)}${tabs(K, s)}<div class="o01sq-body2">${timeline(K, s)}${rail(K, s)}</div><div class="o01ov o01sq-eov" data-sq-ovx>${editor(K, s)}</div>${Q.mode === "preview" ? preview(K, s) : ""}</div>`;
       if (Q.mode === "step" || Q.mode === "preview") return `<div class="o01 o01sq o01sq-one">${head(K, s)}${guide(K, s)}${editor(K, s)}${Q.mode === "preview" ? preview(K, s) : ""}</div>`;
       const pp = Q.tab === "people" && Q.pp != null ? K.P[Q.pp] : null;
       return `<div class="o01 o01sq o01sq-one">${head(K, s)}${guide(K, s)}${tabs(K, s)}
@@ -458,9 +464,11 @@
       connAsk();
       if (!window.__o01sqDoc) {
         window.__o01sqDoc = true;
+        if (window.matchMedia) matchMedia("(max-width:760px)").addEventListener("change", () => { if (Q.K && document.body.dataset.cur === "o01-sequences") Q.K.redraw(); });
         document.addEventListener("click", e => {
           const K2 = Q.K; if (!K2 || document.body.dataset.cur !== "o01-sequences") return;
           if (e.target.closest("[data-sq-new]")) { e.preventDefault(); Q.mode = "new"; Q.way = "ready"; Q.pick = e.target.closest("[data-sq-new]").dataset.sqPick || "r1"; return again(K2); } /* empty-states r1: a ready one of the empty screen arrives picked */
+          const px = e.target.closest("[data-sq-px]"); if (px) { const b = document.querySelector(`#view .o01sq-hd [data-sq-${px.dataset.sqPx}]`); if (b) b.click(); return; }
           if (e.target.closest("[data-sq-list]")) { e.preventDefault(); Q.mode = "list"; Q.sel = null; Q.pp = null; return K2.redraw(); }
         });
       }
@@ -468,7 +476,7 @@
         if (e.target.closest("[data-go],[data-act],[data-peek],input,select,label.o01sq-ar,.o01sq-tx")) return;
         const t = e.target.closest("[data-sq-row],[data-sq-close],[data-sq-open],[data-sq-tf],[data-sq-tab],[data-sq-step],[data-sq-prev],[data-sq-back],[data-sq-ok],[data-sq-okpv],[data-sq-who],[data-sq-ovx],[data-sq-test],[data-sq-ch],[data-sq-d],[data-sq-var],[data-sq-del],[data-sq-addst],[data-sq-pause],[data-sq-addp],[data-sq-addok],[data-sq-flt],[data-sq-pp],[data-sq-stopp],[data-sq-way],[data-sq-pick],[data-sq-use],[data-sq-nlang],[data-sq-lang],[data-sq-bch],[data-sq-tg],[data-sq-ai],[data-sq-dup],[data-sq-arch],[data-sq-scope],[data-sq-wl]");
         if (!t) return; const d = t.dataset, s = seq();
-        if (t.hasAttribute("data-sq-ovx")) { if (t.classList.contains("o01ov") && e.target !== t) return; if (Q.mode === "preview") Q.mode = "step"; else if (Q.mode === "add") Q.mode = "open"; else Q.mode = s ? "open" : "list"; return again(K); }
+        if (t.hasAttribute("data-sq-ovx")) { if (t.classList.contains("o01ov") && e.target !== t) return; if (Q.mode === "preview") Q.mode = "step"; else if (Q.mode === "add") Q.mode = "open"; else if (Q.mode === "list") Q.sel = null; else Q.mode = s ? "open" : "list"; return again(K); }
         if (d.sqVar) { const tx = root.querySelector("[data-sq-tx]"); if (!tx) return; const sel = getSelection(); const inside = sel.rangeCount && tx.contains(sel.anchorNode); tx.focus(); if (!inside) { const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
           const r = sel.getRangeAt(0), sp = document.createElement("span"); sp.className = "o01sq-var"; sp.contentEditable = "false"; sp.dataset.v = d.sqVar; sp.textContent = VL[d.sqVar]; r.deleteContents(); r.insertNode(sp); const sp2 = document.createTextNode(" "); sp.after(sp2); r.setStartAfter(sp2); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); tx.dispatchEvent(new Event("input", { bubbles: true })); return; }
         if (d.sqTest != null) { Q.D.tests.push({ seq: s.id, step: Q.step, ch: s.steps[Q.step].ch, at: window.O01CLOCK.todayIn(10), on: new Date().toISOString(), dry: true }); if (Q.D.tests.length > 50) Q.D.tests.splice(0, Q.D.tests.length - 50); sv(); K.toast(`Not sent: dry run. Would go from your ${CH[s.steps[Q.step].ch].from} to you at ${window.O01CLOCK.todayIn(10)}`); return; }
@@ -484,7 +492,7 @@
         else if (d.sqTf) { Q.tabF = d.sqTf; Q.sel = null; }
         else if (d.sqTab) { Q.tab = d.sqTab; Q.pp = null; }
         else if (d.sqPrev != null) { Q.step = +d.sqPrev; Q.mode = "preview"; }
-        else if (d.sqStep != null) { Q.step = +d.sqStep; Q.mode = "step"; Q.focus = !!e.target.closest(".o01sq-body,.o01sq-subj,.o01sq-sc,.o01sq-si"); K.redraw(); return; }
+        else if (d.sqStep != null) { Q.step = +d.sqStep; Q.mode = "step"; Q.focus = !PH() && !!e.target.closest(".o01sq-body,.o01sq-subj,.o01sq-sc,.o01sq-si"); K.redraw(); return; }
         else if (t.hasAttribute("data-sq-back")) Q.mode = "open";
         else if (t.hasAttribute("data-sq-ok")) { const x = s.steps[Q.step]; x.ok = !x.ok; sv(); if (x.ok && s.fresh) { const n = s.steps.findIndex(y => !y.ok); if (n > -1) { Q.step = n; K.toast(`Step ${Q.step + 1} of ${s.steps.length}: check it next`); } else { Q.mode = "open"; K.toast("Every step is checked. Add people to start"); } } }
         else if (t.hasAttribute("data-sq-okpv")) { s.steps[Q.step].ok = true; Q.mode = "step"; sv(); }
