@@ -976,9 +976,14 @@
       const askCount = () => { const R = M.read; if (!R || (noPdl() && !window.__appPdlCountAsk) || !window.O01PDL) return; const c = window.O01SREAD.critOf(X, R.fields), body = window.O01PDL.body(c, R.kg), sig = JSON.stringify(body.criteria);
         /* renidly-run A2: on renidly (GET people-search/status, source; window.O01PSVEND of screen-searches.js) no count is asked: renidly has none */
         if (R.count && R.count.sig === sig) return; R.count = { sig, wait: true }; (window.O01PSVEND ? window.O01PSVEND() : Promise.resolve("")).then(v => v === "renidly" ? { rn: true } : v == null ? null /* fix-batch S1c: the status failed: no count, no price */ : fetch("/api/v3/people-search/count", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria }) })
-          .then(r => r.ok ? r.json() : null)).catch(() => null).then(j => { if (M.read !== R || !R.count || R.count.sig !== sig) return; R.count = j && j.rn ? { sig, rn: true } : j && !j.unknown && j.total != null && Number.isFinite(+j.total) ? { sig, total: +j.total, line: typeof j.line === "string" ? j.line : "" } : { sig }; if (document.querySelector("#view .scr.v-o01-search")) K.redraw(); }); };
+          .then(r => r.ok ? r.json() : null)).catch(() => null).then(j => { if (M.read !== R || !R.count || R.count.sig !== sig) return; R.count = j && j.rn ? { sig, rn: true } : j && !j.unknown && j.total != null && Number.isFinite(+j.total) ? { sig, total: +j.total, line: [typeof j.line === "string" ? j.line : "", outLine(c)].filter(Boolean).join(" ") } : { sig }; if (document.querySelector("#view .scr.v-o01-search")) K.redraw(); }); };
+      /* a place or a language the people search's list does not hold is left out of the search (screen-searches.js listOut): named under the count */
+      const outLine = c => { const o = window.O01LISTOUT ? window.O01LISTOUT(c) : []; return o.length ? `Not searched, not a value of the people search's list: ${o.join(", ")}.` : ""; };
+      /* an AI answer that read nothing in the sentence (the canned sample answer, no AI model set) keeps what the box's own reader read in it */
+      const lit = f => Object.values(f || {}).some(v => v && ((Array.isArray(v.inc) && v.inc.length) || v.range));
+      const boxOver = (s, r) => r && r.aiRead && r.aiRead.ok !== false && !lit(r.fields) ? { ...r, fields: readOf(X, s, null, "box").fields } : r;
       const readRun = (s, way) => { M.reading = 1; stopSvc(); M.read = null; K.redraw(); let over = 0;
-        const fin = r => { if (over) return; over = 1; clearTimeout(tm); M.reading = 0; M.read = { text: s, ...(way ? { way } : {}), ...r, ui: { clAdd: null, kwAdd: null, kwAll: new Set() }, count: null }; newSession(); askCount(); K.redraw(); };
+        const fin = r => { if (over) return; over = 1; r = boxOver(s, r); clearTimeout(tm); M.reading = 0; M.read = { text: s, ...(way ? { way } : {}), ...r, ui: { clAdd: null, kwAdd: null, kwAll: new Set() }, count: null }; newSession(); askCount(); K.redraw(); };
         const tm = setTimeout(() => fin(readOf(X, s, null, "late")), AIW_MS);
         if (window.AppStore.off) return fin(readOf(X, s, null, "box"));
         const READ_MAX = 1000; /* SENTENCE_MAX of server/app/routes/v3/ai-read-search.mjs */

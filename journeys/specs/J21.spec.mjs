@@ -82,6 +82,8 @@ function twoPagePdf() {
 
 test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant }) => {
   const people = plant.roster().people;
+  const SENTENCE = "Engineer in Belgium, speaks Dutch"; // the search of J21#4: the sample people search finds the engineers who speak Dutch
+  const worked = people.find((p) => p.id === "roster-2"); // the person J21#7 moves to the sixth step: one the search of J21#4 finds (a site engineer who speaks Dutch)
   const n4 = ids.next();
   const needUid = `need-${n4}`;
   // N4: empty (real need record, screen-need.js:118), two scored criteria (Retail sales 50, Negotiation 50) and the must-have "Drives"; no needdoc, no people, no search.
@@ -194,17 +196,17 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
 
   await step("J21#4", async () => {
     const m = "J21: expected: the search runs";
-    expect(JSON.stringify(await doc("x.searches") ?? null), m + " (no search for N4 before)").not.toContain("Field sales lead in Antwerp");
+    expect(JSON.stringify(await doc("x.searches") ?? null), m + " (no search for N4 before)").not.toContain(SENTENCE);
     await hit(page.locator(sel("tabSearches")), m, "click");
-    await hit(page.locator(sel("searchBox")), m, "fill", "Field sales lead in Antwerp, speaks Dutch");
+    await hit(page.locator(sel("searchBox")), m, "fill", SENTENCE);
     const before = (await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[^.]+$'")).length;
     await hit(page.locator(sel("runSearch")), m, "click"); // real entry: Run search opens the read box with the sentence; the run is the next click
-    await expect(page.locator(sel("readBox")), m).toContainText("Antwerp");
+    await expect(page.locator(sel("readBox")), m).toContainText("Belgium");
     await hit(page.locator("[data-s-read] [data-s-go]"), m, "click"); // "Run the search" (drive-need-6a.mjs:116)
     await expect(page.getByText(/running/i).first(), m).toBeVisible();
     // the people arrive in the search's own table inside the tab (screen-searches.js one(), drawn in the tab by screen-need-search.js)
     await expect(page.locator('[data-tp="searches"] .o01tr[data-sr-person]').first(), m + " (people arrive)").toBeVisible();
-    expect(JSON.stringify(await doc("x.searches")), m + " (x.searches holds the sentence and the schedule)").toContain("Antwerp, speaks Dutch");
+    expect(JSON.stringify(await doc("x.searches")), m + " (x.searches holds the sentence and the schedule)").toContain("Belgium, speaks Dutch");
     const after = (await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[^.]+$'")).length;
     expect(after - before, m + " (one run for the one click)").toBe(1);
   });
@@ -279,21 +281,21 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
   await step("J21#7", async () => {
     const m = "J21: expected: the status and the view kept";
     await hit(page.locator(sel("tabPeople")), m, "click");
-    const first = page.locator(sel("row")).filter({ hasText: people[0].name }).first();
+    const first = page.locator(sel("row")).filter({ hasText: worked.name }).first();
     await expect(first, m).toBeVisible();
     await expect(first.locator(".o01stt"), m + " (not at " + SIXTH + " before)").not.toHaveText(SIXTH);
     await hit(first.locator(".o01stt"), m, "click");
     await hit(page.locator(`[data-t-cedit="status"][data-v="${SIXTH}"]`), m, "click");
     await hit(page.locator(sel("viewBest")), m, "click");
     const check = async () => {
-      await expect(page.locator(sel("row")).filter({ hasText: people[0].name }).locator(".o01stt"), m).toHaveText(SIXTH);
+      await expect(page.locator(sel("row")).filter({ hasText: worked.name }).locator(".o01stt"), m).toHaveText(SIXTH);
       await expect(page.locator(`.o01fc[data-s-step="5"] .num`).first(), m + " (compare: the funnel's count equals the rows at " + SIXTH + ")").toHaveText("1");
       await expect(page.locator(sel("viewBest")), m + " (the picked view)").toHaveClass(/on/);
     };
     await check();
     await page.reload();
     await check();
-    expect(await stepHome(people[0]), m + " (status home: the people document holds the person at the sixth step, 5)").toContain(5);
+    expect(await stepHome(worked), m + " (status home: the people document holds the person at the sixth step, 5)").toContain(5);
     expect(JSON.stringify(await doc("ui.table")), m + " (ui.table holds the picked view)").toContain("best");
   });
 
@@ -394,7 +396,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const n = await needsDoc();
     expect(JSON.stringify(n), m + " (x.needs holds N4 as filled)").toMatch(/filled/i);
     // N4's searches: none running (its state, its run's status and flag) and each one stopped; the key "running" of a stopped run is false
-    const v = await doc("x.searches"), list = (Array.isArray(v) ? v : v?.d ?? []).filter((s) => s && JSON.stringify(s).includes("Antwerp, speaks Dutch"));
+    const v = await doc("x.searches"), list = (Array.isArray(v) ? v : v?.d ?? []).filter((s) => s && JSON.stringify(s).includes("Belgium, speaks Dutch"));
     expect(list.length, m + " (N4's search)").toBeGreaterThan(0);
     for (const s of list) {
       expect(/running/i.test(String(s.state ?? "")) || s.run?.running === true || /running/i.test(String(s.run?.status ?? "")), m + " (N4's search is not running)").toBe(false);

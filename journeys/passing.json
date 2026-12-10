@@ -1,12 +1,15 @@
 {
   "note": "The journeys that pass whole on a fresh installation. The public check runs exactly these: npm run journeys -- --passing. A run of all journeys (npm run journeys) names, at its end, each journey outside this list that passed whole.",
   "journeys": [
+    "J1",
     "J2",
     "J3",
     "J4",
     "J5",
+    "J6",
     "J7",
     "J8",
+    "J9",
     "J10",
     "J11",
     "J12",
@@ -18,6 +21,7 @@
     "J18",
     "J19",
     "J20",
+    "J21",
     "J22",
     "J23",
     "J24",

@@ -60,10 +60,15 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   const [n1, n3, s3, crmId] = [ids.next(), ids.next(), ids.next(), ids.next()];
   const n1People = roster.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", invented: true }));
   const n3People = roster.slice(6, 10).map((name) => ({ name, stage: "Sourced", invented: true })); // 4 people, no score
-  await plant.doc("x.needs", [
-    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: n1People.length, people: n1People, invented: true },
+  // N1 has two assessment criteria, confirmed: each counts its words in a profile, so the people found score apart
+  const calc = (words, steps) => ({ kind: "calc", measure: "found", groups: words.map((w) => ({ words: [w] })), steps: steps.map(([at, s]) => ({ at, s })) });
+  const crit = (id, name, w, words) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [],
+    rule: { parts: [calc(words, [[0, 0], [1, 5], [2, 8], [3, 10]])], gate: "all", mix: "avg", rules: [] } });
+  const n1Crit = [crit("c1", "Planning", 60, ["planning", "scheduling", "critical path"]), crit("c2", "Site work", 40, ["site", "safety", "concrete"])];
+  await plant.doc("x.needs", await plant.criteria([
+    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", crit: n1Crit, critOK: { at: "1 December 2026" }, state: "searching", found: n1People.length, people: n1People, invented: true },
     { id: n3, need: "Product analyst", client: "Ibervane NV", critOK: null, people: n3People, invented: true },
-  ]);
+  ])); // the criteria where the page's writer stores them (x.spec, x.rules, n.cr)
   await plant.doc("x.ui", { open: 0 });
   // N3's search as the page's writer stores a search that ran (as J11 plants its searches): its people found (pdlPeople, found = their count),
   // its runs [when, new, total], and the run's own document @server/people-run.<run> (v 2, done), which real mode reads
@@ -83,9 +88,10 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
   const pdf = path.join(folder, "ghent-data-engineer.pdf"); // the invented file of the head, given to the paperclip's file chooser at J9#2
   writeFileSync(pdf, "%PDF-1.4\ninvented resume: Data engineer in Ghent, Python and Airflow.\n%%EOF\n");
 
-  const SENTENCE = "Data engineer in Ghent with Python and Airflow";
-  // the sentence that runs (J9#6): one skill removed, one added
-  const RUN_SENTENCE = "Data engineer in Ghent with Python and Spark";
+  // the sample people search holds construction staff and needs every word of the title and the keywords in a person
+  const SENTENCE = "Engineer in Ghent with Airflow, speaks Dutch";
+  // the sentence that runs (J9#6): one criterion removed (the skill Airflow), one added (the industry construction)
+  const RUN_SENTENCE = "Engineer in Ghent with construction, speaks Dutch";
   let total = 0; // the people the run finds: "<n> of <total> read"
   const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[^.]+$'"))[0].n);
   const usageNow = async () => (await plant.sql("select key, value from app_state where key like '@server/people-search-usage.%' order by key"));
@@ -113,7 +119,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await expect(sel(page, "search:lit"), M).toHaveCount(0); // before the typing: nothing lit
     await box.click();
     await page.keyboard.type(SENTENCE);
-    for (const w of [/Data engineer/i, /Ghent/i, /Python/i, /Airflow/i]) await expect(sel(page, "search:lit").filter({ hasText: w }).first(), M).toBeVisible(); // title, place, skills; Airflow lit at once
+    for (const w of [/Engineer/i, /Ghent/i, /Dutch/i, /Airflow/i]) await expect(sel(page, "search:lit").filter({ hasText: w }).first(), M).toBeVisible(); // title, place, language, skill; Airflow lit at once
     await expect(sel(page, "search:source").filter({ hasText: new RegExp(WORDS["search:sources"], "i") }).first(), M).toBeVisible();
     await expect(sel(page, "search:source").filter({ hasText: /CRM/ }).first(), M).toBeVisible();
     await expect(page.locator("#view").getByText(new RegExp(WORDS["search:earlier"], "i")).first(), M).toBeVisible();
@@ -156,7 +162,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     const M = "J9: expected: the box again";
     await sel(page, "search:wayBool").click();
     await expect(sel(page, "boolean:sheet"), M).toBeVisible();
-    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Python/);
+    await expect(sel(page, "boolean:expr"), M).toHaveValue(/Engineer/); // the expression holds the title and the words (screen.js boolFrom), not the language
     await expect(sel(page, "boolean:expr"), M).toHaveValue(/Airflow/);
     await closeSheet(M);
   });
@@ -167,12 +173,12 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     usageBefore = await usageNow();
     const box = sel(page, "search:sentence");
     await expect(box, M).toBeVisible();
-    await box.fill(RUN_SENTENCE); // "Airflow" removed, "Spark" added
+    await box.fill(RUN_SENTENCE); // "Airflow" removed, "construction" added
     await box.dispatchEvent("input"); // drive-search.mjs:112
     await page.keyboard.press("ControlOrMeta+Enter"); // Run search (mod Enter)
     await expect(page.getByText(new RegExp(WORDS["search:sampleLine"], "i")).first(), M).toBeVisible(); // the read criteria, canned runner
     await expect(page.locator("#view").getByText(new RegExp(WORDS["crit:confirmedOn"], "i")).first(), M).toBeVisible(); // N1's criteria "confirmed on <date>"
-    await expect(page.locator("#view").getByText(/Spark/).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText(/construction/i).first(), M).toBeVisible();
     await expect(page.locator("#view").getByText(/Airflow/), M).toHaveCount(0);
     await expect(sel(page, "results:person"), M).toHaveCount(0); // no person listed yet
     expect(await runDocs(), M).toBe(runsBefore); // no run before the click
@@ -181,10 +187,10 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     await expect.poll(runDocs, { message: M, timeout: 15000 }).toBe(runsBefore + 1); // one click, one run
     expect(await runDocs(), M).toBe(runsBefore + 1);
     await page.reload();
-    await expect(page.locator("#view").getByText(/Spark/).first(), M).toBeVisible(); // reload check
+    await expect(page.locator("#view").getByText(/construction/i).first(), M).toBeVisible(); // reload check
     const stored = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
     const searches = Array.isArray(stored) ? stored : Array.isArray(stored?.d) ? stored.d : []; // the page stores its documents as { v, d } (plant.mjs)
-    const mine = searches.find((s) => JSON.stringify(s).includes("Spark"));
+    const mine = searches.find((s) => JSON.stringify(s).toLowerCase().includes("construction"));
     expect(mine, M).toBeTruthy();
     expect(JSON.stringify(mine), M).not.toContain("Airflow");
 
@@ -231,6 +237,7 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     }
     expect(newPeople.every((p) => p.score != null), M).toBe(true);
     const scores = newPeople.map((p) => p.score);
+    expect(new Set(scores).size, M + " (N1's criteria score the people apart)").toBeGreaterThan(1);
     expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // ranked by score (N1 confirmed)
     // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page.
     // The Searches list shows the searches of the open need only (screen-searches.js ofNeed): a person opens N3 by its line of the

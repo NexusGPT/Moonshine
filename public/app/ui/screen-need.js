@@ -842,6 +842,8 @@
      written) are the sample need's, as on a fresh page. */
   /* the searches of a need: a draft (a search being set, written as soon as a seed is added) is not one of them yet */
   const searchesOf = (X, n) => { const i = n ? X.needs.indexOf(n) : -1; return i < 0 ? [] : X.searches.filter(s => s && s.draft !== true && (s.need == null ? !REAL() && n.i === 0 : s.need === i)); };
+  /* a run of one of the need's searches found people who are not written into the need yet (the first run of a new need): they are on their way */
+  const peopleComing = (X, n) => searchesOf(X, n).some(s => s.runId && +s.found > 0 && !s.runIn && String(s.runKey || "").startsWith("nn-"));
   /* A search line counts the people of the need's own list, the list the People tab, the six counters and the side bar count:
      a stored figure of the search (s.found, s.fresh) is never shown as people, so a search whose people are not in this mode's list says 0 people. */
   const srcOfP = (K, X, p) => REAL() ? (p.src === "crm" || p.bo ? { name: "CRM", ic: "database" } : X.searches.find(s => s && p.search && s.name === p.search) || { name: "Not stated", ic: "circle-help" }) : X.searches[rankOf(K).pos.get(p) % 3 === 1 ? 1 : 0];
@@ -1249,7 +1251,7 @@
       if (!n) return `<div class="o01 o01nd"><div class="o01col"><section class="card o01ptw big" data-s-noneed><div class="o01nt-empty"><span class="tile t-soft">${K.ic("briefcase")}</span><b>No need yet</b><small>Create a need from a CRM request</small><button class="btn sm pri" data-go="o01-newneed">${K.ic("plus")}Create a need from a CRM request</button></div></section></div></div>`;
       const top = ranked(K), P = top; keepOpen(X); if (Q.rs && Q.rs.i !== Q.person) Q.rs = null;
       { const nk = String(X.needs.indexOf(n)), ut = new URLSearchParams(location.search).get("tab"); Q.scroll = Q.scroll || {}; Q.cnt = Q.cnt || {}; Q.rq = Q.rq || { st: "idle", list: [], q: "", shown: [] };
-        if (Q.tabNeed !== nk) { Q.tabNeed = nk; Q.tab = TABS.some(x => x[0] === ut) ? ut : peopleCount(n) > 0 ? "people" : "brief"; /* a need with people opens on its ranked table; an empty need on its Brief, the ways to start */ Q.scroll = {}; Q.filled = null; Q.undo = null; Q.viewer = false; Q.rq = { st: "idle", list: [], q: "", shown: [] }; } else if (!TABS.some(x => x[0] === Q.tab)) Q.tab = "brief"; }
+        if (Q.tabNeed !== nk) { Q.tabNeed = nk; Q.tab = TABS.some(x => x[0] === ut) ? ut : peopleCount(n) > 0 || peopleComing(X, n) ? "people" : "brief"; /* a need with people, or with people on their way from a run, opens on its ranked table; an empty need on its Brief, the ways to start */ Q.scroll = {}; Q.filled = null; Q.undo = null; Q.viewer = false; Q.rq = { st: "idle", list: [], q: "", shown: [] }; } else if (!TABS.some(x => x[0] === Q.tab)) Q.tab = "brief"; }
       if (!(Q.ncEl && Q.ncEl.isConnected) && window.O01CW) Object.assign(CWN(), { st: "edit", props: [], reason: "" }); /* a new visit: nothing open by itself */
       if (st !== Q.last) { Q.last = st; Q.open = st === "open"; Q.step = st === "step" ? 2 : null; Q.person = st === "person" ? K.idx(top[1]) : null;
         Object.assign(Q, { stat: {}, own: {}, mem: {}, seqm: null, top: 0, keep: false, quiet: false, toTable: !["loaded", "open", "step", "person"].includes(st) }); if (["open", "step", "person"].includes(st) || !["loaded"].includes(st)) Q.tab = "people"; T.set(TSTATE(K)[st] || {}); if (!TSTATE(K)[st]) tickLoad(K); }

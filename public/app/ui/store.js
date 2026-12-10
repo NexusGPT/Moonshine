@@ -33,6 +33,9 @@
   const LAZY = ["x.people-raw.", "needdoc-f.", "clientdoc-f.", "copy-logo."], loading = {}; /* "copy-logo.": the server's kept logo answers, one per client domain; no screen reads them, so they never ride along at start */
   let online = false, me = null, timer = null, lastError = OFF ? "store off" : null, waiters = [], inflight = 0;
   const busy = new Set(), KEEPALIVE_MAX = 60000; let kaBytes = 0; /* busy: the keys whose write is on its way; kaBytes: the keepalive bodies in flight */
+  /* unsure: the keys whose last write got no answer (the request failed: a reload that starts cuts the answer of a write already on its
+     way). That write may have reached the database, so the version this page holds may be old; an answered write clears the key. */
+  const unsure = new Set();
   let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
   /* The start read (lane perf-start, 6 Dec): ONE synchronous request, GET v3/boot (server/app/routes/v3/boot.mjs). Its top level is the state
      answer plus `status`; its parts `crm` (the mode question of data.js) and `signin` (who signs in, screen-welcome.js) wait on
@@ -171,7 +174,9 @@
     if (ka) kaBytes += body.length;
     let r;
     try { r = await fetch(API + "state/" + encodeURIComponent(key) + SQ, { method: "PUT", headers: { "content-type": "application/json" }, body, ...(ka ? { keepalive: true } : {}) }); }
+    catch (e) { unsure.add(key); throw e; }
     finally { if (ka) kaBytes -= body.length; }
+    unsure.delete(key);
     if (r.ok) { let j = null; try { j = await r.json(); } catch (e) { /* no JSON body */ } if (j && j.at) at[key] = j.at; seen[key] = JSON.stringify(JSON.parse(body).value); }
     return r;
   }
@@ -296,10 +301,10 @@
   }
   /* J10.9: a save still waiting (the 0.4 s grouping) when the page goes away (a reload, a closed tab) was lost: flush() sent one key, awaited
      it, and the page was gone before the next; that write itself was cut ("aborted" in the server log). Now every waiting key leaves at once,
-     with keepalive; a key whose write is still on its way leaves too (put, last). A write that fails stays waiting, for this page if it
+     with keepalive; a key whose write is still on its way, or whose last write got no answer (unsure), leaves too (put, last). A write that fails stays waiting, for this page if it
      comes back (back and forward cache). */
   const sendAll = () => { if (OFF || OLDER || !dirty.size) return; clearTimeout(timer); const ks = [...dirty]; dirty.clear();
-    ks.forEach(k => { const last = busy.has(k); inflight++; busy.add(k);
+    ks.forEach(k => { const last = busy.has(k) || unsure.has(k); inflight++; busy.add(k);
       put(k, last).then(r => { if (!r.ok) dirty.add(k); }, () => dirty.add(k)).then(() => { inflight--; if (!last) busy.delete(k); }); }); };
   /* onLeave(fn) -> off(): fn runs when the page goes away, before the waiting writes leave. A change fn starts (in a promise
      chain, with no request) is made before sendAll: the browser runs every promise step between two listeners of one event. */

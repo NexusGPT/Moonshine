@@ -33,7 +33,7 @@ describe("the timer's lease on one database", () => {
     await admin.query(`create database "${scratchName}"`);
     await admin.end();
     pool = new pg.Pool({ connectionString: scratchUrl, max: 6 });
-    await pool.query("create table timer_runs (name text not null, pid int not null, at_ms bigint not null)");
+    await pool.query("create table timer_runs (name text not null, pid int not null, at_ms bigint not null, due bigint)");
   });
 
   after(async () => {
@@ -83,9 +83,11 @@ describe("the timer's lease on one database", () => {
     const ended = kids.map((k) => new Promise((ok) => k.once("exit", ok)));
     for (const k of kids) k.kill("SIGTERM");
     await Promise.all(ended);
-    const rows = (await pool.query("select pid, at_ms from timer_runs where name = 'count-invented' order by at_ms")).rows;
-    const slots = rows.map((r) => Math.floor(Number(r.at_ms) / MINUTE));
-    assert.deepEqual(slots, [...new Set(slots)], `two runs in one due time: ${JSON.stringify(rows)}`);
+    const rows = (await pool.query("select pid, at_ms, due from timer_runs where name = 'count-invented' order by at_ms")).rows;
+    // one run per due time: the due time is the one of the timer's own lease, never the clock of the run (a run that starts late stays in its due time)
+    const dues = rows.map((r) => Number(r.due));
+    assert.ok(dues.every((d) => Number.isFinite(d) && d > 0), `a run with no due time: ${JSON.stringify(rows)}`);
+    assert.deepEqual(dues, [...new Set(dues)], `two runs in one due time: ${JSON.stringify(rows)}`);
     const dueTimes = Math.floor(to / MINUTE) - Math.floor(from / MINUTE);
     assert.ok(rows.length >= dueTimes - 1 && rows.length >= 4, `${rows.length} runs for ${dueTimes} due times`);
     assert.equal(new Set(rows.map((r) => r.pid)).size >= 1, true);

@@ -58,7 +58,10 @@ const MIME = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "tex
 /** The public/ folder of `ref` in the repository's git, extracted to `dest`. Returns the full commit id. */
 export function extractPublic(ref, dest, repo = REPO) {
   const name = ref === "older" ? "HEAD^" : ref;
-  const full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", `${name}^{commit}`], { encoding: "utf8" });
+  let full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", `${name}^{commit}`], { encoding: "utf8" });
+  /* a copy that holds one commit only (a fresh copy, a shallow checkout) has no older commit: the older tab then runs the page code of
+     that commit itself; it is still a tab opened before the change */
+  if (full.status !== 0 && ref === "older") full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "HEAD^{commit}"], { encoding: "utf8" });
   if (full.status !== 0) throw new Error(`olderTab: ${ref} is not a commit of the repository (${(full.stderr || "").trim()})`);
   const commit = full.stdout.trim();
   const tar = spawnSync("git", ["-C", repo, "archive", "--format=tar", commit, "public"], { maxBuffer: 1 << 30 });

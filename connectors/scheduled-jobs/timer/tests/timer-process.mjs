@@ -1,5 +1,6 @@
 /* One timer process of lease.test.mjs (a test part): the timer on the database TIMER_TEST_DB with a test minute of
-   TIMER_TEST_MINUTE_MS, one job "count-invented" every minute; each run writes a row (name, pid, at_ms) into timer_runs.
+   TIMER_TEST_MINUTE_MS, one job "count-invented" every minute; each run writes a row (name, pid, at_ms, due) into timer_runs:
+   due is the due time of the lease the timer holds for this run.
    Prints "ready" once started; stops on SIGTERM. */
 
 import { createRequire } from "node:module";
@@ -11,7 +12,8 @@ const timer = createTimer({ db: pool, minuteMs: Number(process.env.TIMER_TEST_MI
 await timer.start({
   jobs: [{ name: "count-invented", everyMinutes: 1 }],
   run: async (name) => {
-    await pool.query("insert into timer_runs (name, pid, at_ms) values ($1, $2, $3)", [name, process.pid, Date.now()]);
+    await pool.query("insert into timer_runs (name, pid, at_ms, due) select $1, $2, $3, (value->>'due')::bigint from app_state where key = $4",
+      [name, process.pid, Date.now(), "@server/timer-lease." + name]);
     return { ok: true };
   },
 });

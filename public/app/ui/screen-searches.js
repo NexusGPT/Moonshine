@@ -284,8 +284,8 @@
     if (yr2) { const a = +yr2[1], c = +yr2[2]; yrs = Math.min(a, c); yrsTo = Math.max(a, c); rest = rest.replace(yr2[0], " , "); }
     else if (yr0) { yrs = 0; yrsTo = +yr0[1]; rest = rest.replace(yr0[0], " , "); }
     else if (yr1) { yrs = +yr1[1]; rest = rest.replace(yr1[0], " , "); }
-    /* languages */
-    ((LS.lang || {}).values || []).map(x => str(x.v)).filter(Boolean).forEach(n => { const short = n.split(" - ")[0]; if (wd(short).test(lo)) { add("lang", short); cut(new RegExp("\\b" + short + "\\b", "i")); } });
+    /* languages: the words that say it ("speaks", "speaking", "fluent in") go with the language */
+    ((LS.lang || {}).values || []).map(x => str(x.v)).filter(Boolean).forEach(n => { const short = n.split(" - ")[0]; if (wd(short).test(lo)) { add("lang", short); cut(new RegExp("\\b(?:(?:speaks|speaking|speak|fluent in|fluent)\\s+)?" + short + "\\b", "i")); } });
     /* industries and skills: the patterns of the sentence detector of New search (screen.js, window.O01DET: field 3 Industry, field 5 Skills). One vocabulary. */
     const DET = Array.isArray(window.O01DET) ? window.O01DET : [];
     [[3, "ind"], [5, "skills"]].forEach(([fi, id]) => { const d = DET[fi]; if (!d || !(d[2] instanceof RegExp)) return; const re = new RegExp(d[2].source, d[2].flags.includes("g") ? d[2].flags : d[2].flags + "g");
@@ -313,8 +313,16 @@
   const noPDL = () => !!(window.AppStore && window.AppStore.off) || new URLSearchParams(location.search).get("nopdl") === "1";
   const str = v => v == null ? "" : String(v).trim();
   const yr = v => { const m = str(v).match(/\d{4}/); return m ? +m[0] : null; };
+  /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a value
+     the list does not hold is left out of the search (listOut names it). With no list loaded the value goes as it is. */
+  const LISTED = ["loc", "lang"];
+  const listVal = (id, v) => { const L = window.O01LISTS && window.O01LISTS[id], l = str(v).toLowerCase(); if (!L || !Array.isArray(L.values)) return str(v);
+    const x = L.values.find(o => str(o.v).toLowerCase() === l) || L.values.find(o => str(o.v).toLowerCase().startsWith(l + " area,")); return x ? x.v : null; };
+  const listIn = (id, inc) => LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
+  const listOut = crit => (Array.isArray(crit) ? crit : []).filter(c => c && LISTED.includes(c.id)).flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
+  window.O01LISTOUT = listOut;
   function pdlBody(S) {
-    const v = id => { const c = S.crit.find(x => x.id === id); return c ? c.inc.map(str).filter(Boolean) : []; };
+    const v = id => { const c = S.crit.find(x => x.id === id); return c ? listIn(id, c.inc.map(str).filter(Boolean)) : []; };
     const y = S.crit.find(x => x.id === "years"), ym = y ? (y.range && y.range.length ? +y.range[0] : +((String(y.inc[0] || "").match(/\d+/) || [])[0])) : NaN;
     const dflt = !S.noPlace && !v("loc").length && !v("zip").length; 
     return { criteria: { titles: v("titles"), skills: v("skills"), locations: dflt ? ["Belgium"] : [...v("loc"), ...v("zip")], companies: v("comp"), languages: v("lang"), industries: v("ind"), keywords: v("key"), yearsMin: Number.isFinite(ym) && ym > 0 ? ym : null, fields: fieldsBody(S) } }; /* search-all: no size of 5; the run route takes every match */
@@ -324,7 +332,7 @@
     const G = (window.O01X && window.O01X.groups) || [], out = {};
     (S.crit || []).forEach(c => {
       if (!c || !c.id || c.id === "rules") return;
-      const g = G.find(x => x.id === c.id) || {}, inc = (c.inc || []).map(str).filter(Boolean), exc = (c.exc || []).map(str).filter(Boolean);
+      const g = G.find(x => x.id === c.id) || {}, inc = listIn(c.id, (c.inc || []).map(str).filter(Boolean)), exc = listIn(c.id, (c.exc || []).map(str).filter(Boolean));
       let range = null;
       if (Array.isArray(c.range) && c.range.length === 2 && Number.isFinite(+c.range[0])) { const hi = Number.isFinite(+c.range[1]) && c.range[1] !== null ? +c.range[1] : null; range = [+c.range[0], hi != null && g.max != null && hi >= g.max ? null : hi]; }
       if (inc.length || exc.length || range) out[c.id] = { inc, exc, range };
@@ -337,7 +345,8 @@
   }
   /* The fields the paid search could not use (the answer's notSearched): one quiet line above the people, at rest too (as the page of
      e8c3666 showed it; part F, F4). Nothing when it named none. */
-  const notUsed = (K, S) => S && Array.isArray(S.notSearched) && S.notSearched.length ? `<p class="muted o01sr-fx o01sr-nsu" data-not-searched>Not used by this search: ${K.esc(S.notSearched.join(", "))}.</p>` : "";
+  const notUsed = (K, S) => { const ns = [...new Set([...(S && Array.isArray(S.notSearched) ? S.notSearched : []), ...(S ? listOut(S.crit) : [])])];
+    return ns.length ? `<p class="muted o01sr-fx o01sr-nsu" data-not-searched>Not used by this search: ${K.esc(ns.join(", "))}.</p>` : ""; };
   function pdlPerson(x, k) {
     const name = str(x.name) || "Name not given", ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
     const ex = (Array.isArray(x.experience) ? x.experience : []).map(e => ({ title: str(e && e.title), company: str(e && e.company), from: yr(e && e.from), to: yr(e && e.to), description: str(e && e.summary), location: str(e && e.location) }));
