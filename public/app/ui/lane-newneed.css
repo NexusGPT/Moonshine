@@ -656,7 +656,7 @@ button.o01cal-later,.o01cal-dbl button.lnk{background:none;border:0;padding:0;fo
 .o01cal-b0 i,.o01cal-b1 i{display:block;height:6px;border-radius:4px;background:#eef2f6;overflow:hidden}
 .o01cal-b0 u,.o01cal-b1 u{display:block;height:100%;border-radius:4px}
 .o01cal-b0 u{background:#bcdaf4}
-.o01cal-b1 u{background:#0078d7}
+.o01cal-b1 u{background:var(--chart)}
 .o01cal-b0 b,.o01cal-b1 b{font:600 12.5px/1 var(--font);color:var(--ink);text-align:right}
 .o01cal-ra{display:flex;justify-content:flex-end;gap:8px;padding-top:4px}
 /* review-fix-a: the requests under "From a CRM request" in a need's Job card, and the draft line above New need */

@@ -156,6 +156,15 @@
         if (window.O01SO) window.O01SO.load(s, it); /* own-match r1 (M7): the mode, the toggle, the ranks and reasons kept with the item */
         const lines = Array.isArray(it.blines) ? it.blines : []; s.people = lines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || X.crm.toPerson(l)); s.found = s.people.length; s.pool = s.btotal || s.found;
         s.isNew = () => false; s.foundAt = () => it.last || "Not run yet"; s.runs = RUNS(it.runs); }
+      /* a run of the timer (the server's searches job) keeps its people in run.people until this page takes them (takeRuns): they join the
+         search's own lines; new are the people its need holds at the first step through that run, as the Need page marks them (O01NEEDPPL.isNew) */
+      if (RL && s.run && it.run.by === "schedule" && s.src !== "CRM" && s.src !== "Moonshine") {
+        const rp = (Array.isArray(it.run.people) ? it.run.people : []).filter(x => x && typeof x === "object" && str(x.id));
+        if (rp.length) { const have = new Set(s.people.filter(p => p && p.pdl).map(svcId)), add = rp.filter(x => !have.has(str(x.id))).map((x, k) => rnHead(x, keepPriv(x, pdlPerson(x, PDL.length + k))));
+          decideAll(K, add); PDL.push(...add); s.people = [...s.people, ...add]; s.found = s.people.length; s.pool = Math.max(+it.run.total || 0, s.found); s.pdl = { n: s.found, total: s.pool }; s.takeRun = rp; }
+        s.isNew = p => { const n = needOfS(K, s); return !!n && !!window.O01NEEDPPL && typeof window.O01NEEDPPL.isNew === "function" && heldIn(K, n, p) && window.O01NEEDPPL.isNew(n, heldOf(K, p)); };
+        s.foundAt = () => it.last || "Earlier";
+        Object.defineProperty(s, "fresh", { configurable: true, enumerable: true, get: () => s.people.filter(p => s.isNew(p)).length, set: v => { Object.defineProperty(s, "fresh", { value: v, writable: true, configurable: true, enumerable: true }); } }); }
       /* a people search with no list of its own whose people the page holds as found people (x.found: each record names its search): those
          people are its people; found is their count, new the ones its need holds at the first step, so the tiles and the row count the same people */
       if (RL && s.src !== "CRM" && s.src !== "Moonshine" && !(Array.isArray(it.pdlPeople) && it.pdlPeople.length) && !s.run) {
@@ -167,8 +176,18 @@
           Object.defineProperty(s, "fresh", { configurable: true, enumerable: true, get: () => s.people.filter(p => s.isNew(p)).length, set: v => { Object.defineProperty(s, "fresh", { value: v, writable: true, configurable: true, enumerable: true }); } }); } } });
     const L = RL ? XS : [A, B, E, ...XS];
     L.forEach(s => { s.sched = s.sched0 || schedText(s.f); });
+    if (L.some(s => s && s.takeRun)) setTimeout(() => takeRuns(K), 0);
     return SS = { L, top, inB, n: X.count(X.searches), real: RL };
   }
+  /* The people of a run of the timer, once: put in the search's need at the first step with that run (runToNeed), kept as the search's own
+     lines (savePdl), then run is written back without its people. Called by the model, and by the Need page (O01SRTAKE) opened first. */
+  const TAKING = new Set();
+  function takeRuns(K) { const M = model(K); M.L.forEach((S, i) => { if (!S || !S.takeRun || !S.runId || TAKING.has(S.runId)) return; TAKING.add(S.runId);
+    runToNeed(K, i, S.takeRun).catch(() => null).then(() => { savePdl(K, S); const it = data(K).searches[S.at]; if (!it || !it.run || it.run.id !== S.runId) return;
+      if (S.people.some(p => p && p.pdl && p.lite)) return; /* lines whose full people are not loaded: savePdl wrote nothing, so run keeps its people */
+      delete S.takeRun; S.run = { ...it.run }; delete S.run.people; put(K, S, ["run"]);
+      if (document.querySelector("#view .scr.v-o01-searches")) again(K); else if (document.querySelector("#view .scr.v-o01-need")) K.redraw(); }); }); }
+  window.O01SRTAKE = K => { if (K && data(K).real) model(K); };
 
   /* ---------------- the fields of a search, and a real search over the people in Moonshine ---------------- */
   const ST = () => window.AppStore;
@@ -944,9 +963,9 @@
   /* The people of a run of a search are found people of its need (the first step), written by the run: each page of every run comes here (addRunPeople),
      a run read again after a reload too (a person the need holds already is not added twice). Real mode, a search with a need. */
   function runToNeed(K, i, ps) {
-    const S = model(K).L[i], X = data(K), n = SS && SS.real && S ? needOfS(K, S) : null; if (!n || !ps.length || typeof X.keepFound !== "function") return;
+    const S = model(K).L[i], X = data(K), n = SS && SS.real && S ? needOfS(K, S) : null; if (!n || !ps.length || typeof X.keepFound !== "function") return Promise.resolve();
     const ids = new Set(ps.map(x => x && str(x.id)).filter(Boolean)), mine = S.people.filter(p => p && p.pdl && ids.has(svcId(p))), rid = S.runId || (S.run && S.run.id) || null;
-    Promise.all(mine.map(p => { const own = ownOf(K, p); if (own) return own; const pv = privOf(p) || {}; return X.keepFound(p, { search: S.name, gender: pv.gender, birthYear: pv.birthYear }).catch(() => null); }))
+    return Promise.all(mine.map(p => { const own = ownOf(K, p); if (own) return own; const pv = privOf(p) || {}; return X.keepFound(p, { search: S.name, gender: pv.gender, birthYear: pv.birthYear }).catch(() => null); }))
       .then(qs => { const g = new Set((n.gone || []).map(String)); qs = qs.filter(q => q && !goneForms(q).some(v => g.has(v))); /* a person taken out of the need stays out */
         if (!qs.length) return; const r = addPeople(K, n, qs, { search: S.name, s: 0, sx: S.at, run: rid });
         if (r.added && document.querySelector("#view .scr.v-o01-searches")) again(K); }); }

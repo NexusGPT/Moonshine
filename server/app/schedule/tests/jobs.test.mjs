@@ -66,6 +66,9 @@ describe("the job registry", () => {
     const L = (await getDoc(db, "x.searches")).value;
     assert.equal(L[0].ranAt, new Date(2026, 11, 9, 12, 0).toISOString(), "the run is stamped with the time of the schedule it ran for");
     assert.equal(L[0].found, 1); assert.deepEqual(L[0].ids, ["ps-1"]); assert.equal(L[0].fresh, 1); assert.equal(L[0].state, "Scheduled");
+    assert.equal(L[0].lastRun, undefined, "the run is kept in the field the pages read, run");
+    assert.equal(L[0].run.status, "done"); assert.deepEqual(L[0].run.people.map((p) => p.id), ["ps-1"], "the run's people, for the page to take");
+    assert.equal((await getDoc(db, `@server/people-run.${L[0].run.id}`)).value.status, "done", "run.id names the run document");
     assert.deepEqual(L[1], SEARCHES()[1], "a search with no schedule of a person is left as it is");
     assert.deepEqual(L[2], SEARCHES()[2], "a paused search is left as it is");
     assert.deepEqual(L[3], SEARCHES()[3], "a search due tomorrow is left as it is");

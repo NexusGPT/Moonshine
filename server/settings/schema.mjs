@@ -41,6 +41,7 @@ export const settingsSchema = z.object({
     logo: z.string().regex(/^(public|brand)\/(?!.*\.\.)[A-Za-z0-9._/-]+\.(svg|png|webp)$/, "a picture file under brand/ or public/ (.svg, .png or .webp)").optional(),
     colour,
     accent: colour.optional(),
+    chart: colour.optional(),
   }).strict(),
   roles: z.object({ recruiter: words(30), lead: words(30) }).strict(),
   stages: z.array(words(30)).length(6, "six stage names, in order"),

@@ -13,8 +13,8 @@
    - person: the caller's own name and team name (personPart below): { status, body: { name, team } }; the state part's rule.
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
-     { words: { roles, stages }, brand: { name, logo, colour, accent }, connectors: { <kind>: { name, label } },
-       crm: { views }, messaging: { channels } } (connectors, crm and messaging only for a caller with a session). GET /api/v3/boot/app answers the same
+     { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
+       crm: { views }, messaging: { channels } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm and messaging only for a caller with a session). GET /api/v3/boot/app answers the same
      part alone. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -112,7 +112,7 @@ export async function appPart({ withSession = false } = {}) {
      session only, with the views and the channels (F3 of the outside reading). */
   const bare = {
     words: { roles: { ...settings.roles }, stages: [...settings.stages] },
-    brand: { name: p.name, logo: p.logo ? "/" + p.logo.replace(/^public\//, "") : null, colour: p.colour, accent: p.accent ?? null },
+    brand: { name: p.name, logo: p.logo ? "/" + p.logo.replace(/^public\//, "") : null, colour: p.colour, accent: p.accent ?? null, ...(p.chart ? { chart: p.chart } : {}) },
   };
   if (!withSession) return bare;
   const [views, channels] = await Promise.all([described(connectors.crm, "views"), described(connectors.messaging, "channels")]);

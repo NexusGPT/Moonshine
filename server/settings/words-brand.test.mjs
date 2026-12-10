@@ -43,6 +43,8 @@ test("words.js: the roles and the six stages of the boot answer; the brand", () 
   assert.equal(w.APPWORDS.role("lead"), "Invented lead word");
   assert.deepEqual([...w.APPWORDS.stages], APP.words.stages);
   assert.equal(w.APPBRAND.name, "Test Agency");
+  assert.equal(w.document.documentElement.style.getPropertyValue("--blue"), "#336699", "the brand colour is the kit's accent");
+  assert.equal(w.document.documentElement.style.getPropertyValue("--chart"), "#0078d7", "no chart colour: the charts' own blue");
   w.APPWORDS.setRoles({ lead: "The Team screen's word" });
   assert.equal(w.APPWORDS.role("lead"), "The Team screen's word", "the Team screen's words win");
 });
@@ -50,6 +52,12 @@ test("words.js: the roles and the six stages of the boot answer; the brand", () 
 test("the signed-out side line names the recruiter role of the settings", () => {
   const { doc } = render("06");
   assert.match(doc.querySelector("[data-me-sub]").textContent, /^Invented recruiter word · /);
+});
+
+test("the chart colour of the boot answer is the charts' colour, apart from the brand colour", () => {
+  const { w } = render("06", { ...APP, brand: { ...APP.brand, chart: "#2e8b57" } });
+  assert.equal(w.document.documentElement.style.getPropertyValue("--chart"), "#2e8b57");
+  assert.equal(w.document.documentElement.style.getPropertyValue("--blue"), "#336699");
 });
 
 test("with no boot answer and no server, the product's own words: Moonshine, Recruiter, Team lead", () => {

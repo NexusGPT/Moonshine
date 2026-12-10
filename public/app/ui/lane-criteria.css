@@ -32,7 +32,7 @@ button.o01cr-sh:hover b{color:var(--blue-ink)}
 /* the scale: one 0 to 10 line with the people, then one text block per level */
 .o01cr-sb{border:1px solid var(--blue-line);border-radius:11px;background:#fff;overflow:hidden}
 .o01cr-trk{position:relative;height:62px;margin:0 22px}
-.o01cr-ln{position:absolute;left:0;right:0;top:44px;height:4px;margin-top:-2px;border-radius:99px;background:linear-gradient(90deg,#e4e8ed,#9dccf1 55%,#0078d7)}
+.o01cr-ln{position:absolute;left:0;right:0;top:44px;height:4px;margin-top:-2px;border-radius:99px;background:linear-gradient(90deg,#e4e8ed,color-mix(in srgb,var(--chart) 40%,#fff) 55%,var(--chart))}
 .o01cr-tk{position:absolute;top:44px;transform:translate(-50%,-50%);display:grid;place-items:center}
 .o01cr-tk>i{display:block;width:6px;height:6px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #c3ccd6}
 .o01cr-tk>b{display:grid;place-items:center;min-width:24px;height:21px;padding:0 6px;border-radius:7px;font:600 11.5px/1 var(--num);box-shadow:0 0 0 2.5px #fff}

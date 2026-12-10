@@ -12,7 +12,7 @@
   const SIC = ["search", "bookmark", "send", "reply", "video", "file-check-2"], STONE = ["mute", "ink", "sky", "warn", "good", "info"];
   const EV = { met: ["Met", "good", "check"], probable: ["Likely", "info", "equal"], not_stated: ["To check", "warn", "circle-help"], not_met: ["Not met", "bad", "x"] };
   const LV = { NATIVE_OR_BILINGUAL: "Native or bilingual proficiency", FULL_PROFESSIONAL: "Full professional proficiency", PROFESSIONAL_WORKING: "Professional working proficiency", LIMITED_WORKING: "Limited working proficiency", ELEMENTARY: "Elementary proficiency" };
-  const COL = ["var(--blue)", "color-mix(in srgb, var(--blue) 72%, #fff)", "color-mix(in srgb, var(--blue) 40%, #fff)", "color-mix(in srgb, var(--blue) 22%, #fff)"], YEAR = 2026, DEF = 3;
+  const COL = ["var(--chart)", "color-mix(in srgb, var(--chart) 72%, #fff)", "color-mix(in srgb, var(--chart) 40%, #fff)", "color-mix(in srgb, var(--chart) 22%, #fff)"], YEAR = 2026, DEF = 3;
   const TABS = [["score", "Score", "target"], ["activity", "Activity", "history"], ["messages", "Messages", "message-square"], ["crm", "CRM", "database"], ["notes", "Notes", "sticky-note"]];
   const JUMP = [["about", "About"], ["exp", "Experience"], ["edu", "Education"], ["cert", "Licenses"], ["skills", "Skills"], ["lang", "Languages"]];
   const dec = s => String(s == null ? "" : s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
@@ -464,7 +464,7 @@
    Every number is computed from X.model when the page draws. */
 (function () {
   const ST = { who: null, wf: false, open: {}, scale: {}, must: {} };
-  const COLS = ["var(--blue)", "color-mix(in srgb, var(--blue) 72%, #fff)", "color-mix(in srgb, var(--blue) 40%, #fff)", "color-mix(in srgb, var(--blue) 22%, #fff)"], ROW = 36;
+  const COLS = ["var(--chart)", "color-mix(in srgb, var(--chart) 72%, #fff)", "color-mix(in srgb, var(--chart) 40%, #fff)", "color-mix(in srgb, var(--chart) 22%, #fff)"], ROW = 36;
   const f2 = v => String(Math.round(v * 100) / 100);
   window.O01SCOREALT = function (K, X, p, H) {
     const M = X.model, sc = M.scored, nt = M.S.neutral, E = K.esc, who = K.idx ? K.idx(p) : p.id;

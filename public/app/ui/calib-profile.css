@@ -50,7 +50,7 @@
 .pk-asm-match{margin-left:auto;white-space:nowrap;color:#005fb0}
 .pk-asm-num{font-weight:650;font-variant-numeric:tabular-nums}
 .pk-asm-bar{flex:0 0 auto;width:56px;height:4px;border-radius:2px;background:#eaf4fd;overflow:hidden}
-.pk-asm-fill{display:block;height:100%;background:#0078d7;border-radius:2px;transition:width .3s}
+.pk-asm-fill{display:block;height:100%;background:var(--chart);border-radius:2px;transition:width .3s}
 .pk-asm-musts{display:inline-flex;gap:4px}
 .pk-asm-must{width:18px;height:18px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700}
 .pk-asm-must.is-yes{background:#eaf4fd;color:#005fb0}

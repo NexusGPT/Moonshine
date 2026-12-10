@@ -2,10 +2,10 @@
    The path maths come from the signed Dashboard A "Flow" (3-app-product/dash-a/screen.js, flowSVG).
    Use: O01FLOW.svg([{ col, v: [n0..n5] }, ...], { h, min, pad, solid, glow, cls, align: "left" })   one layer per need, or one layer alone.
         O01FLOW.col(K, label, icon, value, valueOfTheStepBefore, attributes, picked)   the column drawn over the ribbon.
-        O01FLOW.paint(colour)   the kit's blue (#0078d7) as var(--blue), the brand colour of the settings (_kit/brand.js); any other colour as given. */
+        O01FLOW.paint(colour)   the kit's blue (#0078d7) as var(--chart), the charts' colour of the settings (product.chart, _kit/brand.js); any other colour as given. */
 window.O01FLOW = (function () {
   let uid = 0;
-  const paint = c => String(c).toLowerCase() === "#0078d7" ? "var(--blue)" : c;
+  const paint = c => String(c).toLowerCase() === "#0078d7" ? "var(--chart)" : c;
   function svg(layers, o = {}) {
     const W = 1000, H = o.h || 200, n = layers[0].v.length, cw = W / n, pad = o.pad == null ? .16 : o.pad, min = o.min || 10;
     const tot = Array.from({ length: n }, (_, i) => layers.reduce((a, L) => a + (L.v[i] || 0), 0)), max = Math.max(1, ...tot);
@@ -21,7 +21,7 @@ window.O01FLOW = (function () {
     const defs = layers.map((L, j) => `<linearGradient id="${id}g${j}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" style="stop-color:${paint(L.col)}" stop-opacity="${o.solid ? .95 : .94}"/><stop offset="1" style="stop-color:${paint(L.col)}" stop-opacity="${o.solid ? .55 : .4}"/></linearGradient>`).join("");
     const paths = layers.map((L, j) => `<path d="${edge(lay[j].t, true)}${edge(lay[j].b, false)}Z" fill="url(#${id}g${j})"${layers.length > 1 ? ` stroke="#fff" stroke-width="1.5" vector-effect="non-scaling-stroke"` : ""}/>`).join("");
     const glow = o.glow ? `<path d="${edge(lay[0].t, true)}${edge(lay[layers.length - 1].b, false)}Z" fill="url(#${id}hal)" transform="translate(0 7)" opacity=".55"/>` : "";
-    return `<svg class="o01fsvg ${o.cls || ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<linearGradient id="${id}hal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--blue)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--blue)" stop-opacity=".12"/></linearGradient></defs>${glow}${paths}</svg>`;
+    return `<svg class="o01fsvg ${o.cls || ""}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}<linearGradient id="${id}hal" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--chart)" stop-opacity="0"/><stop offset="1" style="stop-color:var(--chart)" stop-opacity=".12"/></linearGradient></defs>${glow}${paths}</svg>`;
   }
   const col = (K, label, icon, v, prev, attrs = "", on = false) => `<a class="o01fc ${on ? "on" : ""}" ${attrs}><span class="l">${K.ic(icon)}${label}</span><span class="v"><b class="num">${v}</b>${prev && v ? `<em class="pc ${v / prev >= .5 ? "hi" : ""}" data-tip="Share of the step before">${K.ic("arrow-right")}${Math.round(v / prev * 100)}%</em>` : ""}</span></a>`;
   return { svg, col, paint };

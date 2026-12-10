@@ -123,7 +123,7 @@ a.o01ds-rp:hover{background:linear-gradient(180deg,#fff,var(--hover))}
 .o01ds-mw.z{color:var(--faint);font-weight:500}
 .o01ds-mw.w{color:var(--warn)}
 .o01ds-sel{display:flex;align-items:center;gap:6px;justify-content:flex-end;width:100%}
-.o01ds-sel i{display:block;height:5px;border-radius:99px;background:var(--blue);opacity:.85;max-width:34px;flex:0 1 34px;animation:o01ds-grow .6s var(--ease) both;transform-origin:left}
+.o01ds-sel i{display:block;height:5px;border-radius:99px;background:var(--chart);opacity:.85;max-width:34px;flex:0 1 34px;animation:o01ds-grow .6s var(--ease) both;transform-origin:left}
 .o01ds-sel b{font:600 13px/1 var(--num);color:var(--ink);min-width:14px;text-align:right}
 .o01ds-iv{display:flex;align-items:center;gap:7px}
 .o01ds-iv i{display:flex;gap:2px}
@@ -208,7 +208,7 @@ a.o01ds-rp:hover{background:linear-gradient(180deg,#fff,var(--hover))}
 .o01ds-dl.up{color:var(--good)}
 .o01ds-dl.dn{color:var(--bad)}
 .o01ds-wb{display:flex;flex-direction:column;gap:2px}
-.o01ds-wb i{display:block;height:4px;border-radius:99px;background:var(--blue);animation:o01ds-grow .6s var(--ease) both;transform-origin:left}
+.o01ds-wb i{display:block;height:4px;border-radius:99px;background:var(--chart);animation:o01ds-grow .6s var(--ease) both;transform-origin:left}
 .o01ds-wb i.l{background:#cfd5dc}
 /* a narrow tile keeps the five figures, on two lines; the small bars give way */
 @container (max-width:360px){
@@ -235,7 +235,7 @@ a.o01ds-ra{flex-direction:row;align-items:center;gap:14px}
 .o01ds-wcb{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
 .o01ds-wcb .c{margin-top:auto;width:68%;max-width:30px;display:flex;flex-direction:column;border-radius:5px 5px 2px 2px;overflow:hidden}
 .o01ds-wcb .c i{display:block}
-.o01ds-wcb .c .a{background:#0078d7}
+.o01ds-wcb .c .a{background:var(--chart)}
 .o01ds-wcb .c .b{background:#141414}
 .o01ds-wcb small{font-size:10.5px;color:var(--faint);white-space:nowrap}
 .o01ds-wcb:not(:has(.c)){justify-content:flex-end}

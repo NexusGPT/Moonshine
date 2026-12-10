@@ -814,7 +814,7 @@
      by itself (a drafted row was changed, a hand row is there, or sample mode, which never reads by itself) */
   const staleTxt = X => { const txt = String(S.jd || "").trim(); if (!txt || S.srchFor == null || String(S.srchFor).trim() === txt || S.ai === "busy" || !S.ac.length) return false; return X.real !== true || !!S.dtouch || !S.ac.every(c => c.drafted); };
   const wsum = () => S.ac.filter(c => !c.must).reduce((a, c) => a + (S.w[c.id] || 0), 0);
-  const SHADES = ["var(--blue)", "color-mix(in srgb, var(--blue) 75%, #fff)", "color-mix(in srgb, var(--blue) 50%, #fff)", "color-mix(in srgb, var(--blue) 25%, #fff)", "#4b5563", "#9aa3ae"];
+  const SHADES = ["var(--chart)", "color-mix(in srgb, var(--chart) 75%, #fff)", "color-mix(in srgb, var(--chart) 50%, #fff)", "color-mix(in srgb, var(--chart) 25%, #fff)", "#4b5563", "#9aa3ae"];
   function wstack(K) { const sc = S.ac.filter(c => !c.must); return `<div class="o01nn-ws" data-s-wstack>${sc.map((c, i) => `<i style="flex:${Math.max(.001, S.w[c.id])};background:${SHADES[i % SHADES.length]}" data-tip="${K.esc(c.name)}: ${S.w[c.id]}%"></i>`).join("")}</div>`; }
   function criteria(K, X) {
     draftSearch(K, X); if (!S.sv) S.sv = "manual"; const useNew = true;

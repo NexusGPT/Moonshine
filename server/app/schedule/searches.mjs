@@ -4,9 +4,13 @@
    A run is one search() of the connector with the values of the search (sections of "Select manually" and the
    keywords) and writes on the item: ranAt (the time of the schedule it ran for: the next tick finds nothing due
    until the schedule's next time), last, found, fresh (the people not found by the run before), ids, state, and
-   lastRun: the id of the run document it wrote, RUN_PREFIX + id, in the shape of the run route
+   run, the field the pages read for the last run of a search: { id, status: "done", running: false, taken, total, found,
+   by: "schedule", at, people }. id names the run document it wrote, RUN_PREFIX + id, in the shape of the run route
    (routes/v3/people-run.mjs: { v: 3, source, userId: null, by: "schedule", search, startedAt, at, criteria, status: "done",
-   taken, total, found, pages, docs, ids }, its people in RUN_PREFIX + id + ".p0").
+   taken, total, found, pages, docs, ids }, its people in RUN_PREFIX + id + ".p0"). The run route answers only the
+   person who started a run, so run.people holds the run's people (personOf, the shape of the route's answer): the
+   Searches page lists them, puts them in the search's need at the first step with this run, and writes run back
+   without people. People of an earlier scheduled run the page has not taken yet stay in run.people.
    x.searches is read and written as the page stores it, { v, d: [...] }, or as a bare list.
    Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
@@ -30,7 +34,13 @@ async function saveRun(db, { source, item, input, got, now }) {
   const run = { v: 3, source, userId: null, by: JOB_WRITER, search: item.id ?? item.name ?? null, startedAt: at, at, criteria: input, status: "done",
     taken: people.length, total: got.total ?? people.length, found: got.total ?? people.length, pages: 1, docs: people.length ? [{ k: 0, n: people.length }] : [], ids: people.map((p) => p.id) };
   await db.query(PUT, [`${RUN_PREFIX}${id}`, JSON.stringify(run), JOB_WRITER]);
-  return id;
+  return { id, people, at };
+}
+/** The run field of the item after a scheduled run: the run, with its people and the ones an earlier run left untaken. */
+function runOf(prev, r) {
+  const people = [...r.people], ids = new Set(people.map((p) => p.id));
+  if (prev && typeof prev === "object" && Array.isArray(prev.people)) for (const p of prev.people) if (p && !ids.has(p.id)) { ids.add(p.id); people.push(p); }
+  return { id: r.id, status: "done", running: false, taken: r.people.length, total: r.found, found: r.found, by: JOB_WRITER, at: r.at, people };
 }
 const KEYWORD_FIELDS = ["titles", "skills", "key", "comp", "pastco"];
 const CRITERIA_WORDS = ["titles", "skills", "keywords", "companies"];
@@ -73,7 +83,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
     try {
       const got = await peopleSearch.search(input);
       const run = await saveRun(db, { source: peopleSearch.name ?? "people-search", item, input, got, now });
-      results.set(i, { name: item.name, due, run, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length });
+      results.set(i, { name: item.name, due, run: { ...run, found: got.total ?? got.people.length }, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length });
     } catch (e) {
       failed.push(`search ${i + 1}: ${String(e?.message ?? e).split("\n")[0]}`);
     }
@@ -87,7 +97,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
         const it = L[i];
         if (!it || it.name !== r.name || (valid(new Date(it.ranAt)) && new Date(it.ranAt) >= r.due)) continue; /* moved, renamed, or run by another writer */
         const before = new Set(Array.isArray(it.ids) ? it.ids : []);
-        Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), found: r.found, fresh: r.ids.filter((x) => !before.has(x)).length, ids: r.ids, lastRun: r.run,
+        Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), found: r.found, fresh: r.ids.filter((x) => !before.has(x)).length, ids: r.ids, run: runOf(it.run, r.run),
           state: r.found === 0 ? "No result" : it.f.rep === "once" ? "Done" : "Scheduled" });
         changed = true;
       }

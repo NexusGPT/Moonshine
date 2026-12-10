@@ -9,7 +9,7 @@
      role(key)        the name of a role: "recruiter" or "lead" (any other key: the recruiter's name)
      stage(i)         the name of stage i (0 to 5)
      setRoles(r)      the Team screen's words win: { recruiter?, lead? }
-   window.APPBRAND    { name, logo, colour, accent } (logo: an address of the picture, or null)
+   window.APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */
 (function (root) {
@@ -17,7 +17,7 @@
   const BASE = {
     roles: { recruiter: "Recruiter", lead: "Team lead" },
     stages: ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"], /* the funnel's six steps (screen-need.js STEPS) */
-    brand: { name: "Moonshine", logo: null, colour: "#141414", accent: "#F2B33D" },
+    brand: { name: "Moonshine", logo: null, colour: "#141414", accent: "#F2B33D", chart: "#0078d7" },
   };
   function read() {
     const b = root.APPBOOT && root.APPBOOT.app;

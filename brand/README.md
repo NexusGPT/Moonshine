@@ -18,3 +18,4 @@ The screens draw the mark through `public/app/_kit/brand.js` (the same drawing);
 
 The name is the page title and stands beside the logo on every screen; the colour is the screens' accent; with no
 logo set, the screens show the Jar.
+The charts (funnels, bars, legend dots) draw in their own colour, `chart:` under `product:` (`#` and six hex digits; unset: `#0078d7`).

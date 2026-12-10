@@ -375,6 +375,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
   assert.deepEqual(app.words.roles, { recruiter: "Recruiter", lead: "Team lead" });
   assert.deepEqual(app.words.stages, ["Sourced", "Selected", "Contacted", "Replied", "Interviewed", "Submitted"]);
   assert.equal(app.brand.name, "Test Agency");
+  assert.ok(!("chart" in app.brand), "no chart colour in the settings: none in the answer, the pages draw their own blue");
   assert.deepEqual(app.connectors.crm, { name: "fixture", label: "Fixture CRM" });
   assert.equal(Object.keys(app.connectors).length, 9);
   assert.deepEqual(app.crm.views, [{ id: "all-people", label: "All people" }, { id: "my-people", label: "My people" }]);

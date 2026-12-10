@@ -12,6 +12,7 @@ product:
   # logo: a picture file under brand/ or public/ (for example brand/my-logo.svg). Unset: the product's own mark.
   colour: "#141414"
   accent: "#F2B33D"
+  # chart: the colour of the charts (funnels, bars, legend dots), # and six hex digits. Unset: "#0078d7".
 
 # The two role names of a team. The file gives the first words; the Team screen can change them later
 # and its words win.
