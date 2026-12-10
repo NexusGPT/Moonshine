@@ -415,7 +415,7 @@ window.O01 = function (K) {
     decide: p => { forget(p); p.score = score(p); p.gate = musts.every(c => read(p, c).status !== "not_met"); return p; } };
   /* empty-states r3: the sample's tasks, searches, week figures and CRM requests, hidden the same way (read only, never written) */
   const titleShown = t => needs.some(n => nm(n.need) === nm(t));
-  const hideTasks = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, t => !!t && (([...HN].some(i => nm(RAWN[i].need) === nm(t.s)) && !titleShown(t.s)) || (nm(t.t) === nm(`Sign in again to ${window.APPSERVICE.search}`) && nm(t.s) === "connections") || nm(t.s) === "replied yesterday on linkedin"));
+  const hideTasks = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, t => !!t && (([...HN].some(i => nm(RAWN[i].need) === nm(t.s)) && !titleShown(t.s)) || (nm(t.t) === nm(`Sign in again to ${window.APPSERVICE.search}`) && nm(t.s) === "connections") || nm(t.s) === "replied yesterday on linkedin" || nm(t.s) === nm(`${AWS(3)} yesterday on ${window.APPSERVICE.network}`)));
   const hideSearches = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need)) || sampleSearch0(s)));
   const hideCrm = L => !REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c)));
   const hideWeeks = W => !REAL || !HIDE_SAMPLE || !W || JSON.stringify(W.linkedin) !== JSON.stringify(weeks0.linkedin) || JSON.stringify(W.app) !== JSON.stringify(weeks0.app) ? W

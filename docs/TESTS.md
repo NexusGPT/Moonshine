@@ -37,7 +37,11 @@ drive-dash-names.mjs | green
 drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), J19 step 2 (split per need, expand), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (week and source split), J19 step 6 (edit mode, resize, remove) and J19 step 7 (add Reply rate, kept after reload)
 drive-empty-spacing.mjs | green
 drive-empty-sweep.mjs | green
-drive-empty-view-2.mjs | todo: app-fault
+drive-empty-view-2.mjs | green
+drive-empty-view-l12-old.mjs | green
+drive-empty-view-l12-only.mjs | green
+drive-empty-view-l12-settings.mjs | green
+drive-empty-view-l13-l15.mjs | green
 drive-empty-view.mjs | green
 drive-empty.mjs | green
 drive-file-viewer.mjs | dropped: it reads invented PowerPoint and Word files from journeys/seed-drives/fixtures/viewer/, a folder that is not in the repository; the viewer opened from a person's Files is checked by J26 step 2

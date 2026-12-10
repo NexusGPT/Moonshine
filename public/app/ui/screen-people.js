@@ -187,9 +187,9 @@
      An empty copy, or one that does not answer: the app's own stored people, by the path of copy=0. Real mode asks when People opens (copyNow) or a person of the copy is opened from another screen (openPerson), never at the load of a page. */
   const copyHolds = j => { const c = (j && j.counts) || {}; return !!j && j.available !== false && ((+c.candidate || 0) + (+c.resource || 0)) > 0; };
   /* the empty People list with no filter set says what is true, with the screen's own way to start a search;
-     "No one matches" stays for a search or a filter that leaves no one */
+     "No one matches" stays for a search or a filter that leaves no one, "The copy did not answer" for a copy read that failed */
   const EMPTY0 = ["No one here yet", "People appear when a search finds them or the CRM is connected."];
-  const plainEmpty = (root, K) => { if (!window.O01MODE || window.O01MODE.mode !== "real") return; const st = T.state || {}; if (filtered(st)) return;
+  const plainEmpty = (root, K) => { if (!window.O01MODE || window.O01MODE.mode !== "real") return; const st = T.state || {}; if (filtered(st) || (COPY && CP.fail)) return;
     const box = root.querySelector(".o01nt-empty"); if (!box || box.hasAttribute("data-pp-empty0")) return; box.setAttribute("data-pp-empty0", "");
     box.innerHTML = `<span class="tile t-soft">${K.ic("users")}</span><b>${EMPTY0[0]}</b><small>${EMPTY0[1]}</small><button class="btn sm pri" data-go="o01-search">${K.ic("search")}New search</button>`; };
   const OC = window.O01COPY; let COPY = !!OC && OC.mode !== "real" && !/[?&]copy=0(&|$)/.test(location.search); /* real mode: set when People first draws (copyNow), not at every page load */
