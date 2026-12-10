@@ -152,17 +152,25 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await expect(sel(page, "similar:plus"), M).toBeVisible();
     await expect(sel(page, "similar:minus"), M).toBeVisible(); // the two buttons
     const cap = async () => Number((await sel(page, "similar:max").inputValue()).replace(/\D/g, ""));
+    // the server's answer for a cap (POST /api/v3/similar/estimate): its ceiling credits, the most the search can spend
+    const answerFor = (n) => page.waitForResponse((r) => r.url().endsWith("/api/v3/similar/estimate") && JSON.parse(r.request().postData() || "{}").max === n, { timeout: 10000 });
+    const ceilingOf = async (res) => { const j = await res.json(); expect(res.ok(), M).toBe(true); expect(Number.isFinite(j.ceiling), M).toBe(true); return j.ceiling; };
+    // signed J30.4 (amended): the cap, with the maximum credits as the people-search connector answers it; one line, no cost per profile, no amount left
+    const maxShown = (n) => expect(sel(page, "similar:cost"), M).toHaveText(new RegExp(`^\\s*At most ${n} credits?\\.?\\s*$`, "i"));
     for (let i = 0; i < 60 && (await cap()) !== 40; i++) await ((await cap()) < 40 ? sel(page, "similar:plus") : sel(page, "similar:minus")).click();
     expect(await cap(), M).toBe(40);
-    // the cost of each profile in the connector's unit word, what is left, and the shown total (compare)
-    const costLine = (await sel(page, "similar:cost").innerText()).replace(/\s+/g, " ");
-    const cost = Number((/(\d+(?:[.,]\d+)?)/.exec(costLine) ?? [])[1]?.replace(",", "."));
-    expect(cost, M).toBeGreaterThan(0);
-    await expect(sel(page, "similar:window").getByText(/left|remaining/i).first(), M).toBeVisible();
+    await expect(sel(page, "similar:window").getByText(/left|remaining|per profile|each profile/i), M).toHaveCount(0);
     const totalLine = (await sel(page, "similar:foot").innerText()).replace(/\s+/g, " ");
     expect(Number((/(\d+)/.exec(totalLine) ?? [])[1]), M).toBe(40); // the foot shows the cap
-    const shown = Number((/total\D*(\d+(?:[.,]\d+)?)/i.exec(costLine) ?? [])[1]?.replace(",", "."));
-    expect(shown, M).toBeCloseTo(40 * cost, 5); // total = cap times the cost of one profile
+    // it follows the cap: one more step of the cap shows the server's answer for that cap, one step back the answer for 40
+    const up = answerFor(50);
+    await sel(page, "similar:plus").click();
+    expect(await cap(), M).toBe(50);
+    await maxShown(await ceilingOf(await up));
+    const back = answerFor(40);
+    await sel(page, "similar:minus").click();
+    expect(await cap(), M).toBe(40);
+    await maxShown(await ceilingOf(await back));
     await expect.poll(async () => { const s = await lastSearch(); return findKey(s, "max") ?? findKey(s, "cap"); }, { message: M, timeout: 5000 }).toBe(40); // x.searches: cap 40 (the store's grouped write)
   });
 

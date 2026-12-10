@@ -211,7 +211,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 - **E-mail.** The app sends none. An invitation is a one-time code the team lead hands over.
 - **Phones.** Only the Welcome screen is laid out for a phone.
 - **The older click tests.** Of the older click tests, 33 pass, 4 are dropped with a reason and 97 are not converted yet: [docs/TESTS.md](docs/TESTS.md).
-- **The journeys.** 23 of the 29 click-through journeys pass whole on a fresh installation, run after run: J2, J3, J4, J5, J7, J8, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J22, J23, J24, J25, J26 and J28, listed in `journeys/passing.json`. `npm run journeys -- --passing` runs exactly those; `npm run journeys` runs all 29 and names each one outside the list that passed whole. The others are being brought in line with the screens.
+- **The journeys.** 25 of the 29 click-through journeys pass whole on a fresh installation, run after run: J1, J2, J3, J4, J5, J7, J8, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J22, J23, J24, J25, J26, J28 and J29, listed in `journeys/passing.json`. `npm run journeys -- --passing` runs exactly those; `npm run journeys` runs all 29 and names each one outside the list that passed whole. The others are being brought in line with the screens.
 - **A stopped test run leaves its scratch database behind.** Drop such a database by hand.
 
 ## Contributing, security, licence

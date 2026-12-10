@@ -268,8 +268,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await page.keyboard.press("Escape");
     await expect(L("row").filter({ hasText: p[9].name }), m).toHaveCount(1);
     await expect(L("tileRemoved"), m).toContainText("None yet");
-    const ui = await stored("ui.people"); // data home: ui.people, field removed, no longer holds P10
-    expect(JSON.stringify(ui?.d?.removed ?? ui?.removed ?? {}), m).not.toContain(p[9].id);
+    // data home: ui.people, field removed, no longer holds P10 (the page's store writes a moment after the change: read until it has)
+    await expect.poll(async () => { const ui = await stored("ui.people"); return JSON.stringify(ui?.d?.removed ?? ui?.removed ?? {}); }, { message: m }).not.toContain(p[9].id);
   });
 
   await step("J20#11", async () => {

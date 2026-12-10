@@ -38,6 +38,8 @@ const LOC = {
   "results:person": ".o01tr[data-sr-person]", // the people rows: screen-searches.js:1122, drive-search.mjs:128
   "results:crumbNeed": 'a[data-go="o01-need"]', // crumb "Needs > <need>": screen-searches.js:1390
   "searches:row": ".o01sr-row[data-sr-open]", // a search of the list: screen-searches.js:956
+  "side:need": ".side .o01cl-n", // a need's line in the side menu: shell.js nline
+  "side:nextRun": '.side [data-sb-k="run"]', // the open need's "Next run" line, to its Searches list: shell.js info
   "need:peopleTab": '[data-s-tab]', // tabs Brief, People, Searches, Notes: seen in the sample Need page (screen-need.js)
   "need:row": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.js:246
 };
@@ -221,13 +223,29 @@ test("J9: from a sentence to a ranked table of people", async ({ page, app, ids,
     expect(newPeople.every((p) => p.score != null), M).toBe(true);
     const scores = newPeople.map((p) => p.score);
     expect(scores, M).toEqual([...scores].sort((a, b) => b - a)); // ranked by score (N1 confirmed)
-    // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page
+    // N3: a planted search whose need's criteria are not confirmed: no score, no criterion answer, one line to the Criteria page.
+    // The Searches list shows the searches of the open need only (screen-searches.js ofNeed): a person opens N3 by its line of the
+    // side menu, then its "Next run" line (shell.js info), which shows N3's Searches list
+    const openSide = async (client, need) => {
+      const c = page.locator(`.side .o01cl-c[data-sb-c="${client}"]`);
+      await expect(c, M + ` (the client ${client} in the side menu)`).toBeVisible();
+      if ((await c.getAttribute("data-exp")) !== "true") await c.locator("[data-sb-tg]").click(); // the client's needs unfold
+      await expect(page.locator(LOC["side:need"]).filter({ hasText: need }).first(), M + ` (the need ${need} in the side menu)`).toBeVisible();
+      await page.locator(LOC["side:need"]).filter({ hasText: need }).first().click();
+      await expect(page.locator(LOC["side:nextRun"]).first(), M + " (its line Next run)").toBeVisible();
+      await page.locator(LOC["side:nextRun"]).first().click();
+    };
+    await openSide("Ibervane NV", "Product analyst");
+    await expect(sel(page, "searches:row").filter({ hasText: "Product analysts" }).first(), M + " (the search Product analysts in N3's list)").toBeVisible();
     await sel(page, "searches:row").filter({ hasText: "Product analysts" }).first().click();
-    await expect(page.locator("#view").getByText(n3People[0].name).first(), M).toBeVisible();
+    await expect(page.locator("#view").getByText(n3People[0].name).first(), M + " (N3: its people)").toBeVisible();
     await expect(page.locator("#view .o01tr[data-sr-person]").filter({ hasText: /\b\d{2,3}\b/ }), M).toHaveCount(0);
-    await expect(page.locator('#view a[data-go="o01-criteria"]').first(), M).toBeVisible();
-    await sel(page, "results:crumbNeed").first().click(); // the crumb "Needs > Data engineer"
-    await expect(sel(page, "need:peopleTab").first(), M).toBeVisible();
+    await expect(page.locator('#view a[data-go="o01-criteria"]').first(), M + " (N3: the line to the Criteria page)").toBeVisible();
+    // back to N1's Searches the same way; its crumb "Needs > Data engineer" opens the need
+    await openSide("Brivane Group", "Data engineer");
+    await expect(sel(page, "searches:row").first(), M + " (N1's list of searches)").toBeVisible();
+    await sel(page, "results:crumbNeed").filter({ hasText: "Data engineer" }).first().click(); // the crumb "Needs > Data engineer"
+    await expect(sel(page, "need:peopleTab").first(), M + " (the Need page)").toBeVisible();
   });
 
   await step("J9#9", async () => {

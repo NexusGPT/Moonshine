@@ -53,3 +53,12 @@ test("cost() is answered in the connector's own unit word; a connector without c
   assert.deepEqual(await D.costOf(c, "profile"), { action: "profile", amount: 1, unit: "credits", label: "Fixture people search" });
   assert.deepEqual(await D.costOf({ ...c, connector: { ...c.connector, cost: undefined } }, "profile"), { action: "profile", amount: null, unit: null, label: "Fixture people search" });
 });
+
+test("the cost of a similar search: likely and ceiling credits, the ceiling grows with the cap; a connector without cost() answers none", async () => {
+  const c = await D.peopleConnector(), seeds = [{ id: "ps-1" }];
+  const at40 = await D.similarCostOf(c, { seeds, depth: 4, max: 40 }), at50 = await D.similarCostOf(c, { seeds, depth: 4, max: 50 });
+  assert.equal(at40.unit, "credits");
+  assert.ok(at40.likely > 0 && at40.likely <= at40.ceiling);
+  assert.ok(at50.ceiling > at40.ceiling);
+  assert.deepEqual(await D.similarCostOf({ ...c, connector: { ...c.connector, cost: undefined } }, { seeds, depth: 4, max: 40 }), { likely: null, ceiling: null, unit: null });
+});

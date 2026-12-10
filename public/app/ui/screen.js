@@ -402,7 +402,8 @@
      The six parts come from the seeds by the code that reads a profile today: a person's own fields (location, languages, skills, positions' titles and
      industries, years_total: the shape of data.js toPerson); a resume's text by the sentence service (/api/v3/autocomplete), as the box reads a
      sentence. A profile address is not read before a run: a part no seed gives says so; nothing is invented.
-     The cost line is the server's own estimate (POST /api/v3/similar/estimate, no paid call): "likely" and "ceiling" credits. ---- */
+     The cost line is the server's own estimate (POST /api/v3/similar/estimate, no paid call): its "ceiling" credits shown as the most the
+     search can spend, asked again for each new cap; an answer with no ceiling (a people search with no cost) shows no line. ---- */
   const SPP = [["loc", "Location", "map-pin", "place"], ["lang", "Languages", "languages", "language"], ["key", "Keywords", "key-round", "keyword"], ["titles", "Job titles", "briefcase", "job title"], ["ind", "Industries", "factory", "industry"], ["years", "Years", "clock", "range of years"]];
   const SP_DEPTH = 4, SP_MAX = 100, SP_STEP = 10, SP_SEEDS = 5; /* depth as drawn; max as a search run with no maximum (docs/CONSTANTS.md row 18) */
   const SPU = { open: null, adding: null, pyr: false, find: null, pq: "", cost: { key: null, ans: null }, last: {} };
@@ -458,12 +459,13 @@
     if (c.over) return `The similar search of the server takes at most ${f(c.over)} profiles: lower the maximum to see its cost.`;
     if (c.down) return "The server did not answer: the cost of this search is not known." + tail;
     if (c.refused) return `The server refused a profile: ${K.esc(c.refused)}. Remove it to run the search.`; /* similar-wire S3 */
-    return `About <b class="num">${f(c.likely)}</b> credits, <b class="num">${f(c.ceiling)}</b> at most: one credit a call to ${window.APPSERVICE.search} (a list of similar people, a profile read${out.some(x => x) && s.seeds.some(z => z.t === "li") ? ", an address looked up" : ""}). The server does not say how many credits are left.${c.available === false ? " Live paid calls are off on this server." : ""}${tail}`; };
+    if (c.free) return tail.trim(); /* the people search answers no cost: no credits line */
+    return `At most <b class="num">${f(c.ceiling)}</b> credits.${tail}`; };
   const spCost = (K, s, paint) => { const seeds = spOut(K, s).filter(Boolean), body = JSON.stringify({ seeds, depth: s.depth, max: s.max }); if (SPU.cost.key === body) return; SPU.cost = { key: body, ans: null };
     if (!seeds.length) { SPU.cost.ans = { none: true }; return paint(); }
     fetch("/api/v3/similar/estimate", { method: "POST", headers: { "content-type": "application/json" }, body }).then(async r => { let j = null; try { j = await r.json(); } catch (e) { j = null; } return { ok: r.ok, j }; }).catch(() => ({ ok: false, j: null }))
       .then(({ ok, j }) => { if (SPU.cost.key !== body) return; const e = j && j.error, lim = e && e.field === "max" && String(e.message || "").match(/to\s+([\d,]+)/);
-        SPU.cost.ans = ok && j && Number.isFinite(j.likely) && Number.isFinite(j.ceiling) ? { likely: j.likely, ceiling: j.ceiling, available: j.available } : lim ? { over: +lim[1].replace(/,/g, "") } : e && e.field === "seeds" ? { refused: String(e.message || "this address is not a profile").slice(0, 200) } /* similar-wire S3 */ : { down: true }; paint(); }); };
+        SPU.cost.ans = ok && j && Number.isFinite(j.ceiling) ? { likely: j.likely, ceiling: j.ceiling, available: j.available } : ok && j && j.ceiling == null && !e ? { free: true } : lim ? { over: +lim[1].replace(/,/g, "") } : e && e.field === "seeds" ? { refused: String(e.message || "this address is not a profile").slice(0, 200) } /* similar-wire S3 */ : { down: true }; paint(); }); };
   /* similar-wire S3: no profile the server can start from, or the server refused one: the search is off */
   const swOff = K => { const s = spS(K); return !spOut(K, s).some(Boolean) || !!(SPU.cost.ans && SPU.cost.ans.refused); };
   const spFoot = s => `${s.seeds.length}`, spFootHTML = (K, s) => `<span class="o01cnt o01sp-foot" data-sp-foot>${K.ic("users")}<b class="num">Up to ${fmt(s.max)}</b> people, ${s.depth} deep, from ${spFoot(s)} ${s.seeds.length === 1 ? "profile" : "profiles"}</span>`;

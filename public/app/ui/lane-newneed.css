@@ -455,6 +455,7 @@ html.still .o01nn-why{animation:none}
 @keyframes o01nn-sp{to{transform:rotate(360deg)}}
 .o01nn-twd{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid var(--blue-line);border-radius:12px;background:var(--blue-soft);animation:o01nn-fade .16s var(--ease) both}
 .o01nn-twd .h{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink)}.o01nn-twd .h .ic{width:14px;height:14px;color:var(--blue)}.o01nn-twd .h small{color:var(--sub);font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.o01nn-twd .h .sp{flex:1}.o01nn-twn{flex:none;font-size:12px;color:var(--sub);white-space:nowrap}.o01nn-twn b{color:var(--ink);font-weight:600}
 .o01nn-twd ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
 .o01nn-twd li{display:grid;grid-template-columns:16px 140px minmax(0,1fr);gap:8px;align-items:baseline;font-size:12.5px}.o01nn-twd li i{font-style:normal;font-weight:700}.o01nn-twd li span{color:var(--sub)}.o01nn-twd li b{color:var(--ink);font-weight:600}
 .o01nn-twd li.add i{color:var(--good)}.o01nn-twd li.rm i{color:var(--bad)}.o01nn-twd li.ch i{color:var(--blue)}
@@ -543,7 +544,9 @@ html.still .o01nn-why{animation:none}
 .o01nn-ys button{width:26px;height:100%;border:0;background:var(--inset);color:var(--sub);font:500 14px/1 var(--font);cursor:pointer;transition:background .16s var(--ease),color .16s var(--ease)}
 .o01nn-ys button:hover{color:var(--ink);background:var(--line)}
 .o01nn-ys button:active{transform:scale(.92)}
-.o01nn-ys input{width:34px;height:100%;border:0;outline:0;padding:0;text-align:center;font:600 13px/1 var(--num);color:var(--ink);background:#fff}
+.o01nn-ys input{width:34px;height:100%;border:0;outline:0;padding:0;text-align:center;font:600 13px/1 var(--num);color:var(--ink);background:#fff;-moz-appearance:textfield;appearance:textfield}
+.o01nn-ys input::-webkit-outer-spin-button,.o01nn-ys input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.o01nn-ys input::placeholder{color:var(--sub);font-weight:500}
 .o01nn-ysl{position:relative;flex:none;width:168px;height:22px;margin:0 4px;cursor:pointer;touch-action:none}
 .o01nn-ysl::before,.o01nn-ysl u{content:"";position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:999px}
 .o01nn-ysl::before{left:0;right:0;background:var(--inset)}

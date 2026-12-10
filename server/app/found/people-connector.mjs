@@ -7,11 +7,13 @@
    isEmpty(query)                 -> true when no section value and no keyword
    personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none)
    failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
-   costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none */
+   costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none
+   similarCostOf(c, { seeds, depth, max }) -> { likely, ceiling, unit }   the credits of a similar search; null when the connector has no cost */
 
 import { loadSettings } from "../../settings/load.mjs";
 import { loadConnector } from "../../connectors/registry.mjs";
 import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
+import { estimate, DEPTH_MIN } from "../similar/levels.mjs";
 
 /** The paid people searches an admin chooses between, and types a key for, on the Connections screen (adapters/providers/store.mjs PEOPLE).
     When the settings name one of them, the choice of Connections (its stored default) picks which, and the connector reads the typed key
@@ -124,4 +126,14 @@ export async function costOf(c, action) {
   if (typeof c.connector.cost !== "function") return { action, amount: null, unit: null, label: c.label };
   const { amount, unit } = await c.connector.cost({ action });
   return { action, amount, unit, label: c.label };
+}
+
+/** The cost of a similar search before any call: { likely, ceiling, unit }. The calls of a run by levels (similar/levels.mjs estimate:
+    likely calls, and the hard stop ceilingOf(max), which grows with the cap) times the connector's cost of one similar call.
+    A connector that answers no cost (no cost(), or no amount): likely, ceiling and unit null. Throws SimilarInputError on a refused input. */
+export async function similarCostOf(c, { seeds, depth = DEPTH_MIN, max } = {}) {
+  const calls = estimate({ seeds: (Array.isArray(seeds) ? seeds : []).map((s) => (s && s.id != null ? { entityId: s.id } : s)), depth, max });
+  const { amount, unit } = await costOf(c, "similar");
+  if (!Number.isFinite(amount)) return { likely: null, ceiling: null, unit: null };
+  return { likely: calls.likely * amount, ceiling: calls.ceiling * amount, unit };
 }

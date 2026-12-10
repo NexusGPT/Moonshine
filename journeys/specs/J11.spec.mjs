@@ -200,6 +200,11 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     putBefore = await inNeedCount(page);
     expect(Number.isNaN(putBefore), M).toBe(false);
     await expect(sel(page, "results:person").filter({ hasText: firstPerson }).getByText(/in the need/i), M).toHaveCount(0); // absent before
+    // the run of J11#3 wrote its people as found people of the need, at step 0 (screen-searches.js runToNeed, addPeople meta.s 0)
+    const needAdded = async () => { const v = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+      return (Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []).find((n) => n?.id === n1)?.added ?? []; };
+    await page.evaluate(() => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+    const addedBefore = await needAdded();
     await page.keyboard.press("s"); // Add to the need (S)
     // the add asks why, as every choice of a person does (the reason popup of J22.1, reason.js): one written reason, then save
     const why = page.locator("[data-rs-pop] [data-rs-in]").first();
@@ -225,6 +230,10 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
     const addedOfNeed = async () => { const v = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
       return JSON.stringify((Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []).find((n) => n?.id === n1)?.added ?? []); };
     await expect.poll(addedOfNeed, { message: M }).toContain(foundId);
+    // the key S moved the person up to step 1 (in the need): below step 1 before S (found by the run: step 0; not held: no entry)
+    const entryOf = (list) => list.find((a) => a && typeof a === "object" && String(a.id) === foundId);
+    expect(Number(entryOf(addedBefore)?.s ?? 0), M + " (below step 1 before S)").toBe(0);
+    await expect.poll(async () => entryOf(await needAdded())?.s, { message: M + " (step 1 after S)" }).toBe(1);
     // status home: the people document "data": the person's line carries no later step, so the person stands at the first step of the need's
     // funnel, the plan's stage word "Sourced" (screen-need.js:76)
     const lines = [];

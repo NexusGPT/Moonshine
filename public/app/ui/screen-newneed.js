@@ -51,7 +51,7 @@
     { id: "ind", l: "Industry", ic: "factory", to: "Industries", re: /\b(infrastructure|energy|rail|grid|utilities|construction|civil works|payments|banking|finance|fintech|insurance|software|telecoms?|healthcare|retail|logistics)\b/gi, add: ["Infrastructure"] },
     { id: "key", l: "Keywords", ic: "text-search", to: "Keywords", re: /\b(contract management|claim management|procurement|tenders?|planning|primavera|fidic|safety|cost control|python|java|kotlin|sql|javascript|typescript|scala|spark|kafka|kubernetes|docker|terraform)\b/gi, add: ["contract management"] },
     { id: "deg", l: "Degree", ic: "graduation-cap", to: "A must-have", re: /\b(master|bachelor|doctorate|phd|degree|diploma)\b/gi, add: ["Master"] },
-    { id: "loc", l: "Location", ic: "map-pin", to: "Locations", re: /\b(belgium|brussels|antwerp|ghent|li[eè]ge|flanders|wallonia|luxembourg)\b/gi, add: ["Belgium", "Brussels"] },
+    { id: "loc", l: "Location", ic: "map-pin", to: "Locations", re: /\b(belgium|brussels|antwerp|ghent|bruges|leuven|mechelen|hasselt|kortrijk|namur|mons|charleroi|li[eè]ge|flanders|wallonia|luxembourg)\b/gi, add: ["Belgium", "Brussels"] },
     { id: "lang", l: "Languages", ic: "languages", to: "Spoken languages", re: /\b(french|dutch|english|german)\b/gi, add: ["French", "Dutch"] },
   ];
   const DMAP = { title: "titles", loc: "loc", years: "years", ind: "ind", key: "key", lang: "lang" };
@@ -71,7 +71,9 @@
   function keepDraft(X) { if (!XR || S.created || S.offer || !S.srch || !Array.isArray(X.searches)) return;
     const sig = JSON.stringify([S.srch, S.boolTxt]); if (sig === S.dsig) return; S.dsig = sig;
     const it = { name: S.title.trim() || "New need", src: [...S.src].join(" and ") || "LinkedIn", ic: "search", draft: true, way: "newneed", need: null, at: new Date().toISOString(), search: JSON.parse(JSON.stringify(S.srch)), ...(S.boolTxt != null ? { bool: S.boolTxt } : {}) };
-    const i = draftAt(X); if (i >= 0) X.searches[i] = it; else X.searches.push(it); X.save("searches"); }
+    const i = draftAt(X); if (i >= 0) X.searches[i] = it; else X.searches.push(it); X.save("searches");
+    /* written at once: the form's own draft (ui.newneed) is saved on every redraw, and each save would push the shared write further */
+    if (window.AppStore && typeof window.AppStore.flush === "function") window.AppStore.flush().catch(() => {}); }
   function restore() { const d = DR().d; if (!d || typeof d !== "object") return; KEEP.forEach(k => { if (d[k] !== undefined) S[k] = k === "src" || k === "days" ? new Set(d[k]) : d[k]; });
     if (d.made && typeof d.made === "object") Object.assign(S, { created: true, reopen: true, madeAt: d.made.at != null ? d.made.at : null, frun: d.made.frun && !d.made.frun.busy ? d.made.frun : null }); }
   /* once the need is created the draft holds what the done step shows, marked `made`: a reload on this screen draws the done step again;
@@ -132,7 +134,7 @@
     let p; try { p = window.AppStore.ai("read-need", { text }); } catch (e) { p = Promise.reject(e); }
     p.then(r => {
       if (!r || typeof r !== "object" || S.jd !== text) throw new Error("no reading");
-      if (r.title && !S.titled) S.title = String(r.title);
+      if (r.title && !S.titled && r.sample !== true) S.title = String(r.title); /* a sample answer's title is not read from this text */
       /* the fields a real reading found replace the local reader's; a sample answer (no AI model set) read no text: the local reader's stay */
       const f = r.fields || {}; S.fpres = r.sample === true ? null : {}; if (S.fpres) Object.entries(AIF).forEach(([id, k]) => { const v = f[k]; S.fpres[id] = Array.isArray(v) ? v.length > 0 : v != null && v !== "" && v !== 0; });
       const hand = S.ac.filter(c => c.isNew), hw = Object.fromEntries(hand.filter(c => !c.must).map(c => [c.id, S.w[c.id] || 0])); /* crit-add F2: the criteria added by hand while the drafting ran stay */
@@ -363,6 +365,9 @@
   const lcFields = s => { const f = sFields(s), out = [];
     ["loc", "lang"].forEach(id => { if (!f[id]) return; const inc = []; f[id].inc.forEach(v => { const m = lcList(id, v); if (m) inc.push(m); else out.push(v); }); if (inc.length) f[id] = { inc }; else delete f[id]; });
     return { f, out }; };
+  /* the people search's count of these fields: { n } or { n: null, why } */
+  const psCount = f => fetch("/api/v3/people-search/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: { fields: f } }) })
+    .then(r => r.ok ? r.json() : null).then(j => j && Number.isFinite(+j.total) && j.total !== null ? { n: +j.total } : { n: null, why: (j && j.why) || "The people search gave no count" }).catch(() => ({ n: null, why: "The people search did not answer" }));
   function liveCounts(K, X) {
     const { f, out } = S.srch ? lcFields(S.srch) : { f: {}, out: [] }, q = S.srch ? lcWords(S.srch) : "", sig = JSON.stringify([f, q]);
     LC.out = out;
@@ -370,8 +375,7 @@
     if (!Object.keys(f).length) { Object.assign(LC, { ps: 0, crm: 0, busy: false, why: "" }); return; }
     LC.busy = true;
     LC.timer = setTimeout(() => {
-      const ps = fetch("/api/v3/people-search/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: { fields: f } }) })
-        .then(r => r.ok ? r.json() : null).then(j => j && Number.isFinite(+j.total) && j.total !== null ? { n: +j.total } : { n: null, why: (j && j.why) || "The people search gave no count" }).catch(() => ({ n: null, why: "The people search did not answer" }));
+      const ps = psCount(f);
       const crm = X.crm && typeof X.crm.people === "function" && X.crm.available !== false && q ? Promise.resolve(X.crm.people({ kind: "candidates", q, page: 1 })).then(a => a && a.available !== false && Number.isFinite(+a.total) ? +a.total : null).catch(() => null) : Promise.resolve(q ? null : 0);
       Promise.all([ps, crm]).then(([p, c]) => { if (LC.sig !== sig) return; Object.assign(LC, { ps: p.n, crm: c, busy: false, why: p.why || "" }); redraw(K); });
     }, 400);
@@ -383,7 +387,7 @@
 
   /* the runs of the search */
   const day = d => { const a = new Date(d); a.setHours(0, 0, 0, 0); return a; };
-  const dlab = d => { const k = Math.round((day(d) - day(NOW)) / 864e5); return k === 0 ? "Today" : k === 1 ? "Tomorrow" : `${DN[d.getDay()].slice(0, 3)} ${d.getDate()} ${MN[d.getMonth()]}`; };
+  const dlab = d => { const k = Math.round((day(d) - day(NOW)) / 864e5); return k === 0 ? `Today, ${DN[d.getDay()]}` : k === 1 ? `Tomorrow, ${DN[d.getDay()]}` : DN[d.getDay()]; }; /* the tile's calendar mark holds the month and the date */
   const hm = d => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   function runs() {
     const [hh, mm] = S.time.split(":").map(Number), end = S.until === "close" && !(XR && !S.closes) ? (XR ? new Date(S.closes + "T23:59") : new Date(2026, 11, 11, 23, 59)) : new Date(2027, 11, 31), first = S.first === "now" ? new Date(NOW) : new Date(2026, 11, 5, 7, 0), list = [first];
@@ -401,7 +405,9 @@
   const unitL = (u, n) => ({ hour: "hour", day: "day", week: "week", month: "month" })[u] + (n > 1 ? "s" : "");
   function sentence() {
     const f = S.first === "now" ? "Now" : "Tomorrow 07:00"; if (!S.rep) return `${f}, once`;
-    const all = S.days.size === 7, wd = S.days.size === 5 && [1, 2, 3, 4, 5].every(x => S.days.has(x)), on = all ? "" : wd ? " on weekdays" : ` on ${[1, 2, 3, 4, 5, 6, 0].filter(x => S.days.has(x)).map(x => DN[x].slice(0, 3)).join(", ")}`;
+    /* the days by their full names; the five weekdays with more days read "weekdays and Saturday" */
+    const all = S.days.size === 7, wd5 = [1, 2, 3, 4, 5].every(x => S.days.has(x)), wd = S.days.size === 5 && wd5, ex = [6, 0].filter(x => S.days.has(x)).map(x => DN[x]).join(" and "),
+      on = all ? "" : wd ? " on weekdays" : wd5 ? ` on weekdays and ${ex}` : ` on ${[1, 2, 3, 4, 5, 6, 0].filter(x => S.days.has(x)).map(x => DN[x]).join(", ")}`;
     const ev = S.unit === "day" && S.n === 1 ? (wd ? "every weekday" : all ? "every day" : "every day" + on) : `every ${S.n > 1 ? S.n + " " : ""}${unitL(S.unit, S.n)}${S.unit === "month" ? "" : on}`;
     return `${f}, then ${ev}${S.unit === "hour" ? "" : " at " + S.time}${S.until === "close" ? (XR ? (S.closes ? ", until " + cdate(S.closes) : ", until the closing date") : ", until 11 December") : ""}`;
   }
@@ -569,8 +575,10 @@
   const YMAX = 30, yClamp = v => Math.max(0, Math.min(YMAX, Math.round(Number(v) || 0)));
   function yrLine(K, y) {
     const E = K.esc, an = S.yanim ? " o01nn-fi" : "", note = `<small class="o01nn-ynote">${y && y.from ? `“${E(y.from)}”` : y ? "Set by you" : "Not in the job description"}</small>`;
-    if (!y) return `<div class="o01nn-yl"><div class="o01nn-yctl${an}"><span class="o01nn-yany">Any</span><button class="btn xs o01nn-yb" data-s-yset>${K.ic("plus")}Set a range</button></div>${note}</div>`;
-    const lo = yClamp(y.min), hi = Math.max(lo, yClamp(y.max)), box = (k, v, l) => `<span class="o01nn-ys"><button data-s-yr="${k}|-1" aria-label="Fewer years ${l}">−</button><input class="num" type="text" inputmode="numeric" maxlength="2" data-s-y${k} value="${v}" aria-label="Years of experience ${l}"><button data-s-yr="${k}|1" aria-label="More years ${l}">+</button></span>`;
+    const box = (k, v, l) => `<span class="o01nn-ys"><button data-s-yr="${k}|-1" aria-label="Fewer years ${l}">−</button><input class="num" type="number" min="0" max="${YMAX}" step="1" data-s-y${k} value="${v}"${y ? "" : ` placeholder="any"`} aria-label="Years of experience ${l}"><button data-s-yr="${k}|1" aria-label="More years ${l}">+</button></span>`;
+    /* no range: the same two controls, empty; a number typed or a step of either starts the range; "Add a range" starts it at 5 to 15 */
+    if (!y) return `<div class="o01nn-yl"><div class="o01nn-yctl${an}"><span class="o01nn-yw">from</span>${box("min", "", "at least")}<span class="o01nn-yw">to</span>${box("max", "", "at most")}<span class="o01nn-yw">years</span><button class="btn xs o01nn-yb" data-s-yset>${K.ic("plus")}Add a range</button></div>${note}</div>`;
+    const lo = yClamp(y.min), hi = Math.max(lo, yClamp(y.max));
     return `<div class="o01nn-yl"><div class="o01nn-yctl${an}" data-s-yrs><span class="o01nn-yw">from</span>${box("min", lo, "at least")}<span class="o01nn-yw">to</span>${box("max", hi, "at most")}<span class="o01nn-yw">years</span>
       <span class="o01nn-ysl" style="--a:${lo / YMAX};--b:${hi / YMAX}"><u></u><input type="range" min="0" max="${YMAX}" step="1" value="${lo}" data-s-yh="min" aria-label="Years of experience at least"><input type="range" min="0" max="${YMAX}" step="1" value="${hi}" data-s-yh="max" aria-label="Years of experience at most"></span>
       <button class="btn xs o01nn-yb" data-s-yclr data-tip="Back to any number of years">Clear</button></div>${note}</div>`;
@@ -611,7 +619,7 @@
     const rest = [["hourglass", "Years in the current company"], ["award", "Seniority"], ["factory", "Industries"], ["scroll-text", "Degrees"]];
     const rulesRow = `<div class="o01nn-rules">${K.ic("shield")}<span>Always left out:</span>${rules.map(v => `<span class="chip sm x">${K.ic("ban")}${E(v)}</span>`).join("")}</div>`;
     const notes = s.notes.length ? `<div class="o01nn-notes" data-s-notes>${K.ic("info")}<span>${s.notes.map(E).join(" ")}</span></div>` : "";
-    const tw = S.tw || {}, twBox = tw.diff ? `<div class="o01nn-twd" data-s-twd><div class="h">${K.ic("sparkles")}<b>Moonshine would change</b><small>“${E(tw.q)}”</small></div>${tw.diff.length ? `<ul>${tw.diff.map(([m, l, v]) => `<li class="${m === "+" ? "add" : m === "−" ? "rm" : "ch"}"><i>${m}</i><span>${E(l)}</span><b>${E(v)}</b></li>`).join("")}</ul>` : `<p class="muted">Nothing would change.</p>`}<div class="a"><button class="btn sm" data-s-twno>Cancel</button><button class="btn pri sm" data-s-twok ${tw.diff.length ? "" : "disabled"}>${K.ic("check")}Apply</button></div></div>` : tw.err ? `<p class="o01nn-twe" data-s-twe>${K.ic("info")}${E(tw.err)}</p>` : "";
+    const tw = S.tw || {}, twBox = tw.diff ? `<div class="o01nn-twd" data-s-twd><div class="h">${K.ic("sparkles")}<b>Moonshine would change</b><small>“${E(tw.q)}”</small><span class="sp"></span><span class="o01nn-twn" data-s-twn${tw.nwhy ? ` data-tip="${E(tw.nwhy)}"` : ""}>${tw.n != null ? `<b class="num">${fmt(tw.n)}</b> people in ${window.APPSERVICE.search} after the change` : "No new count"}</span></div>${tw.diff.length ? `<ul>${tw.diff.map(([m, l, v]) => `<li class="${m === "+" ? "add" : m === "−" ? "rm" : "ch"}"><i>${m}</i><span>${E(l)}</span><b>${E(v)}</b></li>`).join("")}</ul>` : `<p class="muted">Nothing would change.</p>`}<div class="a"><button class="btn sm" data-s-twno>Cancel</button><button class="btn pri sm" data-s-twok ${tw.diff.length ? "" : "disabled"}>${K.ic("check")}Apply</button></div></div>` : tw.err ? `<p class="o01nn-twe" data-s-twe>${K.ic("info")}${E(tw.err)}</p>` : "";
     const twLine = `${twBox}<label class="o01nn-tw">${K.ic("sparkles")}<input data-s-twq placeholder="Tweak this search in your words: “also Luxembourg”, “no freelancers”" ${tw.busy ? "disabled" : ""}><span class="kbds">${tw.busy ? `<i class="o01nn-spin"></i>` : K.kbd("↵")}</span></label>`;
     const top = t => `<div class="o01nn-stop"><span class="o01nn-by">${K.ic("sparkles")}<span>${t}</span></span><span class="sp"></span><div class="o01nn-seg" role="tablist">${[["manual", "sliders-horizontal", "Manual"], ["bool", "braces", "Boolean"]].map(([v, i, l]) => `<button role="tab" aria-selected="${S.sv === v}" class="${S.sv === v ? "on" : ""}" data-s-sv="${v}">${K.ic(i)}${l}</button>`).join("")}</div></div>`;
     const tail = `${rulesRow}${twLine}<div class="o01nn-or2"><span>Or start over from</span></div><div class="o01nn-ways">${[WP, WS, WB].map(wayA).join("")}</div>`;
@@ -635,8 +643,51 @@
   /* ai-sample-line: the line of a sample answer (public/app/ui/ai-sample-line.js), drawn beside the answer it speaks of */
   const sline = () => (window.AiSampleLine ? window.AiSampleLine.html(true) : "");
   let readSample = false;
-  function readSearch(body) { let p; try { p = window.AppStore.ai("read-need", body); } catch (e) { p = Promise.reject(e); } return p.then(r => { readSample = !!r && (r.searchSample ?? r.sample) === true; return r; }) /* the search card's own flag: the search's step, not read-need's */.then(r => r && typeof r === "object" && r.search ? markReq(r, sNorm(r.search)) : null); }
-  function popHtml(K, X) { if (!S.pop || typeof window.O01SHEET !== "function") return ""; const o = S.pop === "jd" ? { jd: S.jd } : S.pop === "boolean" && S.srch ? { bool: S.boolTxt != null ? S.boolTxt : boolOf(S.srch) } : {}; const h = window.O01SHEET(K, X, S.pop, o); return h.replace('<div class="o01ov" data-s-close>', '<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov>'); }
+  /* the local reader's search of a sentence: the places, languages and keywords it marks, each with its own words; null when it marks none */
+  const localSearch = text => { const t = String(text || ""), sp = [];
+    DET.filter(d => ["loc", "lang", "key"].includes(d.id)).forEach(d => { d.re.lastIndex = 0; let mm; while ((mm = d.re.exec(t))) sp.push({ f: d.id, v: mm[0].trim().replace(/^\w/, c => c.toUpperCase()), from: mm[0].trim() }); });
+    const of = id => { const seen = new Set(); return sp.filter(x => x.f === id && !seen.has(lw(x.v)) && seen.add(lw(x.v))); };
+    const s = sNorm({ location: of("loc").map(x => ({ value: x.v, from: x.from })), languages: of("lang").map(x => ({ value: x.v, from: x.from })), keywords: of("key").map(x => ({ concept: x.v, en: [x.from.toLowerCase()], from: x.from })) });
+    return s.location.length + s.languages.length + s.keywords.length ? s : null; };
+  const sEmpty = s => !s || !(s.location.length + s.languages.length + s.keywords.length + s.pastCompanies.length + s.currentCompanies.length + s.schools.length + s.fieldsOfStudy.length) && !s.years;
+  /* a sample answer (no AI model set) that reads nothing from these words gives way to the local reader's search of the sentence (sample still) */
+  function readSearch(body) { let p; try { p = window.AppStore.ai("read-need", body); } catch (e) { p = Promise.reject(e); } return p.then(r => { readSample = !!r && (r.searchSample ?? r.sample) === true; return r; }) /* the search card's own flag: the search's step, not read-need's */.then(r => r && typeof r === "object" && r.search ? markReq(r, sNorm(r.search)) : null)
+    .then(s => readSample && sEmpty(s) && !body.tweak ? localSearch(body.text) || s : s); }
+  /* the pop-ups of "Or start over from". A prompt: the sentence, an attached client brief, the filters Moonshine detects in them (read
+     600 ms after the typing stops), "Use this search" puts that search in place of today's. A Boolean: the Boolean window of Search start,
+     whose "Use this search" makes its expression the search. A similar profile: the window of Search start as it is. */
+  const useBtn = K => `<button class="btn pri" data-s-puse>${K.ic("check")}Use this search</button>`;
+  const PQ = { t: null, key: null, busy: false, r: null, smp: false };
+  const pqText = () => [String(S.pq || "").trim(), S.pbrief && S.pbrief.text ? S.pbrief.text.trim() : ""].filter(Boolean).join("\n\n");
+  function pqDet(K) { const E = K.esc, r = PQ.key === pqText() ? PQ.r : null;
+    if (!pqText()) return `<span class="muted">Type a sentence or attach a brief: the filters show here</span>`;
+    if (PQ.busy || PQ.key !== pqText()) return `<span class="muted"><i class="o01nn-spin"></i>Moonshine reads it…</span>`;
+    if (!r) return `<span class="muted">No filter detected in these words</span>`;
+    const ch = (i, l, v) => `<span class="chip sm">${K.ic(i)}<b>${l}</b>${E(v)}</span>`;
+    const out = [...r.location.map(x => ch("map-pin", "Location", x.value)), ...r.languages.map(x => ch("languages", "Language", x.value)), ...r.keywords.map(g => ch("key-round", "Keywords", kwName(g))),
+      ...SMORE.flatMap(([k, i, l]) => r[k].map(x => ch(i, l, x.value))), ...(r.years ? [ch("clock", "Years of experience", yrText(r.years))] : [])];
+    return (out.join("") || `<span class="muted">No filter detected in these words</span>`) + (PQ.smp ? sline() : ""); }
+  function pqRead(K) { const tx = pqText(); clearTimeout(PQ.t); if (!tx) { PQ.key = null; PQ.r = null; return pqPaint(K); }
+    PQ.t = setTimeout(() => { PQ.busy = true; PQ.key = tx; pqPaint(K); readSearch({ text: tx }).then(r => { if (PQ.key !== tx) return; PQ.r = r; PQ.smp = !!r && readSample; }).catch(() => { if (PQ.key === tx) PQ.r = null; }).then(() => { if (PQ.key === tx) { PQ.busy = false; pqPaint(K); } }); }, 600); pqPaint(K); }
+  const pqPaint = K => { const d = document.querySelector("#view [data-s-pdet]"); if (d) d.innerHTML = pqDet(K); const b = document.querySelector("#view [data-s-puse]"); if (b) b.disabled = !pqText(); };
+  function promptPop(K) { const E = K.esc;
+    return `<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov><div class="o01sheet w-jd o01nn-pw" role="dialog" aria-modal="true" aria-labelledby="o01nn-pwh"><header><span class="tile sm t-soft">${K.ic("sparkles")}</span><h2 id="o01nn-pwh">A prompt</h2><span class="muted">Moonshine detects the filters. A client brief can be attached.</span><span class="sp"></span><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
+      <div class="o01sb"><textarea class="o01ta" data-s-npq rows="3" spellcheck="false" placeholder="Describe who you are looking for: a place, languages, keywords…">${E(S.pq || "")}</textarea>
+        <div class="o01bx"><label class="btn sm" data-s-pbriefl>${K.ic("paperclip")}${S.pbrief ? E(S.pbrief.name) : "Attach a client brief"}<input type="file" data-s-pbrief hidden accept=".txt,.md,.pdf,.doc,.docx"></label><span class="muted">Moonshine writes the search from your words${S.pbrief && S.pbrief.text ? " and the brief" : ""}</span></div>
+        <div class="o01lab">The filters detected</div><div class="o01sg" data-s-pdet>${pqDet(K)}</div></div>
+      <footer><span class="sp"></span><button class="btn" data-s-close>Cancel</button>${useBtn(K).replace("data-s-puse", `data-s-puse${pqText() ? "" : " disabled"}`)}</footer></div></div>`; }
+  function popHtml(K, X) { if (!S.pop) return ""; if (S.pop === "jd") return promptPop(K); if (typeof window.O01SHEET !== "function") return "";
+    const o = S.pop === "boolean" ? { bool: S.boolTxt != null ? S.boolTxt : S.srch ? boolOf(S.srch) : "" } : {}; let h = window.O01SHEET(K, X, S.pop, o).replace('<div class="o01ov" data-s-close>', '<div class="o01ov o01nn-pop" popover="manual" data-s-close data-s-popov>');
+    if (S.pop === "boolean") h = h.replace(/<button class="btn pri" data-s-run[^>]*>[\s\S]*?<\/button>/, useBtn(K)); return h; }
+  /* "Use this search" of a pop-up: the search of the prompt (read again when its answer is not there yet), or the Boolean as written */
+  function popUse(K, X) { const w = S.pop, done = (sv = "manual") => { S.pop = null; S.tw = null; S.sv = sv; S.sanim = true; again(K); const f = document.querySelector(`#view [data-s-sv="${sv}"]`); if (f) f.focus({ preventScroll: true }); };
+    if (w === "boolean") { const ta = document.querySelector("#view .o01sheet [data-s-bool]"), v = ta ? ta.value.trim() : ""; if (!v) return K.toast("Write the Boolean first");
+      S.srch = sNorm({}); S.snull = false; S.sSample = false; S.boolTxt = v; return done("bool"); }
+    const tx = pqText(); if (!tx) return;
+    const put = r => { if (!r) return K.toast("Moonshine wrote no search from these words"); S.srch = r; S.snull = false; S.sSample = PQ.smp; S.boolTxt = null; S.pq = ""; S.pbrief = null; PQ.key = null; PQ.r = null; done(); };
+    if (PQ.key === tx && !PQ.busy) return put(PQ.r);
+    clearTimeout(PQ.t); PQ.key = tx; PQ.busy = true; pqPaint(K);
+    readSearch({ text: tx }).then(r => { PQ.busy = false; PQ.r = r; PQ.smp = !!r && readSample; if (S.pop === "jd" && PQ.key === tx) put(r); }).catch(() => { PQ.busy = false; pqPaint(K); K.toast("Moonshine is not reached. Try again, or start from a Boolean."); }); }
 
   const askHtml = K => S.ask ? `<div class="o01ov" data-s-askov><div class="o01sheet o01nn-askw" role="alertdialog" aria-modal="true" aria-labelledby="o01nn-askh" aria-describedby="o01nn-askd"><header><span class="tile sm t-soft">${K.ic("rotate-ccw")}</span><h2 id="o01nn-askh">Read the text again?</h2></header>
     <p class="o01nn-askb" id="o01nn-askd">This replaces your changes.</p><footer><span class="sp"></span><button class="btn sm" data-s-askno>Keep mine</button><button class="btn sm pri" data-s-askok>Replace my changes</button></footer></div></div>` : "";
@@ -648,15 +699,19 @@
     const pv = root.querySelector("[data-s-popov]"); if (pv && typeof pv.showPopover === "function") { try { pv.showPopover(); } catch (e) { /* already open */ } const f = pv.querySelector("textarea, .btn[data-s-close]"); if (f) f.focus({ preventScroll: true }); }
     const back = sel => { again(K); const f = document.querySelector("#view " + sel); if (f) f.focus({ preventScroll: true }); };
     const s = () => S.srch || (S.srch = sNorm({}));
+    /* Y3: a control of the empty range starts it at 5 to 15, with the number typed in that control when there is one */
+    const yStart = (k, v) => { const y = s().years = { min: 5, max: 15, from: "" }; if (v != null) { v = yClamp(v); if (k === "min") { y.min = v; y.max = Math.max(y.max, v); } else { y.max = v; y.min = Math.min(y.min, v); } }
+      S.yanim = true; S.boolTxt = null; back(`[data-s-y${k}]`); };
     root.addEventListener("click", e => {
       if (S.pop && (e.target.matches("[data-s-popov]") || e.target.closest("[data-s-popov] button[data-s-close]"))) { e.preventDefault(); return closePop(K); }
       if (S.ask && (e.target.matches("[data-s-askov]") || e.target.closest("[data-s-askno]"))) { e.preventDefault(); S.ask = false; return back("[data-s-reread]"); }
+      if (S.pop && e.target.closest("[data-s-popov] [data-s-puse]")) { e.preventDefault(); const b = e.target.closest("[data-s-puse]"); if (!b.disabled) popUse(K, X); return; }
       if (S.ask && e.target.closest("[data-s-askok]")) { e.preventDefault(); S.ask = false; return readJd(K, X, true); }
       const t = e.target.closest("[data-s-sv],[data-s-smore],[data-s-xdel],[data-s-yr],[data-s-yset],[data-s-yclr],[data-s-pop],[data-s-hand],[data-s-twok],[data-s-twno],[data-s-sgo],[data-s-reread]"); if (!t || t.disabled) return; const d = t.dataset; e.preventDefault();
       if (d.sSv) { S.sv = d.sSv; return back(`[data-s-sv="${d.sSv}"]`); }
       if (t.hasAttribute("data-s-smore")) { S.smore = !S.smore; return back("[data-s-smore]"); }
       if (d.sXdel) { const [k, j] = d.sXdel.split("|"); s()[k].splice(+j, 1); return back(`[data-s-xadd="${k}"]`); }
-      if (d.sYr) { const [k, v] = d.sYr.split("|"), y = s().years; if (!y) return; yrSet(root, k, (k === "min" ? y.min : y.max) + +v); return; } /* Y2: in place, the others follow */
+      if (d.sYr) { const [k, v] = d.sYr.split("|"), y = s().years; if (!y) return yStart(k, null); yrSet(root, k, (k === "min" ? y.min : y.max) + +v); return; } /* Y2: in place, the others follow */
       if (t.hasAttribute("data-s-yset")) { s().years = { min: 5, max: 15, from: "" }; S.yanim = true; S.boolTxt = null; return back("[data-s-ymin]"); } /* Y3: a range to start from, then any control */
       if (t.hasAttribute("data-s-yclr")) { s().years = null; S.yanim = true; S.boolTxt = null; return back("[data-s-yset]"); } /* Y4: "Any" stores no range */
       if (d.sPop) { S.pop = d.sPop; return again(K); }
@@ -674,10 +729,13 @@
       if (d.sXadd) { const L = s()[d.sXadd]; if (!L.some(x => x.value.toLowerCase() === v.toLowerCase())) L.push(d.sXadd === "languages" ? { value: v, level: null, from: "" } : { value: v, from: "" }); return back(`[data-s-xadd="${d.sXadd}"]`); }
       if (t.hasAttribute("data-s-twq")) { const q0 = v, now = s(); S.tw = { q: q0, busy: true }; again(K);
         /* signed in: the sentence is read as a search of its own and its values are added to today's search (sAdd) */
-        (XR ? readSearch({ text: q0 }).then(r => r ? sAdd(now, r) : null) : readSearch({ text: S.jd, tweak: q0, search: now })).then(nx => { S.tw = nx ? { q: q0, diff: sDiff(now, nx), next: nx } : { q: q0, err: "Moonshine wrote no change from these words. Try other words, or change the fields by hand." }; })
+        (XR ? readSearch({ text: q0 }).then(r => r ? sAdd(now, r) : null) : readSearch({ text: S.jd, tweak: q0, search: now }))
+          /* the new count: the people search's count of the changed search (signed in), else the sample's count */
+          .then(nx => !nx ? null : (XR ? psCount(lcFields(nx).f) : Promise.resolve({ n: count() })).then(c => ({ nx, c })))
+          .then(a => { S.tw = a ? { q: q0, diff: sDiff(now, a.nx), next: a.nx, n: a.c.n, nwhy: a.c.why || "" } : { q: q0, err: "Moonshine wrote no change from these words. Try other words, or change the fields by hand." }; })
           .catch(() => { S.tw = { q: q0, err: "Moonshine is not reached. Change the fields by hand, or try again." }; }).then(() => back(S.tw && S.tw.diff && S.tw.diff.length ? "[data-s-twok]" : "[data-s-twq]")); }
     }, true);
-    root.addEventListener("input", e => { const t = e.target; if (t.matches && t.matches("[data-s-sq]")) S.sq = t.value; else if (t.matches && t.matches("[data-s-bool2]")) { S.boolTxt = t.value; persist(); keepDraft(X); }
+    root.addEventListener("input", e => { const t = e.target; if (t.matches && t.matches("[data-s-sq]")) S.sq = t.value; else if (t.matches && t.matches("[data-s-npq]")) { S.pq = t.value; pqRead(K); } else if (t.matches && t.matches("[data-s-bool2]")) { S.boolTxt = t.value; persist(); keepDraft(X); }
       else if (t.matches && t.matches("[data-s-yh]")) yrSet(root, t.dataset.sYh, t.value); }); /* Y2: a handle, by mouse or arrow keys, moves the range and the boxes */
     /* Y2: the slider by mouse: the handle nearest the pointer follows it; on two handles at one value, the first move decides (left: the lower one).
        The keyboard stays the inputs' own (arrow keys, Home, End); the handle used keeps the focus. */
@@ -688,13 +746,17 @@
       const up = () => { sl.removeEventListener("pointermove", mv); sl.removeEventListener("pointerup", up); sl.removeEventListener("pointercancel", up); sl.classList.remove("drag"); const h = sl.querySelector(`[data-s-yh="${k || "max"}"]`); if (h) h.focus({ preventScroll: true }); };
       try { sl.setPointerCapture(e.pointerId); } catch (er) { /* no capture: the moves still reach the track */ } sl.classList.add("drag"); sl.addEventListener("pointermove", mv); sl.addEventListener("pointerup", up); sl.addEventListener("pointercancel", up); });
     /* Y2: a box takes a typed number on Enter or when it is left; the arrow keys step it */
-    const yBox = t => { const k = t.hasAttribute("data-s-ymin") ? "min" : "max", y = S.srch && S.srch.years; if (!y) return; const v = String(t.value).trim(); if (/^\d{1,2}$/.test(v)) yrSet(root, k, +v); else t.value = k === "min" ? y.min : y.max; };
+    const yBox = t => { const k = t.hasAttribute("data-s-ymin") ? "min" : "max", y = S.srch && S.srch.years, v = String(t.value).trim(); if (!y) { if (/^\d{1,2}$/.test(v)) yStart(k, +v); else t.value = ""; return; } if (/^\d{1,2}$/.test(v)) yrSet(root, k, +v); else t.value = k === "min" ? y.min : y.max; };
     root.addEventListener("change", e => { const t = e.target; if (t.matches && t.matches("[data-s-ymin],[data-s-ymax]")) yBox(t);
       /* a client brief on the empty search: a text file is read on this computer and sent with the words; another file is kept by its name */
       if (t.matches && t.matches("[data-s-sbrief]") && t.files && t.files[0]) { const fl = t.files[0];
         if (/^text\//.test(fl.type) || /\.(txt|md|text)$/i.test(fl.name)) fl.text().then(tx => { S.sbrief = { name: fl.name, text: tx.slice(0, 20000) }; again(K); }).catch(() => { S.sbrief = { name: fl.name, text: "" }; again(K); });
-        else { S.sbrief = { name: fl.name, text: "" }; again(K); } } });
-    root.addEventListener("keydown", e => { const t = e.target; if (!t.matches || !t.matches("[data-s-ymin],[data-s-ymax]")) return; const y = S.srch && S.srch.years; if (!y) return;
+        else { S.sbrief = { name: fl.name, text: "" }; again(K); } }
+      /* the brief of the prompt pop-up, read the same way; the filters are read again with it */
+      if (t.matches && t.matches("[data-s-pbrief]") && t.files && t.files[0]) { const fl = t.files[0], keep = tx => { S.pbrief = { name: fl.name, text: tx }; again(K); pqRead(K); };
+        if (/^text\//.test(fl.type) || /\.(txt|md|text)$/i.test(fl.name)) fl.text().then(tx => keep(tx.slice(0, 20000))).catch(() => keep("")); else keep(""); } });
+    root.addEventListener("keydown", e => { const t = e.target; if (!t.matches || !t.matches("[data-s-ymin],[data-s-ymax]")) return; const y = S.srch && S.srch.years;
+      if (!y) { if (e.key === "Enter" || e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const k = t.hasAttribute("data-s-ymin") ? "min" : "max", v = String(t.value).trim(); yStart(k, /^\d{1,2}$/.test(v) ? +v : null); } return; }
       if (e.key === "Enter") { e.preventDefault(); yBox(t); } else if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); const k = t.hasAttribute("data-s-ymin") ? "min" : "max"; yrSet(root, k, (k === "min" ? y.min : y.max) + (e.key === "ArrowUp" ? 1 : -1)); } });
     mountKw(root, K, s, back);
   }
@@ -870,7 +932,9 @@
     if (CL.key !== key) return;
     CL.list = ppl.map((p, i) => calCopy(p, det[i][0] && det[i][0].available !== false ? det[i][0].person : null, det[i][1] && det[i][1].available !== false ? det[i][1] : null));
     CL.total = CL.list.filter(p => p.cv).length;
-    if (!CL.wide && CL.total < 2) { CL.few = { n: CL.total, more: 0 }; const r2 = await copyAsk("POST", "/match", { ...body, withCv: false }); if (CL.key !== key) return; CL.few.more = r2 && r2.available === true && Array.isArray(r2.people) ? r2.people.length : 0; }
+    if (!CL.wide && CL.total < 2) { CL.few = { n: CL.total, more: 0 }; const r2 = await copyAsk("POST", "/match", { ...body, withCv: false }); if (CL.key !== key) return; CL.few.more = r2 && r2.available === true && Array.isArray(r2.people) ? r2.people.length : 0;
+      /* too few with a CV and enough without: the choices start at once with people without a CV, and a line says so */
+      if (CL.few.more >= 2) { CL.wide = true; CL.auto = true; return calStart(K, X, true); } }
     CL.busy = false; redraw(K);
   }
   const calReset = () => { const R = calR(); if (R.w0) Object.keys(R.w0).forEach(id => { if (S.w[id] != null) S.w[id] = R.w0[id]; }); if ("wby0" in R && S.wby === "calib") S.wby = R.wby0; S.pick = { list: [], at: 0, skip: 0, w0: null, done: false, skipped: false }; CL.prev = null; CL.dl = 0; };
@@ -944,7 +1008,9 @@
     else if (XR && CL.few && !CL.wide) main = line("users", `${CL.few.n} ${CL.few.n === 1 ? "person" : "people"} with a CV ${CL.few.n === 1 ? "matches" : "match"} this need.${CL.few.more >= 2 ? ` ${CL.few.more} match without a CV.` : ""}`, CL.few.more >= 2 ? `<button class="btn sm" data-cal-wide>${K.ic("users")}Use people without a CV too</button>` : hand);
     const skipped = R.skipped ? `<p class="o01cal-skp muted" data-cal-skipped>${K.ic("clock")}<span>Calibration skipped for now. The weights stay as set by hand.</span></p>` : "";
     if (main) return `<div class="o01nn-body o01cal"><div class="o01nn-col">${skipped}<section class="card o01nn-c o01nn-in" style="--i:1">${main}</section></div><aside class="o01nn-col">${calWeights(K, sc)}</aside></div>`;
-    return `<div class="o01nn-body o01cal o01cal-one"><div class="o01nn-col">${skipped}<div data-cal-dock></div></div></div>`;
+    /* the step's one line over the choices: what they are, and whose profiles they show when too few people have a CV */
+    const intro = `<p class="o01cal-skp muted" data-cal-intro>${K.ic("scale")}<span>10 choices between two full profiles: pick the better one each time, or calibrate later.${XR && CL.auto && CL.wide ? " Too few people with a CV match this need, so the choices show people without a CV too." : ""}</span></p>`;
+    return `<div class="o01nn-body o01cal o01cal-one"><div class="o01nn-col">${skipped}${intro}<div data-cal-dock></div></div></div>`;
   }
   /* the step's own clicks (mount, step calibrate); the dock's keys are its own (calib-dock.js) */
   function calMount(root, K, X, go) {
@@ -969,7 +1035,7 @@
     return `<div class="o01nn-body">
       <div class="o01nn-col">
         <section class="card o01nn-c o01nn-in" style="--i:1"><div class="mh"><h3>Where Moonshine searches</h3><span class="sp"></span><span class="o01nn-sync">${K.ic("history")}Earlier searches always included</span></div>
-          <div class="o01nn-scs">${srcC("LinkedIn", "search", li, "Your seat of ${window.APPSERVICE.search}")}${srcC("CRM", "database", bo, "The firm's CRM")}</div>
+          <div class="o01nn-scs">${srcC("LinkedIn", "search", li, `Your seat of ${window.APPSERVICE.search}`)}${srcC("CRM", "database", bo, "The firm's CRM")}</div>
           ${S.src.size ? "" : `<div class="o01nn-warn">${K.ic("triangle-alert")}Pick at least one source</div>`}</section>
         <section class="card o01nn-c o01nn-in" style="--i:2"><div class="mh"><h3>When it runs</h3></div>
           <div class="o01nn-fm">
@@ -995,7 +1061,8 @@
   function firstRun(K, X, n) {
     const at = S.madeAt, s = at != null ? X.searches[at] : null;
     if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
-    const f = S.srch ? sFields(S.srch) : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
+    /* the places and languages go as values of the people search's own lists, as the count sends them (lcFields) */
+    const f = S.srch ? lcFields(S.srch).f : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
     const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
     S.frun = { busy: true, source: "", found: 0, err: null };
     Object.assign(s, { runKey: "nn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), runCrit: body.criteria }); X.save("searches");
@@ -1014,7 +1081,7 @@
      The open need page or New need is drawn again with them. */
   function runAdd(K, X, n, s, at, ppl) {
     return Promise.all(ppl.map(p => runPerson(K, X, p, s.name))).then(qs => { qs = qs.filter(Boolean);
-      if (qs.length && typeof window.O01NEEDADD === "function") window.O01NEEDADD(n, qs, { search: s.name, s: at });
+      if (qs.length && typeof window.O01NEEDADD === "function") window.O01NEEDADD(n, qs, { search: s.name, s: 0, sx: at, run: s.runId });
       return (window.AppStore && typeof window.AppStore.flush === "function" ? window.AppStore.flush() : Promise.resolve()).then(() => qs); }).then(qs => {
       s.runIn = true; X.save("searches");
       if (document.querySelector("#view .o01nn")) again(K); else if (qs.length && document.querySelector("#view .scr.v-o01-need")) K.redraw(); });
@@ -1059,7 +1126,9 @@
     draftSearch(K, X);
     const own = X.open && Array.isArray(X.open.people) ? X.open.people : [], top = K.P.filter(p => own.includes(K.idx(p))).sort((a, b) => b.score - a.score).slice(0, 5), sc = S.ac.filter(c => !c.must) , li = count(), bo = bcount(), src = wsrc(X);
     const rec = [["building-2", "Client", S.pool ? "No client, for the pool" : [S.client, S.team].filter(Boolean).join(" · ")], ["file-text", "Job description", S.req != null && S.tab === "crm" ? `From CRM, ${S.jd.trim().split(/\s+/).length} words` : `${S.jd.trim().split(/\s+/).length} words`],
-      ["list-checks", "Criteria", `${S.sc.reduce((a, g) => a + g.inc.length + g.exc.length, 0)} search values · ${S.ac.filter(c => c.must).length} must-haves · ${sc.length} scored`], ["scale", "Weights", src.t], ["calendar-clock", "Schedule", sentence()]];
+      /* signed in: the values of the search and the scored criteria by name */
+      ["list-checks", "Criteria", XR && S.srch ? [[...S.srch.location, ...S.srch.languages].map(x => x.value).concat(S.srch.keywords.map(kwName)).join(", ") || "No search value", `${S.ac.filter(c => c.must).length} must-haves`, `scored: ${sc.map(c => c.name).join(", ") || "none"}`].join(" · ")
+        : `${S.sc.reduce((a, g) => a + g.inc.length + g.exc.length, 0)} search values · ${S.ac.filter(c => c.must).length} must-haves · ${sc.length} scored`], ["scale", "Weights", src.t], ["calendar-clock", "Schedule", sentence()]];
     return `<div class="o01nn-dn">
       <section class="card o01nn-hero o01nn-in" style="--i:1"><span class="o01nn-big">${K.ic(S.saving ? "loader" : "check")}</span><div class="t"><h2>${S.saving ? "Saving the need" : "The need is created"}</h2><small>${K.esc(S.title || "New need")} · ${K.esc(S.pool ? "for the pool" : [S.client, S.team].filter(Boolean).join(" · "))} · ${S.saving ? "being saved in Moonshine" : "saved in Moonshine"}</small></div><span class="sp"></span>
         <button class="btn" data-s-again>${K.ic("plus")}Another need</button>${S.cal === "now" && top.length ? `<button class="btn" data-go="o01-need">Open the need${K.ic("arrow-right")}</button><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button>` : `<button class="btn pri" data-go="o01-need">Open the need${K.ic("arrow-right")}</button>`}</section>
@@ -1074,8 +1143,8 @@
             <div class="o01nn-fd">${top.map((p, i) => `<div class="o01nn-fp2" style="--j:${i}">${K.av(p, 32)}<span class="t"><b>${K.esc(p.short)}</b><small class="e">${K.esc(p.current || p.headline || "")}</small></span><span class="o01nn-ws2">${K.ic(i === 1 ? "database" : "search")}</span>${K.ring(p, 30)}</div>`).join("")}</div>`}</section>`}
         </div>
         <aside class="o01nn-col">
-          ${S.cal === "now" ? (top.length ? `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-ink">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Two profiles at a time, from the people of this first search</small></span><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Calibrate</button></section>`
-            : `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-soft">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Calibration opens when the first search has found people</small></span><button class="btn" data-s-calgo disabled data-tip="No person found yet">${K.ic("scale")}Calibrate</button></section>`) : ""}
+          ${S.cal === "now" ? (top.length ? `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-ink">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Two profiles at a time, from the people of this first search</small></span><button class="btn pri" data-go="o01-criteria" data-s-calgo>${K.ic("scale")}Start the 10 choices</button></section>`
+            : `<section class="card o01nn-c o01nn-in o01nn-cta" style="--i:3"><span class="tile t-soft">${K.ic("scale")}</span><span class="t"><b>Next: calibrate the weights</b><small>Calibration opens when the first search has found people</small></span><button class="btn" data-s-calgo disabled data-tip="No person found yet">${K.ic("scale")}Start the 10 choices</button></section>`) : ""}
           <section class="card o01nn-c o01nn-in" style="--i:4"><div class="mh"><h3>What you set</h3></div>
             <div class="o01nn-rc">${rec.map(([i, l, v]) => `<div><span class="tile sm t-soft">${K.ic(i)}</span><span class="t"><small>${l}</small><b>${K.esc(v)}</b></span></div>`).join("")}</div></section>
         </aside></div></div>`;
@@ -1119,6 +1188,8 @@
       if (S.reopen) { S.reopen = false; if (S.created && st !== "done") { st = "done"; setTimeout(() => K.setState("done"), 0); } } /* a reload after Create: the done step of the need just made */
       if (st === "done" && S.created) runBack(K, X); /* a first run the page left before it answered */
       S.max = Math.max(S.max, at(st));
+      /* the address names the step drawn, so a reload on this screen opens the same step with the kept draft */
+      try { const u = new URL(location.href); if (u.searchParams.get("view") === "o01-newneed" && u.searchParams.get("state") !== st) { u.searchParams.set("state", st); history.replaceState(history.state, "", u.pathname + u.search + u.hash); } } catch (e) { /* the address stays as it is */ }
       const offer = S.offer && st === "start" ? `<p class="o01rf-draft" data-rf-draft>${K.ic("file-clock")}<span>You started a need: <b>${K.esc(S.offer.title)}</b></span><button class="btn xs" data-rf-continue>Continue</button><button class="btn xs" data-rf-discard>Discard</button></p>` : "";
       const out = `<div class="o01 o01nn ${S.quiet ? "quiet" : ""} ${S.swap ? "swap" : ""}" data-step="${st}">${offer}${head(K, X, st)}${stepper(K, st)}${BODY[st](K, X)}${foot(K, X, st)}${st === "criteria" ? popHtml(K, X) + askHtml(K) + (window.O01CRPOP ? window.O01CRPOP.html(K, X) : "") : ""}</div>`; if (st !== "done") { persist(); keepDraft(X); } return out;
     },
@@ -1189,7 +1260,8 @@
         /* renidly-run A8: "Run the search now" opens the need's first search on the Searches screen and starts its run there (window.O01SRGO, as the need page's Run now) */
         if (t.hasAttribute("data-s-runnow")) { const at = S.madeAt, s = at != null ? X.searches[at] : null; if (!s) return K.toast("The first search was not found");
           if (typeof X.searchOK === "function" && !X.searchOK(s) && typeof X.confirmSearch === "function") X.confirmSearch(s, X.needs[s.need]); if (window.O01SRGO) window.O01SRGO(at); K.go("o01-searches", null, "s=" + at); return K.setState("one"); }
-        if (t.hasAttribute("data-s-next")) { if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X);
+        if (t.hasAttribute("data-s-next")) { if (S.offer) S.offer = null; /* a person who goes on without Continue starts a new draft: the offered one gives way to it */
+          if (st === "schedule" && !S.src.size) return K.toast("Pick at least one source"); if (st === "schedule") { const n = create(K, X);
           /* the done step says "The need is created" once the store has written it; the first run starts then */
           if (XR && window.AppStore && typeof window.AppStore.flush === "function") { S.saving = true; window.AppStore.flush().then(() => { S.saving = false; K.toast(`${n.need} created and saved`); firstRun(K, X, n); redraw(K); }); }
           else { K.toast(`${n.need} created and saved`); firstRun(K, X, n); } } return go(STEPS[i + 1][0]); }

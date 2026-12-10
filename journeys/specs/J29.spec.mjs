@@ -186,7 +186,8 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(".o01sheet").getByRole("button", { name: /Use this search/ }), m, "click");
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await expect(chipOf("location", "Bruges"), m).toHaveCount(1);
-    expect(await searchDoc(), m + " (x.searches holds Bruges)").toContain("Bruges");
+    // the page writes x.searches once the new search is drawn: the check waits for that write (expect.poll)
+    await expect.poll(searchDoc, { message: m + " (x.searches holds Bruges)" }).toContain("Bruges");
   });
 
   await step("J29#7", async () => {
@@ -199,6 +200,6 @@ test("J29: Set the search of a new need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("popSheet")), m + " (the pop-up closes)").toHaveCount(0);
     await hit(page.locator(sel("seg")).filter({ hasText: "Boolean" }), m, "click");
     await expect(page.locator(sel("boolText")), m).toHaveValue(boolean);
-    expect(await searchDoc(), m + " (x.searches holds the Boolean)").toContain("store manager");
+    await expect.poll(searchDoc, { message: m + " (x.searches holds the Boolean)" }).toContain("store manager");
   });
 });

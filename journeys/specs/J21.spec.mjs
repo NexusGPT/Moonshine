@@ -38,7 +38,7 @@ const L = {
   funnelFold:   ["[data-s-fold]", V, "drive-need-6a.mjs"],
   funnelStep:   [".o01flow.need .o01fc", V, "drive-need.mjs:42"],
   calibrate:    ["[data-ned-cal]", V, "drive-need-doc.mjs:116", "after: the criteria part is drawn (needs people: off for an empty need)"],
-  pick:         ["[data-ned-pick]", V, "drive-need-doc.mjs:166", "after: Calibrate is clicked", "[data-ned-cal]"],
+  card:         ["[data-cd-col] .pk-profile", "o01-criteria", "calib-dock.js:163; J13.spec.mjs", "after: Calibrate is clicked", "[data-ned-cal]"],
   row:          [".o01tb.ppl [data-t-row]", "o01-need&tab=people", "drive-need.mjs:20"],
   statusCell:   [".o01tb.ppl [data-t-row] .o01stt", "o01-need&tab=people", "drive-need.mjs:21"],
   viewBest:     ['[data-t-view="best"]', "o01-need&tab=people", "drive-need.mjs:111"],
@@ -206,28 +206,65 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
 
   await step("J21#5", async () => {
     const m = "J21: expected: the fold is kept for the person";
-    await expect(page.locator(sel("funnelStep")), m + " (the funnel is open before)").toHaveCount(6);
-    await page.keyboard.press("f"); // the plan says key F; the chevron is [data-s-fold]
-    await expect(page.locator(sel("funnelStep")), m + " (the funnel is one line)").toHaveCount(0);
+    // the folded funnel is one line of 44 px that keeps its six counts readable (lane-need.css .o01flow.need.fold; drive-need-6a.mjs:318),
+    // so the check is the line's height, not the count of its steps. A search open in the tab folds the funnel for as long as it is
+    // open (screen-need.js foldView, screen-need-search.js fold); on the Brief tab the funnel has the form the person keeps.
+    const flow = page.locator(".o01flow.need");
+    const height = () => flow.evaluate((e) => Math.round(e.getBoundingClientRect().height));
+    await hit(page.locator(sel("tabBrief")), m, "click"); // the Brief tab: the funnel in the form the person keeps
+    await expect(page.locator(sel("funnelStep")), m + " (the six steps)").toHaveCount(6);
+    await expect(flow, m + " (the funnel is open before)").not.toHaveClass(/\bfold\b/);
+    await expect.poll(height, { message: m + " (the funnel is open before: more than one line)" }).toBeGreaterThan(120);
+    await page.keyboard.press("f"); // key F; the chevron is [data-s-fold]
+    await expect(flow, m + " (the funnel is one line)").toHaveClass(/\bfold\b/);
+    await expect.poll(height, { message: m + " (the funnel is one line: 44 px)" }).toBe(44);
+    await expect(page.locator(sel("funnelFold")), m).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(async () => JSON.stringify(await doc("ui.needpage")), { message: m + " (ui.needpage holds the fold)" }).toMatch(/"fold":true/);
     await page.reload();
-    await expect(page.locator(sel("funnelStep")), m + " (still folded after a reload)").toHaveCount(0);
-    expect(JSON.stringify(await doc("ui.needpage")), m + " (ui.needpage holds the fold)").toMatch(/fold|collaps/i);
-    await hit(page.locator(sel("funnelFold")), m, "click"); // open it again for the next steps
+    await expect(flow, m + " (still folded after a reload)").toHaveClass(/\bfold\b/);
+    await expect.poll(height, { message: m + " (still one line after a reload)" }).toBe(44);
+    await hit(page.locator(sel("funnelFold")), m, "click"); // and back: the chevron opens it again for the next steps
+    await expect(flow, m + " (open again)").not.toHaveClass(/\bfold\b/);
   });
 
   await step("J21#6", async () => {
     const m = "J21: expected: the weights move";
     await hit(page.locator(sel("tabBrief")), m, "click");
-    const before = JSON.stringify((await needsDoc()).criteria);
+    // signed J21.6 (amended): "Calibrate" opens the calibration of J13, two real profiles side by side, pair after pair; driven as
+    // journeys/specs/J13.spec.mjs drives it (calib-dock.js). The need's weights where the page keeps them: n.cr.S.w by criterion id.
+    const weights = (n) => Object.fromEntries((n?.cr?.so ?? []).map((id) => [id, Number(n.cr.S?.w?.[id] ?? 0)]));
+    const before = weights(await needsDoc());
     await hit(page.locator(sel("calibrate")), m, "click");
-    for (let i = 0; i < 10; i++) {
-      await expect(page.locator(sel("pick")), m + " (two real profiles, turn " + (i + 1) + ")").toHaveCount(2);
-      await hit(page.locator(sel("pick")).nth(i % 2), m, "click"); // left then right in turn
+    const cards = page.locator(sel("card"));
+    await expect(cards, m + " (two full profiles side by side)").toHaveCount(2);
+    await hit(page.locator("[data-cd-blind]"), m, "click"); // names hidden by default: the switch shows them
+    const real = (await cards.locator("[data-pk-name]").allInnerTexts()).map((t) => t.replace(/\s+/g, " ").trim());
+    for (const t of real) expect(people.some((p) => t.includes(p.name)), m + " (real profiles: people the search found, " + t + ")").toBe(true);
+    let pairs = 0;
+    while (pairs < 40 && (await page.locator("[data-cd-end]").count()) === 0 && (await cards.count()) === 2) {
+      await hit(page.locator('[data-cd-choose="a"]'), m, "click"); // the left profile, each time for its negotiation
+      await hit(page.locator("[data-cd-reason]").filter({ hasText: "Negotiation" }), m, "click");
+      await hit(page.locator("[data-cd-confirm]"), m, "click");
+      pairs += 1;
+      await hit(page.locator("[data-cd-next]"), m, "click");
     }
-    const after = await needsDoc();
-    expect(JSON.stringify(after.criteria), m + " (the weights differ from 60 and 40)").not.toBe(before);
-    expect(after.criteria.reduce((a, c) => a + Number(c.weight), 0), m + " (and still total 100)").toBe(100);
-    for (const c of after.criteria) await expect(page.locator(sel("critRow")).filter({ hasText: c.name }), m + " (the weights shown equal the stored ones)").toContainText(String(c.weight));
+    expect(pairs, m + " (pair after pair)").toBeGreaterThan(1);
+    if ((await page.locator("[data-cd-end]").count()) === 0) await hit(page.locator("[data-cd-learned]"), m, "click"); // "What Moonshine learned"
+    await expect(page.locator("[data-cd-end]"), m).toBeVisible();
+    for (const b of await page.locator('[data-ce-kind="weight"] [data-ce-acc]').all()) await b.click(); // accepts the proposals
+    await hit(page.locator("[data-ce-use]"), m, "click"); // "Use these weights"
+    await expect(page.getByText("Saved with the need").first(), m).toBeVisible();
+    await page.evaluate(() => window.AppStore.flush());
+    await expect.poll(async () => JSON.stringify(weights(await needsDoc())), { message: m + " (the stored weights moved)" }).not.toBe(JSON.stringify(before));
+    const after = weights(await needsDoc());
+    expect(Object.values(after).reduce((a, w) => a + w, 0), m + " (and still total 100)").toBe(100);
+    if (await page.locator("[data-cr-calx]").count()) await page.locator("[data-cr-calx]").first().click(); // back to the criteria list
+    await hit(page.locator('#view [data-go="o01-need"]').first(), m, "click"); // Criteria and calibration > the need
+    await hit(page.locator(sel("tabBrief")), m, "click");
+    const n = await needsDoc();
+    const names = Object.fromEntries(((await doc("x.spec"))?.d?._add ?? []).map((c) => [c.id, c.name]).concat((n.crit ?? []).map((c) => [c.id, c.name])));
+    const share = Object.fromEntries(Object.entries(after).map(([id, w]) => [id, Math.round((w / Object.values(after).reduce((a, x) => a + x, 0)) * 100)]));
+    for (const [id, pc] of Object.entries(share)) if (names[id]) await expect(page.locator(sel("critRow")).filter({ hasText: names[id] }).first(), m + " (the share shown follows the stored weight: " + names[id] + ")").toContainText(String(pc));
   });
 
   await step("J21#7", async () => {

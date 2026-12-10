@@ -56,10 +56,11 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   const mk = (id, title, client, team) => ({ uid: `need-${id}`, need: title, client, clientTeam: team, own: ["Ilse Marvent"], state: "searching", mine: true, found: 0, note: "invented record for journey J6" });
   // the team Payments of Sorrelune Systems and its weights live where the page reads a team's weights: the criteria of the team's newest need (plant.criteria)
   const pay = [["p1", "Data pipelines", 40], ["p2", "Cloud platforms", 40], ["p3", "Mentoring", 20]].map(([id, name, w]) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] }));
-  await plant.doc("x.needs", await plant.criteria([mk(n1, "Data engineer", "Brivane Group", "Data platform"), mk(n2, "Backend developer", "Brivane Group", "Platform"), { ...mk(n3, "Payments analyst", "Sorrelune Systems", "Payments"), crit: pay }]));
+  // the team's intrinsics live where the page writes them: x.spec._mine (public/app/ui/screen-criteria.js saveSpec, an intrinsic saved for the team).
+  // plant.criteria writes x.spec whole (the planted criteria under _add): _mine goes in through a need's spec, so one x.spec holds both
+  const mine = { _mine: [{ id: "u1", mine: true, name: "Learns fast", ic: "sparkles", def: "Picks up a new tool or field in weeks (invented definition).", assess: ["Read how fast the person took up a new field (invented rule)"], keys: [] }] };
+  await plant.doc("x.needs", await plant.criteria([mk(n1, "Data engineer", "Brivane Group", "Data platform"), mk(n2, "Backend developer", "Brivane Group", "Platform"), { ...mk(n3, "Payments analyst", "Sorrelune Systems", "Payments"), crit: pay, spec: mine }]));
   await plant.doc("x.model", { teams: [{ client: "Sorrelune Systems", team: "Payments", weights: { "Data pipelines": 40, "Cloud platforms": 40, "Mentoring": 20 } }] });
-  // the team's intrinsics live where the page writes them: x.spec._mine (public/app/ui/screen-criteria.js saveSpec, an intrinsic saved for the team)
-  await plant.doc("x.spec", { _mine: [{ id: "u1", mine: true, name: "Learns fast", ic: "sparkles", def: "Picks up a new tool or field in weeks (invented definition).", assess: ["Read how fast the person took up a new field (invented rule)"], keys: [] }] });
   // the tests share one database: the rows of this client another test planted go first, so one card shows
   await plant.clearClients(["Sorrelune Systems"]);
   await plant.rows("crm_company", [{ crm_id: String(co), name: "Sorrelune Systems", name_search: "sorrelune systems" }]);
@@ -170,7 +171,9 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("daySat")), m, "click");
     await hit(page.locator(sel("time12")), m, "click");
     await expect(tiles.filter({ hasText: /Saturday/ }).first(), m).toBeVisible();
-    await expect(tiles.filter({ hasNotText: "12:00" }), m).toHaveCount(0);
+    // the next runs are at 12:00; the first tile is the first run, set for "now" when the need is created (signed J6.6: the first run, then repeats)
+    await expect(page.locator(`${sel("runTile")}:not(.first)`).filter({ hasNotText: "12:00" }), m).toHaveCount(0);
+    await expect(page.locator(`${sel("runTile")}:not(.first)`).filter({ hasText: "12:00" }).first(), m).toBeVisible();
   });
 
   await step("J6#7", async () => {

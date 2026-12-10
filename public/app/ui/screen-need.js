@@ -1112,6 +1112,7 @@
     if (t === Q.tab || !TABS.some(x => x[0] === t)) return false;
     const sc = document.querySelector("#view .scr"), old = root.querySelector(`[data-tp="${Q.tab}"]`), nw = root.querySelector(`[data-tp="${t}"]`); if (!nw) return false;
     Q.scroll[Q.tab] = sc ? sc.scrollTop : 0; Q.tab = t;
+    foldView(root, t === "searches" && NSX() && NSX().fold()); /* the funnel folds for a search open in the Searches tab only; another tab shows the form the person keeps */
     root.querySelectorAll("[data-s-tab]").forEach(b => { if (!b.closest(".o01nt-tabs")) return; const on = b.dataset.sTab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
     if (Q.doc && Q.doc.el) Q.doc.el.style.display = t === "brief" ? "" : "none"; /* off the Brief tab the document is not displayed: its own Shift+N then leaves the key to the page */
     if (old) old.classList.remove("on"); nw.classList.add("on"); placeUl(root); rise(nw, 6, 160);
