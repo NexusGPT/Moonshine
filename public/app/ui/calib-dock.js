@@ -9,6 +9,8 @@
      ctl.weights(), ctl.list(), ctl.state(), ctl.session (read only), ctl.destroy() */
 (function () {
   "use strict";
+  /* the product's name of the settings (ui/words.js); the product's own name where no page set one */
+  const PN = () => (window.APPBRAND && window.APPBRAND.name) || "Moonshine";
   const esc = t => String(t == null ? "" : t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const cap = t => String(t || "").charAt(0).toUpperCase() + String(t || "").slice(1);
   const kbd = k => '<kbd class="cd-k">' + k + "</kbd>";
@@ -75,7 +77,7 @@
         <span class="cd-q" title="How good the calibration is: it rises as your answers agree"><span class="cd-ql">Quality</span><span class="cd-track"><i style="width:${q.value}%"></i><u title="Good enough to search"></u></span><b class="num" data-cd-quality="${q.value}">${q.value}%</b><span class="cd-qw" data-cd-qword>${esc(q.word)}</span>${g}</span>
         <span class="cd-round" data-cd-round>Round ${n + 1} · ${leftN()} ${leftN() === 1 ? "person" : "people"} left</span>${barNote()}<span class="cd-sp"></span>
         <button type="button" class="cd-sw" role="switch" aria-checked="${S.blind}" data-cd-blind title="Key N"><i></i>Names hidden</button>
-        ${S.end ? "" : `<button type="button" class="cd-tb cd-ico cd-learn${S.endOpen ? " on" : ""}" data-cd-learned aria-pressed="${S.endOpen}" aria-label="What Moonshine learned" title="What Moonshine learned">${LEARN}<span class="cd-lbl">What Moonshine learned</span><span class="cd-lbs">Learned</span></button>`}
+        ${S.end ? "" : `<button type="button" class="cd-tb cd-ico cd-learn${S.endOpen ? " on" : ""}" data-cd-learned aria-pressed="${S.endOpen}" aria-label="What ${esc(PN())} learned" title="What ${esc(PN())} learned">${LEARN}<span class="cd-lbl">What ${esc(PN())} learned</span><span class="cd-lbs">Learned</span></button>`}
         <button type="button" class="cd-tb cd-ico" data-cd-undo ${list.length ? "" : "disabled"} title="Undo (key Z)" aria-label="Undo">${UNDO}<span class="cd-lbl">Undo</span></button>
         ${cfg.onLater ? `<button type="button" class="cd-tb cd-later" data-cal-later>Calibrate later</button>` : ""}</div>`;
     }
@@ -118,7 +120,7 @@
     }
     /* Every number and every sentence about
        the answers is the formula's own summary(); the card computes nothing. "Use these weights" saves exactly what apply(accepted ids) returns. */
-    const agreeText = h => h && h.of >= 2 ? `Moonshine agrees with ${h.agree} of your ${h.of} choices` : ""; /* the lab's agreeText (banner-lab/lab.js:163), fed by summary().hitRate */
+    const agreeText = h => h && h.of >= 2 ? `${PN()} agrees with ${h.agree} of your ${h.of} choices` : ""; /* the lab's agreeText (banner-lab/lab.js:163), fed by summary().hitRate */
     const DOES = { weight: "Accept: the search uses the learned weight. Refuse: it keeps the start weight.", must: "Accept: this must-have becomes a weighted criterion. Refuse: it stays a must-have.",
       reading: "Accept: the criterion is marked to check its wording. Refuse: it stays as it is.", unused: "Set to 0: it stays in the list and no longer counts. Keep: it stays with its weight.",
       new: "Accept: your reason becomes a new criterion. Refuse: it is not added." }; /* the kit's one line per kind (frame.js renderLearned) */
@@ -140,9 +142,9 @@
       const ag = agreeText(sm.hitRate);
       const head = leftN() === 1 && S.end ? "No new pair: one person is left, and a pair needs two." : `You have seen all ${ready.length} people of this need.`;
       /* the card's height is at most the stage's minus 32 px: its body scrolls, the foot stays; a soft shadow over the foot while content is under it */
-      return `<div class="ce-wrap" data-cd-end><div class="ce-card" role="region" aria-label="What Moonshine learned"><div class="ce-body">
+      return `<div class="ce-wrap" data-cd-end><div class="ce-card" role="region" aria-label="What ${esc(PN())} learned"><div class="ce-body">
         <div class="ce-head"><b class="ce-h1" data-ce-head>${esc(head)}</b><span class="ce-h2" data-ce-taught>${n} answer${n === 1 ? "" : "s"} taught the weights.</span></div>
-        <div class="ce-sec"><h3 class="ce-st">What Moonshine learned</h3><div class="ce-rows">${rows}</div></div>
+        <div class="ce-sec"><h3 class="ce-st">What ${esc(PN())} learned</h3><div class="ce-rows">${rows}</div></div>
         ${ps.length ? `<div class="ce-sec" data-ce-props><h3 class="ce-st">Proposals</h3>${chance(sm) ? `<div class="ce-kept" data-ce-kept>Start weights kept: your answers do not yet tell the weights.</div>` : ""}${pl}</div>` : ""}
         ${ck ? `<div class="ce-sec ce-checks" data-ce-checks>${ck}</div>` : ""}
         ${ag ? `<div class="ce-agree" data-ce-agree>${esc(ag)}</div>` : ""}</div>

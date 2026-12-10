@@ -35,6 +35,7 @@ import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-
 import {
   askStep, stepReason, checkText, checkJson, readNeedInput, mapReadNeed, scorePersonInput, mapScorePerson, writeMessageInput, mapWriteMessage,
 } from "./_ai-map.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 /** The time one step may take. Tests shorten it. */
 export const STEP_TIMING = { timeoutMs: 45000 }; /* writer-wait W6: docs/CONSTANTS.md row 28 */
@@ -61,7 +62,7 @@ async function run(ctx, step, input, schema) {
   if (!checked.success) {
     const issues = checked.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "output"}: ${i.message}`).join("; ");
     console.error(`[app:v3-ai] req=${ctx.requestId} ${step}: the output is outside its schema: ${issues}`);
-    ctx.fail("unavailable", `the AI step ${step} answered something Moonshine cannot read`);
+    ctx.fail("unavailable", `the AI step ${step} answered something ${productName()} cannot read`);
   }
   return { output: checked.data, sample: got.sample };
 }

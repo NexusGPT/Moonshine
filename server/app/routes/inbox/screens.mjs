@@ -1,6 +1,7 @@
 /* Screen reads of the Inbox part: inbox, inbox-mail, candidate-conversation. Thin: who calls, one use case. */
 import { readInbox, readThread, readConversation, readLimits } from "../../usecases/inbox/index.mjs";
 import { caller, nowIso } from "./_http.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const envelope = (screen, data) => ({ screen, at: nowIso(), data });
 
@@ -31,7 +32,7 @@ async function candidateConversation(ctx) {
   const personId = ctx.query.get("person");
   if (!personId) return ctx.fail("invalid", "Name the person.", "person");
   const data = await readConversation({ db: ctx.db }, { memberId: me.member.id, now: nowIso(), limits: readLimits(), personId });
-  if (!data.person) return ctx.fail("not-found", "Moonshine does not know this person.", "person");
+  if (!data.person) return ctx.fail("not-found", `${productName()} does not know this person.`, "person");
   return envelope("candidate-conversation", data);
 }
 

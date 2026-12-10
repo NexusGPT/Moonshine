@@ -8,9 +8,10 @@ import { randomUUID } from "node:crypto";
 import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { splitAllowed } from "./measures.mjs";
 import { refuse, change } from "./action-error.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export async function saveDashboardTile({ db, me, input }) {
-  if (!DASH_MEASURES.includes(input.measure)) refuse("invalid", `"${input.measure}" is not a measure Moonshine can show.`, "measure");
+  if (!DASH_MEASURES.includes(input.measure)) refuse("invalid", `"${input.measure}" is not a measure ${productName()} can show.`, "measure");
   if (!splitAllowed(input.measure, input.split)) refuse("invalid", `"${input.measure}" cannot be split by ${input.split ?? "nothing"}.`, "split");
   return db.transaction(async (tx) => {
     if (input.tileId === null) {

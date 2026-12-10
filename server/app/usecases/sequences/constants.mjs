@@ -3,6 +3,7 @@
 
 import { DEFAULT_SEQUENCE } from "../settings/constants.mjs";
 import { DEFAULT_CASE_WITH_NEED, SAID_NO_MONTHS, WRITE_STEP } from "../outreach/constants.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export { DEFAULT_SEQUENCE, DEFAULT_CASE_WITH_NEED, SAID_NO_MONTHS, WRITE_STEP };
 
@@ -37,7 +38,7 @@ export const SAY = Object.freeze({
   stepGap: (max) => `Add the steps in order: the next step is ${max + 1}`,
   noSequence: "Name the sequence: ?id=<sequence id>",
   firstSignIn: "finish your first sign-in: you have no team yet",
-  noAccess: "no access: you are not in the Moonshine group",
+  noAccess: `no access: you are not in the ${productName()} group`,
   tickUnset: `The tick is not configured: the environment variable ${TICK_SECRET_VAR} is not set`,
   tickRefused: `The tick needs the header ${TICK_SECRET_HEADER} with the shared secret`,
 });

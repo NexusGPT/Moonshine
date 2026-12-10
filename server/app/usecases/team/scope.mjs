@@ -3,6 +3,7 @@
    from the authenticated person (`me`), never from the request body. */
 
 import { refuse } from "./write.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const OWN_TEAM_ONLY = "A partner changes only their own team.";
 export const OWN_UNIT_ONLY = "A partner keeps only the client list of their own unit.";
@@ -23,7 +24,7 @@ select b.id, b.name, b.unit, m.team_id, m.role
 export async function memberOfMyTeam(tx, me, memberId) {
   const { rows } = await tx.query(IN_FORCE_SQL, [memberId]);
   const b = rows[0];
-  if (!b) throw refuse("not-found", "This member is not in Moonshine.", "memberId");
+  if (!b) throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
   if (b.teamId !== me.team.id) throw refuse("forbidden", OWN_TEAM_ONLY, "memberId");
   return b;
 }

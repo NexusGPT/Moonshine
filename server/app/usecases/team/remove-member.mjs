@@ -12,6 +12,7 @@ import { memberOfMyTeam } from "./scope.mjs";
 import { IDENTITY_KIND } from "../../db/index.mjs";
 import { PENDING_KIND, REMOVED_KIND } from "../../identity/invitations.mjs";
 import { endAccount } from "../../identity/team-access.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const LAST_ADMINISTRATOR = "The last administrator of this installation cannot be removed.";
 /** The answer (503) when the member row is closed but the sign-in did not end the sessions: the team lead asks again. */
@@ -26,7 +27,7 @@ export async function removeMember({ tx, me, input }) {
   if (row.identityKind === REMOVED_KIND && !String(row.keyValue).startsWith("withdrawn:")) {
     return { changes: [], undoId: null, touched: [b.id], afterCommit: () => endAccount(row.keyValue), afterCommitFailed: SESSIONS_NOT_ENDED };
   }
-  if (row.identityKind !== IDENTITY_KIND) throw refuse("not-found", "This member is not in Moonshine.", "memberId");
+  if (row.identityKind !== IDENTITY_KIND) throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
   /* The administrators of the installation: the accounts of the sign-in library (step 0008) marked administrator. */
   const admin = (await tx.query(
     `select coalesce((select administrator from "user" where id = $1), false) as me_admin,

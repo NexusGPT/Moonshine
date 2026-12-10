@@ -4,8 +4,9 @@
 import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.mjs";
 import { CrmAdapterError } from "../../sample/lib/errors.mjs";
 import { INTERVIEW_ACTION_TYPES, KINDS } from "./constants.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
-const UNREADABLE = "CRM answered something Moonshine cannot read.";
+const UNREADABLE = `CRM answered something ${productName()} cannot read.`;
 
 /** `candidate:<crm id>` or `resource:<crm id>`. */
 export const recordKey = (kind, crmId) => `${kind}:${crmId}`;

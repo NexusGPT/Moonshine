@@ -11,7 +11,7 @@
 (function () {
   "use strict";
   const APP = "/app/ui/index.html";
-  const NO_ANSWER = "Moonshine's server does not answer. Check that it runs, then try again.";
+  const NO_ANSWER = () => W.product + "'s server does not answer. Check that it runs, then try again.";
   const WRONG = "The e-mail or the password is wrong.";
   const RULES = {
     name: { ok: v => v.trim().length > 1, why: "Type your name." },
@@ -126,10 +126,10 @@
   }
   /* the sentence of a refusal or a fault, by the server's own words (STATES.md "What every state does") */
   function sentence(kind, a) {
-    if (a.status === 0 || a.status >= 500 && !message(a.body)) return NO_ANSWER;
+    if (a.status === 0 || a.status >= 500 && !message(a.body)) return NO_ANSWER();
     if (a.status === 429) return (message(a.body) || "Too many requests. Please try again later.") + " " + later(a.retry);
     if (kind === "signin" && a.status === 401) return WRONG;
-    return message(a.body) || NO_ANSWER;
+    return message(a.body) || NO_ANSWER();
   }
 
   form().addEventListener("submit", async e => {
@@ -184,7 +184,7 @@
       } catch (e) { /* the mark and the name stay */ }
     }
     $("ver").textContent = hz.body && hz.body.version ? "Version " + hz.body.version : "Version";
-    if (wel.status !== 200 || !wel.body) { W.info = null; W.refusal = NO_ANSWER; draw("signin"); W.state = "boot"; return; }
+    if (wel.status !== 200 || !wel.body) { W.info = null; W.refusal = NO_ANSWER(); draw("signin"); W.state = "boot"; return; }
     W.info = wel.body;
     const signedIn = ses.status === 200 && ses.body && ses.body.user;
     /* a session with no team, sent here by the app's gate (#team): Name your team. Never back to the app from #team, so the two

@@ -21,6 +21,7 @@ import { CRM_UNDO_MINUTES, crmUndoAllowed } from "../../../src/contracts/envelop
 import { matchesAllWords } from "./lib/fold.mjs";
 import { readFiles, historyOf } from "./files.mjs";
 import { VIEWS } from "./views.mjs";
+import { productName } from "../../../server/settings/load.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
@@ -69,7 +70,7 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
     return { id: r.id, name: r.name, recordedAt: at ? new Date(at).toISOString() : now().toISOString() };
   }
   const writtenPerson = (w) => ({ id: w.id, name: w.name, headline: null, email: null, location: null, skills: [], positions: [],
-    history: [{ at: w.recordedAt, kind: "created", text: "Candidate record created from Moonshine" }] });
+    history: [{ at: w.recordedAt, kind: "created", text: `Candidate record created from ${productName()}` }] });
 
   const entry = (id) => {
     const e = data().people.find((p) => p.person.id === id);

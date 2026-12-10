@@ -8,10 +8,16 @@
    "src": "Sample people search",
    "ic": "search",
    "sched": "Every weekday at 07:00",
+   "f": { "rep": "week", "n": 1, "days": [0, 1, 2, 3, 4], "at": "07:00" },
    "found": 10,
    "fresh": 4,
    "state": "Scheduled",
    "need": 0,
+   "fields": {
+    "titles": { "inc": ["Data engineer"], "exc": [], "range": null },
+    "loc": { "inc": ["Ghent, Belgium"], "exc": [], "range": null },
+    "skills": { "inc": ["Data pipelines", "SQL", "Python"], "exc": [], "range": null }
+   },
    "text": "Data engineers in Ghent with 3 years of data pipelines, SQL and Python, on engineering data"
   },
   {
@@ -19,7 +25,17 @@
    "src": "CRM",
    "ic": "database",
    "sched": "Once, 2 December",
+   "f": { "rep": "once", "n": 1, "date": "2 December", "at": "09:00" },
+   "last": "2 December",
    "found": 2,
+   "bq": "data engineer",
+   "bkind": "candidates",
+   "blines": [
+    { "id": "sample-crm-1", "name": "Oskarn Telbrisse", "title": "Data engineer", "city": "Ghent", "country": "Belgium", "kind": "candidate", "positions": [{ "title": "Data engineer", "company": "Kadenwyck", "from": "2021-02-01", "to": null }] },
+    { "id": "sample-crm-2", "name": "Ferelith Ambrecourt", "title": "Data analyst", "city": "Antwerp", "country": "Belgium", "kind": "candidate", "positions": [{ "title": "Data analyst", "company": "Lumenhal", "from": "2020-09-01", "to": null }] }
+   ],
+   "btotal": 2,
+   "bpage": 1,
    "fresh": 0,
    "state": "Done",
    "need": 0,

@@ -1,3 +1,4 @@
+import { productName } from "../../../../server/settings/load.mjs";
 /* The one error the CRM adapter throws. `code` is a code of the contract's error shape
    (docs/CONTRACT.md "Error shape"): `invalid` for a bad input (field set), `not-found` for an
    unknown person or need, `conflict` when another record of the same person was made at the
@@ -35,5 +36,5 @@ export function storeFailure(where, e) {
   const err = /** @type {{ code?: string, pgCode?: string, message?: string }} */ (e ?? {});
   console.error(`[crm-sample] ${where} failed: ${err.code ?? "-"} ${err.pgCode ?? ""} ${err.message ?? String(e)}`);
   if (err.code === "unavailable" || err.code === "not-configured") return new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
-  return new CrmAdapterError("internal", "CRM answered something Moonshine cannot read.");
+  return new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
 }

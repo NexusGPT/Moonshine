@@ -10,9 +10,10 @@
 import { listPayload } from "./read-people.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
 import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export function recordOf(raw, needId) {
-  if (!raw.person) throw new PeopleRefusal("not-found", "Nobody in Moonshine has this id", "personId");
+  if (!raw.person) throw new PeopleRefusal("not-found", `Nobody in ${productName()} has this id`, "personId");
   const { payload, extras } = listPayload(raw, needId);
   const id = raw.person.id;
   const row = payload.rows.find((r) => r.person.id === id) ?? payload.ruledOut.find((r) => r.person.id === id) ?? null;

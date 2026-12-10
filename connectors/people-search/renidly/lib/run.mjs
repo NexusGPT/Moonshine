@@ -12,13 +12,14 @@
 import { searchPage } from "./client.mjs";
 import { mapSearchRow } from "./map.mjs";
 import { afterWhy } from "./plan.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 /** S15: a run's budget of search calls: RENIDLY_RUN_CALLS_PER_50 x ceil(max / 50), at least RENIDLY_RUN_CALLS_MIN
     (docs/CONSTANTS.md row 23). At the budget the run ends done with budgetStop and a plain reason; nothing more is asked. */
 export const RENIDLY_RUN_CALLS_PER_50 = 3;
 export const RENIDLY_RUN_CALLS_MIN = 6;
 export const renidlyBudget = (max) => Math.max(RENIDLY_RUN_CALLS_MIN, RENIDLY_RUN_CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
-export const budgetReason = (n) => `Moonshine stopped after ${n} calls: most people read did not hold your keywords or languages`;
+export const budgetReason = (n) => `${productName()} stopped after ${n} calls: most people read did not hold your keywords or languages`;
 /** S21: the exclude list as keys: a person id, a LinkedIn handle, or a LinkedIn address brought to its handle; lower case; the last 1,000. */
 export function excludeKeys(v) {
   const out = [];

@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { TEST_MAILS, TEST_READS, TEST_SEARCH_WORDS, TEST_THREAD_ID, LOG } from "./constants.mjs";
 import { unipileStatus } from "./config.mjs";
 import { ConnectionsError } from "./errors.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const ROWS_SQL = "select * from connection where member_id = $1 or id = $2 order by id";
 const EVENT_SQL = `insert into connection_event (id, connection_id, kind, reason, detail, at, sample)
@@ -50,7 +51,7 @@ export async function testConnection(db, { memberId, connectionId, now = new Dat
   const rows = (await db.query(ROWS_SQL, [memberId, connectionId])).rows;
   const row = rows.find((r) => r.id === connectionId);
   if (!row) throw new ConnectionsError("not-found", "This account does not exist", "connectionId");
-  if (row.memberId !== memberId) throw new ConnectionsError("forbidden", "This account belongs to another member; Moonshine uses only your own accounts", "connectionId");
+  if (row.memberId !== memberId) throw new ConnectionsError("forbidden", `This account belongs to another member; ${productName()} uses only your own accounts`, "connectionId");
   if (!row.messagingAccountId) throw new ConnectionsError("refused", `Your ${row.product} account is not connected: sign in first`, "connectionId");
 
   const own = rows.filter((r) => r.memberId === memberId);

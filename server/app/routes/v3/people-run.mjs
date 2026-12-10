@@ -27,6 +27,7 @@ import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS } from "../.
 import { afterPage, afterFull, missOf, budgetOf } from "../../found/hooks.mjs"; /* found-store: the permanent store, after each write of today */
 
 export const RUN_PREFIX = "@server/people-run.";
+import { productName } from "../../../settings/load.mjs";
 export const RUN_PAGES = 5;
 export const TICK_RUNS = 5;
 /** The most people one run takes when the request names no max, and the highest max a request may name (docs/CONSTANTS.md row 18). */
@@ -180,7 +181,7 @@ export const CALLS_MIN = 6;
 /** The search calls a run may make that keep nobody: CALLS_PER_50 x ceil(max / 50), at least CALLS_MIN. At the budget the run ends
     done with budgetStop and budgetReason; nothing more is asked, a raised max included. */
 export const callBudget = (max) => Math.max(CALLS_MIN, CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
-export const budgetReason = (n) => `Moonshine stopped after ${n} calls that found nobody new: every person read was left out or taken before.`;
+export const budgetReason = (n) => `${productName()} stopped after ${n} calls that found nobody new: every person read was left out or taken before.`;
 
 /* ---- a run goes on: pages of the connector's search() ---- */
 /** Reads up to `pages` pages; answers the new people (not in exclude, not taken before). Writes nothing but the people documents. */

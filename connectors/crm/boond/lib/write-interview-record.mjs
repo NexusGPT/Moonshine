@@ -16,9 +16,10 @@ import { callCrm, getOrNull } from "./call.mjs";
 import { parseKey } from "./map.mjs";
 import { encodeRealRecordId } from "./record-id.mjs";
 import { WRITE_ACTION_TYPE } from "./constants.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 const GET = { candidate: "getCandidate", resource: "getResource" };
-const NOT_IN_CRM = "This person is not in CRM. Moonshine records an interview only on a person CRM holds.";
+const NOT_IN_CRM = `This person is not in CRM. ${productName()} records an interview only on a person CRM holds.`;
 
 /**
  * @param {{ execute: any, now: () => Date, writes: boolean, findNeed?: (needId: string) => Promise<object|null> }} deps
@@ -49,7 +50,7 @@ export async function writeInterviewRecord(deps, args) {
   const actionId = created.data && created.data.id !== undefined && created.data.id !== null ? String(created.data.id) : "";
   if (!actionId) {
     console.error("[crm] createAction: the answer names no action id");
-    throw new CrmAdapterError("internal", "CRM answered something Moonshine cannot read.");
+    throw new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
   }
   return crmWriteResultSchema.parse({ recordId: encodeRealRecordId({ a: actionId, p: personId, at: recordedAt }), recordedAt, sample: false });
 }

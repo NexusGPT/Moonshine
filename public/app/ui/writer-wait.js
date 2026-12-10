@@ -11,7 +11,9 @@
    Shapes move by attributes only; no frame runs when the page is hidden, a scene is finished or "reduce motion" is on (W7: the calm last state). */
 (() => {
   const NS = "http://www.w3.org/2000/svg", el = (n, a, p) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
-  const C = { ink: "#141414", sub: "#5b616b", line: "#e6e8ec", line2: "#eef0f3", bar: "#e9ebef", blue: "#0078d7", soft: "#eaf4fd", bl: "#cfe5f8" };
+  /* the blue tones are the brand colour of the settings (_kit/brand.js sets them on the page), read when a scene draws */
+  const tok = (n, d) => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || d;
+  const C = { ink: "#141414", sub: "#5b616b", line: "#e6e8ec", line2: "#eef0f3", bar: "#e9ebef", get blue() { return tok("--blue", "#0078d7"); }, get soft() { return tok("--blue-soft", "#eaf4fd"); }, get bl() { return tok("--blue-line", "#cfe5f8"); } };
   const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, m) => a + (b - a) * m;
   const bez = (p0, p1, p2, p3, t) => { const u = 1 - t; return [u * u * u * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t * t * t * p3[0], u * u * u * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t * t * t * p3[1]]; };
   const ICON = { pin: "M20 10c0 4.99-5.54 10.19-7.4 11.8a1 1 0 0 1-1.2 0C9.54 20.19 4 14.99 4 10a8 8 0 0 1 16 0 M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6", globe: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20 M2 12h20 M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", tag: "M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z M7.5 7.5h.01" };
@@ -64,7 +66,7 @@
         p.pill.setAttribute("x", x - (w * pop - w) / 2); p.pill.setAttribute("y", y + (22 - hh) / 2 - (hh * pop - hh) / 2); p.pill.setAttribute("width", w * pop); p.pill.setAttribute("height", hh * pop); p.pill.setAttribute("rx", (hh * pop) / 2);
         const gone = h >= 0 && !R ? clamp(1 - h / HO.word, 0, 1) : 1; /* a pill with no real word leaves (a group with no value keeps no pill) */
         p.pill.setAttribute("opacity", Math.max(clamp((a - .3) / .25, 0, 1), h >= 0 ? clamp(h / .15, 0, 1) : 0) * breathe * gone);
-        const ta = R && h >= 0 ? clamp((h - i * HO.step) / HO.word, 0, 1) : 0; p.tx.setAttribute("opacity", ta); p.pill.setAttribute("fill", ta > 0 ? "#f3f8fe" : C.soft); });
+        const ta = R && h >= 0 ? clamp((h - i * HO.step) / HO.word, 0, 1) : 0; p.tx.setAttribute("opacity", ta); p.pill.setAttribute("fill", C.soft); p.pill.style.fill = ta > 0 ? "color-mix(in srgb, var(--blue-soft) 50%, #fff)" : ""; });
       checks.forEach((c, i) => c.setAttribute("opacity", h < 0 ? 0 : clamp((h - HO.chk0 - i * HO.chkStep) / HO.chk, 0, 1))); };
     return { draw, words };
   }
@@ -107,7 +109,7 @@
   new MutationObserver(mount).observe(document.documentElement, { childList: true, subtree: true });
   function host(kind, key, cap, label) { if (!live.has(key)) live.set(key, { kind, t0: performance.now(), ans: null, views: [], capT: 0 });
     const vb = kind === "card" ? "0 0 704 236" : "0 0 774 64";
-    return `<div class="ww ww-${kind}" data-ww="${kind}" data-ww-key="${key}" role="status" aria-label="${label}"><svg class="ww-svg" viewBox="${vb}" aria-hidden="true"></svg>`
+    return `<div class="ww ww-${kind}" data-ww="${kind}" data-ww-key="${key}" role="status" aria-label="${String(label).replace(/&/g, "&amp;").replace(/"/g, "&quot;")}"><svg class="ww-svg" viewBox="${vb}" aria-hidden="true"></svg>`
       + `<div class="ww-cap">${SPARK}<b data-ww-c>${cap}</b><span class="ww-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="ww-sp"></span><small data-ww-s>about 20 seconds</small></div></div>`; }
   function handover(key, wd, redraw, sel) { const e = live.get(key), vs = e ? e.views.filter(v => v.el.isConnected) : [];
     if (!e || !vs.length) { if (e) live.delete(key); redraw(); return Promise.resolve(); }
@@ -132,8 +134,8 @@
   function stop(key) { const e = live.get(key); if (!e) return; e.over = true; clearTimeout(e.capT); live.delete(key); }
   function at(sec) { test = sec == null ? null : +sec; live.forEach(e => { e.views = e.views.filter(v => v.el.isConnected); if (e.views.length) paint(e); }); if (test == null) kick(); }
   window.O01WW = {
-    card: key => host("card", key, "Writing your search", "Moonshine reads the text and gathers its words into the groups of the search"),
-    line: key => host("line", key, "Reading your sentence", "Moonshine reads your sentence"),
+    card: key => host("card", key, "Writing your search", `${window.APPBRAND.name} reads the text and gathers its words into the groups of the search`),
+    line: key => host("line", key, "Reading your sentence", `${window.APPBRAND.name} reads your sentence`),
     handover, stop, at, HO,
   };
 })();

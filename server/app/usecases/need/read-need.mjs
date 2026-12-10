@@ -14,8 +14,9 @@ import { randomUUID } from "node:crypto";
 import { readNeedOutputSchema } from "../../../../src/contracts/index.mjs";
 import { writableNeed, NeedActionError } from "./need-access.mjs";
 import { actionDone, change, isoNow } from "./action-result.mjs";
+import { productName } from "../../../settings/load.mjs";
 
-export const NO_NEED_MESSAGE = "Moonshine found no client need in this text.";
+export const NO_NEED_MESSAGE = `${productName()} found no client need in this text.`;
 /** The AI step of this action. */
 export const READ_NEED_STEP = "read-need";
 
@@ -37,7 +38,7 @@ async function askStep(runStep, input) {
     throw Object.assign(new NeedActionError(code, reason, null), { stepError: String(e?.message ?? e) });
   }
   const p = readNeedOutputSchema.safeParse(got?.output);
-  if (!p.success) throw Object.assign(new NeedActionError("internal", `the AI step ${READ_NEED_STEP} answered something Moonshine cannot read`, null), { stepError: p.error.issues[0]?.message ?? "outside the schema" });
+  if (!p.success) throw Object.assign(new NeedActionError("internal", `the AI step ${READ_NEED_STEP} answered something ${productName()} cannot read`, null), { stepError: p.error.issues[0]?.message ?? "outside the schema" });
   return { output: p.data, sample: got.sample === true };
 }
 

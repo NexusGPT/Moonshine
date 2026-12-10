@@ -10,6 +10,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test, expect, step } from "../lib/journey.mjs";
+import { productName } from "../lib/product-name.mjs";
 
 /* LOCATORS: "<screen state>:<name>" -> css selector. The probe (out/probe-locators.mjs) opens each state in today's sample mode and counts them. */
 const LOC = {
@@ -44,7 +45,7 @@ const LOC = {
 };
 const WORDS = {
   "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)
-  "similar:fine": "What Moonshine takes from them", // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
+  "similar:fine": "What " + productName() + " takes from them", // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
 };
 const sel = (page, key) => page.locator(LOC[key]);
 /** The first value stored under a key name anywhere inside a stored document, or undefined. */

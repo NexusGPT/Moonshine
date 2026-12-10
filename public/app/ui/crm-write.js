@@ -15,7 +15,7 @@
   const ic = (n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
   const NS = "Not stated";
   const STATES = ["Sourced", "Selected", "1st Interview", "2nd Interview", "Offer", "Hired", "Not retained"]; /* the states Moonshine offers; CRM keeps its own list */
-  const srcLab = v => (v === "LinkedIn" && window.APPSERVICE ? window.APPSERVICE.searchHead : v); /* the source value sent to the CRM stays; a person reads the people search's label */
+  const srcLab = v => (v === "LinkedIn" && window.APPSERVICE ? window.APPSERVICE.searchHead : v === "Moonshine" && window.APPBRAND ? window.APPBRAND.name : v); /* the source value sent to the CRM stays; a person reads the people search's label, or the product's name of the settings */
   const lab = v => (window.APPWORDS ? window.APPWORDS.stageOf(v) : v); /* a state value stays the key sent to the CRM; a stage of the funnel is drawn with the settings' word */
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const today = () => { const d = new Date(); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
@@ -57,7 +57,7 @@
       fld("source", "Source", "link", linkOf(p) ? "LinkedIn" : "Moonshine", { pick: ["LinkedIn", "Moonshine", "Referral", "Other"] }), /* Moonshine's choice: where the person was found; "LinkedIn" only with a link CRM may take (linkOf) */
       fld("state", "State", "flag", "Sourced", { pick: STATES }), /* Moonshine's choice: a new candidate starts at "Sourced" */
       fld("avail", "Availability", "calendar", str(p.availability)), fld("mob", "Mobility", "car", str(p.mobility)),
-      fld("comment", "Comment", "message-square", o.need ? `Found by Moonshine for ${str(o.need)}.` : "Found by Moonshine.", { wrap: true }), /* Moonshine's words */
+      fld("comment", "Comment", "message-square", o.need ? `Found by ${window.APPBRAND.name} for ${str(o.need)}.` : `Found by ${window.APPBRAND.name}.`, { wrap: true }), /* Moonshine's words */
       fld("skills", "Skills", "sparkles", names(p.skills), { chips: true }), fld("band", "Experience", "clock", band(yearsOf(p))),
       fld("training", "Training", "book-open", names(p.training).join("; ")), fld("langs", "Languages", "languages", langs(p), { chips: true }),
       fld("diplomas", "Diplomas", "graduation-cap", names(p.education || p.diplomas).join("; "), { wrap: true }),
@@ -126,13 +126,13 @@
     const no = crmNo(p);
     return `<div class="bwp-tg" data-bw-target>${ic("database")}<span>Writes to <b>${esc(p.name)}${no ? `, candidate ${esc(no)}` : ""}</b> in the CRM</span><span class="sp"></span>${dnc(p) ? `<span class="bwp-dnc" data-bw-dnc>${ic("ban")}Do not contact</span>` : crmState(p) ? `<span class="pill t-mute">${esc(crmState(p))}</span>` : ""}</div>`;
   }
-  const dncLine = () => dnc(S.person) ? `<div class="bwp-note" data-bw-dnc>${ic("ban")}<span>The CRM marks ${esc(S.person.name)} "Do not contact". A note only: the note does not change the mark, and Moonshine writes no message to this person.</span></div>` : "";
+  const dncLine = () => dnc(S.person) ? `<div class="bwp-note" data-bw-dnc>${ic("ban")}<span>The CRM marks ${esc(S.person.name)} "Do not contact". A note only: the note does not change the mark, and ${esc(window.APPBRAND.name)} writes no message to this person.</span></div>` : "";
   const offLine = () => S.server && !enabled() && S.phase !== "off" ? `<div class="bwp-note" data-bw-off>${ic("cloud-off")}<span><b>${esc(S.server.reason || "Writing to the CRM is switched off on this server")}.</b> You can read and change the fields; nothing can be written yet.</span></div>` : "";
   function errBox() {
     if (S.phase === "refused") { const f = get(S.field), what = f ? `Change the ${f.l.toLowerCase()} or leave it out` : "Change the fields"; return `<div class="bwp-err" data-bw-err>${ic("circle-alert")}<span><b>The CRM refused the write.</b> The CRM's reason: "${esc(S.reason)}" ${what}, then try again. Nothing was written; your changes are kept.</span></div>`; }
     if (S.phase === "off") return `<div class="bwp-err" data-bw-err>${ic("cloud-off")}<span><b>Not written.</b> The server answered: "${esc(S.reason)}". Nothing was written; your changes are kept.</span></div>`;
-    if (S.phase === "failed") return `<div class="bwp-err" data-bw-err>${ic("circle-alert")}<span><b>Moonshine could not send the write.</b> ${esc(S.reason)}. Nothing was written; your changes are kept.</span></div>`;
-    if (S.phase === "writing") return `<div class="bwp-wk" data-bw-wk>${ic("loader-circle", "bwp-spin")}<span>Moonshine is writing to the CRM. The fields are locked until the CRM answers.</span></div>`;
+    if (S.phase === "failed") return `<div class="bwp-err" data-bw-err>${ic("circle-alert")}<span><b>${esc(window.APPBRAND.name)} could not send the write.</b> ${esc(S.reason)}. Nothing was written; your changes are kept.</span></div>`;
+    if (S.phase === "writing") return `<div class="bwp-wk" data-bw-wk>${ic("loader-circle", "bwp-spin")}<span>${esc(window.APPBRAND.name)} is writing to the CRM. The fields are locked until the CRM answers.</span></div>`;
     return "";
   }
   function meta() {

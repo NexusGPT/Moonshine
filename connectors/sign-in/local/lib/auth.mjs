@@ -19,6 +19,7 @@
 
 import { createAuthMiddleware, APIError } from "better-auth/api";
 import { BASE_ERROR_CODES } from "better-auth";
+import { productName } from "../../../../server/settings/load.mjs";
 
 export const BASE_PATH = "/api/auth";
 export const COOKIE_PREFIX = "moonshine";
@@ -184,7 +185,7 @@ const addressOfRequest = (ctx) => String(ctx.request?.headers?.get?.(PEER_HEADER
 
 /** The options passed to betterAuth(). pool: a pg Pool on the app's database; secret: the signing secret.
     limits: false only from a test of the connector's own (never from a setting); now: the clock of the limits. */
-export function authOptions({ pool, checkPool = pool, secret, where, appName = "Moonshine", env = process.env, mayJoin = null, limits = true, now = Date.now, slowMs = LIMITS.perMail.slowMs }) {
+export function authOptions({ pool, checkPool = pool, secret, where, appName = productName(), env = process.env, mayJoin = null, limits = true, now = Date.now, slowMs = LIMITS.perMail.slowMs }) {
   /* The before hook's decision, read by the create hook: e-mail -> "first" | "invite". */
   const granted = new Map();
   const perMail = mailLimit(now, { ...LIMITS.perMail, slowMs });

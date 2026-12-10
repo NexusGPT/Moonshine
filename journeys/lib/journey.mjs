@@ -63,10 +63,60 @@ function surveyLine(id, hold, error) {
   appendFileSync(file, `${JSON.stringify({ journey, step: number, hold, ...(message !== undefined ? { message } : {}) })}\n`);
 }
 
+/* The forbidden word (JOURNEYS_FORBID_TEXT, for example the old product name on a renamed copy): when it is set, every
+   step ends with a look at each open page of the test's browser; the visible text of the page and its tips (title,
+   aria-label and the data-tip attributes of a drawn element) must not hold the word. Unset: no look, no fixture. */
+const FORBID = process.env.JOURNEYS_FORBID_TEXT || "";
+const watched = { browser: null };
+
+/** Each place of an open page that shows the word: { url, where, around } (around: the text about the word). */
+async function forbiddenOnPages(browser, word) {
+  const pages = browser ? browser.contexts().flatMap((c) => c.pages()) : [];
+  const found = [];
+  for (const page of pages) {
+    if (page.isClosed() || !/^https?:/.test(page.url())) continue;
+    const look = () => page.evaluate((w) => {
+      const near = (s) => { const i = s.indexOf(w); return s.slice(Math.max(0, i - 60), i + w.length + 60).replace(/\s+/g, " ").trim(); };
+      const out = [];
+      const text = document.body ? document.body.innerText : "";
+      if (text.includes(w)) out.push({ where: "text", around: near(text) });
+      for (const el of document.querySelectorAll("[title], [aria-label], [data-tip], [data-tip-r], [data-tip-l], [data-tip-b]")) {
+        if (!el.getClientRects().length) continue;
+        for (const a of el.getAttributeNames()) {
+          if (a !== "title" && a !== "aria-label" && !a.startsWith("data-tip")) continue;
+          const v = el.getAttribute(a) || "";
+          if (v.includes(w)) out.push({ where: `tip ${a}`, around: near(v) });
+        }
+      }
+      return out;
+    }, word);
+    let hits;
+    try {
+      hits = await look();
+    } catch {
+      // a page that was moving to another address: look once more when it has loaded; a page closed meanwhile is skipped
+      try { await page.waitForLoadState("domcontentloaded", { timeout: 5000 }); hits = await look(); } catch { hits = []; }
+    }
+    for (const h of hits) found.push({ url: page.url(), ...h });
+  }
+  return found;
+}
+
+async function forbidCheck(id) {
+  if (!FORBID) return;
+  const found = await forbiddenOnPages(watched.browser, FORBID);
+  if (!found.length) return;
+  const { journey, number } = parseStepId(id);
+  // one line: the runner's report prints the first line of an assertion
+  const places = found.map((f) => `${f.where} of ${new URL(f.url).pathname}${new URL(f.url).hash}: "${f.around}"`);
+  throw new Error(`${journey} step ${number} (${id}): the page shows the forbidden word "${FORBID}" (JOURNEYS_FORBID_TEXT): ${places.join(" | ")}`);
+}
+
 export function step(id, wordsOrBody, maybeBody) {
-  const body = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
+  const given = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
-  if (typeof body !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
+  if (typeof given !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
+  const body = FORBID ? async () => { const r = await given(); await forbidCheck(id); return r; } : given;
   if (!process.env.JOURNEYS_SURVEY_FILE) return test.step(stepTitle(id, words), body);
   return test.step(stepTitle(id, words), async () => {
     try {
@@ -107,4 +157,6 @@ export const test = base.extend({
     });
     if (process.env.JOURNEYS_KEEP !== "1") for (const d of made) rmSync(d, { recursive: true, force: true });
   },
+  // with JOURNEYS_FORBID_TEXT set: the browser whose pages the end of each step looks at
+  ...(FORBID ? { forbidWatch: [async ({ browser }, use) => { watched.browser = browser; await use(browser); watched.browser = null; }, { auto: true }] } : {}),
 });

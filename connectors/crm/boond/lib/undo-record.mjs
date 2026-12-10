@@ -15,6 +15,7 @@ import { callCrm, getOrNull } from "./call.mjs";
 import { parseKey, momentOf, latestInterview } from "./map.mjs";
 import { decodeRealRecordId } from "./record-id.mjs";
 import { ACTIONS_OF } from "./get-record.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 const GONE = "This CRM record no longer exists, or a later record replaced it.";
 const no = (code, message, field = null) => ({ ok: /** @type {false} */ (false), error: new CrmAdapterError(code, message, { field }).toApiError() });
@@ -45,6 +46,6 @@ export async function undoRecord(deps, recordId) {
   } catch (e) {
     if (e instanceof CrmAdapterError) return { ok: false, error: e.toApiError() };
     console.error(`[crm] undoRecord failed: ${e instanceof Error ? e.name : "unknown error"}`);
-    return no("internal", "CRM answered something Moonshine cannot read.");
+    return no("internal", `CRM answered something ${productName()} cannot read.`);
   }
 }

@@ -7,6 +7,7 @@ import { connectionSchema } from "../../../../src/contracts/index.mjs";
 import { accountIdOfOldName } from "../../../../src/contracts/records.mjs";
 import { NO_RECRUITER_SEAT } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 function requireMember(memberId) {
   if (typeof memberId !== "string" || memberId.trim() === "") throw new UnipileAdapterError("invalid", "A member id is required");
@@ -21,7 +22,7 @@ export function ownAccounts(memberId, accounts) {
     const parsed = connectionSchema.safeParse(accountIdOfOldName(row));
     if (!parsed.success) throw new UnipileAdapterError("invalid", `An account row is not a connection: ${parsed.error.issues[0]?.message ?? "bad shape"}`);
     if (parsed.data.memberId !== memberId) {
-      throw new UnipileAdapterError("forbidden", "This account belongs to another member; Moonshine uses only your own accounts");
+      throw new UnipileAdapterError("forbidden", `This account belongs to another member; ${productName()} uses only your own accounts`);
     }
     /* the core names the account id messagingAccountId; this adapter calls it unipileAccountId */
     return { ...parsed.data, unipileAccountId: parsed.data.messagingAccountId };

@@ -23,6 +23,8 @@
  */
 (function (root) {
   'use strict';
+  /* the product's name of the settings (ui/words.js), in the words a person reads; the product's own name where no page set one */
+  const PN = () => (root && root.APPBRAND && root.APPBRAND.name) || 'Moonshine';
 
   function rng(seed) {
     let a = (seed >>> 0) || 1;
@@ -194,8 +196,8 @@
         if (contra) {
           drop[c] = true;
           out.flags.push({ kind: 'reading', criterion: r, side: worstSide ? 'worst' : 'best', words: worstSide
-            ? 'You ticked ' + cname(r) + ' against the last person, but Moonshine scored that person higher or equal on it than another person.'
-            : 'You ticked ' + cname(r) + ', but Moonshine scored the other person higher or equal on it.' });
+            ? 'You ticked ' + cname(r) + ' against the last person, but ' + PN() + ' scored that person higher or equal on it than another person.'
+            : 'You ticked ' + cname(r) + ', but ' + PN() + ' scored the other person higher or equal on it.' });
         } else {
           prs.forEach(([wn, ls]) => { const xw = new Array(k).fill(0), xl = new Array(k).fill(0); xw[c] = X(wn)[c]; xl[c] = X(ls)[c]; out.reason.push({ X: [xw, xl], c: 0, w: opt.reasonWeight / prs.length }); });
         }
@@ -408,7 +410,7 @@
       });
       const flagN = {}; const tickN = {}; const otherN = {};
       list.forEach(a => { const q = termsOf(a); q.flags.forEach(f => { flagN[f.criterion] = (flagN[f.criterion] || 0) + 1; }); q.ticks.forEach(c => { tickN[c] = (tickN[c] || 0) + 1; }); q.others.filter((v, i, arr) => arr.indexOf(v) === i).forEach(w => { otherN[w] = (otherN[w] || 0) + 1; }); });
-      cids.forEach(c => { if ((flagN[c] || 0) >= 2) proposals.push({ id: 'reading-' + c, kind: 'reading', text: 'Moonshine reads ' + cname(c) + ' differently from you on ' + flagN[c] + ' people: check its wording or the people.', detail: { criterion: c, times: flagN[c] } }); });
+      cids.forEach(c => { if ((flagN[c] || 0) >= 2) proposals.push({ id: 'reading-' + c, kind: 'reading', text: PN() + ' reads ' + cname(c) + ' differently from you on ' + flagN[c] + ' people: check its wording or the people.', detail: { criterion: c, times: flagN[c] } }); });
       const choiceTerms = allTerms(list);
       if (hitOf(list, t).of >= 3) {
         const llAll = loglik(allTerms(list, true), t);
@@ -426,12 +428,12 @@
       if (counted.of >= 5) {
         const real = loglik(plain, fit(plain, t0, opt.L)); const rr = rng(opt.seed * 31 + 5); let atLeast = 0;
         for (let s = 0; s < opt.randomSims; s++) { const sim = list.map(a => randomAnswer(a, rr)); const st = allTerms(sim, true); if (loglik(st, fit(st, t0, opt.L)) >= real) atLeast++; }
-        if (atLeast / opt.randomSims > 0.05) checks.push({ kind: 'random', text: 'Your answers are no better than chance on these sets: Moonshine cannot tell the weights from them.' });
+        if (atLeast / opt.randomSims > 0.05) checks.push({ kind: 'random', text: 'Your answers are no better than chance on these sets: ' + PN() + ' cannot tell the weights from them.' });
         const top = heavy; const ti = cids.indexOf(top); let alone = 0, n = 0;
         list.forEach(a => { const q = termsOf(a); q.pairs.forEach(([wn, ls]) => { const dv = byId[wn].scores[top] - byId[ls].scores[top]; if (dv === 0) return; n++; if (dv > 0) alone++; }); });
         if (ti >= 0 && n >= 5 && alone / n >= 0.9 && r.weights[top] >= 50) checks.push({ kind: 'one', text: cname(top) + ' alone decides your choices: the other criteria barely count.' });
       }
-      for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) { const rho = corr(cids[i], cids[j]); if (rho >= 0.6) checks.push({ kind: 'twins', text: cname(cids[i]) + ' and ' + cname(cids[j]) + ' move together in these people: Moonshine cannot separate them and splits the weight.', detail: { a: cids[i], b: cids[j], corr: round1(rho * 10) / 10 } }); }
+      for (let i = 0; i < k; i++) for (let j = i + 1; j < k; j++) { const rho = corr(cids[i], cids[j]); if (rho >= 0.6) checks.push({ kind: 'twins', text: cname(cids[i]) + ' and ' + cname(cids[j]) + ' move together in these people: ' + PN() + ' cannot separate them and splits the weight.', detail: { a: cids[i], b: cids[j], corr: round1(rho * 10) / 10 } }); }
       return { before: Object.assign({}, w0), after: r.weights, bands: r.bands, sure: r.sure, hitRate: r.hitRate, quality: r.quality, suggestMore: r.suggestMore, proposals, checks };
     }
 

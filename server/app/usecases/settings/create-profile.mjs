@@ -17,9 +17,10 @@ import { randomUUID } from "node:crypto";
 import { memberSchema, membershipSchema, ROLES } from "../../../../src/contracts/index.mjs";
 import { SettingsRefusal } from "./refusal.mjs";
 import { IDENTITY_KIND } from "../../db/index.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const CREATE_PROFILE_ACTION = "create-profile";
-export const ALREADY_HAS_PROFILE = "You already have an Moonshine profile.";
+export const ALREADY_HAS_PROFILE = `You already have a ${productName()} profile.`;
 /** The lowest role: a new login is a member; a partner is made by a partner (move-membership). */
 const NEW_PERSON_ROLE = ROLES[0];
 

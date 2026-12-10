@@ -19,7 +19,7 @@ import { checkKey } from "../../adapters/providers/check.mjs";
 import { renidlySettingKey } from "../../../../connectors/people-search/renidly/lib/client.mjs";
 import { pdlSettingKey } from "./people-search.mjs";
 import { unipileSettingKey, unipileSettingDsn } from "../../../../connectors/messaging/unipile/lib/client.mjs";
-import { loadSettings } from "../../../settings/load.mjs";
+import { loadSettings, productName } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.mjs";
@@ -52,7 +52,7 @@ export const CATALOG = Object.freeze([
   { id: "renidly", name: "renidly", kind: "people search", cost: "1 credit for a call of up to 50 people", testCost: PAID_TEST },
   { id: "pdl", name: "People Data Labs", kind: "people search", cost: "1 credit for each person found", testCost: PAID_TEST },
   { id: "unipile", name: "Unipile", kind: "messages", cost: "no cost for a call: Unipile bills each connected account", testCost: "nothing: the test reads one line of the account list" },
-  { id: "crm", name: "CRM", kind: "crm", cost: "nothing in Moonshine: the firm's own CRM", testCost: "no key to test: linked through the firm" },
+  { id: "crm", name: "CRM", kind: "crm", cost: `nothing in ${productName()}: the firm's own CRM`, testCost: "no key to test: linked through the firm" },
   { id: "hubspot", name: "HubSpot", kind: "crm", cost: "not available yet", testCost: "not available yet", soon: true },
   { id: "salesforce", name: "Salesforce", kind: "crm", cost: "not available yet", testCost: "not available yet", soon: true },
   { id: "linkup", name: "Linkup", kind: "messages", cost: "not available yet", testCost: "not available yet", soon: true },

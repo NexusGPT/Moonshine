@@ -11,9 +11,10 @@
 
 import { CrmAdapterError, UNAVAILABLE_WORDS } from "../../sample/lib/errors.mjs";
 import { MAX_ROWS, MAX_PAGE } from "./constants.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 const LOG = "[crm]";
-const UNREADABLE = "CRM answered something Moonshine cannot read.";
+const UNREADABLE = `CRM answered something ${productName()} cannot read.`;
 const SEARCH_RE = /^search/;
 /** A missing setting of the firm's tool client: its message names variables only, so it is passed on as it is. */
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;

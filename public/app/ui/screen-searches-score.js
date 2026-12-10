@@ -5,7 +5,7 @@
 (function () {
   const WHERE = "page";
   const cw = () => { const W = window.O01CW; if (!W) return null; if (!W.CW[WHERE]) W.CW[WHERE] = { open: false, st: "edit", text: "", props: [], reason: "" }; return W; };
-  const bar = (K, n) => `<div class="o01sr-sb" data-score-bar role="status"><span class="tile sm">${K.ic("scale")}</span><span class="t"><b>${n === 1 ? "This person is" : `These ${n} people are`} not scored yet</b><span data-tip="A score ranks the list on the assessment criteria of this need. Moonshine can propose the criteria from your search.">A score ranks the list on the assessment criteria of this need. Moonshine can propose the criteria from your search.</span></span>
+  const bar = (K, n) => `<div class="o01sr-sb" data-score-bar role="status"><span class="tile sm">${K.ic("scale")}</span><span class="t"><b>${n === 1 ? "This person is" : `These ${n} people are`} not scored yet</b><span data-tip="A score ranks the list on the assessment criteria of this need. ${K.esc(window.APPBRAND.name)} can propose the criteria from your search.">A score ranks the list on the assessment criteria of this need. ${K.esc(window.APPBRAND.name)} can propose the criteria from your search.</span></span>
     <a class="lnk" data-go="o01-criteria" style="flex:none;white-space:nowrap">Review the criteria</a><button class="btn pri sm" data-sr-setcrit>${K.ic("sparkles")}Set the criteria</button><button class="btn sm" data-sr-later>Later</button></div>`;
   const ring = (K, s) => `<button class="o01sr-ring0" data-sr-setcrit data-noscore style="--s:${s || 32}px" aria-label="Not scored yet: set the criteria" data-tip="Not scored yet: set the criteria">${K.ic("scale")}</button>`;
   /* the criteria shown: the writer's proposals when there are some, else the need's own criteria */
@@ -19,11 +19,11 @@
     const W = cw(), st = W ? W.CW[WHERE] : { st: "edit", props: [] }, L = items(X), E = K.esc, back = S.at != null ? `back=${encodeURIComponent("state=one&s=" + S.at)}` : "";
     const row = c => `<div class="o01sr-cpr" data-cp-row><div class="hd"><span class="pill ${c.must ? "t-ink" : "t-info"}">${c.must ? "Must have" : "Nice to have"}</span><b>${E(c.name)}</b><a class="btn icon xs" data-go="o01-criteria" data-arg="${back}" data-tip="Change it on the Criteria screen" aria-label="Change ${E(c.name)}">${K.ic("pencil")}</a></div>
       ${c.must ? `<small>${E(c.def || "A person without it leaves the list.")}</small>` : `<span class="o01sr-cpw"><i style="--v:${c.w || 0}%"></i>Weight ${c.w || 0}%</span>`}</div>`;
-    const msg = st.st === "working" ? `<p class="o01sr-cpm" data-cp-msg="working">${K.ic("loader-circle")}Moonshine is writing criteria from your search.</p>`
-      : !L.length && st.st === "notsetup" ? `<p class="o01sr-cpm" data-cp-msg="off">${K.ic("circle-alert")}Moonshine could not propose criteria here. Add them on the Criteria screen.</p>`
-      : !L.length && st.st === "nothing" ? `<p class="o01sr-cpm" data-cp-msg="none">${K.ic("info")}${E(st.reason || "Moonshine found no requirement in this search.")}</p>` : "";
+    const msg = st.st === "working" ? `<p class="o01sr-cpm" data-cp-msg="working">${K.ic("loader-circle")}${K.esc(window.APPBRAND.name)} is writing criteria from your search.</p>`
+      : !L.length && st.st === "notsetup" ? `<p class="o01sr-cpm" data-cp-msg="off">${K.ic("circle-alert")}${K.esc(window.APPBRAND.name)} could not propose criteria here. Add them on the Criteria screen.</p>`
+      : !L.length && st.st === "nothing" ? `<p class="o01sr-cpm" data-cp-msg="none">${K.ic("info")}${E(st.reason || `${window.APPBRAND.name} found no requirement in this search.`)}</p>` : "";
     return `<aside class="card o01sr-cp" data-crit-panel aria-label="Assessment criteria of the need"><h3>${K.ic("scale")}Assessment criteria of the need<span class="sp"></span><button class="btn icon sm" data-sr-critx aria-label="Close" data-tip="Close  Esc">${K.ic("x")}</button></h3>
-      <p>Moonshine proposes these from your search. Change, remove or add a line, then confirm: the ${n} ${n === 1 ? "person is" : "people are"} scored at once.</p>
+      <p>${K.esc(window.APPBRAND.name)} proposes these from your search. Change, remove or add a line, then confirm: the ${n} ${n === 1 ? "person is" : "people are"} scored at once.</p>
       <div class="o01sr-cpl" data-cp-list>${msg}${L.map(row).join("")}
       <a class="btn sm o01sr-cpa" data-go="o01-criteria" data-arg="${back}">${K.ic("plus")}Add a criterion</a></div>
       ${X.critOK() ? `<p class="o01sr-cpm" data-cp-ok>${K.ic("circle-check")}Confirmed on ${E(X.okDate(X.critOK()))}. The ${n} ${n === 1 ? "person is" : "people are"} scored on them.</p>` : `<button class="btn pri o01sr-cpok" data-sr-critok ${L.length ? "" : "disabled"}>${K.ic("check")}Confirm and score ${n} ${n === 1 ? "person" : "people"}</button>`}</aside>`;

@@ -119,12 +119,12 @@
       : !s.rel ? `<div class="o01pp-kh"><b>Relationship</b></div><div class="o01pp-bar"><i style="flex:1;background:var(--line)"></i></div><div class="o01pp-lg"><span>Not in the data yet</span></div>`
         : `<div class="o01pp-kh"><b>Relationship</b><small class="num" data-tip="Clients with no request in the last 12 months">${fmt(s.lv.none)} with no request</small></div><div class="o01pp-bar">${LV.filter(k => s.lv[k]).map(k => `<i style="flex:${s.lv[k]};background:${SEG[k]}" data-tip="${WORD[k]}: ${fmt(s.lv[k])}"></i>`).join("")}</div><div class="o01pp-lg">${LV.slice(0, 3).map(k => `<span><i style="background:${SEG[k]}"></i>${WORD[k]}<b class="num">${fmt(s.lv[k])}</b></span>`).join("")}</div>`;
     return `<section class="o01cls-strip">
-      <div class="card o01pp-k" data-cls-tile="total"><span class="tile sm t-ink">${K.ic("building-2")}</span><div class="o01pp-t"><b class="num">${fmt(n)}</b><small>clients in Moonshine</small></div></div>
+      <div class="card o01pp-k" data-cls-tile="total"><span class="tile sm t-ink">${K.ic("building-2")}</span><div class="o01pp-t"><b class="num">${fmt(n)}</b><small>clients in ${K.esc(window.APPBRAND.name)}</small></div></div>
       <div class="card o01pp-k w o01pp-hide" data-cls-tile="rel">${rel}</div>
       <div class="card o01pp-k w o01pp-hide" data-cls-tile="open"><div class="o01pp-kh"><b>Open needs</b><small>${e || !s.open ? (e ? "none yet" : "none") : "in " + plural(s.openC, "client")}</small></div><div class="o01cls-big"><b class="num">${fmt(e ? 0 : s.open)}</b><small>${!e && s.only ? fmt(s.only) + " in the CRM only" : ""}</small></div></div>
       <div class="card o01pp-k o01pp-hide" data-cls-tile="crm">${crmTile(K)}</div>
       <div class="card o01pp-k" data-cls-tile="placed"><span class="tile sm t-soft">${K.ic("user-check")}</span><div class="o01pp-t"><b class="num">${fmt(e ? 0 : s.placed)}</b><small>placed now</small></div></div>
-      <div class="card o01pp-k" data-cls-tile="due"><span class="tile sm t-soft">${K.ic("timer")}</span><div class="o01pp-t"><b class="num">${e ? 0 : due()}</b><small data-tip="Needs of Moonshine whose closing date is in the next 7 days">answers due</small></div></div>
+      <div class="card o01pp-k" data-cls-tile="due"><span class="tile sm t-soft">${K.ic("timer")}</span><div class="o01pp-t"><b class="num">${e ? 0 : due()}</b><small data-tip="Needs of ${K.esc(window.APPBRAND.name)} whose closing date is in the next 7 days">answers due</small></div></div>
     </section>`;
   }
 
@@ -138,7 +138,7 @@
   const ndHtml = (K, r) => {
     const a = AT.get(r.nn) || [], o = r.l.openNeeds || 0, only = Math.max(0, o - a.length), more = Math.max(0, a.length - 1) + only;
     if (a.length) return `<span class="o01cls-nds">${ndChip(K, a[0])}${more ? `<span class="o01cp m num" data-tip="${K.esc(a.slice(1).map(n => n.need).concat(only ? [only + " in the CRM only"] : []).join(", "))}">+${more}</span>` : ""}</span>`;
-    return o > 0 ? `<span class="o01cls-nds"><span class="o01cls-req" data-tip="A request in the CRM that is not a need in Moonshine yet">${K.ic("database")}${o} in the CRM only</span></span>` : none("No open need");
+    return o > 0 ? `<span class="o01cls-nds"><span class="o01cls-req" data-tip="A request in the CRM that is not a need in ${K.esc(window.APPBRAND.name)} yet">${K.ic("database")}${o} in the CRM only</span></span>` : none("No open need");
   };
   const typeOf = l => { const t = l.lastContactType; return t ? (typeof t === "object" ? t.label || "" : String(t)) : ""; };
   const lastHtml = (K, r, q) => { const t = typeOf(r.l); return r.days == null ? `<span class="o01cls-last late"><b>Never</b><small>No action in the CRM</small></span>` : `<span class="o01cls-last ${r.days >= 28 ? "late" : ""}"><b>${ago(r.days)}</b><small>${t ? `<span class="k">${K.esc(t)}</span><span class="s"> · </span>` : ""}<span class="d">${dayTxt(r.l.lastContact)}</span></small></span>`; };
@@ -281,7 +281,7 @@
 
   /* ---------------- the empty and the error body, the line under the table, words that said "people" ---------------- */
   const emptyBody = K => Q.phase === "off"
-    ? `<div class="o01cls-empty" data-cls-off><span class="tile t-soft">${K.ic("cloud-off")}</span><b>The copy did not answer</b><p>${K.esc(Q.reason || "Moonshine could not read its CRM copy.")}</p><button class="btn sm" data-cls-retry>${K.ic("rotate-cw")}Try again</button></div>`
+    ? `<div class="o01cls-empty" data-cls-off><span class="tile t-soft">${K.ic("cloud-off")}</span><b>The copy did not answer</b><p>${K.esc(Q.reason || `${window.APPBRAND.name} could not read its CRM copy.`)}</p><button class="btn sm" data-cls-retry>${K.ic("rotate-cw")}Try again</button></div>`
     : `<div class="o01cls-empty"><span class="tile t-soft">${K.ic("building-2")}</span><b>No client yet</b><p>Clients, their contacts and their requests arrive with the first import from the CRM. Nothing is typed by hand.</p><button class="btn pri sm" data-cls-import ${Q.status && Q.status.run ? "disabled" : ""}>${K.ic("database")}${Q.status && Q.status.run ? "Importing" : "Start the import"}</button></div>`;
   const SORTL = { name: "name", rel: "relationship", openreq: "open needs", placed: "placed now", acc: "accepted", last: "last contact", owner: "owner", sector: "sector", town: "town" };
   const foot = (K, shown) => { const s = T.state, q = s.q; if (Q.phase === "part") return `<b data-cls-part>Reading the other clients</b> · ${fmt(Q.total)} in all; the list and the find are complete in a moment`; const srt = s.sort[0] ? SORTL[s.sort[0].k] || s.sort[0].k : ""; const t = (T.state._ms == null ? 0 : T.state._ms);

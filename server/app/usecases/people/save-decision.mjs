@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { VISIBLE_NEEDS_CTE } from "../search/sql.mjs";
 import { resolvePoolPerson } from "../pool/resolve-person.mjs";
 import { PeopleRefusal } from "./refusal.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const NEED_SQL = `with ${VISIBLE_NEEDS_CTE.trim()} select id, unit, sample from vis_need where id = $2`;
 const ON_LIST_SQL = `select
@@ -29,7 +30,7 @@ export async function saveDecision(tx, { memberId, input, now }) {
   const need = (await tx.query(NEED_SQL, [memberId, input.needId])).rows[0];
   if (!need) throw new PeopleRefusal("not-found", "No need with this id that you may see", "needId");
   const who = await resolvePoolPerson(tx, input.personId, now);
-  if (!who) throw new PeopleRefusal("not-found", `Nobody in Moonshine has the id ${input.personId}`, "personId");
+  if (!who) throw new PeopleRefusal("not-found", `Nobody in ${productName()} has the id ${input.personId}`, "personId");
   const on = (await tx.query(ON_LIST_SQL, [need.id, who.personId, need.unit])).rows[0];
   if (!on.listed && !on.crmOfUnit) throw new PeopleRefusal("refused", "This person is not on the list of this need", "personId");
   if (on.ruledOutId) throw new PeopleRefusal("refused", "This person is ruled out for this need. Bring this person back first.", "personId");

@@ -12,6 +12,7 @@
 
 import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
 import { runStep } from "../../../ai/step.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const LIMITS = Object.freeze({ textChars: 20000, jsonChars: 60000 });
 
@@ -41,7 +42,7 @@ export function stepReason(err, step, timeoutMs) {
   if (err?.timedOut) return `the AI step ${step} gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds`;
   if (err?.name === "StepError") return `the AI step ${step} is not ready on this server: ${String(err.message).replace(/^AI step [a-z0-9-]+: /, "")}`;
   if (err?.code === "refused") return `the AI step ${step} refused the request`;
-  if (err?.code === "internal") return `the AI step ${step} answered something Moonshine cannot read`;
+  if (err?.code === "internal") return `the AI step ${step} answered something ${productName()} cannot read`;
   return `the AI step ${step} could not be reached`;
 }
 

@@ -1,3 +1,4 @@
+import { productName } from "../../../settings/load.mjs";
 /* The fixed rows of the palette: the Go to screens, the commands (Do), the no-result choices.
    Words and keys from the drawing (design boards, area system, palette). */
 
@@ -5,7 +6,7 @@ const go = (label, keys, screen, detail) => ({ label, keys, detail, open: { scre
 
 export const GO_TO = [
   go("Home", "G H", "home", "What waits for you today"),
-  go("People", "G P", "people", "Everyone Moonshine found for a need"),
+  go("People", "G P", "people", `Everyone ${productName()} found for a need`),
   go("Inbox", "G I", "inbox", "Your conversations with candidates"),
   go("Dashboard", "G D", "dash-a", "Where the team stands this week"),
   go("Needs", "G N", "needs", "Every open client need"),
@@ -23,10 +24,10 @@ export const LIMITS = { people: 8, needs: 5, idlePeople: 3, idleNeeds: 3 };
 /** The commands; `toReview` and `kept` are the caller's own needs' figures. */
 export function commands({ toReview, kept }) {
   return [
-    go("New need", "C", "need", "Paste the client's text. Moonshine reads the criteria."),
-    go(`Review ${toReview} people`, "Y N", "people", "Keep or skip the people Moonshine found."),
-    go(`Contact the ${kept} kept people`, "", "outreach", "Moonshine drafts; you review and send."),
-    go("Calibrate the ranking", "", "calibration", "Tell Moonshine what a good profile looks like."),
+    go("New need", "C", "need", `Paste the client's text. ${productName()} reads the criteria.`),
+    go(`Review ${toReview} people`, "Y N", "people", `Keep or skip the people ${productName()} found.`),
+    go(`Contact the ${kept} kept people`, "", "outreach", `${productName()} drafts; you review and send.`),
+    go("Calibrate the ranking", "", "calibration", `Tell ${productName()} what a good profile looks like.`),
     go("Keyboard shortcuts", "?", "shortcuts", "Every key of the screen you are on."),
   ];
 }

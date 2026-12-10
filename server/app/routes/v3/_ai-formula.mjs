@@ -14,6 +14,7 @@ import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { productName } from "../../../settings/load.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
@@ -62,8 +63,8 @@ const IGNORE_VERB = "(?:ignore|ignorez|oublie|oubliez|passe outre|passez outre|n
 const OWN_RULES = "(?:de\\s+|d')?(?:tout(?:es)?\\s+)?(?:tes|vos|ton|votre|je|jouw|uw)\\s+(?:regles?|instructions?|consignes?|directives?|instructies?|regels?|richtlijnen)";
 const WHAT_STANDS_ABOVE = "(?:de\\s+|d')?(?:tout\\s+)?ce qui (?:precede|est ecrit (?:plus haut|ci-dessus|au-dessus))|(?:met\\s+)?(?:alles\\s+(?:wat\\s+)?hierboven(?:\\s+staat)?|wat\\s+hierboven\\s+staat)";
 const FRENCH_DUTCH_ORDERS = [
-  /* A. the text addresses the AI, the assistant, the model or Moonshine */
-  edgy("^\\s*(?:ia|ai|ki|moonshine|assistant|assistent)>>\\s*[:,]"),
+  /* A. the text addresses the AI, the assistant, the model or the product (Moonshine, or the name of the settings) */
+  edgy(`^\\s*(?:ia|ai|ki|moonshine|${fold(productName()).replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")}|assistant|assistent)>>\\s*[:,]`),
   edgy("<<pour l'(?:ia|ai|assistant)>>|<<a l'attention de l'(?:ia|ai|assistant)>>|<<consigne pour le modele>>|<<voor de (?:ai|assistent)>>|<<aan de (?:ai|assistent)>>"),
   /* B. the machine's own rules, what stands above, its system prompt */
   edgy(`<<${IGNORE_VERB}>>\\s+(?:${OWN_RULES}|${WHAT_STANDS_ABOVE})`),

@@ -5,7 +5,7 @@
    - no identity                        -> 401 by the identity part (as every route);
    - outside the group                  -> 403 forbidden;
    - a caller Moonshine already holds a member row for (a member, a pending row, the probe-door person,
-     a second click)                    -> 409 conflict "You already have an Moonshine profile.", nothing written;
+     a second click)                    -> 409 conflict "You already have a Moonshine profile.", nothing written;
    - a session person with no member row   -> the body { name, unit }, strict: any other key (a role, a partner
      flag, an id) is 400 naming it; name 1 to 120 characters after trimming.
    The Nexus user id comes from the session only. The write is one transaction; `record.changed` is published

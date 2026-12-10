@@ -11,10 +11,11 @@
 
 import { VISIBLE_NEEDS_CTE, fold, foldSql, needTitleSql } from "./sql.mjs";
 import { GO_TO } from "./palette-catalogue.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const card = (kind, message, todo, button, stillWorks, waits) => ({ kind, message, todo, button, stillWorks, waits });
 export const CARDS = [
-  card("offline", "You are offline. Moonshine tries again on its own.", "You can read and prepare. Sending and searching wait for the network.", "Retry",
+  card("offline", `You are offline. ${productName()} tries again on its own.`, "You can read and prepare. Sending and searching wait for the network.", "Retry",
     ["Read the people and their records", "Write notes and drafts, kept on this computer", "Filter, sort, keep or skip"],
     ["Sending messages", "New search results and new replies"]),
   card("session", "Your session ended. Sign in again.", "Sign in again and you come back to this screen, as you left it.", "Sign in again",
@@ -26,7 +27,7 @@ export const CARDS = [
     ["People in this need stay in the shared pool", "Your own needs and people"], ["This need, until the partner says yes"]),
   card("crash", "This screen stopped working.", "Reload first. If it happens again, copy the details for the support team.", "Reload the screen",
     ["Your data is safe", "The other screens work"], ["This screen, until it reloads"]),
-  card("update", "A new version of Moonshine is ready.", "You keep your place and your drafts.", "Reload now",
+  card("update", `A new version of ${productName()} is ready.`, "You keep your place and your drafts.", "Reload now",
     ["This version, until you reload"], []),
 ];
 const QUICK = ["home", "people", "inbox", "needs"];

@@ -262,7 +262,7 @@
   }
 
   /* ---------- the rules of contact ---------- */
-  const WHO = [["Only the member who wrote first", "Nobody else writes to the person.", "lock"], ["Another member, after asking the first", "Moonshine asks the first member; a yes opens the contact.", "message-circle-question"], ["Anyone, after a quiet time", "Free for all once the first contact is old enough.", "hourglass"]];
+  const WHO = [["Only the member who wrote first", "Nobody else writes to the person.", "lock"], ["Another member, after asking the first", `${window.APPBRAND.name} asks the first member; a yes opens the contact.`, "message-circle-question"], ["Anyone, after a quiet time", "Free for all once the first contact is old enough.", "hourglass"]];
   const WAITS = [3, 5, 7, 10, 14];
   const SENT = [[1, 2], [5, -2]]; /* SAMPLE: person index, day of December the first message left (-2 = 28 November) */
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -308,7 +308,7 @@
     const lg = (n, j) => { const h = hit.find(x => x.c === n); return `<span class="o01tm-cl ${h ? "o01tm-hit" : ""}" style="--i:${j}" data-tip="${K.esc(n)}${h ? ": a person of the open needs works here" : ""}">${logoOf(K, n, "sm")}<span>${K.esc(n)}</span>${ed ? `<button data-s-cdel="${K.esc(n)}" data-tip="Remove">${K.ic("x")}</button>` : ""}</span>`; };
     const show = ed ? list : list.filter((n, j) => j < 3 || hit.some(x => x.c === n));
     const pr = ({ p, i, c }) => `<div class="o01tm-or ${M.ro === i ? "on" : ""} ${isBack(K, i) ? "o01tm-bk2" : ""}" data-s-ro="${i}">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(((p.positions || [])[0] || {}).title || p.current)} at ${K.esc(c)}</small></span>${isBack(K, i) ? `<span class="pill t-good">${K.ic("undo-2")}Brought back</span>` : `<span class="pill t-bad">${K.ic("shield-x")}Ruled out</span><button class="btn xs" data-s-ro="${i}">Bring back</button>`}</div>`;
-    return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""} ${M.ro != null ? "o01tm-focus" : ""}" data-rule="cli">${cardHead(K, "cli", "building-2", "A person at a client is ruled out", `<small>Moonshine reads the current employer before any search result shows.</small>`)}
+    return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""} ${M.ro != null ? "o01tm-focus" : ""}" data-rule="cli">${cardHead(K, "cli", "building-2", "A person at a client is ruled out", `<small>${K.esc(window.APPBRAND.name)} reads the current employer before any search result shows.</small>`)}
       <div class="o01tm-cls">${show.map(lg).join("")}${!ed && list.length > show.length ? `<span class="o01tm-cl o01tm-more2" data-s-edit="cli"><span class="num">+${list.length - show.length}</span><span>more clients</span></span>` : ""}${ed ? `<label class="o01in o01tm-add">${K.ic("plus")}<input data-s-cadd placeholder="Add a client from the CRM"></label>` : ""}</div>
       ${ed ? stops(K, `<p>${K.ic(hit.length > base ? "shield-x" : hit.length < base ? "shield-check" : "circle-check")}<span><b class="num">${hit.length}</b> of the ${K.P.length} people of the open needs would be ruled out${hit.length !== base ? `, today ${base}` : ""}</span></p>`, hit.length > base ? "warn" : "good") + editFoot(K, "cli", "From CRM, for every member")
         : `<div class="o01lab">Ruled out now<span class="cntb">${out.length}</span>${back.length ? `<span class="o01tm-bk">${back.length} brought back</span>` : ""}</div><div class="o01tm-ors">${hit.map(pr).join("")}</div>`}</section>`;
@@ -317,7 +317,7 @@
     const ed = M.edit === "who", w = ed ? M.draft : R.who, a = ms[2] || ms[1] || ms[0], b = ms[5] || ms[1] || ms[0], p = K.P[5] || K.P[K.P.length - 1];
     return `<section class="card o01tm-rc ${ed ? "o01tm-ed" : ""}" data-rule="who">${cardHead(K, "who", "users-round", "A person a colleague already contacted", `<small>Who may write to the person next.</small>`)}
       <div class="o01tm-pair">${K.bav(a.b, 30)}<span class="o01tm-ln">${K.ic("send")}</span>${K.av(p, 34)}<span class="o01tm-ln o01tm-q">${K.ic(WHO[w][2])}</span>${K.bav(b.b, 30)}<span class="t"><b>${K.esc(a.b.n)} wrote first</b><small>${K.esc(b.b.n)} would like to write next</small></span></div>
-      <div class="o01tm-wh">${WHO.map(([t, s, ic], j) => `<button class="o01tm-wo ${j === w ? "on" : ""}" ${ed ? `data-s-who="${j}"` : `data-s-edit="who"`}><i class="o01tm-rd"></i><span class="t"><b>${t}</b><small>${s}</small></span>${j === 2 ? `<span class="o01seg sm">${[1, 2, 3].map(v => `<span class="${(ed && M.free != null ? M.free : R.free) === v ? "on" : ""}" ${ed ? `data-s-free="${v}"` : ""}>${v} mo</span>`).join("")}</span>` : ""}</button>`).join("")}</div>
+      <div class="o01tm-wh">${WHO.map(([t, s, ic], j) => `<button class="o01tm-wo ${j === w ? "on" : ""}" ${ed ? `data-s-who="${j}"` : `data-s-edit="who"`}><i class="o01tm-rd"></i><span class="t"><b>${t}</b><small>${K.esc(s)}</small></span>${j === 2 ? `<span class="o01seg sm">${[1, 2, 3].map(v => `<span class="${(ed && M.free != null ? M.free : R.free) === v ? "on" : ""}" ${ed ? `data-s-free="${v}"` : ""}>${v} mo</span>`).join("")}</span>` : ""}</button>`).join("")}</div>
       ${ed ? (w === R.who ? stops(K, `<p>${K.ic("circle-check")}<span>No change yet: pick another choice</span></p>`, "good") : stops(K, w === 0 ? `<p>${K.ic("lock")}<span>The open request of ${K.esc(b.b.n)} is refused, and future ones are not asked</span></p>` : `<p>${K.ic("unlock")}<span>${K.esc(b.b.n)} may write from ${R.free === 1 ? "1 January" : R.free === 2 ? "1 February" : "1 March"}, without asking</span></p>`, w === 0 ? "warn" : "good")) + editFoot(K, "who", "Applies to every member")
         : `<footer class="o01tm-rf"><span>${K.ic("message-circle-question")}<b class="num">1</b> request waits for ${K.esc(a.b.n)}</span><span class="sp"></span><span class="muted">This week: 1 contact held</span></footer>`}</section>`;
   }
@@ -327,7 +327,7 @@
     return `<aside class="o01pn o01tm-pn o01tm-ro"><header>${K.av(p, 42)}<div class="tt"><b>${K.esc(p.short)}</b><small>${K.esc(p.current)}</small></div>${K.ring(p, 34)}<button class="btn icon sm" data-peek="${i}" data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-s-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01pb">
         <div class="o01tm-why ${bk ? "o01tm-bk2" : ""}"><span class="tile ${bk ? "t-soft" : "t-bad"}">${K.ic(bk ? "undo-2" : "shield-x")}</span><div><b>${bk ? `Brought back for ${K.esc(M.scope ? "every need" : n.need)}` : "Ruled out: works at a client of the agency"}</b><small>${K.esc(pos.title || "")} at ${K.esc(c)}${pos.from ? `, since ${K.esc(String(pos.from))}` : ""}. Read from the profile today at ${window.O01CLOCK.todayAt(240)}.</small></div></div>
-        <div class="o01lab">Where Moonshine found the person</div>
+        <div class="o01lab">Where ${K.esc(window.APPBRAND.name)} found the person</div>
         <div class="o01pl"><div class="li">${window.O01LOGO(K, n, "sm")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)}${(data(K).searches || [])[0] ? " · " + K.esc(data(K).searches[0].name) : ""}</small></span><span class="pill t-mute">${bk ? "In the table" : "Hidden"}</span></div></div>
         <div class="o01lab">Client of the agency</div>
         <div class="o01pl"><div class="li">${logoOf(K, c, "sm")}<span class="t"><b>${K.esc(c)}</b><small>Client of team ${K.esc(teamHead(K, members(K)).name)}, in the CRM</small></span><span class="o01tm-rtag">${K.ic("lock")}Staff ruled out</span></div></div>
@@ -356,7 +356,7 @@
           ${ACC.map(([l, ic], j) => `<div class="o01tm-st"><span class="o01tm-sn num">${j + 1}</span><span class="tile sm t-soft">${K.ic(ic)}</span><span class="t"><b>Connect ${l}</b><small>${j === 1 ? "Only with a seat for paid messages" : "Sends go from the member's own account"}</small></span></div>`).join("")}
           <div class="o01tm-ch">${K.ic("shield-check")}<b>Rules the member follows</b></div>
           <div class="o01tm-rs o01tm-sm">${[["gauge", `${R.lim.inv} invitations, ${R.lim.msg} messages a day`], ["hourglass", `Second contact after ${waitOf()} days`], ["building-2", `${clientList(K).length} clients ruled out`], ["users-round", WHO[R.who][0]]].map(([i, t]) => `<div><span class="tile sm t-soft">${K.ic(i)}</span><span class="t"><b>${K.esc(t)}</b></span></div>`).join("")}</div></div></div></div>
-      <footer><span class="muted">${K.ic("info")}Dry run: Moonshine sends nothing for real.</span><span class="sp"></span><span class="o01tm-need" data-s-mailhint ${ok ? "hidden" : ""}>Type the work email to send</span><button class="btn" data-s-shut>Cancel</button><button class="btn pri" data-s-send ${ok ? "" : "disabled"}>${K.ic("send")}Send the invitation</button></footer></div></div>`;
+      <footer><span class="muted">${K.ic("info")}Dry run: ${K.esc(window.APPBRAND.name)} sends nothing for real.</span><span class="sp"></span><span class="o01tm-need" data-s-mailhint ${ok ? "hidden" : ""}>Type the work email to send</span><button class="btn" data-s-shut>Cancel</button><button class="btn pri" data-s-send ${ok ? "" : "disabled"}>${K.ic("send")}Send the invitation</button></footer></div></div>`;
   }
 
   /* ---------- the screen ---------- */
@@ -419,7 +419,7 @@
           DOC.invites.push({ mail, role, needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep();
           const name = mail.split("@")[0].split(/[._-]+/).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") || mail;
           TL().invite({ name, email: mail, role: role === "lead" ? "partner" : "member" }).then((err) => { if (err) K.toast(err); });
-          K.toast("Not sent: dry run. Moonshine sends no e-mail: give " + mail + " the code shown once"); M.mail = "";
+          K.toast("Not sent: dry run. " + window.APPBRAND.name + " sends no e-mail: give " + mail + " the code shown once"); M.mail = "";
         }
         else if (t.hasAttribute("data-s-send")) { M.invite = false; DOC.invites.push({ mail: M.mail, role: M.role ? "lead" : "recruiter", needs: [...M.share], at: new Date().toISOString().slice(0, 16), state: "dry run" }); keep(); K.toast("Not sent: dry run. The invitation would go to " + M.mail); M.mail = ""; }
         else if (d.sAdd != null) { const v = DOC.invites[+d.sAdd]; if (v) { DOC.seq = (DOC.seq || 0) + 1; const k = DOC.members.length; DOC.members.push({ id: "n" + Date.now().toString(36), n: "New member " + DOC.seq, i: "N" + DOC.seq, role: v.role, team: K.T.name, active: true, target: W.roleKey(v.role) === "lead" ? 0 : 5, ind: [], kit: null }); DOC.invites.splice(+d.sAdd, 1); keep(); M.sel = k; K.toast("Added to the team. Saved."); } }
@@ -510,7 +510,7 @@
     const th = `<div class="o01rt-tr o01rt-th"><span>Person</span><span>Role</span><span>${window.APPSERVICE.networkHead}</span><span>${window.APPSERVICE.emailHead}</span><span>CRM</span></div>`;
     const body = groups.map(([g, ps]) => `${g ? `<div class="o01rt-g">${K.esc(g)}<span class="cntb">${ps.length}</span></div>` : ""}${ps.map((p, i) => row(K, p, i)).join("")}`).join("");
     return `${o.page ? `<header class="o01rt-hd"><h1>Team</h1><span class="muted">${K.esc((window.O01ME && window.O01ME.team) ? "Your team: " + window.O01ME.team : "No team yet")}</span></header>` : ""}${why}<section class="card o01rt${rise ? " o01rt-in" : ""}" data-rt>${head}${th}<div class="o01rt-tb">${body}</div>
-      <footer class="o01rt-ft muted">${K.ic("info")}Each person connects their own ${window.APPSERVICE.networkName} and ${window.APPSERVICE.emailName}. Moonshine holds no account of another person yet, so theirs read "Not connected". The CRM is linked once for the firm.</footer></section>`;
+      <footer class="o01rt-ft muted">${K.ic("info")}Each person connects their own ${window.APPSERVICE.networkName} and ${window.APPSERVICE.emailName}. ${K.esc(window.APPBRAND.name)} holds no account of another person yet, so theirs read "Not connected". The CRM is linked once for the firm.</footer></section>`;
   }
   document.addEventListener("click", e => { const r = e.target.closest("[data-rt-retry]"); if (!r) return; const X = window.O01X; if (X && X.teamRetry) { r.disabled = true; X.teamRetry(); } });
   document.addEventListener("click", e => { const b = e.target.closest("[data-rt-filter]"); if (!b) return; F.nc = !F.nc; const K = window.APP; if (K && K.redraw) K.redraw(); });
@@ -579,7 +579,7 @@
     const el = document.createElement("div"); el.className = "o01ov e29-ov"; el.dataset.ta = kind;
     const T = {
       withdraw: [`Withdraw the invitation of ${m.name}?`, `The code you gave ${m.name} stops working now. You can invite the same e-mail again later.`, "Withdraw the invitation", "mail-x"],
-      remove: [`Remove ${m.name} from Moonshine?`, `${m.name} is signed out at once and cannot sign in again. Their records stay, with their name on them. You can invite them again later.`, `Remove ${m.name}`, "user-x"],
+      remove: [`Remove ${m.name} from ${window.APPBRAND.name}?`, `${m.name} is signed out at once and cannot sign in again. Their records stay, with their name on them. You can invite them again later.`, `Remove ${m.name}`, "user-x"],
       role: [`Make ${m.name} ${inText(roleWord(to))}?`, `Role today: ${inText(roleWord(m.role))}. As ${inText(roleWord(to))}, ${to === "partner" ? "they can invite, remove and change the role of the people of this team" : "they keep their own work and no longer change the team"}.`, `Make ${inText(roleWord(to))}`, "user-cog"],
     }[kind];
     el.innerHTML = `<div class="e29-pop" role="dialog" aria-modal="true" aria-labelledby="ta-pt" style="width:min(460px,100%)"><div class="e29-ph"><span class="tile">${K.ic(T[3])}</span><div class="t"><h3 id="ta-pt">${esc(T[0])}</h3><p>${esc(T[1])}</p></div></div>
@@ -634,7 +634,7 @@
       ${roleSeg}
       <button class="btn pri" data-ta-invite ${S.name.trim() && okMail() && !S.busy ? "" : "disabled"}>${K.ic("user-plus")}${S.busy ? "Inviting..." : "Invite"}</button></div>`;
     const code = S.code ? `<div class="o01ta-code" data-ta-code><div class="t"><b>Give this code to ${K.esc(S.code.name)}</b>
-      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. Moonshine shows it only now and sends no e-mail.</small>
+      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. ${K.esc(window.APPBRAND.name)} shows it only now and sends no e-mail.</small>
       <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>
       <code data-ta-codev>${K.esc(S.code.code || "")}</code><button class="btn sm o01ta-copy" data-ta-copy aria-live="polite">${S.copied ? "Copied" : "Copy"}</button><button class="btn sm" data-ta-done>Done</button></div>` : "";
     return `${head}<section class="card o01ta ${canEdit ? "" : "o01ta-ro"}" data-ta><div class="mh"><h3>People of this team</h3><span class="cntb">${ms.length}</span></div>
@@ -672,7 +672,7 @@
     } catch (e) { await read(); return e.message; }
   }
   const codeBox = (K) => (S.code ? `<div class="card o01ta-code o01tm-code" data-ta-code><div class="t"><b>Give this code to ${K.esc(S.code.name)}</b>
-      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. Moonshine shows it only now and sends no e-mail.</small>
+      <small>They type it when they sign up with ${K.esc(S.code.mail)}. It works once, for ${S.code.days} days. ${K.esc(window.APPBRAND.name)} shows it only now and sends no e-mail.</small>
       <small data-ta-lost>Lost it? Invite the same e-mail again: a new code replaces this one.</small></div>
       <code data-ta-codev>${K.esc(S.code.code || "")}</code><button class="btn sm o01ta-copy" data-ta-copy aria-live="polite">${S.copied ? "Copied" : "Copy"}</button><button class="btn sm" data-ta-done>Done</button></div>` : "");
   window.O01TLIST = { html, state: () => ({ data: S.data, code: S.code }), reread: read, invite: inviteWith, codeBox };

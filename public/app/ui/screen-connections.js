@@ -134,7 +134,7 @@
     if (r.status === 200 && r.j) await keepOwn(c, r.j.state === "connected", "test");
     if (r.status === 200 && r.j && r.j.state === "connected") N.msg[k] = { ok: true, t: r.j.last4 ? `Connected. The kept key ends in ${r.j.last4}.` : "Connected." };
     else if (r.status === 200 && r.j) N.msg[k] = { ok: false, t: "Not connected: " + safeMsg(r.j.reason, "the test failed") + "." };
-    else if (r.status === 0) N.msg[k] = { ok: false, t: "Moonshine's server does not answer. Check that it runs, then try again." };
+    else if (r.status === 0) N.msg[k] = { ok: false, t: window.APPBRAND.name + "'s server does not answer. Check that it runs, then try again." };
     else N.msg[k] = { ok: false, t: why(r, "The test could not run here.") };
     return load();
   }

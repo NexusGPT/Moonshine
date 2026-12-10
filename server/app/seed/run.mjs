@@ -14,6 +14,7 @@ import { createDatabase } from "../db/index.mjs";
 import { prepareRows, insertPrepared, appTables, onlyMissing } from "./rows.mjs";
 import { buildState } from "./loader.mjs";
 import { DEMO_PERSON } from "./states/demo.mjs";
+import { productName } from "../../settings/load.mjs";
 
 export function checkSeedTarget(url, env = process.env) {
   if (!url) throw new Error("DATABASE_URL is not set");
@@ -33,13 +34,13 @@ export async function seedEmptyDatabase(db, now = new Date()) {
   const prepared = prepareRows(buildState("base", now));
   await db.transaction(async (tx) => {
     const tables = await appTables(tx);
-    if (tables.length === 0) throw new Error("refused: no Moonshine table in this database (run the migrations first)");
+    if (tables.length === 0) throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
     const filled = [];
     for (const t of tables) {
       const r = await tx.query(`select exists (select 1 from "${t}") as filled`);
       if (r.rows[0].filled) filled.push(t);
     }
-    if (filled.length) throw new Error(`refused: ${filled.length} Moonshine table(s) hold rows (${filled.join(", ")}); this door loads only an empty database and empties nothing`);
+    if (filled.length) throw new Error(`refused: ${filled.length} ${productName()} table(s) hold rows (${filled.join(", ")}); this door loads only an empty database and empties nothing`);
     await insertPrepared(tx, prepared);
   });
   return prepared.counts;
@@ -53,7 +54,7 @@ export async function seedDemo(db, identity, now = new Date()) {
   if (typeof identity !== "string" || identity.trim() === "") throw new Error("refused: APP_DEMO_IDENTITY is not set");
   const prepared = prepareRows(buildState("demo", now));
   return db.transaction(async (tx) => {
-    if ((await appTables(tx)).length === 0) throw new Error("refused: no Moonshine table in this database (run the migrations first)");
+    if ((await appTables(tx)).length === 0) throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
     const holders = await tx.query("select id from member where identity = $1 and id <> $2", [identity, DEMO_PERSON]);
     if (holders.rowCount > 0) throw new Error("refused: the demo identity is already held by another person; nothing written");
     const missing = await onlyMissing(tx, prepared);

@@ -26,14 +26,15 @@ import { resolveCaller } from "../../identity/caller.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 import { validateProposal, LIMITS, stampOn, stampFormula } from "./_ai-formula.mjs";
 import { selfCheckOn, selfCheck } from "./_ai-formula-check.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 /** The AI step of the formula writer (ai-steps/write-rule/). */
 export const FORMULA_STEP = "write-rule";
 /** The time the formula writer may take. */
 export const TIMEOUT_MS = 25000;
 const TEXT_MAX = LIMITS.textChars;
-const NO_PROPOSAL = "Moonshine found no requirement a rule can show in this text.";
-const UNREADABLE = `the AI step ${FORMULA_STEP} answered something Moonshine cannot read`;
+const NO_PROPOSAL = `${productName()} found no requirement a rule can show in this text.`;
+const UNREADABLE = `the AI step ${FORMULA_STEP} answered something ${productName()} cannot read`;
 const LOG = "[app:v3-ai]";
 
 async function caller(ctx) {

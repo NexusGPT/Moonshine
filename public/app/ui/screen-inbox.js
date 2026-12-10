@@ -49,7 +49,7 @@
       { id: "amelie", p: 8, ch: "li", ans: "Wrote first", kind: "first", need: null, own: 0, wait: true, unread: true, ...(tt => ({ time: tt, age: AGE(tt) }))(window.O01CLOCK.todayAt(100, 4)),
         msgs: [{ day: "Today" }, { by: "them", at: window.O01CLOCK.todayAt(100, 4), t: `Hello, I saw that your firm works on energy and rail projects. I am looking for a new contract role from January. Could we talk?` }],
         draft: { t: `Hello ${f(8)}, thank you for writing. We have an open role close to your background. Could you send me your CV? I can call you this week.`, why: [["Thanks the person", "first contact from them"], ["Asks the CV", "to read it against a need"]] },
-        next: ["Add to a need", "Moonshine proposes one need that fits", "Today"] },
+        next: ["Add to a need", `${window.APPBRAND.name} proposes one need that fits`, "Today"] },
       { id: "esra", p: 5, ch: "li", ans: "Yes", need: n0, own: 0, wait: true, unread: false, ...(tt => ({ time: tt, age: AGE(tt) }))(window.O01CLOCK.todayAt(128, 3)),
         reads: ["Yes, asks for a call", ["Thursday or Friday morning"]],
         msgs: [{ day: "28 November" }, ours(0, "10:30", window.APPSERVICE.networkHead, `Hello ${f(5)}, ${cl} is looking for a ${nt}. Your role at ${co(5)} is close to the need. Open to a short call?`),
@@ -319,14 +319,14 @@
     const p = K.P[t.p], d = t.draft, own = C(t).own, txt = Q.text[t.id] != null ? Q.text[t.id] : Q.draft && d ? d.t : "";
     const to = t.ch === "ol" ? `Reply by ${window.APPSERVICE.email}` : t.ch === "web" ? `Reply by ${window.APPSERVICE.email}, to the address of the form` : "Reply on " + (t.ch === "rec" ? "a paid message" : window.APPSERVICE.network);
     if (own != null && own !== ME) return `<div class="o01ib-cp ro">${K.ic("lock")}<span>${K.esc(bN(K, own))} holds this thread. You can read it.</span><button class="btn sm" data-s-ask="${t.id}">${K.ic("user-check")}Ask for a hand-over</button><button class="btn sm pri" data-s-nt="${t.p}">${K.ic("plus")}New thread</button></div>`;
-    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? (t.real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown") : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : "Written by Moonshine AI") : ""; /* a sample answer is not the AI's own: its line says so below */
-    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from Moonshine</b>${(d || t).why ? (d || t).why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
+    const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? (t.real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown") : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : `Written by ${K.esc(window.APPBRAND.name)} AI`) : ""; /* a sample answer is not the AI's own: its line says so below */
+    return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from ${K.esc(window.APPBRAND.name)}</b>${(d || t).why ? (d || t).why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
       ${Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
         <button class="btn icon sm" data-s-smp="A file goes with a connected account: none is connected (sample)" data-tip="Attach a file" aria-label="Attach a file">${K.ic("paperclip")}</button>
         ${Q.draft ? `<button class="btn sm" data-s-suggest="shorter" data-tip="Suggest a shorter reply">${K.ic("scissors")}Shorter</button><button class="btn sm" data-s-suggest="friendly" data-tip="Suggest another reply">${K.ic("refresh-cw")}Another</button><button class="btn sm" data-s-undraft>Discard</button>`
-          : `<button class="btn sm" ${d ? "data-s-draft" : `data-s-suggest="friendly"`} data-tip="Put Moonshine's draft in the box">${K.ic("sparkles")}Draft${K.kbd("U")}</button>`}
+          : `<button class="btn sm" ${d ? "data-s-draft" : `data-s-suggest="friendly"`} data-tip="Put ${K.esc(window.APPBRAND.name)}'s draft in the box">${K.ic("sparkles")}Draft${K.kbd("U")}</button>`}
         <button class="btn sm pri" data-s-send>${K.ic("send")}Send${Q.draft ? K.kbd("mod ↵") : ""}</button></div></div>`;
   }
   function conversation(K, X, t) {
@@ -398,7 +398,7 @@
   function fitLine(K, X, t) {
     const f = FIT[t.id]; if (!f) fitAsk(K, X, t);
     const g = FIT[t.id] || {};
-    const say = g.wait ? "Moonshine reads the application…" : g.fail ? "The AI step was not reached: the reading below is the app's own." : g.need ? `The app fits this person to one open need: ${g.need.need}${g.score != null ? `, ${g.score}/10` : ""}.${g.reason ? " " + g.reason : ""}` : `The app fits this person to no open need.${g.reason ? " " + g.reason : ""}`;
+    const say = g.wait ? `${window.APPBRAND.name} reads the application…` : g.fail ? "The AI step was not reached: the reading below is the app's own." : g.need ? `The app fits this person to one open need: ${g.need.need}${g.score != null ? `, ${g.score}/10` : ""}.${g.reason ? " " + g.reason : ""}` : `The app fits this person to no open need.${g.reason ? " " + g.reason : ""}`;
     return `<p class="muted o01ib-pm" role="status">${K.esc(say)}</p>${g.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`;
   }
 
@@ -407,7 +407,7 @@
     const p = K.P[t.p], n = needOf(t), M = X.model, c = C(t), prop = !n && t.kind && X.needOpen(X.open) ? X.open : null, rn = n || prop, real = rn && rn.i === X.open.i;
     const ed = (p.education || [])[0] || {};
     const before = []; t.msgs.forEach((m, i) => { if (m.by != null && m.by !== "them" && !before.some(b => b.by === m.by)) before.push({ by: m.by, d: dayOf(t, i), via: m.via }); });
-    const crit = !real ? `<p class="muted o01ib-pm">Moonshine reads this person against the need once its criteria are set.</p>` : `<div class="o01ib-crs">${M.crit.map(cr => { const r = M.read(p, cr), v = EV[r.status] || EV.not_stated; return `<div class="o01ib-cr"><span class="o01mk t-${v[0]}">${K.ic(v[1])}</span><span class="t" data-tip="${K.esc(r.ev)}">${K.esc(cr.name)}</span><b class="num">${cr.must ? (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes") : r.v + "/10"}</b>${r.computed ? "" : `<em class="num" data-tip="How sure Moonshine is of this reading">${pc(r.sure)}%</em>`}</div>`; }).join("")}</div>`;
+    const crit = !real ? `<p class="muted o01ib-pm">${K.esc(window.APPBRAND.name)} reads this person against the need once its criteria are set.</p>` : `<div class="o01ib-crs">${M.crit.map(cr => { const r = M.read(p, cr), v = EV[r.status] || EV.not_stated; return `<div class="o01ib-cr"><span class="o01mk t-${v[0]}">${K.ic(v[1])}</span><span class="t" data-tip="${K.esc(r.ev)}">${K.esc(cr.name)}</span><b class="num">${cr.must ? (r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes") : r.v + "/10"}</b>${r.computed ? "" : `<em class="num" data-tip="How sure ${K.esc(window.APPBRAND.name)} is of this reading">${pc(r.sure)}%</em>`}</div>`; }).join("")}</div>`;
     const sec = (id, title, body) => `<h3 class="o01ib-ph"><button data-s-sec="${id}" aria-expanded="${!!Q.sec[id]}">${K.ic(Q.sec[id] ? "chevron-down" : "chevron-right")}<span>${title}</span></button></h3>${Q.sec[id] ? body : ""}`;
     const fact = (ic, k, v) => v ? `<div class="o01ib-fx">${K.ic(ic)}<span class="o01ib-fk">${k}</span><span class="o01ib-fv">${v}</span></div>` : "";
     const pms = pneeds(K, p);
@@ -433,7 +433,7 @@
   function sheet(K, X, t) {
     const p = K.P[t.p], pick = Q.pick != null ? X.needs[Q.pick] : null;
     return `<div class="o01ov" data-s-shut><div class="o01sheet o01ib-sh"><header><span class="tile sm t-soft">${K.ic("briefcase")}</span><h2>Add ${K.esc(K.first(p))} to a need</h2><span class="sp"></span><button class="btn icon sm" data-s-shut data-tip="Close  Esc" aria-label="Close">${K.ic("x")}</button></header>
-      <div class="o01ib-shb">${X.openNeeds().map(o => o.n).map(n => { const r = n.i === X.open.i; return `<button class="o01ib-so ${Q.pick === n.i ? "on" : ""}" data-s-pick="${n.i}" aria-pressed="${Q.pick === n.i}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></span>${K.bfaces(n.own, 22)}${r ? `<span class="o01ib-sf">${K.ring(p, 32)}<small>Moonshine read<br>the profile</small></span>` : `<span class="o01ib-sf z"><small>Read after<br>you add</small></span>`}<i class="o01ib-rb"></i></button>`; }).join("")}</div>
+      <div class="o01ib-shb">${X.openNeeds().map(o => o.n).map(n => { const r = n.i === X.open.i; return `<button class="o01ib-so ${Q.pick === n.i ? "on" : ""}" data-s-pick="${n.i}" aria-pressed="${Q.pick === n.i}">${LG(K, n, "")}<span class="t"><b>${K.esc(n.need)}</b><small>${K.esc(n.client)} · ${K.esc(n.clientTeam)}</small></span>${K.bfaces(n.own, 22)}${r ? `<span class="o01ib-sf">${K.ring(p, 32)}<small>${K.esc(window.APPBRAND.name)} read<br>the profile</small></span>` : `<span class="o01ib-sf z"><small>Read after<br>you add</small></span>`}<i class="o01ib-rb"></i></button>`; }).join("")}</div>
       <footer><span class="muted">${K.ic("shield-check")}Nothing is sent. The person joins the need as Selected.</span><span class="sp"></span><button class="btn" data-s-shut>Cancel</button><button class="btn pri" data-s-addok ${pick ? "" : "disabled"}>${K.ic("plus")}${pick ? `Add to ${K.esc(pick.need)}` : "Pick a need"}</button></footer></div></div>`;
   }
 

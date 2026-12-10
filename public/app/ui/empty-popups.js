@@ -41,7 +41,7 @@
   /* ---------------- Start from a request in CRM ---------------- */
   function crm(from) {
     if (window.O01X) void window.O01X.team; /* starts the team read once (data.js), so "Mine only" knows the signed-in person */
-    const el = open("crm", from, { w: 700, icon: "database", title: "Start from a CRM request", sub: "The open requests, copied from the CRM", foot: "Moonshine reads the job description and writes the search for you.", go: "Start the need", goIc: "arrow-right",
+    const el = open("crm", from, { w: 700, icon: "database", title: "Start from a CRM request", sub: "The open requests, copied from the CRM", foot: `${window.APPBRAND.name} reads the job description and writes the search for you.`, go: "Start the need", goIc: "arrow-right",
       body: `<div class="e29-bar"><label class="e29-in">${ic("search")}<input data-ep-q placeholder="Find a request by its title or its client" aria-label="Find a request by its title or its client" autocomplete="off"></label>
         <label class="e29-sel"><span data-ep-cname>All clients</span><select data-ep-client aria-label="Client"><option value="">All clients</option></select>${ic("chevron-down")}</label><button class="btn sm e29-chip" data-ep-mine aria-pressed="false">${ic("user")}Mine only</button></div>
         <div class="e29-rows" role="radiogroup" aria-label="Open requests" data-ep-rows><p class="e29-wait">${ic("loader")}Reading the open requests of the copy</p></div><span class="e29-more" data-ep-more></span>` });
@@ -50,7 +50,7 @@
     const line = l => ({ id: l.id, t: l.title || "Untitled request", c: (l.client && l.client.name) || "", cid: (l.client && l.client.id) || "", d: day(l.received), place: l.place || null, mgr: l.manager && l.manager.id != null ? String(l.manager.id) : null });
     const draw = () => { const box = el.querySelector("[data-ep-rows]"), more = el.querySelector("[data-ep-more]");
       box.innerHTML = S.rows.length ? S.rows.map((r, i) => `<div class="e29-rq ${S.pick === r.id ? "on" : ""}" role="radio" tabindex="${S.pick === r.id || (!S.pick && !i) ? 0 : -1}" aria-checked="${S.pick === r.id}" data-ep-row="${esc(r.id)}"><i class="e29-rd"></i><span class="e29-lg">${esc((r.c || r.t || "?").trim()[0].toUpperCase())}</span><span class="e29-2"><b>${esc(r.t)}</b><span>${esc([r.c || "No client in the CRM", r.d ? "received " + r.d : ""].filter(Boolean).join(" · "))}</span></span></div>`).join("")
-        : `<p class="e29-wait">${ic("search-x")}${S.mine && !me() ? "Moonshine does not know yet which requests are yours." : "No open request matches."}</p>`;
+        : `<p class="e29-wait">${ic("search-x")}${S.mine && !me() ? `${esc(window.APPBRAND.name)} does not know yet which requests are yours.` : "No open request matches."}</p>`;
       more.textContent = S.rows.length ? `${S.rows.length} of ${S.total} shown.${S.total > S.rows.length ? " Type to find another one." : ""}` : "";
       goOn(el, !!S.pick && S.rows.some(r => r.id === S.pick)); if (K()) K().icons(); };
     const ask = async () => { const tok = ++S.tok;
@@ -83,7 +83,7 @@
   /* ---------------- From a job description ---------------- */
   const MAXB = 20 * 1024 * 1024, KINDS = /\.(pdf|docx?|pptx?)$/i, TEXTS = /\.(txt|md|text)$/i;
   function jd(from) {
-    const el = open("jd", from, { w: 620, icon: "file-text", title: "Start from a job description", sub: "Paste the text or drop the file. Moonshine reads it and writes the search.", foot: "Nothing is searched yet: you check the search first.", go: "Read it", goIc: "sparkles",
+    const el = open("jd", from, { w: 620, icon: "file-text", title: "Start from a job description", sub: `Paste the text or drop the file. ${window.APPBRAND.name} reads it and writes the search.`, foot: "Nothing is searched yet: you check the search first.", go: "Read it", goIc: "sparkles",
       body: `<div class="e29-fld"><label class="e29-lab" for="e29-cl">Client</label><div class="e29-combo"><label class="e29-in">${ic("building-2")}<input id="e29-cl" data-ep-cl placeholder="Find the client in the CRM" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="e29-cll">${ic("chevron-down")}</label><div class="e29-list2" id="e29-cll" role="listbox" data-ep-cll hidden></div></div></div>
         <div class="e29-fld"><label class="e29-lab" for="e29-ta">Job description</label><textarea id="e29-ta" class="e29-ta" data-ep-ta placeholder="Paste the job description here, in French, Dutch or English."></textarea></div>
         <div class="e29-drop" data-ep-drop>${ic("paperclip")}<span class="t"><b>Or drop a file here</b><small data-ep-fs>PDF, Word or PowerPoint, up to 20 MB</small></span><span class="sp"></span><button class="btn sm" data-ep-file>Choose a file</button><input type="file" data-ep-inp accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.md" hidden></div>` });

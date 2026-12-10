@@ -10,6 +10,7 @@
 
 import { WORDS } from "../../../../src/contracts/index.mjs";
 import { VISIBLE_NEEDS_CTE, isoSql } from "./sql.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const UNDO_SECONDS = 6;
 export const TOAST_RULES = [
@@ -19,7 +20,7 @@ export const TOAST_RULES = [
   { kind: "failure", label: "Failure, with Retry", seconds: null, action: "Retry" },
 ];
 export const FEEDBACK_WORDS = {
-  undone: "Undone", notSaved: WORDS.notSaved, dryRunLine: WORDS.dryRunLine, neverSendsAlone: "Moonshine never sends without this click.",
+  undone: "Undone", notSaved: WORDS.notSaved, dryRunLine: WORDS.dryRunLine, neverSendsAlone: `${productName()} never sends without this click.`,
 };
 const PRODUCT_OF_CHANNEL = `case d.channel when 'LinkedIn' then 'LinkedIn' when 'InMail' then 'LinkedIn Recruiter' else 'Outlook' end`;
 

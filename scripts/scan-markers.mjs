@@ -134,6 +134,8 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   const allowIds = new Set(loadJson(join(REPO, "scan/allow-ids.json"), { ids: [] }).ids);
   const allowPics = loadJson(join(REPO, "scan/allow-pictures.json"), { pictures: [] }).pictures.map(globRe);
   const allowFiles = loadJson(env.MS_ALLOW_FILES || join(REPO, "scan/allow-files.json"), { files: [] }).files;
+  /* the one picture the settings name as the product's logo (product.logo, a file under brand/) is the copy's own picture: allowed */
+  const settingsLogo = (() => { try { const m = /^\s+logo:\s*["']?(brand\/[^\s"'#]+)/m.exec(readFileSync(join(REPO, "moonshine.settings.yaml"), "utf8")); return m ? m[1] : null; } catch { return null; } })();
   const invented = loadJson(join(REPO, "sample/invented-names.json"), null);
   const inventedNames = new Set(invented ? (Array.isArray(invented) ? invented : invented.names || []) : []);
   for (const n of loadJson(join(REPO, "scan/invented-names-used.json"), { names: [] }).names) inventedNames.add(n);
@@ -168,7 +170,7 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   const vendorTops = new Map();
   for (const f of files) {
     const b = basename(f);
-    if (counts.has("pictures not on the allow-list") && PICTURE.test(f) && !allowPics.some((r) => r.test(f)) && !allowedIn(f, "pictures not on the allow-list")) add("pictures not on the allow-list", f);
+    if (counts.has("pictures not on the allow-list") && PICTURE.test(f) && !allowPics.some((r) => r.test(f)) && !allowedIn(f, "pictures not on the allow-list") && f !== settingsLogo) add("pictures not on the allow-list", f);
     if (counts.has("build records") && BUILD_RECORD.some((r) => r.test(f)) && !allowedIn(f, "build records")) add("build records", f);
     if (counts.has("test data not stating invented data") && TESTDATA_NAME.test(b) && !allowedIn(f, "test data not stating invented data")) {
       let head = "";

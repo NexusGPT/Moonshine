@@ -4,6 +4,7 @@
 
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export async function addRuleOfContact({ tx, me, input, at }) {
   if ((input.scope === "team") !== (input.teamId !== null)) throw refuse("invalid", "A team rule names its team; a firm rule names none.", "teamId");
@@ -12,7 +13,7 @@ export async function addRuleOfContact({ tx, me, input, at }) {
   const found = t.kind === "person"
     ? await tx.query("select id from person where id = $1", [t.personId])
     : await tx.query("select id from client where id = $1", [t.clientId]);
-  if (!found.rows.length) throw refuse("not-found", t.kind === "person" ? "This person is not in Moonshine." : "This client is not on the list.", "target");
+  if (!found.rows.length) throw refuse("not-found", t.kind === "person" ? `This person is not in ${productName()}.` : "This client is not on the list.", "target");
   const targetId = t.kind === "person" ? t.personId : t.clientId;
   const idKey = t.kind === "person" ? "personId" : "clientId";
   const dup = await tx.query(

@@ -10,13 +10,14 @@ import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 import { accountFor } from "./ownership.mjs";
 import { toIsoTime } from "./time.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 /**
  * @param {{ memberId: string, accounts: object[], threadId: string, unipileThreadId?: string|null, cursor?: string|null }} input
  */
 export async function listEmails({ memberId, accounts, threadId, unipileThreadId = null, cursor = null } = {}, env = process.env) {
   const account = accountFor(memberId, accounts, "Outlook");
-  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", "The Moonshine thread id is required");
+  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", `The ${productName()} thread id is required`);
   const answer = await callUnipile("/api/v1/emails", {
     query: { account_id: account.unipileAccountId, limit: PAGE_SIZE, cursor: cursor ?? undefined, thread_id: unipileThreadId ?? undefined },
     label: "the mails of your Outlook account",

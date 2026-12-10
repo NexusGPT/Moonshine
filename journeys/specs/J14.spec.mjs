@@ -16,6 +16,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { crmWord } from "../lib/crm-word.mjs";
+import { productName } from "../lib/product-name.mjs";
 
 const CRM_WORD = crmWord(process.cwd()); // the CRM product's word, found at run time (journeys/lib/crm-word.mjs); never written here
 
@@ -53,7 +54,7 @@ const LOC = {
   dryText: ["text", "Not sent: dry run", "screen-profile.js:199|Not sent: dry run", "profile-messages", true],
   noteBox: ["css", "[data-pf-note]", "screen-profile.js:257|data-pf-note", "profile-notes", true],
   noteAdd: ["css", "[data-pf-addnote]", "screen-profile.js:257|data-pf-addnote", "profile-notes", true],
-  crmWould: ["text", "Moonshine would create this candidate record", "screen-profile.js:219|would create this candidate record", "profile-crm", true],
+  crmWould: ["text", productName() + " would create this candidate record", "screen-profile.js:219|would create this candidate record", "profile-crm", true],
   crmAdd: ["css", ".o01pf-wide[data-pf-crm]", "screen-profile.js:222|o01pf-wide", "profile-crm", true],
   inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "screen-profile.js:98|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
   nextToast: ["css", "[data-pf-nx]", "screen-profile.js:88|data-pf-nx", "profile", true],

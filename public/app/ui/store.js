@@ -147,7 +147,7 @@
         if (r.status === 409) throw new Error("the save met a newer change twice");
         /* The
            refusal is final: nothing is saved or sent again from this tab (no retry, no other key), and the badge says so with a Reload button */
-        if (r.status === 426) { OLDER = true; dirty.clear(); Object.keys(OVR).forEach(k => delete OVR[k]); clearTimeout(timer); online = false; lastError = OLDER_LINE; break; }
+        if (r.status === 426) { OLDER = true; dirty.clear(); Object.keys(OVR).forEach(k => delete OVR[k]); clearTimeout(timer); online = false; lastError = OLDER_LINE(); break; }
         if (!r.ok) throw new Error("the save answered " + r.status);
         delete OVR[key]; online = true; lastError = null;
       } catch (e) { dirty.add(key); online = false; lastError = String((e && e.message) || e); failed = true; break; }
@@ -248,7 +248,7 @@
   function saveBody(key, value) { if (OFF || OLDER || !(key in docs) || !value || typeof value !== "object") return; OVR[key] = JSON.parse(JSON.stringify(value)); dirty.add(key); clearTimeout(timer); timer = setTimeout(flush, 400); badge(); }
   const readCopy = key => { if (!(key in seen)) return null; let v = null; try { v = JSON.parse(seen[key]); } catch (e) { return null; } return v && typeof v === "object" && v.v === ver[key] ? v : null; };
   const GEN = 2; /* the generation of this code, sent with every save; server/app/routes/v3/state.mjs MIN_GEN changes with it */
-  let OLDER = false; const OLDER_LINE = "This tab runs an older Moonshine. Reload to keep working."; 
+  let OLDER = false; const OLDER_LINE = () => "This tab runs an older " + ((window.APPBRAND && window.APPBRAND.name) || "app") + ". Reload to keep working."; 
   const NID = "uid", uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
   function keepById(base, mine, theirs, idOf) {
     const B = new Map(), T = new Map(), merged = theirs.slice(), map = new Map(), added = new Set(), id = x => { try { const k = idOf(x); return k == null ? null : String(k); } catch (e) { return null; } };
@@ -279,7 +279,7 @@
     let el = document.getElementById("app-store-badge");
     if (OLDER) { let o = document.getElementById("app-store-badge"); if (!o) { o = document.createElement("div"); o.id = "app-store-badge"; document.body.appendChild(o); }
       o.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;font:500 12px/1.3 Inter,system-ui,sans-serif;background:#111827;color:#fff;border-radius:8px;padding:6px 6px 6px 10px;box-shadow:0 4px 14px rgba(0,0,0,.18);display:flex;align-items:center;gap:10px";
-      if (o.dataset.older !== "1") { o.dataset.older = "1"; o.setAttribute("role", "alert"); o.textContent = ""; const t = document.createElement("span"); t.textContent = OLDER_LINE; const b = document.createElement("button"); b.type = "button"; b.textContent = "Reload";
+      if (o.dataset.older !== "1") { o.dataset.older = "1"; o.setAttribute("role", "alert"); o.textContent = ""; const t = document.createElement("span"); t.textContent = OLDER_LINE(); const b = document.createElement("button"); b.type = "button"; b.textContent = "Reload";
         b.style.cssText = "font:600 12px/1 Inter,system-ui,sans-serif;background:#fff;color:#111827;border:0;border-radius:6px;padding:5px 9px;cursor:pointer"; b.addEventListener("click", () => location.reload()); o.appendChild(t); o.appendChild(b); }
       return; }
     /* the page in its real mode (data.js, window.O01MODE) that could not read the app's data, or a stored document it could not read */
@@ -291,7 +291,7 @@
     if (!bad) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "app-store-badge"; el.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;font:500 12px/1.3 Inter,system-ui,sans-serif;background:#111827;color:#fff;border-radius:8px;padding:6px 10px;box-shadow:0 4px 14px rgba(0,0,0,.18)"; document.body.appendChild(el); }
     el.setAttribute("role", "status"); el.dataset.storeLine = unread ? "unread" : dirty.size ? "unsaved" : "sample";
-    el.textContent = dirty.size ? "Not saved yet. Moonshine tries again." : crmOnly ? "The CRM's state could not be read. Your own data is shown." : unread ? "The app's data could not be read." : "Shown from the sample data: the database did not answer.";
+    el.textContent = dirty.size ? "Not saved yet. " + ((window.APPBRAND && window.APPBRAND.name) || "The app") + " tries again." : crmOnly ? "The CRM's state could not be read. Your own data is shown." : unread ? "The app's data could not be read." : "Shown from the sample data: the database did not answer.";
   }
   async function ai(name, body) {
     const r = await fetch(API + "ai/" + encodeURIComponent(name), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });

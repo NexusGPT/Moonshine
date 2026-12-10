@@ -53,14 +53,14 @@
   }
   function weightsHtml(c, found) {
     const sec = body => `<div class="o01cl2r-sec"><h4>What this team values</h4>${body}</div>`;
-    if (!found) return sec(`<div class="o01cl2r-none">No need of Moonshine for this team yet, so there are no criteria and no weights to show.</div>`);
+    if (!found) return sec(`<div class="o01cl2r-none">No need of ${esc(window.APPBRAND.name)} for this team yet, so there are no criteria and no weights to show.</div>`);
     /* open-rule (HISTORY): the newest need of the team may be closed; its criteria still say what the team values, and its name carries the Needs page's text */
     const cl = c.X && typeof c.X.needClosed === "function" ? c.X.needClosed(found.n) : null;
     const nm = `<b data-cl2r-wneed>${esc(found.n.need)}</b>${cl ? ` <span class="pill t-${cl.tone === "ink" ? "ink" : "mute"}" data-cl2r-closed>${esc(cl.text)}</span>` : ""}`, cr = criteriaOf(c, found.n);
-    if (!cr) return sec(`<div class="o01cl2r-from">From ${nm}, the newest need of this team in Moonshine</div><div class="o01cl2r-none">No criteria and no weights are kept for this need yet.</div>`);
+    if (!cr) return sec(`<div class="o01cl2r-from">From ${nm}, the newest need of this team in ${esc(window.APPBRAND.name)}</div><div class="o01cl2r-none">No criteria and no weights are kept for this need yet.</div>`);
     const sc = cr.list.filter(x => !x.must && x.w > 0).sort((a, b) => b.w - a.w || String(a.name).localeCompare(String(b.name))), mu = cr.list.filter(x => x.must), tot = sc.reduce((a, x) => a + x.w, 0) || 1; let acc = 0;
     const bars = sc.map((x, i) => { const v = i === sc.length - 1 ? Math.max(0, 100 - acc) : Math.round(100 * x.w / tot); acc += v; return `<div class="o01cl2-bar" data-cl2r-w="${v}"><span>${esc(x.name)}</span><b>${v}%</b><i><u class="k" style="width:${v}%"></u></i></div>`; }).join("");
-    return sec(`<div class="o01cl2r-from">From ${nm}, the newest need of this team in Moonshine</div>${bars}${mu.length ? `<div class="o01cl2r-must">Must-have ${mu.map(x => `<span class="pill t-ink">${esc(x.name)}</span>`).join("")}</div>` : ""}${!sc.length && !mu.length ? `<div class="o01cl2r-none">No criteria are kept for this need yet.</div>` : ""}`);
+    return sec(`<div class="o01cl2r-from">From ${nm}, the newest need of this team in ${esc(window.APPBRAND.name)}</div>${bars}${mu.length ? `<div class="o01cl2r-must">Must-have ${mu.map(x => `<span class="pill t-ink">${esc(x.name)}</span>`).join("")}</div>` : ""}${!sc.length && !mu.length ? `<div class="o01cl2r-none">No criteria are kept for this need yet.</div>` : ""}`);
   }
   function teamCard(c, t, found, noWhen) {
     const cs = live(c).filter(x => teamOf(x) === t.name), d = c.doc().decides, go = (t.byOutcome && t.byOutcome.go) || 0;
@@ -114,13 +114,13 @@
   function noteCard(c, n, fresh) {
     return `<article class="card o01nt-cd o01cl2r-note ${n.src}${fresh ? " o01cl2r-rise" : ""}" data-cl2r-note="${n.src}" data-id="${esc(n.id)}"><header><b>${esc(n.title)}</b>${n.src === "app" ? `<button class="o01cl2-db" data-cl2r-nrm="${esc(n.id)}" data-tip="Remove this note" aria-label="Remove this note">${ic(c, "trash-2")}</button>` : ""}</header>
       <p class="o01cl2r-nbody">${esc(n.text)}</p>${n.text.length > 260 ? `<button class="o01cl2r-nmore" data-cl2r-nmore aria-expanded="false">Show more</button>` : ""}
-      <footer>${P.av(n.who, 18)}<span class="who">${esc(n.who)}</span><span class="o01cl2r-src">${n.src === "crm" ? "CRM" : "Kept in Moonshine"}</span><span class="sp"></span><time>${esc(when(n.at))}</time></footer></article>`;
+      <footer>${P.av(n.who, 18)}<span class="who">${esc(n.who)}</span><span class="o01cl2r-src">${n.src === "crm" ? "CRM" : `Kept in ${esc(window.APPBRAND.name)}`}</span><span class="sp"></span><time>${esc(when(n.at))}</time></footer></article>`;
   }
   function notesHtml(c) {
     sync(c); const all = allNotes(c).sort((a, b) => String(b.at).localeCompare(String(a.at))), nb = all.filter(x => x.src === "crm").length, na = all.length - nb;
-    const chips = [{ id: "all", label: "All", n: all.length }, { id: "crm", label: "From CRM", n: nb }, { id: "app", label: "Kept in Moonshine", n: na }];
+    const chips = [{ id: "all", label: "All", n: all.length }, { id: "crm", label: "From CRM", n: nb }, { id: "app", label: `Kept in ${window.APPBRAND.name}`, n: na }];
     const comp = `<section class="card o01nt-cd o01cl2r-rise" data-cl2r-comp ${S.compose ? "" : "hidden"}>${P.head("pen-line", "New note", "")}<div class="o01cl2r-comp"><input class="o01cl2r-in" data-cl2r-ntitle maxlength="${TITLE_MAX}" placeholder="Title (optional)" aria-label="Title of the note" value="${esc(S.ntitle)}"><textarea class="o01cl2r-ta" data-cl2r-ntext maxlength="${NOTE_MAX}" placeholder="What did you learn about this client?" aria-label="Text of the note">${esc(S.ntext)}</textarea>
-      <div class="o01cl2r-ch"><span>Kept in Moonshine only. Nothing is sent to the CRM.</span><span class="sp"></span><button class="btn sm" data-cl2r-ncancel>Cancel</button><button class="btn sm pri" data-cl2r-nsave ${S.ntext.trim() ? "" : "disabled"}>Save note</button></div></div></section>`;
+      <div class="o01cl2r-ch"><span>Kept in ${esc(window.APPBRAND.name)} only. Nothing is sent to the CRM.</span><span class="sp"></span><button class="btn sm" data-cl2r-ncancel>Cancel</button><button class="btn sm pri" data-cl2r-nsave ${S.ntext.trim() ? "" : "disabled"}>Save note</button></div></div></section>`;
     const lim = c.rec.activity.total > c.rec.activity.rows.length;
     const list = all.length ? `<div class="o01cl2r-notes">${all.map(n => noteCard(c, n, false)).join("")}</div>` : P.card("", noneBox(c, "sticky-note", "No note yet", "The CRM holds no note for this client and nobody wrote one here.", `<button class="btn sm pri" data-cl2r-newnote>${ic(c, "plus")}New note</button>`));
     return `<div class="o01cl2r"><div class="o01cl2r-bar">${chipsHtml(chips, S.nchip, "data-cl2r-nchip")}<span class="sp"></span><button class="btn sm" data-cl2r-newnote>${ic(c, "plus")}New note</button></div>${comp}${list}<div class="o01cl2r-none" data-cl2r-nnone hidden>No note in this list.</div>${lim ? `<div class="o01cl2r-foot">The CRM's notes are read in the latest ${c.rec.activity.rows.length} of ${c.rec.activity.total} lines of its activity.</div>` : ""}</div>`;
@@ -167,7 +167,7 @@
   async function download(c, root, id) {
     const f = c.doc().files.find(x => x.id === id); if (!f) return;
     try { const u = await bytesOf(c, f), url = URL.createObjectURL(new Blob([u], { type: f.mime || "application/octet-stream" })), a = document.createElement("a"); a.href = url; a.download = f.name; root.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000); }
-    catch (e) { setFileNote(root, `“${f.name}” could not be read from Moonshine. Try again in a moment.`); }
+    catch (e) { setFileNote(root, `“${f.name}” could not be read from ${window.APPBRAND.name}. Try again in a moment.`); }
   }
   function removeFile(c, id) {
     const d = c.doc(), i = d.files.findIndex(x => x.id === id); if (i < 0) return; const f = d.files[i], ST = window.AppStore;
@@ -192,9 +192,9 @@
   function filesHtml(c) {
     sync(c); const fs = c.doc().files.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const rows = fs.map(f => P.row(P.ib("file-text"), esc(f.name), esc(`${fmtSize(f.size)} · added by ${f.by || "someone"} · ${when(f.at)}`),
-      `<span class="o01cl2r-fa"><button class="o01cl2-db" data-cl2r-dl="${esc(f.id)}" data-tip="Download" aria-label="Download ${esc(f.name)}">${ic(c, "download")}</button><button class="o01cl2-db" data-cl2r-rm="${esc(f.id)}" data-tip="Remove from Moonshine" aria-label="Remove ${esc(f.name)}">${ic(c, "trash-2")}</button></span>`, `data-cl2r-file="${esc(f.id)}"`)).join("");
+      `<span class="o01cl2r-fa"><button class="o01cl2-db" data-cl2r-dl="${esc(f.id)}" data-tip="Download" aria-label="Download ${esc(f.name)}">${ic(c, "download")}</button><button class="o01cl2-db" data-cl2r-rm="${esc(f.id)}" data-tip="Remove from ${esc(window.APPBRAND.name)}" aria-label="Remove ${esc(f.name)}">${ic(c, "trash-2")}</button></span>`, `data-cl2r-file="${esc(f.id)}"`)).join("");
     return `<div class="o01cl2r">${P.card(P.head("folder", "Files", fs.length, `<button class="btn xs" data-cl2r-upload>${ic(c, "upload")}Upload</button><input type="file" multiple hidden data-cl2r-input>`),
-      `<div class="o01cl2r-notice" data-cl2r-fnotice role="status" aria-live="polite" ${S.fnote ? "" : "hidden"}>${ic(c, "circle-alert")}<span>${esc(S.fnote)}</span></div>${rows ? `<div class="o01cl2-rows o01cl2r-files">${rows}</div>` : ""}<div class="o01cl2r-drop" data-cl2r-drop tabindex="0" role="button" aria-label="Choose a file to keep in Moonshine"><b>Drop a file here</b><small>or choose one from this computer. Files stay in Moonshine; up to 5 MB each.</small></div>`, 'data-cl2-card="files-tab"')}</div>`;
+      `<div class="o01cl2r-notice" data-cl2r-fnotice role="status" aria-live="polite" ${S.fnote ? "" : "hidden"}>${ic(c, "circle-alert")}<span>${esc(S.fnote)}</span></div>${rows ? `<div class="o01cl2-rows o01cl2r-files">${rows}</div>` : ""}<div class="o01cl2r-drop" data-cl2r-drop tabindex="0" role="button" aria-label="Choose a file to keep in ${esc(window.APPBRAND.name)}"><b>Drop a file here</b><small>or choose one from this computer. Files stay in ${esc(window.APPBRAND.name)}; up to 5 MB each.</small></div>`, 'data-cl2-card="files-tab"')}</div>`;
   }
 
   /* ================= the mount: every listener sits on the tab's root ================= */

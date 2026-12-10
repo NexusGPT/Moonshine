@@ -23,6 +23,8 @@
   /* A word matches where a word of the text STARTS.
      A word written with "=" in front ("=leed", "=leed ap") is matched as a whole word, exactly, with no plural, whatever its length,
      so "=leed" finds "LEED" and "LEED-certified" and never "Leeds". The "=" is never shown: found words and sentences drop it. */
+  /* the product's name of the settings (ui/words.js), in the words a person reads; the product's own name where no page set one */
+  const PN = () => (root.APPBRAND && root.APPBRAND.name) || "Moonshine";
   const EXACT = /^\s*=\s*/, bare = w => String(w).replace(EXACT, "");
   const hasR0 = (text, w) => { const exact = EXACT.test(String(w)), k = fold(bare(w)).trim(); if (!k) return false; const short = k.split(/\s+/).pop().length <= 3;
     return new RegExp("(^|[^a-z0-9])" + esc(k) + (exact ? "(?=$|[^a-z0-9])" : short ? "(?:'?s)?(?=$|[^a-z0-9])" : "")).test(text); };
@@ -102,11 +104,11 @@
   function read(part, P, ctx, prev) {
     const src = part.only ? prev.find(o => o && o.kind === "calc" && o.measure === "years") : null;
     const roles = src ? src.kept : P.roles.map(r => r.i), secs = (part.secs && part.secs.length ? part.secs : ["exp"]);
-    if (src && !roles.length) return { kind: "read", v: 0, label: "nothing to read", why: "the computed filter keeps no role, so Moonshine reads nothing", skipped: true, roles: [], secs, pts: 0, pass: false };
+    if (src && !roles.length) return { kind: "read", v: 0, label: "nothing to read", why: `the computed filter keeps no role, so ${PN()} reads nothing`, skipped: true, roles: [], secs, pts: 0, pass: false };
     const got = ctx && ctx.readings ? ctx.readings[part.key] : undefined, pending = got == null, v = pending ? 0 : Math.max(0, Math.min(10, +got));
     const where = secs.map(s => SEC[s] || s).join(", ") + (src ? `, only the ${roles.length} kept role${roles.length === 1 ? "" : "s"}` : "");
     const lv = pending ? null : [...(part.levels || [])].sort((a, b) => a.s - b.s).filter(l => v >= l.s).pop();
-    return { kind: "read", v, label: pending ? "not read yet" : `level ${v}`, why: pending ? `Moonshine reads ${where} when asked` : `read in ${where}${lv && lv.t ? `: ${lv.t}` : ""}`, pending, roles, secs, pts: v, pass: !pending && v >= (part.min == null ? 5 : part.min) };
+    return { kind: "read", v, label: pending ? "not read yet" : `level ${v}`, why: pending ? `${PN()} reads ${where} when asked` : `read in ${where}${lv && lv.t ? `: ${lv.t}` : ""}`, pending, roles, secs, pts: v, pass: !pending && v >= (part.min == null ? 5 : part.min) };
   }
   const part = (pt, P, ctx, prev) => pt.kind === "read" ? read(pt, profile(P, ctx), ctx || {}, prev || []) : calc(pt, profile(P, ctx));
 
@@ -153,7 +155,7 @@
   function logic(pt) { const gs = (pt.groups || []).filter(g => words(g).length); return gs.map(g => (g.not ? "not " : "") + (gs.length > 1 ? `(${orList(g)})` : orList(g))).join(pt.join === "or" ? " or " : " and "); }
   function sentence(pt) {
     const secs = (pt.secs && pt.secs.length ? pt.secs : Object.keys(SEC)).map(s => SEC[s] || s).join(", "), lg = logic(pt);
-    if (pt.kind === "read") return `Moonshine reads ${(pt.secs && pt.secs.length ? pt.secs : ["exp"]).map(s => SEC[s] || s).join(", ")}${pt.only ? ", only the roles the computed rule keeps" : ""}${pt.ask ? `, for: ${pt.ask}` : ""}`;
+    if (pt.kind === "read") return `${PN()} reads ${(pt.secs && pt.secs.length ? pt.secs : ["exp"]).map(s => SEC[s] || s).join(", ")}${pt.only ? ", only the roles the computed rule keeps" : ""}${pt.ask ? `, for: ${pt.ask}` : ""}`;
     return ({ years: `Sums the years of the roles that mention ${lg || "any word"}`, total: "Sums the years of every role", level: "Reads the seniority level of the current role",
       found: `Counts how many of these are found in ${secs}: ${lg}`, flag: `Checks in ${secs}: ${lg}` })[pt.measure || "years"];
   }

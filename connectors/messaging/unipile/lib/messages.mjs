@@ -11,6 +11,7 @@ import { PAGE_SIZE } from "./constants.mjs";
 import { UnipileAdapterError } from "./errors.mjs";
 import { accountById } from "./ownership.mjs";
 import { toIsoTime } from "./time.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 /**
  * @param {{ memberId: string, accounts: object[], connectionId: string, unipileChatId: string, threadId: string, cursor?: string|null }} input
@@ -18,7 +19,7 @@ import { toIsoTime } from "./time.mjs";
 export async function listMessages({ memberId, accounts, connectionId, unipileChatId, threadId, cursor = null } = {}, env = process.env) {
   const account = accountById(memberId, accounts, connectionId);
   if (typeof unipileChatId !== "string" || unipileChatId === "") throw new UnipileAdapterError("invalid", "A Unipile chat id is required");
-  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", "The Moonshine thread id is required");
+  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", `The ${productName()} thread id is required`);
   const answer = await callUnipile(`/api/v1/chats/${encodeURIComponent(unipileChatId)}/messages`, {
     query: { limit: PAGE_SIZE, cursor: cursor ?? undefined },
     label: `the messages of a chat of your ${account.product} account`,

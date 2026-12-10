@@ -13,6 +13,7 @@ import { randomUUID } from "node:crypto";
 import { raiseAlert } from "../settings/index.mjs";
 import { PeopleRefusal } from "../people/refusal.mjs";
 import { PEOPLE_TIME_ZONE } from "../../../../src/contracts/screens/api-people.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const SUBJECT_SQL = {
   person: "select id, sample from person where id = $1",
@@ -28,7 +29,7 @@ export async function addNote(tx, { memberId, input, now }) {
   const mentions = [...new Set(input.mentions)];
   const known = new Set((await tx.query(MEMBERS_SQL, [mentions])).rows.map((r) => r.id));
   const unknown = mentions.filter((m) => !known.has(m));
-  if (unknown.length) throw new PeopleRefusal("invalid", `Nobody in Moonshine has the id ${unknown.join(", ")}`, "mentions");
+  if (unknown.length) throw new PeopleRefusal("invalid", `Nobody in ${productName()} has the id ${unknown.join(", ")}`, "mentions");
 
   const noteId = `note-${randomUUID()}`;
   const text = input.text.trim();

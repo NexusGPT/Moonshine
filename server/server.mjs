@@ -96,7 +96,7 @@ const BRAND = path.join(ROOT, "brand");
    green. */
 const uiBuilt = () => existsSync(path.join(DIST, "index.html"));
 const IS_PROD = process.env.NODE_ENV === "production";
-const APP = { name: "Moonshine", slug: "moonshine" };
+const APP = { name: settings.product.name, slug: "moonshine" };
 const VERSION = readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
 
 /* Moonshine: its state lives in Postgres (server/app/db), its API under /api/ is served

@@ -236,7 +236,7 @@ const M = {
       ...by("Interview").map(p => [`<b>Interview with ${esc(p.short)}</b> this week. It is ${H.week.interviews_done} of ${H.week.interviews_target} for your target.`, "Prepare", `data-peek="${idx(p)}"`, "video"]),
       ...bad.map(a => [`<b>${esc(a.name)} stopped.</b> Sign in again to restart it.`, "Sign in", `data-act="soon"`, "plug"]),
     ].filter(Boolean);
-    return `<div class="card fill br"><div class="mh"><span class="tile sm t-blue">${ic("sparkles")}</span><h3>Your brief</h3><span class="muted">Written by Moonshine AI after the 07:00 run</span></div><div class="brl">${L.map(([t, b, attr, i]) => `<div class="brr" ${attr}><span class="tile sm t-soft">${ic(i)}</span><p>${t}</p><button class="btn sm">${b}</button></div>`).join("")}</div></div>`; },
+    return `<div class="card fill br"><div class="mh"><span class="tile sm t-blue">${ic("sparkles")}</span><h3>Your brief</h3><span class="muted">Written by ${esc(BR().name)} AI after the 07:00 run</span></div><div class="brl">${L.map(([t, b, attr, i]) => `<div class="brr" ${attr}><span class="tile sm t-soft">${ic(i)}</span><p>${t}</p><button class="btn sm">${b}</button></div>`).join("")}</div></div>`; },
   chat: (v) => { const hr = new Date().getHours(), g = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening", G = GL(), q = k => G.find(x => x.k === k);
     const parts = [q("new") && `<a ${q("new").attr}>${q("new").v} new people</a>`, q("rep") && `<a ${q("rep").attr}>${q("rep").v} reply</a>`, q("fol") && `<a ${q("fol").attr}>${q("fol").v} follow-ups</a>`].filter(Boolean);
     const sub = v === "next" ? `<p class="hsub">${parts.join(", ").replace(/, (<a [^,]*)$/, " and $1")} wait for you.</p>` : `<p class="hsub">Open a need, or open what waits for you.</p>`;

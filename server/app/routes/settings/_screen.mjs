@@ -10,6 +10,7 @@
    read schema so a payload that drifts from the contract fails here, not in the screen. */
 
 import { resolveCaller, requirePerson, ACCESS_NO_ACCESS } from "../../identity/index.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export async function screenCaller(ctx) {
   const caller = await resolveCaller(ctx);
@@ -27,5 +28,5 @@ export function envelope(screen, payload, schema) {
   return body;
 }
 
-export const NO_ACCESS_MESSAGE = "no access: you are not in the Moonshine group";
-export const NO_ROW_MESSAGE = "finish your first sign-in: Moonshine has no record of you yet";
+export const NO_ACCESS_MESSAGE = `no access: you are not in the ${productName()} group`;
+export const NO_ROW_MESSAGE = `finish your first sign-in: ${productName()} has no record of you yet`;

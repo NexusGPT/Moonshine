@@ -15,7 +15,7 @@
   /* the line under the card's title says when the weights were last calibrated, in the New need step's words ("Calibrated on <day>",
      "Calibrated on this page") */
   const FROM = { team: ["users-round", "Weights of the client team", "Calibrated on 12 November"], hand: ["sliders-horizontal", "Weights set by hand", "Changed just now"], round: ["scale", "Weights from your calibration", "Calibrated on this page"] };
-  const RAMP = ["#eef0f3;color:#5b616b", "#eef0f3;color:#5b616b", "#e7edf4;color:#44566b", "#dcebf9;color:#005fb0", "#cfe5f8;color:#005fb0", "#b9daf5;color:#004a8a", "#9dccf1;color:#004a8a", "#4aa3e6;color:#fff", "#2b92e0;color:#fff", "#1483da;color:#fff", "#0078d7;color:#fff"].map(x => "background:" + x);
+  const RAMP = ["#eef0f3;color:#5b616b", "#eef0f3;color:#5b616b", "#e7edf4;color:#44566b", "color-mix(in srgb, var(--blue) 14%, #fff);color:var(--blue-ink)", "color-mix(in srgb, var(--blue) 19%, #fff);color:var(--blue-ink)", "color-mix(in srgb, var(--blue) 28%, #fff);color:color-mix(in srgb, var(--blue) 60%, #000)", "color-mix(in srgb, var(--blue) 40%, #fff);color:color-mix(in srgb, var(--blue) 60%, #000)", "color-mix(in srgb, var(--blue) 72%, #fff);color:#fff", "color-mix(in srgb, var(--blue) 83%, #fff);color:#fff", "color-mix(in srgb, var(--blue) 92%, #fff);color:#fff", "var(--blue);color:#fff"].map(x => "background:" + x);
   /* SAMPLE drafts: in the build Moonshine writes them from the need. A draft keeps the levels 0, 3, 5, 7 and 10 of its ladder. */
   const LADDER = ["Nothing on the profile", "One weak sign, old", "One weak sign, recent", "Close to what is asked, once", "Close to what is asked, in several roles", "What is asked, once", "What is asked, once and recent", "What is asked, in several roles", "What is asked, in several recent roles", "What is asked, in most roles", "What is asked, in every role, with results named"];
   const ILAD = ["No sign in the profile", "One vague word in the summary", "Claimed in the summary, no role shows it", "One role hints at it", "One role shows it in part", "One role shows it clearly", "Two roles show it", "Most roles show it", "Most roles show it, one result named", "Every recent role shows it, results named", "The whole career shows it, with results named and a growing scope"];
@@ -44,7 +44,7 @@
     { id: "x-wri", name: "Written communication", ic: "pen-line", def: "Writes letters, claims and reports that a client or a court can rely on.", assess: ["Roles that produce contract letters, claims or reports", "The quality of the summary and of the role descriptions", "Publications are a weaker signal"], keys: ["drafting", "correspondence", "report", "notice"] },
   ];
   const NEWR = ["Roles and descriptions that show it", "A result named in the profile counts more than a claim", "A claim in the summary alone is a weak signal"];
-  const WAYS = [["field", "search", `A ${window.APPSERVICE.searchName} field`, "A fact the profile states: years, skills"], ["intr", "brain", "An intrinsic", "A quality Moonshine infers from the whole profile"], ["own", "pen-line", "Start from a sentence", "For this need only: Moonshine drafts it"]];
+  const WAYS = [["field", "search", `A ${window.APPSERVICE.searchName} field`, "A fact the profile states: years, skills"], ["intr", "brain", "An intrinsic", `A quality ${window.APPBRAND.name} infers from the whole profile`], ["own", "pen-line", "Start from a sentence", `For this need only: ${window.APPBRAND.name} drafts it`]];
   const dec = s => String(s == null ? "" : s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&nbsp;/g, " ");
   const pct = v => Math.round(v * 100), yn = r => r.status === "not_met" ? "No" : r.status === "not_stated" ? "Unsure" : "Yes";
   /* The confirmation of the assessment criteria. The state "unconfirmed" draws as if there were none, and saves nothing. */
@@ -57,7 +57,7 @@
   /* The weights: one total, and each weight's share of 100. data.js divides the score by the total, so the shares are what counts. */
   const wTot = m => m.scored.reduce((a, c) => a + (m.S.w[c.id] || 0), 0);
   const wShare = (m, c) => { const t = wTot(m); return t ? (m.S.w[c.id] || 0) * 100 / t : 0; };
-  const wNote = (K, m) => { const t = wTot(m); return t && t !== 100 ? `<p class="o01cr-wn" data-cr-wnote>${K.ic("info")}Weights add up to ${t}. Moonshine rescales them to 100%.</p>` : ""; };
+  const wNote = (K, m) => { const t = wTot(m); return t && t !== 100 ? `<p class="o01cr-wn" data-cr-wnote>${K.ic("info")}Weights add up to ${t}. ${K.esc(window.APPBRAND.name)} rescales them to 100%.</p>` : ""; };
   const head = (K, n, title, right, pre) => `<header class="o01nh o01yh">${window.O01LOGO(K, n, "lg")}<div class="tt"><h1>${title}</h1><small>${pre || ""}${[n.need, n.client, n.clientTeam].filter(Boolean).map(K.esc).join(" · ")}</small></div><span class="sp"></span>${right}</header>`;
   const allComputed = (K, m) => K.P.every(p => m.crit.every(c => m.read(p, c).computed));
   const neutral = (K, m) => `<div class="o01neu"><span>An unsure answer counts as</span><div class="o01seg">${[["Strict", 0], ["Cautious", 3], ["Middle", 5]].map(([l, v]) => `<button class="${m.S.neutral === v ? "on" : ""}" data-s-neu="${v}">${l} ${v}</button>`).join("")}</div></div>${allComputed(K, m) ? `<p class="o01cr-wn" data-cr-neunote>${K.ic("info")}No effect now: every reading is computed, none is unsure.</p>` : ""}`;
@@ -139,17 +139,17 @@
   function steps(K, m, c, top, sheet, must) {
     const id = c.id, op = sheet ? null : (C.sec[id] = C.sec[id] || new Set(["as"])), on = s => sheet || op.has(s);
     const sh = (n, s, t, meta) => sheet || !s ? `<div class="o01cr-sh"><b>${t}</b>${meta}</div>` : `<button class="o01cr-sh" data-s-sec="${s}"><b>${t}</b>${meta}<span class="sp"></span>${K.ic(on(s) ? "chevron-up" : "chevron-down")}</button>`;
-    const src = c.edited ? ["pencil", "Edited by you"] : c.fromRound ? ["scale", "Rewritten from your reasons"] : c.isNew ? ["sparkles", "Draft written by Moonshine"] : sheet ? ["sparkles", "Draft written by Moonshine"] : ["sparkles", "Written by Moonshine from the need"];
+    const src = c.edited ? ["pencil", "Edited by you"] : c.fromRound ? ["scale", "Rewritten from your reasons"] : c.isNew ? ["sparkles", ("Draft written by " + window.APPBRAND.name)] : sheet ? ["sparkles", ("Draft written by " + window.APPBRAND.name)] : ["sparkles", `Written by ${window.APPBRAND.name} from the need`];
     const free = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(n => !c.lv || !c.lv.some(l => l.n === n));
     const s1 = `<div class="o01cr-st on">${sh(1, "", "Definition", `<span class="sp"></span><span class="o01ysrc">${K.ic(src[0])}${K.esc(src[1])}</span>${c.edited && !sheet ? `<button class="btn xs" data-s-reset>${K.ic("rotate-ccw")}Reset</button>` : ""}${sheet ? "" : `<button class="btn xs" data-s-rmc ${!c.must && m.scored.length < 2 ? "disabled" : ""} data-tip="Remove this criterion from the need">${K.ic("trash-2")}Remove</button>`}`)}
       <p class="o01yf o01cr-def" contenteditable="true" spellcheck="false" data-s-ed="def" data-ph="Say what this criterion means for this need">${K.esc(c.def)}</p></div>`;
-    const s2 = `<div class="o01cr-st ${on("as") ? "on" : ""}">${sh(2, "as", "How Moonshine assesses it", `<small>${c.assess.length} rule${c.assess.length === 1 ? "" : "s"} · ${c.keys.length} keyword${c.keys.length === 1 ? "" : "s"}</small>`)}
-      ${on("as") ? `<div class="o01cr-as"><div><ol class="o01yas">${c.assess.map((a, i) => `<li><span class="o01e" contenteditable="true" spellcheck="false" data-s-ed="as" data-i="${i}" data-ph="A rule Moonshine follows when it reads a profile">${K.esc(a)}</span><button class="o01x" data-s-rmas="${i}" data-tip="Remove this rule">${K.ic("x")}</button></li>`).join("")}</ol>
+    const s2 = `<div class="o01cr-st ${on("as") ? "on" : ""}">${sh(2, "as", ("How " + K.esc(window.APPBRAND.name) + " assesses it"), `<small>${c.assess.length} rule${c.assess.length === 1 ? "" : "s"} · ${c.keys.length} keyword${c.keys.length === 1 ? "" : "s"}</small>`)}
+      ${on("as") ? `<div class="o01cr-as"><div><ol class="o01yas">${c.assess.map((a, i) => `<li><span class="o01e" contenteditable="true" spellcheck="false" data-s-ed="as" data-i="${i}" data-ph="A rule ${K.esc(window.APPBRAND.name)} follows when it reads a profile">${K.esc(a)}</span><button class="o01x" data-s-rmas="${i}" data-tip="Remove this rule">${K.ic("x")}</button></li>`).join("")}</ol>
           <button class="btn xs o01yar" data-s-addas>${K.ic("plus")}Add a rule</button></div>
         <div><div class="o01cr-kl">Keywords that point to it</div><div class="o01sg">${c.keys.map((k, i) => `<span class="chip sm o01kc">${K.esc(k)}<button class="o01x" data-s-rmkey="${i}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}<label class="o01kin">${K.ic("plus")}<input data-s-key placeholder="Add a keyword"></label></div></div></div>`
         : `<p class="o01cr-pv">${c.assess.map((a, i) => `<b class="num">${i + 1}</b>${K.esc(a)}`).join("<i></i>")}</p>`}</div>`;
     const dm = sheet ? "" : ruleBlock(K, m, c);
-    if (must) return `<div class="o01cr-steps">${s1}${s2}${dm}<div class="o01cr-st on">${sh(3, "", "Yes, unsure or no", "")}<div class="o01adm">${K.ic("shield")}<span>Moonshine answers yes, unsure or no, each with how sure it is. A person leaves the list only on a sure no.</span></div></div></div>`;
+    if (must) return `<div class="o01cr-steps">${s1}${s2}${dm}<div class="o01cr-st on">${sh(3, "", "Yes, unsure or no", "")}<div class="o01adm">${K.ic("shield")}<span>${K.esc(window.APPBRAND.name)} answers yes, unsure or no, each with how sure it is. A person leaves the list only on a sure no.</span></div></div></div>`;
     const s3 = `<div class="o01cr-st ${on("sc") ? "on" : ""}">${sh(3, "sc", "Scale from 0 to 10", `<small>${c.lv.length} levels written</small>`)}
       <div class="o01cr-sb">${track(K, m, c, top)}${on("sc") ? `<div class="o01cr-lvs">${c.lv.map((_, i) => level(K, m, c, top, i)).join("")}</div>
         <div class="o01cr-addl">${C.lvp === id ? `<span class="o01cr-q">Add the level</span>${free.map(n => `<button class="o01cr-nb num" style="${RAMP[n]}" data-s-lvn="${n}">${n}</button>`).join("")}<span class="sp"></span><button class="btn xs" data-s-lvp>Cancel</button>`
@@ -174,7 +174,7 @@
         : (pt.steps || []).length ? `<div class="o01cr-dml">${[...pt.steps].map((st, si) => ({ st, si })).sort((a, b) => a.st.at - b.st.at).map(({ st, si }) => `<span class="o01cr-dmif"><b>IF</b><input type="number" min="0" step="1" class="o01cr-dmx" data-cr-at="${pi}:${si}" value="${st.at}"><span>${u} or more</span><b>THEN</b><input type="number" min="0" max="10" step="1" class="o01cr-dmx" data-cr-pts="${pi}:${si}" value="${st.s}"><span>points</span></span>`).join("")}${smp("Step values are a sample until the team sets them")}</div>` : "";
       return head + words + line;
     }).join("");
-    return `<div class="o01cr-dm" data-cr-rule="${c.id}"><div class="o01cr-dmh"><b>How Moonshine computes it</b><span class="chip sm">${K.ic("calculator")}No AI</span>${own ? "" : smp("Derived from the words of the criterion until you edit it")}</div>${parts}</div>`;
+    return `<div class="o01cr-dm" data-cr-rule="${c.id}"><div class="o01cr-dmh"><b>How ${K.esc(window.APPBRAND.name)} computes it</b><span class="chip sm">${K.ic("calculator")}No AI</span>${own ? "" : smp("Derived from the words of the criterion until you edit it")}</div>${parts}</div>`;
   }
   /* The rule of a criterion, made editable: a derived rule is copied into X.model.rules first. */
   function ruleW(m, c) { if (!m.rules[c.id]) m.rules[c.id] = jc(m.ruleOf(c)); return m.rules[c.id]; }
@@ -219,7 +219,7 @@
     if (a.way === "field") { const g = X.groups.find(x => x.id === a.pick); if (!g) return null; const d = FDR[g.id] || {}; return mk({ name: g.l, type: `${window.APPSERVICE.searchHead} field`, ic: g.ic, src: `Read from the field ${g.l} of the ${window.APPSERVICE.searchName}`, def: d.def || `What the profile shows for the field ${g.l}.`, assess: d.assess || [`The field ${g.l} of the profile`, "The same information in the role descriptions", "An old or vague entry counts for half"], keys: (g.inc || []).slice(0, 6).map(String), scale: d.scale || LADDER }); }
     if (a.way === "intr") { const l = libAll().find(x => x.id === a.pick); return l ? mk({ name: l.name, type: "Intrinsic", ic: l.ic, src: l.mine ? "Your intrinsic, inferred from the whole profile" : "Inferred from the whole profile", def: l.def, assess: l.assess, keys: l.keys, scale: ILAD }) : null; }
     if (!a.drafted || !a.name.trim() || !a.say.trim()) return null;
-    return mk({ name: a.name.trim(), type: "Your criterion", ic: "pen-line", src: "Drafted by Moonshine from your sentence", def: a.say.trim(), assess: NEWR, keys: [], scale: ILAD });
+    return mk({ name: a.name.trim(), type: "Your criterion", ic: "pen-line", src: `Drafted by ${window.APPBRAND.name} from your sentence`, def: a.say.trim(), assess: NEWR, keys: [], scale: ILAD });
   }
   const pref = () => AppStore.get("ui.criteria", { team: true }, 1);
   /* "Draft the criterion" asks the AI to read the need with the sentence of the person (POST ai/read-need). The sentence stays the definition;
@@ -265,14 +265,14 @@
       : a.way === "intr" ? `${nf}<div class="o01ado">${all.map(l => `<button class="${a.pick === l.id ? "on" : ""}" data-s-apick="${l.id}">${K.ic(l.ic)}<span><b>${K.esc(l.name)}${l.mine ? `<em class="o01cr-yours">Yours</em>` : ""}</b><small>${K.esc(l.def)}</small></span></button>`).join("")}</div>`
       : `<div class="o01adf"><label class="o01in">${K.ic("type")}<input data-s-aname placeholder="Name, two or three words" value="${K.esc(a.name)}"></label><textarea data-s-asay rows="4" placeholder="What you look for, in one sentence">${K.esc(a.say)}</textarea><button class="btn sm pri" data-s-adraft ${a.name.trim() && a.say.trim() ? "" : "disabled"}>${K.ic("wand-sparkles")}${a.drafted ? "Draft again" : "Draft the criterion"}</button></div>`;
     const kind = `<div class="o01seg"><button class="${a.kind === "scored" ? "on" : ""}" data-s-akind="scored">Scored 0 to 10</button><button class="${a.kind === "must" ? "on" : ""}" data-s-akind="must">Must-have</button></div>`;
-    const empty = a.way === "intr" ? ["Pick an intrinsic or create one", "Its definition, its rules and its five levels open here. You edit them before you add it."] : ["Name it and say what you look for", "Moonshine drafts the definition, the rules and the five levels of the scale. You edit them before you add it."];
-    const right = !d ? `<div class="o01ade o01cr-emp">${K.ic("wand-sparkles")}<b>${empty[0]}</b><small>${empty[1]}</small><div class="o01cr-gh">${["Definition", "How Moonshine assesses it", "Scale from 0 to 10", "Weight in the score"].map((l, i) => `<div><b>${l}</b><i style="width:${[78, 60, 88, 46][i]}%"></i></div>`).join("")}</div></div>` : `
+    const empty = a.way === "intr" ? ["Pick an intrinsic or create one", "Its definition, its rules and its five levels open here. You edit them before you add it."] : ["Name it and say what you look for", (K.esc(window.APPBRAND.name) + " drafts the definition, the rules and the five levels of the scale. You edit them before you add it.")];
+    const right = !d ? `<div class="o01ade o01cr-emp">${K.ic("wand-sparkles")}<b>${empty[0]}</b><small>${empty[1]}</small><div class="o01cr-gh">${["Definition", ("How " + K.esc(window.APPBRAND.name) + " assesses it"), "Scale from 0 to 10", "Weight in the score"].map((l, i) => `<div><b>${l}</b><i style="width:${[78, 60, 88, 46][i]}%"></i></div>`).join("")}</div></div>` : `
       <div class="o01adh"><span class="tile ${d.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(d.ic)}</span><div class="t"><input class="o01adn" data-s-aedn value="${K.esc(d.name)}" spellcheck="false"><small>${K.esc(d.type)} · ${K.esc(d.src)}</small>${d.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}</div>${kind}</div>
       <div class="o01cr-in" data-s-edit="draft">${steps(K, m, d, top, true, a.kind === "must")}</div>
       ${a.kind === "must" ? "" : `<div class="o01cr-wt"><div class="o01cr-sh"><b>Weight in the score</b></div><div class="o01adwt"><label class="o01yw"><input type="range" min="5" max="50" step="1" value="${a.w}" data-s-aw><b class="num">${a.w}%</b></label>
         <div class="o01wbar">${spread(m, a.w).map(([c, v, nv], i) => `<span class="s${i % 4}" style="flex:${nv}" data-tip="${K.esc(c.name)}: ${v}% today, ${nv}% after"><em>${K.esc(c.name)}</em><strong class="num">${nv}%</strong></span>`).join("")}<span class="new" style="flex:${a.w}" data-tip="The new criterion"><em>${K.esc(d.name)}</em><strong class="num">${a.w}%</strong></span></div></div></div>`}`;
     return `<div class="o01ov" data-s-addx><div class="o01sheet w-addc o01cr-shw"><header><span class="tile sm t-soft">${K.ic("list-plus")}</span><h2>Add a criterion</h2><span class="sp"></span><button class="btn icon sm" data-s-addx data-tip="Close  Esc">${K.ic("x")}</button></header>
-      <div class="o01adg"><div class="o01adl"><div class="o01lab">Start from</div>${WAYS.map(([id, ic, l, s]) => `<button class="o01adw ${a.way === id ? "on" : ""}" data-s-away="${id}"><span class="tile sm t-soft">${K.ic(ic)}</span><span><b>${l}</b><small>${s}</small></span></button>`).join("")}
+      <div class="o01adg"><div class="o01adl"><div class="o01lab">Start from</div>${WAYS.map(([id, ic, l, s]) => `<button class="o01adw ${a.way === id ? "on" : ""}" data-s-away="${id}"><span class="tile sm t-soft">${K.ic(ic)}</span><span><b>${l}</b><small>${K.esc(s)}</small></span></button>`).join("")}
           <div class="o01lab">${a.way === "field" ? `Fields of the ${window.APPSERVICE.searchName}` : a.way === "intr" ? `Intrinsics<span class="cntb">${all.length}</span>${C.mine.length ? `<span class="o01cr-lm">${C.mine.length} of yours</span>` : ""}` : "Your criterion"}</div>${list}</div>
         <div class="o01adr">${right}</div></div>
       <footer><span class="muted">${K.ic("refresh-cw")}The scores of the ${K.P.length} people are computed again when you add it.</span><span class="sp"></span><button class="btn" data-s-addx>Cancel</button><button class="btn pri" data-s-addok ${d ? "" : "disabled"}>${K.ic("plus")}Add criterion</button></footer></div></div>`;
@@ -350,7 +350,7 @@
   }
   const secChips = (pt, i) => `<span class="cks">${SECK16().map(s => `<button class="ck${pt.secs.includes(s) ? " on" : ""}" data-a="sec" data-i="${i}" data-v="${s}">${gic(pt.secs.includes(s) ? "check-square" : "square")}${SEC16()[s]}</button>`).join("")}${pt.kind === "calc" ? `<small>${pt.secs.length ? "" : "none ticked = the whole profile"}</small>` : ""}</span>`;
   function condEd(pt, i) {
-    const found = pt.measure === "found", lead = pt.measure === "years" ? "A role counts when" : found ? "Moonshine counts how many of these lines it finds" : "It is true when";
+    const found = pt.measure === "found", lead = pt.measure === "years" ? "A role counts when" : found ? (gesc(window.APPBRAND.name) + " counts how many of these lines it finds") : "It is true when";
     const seg = found ? "" : `<span class="seg2"><button class="${pt.join !== "or" ? "on" : ""}" data-a="joinset" data-i="${i}" data-v="and">all</button><button class="${pt.join === "or" ? "on" : ""}" data-a="joinset" data-i="${i}" data-v="or">any</button></span><span class="w">of these lines ${pt.join === "or" ? "is" : "are"} true</span>`;
     return `<div class="cond${pt.groups.length > 4 ? " many" : ""}"><div class="cond-h"><span class="w">${lead}</span>${seg}</div>${pt.groups.map((g, j) => `${j && !found ? `<button class="jn" data-a="join" data-i="${i}" title="Click to switch between AND and OR">${pt.join === "or" ? "OR" : "AND"}</button>` : ""}
       <div class="cg">${found ? `<span class="neg fix">finds</span>` : `<button class="neg${g.not ? " on" : ""}" data-a="gnot" data-i="${i}" data-j="${j}" title="Click to switch between mentions and does not mention">${g.not ? "does NOT mention" : "mentions"}</button>`}<span class="chips">${ws16(g).map((w, k) => `${k ? '<em class="or">or</em>' : ""}<span class="chip">${gesc(w)}<button data-a="kwx" data-i="${i}" data-j="${j}" data-v="${k}" aria-label="Remove ${gesc(w)}">${gic("x")}</button></span>`).join("")}<input class="kw" data-in="kw" data-i="${i}" data-j="${j}" data-fid="kw-${i}-${j}" placeholder="${ws16(g).length ? "or another word" : "type a word, press Enter"}"></span>${pt.groups.length > 1 ? `<button class="x" data-a="grm" data-i="${i}" data-j="${j}" aria-label="Remove this line">${gic("x")}</button>` : ""}</div>`).join("")}
@@ -358,7 +358,7 @@
   }
   function calcEd(pt, i) {
     const m = MEAS[pt.measure];
-    return `<div class="pe calc" data-part="${i}" data-kind="calc"><div class="pe-l"><span class="w">Moonshine computes</span><select class="sel" data-ch="measure" data-i="${i}" aria-label="What Moonshine computes">${Object.entries(MEAS).map(([k, v]) => `<option value="${k}"${k === pt.measure ? " selected" : ""}>${v.label}</option>`).join("")}</select>${m.secs ? `<span class="w">in</span>${secChips(pt, i)}` : ""}</div>
+    return `<div class="pe calc" data-part="${i}" data-kind="calc"><div class="pe-l"><span class="w">${gesc(window.APPBRAND.name)} computes</span><select class="sel" data-ch="measure" data-i="${i}" aria-label="What ${gesc(window.APPBRAND.name)} computes">${Object.entries(MEAS).map(([k, v]) => `<option value="${k}"${k === pt.measure ? " selected" : ""}>${v.label}</option>`).join("")}</select>${m.secs ? `<span class="w">in</span>${secChips(pt, i)}` : ""}</div>
       ${m.cond ? condEd(pt, i) : ""}</div>`;
   }
   function readEd(pt, i, c) {
@@ -389,7 +389,7 @@
     return `<div class="mix"><span class="w">The parts add up by</span><span class="seg2">${Object.entries(MIX16).map(([k, v]) => `<button class="${c.mix === k ? "on" : ""}" data-a="mix" data-v="${k}">${v[0]}</button>`).join("")}</span>${c.mix === "w" ? l.map(x => `<span class="shr"><b>${AZ[x.i]}</b><b class="num" data-cr-ro>${x.pt.share}</b><small>%</small></span>`).join("") : `<span class="w sml">${({ avg: "each part counts the same", min: "the weakest part decides", max: "the strongest part decides" })[c.mix]}</span>`}</div>`;
   }
   function rulesEd(c) {
-    return `<div class="rules" data-cr-ro>${c.rules.length ? c.rules.map(r => `<div class="rule"><code>${ruleH(c, r)}</code></div>`).join("") : `<p class="hint">No IF rule.</p>`}<p class="hint">Moonshine writes these with the formula. To change them, change the words and use Write the formula again.</p></div>`;
+    return `<div class="rules" data-cr-ro>${c.rules.length ? c.rules.map(r => `<div class="rule"><code>${ruleH(c, r)}</code></div>`).join("") : `<p class="hint">No IF rule.</p>`}<p class="hint">${gesc(window.APPBRAND.name)} writes these with the formula. To change them, change the words and use Write the formula again.</p></div>`;
   }
   const foot16 = c => `<div class="ed-foot">${C.pop.host && C.pop.isNew ? `<button class="cb ghost" data-a="kinds">${gic("arrow-left")}Back to the kinds</button>${C.pop.line ? `<span class="pk-note on" data-cr-wline>${gesc(C.pop.line)}</span>` : ""}` : ""}<label class="keep"><input type="checkbox" data-ch="keep"${c.keep !== false ? " checked" : ""}>Save it for other needs</label><span class="sp"></span>${C.pop.isNew ? "" : `<button class="cb ghost" data-a="del">Remove from this need</button>`}<button class="cb" data-a="close">${C.pop.isNew ? "Cancel" : "Close"}</button>${C.pop.host && C.pop.isNew ? `<button class="cb" data-a="saveadd">Add and choose another</button>` : ""}<button class="cb pri" data-a="save" data-cr-save>${C.pop.rbi ? "Save" : C.pop.host && C.pop.isNew ? "Add to the need" : C.pop.isNew ? "Add criterion" : "Save"}</button></div>`;
   const addPart = () => `<div class="addp"><button data-a="addpart" data-v="calc">${gic("calculator")}<b>Computed</b><small>no AI: words, numbers, logic</small></button><button data-a="addpart" data-v="read">${gic("sparkles")}<b>Judged</b><small>by the decision model, with your question</small></button></div>`;
@@ -415,7 +415,7 @@
   if (!window.__o01crJudgeEv) { window.__o01crJudgeEv = 1; window.addEventListener("app:readings", e => { const id = e.detail && e.detail.id; if (id && C.judge && C.judge[id]) C.judge[id] = { state: "done" }; redrawJudge(); }); }
   function formulaH(c, full, noEx) {
     const l = live16(c), must = c.type === "must";
-    if (!l.length) return `<div class="f-r"><em>No formula yet. Describe the criterion and let Moonshine write it, or add a part below.</em></div>`;
+    if (!l.length) return `<div class="f-r"><em>No formula yet. Describe the criterion and let ${gesc(window.APPBRAND.name)} write it, or add a part below.</em></div>`;
     const term = x => x.pt.kind === "read" ? AZ[x.i] : "points of " + AZ[x.i];
     let rows;
     if (must && l.length === 1) rows = `<div class="f-r tot1"><code>passes ${kw("IF")} ${fx16(l[0].pt, c)} ${mustCmp(l[0].pt)}</code></div>`;
@@ -444,10 +444,10 @@
   function countsLine(pt) {
     if (!pt || pt.kind === "read") return "";
     const st = sorted16(pt), u = pt.measure === "found" ? "found" : pt.measure === "years" || pt.measure === "total" ? "years" : "", lo = st.find(x => x.at <= 0);
-    if (pt.measure === "flag") return `Moonshine counts it so: ${(st.find(x => x.at >= 1) || { s: 10 }).s} when true · ${lo ? lo.s : 0} when false`;
-    return "Moonshine counts it so: " + [...st.filter(x => x.at > 0).reverse().map((x, k) => `${x.s} from ${pt.measure === "level" ? atL(pt, x.at) : x.at}${k || !u ? "" : " " + u}`), `${lo ? lo.s : 0} below that`].join(" · ");
+    if (pt.measure === "flag") return `${window.APPBRAND.name} counts it so: ${(st.find(x => x.at >= 1) || { s: 10 }).s} when true · ${lo ? lo.s : 0} when false`;
+    return `${window.APPBRAND.name} counts it so: ` + [...st.filter(x => x.at > 0).reverse().map((x, k) => `${x.s} from ${pt.measure === "level" ? atL(pt, x.at) : x.at}${k || !u ? "" : " " + u}`), `${lo ? lo.s : 0} below that`].join(" · ");
   }
-  const leastLine = pt => !pt ? "" : pt.kind === "read" ? "Passes when Moonshine answers yes; a person leaves the results only on a sure no." : pt.measure === "flag" ? "Passes when it is true." : `Passes at ${mustCmp(pt).replace("≥ ", "")}${pt.measure === "years" || pt.measure === "total" ? " or more" : " or above"}.`;
+  const leastLine = pt => !pt ? "" : pt.kind === "read" ? `Passes when ${window.APPBRAND.name} answers yes; a person leaves the results only on a sure no.` : pt.measure === "flag" ? "Passes when it is true." : `Passes at ${mustCmp(pt).replace("≥ ", "")}${pt.measure === "years" || pt.measure === "total" ? " or more" : " or above"}.`;
   function levelsH(K, c) { if (!Array.isArray(c.lv) || !c.lv.length) c.lv = lv0(c); const m = XX && XX.model; return `${track(K, m, c, [])}<div class="o01cr-lvs">${c.lv.map((_, k) => level(K, m, c, [], k)).join("")}</div>`; }
   function hostScale(c, pt, must) {
     if (must) return `<p class="g5-plain">${gesc(leastLine(pt))}</p>`;
@@ -485,7 +485,7 @@
   /* ran false or no check: nothing. C.ckOn: an answer of this visit carried a check, so the waiting line says so. ---- */
   const ckList = a => (Array.isArray(a) ? a : []).map(x => String(x)).filter(Boolean);
   const ckLine = ck => { if (!ck || ck.ran !== true) return "";
-    const n = Number(ck.cases) || 0, mi = ckList(ck.missed), le = ckList(ck.leaked), again = ck.rewritten === true ? " Moonshine rewrote the rule once after the check." : "";
+    const n = Number(ck.cases) || 0, mi = ckList(ck.missed), le = ckList(ck.leaked), again = ck.rewritten === true ? ` ${window.APPBRAND.name} rewrote the rule once after the check.` : "";
     const ok = !mi.length && !le.length, t = ok ? `Checked on ${n} invented profiles: all read as expected.${again}`
       : `Checked on ${n} invented profiles.${mi.length ? ` Still missed: ${mi.join(", ")}.` : ""}${le.length ? ` Wrongly accepted: ${le.join(", ")}.` : ""}${again}`;
     return `<p class="o01cr-ck${ok ? "" : " warn"}" data-cr-check="${ok ? "ok" : "faults"}">${gic(ok ? "shield-check" : "shield-alert")}<span>${gesc(t)}</span></p>`; };
@@ -493,7 +493,7 @@
   const GENMARK = `<em class="o01cr-smp" data-cr-genmark data-tip="The AI did not write it: fixed rules wrote this one">sample: written by fixed rules</em>`;
   /* Who wrote the formula: "ai", "fixed" (the sample mark), "wait" (the AI is writing), "none" (the AI built nothing, with its reason). */
   const genMark = c => c.genBy === "ai" && !c.sample ? `<em class="o01cr-smp" data-cr-genmark data-tip="Written by the AI from your words. Check every part">written by the AI</em>`
-    : c.genBy === "wait" ? `<em class="o01cr-smp" data-cr-genmark>${C.ckOn ? "Moonshine is writing and checking the formula" : "Moonshine is writing the formula"}</em>`
+    : c.genBy === "wait" ? `<em class="o01cr-smp" data-cr-genmark>${C.ckOn ? (gesc(window.APPBRAND.name) + " is writing and checking the formula") : (gesc(window.APPBRAND.name) + " is writing the formula")}</em>`
     : c.genBy === "none" ? `<em class="o01cr-smp" data-cr-genmark data-tip="${gesc(c.genWhy || "")}">the AI wrote nothing: ${gesc(c.genWhy || "no reason given")}</em>` : GENMARK;
   /* Ask the AI (POST ai/write-formula { sentence, kind }); the fixed rules stand in when it is not available or fails, and with nostore=1. */
   function genFormula(K, X, D) {
@@ -515,7 +515,7 @@
   function notes16(K, X, c0) {
     if (!c0 || (!(c0.assess || []).length && !(c0.lv || []).length)) return "";
     return `<details class="o01cr-notes"${C.pop.notes ? " open" : ""} data-cr-notes><summary>Notes for people only: they change no score</summary>
-      ${(c0.assess || []).length ? `<div class="o01cr-nl"><b>How Moonshine assesses it</b><ul>${c0.assess.map(a => `<li>${gesc(a)}</li>`).join("")}</ul></div>` : ""}
+      ${(c0.assess || []).length ? `<div class="o01cr-nl"><b>How ${K.esc(window.APPBRAND.name)} assesses it</b><ul>${c0.assess.map(a => `<li>${gesc(a)}</li>`).join("")}</ul></div>` : ""}
       ${(c0.lv || []).length && !c0.must ? `<div class="o01cr-nl"><b>Scale texts</b><ul>${c0.lv.map(l => `<li><b class="num">${l.n}</b> ${gesc(l.t)}</li>`).join("")}</ul></div>` : ""}</details>`;
   }
   function typeG(c) {
@@ -527,18 +527,18 @@
     if (C.pop.tab !== "score" && !(c.parts[C.pop.tab] && c.parts[C.pop.tab].on !== false)) C.pop.tab = lv.length ? lv[0].i : "score";
     const i = C.pop.tab, pt = i === "score" ? null : c.parts[i];
     const tabs = `${lv.map(x => `<button class="g5-tab${i === x.i ? " on" : ""}" data-a="tab" data-v="${x.i}" data-tab="${x.i}"><span class="lt${x.pt.kind === "read" ? " rd" : ""}">${AZ[x.i]}</span>${x.pt.kind === "read" ? "Judged" : "Computed"}</button>`).join("")}<button class="g5-tab${i === "score" ? " on" : ""}" data-a="tab" data-v="score" data-tab="score">${gic(must ? "shield-check" : "gauge")}${must ? "Result" : "Score"}</button><span class="sp"></span><button class="mini wide" data-a="addpart" data-v="calc">${gic("plus")}Computed</button><button class="mini wide" data-a="addpart" data-v="read">${gic("plus")}Judged</button>`;
-    const pane = pt ? `<div class="g5-pane" data-pane="${pt.kind}"><div class="g5-ph"><b>${pt.kind === "read" ? "Judged by the decision model" : "Computed"}</b><small>${pt.kind === "read" ? "Moonshine&#39;s decision model reads these sections and answers the question" : "no AI: words, numbers, logic"}</small><span class="sp"></span>${rmPart(i)}</div>${pt.kind === "calc" ? calcEd(pt, i, c) : readEd(pt, i, c)}<div class="g5-pts" ${must ? "data-cr-least" : "data-cr-scale"}><span class="g5-pl" ${must ? "" : "data-cr-scale-t"}>${must ? "The least to pass" : "Scale from 0 to 10"}</span><div class="sc-e">${C.pop.host ? hostScale(c, pt, must) : `${must || pt.kind === "read" ? scaleEd(pt, i, c) : ptsEd(pt, i)}`}</div></div></div>`
+    const pane = pt ? `<div class="g5-pane" data-pane="${pt.kind}"><div class="g5-ph"><b>${pt.kind === "read" ? "Judged by the decision model" : "Computed"}</b><small>${pt.kind === "read" ? (K.esc(window.APPBRAND.name) + "&#39;s decision model reads these sections and answers the question") : "no AI: words, numbers, logic"}</small><span class="sp"></span>${rmPart(i)}</div>${pt.kind === "calc" ? calcEd(pt, i, c) : readEd(pt, i, c)}<div class="g5-pts" ${must ? "data-cr-least" : "data-cr-scale"}><span class="g5-pl" ${must ? "" : "data-cr-scale-t"}>${must ? "The least to pass" : "Scale from 0 to 10"}</span><div class="sc-e">${C.pop.host ? hostScale(c, pt, must) : `${must || pt.kind === "read" ? scaleEd(pt, i, c) : ptsEd(pt, i)}`}</div></div></div>`
       : `<div class="g5-pane" data-pane="score"><div class="g5-ph"><b>${must ? "Result" : "Score"}</b><small>${must ? "pass or fail" : "how the parts become one score of 0 to 10"}</small></div>${mixEd(c) || `<p class="hint">${must ? "One part: it passes or fails on that part." : "One part: its points are the score."}</p>`}${rulesEd(c)}</div>`;
     return `<div class="ed g5-ed"><div class="ed-head"><input class="name" data-in="name" data-fid="name" value="${gesc(c.name)}" placeholder="Name of the criterion" aria-label="Name"><button class="x big" data-a="close" aria-label="Close">${gic("x")}</button></div>
       <div class="g5-two"><div class="g5-L">
         <textarea class="ask" rows="2" data-in="desc" data-fid="desc" placeholder="Describe the criterion in your words. Example: years in procurement, internships do not count, more points when the person built the function." aria-label="The criterion in your words">${gesc(c.desc)}</textarea>
-        <div class="g5-gen"><button class="cb pri" data-a="gen" data-gen>${gic("sparkles")}${c.parts.length ? "Write the formula again" : "Write the formula"}</button><small>Moonshine writes the formula from your words</small></div>
+        <div class="g5-gen"><button class="cb pri" data-a="gen" data-gen>${gic("sparkles")}${c.parts.length ? "Write the formula again" : "Write the formula"}</button><small>${K.esc(window.APPBRAND.name)} writes the formula from your words</small></div>
         ${typeG(c)}
-        <div class="g5-ft"><b>Formula</b><small>${c.gen ? "written from your words" : "this is how Moonshine computes the criterion"}</small>${c.gen ? genMark(c) : ""}</div>
+        <div class="g5-ft"><b>Formula</b><small>${c.gen ? "written from your words" : ("this is how " + K.esc(window.APPBRAND.name) + " computes the criterion")}</small>${c.gen ? genMark(c) : ""}</div>
         <div class="fml" data-live="formula">${formulaH(c)}</div>${c.gen && c.genBy === "ai" ? ckLine(c.check) : ""}${c.gen && c.genBy === "ai" && c.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
         ${C.pop.isNew ? "" : notes16(K, X, c0)}
       </div><div class="g5-R">
-        <div class="g5-ft"><b>How Moonshine computes it</b><small>one part at a time</small></div>
+        <div class="g5-ft"><b>How ${K.esc(window.APPBRAND.name)} computes it</b><small>one part at a time</small></div>
         <div class="g5-tabs">${tabs}</div>${pane}
       </div></div>${foot16(c)}</div>`;
   }
@@ -547,16 +547,16 @@
     const kd = c => { const k = new Set(((c.rule && c.rule.parts) || [{ kind: "calc" }]).map(p => p.kind)); return k.size > 1 ? ["mix", "layers", "Computed and judged"] : k.has("read") ? ["read", "sparkles", "Judged"] : ["calc", "calculator", "Computed"]; };
     const opt = t => `<button class="pk-opt" data-a="tpl" data-v="${t[0]}" data-tpl="${t[0]}"><span class="pk-i ${t[4] === "calc" ? "rule" : t[4]}">${gic(t[3])}</span><b>${t[1]}</b><small>${t[2]}</small></button>`;
     const sec = (title, k) => { const l = tp.filter(t => t[4] === k); return l.length ? `<div class="pk-sec"><span>${title}</span><div class="pk-g">${l.map(opt).join("")}</div></div>` : ""; };
-    return `${saved.length ? `<div class="pk-sec"><span>Saved criteria, ready to reuse</span><div class="pk-g">${saved.map(c => `<button class="pk-opt" data-a="libadd" data-v="${c.id}" data-libadd="${c.id}"><span class="pk-i ${kd(c)[0] === "calc" ? "rule" : kd(c)[0]}">${gic(kd(c)[1])}</span><b>${gesc(c.name)}${c.mine ? `<em class="o01cr-yours">Yours</em>` : ""}</b><small>${c.must ? "Must-have" : "Nice-to-have"} · ${kd(c)[2]}</small></button>`).join("")}</div></div>` : ""}${sec("New: computed, no AI", "calc")}${sec("New: judged by the decision model", "read")}${sec("New: computed and judged, added up", "mix")}${q ? `<button class="pk-opt own" data-a="own" data-own><span class="pk-i">${gic("plus")}</span><b>Moonshine writes the formula for “${gesc(C.pop.q.trim())}”</b><small>from your words; you can change every part after</small></button>` : ""}`;
+    return `${saved.length ? `<div class="pk-sec"><span>Saved criteria, ready to reuse</span><div class="pk-g">${saved.map(c => `<button class="pk-opt" data-a="libadd" data-v="${c.id}" data-libadd="${c.id}"><span class="pk-i ${kd(c)[0] === "calc" ? "rule" : kd(c)[0]}">${gic(kd(c)[1])}</span><b>${gesc(c.name)}${c.mine ? `<em class="o01cr-yours">Yours</em>` : ""}</b><small>${c.must ? "Must-have" : "Nice-to-have"} · ${kd(c)[2]}</small></button>`).join("")}</div></div>` : ""}${sec("New: computed, no AI", "calc")}${sec("New: judged by the decision model", "read")}${sec("New: computed and judged, added up", "mix")}${q ? `<button class="pk-opt own" data-a="own" data-own><span class="pk-i">${gic("plus")}</span><b>${K.esc(window.APPBRAND.name)} writes the formula for “${gesc(C.pop.q.trim())}”</b><small>from your words; you can change every part after</small></button>` : ""}`;
   }
-  const picker = K => `<div class="pk"><div class="pk-in">${gic("sparkles")}<input data-in="q" data-fid="q" value="${gesc(C.pop.q)}" placeholder="Describe the criterion in your words: Moonshine writes the formula" aria-label="Find or name a criterion"><button class="cb pri" data-a="own" data-owntop>${gic("sparkles")}Write the formula</button><button class="x" data-a="close" aria-label="Close">${gic("x")}</button></div><p class="pk-note" data-cr-plainkinds>A must-have is a yes or a no. A person leaves the results only on a sure no. A scored criterion gives 0 to 10, counted with its weight.</p>${C.pop.line ? `<p class="pk-note on" data-cr-wline>${gesc(C.pop.line)}</p>` : ""}<div id="pk-list">${pickList(K)}</div></div>`;
+  const picker = K => `<div class="pk"><div class="pk-in">${gic("sparkles")}<input data-in="q" data-fid="q" value="${gesc(C.pop.q)}" placeholder="Describe the criterion in your words: ${K.esc(window.APPBRAND.name)} writes the formula" aria-label="Find or name a criterion"><button class="cb pri" data-a="own" data-owntop>${gic("sparkles")}Write the formula</button><button class="x" data-a="close" aria-label="Close">${gic("x")}</button></div><p class="pk-note" data-cr-plainkinds>A must-have is a yes or a no. A person leaves the results only on a sure no. A scored criterion gives 0 to 10, counted with its weight.</p>${C.pop.line ? `<p class="pk-note on" data-cr-wline>${gesc(C.pop.line)}</p>` : ""}<div id="pk-list">${pickList(K)}</div></div>`;
   const popBody = (K, X) => C.pop.pick ? picker(K) : edGen(K, X);
   const pop16 = (K, X) => !C.pop ? "" : `<div class="o01cr-g16 o01cr-veil" data-veil><div class="win one g5${C.pop.pick ? "" : " o01cr-pw"}${C.pop.anim ? " in" : ""}" data-cr-win>${popBody(K, X)}</div></div>`;
   const typ = (t, txt) => `<span class="g5-typ" data-t="${t}">${gic(t === "must" ? "shield-check" : "gauge")}${txt || ""}</span>`;
   function list16(K, X) {
     const m = X.model, tot = m.scored.reduce((a, c) => a + (m.S.w[c.id] || 0), 0) || 1;
     const row = c => { const must = !!c.must, w = m.S.w[c.id] || 0, open = C.unf === c.id; return `<tr class="r${open ? " on" : ""}" data-type="${must ? "must" : "nice"}" data-cr-row="${c.id}" data-crit="${c.id}" aria-expanded="${open}"><td class="g5-cc"><b>${gesc(c.name)}${c.isNew ? `<em class="o01cr-smp" data-tip="This criterion is computed on the sample profiles of the need">sample</em>` : ""}</b><small>${gesc(c.def)}</small></td><td class="nr">${must ? `<span class="gatew">gate</span>` : `<b>${w}</b><small>${Math.round(w * 100 / tot)}% of the match</small>`}</td><td class="g5-go">${gic("chevron-right")}</td></tr>${open ? `<tr class="g5-u" data-detail="${c.id}"><td colspan="3"><div class="g5-uw"><div class="fml fmini">${formulaH(toDraft(m, c), true)}</div><button class="cb" data-cr-edit="${c.id}">${gic("pencil")}Edit</button></div></td></tr>` : ""}`; };
-    return `<section class="card o01ya o01cr-g16"><div class="mh"><h3>Assessment criteria</h3><span class="cntb">${m.crit.length}</span><span class="muted">${m.musts.length} must-haves · ${m.scored.length} nice-to-haves</span>${wTot(m) !== 100 ? `<span class="muted" data-cr-wnote>· weights add up to ${wTot(m)}, Moonshine rescales them to 100%</span>` : ""}${C.note ? `<span class="note">${gic("check")}${gesc(C.note)}</span>` : ""}<span class="sp"></span><button class="btn sm pri" data-cr-rb>${gic("plus")}Add criteria</button></div>
+    return `<section class="card o01ya o01cr-g16"><div class="mh"><h3>Assessment criteria</h3><span class="cntb">${m.crit.length}</span><span class="muted">${m.musts.length} must-haves · ${m.scored.length} nice-to-haves</span>${wTot(m) !== 100 ? `<span class="muted" data-cr-wnote>· weights add up to ${wTot(m)}, ${K.esc(window.APPBRAND.name)} rescales them to 100%</span>` : ""}${C.note ? `<span class="note">${gic("check")}${gesc(C.note)}</span>` : ""}<span class="sp"></span><button class="btn sm pri" data-cr-rb>${gic("plus")}Add criteria</button></div>
       <table class="tbl t5"><thead><tr><th>Criterion</th><th class="nr">Weight</th><th></th></tr></thead><tbody>
       <tr class="g5-band"><td colspan="3">${typ("must", "Must-haves")}<small>a person must pass every one</small></td></tr>${m.musts.map(row).join("")}
       <tr class="g5-band"><td colspan="3">${typ("nice", "Nice-to-haves")}<small>each one scores 0 to 10, weighted into the match</small></td></tr>${m.scored.map(row).join("")}
@@ -710,19 +710,19 @@
     const full = R.text.length >= RBMAX;
     const box = (rows, cls) => `<div class="rb-boxw ${cls || ""}"><label class="rb-lab" for="rb-t">Write what the need asks</label>
       <textarea id="rb-t" class="rb-t" rows="${rows}" maxlength="${RBMAX}" data-rb-text ${ro ? "readonly" : ""} placeholder="For example: 8 years in contract management required, Dutch is a plus.">${gesc(R.text)}</textarea>
-      <small class="rb-max" data-rb-max ${full ? "" : "hidden"}>The text is at its limit of 6,000 characters: Moonshine reads no more.</small></div>`;
+      <small class="rb-max" data-rb-max ${full ? "" : "hidden"}>The text is at its limit of 6,000 characters: ${K.esc(window.APPBRAND.name)} reads no more.</small></div>`;
     const propose = (lbl, pri, dis) => `<button class="cb ${pri ? "pri" : ""}" data-rb-propose ${dis ? "disabled" : ""}>${gic(dis ? "loader-circle" : "sparkles")}${lbl}</button>`;
     if (st === "proposed") {
       const kept = R.props.filter(p => !p.removed).length;
       return `${head}<div class="rb-two"><div class="rb-L">${box(11, "tall")}<div class="rb-act">${propose("Propose rules again", false)}</div></div>
-        <div class="rb-R"><div class="rb-rh"><b>Rules Moonshine found</b><span class="cntb">${R.props.length}</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
+        <div class="rb-R"><div class="rb-rh"><b>Rules ${K.esc(window.APPBRAND.name)} found</b><span class="cntb">${R.props.length}</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}
           <div class="rb-list" data-rb-scroll>${R.props.map(rbLine).join("")}
             ${R.left.length ? `<div class="rb-left" data-rb-left><div class="rb-lh">Left out</div>${R.left.map(x => `<div class="rb-lo" data-rb-lo>${gic("minus")}<span class="e"><b>${gesc(x.source)}</b>: ${gesc(x.reason)}</span></div>`).join("")}</div>` : ""}</div></div></div>
         <footer class="rb-ft"><span class="muted">A rule counts only once it is added to the need.</span><span class="sp"></span><button class="cb" data-rb-close>Cancel</button><button class="cb pri" data-rb-add ${kept ? "" : "disabled"}>${gic("plus")}Add ${kept} ${kept === 1 ? "rule" : "rules"} to the need</button></footer>`;
     }
-    const msg = st === "working" ? `<div class="rb-msg" data-rb-msg>${gic("loader-circle")}<span>Moonshine is reading your text.</span></div><div class="rb-sk" aria-hidden="true"><i></i><i></i><i></i></div>`
-      : st === "nothing" ? `<div class="rb-msg" data-rb-msg>${gic("info")}<span>${gesc(R.reason || "Moonshine found no requirement in this text.")} Write what a person must have, or what would be a plus.</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`
-      : st === "notsetup" ? `<div class="rb-msg" data-rb-msg>${gic("circle-alert")}<span>Moonshine could not propose rules: it is not set up, or it gave no answer. Your text is kept.</span><span class="sp"></span><button class="cb sm" data-rb-hand>${gic("plus")}Add one by hand</button></div>` : "";
+    const msg = st === "working" ? `<div class="rb-msg" data-rb-msg>${gic("loader-circle")}<span>${K.esc(window.APPBRAND.name)} is reading your text.</span></div><div class="rb-sk" aria-hidden="true"><i></i><i></i><i></i></div>`
+      : st === "nothing" ? `<div class="rb-msg" data-rb-msg>${gic("info")}<span>${gesc(R.reason || `${window.APPBRAND.name} found no requirement in this text.`)} Write what a person must have, or what would be a plus.</span></div>${R.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}`
+      : st === "notsetup" ? `<div class="rb-msg" data-rb-msg>${gic("circle-alert")}<span>${K.esc(window.APPBRAND.name)} could not propose rules: it is not set up, or it gave no answer. Your text is kept.</span><span class="sp"></span><button class="cb sm" data-rb-hand>${gic("plus")}Add one by hand</button></div>` : "";
     const btn = st === "working" ? propose("Reading your text", true, true) : propose(st === "notsetup" ? "Try again" : "Propose rules", true);
     return `${head}${box(st === "empty" ? 9 : 7)}${msg}<div class="rb-act">${btn}</div>`;
   }
@@ -747,7 +747,7 @@
         id: "p" + (i + 1), name: String(p.name || p.source || "New criterion").slice(0, 120), source: String(p.source || ""), type: p.formula.type === "must" ? "must" : "nice",
         parts: p.formula.parts.map(normPart), mix: p.formula.mix || "avg", gate: p.formula.gate || "all", rules: Array.isArray(p.formula.rules) ? p.formula.rules : [], w: mk16("", "nice", []).w, open: false, removed: false, check: p.check && typeof p.check === "object" ? p.check : null }));
       R.left = [...(Array.isArray(a.left_out) ? a.left_out : []).map(x => ({ source: String((x && x.source) || ""), reason: String((x && x.reason) || "") })),
-        ...(Array.isArray(a.failed) ? a.failed : []).map(x => ({ source: String((x && x.source) || ""), reason: "Moonshine could not build a rule for this." }))];
+        ...(Array.isArray(a.failed) ? a.failed : []).map(x => ({ source: String((x && x.source) || ""), reason: `${window.APPBRAND.name} could not build a rule for this.` }))];
       R.reason = String(a.reason || ""); R.st = R.props.length ? "proposed" : "nothing";
     }).catch(() => { R.st = "notsetup"; }).then(() => { if (C.rb === R) rbRedraw(K, X); });
   }
@@ -783,7 +783,7 @@
   }
   const ownCrit = X => !X || !X.open || typeof window.O01NEEDCRIT !== "function" || window.O01NEEDCRIT(X.open);
   function main(K, X) {
-    if (!ownCrit(X)) return `<div class="o01 o01yt ${C.quiet ? "quiet" : ""}">${head(K, openN(X), "Criteria", "")}<section class="card o01ptw big" data-cr-nocrit><div class="o01nt-empty"><span class="tile t-soft">${K.ic("list-checks")}</span><b>No criteria yet</b><small>Moonshine drafts the criteria of this need from its job text. You can also write them by hand on the need's Brief.</small><button class="btn sm pri" data-go="o01-need">${K.ic("file-text")}Open the Brief</button></div></section></div>`;
+    if (!ownCrit(X)) return `<div class="o01 o01yt ${C.quiet ? "quiet" : ""}">${head(K, openN(X), "Criteria", "")}<section class="card o01ptw big" data-cr-nocrit><div class="o01nt-empty"><span class="tile t-soft">${K.ic("list-checks")}</span><b>No criteria yet</b><small>${K.esc(window.APPBRAND.name)} drafts the criteria of this need from its job text. You can also write them by hand on the need's Brief.</small><button class="btn sm pri" data-go="o01-need">${K.ic("file-text")}Open the Brief</button></div></section></div>`;
     const m = X.model, top = ranked(K);
     return `<div class="o01 o01yt ${C.quiet ? "quiet" : ""}">${head(K, openN(X), "Criteria", confirmBar(K))}
       ${searchStrip(K, X)}

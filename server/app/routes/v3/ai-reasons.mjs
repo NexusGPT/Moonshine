@@ -25,6 +25,7 @@ import { createHash } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 import { dropNullKeys, fold, holdsInstruction } from "./_ai-formula.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const STEP = "write-reasons";
 /** Under the 20 s the screen allows, with room for the route's own work. Tests shorten it. */
@@ -346,12 +347,12 @@ export const routes = [
       let answer;
       if (got.failed) {
         console.error(`${LOG} req=${ctx.requestId}: ${got.failed}`);
-        answer = unavailable(`Moonshine has not read your words yet: ${got.failed}`);
+        answer = unavailable(`${productName()} has not read your words yet: ${got.failed}`);
       } else {
         const v = checkReasonsAnswer(got.sample === true ? mapSampleTexts(got.out, b) : got.out, b);
         if (!v.ok) {
           console.error(`${LOG} req=${ctx.requestId}: the answer is not { texts, added }`);
-          answer = unavailable("Moonshine has not read your words yet: Moonshine could not read the answer");
+          answer = unavailable(`${productName()} has not read your words yet: ${productName()} could not read the answer`);
         } else {
           const d = v.dropped;
           if (d.trait || d.unknownId || d.instruction || d.shape || d.tooFew || d.overLimit || d.keptByList) console.error(`${LOG} req=${ctx.requestId}: dropped trait ${d.trait}, unknown id ${d.unknownId}, instruction ${d.instruction}, shape ${d.shape}, too few ${d.tooFew}, over limit ${d.overLimit}; kept by the safe list ${d.keptByList}`);

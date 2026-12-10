@@ -15,6 +15,7 @@
 import { insertRecord, newId, change, refuse } from "./write.mjs";
 import { OWN_TEAM_ONLY } from "./scope.mjs";
 import { PENDING_KIND, CODE_DAYS, issueInvitationCode } from "../../identity/invitations.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export const ALREADY_INVITED = "This e-mail is already invited.";
 
@@ -41,7 +42,7 @@ export async function addMember({ tx, me, input }) {
     member.code = await issueInvitationCode(tx, email);
   } else {
     const taken = await tx.query("select id from member where identity = $1", [input.nexusIdentity]);
-    if (taken.rows.length) throw refuse("conflict", "This Nexus identity is already in Moonshine.", "nexusIdentity");
+    if (taken.rows.length) throw refuse("conflict", `This Nexus identity is already in ${productName()}.`, "nexusIdentity");
     member = await insertRecord(tx, "member", { id: newId("member"), nexusIdentity: input.nexusIdentity, name: input.name, unit: me.member.unit, sample: false });
   }
   const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;

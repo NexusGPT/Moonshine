@@ -18,11 +18,12 @@
 import { test, expect, step } from "../lib/journey.mjs";
 import { readFileSync } from "node:fs";
 import { dropFoundDocs } from "../lib/plant-j20.mjs";
+import { productName } from "../lib/product-name.mjs";
 
 /*LOC-BEGIN*/
 const LOC = {
   sideMenuPeople: ["css", '.side a[data-go="o01-people"]', "shell.js:11|o01-people", "home", true],
-  tilePeople: ["text", "people in Moonshine", "screen-people.js:357|in Moonshine", "people", true],
+  tilePeople: ["text", "people in " + productName(), "screen-people.js:357|in Moonshine", "people", true],
   tileDup: ["css", '[data-pp-open="dup"]', "screen-people.js:603|data-pp-open", "people", true],
   tileRemoved: ["css", '[data-pp-open="removed"]', "screen-people.js:603|data-pp-open", "people", true],
   tileFurthest: ["text", "Furthest step", "screen-people.js:145|Furthest step", "people", true],

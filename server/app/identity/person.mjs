@@ -17,8 +17,9 @@ import { resolveCaller } from "./caller.mjs";
 import { readPersonByIdentity, readPersonByMemberId } from "./person-query.mjs";
 import { probeRowRefusal, refuseProbe } from "./probe-door.mjs";
 import { ACCESS_MEMBER, ACCESS_NO_ACCESS, ACCESS_FIRST_SIGN_IN, ROLE_MEMBER, ROLE_PARTNER } from "./constants.mjs";
+import { productName } from "../../settings/load.mjs";
 
-const UNAUTHENTICATED_MESSAGE = "sign in with Nexus to use Moonshine";
+const UNAUTHENTICATED_MESSAGE = `sign in with Nexus to use ${productName()}`;
 
 /** @returns {Promise<null | { caller: object, member: object | null, team: object | null, role: string | null, access: string }>} */
 export async function readPerson(ctx) {
@@ -66,7 +67,7 @@ export async function requireRole(ctx, role, reason = `only a ${role} can do thi
   if (!ROLES.includes(role)) throw new ApiError("internal", `requireRole: unknown role ${JSON.stringify(role)}`);
   const me = await requirePerson(ctx);
   if (!me) return null;
-  if (me.access === ACCESS_NO_ACCESS) return answer(ctx, "forbidden", "no access: you are not in the Moonshine group");
+  if (me.access === ACCESS_NO_ACCESS) return answer(ctx, "forbidden", `no access: you are not in the ${productName()} group`);
   if (me.access !== ACCESS_MEMBER) return answer(ctx, "forbidden", "finish your first sign-in: you have no team yet");
   if (!passes(me.role, role)) return answer(ctx, "forbidden", reason);
   return me;

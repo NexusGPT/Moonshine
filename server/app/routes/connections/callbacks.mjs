@@ -3,6 +3,7 @@
 import { applyStateReport, checkToken, testConnection, CONNECTIONS, ConnectionsError } from "../../usecases/connections/index.mjs";
 import { deps, ports } from "./_deps.mjs";
 import { failWith, isoNow } from "./_http.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const WHY = {
   CREDENTIALS: "the sign-in is no longer valid, sign in again",
@@ -17,7 +18,7 @@ const text = (v) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null)
 function requireToken(ctx, purpose, subject) {
   const secretSet = text(deps.env[CONNECTIONS.NOTIFY_SECRET_VAR]);
   if (!secretSet) return ctx.fail("unavailable", `Unipile is not configured: the environment variable ${CONNECTIONS.NOTIFY_SECRET_VAR} is not set`);
-  if (!checkToken(purpose, subject, ctx.query.get("t"), deps.env)) return ctx.fail("forbidden", "This callback address was not signed by Moonshine");
+  if (!checkToken(purpose, subject, ctx.query.get("t"), deps.env)) return ctx.fail("forbidden", `This callback address was not signed by ${productName()}`);
   return true;
 }
 

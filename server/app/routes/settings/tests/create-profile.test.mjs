@@ -85,7 +85,7 @@ test("C3 a member calling it changes nothing and is told they already have a pro
   const r = await post(CALLERS.session(MEMBER), { name: "Not Me", unit, role: "partner" });
   assert.equal(r.status, 409, JSON.stringify(r.body));
   assert.equal(r.body.error.code, "conflict");
-  assert.equal(r.body.error.message, "You already have an Moonshine profile.");
+  assert.equal(r.body.error.message, "You already have a Moonshine profile.");
   const door = await post(CALLERS.door(MEMBER), { name: "Not Me", unit });
   assert.equal(door.status, 409, "the probe-door person has a profile too");
   assert.deepEqual(await counts(), start);
@@ -125,7 +125,7 @@ test("C6 a double call creates one profile: the second answers 'already has a pr
   const second = await post(me, { name: "Rhea Twiceclick", unit });
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(second.status, 409, JSON.stringify(second.body));
-  assert.equal(second.body.error.message, "You already have an Moonshine profile.");
+  assert.equal(second.body.error.message, "You already have a Moonshine profile.");
   const together = await Promise.all([1, 2, 3].map(() => post(CALLERS.session("nx-zz-new-7"), { name: "Sol Racecall", unit })));
   assert.deepEqual(together.map((r) => r.status).sort(), [200, 409, 409], JSON.stringify(together.map((r) => r.body)));
   assert.equal((await rowsOf("nx-zz-new-6")).length, 1);

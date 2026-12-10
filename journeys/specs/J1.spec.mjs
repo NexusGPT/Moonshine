@@ -5,6 +5,7 @@
 
 import { test, expect, step } from "../lib/journey.mjs";
 import { plantFor } from "../lib/plant.mjs";
+import { productName } from "../lib/product-name.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -114,7 +115,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await page.getByRole("button", { name: "Create the first account" }).click();
     // WELCOME (public/app/welcome/welcome.js): after "Create the first account" the state "Name your team" (field team, button "Open <product>"), then Home opens.
     await page.locator("input[name=team]").fill("Noor Example team");
-    await page.getByRole("button", { name: "Open Moonshine" }).click();
+    await page.getByRole("button", { name: "Open " + productName() }).click();
     await expect(page.getByText(account.name, { exact: true }).first(), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
     await expect(page.getByText("Setup"), "J1: expected: Home opens, signed in as the administrator").toBeVisible();
     state.keyBoxes += await keyBoxCount();

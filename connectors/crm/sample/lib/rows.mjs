@@ -4,6 +4,7 @@
 
 import { crmPersonSchema, crmAdapterRecordSchema } from "../../../../src/contracts/index.mjs";
 import { CrmAdapterError } from "./errors.mjs";
+import { productName } from "../../../../server/settings/load.mjs";
 
 /** The columns every read selects, in one place. */
 export const COLUMNS = "id, kind, name, unit, bench_end, last_interview, interview_notes, recorded_at, sample";
@@ -13,7 +14,7 @@ const parseOut = (schema, value, what) => {
   const r = schema.safeParse(value);
   if (r.success) return r.data;
   console.error(`[crm-sample] ${what} ${value?.id ?? "?"} breaks the contract: ${r.error.message}`);
-  throw new CrmAdapterError("internal", "CRM answered something Moonshine cannot read.");
+  throw new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
 };
 
 /** @param {Record<string, unknown>} row @returns {import('../../../../src/contracts/types.ts').CrmPerson} */

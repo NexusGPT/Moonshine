@@ -70,7 +70,9 @@ test("brand.js draws the same two forms as the files", () => {
   assert.deepEqual(shapes(w.APPMARK.lockup()), shapes(read("brand/lockup.svg")), "the whole logo of the page is the file's");
 });
 
-test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", () => {
+test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", (t) => {
+  // the list is the shipped product's; a renamed copy brings its own pictures into brand/
+  if (!/^product:\s*\n\s+name:\s*Moonshine\s*$/m.test(read("moonshine.settings.yaml"))) return t.skip("a renamed copy brings its own pictures");
   const pics = execGit(["ls-files", "--others", "--cached", "--exclude-standard", "brand"]).filter((f) => /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(f));
   assert.deepEqual(pics.sort(), ["brand/lockup.svg", "brand/mark-16.svg", "brand/mark-24.svg", "brand/moonshine.svg"]);
 });

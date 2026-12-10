@@ -6,6 +6,7 @@
 import { prepareRows, insertPrepared, appTables, SeedError } from "./rows.mjs";
 import { STATES, STATE_NAMES } from "./states/index.mjs";
 import { iso } from "./builders/time.mjs";
+import { productName } from "../../settings/load.mjs";
 
 /** The rows of a state, without touching a database. */
 export function buildState(name, now = new Date()) {
@@ -17,7 +18,7 @@ export function buildState(name, now = new Date()) {
 /** Empties every Moonshine table (one statement). The caller holds the transaction. */
 export async function emptyAppTables(tx) {
   const tables = await appTables(tx);
-  if (tables.length === 0) throw new SeedError("no Moonshine table in this database: run the migrations first");
+  if (tables.length === 0) throw new SeedError(`no ${productName()} table in this database: run the migrations first`);
   await tx.query(`truncate ${tables.map((t) => `"${t}"`).join(", ")}`);
   return tables;
 }

@@ -3,13 +3,14 @@
    never created. No membership is written: the partner keeps their own team; the new team has 0 members. */
 
 import { insertRecord, newId, change, refuse } from "./write.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 export async function createTeam({ tx, input }) {
   const entity = await tx.query("select id from entity where id = $1", [input.entityId]);
-  if (!entity.rows.length) throw refuse("not-found", "This entity is not in Moonshine. Entities are set once at setup.", "entityId");
+  if (!entity.rows.length) throw refuse("not-found", `This entity is not in ${productName()}. Entities are set once at setup.`, "entityId");
   if (input.partnerId !== null) {
     const p = await tx.query("select id from member where id = $1", [input.partnerId]);
-    if (!p.rows.length) throw refuse("not-found", "This partner is not in Moonshine.", "partnerId");
+    if (!p.rows.length) throw refuse("not-found", `This partner is not in ${productName()}.`, "partnerId");
   }
   const name = input.name.trim();
   const dup = await tx.query("select id from team where lower(name) = lower($1)", [name]);

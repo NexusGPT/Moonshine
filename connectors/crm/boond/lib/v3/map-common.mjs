@@ -1,8 +1,9 @@
 /* Shared pieces of the v3 maps. A value CRM does not give is null, never an invented value. */
 
 import { CrmAdapterError } from "../../../sample/lib/errors.mjs";
+import { productName } from "../../../../../server/settings/load.mjs";
 
-export const UNREADABLE = "CRM answered something Moonshine cannot read.";
+export const UNREADABLE = `CRM answered something ${productName()} cannot read.`;
 
 /** A text, trimmed, or null when empty or not a text. */
 export const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);

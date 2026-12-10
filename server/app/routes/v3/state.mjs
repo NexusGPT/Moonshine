@@ -25,6 +25,7 @@
 
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
+import { productName } from "../../../settings/load.mjs";
 
 const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 /* The page's store.js sends gen (its code's generation, store.js GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
@@ -152,7 +153,7 @@ export const routes = [
       const body = await ctx.readJson();
       if (!body || body.value === undefined) ctx.fail("invalid", "value is required", "value");
       if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
-      if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: "this page runs an older version of Moonshine: reload the page to save", field: "gen" } }); return undefined; }
+      if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: `this page runs an older version of ${productName()}: reload the page to save`, field: "gen" } }); return undefined; }
       await ensure(ctx.db);
       const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
       if (PERSONAL.includes(key) && me.email) await ctx.db.query(

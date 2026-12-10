@@ -501,7 +501,7 @@
   const tl = x => (x.type && x.type.label) || "Action";
   function convReal(K, p) {
     const H = histOf(K, p), ch = my().ch, labs = H.lines ? [...new Set(H.lines.map(tl))] : [];
-    if (H.none) return sec("Conversations", 0, `<p class="o01pn-none">Not in the CRM: no history yet. What Moonshine records shows here.</p>`);
+    if (H.none) return sec("Conversations", 0, `<p class="o01pn-none">Not in the CRM: no history yet. What ${K.esc(window.APPBRAND.name)} records shows here.</p>`);
     if (H.wait) return sec("Conversations", 0, `<p class="o01pn-none">Reading the history in the CRM</p>`);
     if (H.off) return sec("Conversations", 0, offLine(K, H.off));
     const cur = labs.includes(ch) ? ch : "all", M = cur === "all" ? H.lines : H.lines.filter(x => tl(x) === cur);
@@ -543,7 +543,7 @@
   function detail(K, p, x) {
     const X = data(K), M = X.model;
     if (!x.ok) return `<div class="o01pn-cb"><div class="o01pn-cl">${X.critLine(x.need)}</div></div>`;
-    if (!x.real) return `<div class="o01pn-cb"><p class="o01pn-none o01pn-pad">The criteria of this need are not in Moonshine yet: its score is a sample.</p></div>`;
+    if (!x.real) return `<div class="o01pn-cb"><p class="o01pn-none o01pn-pad">The criteria of this need are not in ${K.esc(window.APPBRAND.name)} yet: its score is a sample.</p></div>`;
     const wd = w => `<small class="o01pn-hw" data-tip="${K.esc(HOWTIP[w] || w)}">${w}</small>`;
     const must = M.musts.map(c => { const r = M.read(p, c), w = how0(r), nj = w === "not judged yet", y = r.status !== "not_met";
       return `<div class="o01pn-row"><span class="o01pn-rn"><span class="e">${K.esc(c.name)}</span>${wd(w)}${w === "judged by the decision model" && window.O01JSAMPLE && window.O01JSAMPLE(p, c) && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}</span><span></span><span></span>${nj ? `<span class="pill t-mute">${K.ic("circle-help")}Open</span>` : `<span class="pill t-${y ? "good" : "bad"}">${K.ic(y ? "check" : "x")}${y ? "Yes" : "No"}</span>`}</div>`; }).join("");
@@ -589,7 +589,7 @@
     html(K, st0) {
       const st = st0 || "loaded", p = person(K);
       NS = REAL(K) ? "Not stated" : "Not on this profile";
-      if (!p && REAL(K) && !K.P.length) return `<div class="o01 o01pn-page"><section class="card o01pn-missing">${K.ic("users")}<b>No person in Moonshine yet</b><small>People come from a search or from the CRM.</small><button class="btn pri" data-go="o01-people">${K.ic("users")}Go to People</button></section></div>`;
+      if (!p && REAL(K) && !K.P.length) return `<div class="o01 o01pn-page"><section class="card o01pn-missing">${K.ic("users")}<b>No person in ${K.esc(window.APPBRAND.name)} yet</b><small>People come from a search or from the CRM.</small><button class="btn pri" data-go="o01-people">${K.ic("users")}Go to People</button></section></div>`;
       if (!p) return `<div class="o01 o01pn-page"><section class="card o01pn-missing">${K.ic("user-x")}<b>Person not found</b><small>No person sits at this place in People. The link may be old.</small><button class="btn pri" data-go="o01-people">${K.ic("arrow-left")}Back to People</button></section></div>`;
       readCrm(K, p);
       const key = st + ":" + K.idx(p);

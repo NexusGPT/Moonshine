@@ -80,5 +80,23 @@ export function loadSettings(file) {
   if (!file) current = r.settings;
   return r.settings;
 }
+/** The product's name of the settings (product.name): the name every message a person reads gives the app. Settings
+    with a problem elsewhere (a module read by a check that names a missing connector) still give the file's name;
+    no readable name at all gives "the app". Before the server's start has loaded the settings, it reads the file without
+    keeping it, so a message written early does not fix which settings loadSettings() answers later. */
+export function productName() {
+  if (current) return current.product.name;
+  try {
+    const r = readSettings();
+    if (r.problems.length) throw new SettingsError(r.problems);
+    return r.settings.product.name;
+  } catch {
+    try {
+      const name = YAML.parse(readFileSync(settingsFile(), "utf8"))?.product?.name;
+      if (typeof name === "string" && name.trim()) return name.trim();
+    } catch { /* no file or no YAML: the plain words below */ }
+    return "the app";
+  }
+}
 /** Tests only: forget the settings read, so the next loadSettings() reads the file again. */
 export const forgetSettings = () => { current = null; };
