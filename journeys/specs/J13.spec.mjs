@@ -74,8 +74,9 @@ async function plantHead({ plant, ids }) {
   const need = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, own: [{ n: "Ilse Marvent", i: "IM", me: true }], critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" }, added: people.map((p) => p.id),
     crit: [crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)], calib: { picks: [] } };
   await plant.doc("x.needs", await plant.criteria([need])); // the criteria where the page's writer stores them
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, skills: skillsOf(i),
-    score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: "Sourced", full: true, judged: { [n1]: { c3: { v: MENTORING[i] } } } })) });
+  // A higher-scoring person in a different need must not enter this review.
+  await plant.data({ invented: true, people: [{ id: "other-need-only", name: "Outside example", score: 99, stage: "Sourced", full: true }, ...people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, skills: skillsOf(i),
+    score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: "Sourced", full: true, judged: { [n1]: { c3: { v: MENTORING[i] } } } }))] });
   return { n1, people };
 }
 
@@ -102,6 +103,13 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     await expect(L("calibrate").first(), m).toBeVisible();
     before0 = needOf(await stored("x.needs"));
     await L("calibrate").first().click();
+    await expect(L("card"), m).toHaveCount(1);
+    await expect(page.locator("[data-review-count]"), m).toHaveText("0 of 10 reviewed");
+    await page.locator('[data-review="unsure"]').click();
+    await page.locator('[data-review="save"]').click();
+    await expect.poll(async () => needOf(await stored("x.needs")).reviews?.[0]?.verdict, { message: m }).toBe("unsure");
+    await expect.poll(async () => weightsOf(needOf(await stored("x.needs"))), { message: m }).toEqual(WEIGHTS);
+    await page.locator('[data-review="compare"]').click();
     await expect(L("card"), m).toHaveCount(2); // two full profiles side by side
     await L("names").click(); // names hidden by default ("Candidate A"): the switch shows them, so the test can tell the planted people apart
     const names = await pair();

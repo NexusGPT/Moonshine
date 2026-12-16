@@ -198,7 +198,7 @@ test("R2 `exclude`: the requests named are neither listed nor counted; an id of 
   const big = await requests(small, { exclude: many });
   assert.deepEqual([big.total, ids(big).includes(`opportunity:${R.data}`)], [all.total - 1, false], "500 entries");
   assert.equal(await refused(() => requests(small, { exclude: [...many, "opportunity:1"] })), "invalid:exclude", "501 entries");
-  for (const bad of [["73001"], ["opportunity:x"], ["company:71001"], [5], "opportunity:73001", [null]]) assert.equal(await refused(() => requests(small, { exclude: bad })), "invalid:exclude", JSON.stringify(bad));
+  for (const bad of [["73001"], ["opportunity:x/"], ["company:71001"], [5], "opportunity:73001", [null]]) assert.equal(await refused(() => requests(small, { exclude: bad })), "invalid:exclude", JSON.stringify(bad));
   assert.deepEqual(ids(await requests(small, { exclude: [] })), ids(all), "an empty list excludes nothing");
 });
 

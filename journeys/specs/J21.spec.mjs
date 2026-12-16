@@ -242,6 +242,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const weights = (n) => Object.fromEntries((n?.cr?.so ?? []).map((id) => [id, Number(n.cr.S?.w?.[id] ?? 0)]));
     const before = weights(await needsDoc());
     await hit(page.locator(sel("calibrate")), m, "click");
+    await expect(page.locator("[data-review-count]"), m).toHaveText("0 of 6 reviewed");
+    await hit(page.locator('[data-review="compare"]'), m, "click");
     const cards = page.locator(sel("card"));
     await expect(cards, m + " (two full profiles side by side)").toHaveCount(2);
     await hit(page.locator("[data-cd-blind]"), m, "click"); // names hidden by default: the switch shows them
@@ -262,12 +264,26 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     expect(pairs, m + " (pair after pair)").toBeGreaterThan(1);
     if ((await page.locator("[data-cd-end]").count()) === 0) await hit(page.locator("[data-cd-learned]"), m, "click"); // "What Moonshine learned"
     await expect(page.locator("[data-cd-end]"), m).toBeVisible();
-    for (const b of await page.locator('[data-ce-kind="weight"] [data-ce-acc]').all()) await b.click(); // accepts the proposals
-    await hit(page.locator("[data-ce-use]"), m, "click"); // "Use these weights"
-    await expect(page.getByText("Saved with the need").first(), m).toBeVisible();
+    // Three pairs may be inconclusive. J13 tests accepting the pair engine's proposals.
+    // Return to individual review without applying any changes from the comparison.
+    await hit(page.locator("[data-one]"), m, "click");
+    for (const verdict of ["no", "yes"]) {
+      await expect(cards, m).toHaveCount(1);
+      await hit(page.locator(`[data-review="${verdict}"]`), m, "click");
+      await hit(page.locator("[data-reason]").filter({ hasText: "Negotiation" }), m, "click");
+      await hit(page.locator('[data-review="save"]'), m, "click");
+    }
+    await hit(page.locator('[data-review="summary"]'), m, "click");
+    await page.evaluate(() => window.AppStore.flush());
+    const reviewed = await needsDoc();
+    expect(reviewed.reviews.map(r => r.verdict), m).toEqual(["no", "yes"]);
+    expect(weights(reviewed), m).toEqual(before);
+    await hit(page.locator('[data-review="apply"]'), m, "click");
+    await expect(page.getByText("Weights applied.", { exact: true }), m).toBeVisible();
     await page.evaluate(() => window.AppStore.flush());
     await expect.poll(async () => JSON.stringify(weights(await needsDoc())), { message: m + " (the stored weights moved)" }).not.toBe(JSON.stringify(before));
     const after = weights(await needsDoc());
+    expect(after.c2, m).toBe(before.c2 + 5);
     expect(Object.values(after).reduce((a, w) => a + w, 0), m + " (and still total 100)").toBe(100);
     if (await page.locator("[data-cr-calx]").count()) await page.locator("[data-cr-calx]").first().click(); // back to the criteria list
     await hit(page.locator('#top .tacts [data-go="o01-need"]').first(), m + " (People, back to the need)", "click"); // Criteria and calibration > "People" in the head (screen-criteria.js acts), as J13.4

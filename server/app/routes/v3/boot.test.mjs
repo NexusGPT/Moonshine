@@ -377,7 +377,8 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
   assert.equal(app.brand.name, "Test Agency");
   assert.ok(!("chart" in app.brand), "no chart colour in the settings: none in the answer, the pages draw their own blue");
   assert.deepEqual(app.connectors.crm, { name: "fixture", label: "Fixture CRM" });
-  assert.equal(Object.keys(app.connectors).length, 9);
+  const { KINDS } = await import("../../../connectors/kinds.mjs");
+  assert.deepEqual(Object.keys(app.connectors).sort(), [...KINDS].sort());
   assert.deepEqual(app.crm.views, [{ id: "all-people", label: "All people" }, { id: "my-people", label: "My people" }]);
   assert.deepEqual(app.messaging.channels, [{ id: "email", label: "E-mail" }, { id: "network", label: "Network messages" }]);
   assert.deepEqual(stateOf({ ...b.body, app: undefined }).docs, (await get("/api/v3/state", PERSON)).body.docs, "the state part is the same as without it");

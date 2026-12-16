@@ -42,23 +42,20 @@
   const noContact = p => !!(window.O01X && typeof window.O01X.canContact === "function" && window.O01X.canContact(p) === false);
   const DNC = K => `<span class="pill t-bad o01dnc" data-tip="Marked Do not contact in the CRM: no message, no sequence">${K.ic("ban")}Do not contact</span>`;
   const NOWRITE = "Writing to the CRM is not on yet";
-  /*
-     The open need was kept only as a place (x.ui.open) in the one shared document "x.ui": another writer saving it, or a need added
-     before it, moved everyone. Now the need is named by a stable key (n.id, else client and title) in x.ui.openKey and in this
-     browser (localStorage "app.openNeed"); the first call of window.O01 puts X.open back on that need before any screen or the
-     menu reads it. Off with nostore=1 (seed only). */
+  /* Keep document keys unchanged. Navigation can distinguish same-title needs by uid. */
   const NKEY = n => n ? String(n.id != null ? n.id : `${n.client}|${n.need}`) : "";
   const LS = "app.openNeed", STOREOFF = !window.AppStore || window.AppStore.off;
   const lsGet = () => { try { return localStorage.getItem(LS) || ""; } catch (e) { return ""; } };
   const lsSet = v => { try { localStorage.setItem(LS, v); } catch (e) { /* no local storage: the shared key still holds it */ } };
   function keepOpen(X) {
-    if (STOREOFF || !X || !X.open) return; const k = NKEY(X.open);
+    if (STOREOFF || !X || !X.open) return; const k = navigationKey(X.open);
     if (X.ui.openKey !== k) { X.ui.openKey = k; X.save("ui"); }
     if (lsGet() !== k) lsSet(k);
   }
   function backOpen(X) {
     if (STOREOFF || !X || X.__openBack) return X; X.__openBack = true;
-    const want = lsGet() || X.ui.openKey || "", i = want ? X.needs.findIndex(n => NKEY(n) === want) : -1;
+    const want = lsGet() || X.ui.openKey;
+    const i = want ? findNeed(X.needs, want, X.ui.open) : -1;
     if (i > -1 && X.open !== X.needs[i]) { X.open = X.needs[i]; X.ui.open = i; }
     return X;
   }
@@ -121,6 +118,7 @@
      on a store that holds no need yet (the first day), the keys of the data file; every count 0, every text empty. */
   const NEED_KEYS = { client: "", clientTeam: "", closes: "", col: "", contacted: 0, domain: "", found: 0, g: 0, i: 0, interview: 0, kept: 0, last_run: "", mine: true, need: "", new: 0, own: [], replied: 0, state: "", submitted: 0, team: "", tone: "", week: 0 };
   window.O01NEEDTPL = { keys: NEED_KEYS, blank(X) { const tpl = Object.assign({}, NEED_KEYS, (X && X.needs && X.needs.find(Boolean)) || {}), n = {}; Object.keys(tpl).forEach(k => { const v = tpl[k]; n[k] = typeof v === "number" ? 0 : typeof v === "boolean" ? false : Array.isArray(v) ? [] : ""; });
+    delete n.id;
     const ST = window.AppStore; if (ST && ST.NID) n[ST.NID] = ST.uid(); return n; } }; /* run-chips (fourth read): every new need gets its uid here, the one template of both creation sites (createFromCopy below, screen-newneed.js create) */
   function openNeed(K, i) { const X = data(K); if (!X.needs[i]) return; X.ui.open = i; X.open = X.needs[i]; X.save("ui"); keepOpen(X); }
   const LG = (K, n, s) => window.O01LOGO(K, n, s);
@@ -442,18 +440,18 @@
      window.O01NEED.key(n) -> the key of a need (n.id, else "client|title"); window.O01NEED.open(key or place) -> true when opened;
      window.O01NEED.count(n) -> the people figure above */
   window.O01NEED = {
-    key: n => NKEY(n),
+    key: n => NKEY(n), navigationKey,
     count: n => peopleCount(n || (window.O01X || {}).open),
     /* 6 Dec, for the side bar: the people of a need at Sourced (the filter "To review" opens), and the days left to a closing date by this page's own reckoning */
     review: n => reviewCount(n || (window.O01X || {}).open),
     days: s => daysLeft(s),
     /* yes-reason (Y8): true while a search of the need is running (this page's own rule: runOf of its searches) */
     running: n => { const K = window.APP; if (!K || !n) return false; try { return searchesOf(data(K), n).some(s => !!runOf(s)); } catch (e) { return false; } },
-    open(k) { const K = window.APP; if (!K) return false; const X = data(K), i = typeof k === "number" ? k : X.needs.findIndex(n => NKEY(n) === String(k)); if (!X.needs[i]) return false;
-      X.ui.open = i; X.open = X.needs[i]; X.ui.openKey = NKEY(X.open); X.save("ui"); keepOpen(X); K.go("o01-need"); setTimeout(menuNeed, 0); return true; },
+    open(k) { const K = window.APP; if (!K) return false; const X = data(K), i = typeof k === "number" ? k : findNeed(X.needs, String(k)); if (!X.needs[i]) return false;
+      X.ui.open = i; X.open = X.needs[i]; X.ui.openKey = navigationKey(X.open); X.save("ui"); keepOpen(X); K.go("o01-need"); setTimeout(menuNeed, 0); return true; },
   };
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-go="o01-criteria"]'); if (!b || b.closest("#view .scr")) return; const K = window.APP; if (!K || !document.querySelector("#view .scr.v-o01-need")) return;
-    const X = data(K), n = X.open; if (n && n.state !== "filled" && !SHUT(n) && critOkN(X) && peopleCount(n) >= 2) window.O01CRGO = Date.now(); }, true);
+    const X = data(K), n = X.open; if (n && n.state !== "filled" && !SHUT(n) && critOkN(X) && peopleCount(n) > 0) window.O01CRGO = Date.now(); }, true);
   /* 4 Dec 14:15, asked by v3-dash: the short name of the same opener, by place or by key */
   window.O01NEEDOPEN = k => window.O01NEED.open(k);
   /*
@@ -471,7 +469,7 @@
   /* the list's exit: each card, table line and side bar line of the needs fades and lifts away, then the lists are drawn again (no motion when still) */
   function leave(K, ns, done) { const X = data(K), els = [];
     ns.forEach(n => { const i = X.needs.indexOf(n); if (!onNeedPage()) document.querySelectorAll(`#view [data-s-need="${i}"]`).forEach(el => els.push(el));
-      const sl = document.querySelector(`.side .o01cl-n[data-sb-n="${CSS.escape(NKEY(n))}"]`); if (sl) { els.push(sl); if (sl.nextElementSibling && sl.nextElementSibling.classList.contains("o01cl-i")) els.push(sl.nextElementSibling); } });
+      const sl = document.querySelector(`.side .o01cl-n[data-sb-n="${CSS.escape(navigationKey(n))}"]`); if (sl) { els.push(sl); if (sl.nextElementSibling && sl.nextElementSibling.classList.contains("o01cl-i")) els.push(sl.nextElementSibling); } });
     if (still() || !els.length || !els[0].animate) return done();
     els.forEach(el => { el.style.pointerEvents = "none"; el.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-6px) scale(.97)" }], { duration: 200, easing: EASE, fill: "forwards" }); });
     setTimeout(done, 210); }
@@ -542,9 +540,19 @@
       cnt.forEach((c, j) => { const f = c - (ownN.get(j) || 0); if (f > 0) FOREIGN.set(j, Math.max(FOREIGN.get(j) || 0, f)); }); }; }; }
   placesRule.ids = true; /* store.js put(): every need leaves with a uid (fourth read) */
   placesRule.emptyBase = true; 
+  function navigationKey(n) {
+    return n?.uid ? "uid:" + n.uid : NKEY(n);
+  }
+  function findNeed(list, key, previous) {
+    const exact = list.findIndex(n => n && navigationKey(n) === key);
+    if (exact !== -1) return exact;
+    // Older selections used client and title. Prefer the saved position if it still matches.
+    if (list[previous] && NKEY(list[previous]) === key) return Number(previous);
+    return list.findIndex(n => n && NKEY(n) === key);
+  }
   const placeOf = v => typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : typeof v === "string" && /^\d+$/.test(v) ? +v : null; /* a place written as a number or as a string like "3" */
   function placesAfter(map, len, added) { const K = window.APP, X = K ? data(K) : window.O01X, ST = window.AppStore; if (!X || !ST) return;
-    const raw = ST.get("x.needs"), list = Array.isArray(raw) ? raw : [], now = list.map(n => n && typeof n === "object" ? NKEY(n) : null);
+    const raw = ST.get("x.needs"), list = Array.isArray(raw) ? raw : [];
     const moved = [...map].some(([i, j]) => i !== j) || list.length !== len; if (!moved) return;
     /* only this page's own new needs carry a new place: no stored need is renumbered */
     map.forEach((j, i) => { const n = j == null ? null : list[j]; if (added.has(i) && n && typeof n === "object" && Number.isInteger(n.i) && n.i !== j) n.i = j; });
@@ -557,8 +565,8 @@
     { const P = UIP(); /* read from the store when no screen of this page read it yet (a stale key would stay stored) */ if (P && P.cal && typeof P.cal === "object") { const c = {}; let ch = false;
       Object.keys(P.cal).forEach(k => { const at = /^\d+$/.test(k) ? +k : null; if (at == null || !map.has(at)) { c[k] = P.cal[k]; return; } ch = true; if (map.get(at) != null) c[String(map.get(at))] = P.cal[k]; /* a vanished need's key is removed */ });
       if (ch) { P.cal = c; ST.save("ui.needpage"); } } }
-    const oldOpen = +X.ui.open, byKey = X.ui.openKey ? now.indexOf(X.ui.openKey) : -1, j = byKey > -1 ? byKey : map.get(oldOpen) != null ? map.get(oldOpen) : -1, n = j > -1 ? X.needs[j] : null;
-    if (n) { X.ui.open = j; X.ui.openKey = NKEY(n); X.open = n; } else { const f = X.needs.findIndex(Boolean); X.ui.open = f < 0 ? 0 : f; X.open = f < 0 ? undefined : X.needs[f]; X.ui.openKey = X.open ? NKEY(X.open) : ""; }
+    const oldOpen = +X.ui.open, byKey = X.ui.openKey ? findNeed(list, X.ui.openKey, map.get(oldOpen)) : -1, j = byKey > -1 ? byKey : map.get(oldOpen) != null ? map.get(oldOpen) : -1, n = j > -1 ? X.needs[j] : null;
+    if (n) { X.ui.open = j; X.ui.openKey = navigationKey(n); X.open = n; } else { const f = X.needs.findIndex(Boolean); X.ui.open = f < 0 ? 0 : f; X.open = f < 0 ? undefined : X.needs[f]; X.ui.openKey = X.open ? navigationKey(X.open) : ""; }
     X.save("ui"); if (!K) return;
     setTimeout(() => { if (onNeedPage() && !n) K.go("o01-needs"); else redrawAll(K); K.toast("The list of needs changed elsewhere. This page now shows what is stored."); }); }
   if (window.AppStore && typeof window.AppStore.rule === "function") window.AppStore.rule("x.needs", placesRule);
@@ -580,7 +588,7 @@
     document.body.appendChild(el); K.icons(); NX.menu = { el, anchor, n }; anchor.setAttribute("aria-expanded", "true"); anchor.classList.add("on");
     placeMenu();
     el.addEventListener("click", e => { const b = e.target.closest("[data-nx-do]"); if (!b) return; e.stopPropagation(); const k = b.dataset.nxDo; closeMenu(false);
-      if (k === "open") return window.O01NEED.open(NKEY(n)); if (k === "pause" || k === "resume") return setPause(K, [n], k === "pause"); if (k === "close") return askClose(K, [n], anchor); if (k === "reopen") return reopenNeeds(K, [n]); });
+      if (k === "open") return window.O01NEED.open(navigationKey(n)); if (k === "pause" || k === "resume") return setPause(K, [n], k === "pause"); if (k === "close") return askClose(K, [n], anchor); if (k === "reopen") return reopenNeeds(K, [n]); });
     const first = el.querySelector("button"); if (first) first.focus({ preventScroll: true });
   }
   /* the popup (the app's standard popup: .o01ov is lifted to the top layer by shell.js, its backdrop darkens and blurs the whole window) */
@@ -845,8 +853,9 @@
   const still = () => document.documentElement.classList.contains("still") || !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
   const rise = (el, y, ms) => { if (!el || still() || !el.animate) return; el.animate([{ opacity: 0, transform: `translateY(${y == null ? 6 : y}px)` }, { opacity: 1, transform: "none" }], { duration: ms || 160, easing: EASE }); };
   const DOC = () => window.O01NEEDDOC || null;
-  const noteCount = n => { const D = DOC(); try { return D && D.count ? +D.count(NKEY(n)) || 0 : 0; } catch (e) { return 0; } };
-  const noteList = n => { const D = DOC(); try { return D && D.notes ? (D.notes(NKEY(n)) || []) : []; } catch (e) { return []; } };
+  const docId = n => DOC()?.documentId?.(n) ?? NKEY(n);
+  const noteCount = n => { const D = DOC(); try { return D && D.count ? +D.count(docId(n)) || 0 : 0; } catch (e) { return 0; } };
+  const noteList = n => { const D = DOC(); try { return D && D.notes ? (D.notes(docId(n)) || []) : []; } catch (e) { return []; } };
   /* A search with no need belongs to no need page"): the searches of a need are those
      saved for it (s.need, its place in the list of needs). A search with no need is on no need page; in sample mode the two seed searches (no need
      written) are the sample need's, as on a fresh page. */
@@ -874,7 +883,7 @@
   const dayTxt = v => { const t = v ? new Date(v) : null; if (!t || isNaN(t)) return String(v || ""); if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return `${t.getDate()} ${MONS[t.getMonth()]}${t.getFullYear() === new Date().getFullYear() ? "" : " " + t.getFullYear()}`;
     const now = new Date(), d0 = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(), diff = Math.round((d0(now) - d0(t)) / 864e5), hm = `${pad2(t.getHours())}:${pad2(t.getMinutes())}`;
     return diff === 0 ? `Today ${hm}` : diff === 1 ? `Yesterday ${hm}` : `${t.getDate()} ${MONS[t.getMonth()]}${t.getFullYear() === now.getFullYear() ? "" : " " + t.getFullYear()} ${hm}`; };
-  const noteHTML = (K, o, n) => { const D = DOC(); if (D && D.noteHTML && n) { try { const h = D.noteHTML(NKEY(n), o); if (h) return h.replace('class="ned-note"', 'class="ned-note" data-s-note'); } catch (e) { /* the page's own line below */ } }
+  const noteHTML = (K, o, n) => { const D = DOC(); if (D && D.noteHTML && n) { try { const h = D.noteHTML(docId(n), o); if (h) return h.replace('class="ned-note"', 'class="ned-note" data-s-note'); } catch (e) { /* the page's own line below */ } }
     const by = o.by || o.who || o.author || "", at = o.at || o.when || o.date || "", tx = o.text || o.body || "", tag = o.tag || "";
     return `<div class="o01nt-note" data-s-note><span class="o01nt-av ${tag === "Client" ? "cl" : ""}">${K.esc(ini(by))}</span><div><div class="who"><b>${K.esc(by || "Someone")}</b>${tag ? `<span class="pill t-info">${K.esc(tag)}</span>` : ""}<small>${K.esc(dayTxt(at || o.when))}</small></div><p>${K.esc(tx)}</p></div></div>`; };
   const noNotes = (K) => `<div class="o01nt-none sm" data-s-nonote><small>No note yet. A note is signed with your name.</small></div>`;
@@ -1026,7 +1035,7 @@
     const miss = top.filter(p => !failsGate(K, p)).length, first = !none0 && top.length > 0 && critOkN(X) && top.every(p => stp(K, p) < 2) && !UIP().cal[nk];
     return `${n.state === "filled" ? `<section class="card o01nt-ban" data-s-done>${K.ic("party-popper")}<span><b>Filled.</b> ${(() => { const w = top.find(p => stp(K, p) === 5); return w ? `The client accepted ${K.esc(w.short)}${n.filledAt ? " on " + K.esc(dayTxt(String(n.filledAt).slice(0, 10))) : ""}. ` : ""; })()}The searches of this need are stopped.</span><span class="sp"></span><button class="btn sm" data-s-reopen>Reopen</button><button class="btn sm" data-s-similar>${K.ic("plus")}New need</button></section>` : ""}
       ${run.length ? `<section class="card o01nt-ban run" data-s-running><span class="o01nt-spin"></span>${(() => { const r = runOf(run[0]); return r && r.total ? `<span><b>Reading people: ${fmt(r.taken)} of ${fmt(r.total)}</b> The decision model scores each one as it arrives.</span><span class="sp"></span><button class="btn xs" data-s-stop>${K.ic("square")}Stop</button>` : `<span><b>Searching ${K.esc([...new Set(run.map(s => s.src).filter(Boolean))].join(" and ") || `${window.APPSERVICE.searchHead} and CRM`)}.</b> ${fmt(top.length)} ${top.length === 1 ? "person" : "people"} read so far. The decision model scores each one as it arrives.</span><span class="sp"></span><button class="btn xs" data-s-stop>${K.ic("square")}Stop</button>`; })()}<div class="o01nt-prog"><i></i></div></section>` : ""}
-      ${first ? `<section class="card o01nt-ban" data-s-first>${K.ic("sparkles")}<span><b>${top.length === 1 ? "1 person found." : fmt(top.length) + " people found."}</b> ${miss === 1 ? "1 of them meets" : fmt(miss) + " of them meet"} every must have. Calibrate now: 10 quick choices teach ${K.esc(window.APPBRAND.name)} what matters to you.</span><span class="sp"></span><button class="btn sm" data-s-review>Review the ${fmt(top.length)}</button><button class="btn sm pri" data-s-cal>${K.ic("sliders-horizontal")}Calibrate</button></section>` : ""}
+      ${first ? `<section class="card o01nt-ban" data-s-first>${K.ic("sparkles")}<span><b>${top.length === 1 ? "1 person found." : fmt(top.length) + " people found."}</b> ${miss === 1 ? "1 of them meets" : fmt(miss) + " of them meet"} every must have. Calibrate by reviewing one person at a time.</span><span class="sp"></span><button class="btn sm" data-s-review>Review the ${fmt(top.length)}</button><button class="btn sm pri" data-s-cal>${K.ic("sliders-horizontal")}Calibrate</button></section>` : ""}
       ${Q.filled === nk && !(DOC() && DOC().state && DOC().refresh) ? `<section class="card o01nt-auto" data-s-filled>${K.ic("sparkles")}<span>Filled from the CRM request.</span><a data-s-undo>Undo</a></section>` : ""}`;
   }
   const rqRows = (X, n) => { const held = new Set(X.needs.map(x => x.boId).filter(Boolean)), q = String(Q.rq.q || "").toLowerCase();
@@ -1052,9 +1061,15 @@
   const docSlot = (K, X, n) => { const D = DOC();
     if (!D || !D.mount) return `<section class="card o01nt-dc" data-s-nodoc><div class="o01nt-dh">${K.ic("file-text")}<b>Job</b></div><p class="o01nt-ph">The document of this need opens here.</p></section>`;
     return `<div class="o01nt-docel" data-s-docmount></div>`; };
+  function briefAnswers(K, n) {
+    if (!Array.isArray(n.briefAnswers) || !n.briefAnswers.length) return "";
+    return `<section class="card o01nt-cd">
+      <div class="o01nt-ch">${K.ic("list-checks")}<b>Hiring team answers</b></div>
+      <div class="o01nt-props">${n.briefAnswers.map(q => `<div class="o01nt-call"><span><b>${K.esc(q.text)}</b><br>${K.esc(q.answer)}</span></div>`).join("")}</div></section>`;
+  }
   function briefHTML(K, X, n, top) {
     const empty = isEmpty(K, X, n), run = searchesOf(X, n).some(s => runOf(s));
-    return `${banners(K, X, n, top)}<div class="o01nt-bg ${Q.viewer ? "viewer" : ""}"><div class="o01nt-main">${empty ? startCard(K, X, n) : docSlot(K, X, n)}</div><div class="o01nt-rail">${clientCard(K, X, n)}${bestCard(K, X, n, top, run)}</div></div>`;
+    return `${banners(K, X, n, top)}<div class="o01nt-bg ${Q.viewer ? "viewer" : ""}"><div class="o01nt-main">${empty ? startCard(K, X, n) : docSlot(K, X, n)}</div><div class="o01nt-rail">${briefAnswers(K, n)}${Array.isArray(n.callQuestions) && n.callQuestions.length ? `<section class="card o01nt-cd"><div class="o01nt-ch">${K.ic("phone")}<b>Ask on the first call</b></div><div class="o01nt-props">${n.callQuestions.map(q => `<div class="o01nt-call">${K.ic("message-circle")}<span>${K.esc(q)}</span></div>`).join("")}</div></section>` : ""}${clientCard(K, X, n)}${bestCard(K, X, n, top, run)}</div></div>`;
   }
   /* the sentence of a search: "A [titles] in [place] with [years] who speaks [languages] ...": a linking word before each group, a chip only where the group has a value, an excluded value in a dashed chip after "not" */
   const SENT = { titles: ["A", 0], loc: ["in", 1], years: ["with", 2], lang: ["who speaks", 3], skills: ["who knows", 4], comp: ["at", 5], ind: ["who has worked in", 6], key: ["and mentions", 7], rules: ["and rules of contact", 8, "leaving out"] }; 
@@ -1202,12 +1217,12 @@
       if (kind === "viewer-open") { if (Q.vnotes) { if (nb) nb.classList.add("nviewer"); } else { Q.viewer = true; if (bg) bg.classList.add("viewer"); } } else if (kind === "viewer-close") { Q.viewer = false; Q.vnotes = false; if (bg) bg.classList.remove("viewer"); if (nb) nb.classList.remove("nviewer"); } else refreshCounts(n);
       if (kind === "saving" || kind === "saved" || kind === "edit") savedMark();
       if (kind === "notes") refreshNotes(K, n); if (kind === "notes-all") setTab(document.querySelector("#view .scr"), "notes", K); } });
-    const savedMark = () => { const D = DOC(), e = document.querySelector("[data-s-saved]"); if (!e) return; let v = ""; try { v = D && D.state ? D.state(NKEY(n)) : ""; } catch (x) { v = ""; } const t = v === "saving" ? "Saving" : v === "saved" ? "Saved" : ""; if (e.textContent !== t) e.textContent = t; };
+    const savedMark = () => { const D = DOC(), e = document.querySelector("[data-s-saved]"); if (!e) return; let v = ""; try { v = D && D.state ? D.state(docId(n)) : ""; } catch (x) { v = ""; } const t = v === "saving" ? "Saving" : v === "saved" ? "Saved" : ""; if (e.textContent !== t) e.textContent = t; };
     const refreshCounts = nn => { const v = document.querySelector("#view .o01nt-tabs"); if (!v) return; const set = (id, t) => { const e = v.querySelector(`[data-s-tn="${id}"]`); if (e && e.textContent !== String(t)) e.textContent = t; }; set("people", fmt(peopleCount(nn))); set("searches", fmt(searchesOf(X, nn).length)); set("notes", fmt(noteCount(nn))); };
     const refreshNotes = (KK, nn) => { const l = document.querySelector("[data-s-nlist]"), c = document.querySelector("[data-s-ncount]"); if (!l) return; const list = noteList(nn); l.innerHTML = list.filter(o => Q.nf !== "client" || o.tag === "Client").map(o => noteHTML(KK, o, nn)).join("") || noNotes(KK); if (c) c.textContent = list.length; KK.icons(); };
     /* the document: one element per need, moved into the new column on a redraw; unmounted when the need changes */
     const dm = root.querySelector("[data-s-docmount]"), D = DOC();
-    const dk = nk + "|" + (n.boId || "");
+    const dk = nk + "|" + docId(n) + "|" + (n.boId || "");
     if (Q.doc && Q.doc.key !== dk) { try { D && D.unmount && D.unmount(Q.doc.el); } catch (e) { /* the document is gone with its need */ } Q.doc = null; Q.viewer = false; }
     /* the weights and criteria of the need as the document drew them: changed on another screen (the calibration of the Criteria page), the
        kept document draws its criteria part again when it comes back */
@@ -1221,7 +1236,7 @@
     const sc = document.querySelector("#view .scr"); if (sc && Q.scroll[Q.tab] && !Q.keep && !Q.toTable) sc.scrollTop = Q.scroll[Q.tab];
     loadRequests(K, X, n);
     const send = () => { const ta = root.querySelector("[data-s-notein]"), v = ta ? ta.value.trim() : ""; if (!v || !D || !D.addNote) return; const cl = root.querySelector("[data-s-notecl]"), tag = cl && cl.getAttribute("aria-pressed") === "true" ? "Client" : "";
-      D.addNote(NKEY(n), v, tag); ta.value = ""; ta.style.height = ""; root.querySelector("[data-s-noteadd]").disabled = true; if (cl) cl.setAttribute("aria-pressed", "false"); refreshNotes(K, n); refreshCounts(n); rise(root.querySelector("[data-s-note]"), 8, 180); };
+      D.addNote(docId(n), v, tag); ta.value = ""; ta.style.height = ""; root.querySelector("[data-s-noteadd]").disabled = true; if (cl) cl.setAttribute("aria-pressed", "false"); refreshNotes(K, n); refreshCounts(n); rise(root.querySelector("[data-s-note]"), 8, 180); };
     root.addEventListener("input", e => { if (e.target.matches("[data-s-notein]")) { root.querySelector("[data-s-noteadd]").disabled = !e.target.value.trim(); e.target.style.height = "auto"; e.target.style.height = Math.min(160, e.target.scrollHeight) + "px"; }
       if (e.target.matches("[data-s-rqf]")) { Q.rq.q = e.target.value; const box = root.querySelector("[data-s-rqbox]"); if (box) { box.innerHTML = rqHTML(K, X, n); K.icons(); } }
       if (e.target.matches("[data-s-cfind]")) { const q = e.target.value.trim().toLowerCase(), cs = [...new Set(X.needs.map(x => x.client).filter(c => c && c !== "No client"))].filter(c => !q || c.toLowerCase().includes(q)).slice(0, 4), res = root.querySelector("[data-s-cres]");
@@ -1241,8 +1256,8 @@
       if (d.sBmrow != null) { e.__o6 = true; Q.person = +d.sBmrow; Q.tab = "people"; Q.top = 0; return again(K); }
       if (t.matches("[data-s-first] button")) { e.__o6 = true; if (t.hasAttribute("data-s-review")) return setTab(root, "people", K); const u = UIP(); u.cal[nk] = 1; uipSave(); return K.go("o01-criteria"); }
       if (t.matches("[data-s-done] button")) { e.__o6 = true; if (t.hasAttribute("data-s-reopen")) { n.state = "running"; X.save("needs"); return K.redraw(); } return K.go("o01-newneed"); }
-      if (t.matches("[data-ned-nck]")) { e.__o6 = true; const row = t.closest("[data-nid]"), td = t.closest(".ned-td"), r = D && D.tickNote && row && td ? D.tickNote(NKEY(n), row.dataset.nid, td.dataset.nt) : null; if (r != null) { t.classList.toggle("on", r); t.setAttribute("aria-checked", String(r)); td.classList.toggle("done", r); } return; }
-      if (t.matches("[data-ned-nrec]")) { e.__o6 = true; const row = t.closest("[data-nid]"); const slot = t.closest("[data-tp=notes]") && root.querySelector("[data-s-vslot]"); if (row && slot && D && D.openRecording) { Q.vnotes = true; D.openRecording(NKEY(n), row.dataset.nid, slot); } return; }
+      if (t.matches("[data-ned-nck]")) { e.__o6 = true; const row = t.closest("[data-nid]"), td = t.closest(".ned-td"), r = D && D.tickNote && row && td ? D.tickNote(docId(n), row.dataset.nid, td.dataset.nt) : null; if (r != null) { t.classList.toggle("on", r); t.setAttribute("aria-checked", String(r)); td.classList.toggle("done", r); } return; }
+      if (t.matches("[data-ned-nrec]")) { e.__o6 = true; const row = t.closest("[data-nid]"); const slot = t.closest("[data-tp=notes]") && root.querySelector("[data-s-vslot]"); if (row && slot && D && D.openRecording) { Q.vnotes = true; D.openRecording(docId(n), row.dataset.nid, slot); } return; }
       if (d.sNf) { e.__o6 = true; Q.nf = d.sNf; t.parentNode.querySelectorAll("button").forEach(b => b.classList.toggle("on", b === t)); return refreshNotes(K, n); }
       if (t.matches("[data-s-stop]")) { e.__o6 = true; stopRun(searchesOf(X, n).find(runOf)); return K.redraw(); }
       if (t.matches("[data-s-noteadd]")) { e.__o6 = true; return send(); }

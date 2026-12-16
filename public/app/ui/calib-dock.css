@@ -29,6 +29,37 @@
 .cd-sw i::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .15s}
 .cd-sw[aria-checked="true"] i{background:var(--cf-ink)}
 .cd-sw[aria-checked="true"] i::after{transform:translateX(12px)}
+/* One profile, the existing toolbar and an independent decision. */
+.crv .cd-stage{padding:12px;min-height:0}
+.crv .cd-bar{flex-wrap:wrap;height:auto;padding:8px 12px;gap:8px}
+.crv .sp{flex:1}
+.crv .pk-asm-musts{max-width:25%;overflow:hidden}
+@container (max-width:460px){
+  .crv .pk-asm-bar,.crv .pk-asm-musts,.crv .pk-asm-app{display:none}
+  .crv .pk-asm-row{gap:6px;padding:0 10px;min-height:44px;height:auto}
+  .crv .pk-asm-word{white-space:normal}
+  .crv .pk-asm-ctop{flex-wrap:wrap}
+}
+.crv-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(300px,2fr);gap:12px;align-items:start}
+.crv-panel{display:grid;gap:12px;background:var(--card,white);border:1px solid var(--cf-line);border-radius:12px;padding:20px;min-width:0;overflow-wrap:anywhere}
+.crv .cd-stage>.crv-panel{max-width:640px;margin:auto}
+.crv-panel h2,.crv-panel h3,.crv-panel p{margin:0}
+.crv-panel h2{font:600 16px/1.3 var(--cf-font)}
+.crv-panel h3{font:600 13px/1.3 var(--cf-font)}
+.crv-panel p,.crv-record div{color:var(--cf-sub)}
+.crv-record,.crv-line{border-top:1px solid var(--cf-line);padding-top:10px}
+.crv-line,.crv-options{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.crv-line{justify-content:space-between}
+.crv-options .cd-tb{height:auto;min-height:34px;padding:8px;white-space:normal;text-align:left;line-height:1.3}
+.crv-options .cd-tb[aria-pressed=true]{background:var(--cf-ink);color:white;border-color:var(--cf-ink)}
+.crv-options:first-of-type button{flex:1;justify-content:center}
+.crv-panel textarea{font:inherit;resize:vertical;min-height:64px;padding:10px;border:1px solid var(--cf-line);border-radius:8px;width:100%}
+.crv .pk-clamp2,.crv .pk-clamp3{display:block;overflow:visible}
+@media(max-width:900px){
+  .crv-grid{grid-template-columns:minmax(0,1fr)}
+  .crv .cd-tb,.crv-panel .btn{min-height:44px}
+  .crv-panel{padding:14px}
+}
 /* the stage: two columns that scroll, the dock floats over their bottom */
 .cd-stage{position:relative;flex:none;background:#f4f2ee;min-height:360px}
 .cd-pair{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px 12px 0}

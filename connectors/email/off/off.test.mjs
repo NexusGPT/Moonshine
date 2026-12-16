@@ -14,7 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 test("off: every contract test passes but send(), which answers not-connected as the contract says of off", async () => {
   const results = await runContract("email", "off");
   assert.deepEqual(results.filter((r) => !r.ok && r.test !== "send").map((r) => `${r.test}: ${r.detail}`), []);
-  assert.match(results.find((r) => r.test === "send").detail, /threw not-connected/);
+  assert.match(results.find((r) => r.test === "send").detail, /^send\(\) answered not-connected:/);
   for (const t of ["loads", "connect-test", "connect-window", "window-calls"]) assert.ok(results.some((r) => r.test === t && r.ok), `${t} ran and passed`);
 });
 

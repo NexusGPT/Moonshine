@@ -201,6 +201,13 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     await page.getByRole("button", { name: "Read the text" }).click();
     await page.locator("[data-s-next]").click();
     await expect(page.getByText(/^Sample answer/).first(), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeVisible();
+    // Canned answers describe a different job. Choose the criteria as a recruiter would.
+    await expect(page.locator("[data-s-w]")).toHaveCount(0);
+    for (const [text, how] of [["Project delivery", "important"], ["Mentoring colleagues", "nice"], ["Notice period", "callMust"]]) {
+      await page.locator("[data-clarify-name]").fill(text);
+      await page.locator('[data-clarify="new"]').selectOption(how);
+    }
+    await expect(page.locator("[data-s-w]")).toHaveCount(2);
     const weights = await page.locator("input[data-s-w]").evaluateAll((els) => els.map((e) => Number(e.value)));
     expect(weights.reduce((a, b) => a + b, 0), `J1: expected: "The need is created"; the first search runs on the sample people search`).toBe(100);
     // calibrate "Later": the button "Calibrate later" [data-cal-later] (public/app/ui/calib-dock.js:76); the last step's button reads "Create the need and run the search" [data-s-next] (screen-newneed.js:344).
@@ -219,6 +226,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const mine = after.find((n) => !had.has(n.uid ?? n.need));
     expect(mine, `J1: expected: "The need is created"; the first search runs on the sample people search`).toBeTruthy();
     state.needName = mine.need ?? mine.name ?? mine.title;
+    expect(mine.callQuestions).toEqual(["Must-have · Notice period"]);
     const crit = mine.criteria ?? mine.spec?.criteria ?? [];
     const w = mine.cr?.S?.w ?? {};
     const total = crit.length ? crit.reduce((a, c) => a + Number(c.weight ?? 0), 0) : (mine.cr?.so ?? Object.keys(w)).reduce((a, id) => a + Number(w[id] ?? 0), 0);

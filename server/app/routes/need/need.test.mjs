@@ -192,7 +192,8 @@ describe("api-need", () => {
     assert.equal(r.body.error.field, "clientText");
   });
 
-  it("read-need writes one need and its criteria from the AI task output", async () => {
+  it("read-need writes one need and its criteria from the AI task output", async (t) => {
+    t.mock.timers.enable({ apis: ["Date"], now: NOW.getTime() });
     const created = await call("POST", "/api/actions/create-need", { body: { clientText: NEED_TEXT, clientId: null } });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     assert.ok(actionResultSchema.safeParse(created.body).success);
