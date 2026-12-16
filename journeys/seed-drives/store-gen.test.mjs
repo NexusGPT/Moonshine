@@ -36,5 +36,5 @@ say(JSON.stringify(srv.answers.slice(0, 2)) === "[503,200]" && srv.docs["x.needs
   await new Promise(r => setTimeout(r, 12000));
   const b = els.get("app-store-badge"), txt = b ? [b.textContent, ...b.children.map(x => x.textContent)].join(" ").trim() : null;
   say(puts.length === 1, "a 426 on a save is final: one PUT, no second try within 12 s, and nothing typed after it is sent", { puts: puts.length });
-  say(typeof S2.older === "function" && S2.older() === true && /This tab runs an older Moonshine\. Reload to keep working\./.test(txt || "") && /Reload/.test((b && b.children[1] && b.children[1].textContent) || ""), "the badge shows the line and a Reload button", { txt, older: typeof S2.older === "function" ? S2.older() : "none" }); }
+  say(typeof S2.older === "function" && S2.older() === true && /This tab runs an older app\. Reload to keep working\./.test(txt || "") && /Reload/.test((b && b.children[1] && b.children[1].textContent) || ""), "the badge shows the line and a Reload button", { txt, older: typeof S2.older === "function" ? S2.older() : "none" }); }
 console.log(`${n - bad}/${n} OK, ${bad} BAD`); process.exit(bad ? 1 : 0);

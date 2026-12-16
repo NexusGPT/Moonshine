@@ -40,7 +40,7 @@ const own = (s, more = {}) => ({ host: "127.0.0.1", port: s.port, from: USER, ..
 test("smtp: the contract tests with no settings and no password: send() answers not-connected, every other test passes", async () => {
   const results = await runContract("email", "smtp");
   assert.deepEqual(results.filter((r) => !r.ok && r.test !== "send").map((r) => `${r.test}: ${r.detail}`), []);
-  assert.match(results.find((r) => r.test === "send").detail, /threw not-connected/);
+  assert.match(results.find((r) => r.test === "send").detail, /^send\(\) answered not-connected:/);
 });
 
 test("smtp: one e-mail over STARTTLS reaches the stand-in with its words; the answer is the id only; nothing is logged", async () => {

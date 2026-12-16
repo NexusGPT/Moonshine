@@ -102,7 +102,7 @@ test("R2 404 not-found with field id: a removed request, a request of a removed 
 
 test("R2 400 invalid with field id: a wrong id form", async () => {
   await plantSmall();
-  for (const id of [undefined, "", R.full, "opportunity:", "opportunity:x1", "company:81001", "opportunity:1234567890123456789", ` opportunity:${R.full}`]) assert.equal(await refused(() => one(small, id)), "invalid:id", String(id));
+  for (const id of [undefined, "", R.full, "opportunity:", "opportunity:x.1", "company:81001", "opportunity:" + "1".repeat(41), ` opportunity:${R.full}`]) assert.equal(await refused(() => one(small, id)), "invalid:id", String(id));
 });
 
 /* The agreement, point 3. Before: with no CRM setting { available: false, reason } and no query. Now: read as in real mode. */

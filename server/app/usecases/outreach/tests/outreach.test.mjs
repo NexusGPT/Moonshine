@@ -245,7 +245,9 @@ describe("api-outreach", () => {
     } finally { useStepRunner(null); }
   });
 
-  it("the fixture settings' runner answers write-message outside its shape: the write is refused and nothing is stored", async () => {
+  it("a runner answers write-message outside its shape: the write is refused and nothing is stored", async (t) => {
+    useStepRunner(async () => ({ output: {}, sample: false }));
+    t.after(() => useStepRunner(null));
     const before = (await one("select text from message_draft where id = 'draft-matheo'")).text;
     const r = await call("POST", "/api/actions/write-message-draft", { body: { personIds: [P.matheo], needId: NEED, templateId: null, channel: "LinkedIn" } });
     assert.equal(r.status, 500);

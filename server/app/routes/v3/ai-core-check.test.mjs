@@ -86,7 +86,9 @@ test("L1 the check step not ready (a StepError): the check fails open, outcome f
 test("L1 sample: a check answered by the canned runner with sample true makes both answers sample true; a model's answer sample false", async () => {
   checkReply = () => ({ output: { verdicts: [], add: [] }, sample: true });
   assert.equal((await ws()).sample, true);
-  assert.equal((await post("read-need", { text: TEXT })).body.sample, true);
+  const { body } = await post("read-need", { text: TEXT });
+  assert.equal(body.sample, true);
+  assert.deepEqual([body.criteriaSample, body.writerSample, body.searchSample], [false, false, true], "a sample check must not discard the writer's filters");
   checkReply = () => ({ output: { verdicts: [], add: [] } });
   assert.equal((await ws()).sample, false);
   assert.equal((await post("read-need", { text: TEXT })).body.sample, false);

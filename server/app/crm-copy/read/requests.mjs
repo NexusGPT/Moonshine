@@ -2,6 +2,9 @@
 
 import { Invalid, wordsOf } from "./common.mjs";
 
+// Same bounded identifiers as needKey and personKey in the CRM contract.
+const NEED = /^opportunity:([A-Za-z0-9_-]{1,40})$/;
+const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
 const isObject = (b) => b && typeof b === "object" && !Array.isArray(b);
 const none = (v) => v === undefined || v === null;
 
@@ -98,7 +101,7 @@ export function parseClients(body) {
 
 export const REQUEST_SORTS = ["received", "title", "client", "answerDue"];
 /** The body of POST /requests (the open requests of every client): { q, words, open, client, exclude, sort, dir, offset, limit }; `client` and each item of
-    `exclude` (at most 500 "opportunity:<n>") are numbers without their prefix. */
+    `exclude` (at most 500 "opportunity:<id>") are CRM ids without their prefix. */
 export function parseOpenRequests(body) {
   const b = body ?? {};
   if (!isObject(b)) throw new Invalid(null, "the body is an object");
@@ -111,8 +114,8 @@ export function parseOpenRequests(body) {
   }
   const sort = choice(b, "sort", REQUEST_SORTS, "received");
   const exclude = list(b, "exclude", 500, (v, f) => {
-    const m = typeof v === "string" ? /^opportunity:([0-9]{1,18})$/.exec(v) : null;
-    if (!m) throw new Invalid(f, "each item of exclude is opportunity:<number>");
+    const m = typeof v === "string" ? NEED.exec(v) : null;
+    if (!m) throw new Invalid(f, "each item of exclude is opportunity:<CRM id>");
     return m[1];
   });
   return {
@@ -124,16 +127,16 @@ export function parseOpenRequests(body) {
   };
 }
 
-/** ?id=opportunity:<n> of GET /request -> the number; else Invalid("id"). */
+/** ?id=opportunity:<id> of GET /request -> the CRM id; else Invalid("id"). */
 export function parseRequestId(query) {
-  const m = /^opportunity:([0-9]{1,18})$/.exec(query.get("id") ?? "");
-  if (!m) throw new Invalid("id", "id is opportunity:<number>");
+  const m = NEED.exec(query.get("id") ?? "");
+  if (!m) throw new Invalid("id", "id is opportunity:<CRM id>");
   return m[1];
 }
 
 /** "candidate:12" | "resource:12" -> the id; else Invalid("id"). */
 export function parsePersonId(raw) {
-  if (typeof raw !== "string" || !/^(candidate|resource):[0-9]{1,18}$/.test(raw)) throw new Invalid("id", "id is candidate:<number> or resource:<number>");
+  if (typeof raw !== "string" || !PERSON.test(raw)) throw new Invalid("id", "id is candidate:<CRM id> or resource:<CRM id>");
   return raw;
 }
 /** A client's id as the copy gives it: "company:" and the CRM's own id of the client (a number, or a word of letters, digits, "-", "_" and "."

@@ -803,7 +803,7 @@
   const cyr = v => { const r = /(\d{4})/.exec(String(v == null ? "" : v)); return r ? r[1] : ""; };
   const cspan = (f, t) => { const a = cyr(f), z = cyr(t); return a && z ? (a === z ? a : `${a} to ${z}`) : a ? `${a} to today` : z; };
   const ctx = v => typeof v === "string" ? v.trim() : v && typeof v === "object" ? String(v.name || v.language || v.label || v.title || "").trim() : "";
-  const calPeople = K => [...K.P].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b));
+  const calPeople = (K, need) => [...(window.O01NEEDPPL.of(need).people)].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b));
   function calPerson(K, m, p) {
     const D = window.AppDecide; let P = null; try { P = D ? D.profile(p) : null; } catch (e) { P = null; }
     const read = c => { let v = 0, w = []; try { const rule = typeof m.ruleOf === "function" ? m.ruleOf(c) : null; if (D && rule && P) { const r = D.crit({ ...rule, id: c.id, type: c.must ? "must" : "nice" }, P, { readings: {} }); v = c.must ? (r.pass ? 10 : 1) : Math.max(0, Math.min(10, Math.round(r.score) || 0)); w = [...new Set((r.parts || []).filter(Boolean).flatMap(x => x.found || []))]; } } catch (e) { v = 0; } return { v, w }; };
@@ -811,19 +811,32 @@
     m.scored.forEach(c => { const r = read(c); scores[c.id] = r.v; proof[c.id] = r.w; });
     m.musts.forEach(c => { const r = read(c); musts[c.id] = r.v === 10; proof[c.id] = r.w; });
     const roles = (p.positions || []).slice(0, 3).map(x => ({ t: x.title || "", c: x.company || "", y: cspan(x.from, x.to), d: String(x.description || "").trim() })).filter(x => x.t || x.c);
-    return { id: "s" + K.idx(p), name: p.short || p.name || "", title: p.headline || p.current || "", place: K.city(p) || "", years: p.years_total != null ? `${p.years_total} years` : "", about: String(p.summary || "").trim(),
+    return { id: "s" + K.idx(p), reviewId: p.bo?.id || p.id || "s" + K.idx(p), name: p.short || p.name || "", title: p.headline || p.current || "", place: K.city(p) || "", years: p.years_total != null ? `${p.years_total} years` : "", about: String(p.summary || "").trim(),
       roles, edu: (p.education || []).map(e => typeof e === "string" ? e : [e.degree, e.field, e.school].filter(Boolean).join(", ")).filter(Boolean).slice(0, 2),
       langs: [...new Set((p.languages || []).map(ctx).filter(Boolean))], skills: [...new Set((p.skills || []).map(ctx).filter(Boolean))], scores, musts, proof };
   }
   /* the controller of the need's calibration: made once per need, people and criteria; a redraw of the page mounts it again with its state */
   function calDock(K, X) {
-    const m = X.model, sc = m.scored, mu = m.musts, ppl = calPeople(K);
-    const key = JSON.stringify([X.open ? X.open.need : "", ppl.map(p => K.idx(p)), sc.map(c => [c.id, c.name]), mu.map(c => c.id)]);
+    const m = X.model, sc = m.scored, mu = m.musts, ppl = calPeople(K, X.open);
+    const key = JSON.stringify([X.open?.uid || X.open?.id || X.open?.need, ppl.map(p => [K.idx(p), p.bo?.id || p.id]), sc.map(c => [c.id, c.name]), mu.map(c => c.id)]);
     if (C.cd && C.cdKey === key) return C.cd;
     if (C.cd) C.cd.destroy();
     const tot = sc.reduce((a, c) => a + (+m.S.w[c.id] || 0), 0);
     C.cdKey = key; C.cdUsed = false;
-    const ctl = window.O01CALDOCK.create({ people: ppl.map(p => calPerson(K, m, p)), criteria: sc.map(c => ({ id: c.id, name: c.name, w0: tot > 0 ? +m.S.w[c.id] || 0 : 1 })), musts: mu.map(c => ({ id: c.id, name: c.name })), saved: [],
+    const ctl = window.O01CALDOCK.review({ people: ppl.map(p => calPerson(K, m, p)), criteria: sc.map(c => ({ id: c.id, name: c.name, w0: tot > 0 ? +m.S.w[c.id] || 0 : 1 })), musts: mu.map(c => ({ id: c.id, name: c.name })), saved: [],
+      reviews: X.open?.reviews, applied: X.open?.reviewApplied,
+      onReview(reviews, weights) {
+        if (!X.open) return;
+        X.open.reviews = reviews;
+        if (weights) {
+          Object.assign(m.S.w, weights);
+          m.S.from = "round";
+          X.open.reviewApplied = reviews.length;
+          X.open.calib = { ...X.open.calib, at: new Date().toISOString() };
+          C.cdUsed = true; m.apply(); saveW();
+        }
+        if (live()) X.save("needs");
+      },
       onSave(list, w, applied) {
         /* only "Use these weights" (applied) changes the need, as the old screen's Apply did; an answer alone changes nothing stored */
         if (!applied || !list.some(e => e.k !== "cannot")) return;
@@ -838,12 +851,13 @@
     const m = X.model, sc = m.scored;
     /* data-s-stop: this page's stop hook of the calibration (the old Stop had it): leave, the weights as they are unless "Use these weights" saved them */
     const right = `<button class="btn" data-cr-calx data-s-stop>${K.ic("arrow-left")}Back to the criteria</button>`;
-    /* the New need step's empty state (fewer than two scored criteria: its line; fewer than two people: the dock's own empty card) */
-    const body = sc.length < 2 ? `<section class="card o01crc-st"><div class="o01nn-bnone o01cal-state" data-cal-state>${K.ic("scale")}<span>${sc.length ? "Calibration weighs two scored criteria or more. This need has one." : "This need has no scored criterion yet."}</span><button class="btn sm" data-cal-hand>${K.ic("sliders-horizontal")}Set the weights by hand</button></div></section>`
+    /* One criterion and one person are enough for individual review. */
+    const body = !sc.length && !m.musts.length ? `<section class="card o01crc-st"><div class="o01nn-bnone o01cal-state" data-cal-state>${K.ic("scale")}<span>Add a criterion before reviewing people.</span><button class="btn sm" data-cal-hand>${K.ic("sliders-horizontal")}Set the weights by hand</button></div></section>`
       : `<div class="o01crc-dock" data-cr-dock></div>`;
     return `<div class="o01 o01yt o01crc">${head(K, openN(X), "Calibrate the weights", right)}${body}</div>`;
   }
   function calClose(K) {
+    if (C.cd?.pending()) return K.toast("Save or clear your decision before moving on");
     const used = C.cdUsed; if (C.cd) { C.cd.destroy(); C.cd = null; } C.cdKey = null; C.cdUsed = false; C.view = "main";
     K.toast(used ? "New weights applied to the need" : "Calibration closed. The weights did not change."); again(K, false, true);
   }

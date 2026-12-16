@@ -390,8 +390,8 @@
         if (PHONE.matches && e.target === w && w.classList.contains("open")) { D.pn = null; D.lib = false; D.full = false; return again(K); }
         const po =e.target.closest("[data-s-person]"); if (po) { e.stopPropagation(); return K.go("o01-person", undefined, "p=" + po.dataset.sPerson); }
         const on = e.target.closest("[data-s-open]"); if (on) { const i = +on.dataset.sOpen, NO = window.O01NEED; if (!X.needs[i]) return;
-          /* v3-need's handle opens the need by its key and goes to its page; without it, the menu link data-go opens it after these lines */
-          if (NO && typeof NO.open === "function" && typeof NO.key === "function" && NO.open(NO.key(X.needs[i]))) { e.stopPropagation(); return; }
+          /* v3-need's handle opens the need by its position and goes to its page; without it, the menu link data-go opens it after these lines */
+          if (NO && typeof NO.open === "function" && NO.open(i)) { e.stopPropagation(); return; }
           X.ui.open = i; X.open = X.needs[i]; X.ui.openKey = String(X.open.id != null ? X.open.id : `${X.open.client}|${X.open.need}`); X.save("ui"); return; }
         const f = e.target.closest("[data-s-filter],[data-s-mclr],[data-s-cli],[data-s-ref]");
         if (f) { const fd = f.dataset;

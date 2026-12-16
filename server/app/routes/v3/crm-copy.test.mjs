@@ -148,7 +148,7 @@ test("8 a wrong input answers 400 `invalid` and names the field", async () => {
   const okRequests = await call(db, "POST", `${BASE}/requests`, { body: { q: "x".repeat(200), limit: 200, offset: 1000000, open: false, client: "company:1", sort: "answerDue", dir: "asc" } });
   assert.deepEqual([okRequests.available, okRequests.limit, okRequests.requests], [true, 200, []], "the limits of the open requests are accepted");
   assert.equal((await call(db, "POST", `${BASE}/requests`, { body: { limit: 1 } })).limit, 1);
-  for (const q of ["", "id=", "id=1", "id=opportunity:x", "id=company:1", "id=opportunity:1234567890123456789"]) assert.equal(await refused(() => call(db, "GET", `${BASE}/request`, { query: q })), "invalid:id", `request ${q}`);
+  for (const q of ["", "id=", "id=1", "id=opportunity:x.", "id=company:1", "id=opportunity:" + "1".repeat(41)]) assert.equal(await refused(() => call(db, "GET", `${BASE}/request`, { query: q })), "invalid:id", `request ${q}`);
   assert.equal(await refused(() => call(db, "GET", `${BASE}/request`, { query: "id=opportunity:930009" })), "not-found:id", "a removed request");
   const okExclude = await call(db, "POST", `${BASE}/requests`, { body: { exclude: Array.from({ length: 500 }, (_, i) => `opportunity:${i + 1}`) } });
   assert.equal(okExclude.available, true, "500 entries in exclude are accepted");

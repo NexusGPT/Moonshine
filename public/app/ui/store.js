@@ -381,7 +381,7 @@
   window.addEventListener("pagehide", sendAll);
   window.addEventListener("pageshow", () => { gone = false; kept.clear(); if (dirty.size) { clearTimeout(timer); timer = setTimeout(flush, 400); } });
   document.addEventListener("DOMContentLoaded", badge);
-  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, onLeave, clearOutbox, keys: () => Object.keys(docs) };
+  window.AppStore = { startStatus: () => startStatus, listOf, unreadable: () => unreadable.slice(), fromStore: key => fromStore.has(key), get, set, save, load, flush: () => new Promise(res => { if (!dirty.size && !inflight) return res(); waiters.push(res); if (dirty.size) flush(); }), ai, me: () => me, online: () => online, error: () => lastError, off: OFF, scope: SCOPE, merge, keepById, NID, uid, fresh: () => FRESH, gen: GEN, older: () => OLDER, saveBody, readCopy, rule, onLeave, clearOutbox, has: key => Object.hasOwn(stored, key) || Object.hasOwn(docs, key), keys: () => Object.keys(docs) };
   /* The shared data of the kit (people, need, criteria, home figures) is one stored document. */
   if (window.DATA) window.DATA = get("data", window.DATA, window.DATA_VERSION || 1);
 })();

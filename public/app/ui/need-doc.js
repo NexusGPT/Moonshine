@@ -4,7 +4,7 @@
    The contract with the page (frozen):
      window.O01NEEDDOC = { mount(el, ctx), unmount(el), addNote(needId, text, tag), notes(needId), count(needId) }
      ctx = { K, X, need, readOnly, onChange(kind) }
-   needId is need.id, else "<client>|<title>" (the page's own name for a need, NKEY in screen-need.js).
+   documentId(need) keeps existing keys and separates later needs with the same client and title.
    onChange kinds: "edit" (the document changed, sent once the save is due), "saving", "saved", "note", "file", "criteria", "viewer" (detail {mode}),
      "start" (detail {way: crm | paste | write, slot}: a person chose a way to start an empty need), "notes-all" (the person asked for every note),
      "calibrate" (calibration finished), "reorder".
@@ -75,6 +75,19 @@
   const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
   const san = s => { const t = String(s), c = t.toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, ""); return (c.length > 24 || /[^a-z0-9_-]/.test(t) ? (c.slice(0, 20) + "-" + hash(t)) : c) || "x"; };
   const keyOf = id => "needdoc." + san(id), chunkKey = (id, fid, k) => "needdoc-f." + san(id) + "." + fid + "." + k;
+  const hasDoc = id => ST?.has?.(keyOf(id)) || mem.has(keyOf(id));
+  function documentId(need) {
+    const key = needKey(need);
+    if (!need?.uid || need.id != null) return key;
+    const own = "uid:" + need.uid;
+    if (hasDoc(own)) return own;
+    const list = window.O01X?.needs;
+    if (!list?.some(n => n && n.uid !== need.uid && needKey(n) === key)) return key;
+    // Preserve an existing shared document once. New documents use the individual uid.
+    if (!hasDoc(key)) return own;
+    const original = list.find(n => n && needKey(n) === key && !hasDoc("uid:" + n.uid));
+    return original?.uid === need.uid ? key : own;
+  }
   /* ---------- the store layer: one live document per need, shared by every mounted copy of it ---------- */
   const mem = new Map(), mounted = new Map(), bytesC = new Map(), saveMark = new Map(), places = new Map(), timers = new Map();
   const TEXTT = { p: 1, h1: 1, h2: 1, h3: 1, ul: 1, ol: 1, quote: 1, todo: 1 }, FIXED = { job: 1, crit: 1, notes: 1 };
@@ -287,7 +300,7 @@
 
   /* =============================================================================================================== */
   function make(host, ctx) {
-    const need = ctx.need, id = needKey(need), ro = !!ctx.readOnly, X = ctx.X, K = ctx.K;
+    const need = ctx.need, id = documentId(need), ro = !!ctx.readOnly, X = ctx.X, K = ctx.K;
     const VO = ctx.viewerOnly || null; /* viewer-only: the files are given by the caller (O01NEEDDOC.openFiles), there is no document, nothing is saved */
     const sample = !(X && X.real), d = VO ? { blocks: [], notes: [], files: VO.files } : docFor(id, need, sample), skey = san(id);
     const rows = new Map(), cleanup = []; let dirty = false, tm = null, burst = false, noteAnim = null, V = null, menu = null, bm = null, drag = null, saveTok = 0, ph = null, ed = false, edit0 = null, adding = null;
@@ -713,7 +726,7 @@
       if (none()) { cb.innerHTML = first && !ro ? firstHTML() : `<p class="ned-p"><b>No criteria yet.</b> ${esc(window.APPBRAND.name)} drafts the criteria from the job text. You can also add them by hand.</p>${ro ? "" : addCritHTML(true)}`; return; }
       first = false;
       const musts = m.musts.map(c => `<span class="ned-chip${ed && ccWhat(c) ? " o01cc-chip" : ""}" data-crit="${esc(c.id)}"${ccTipA(c)}>${ic("check")}${ed && ccWhat(c) ? `<span class="o01cc-nm"><span>${esc(c.name)}</span>${ccWhat(c)}</span>` : esc(c.name)}${ed ? `<button class="ned-cx" data-ned-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ic("x")}</button>` : ""}</span>`).join("") + (ed ? `<button class="ned-chip more" data-ned-more>${ic("plus")}Must have</button>` : "");
-      const rowsH = m.scored.map(c => `<div class="ned-cr" data-crit="${esc(c.id)}">${ed ? `<span class="ned-ch" data-ned-ch aria-hidden="true">${ic("grip")}</span>` : ""}${ed && ccWhat(c) ? `<span class="o01cc-cw"><span class="ned-cn"${ccTipA(c)}>${esc(c.name)}</span>${ccWhat(c)}</span>` : `<span class="ned-cn"${ccTipA(c)}>${esc(c.name)}</span>`}${ed ? `<span class="ned-stp"><button data-ned-stp="-5" aria-label="Lower the weight of ${esc(c.name)}">${ic("minus")}</button><b class="ned-pc" data-ned-pc>${share(c)}%</b><button data-ned-stp="5" aria-label="Raise the weight of ${esc(c.name)}">${ic("plus")}</button></span>` : ""}<span class="ned-trk" data-ned-trk><i style="transform:scaleX(${share(c) / 100})"></i></span>${ed ? `<button class="ned-cx" data-ned-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ic("x")}</button>` : `<b class="ned-pc" data-ned-pc>${share(c)}%</b>`}</div>`).join("");
+      const rowsH = m.scored.map(c => `<div class="ned-cr" data-crit="${esc(c.id)}">${ed ? `<span class="ned-ch" data-ned-ch aria-hidden="true">${ic("grip")}</span>` : ""}${ed && ccWhat(c) ? `<span class="o01cc-cw"><span class="ned-cn"${ccTipA(c)}>${esc(c.name)}</span>${ccWhat(c)}</span>` : `<span class="ned-cn"${ccTipA(c)}>${esc(c.name)}${c.importance === "important" ? " · Important" : c.importance === "nice" ? " · Nice-to-have" : ""}</span>`}${ed ? `<span class="ned-stp"><button data-ned-stp="-5" aria-label="Lower the weight of ${esc(c.name)}">${ic("minus")}</button><b class="ned-pc" data-ned-pc>${share(c)}%</b><button data-ned-stp="5" aria-label="Raise the weight of ${esc(c.name)}">${ic("plus")}</button></span>` : ""}<span class="ned-trk" data-ned-trk><i style="transform:scaleX(${share(c) / 100})"></i></span>${ed ? `<button class="ned-cx" data-ned-del="${esc(c.id)}" aria-label="Remove ${esc(c.name)}">${ic("x")}</button>` : `<b class="ned-pc" data-ned-pc>${share(c)}%</b>`}</div>`).join("");
       cb.innerHTML = `${musts ? `<div class="ned-musts">${musts}</div>` : ""}<div class="ned-bars${ed ? " edit" : ""}">${rowsH}</div>${ed ? addCritHTML() : `<div class="ned-act">${ro ? "" : `<button class="ned-btn${calOK() && !(need && (need.state === "filled" || (window.O01NEEDSHUT && window.O01NEEDSHUT.shut(need)))) ? " pri" : ""}" data-ned-cal ${calOK() ? "" : "disabled"}>${ic("sliders")}Calibrate</button><button class="ned-btn" data-ned-edit>${ic("pen")}Edit</button>`}${calOK() || ro ? "" : `<span class="ned-hint">Calibrate after the first search finds people</span>`}</div>`}`;
     }
     let checkMsg = null, writingTxt = null, addSample = false; /* addSample: the last criterion added was written from a sample answer */
@@ -721,7 +734,7 @@
     const addCritHTML = bare => `<div class="ned-addc">${bare ? "" : caHTML()}${!bare && checkMsg ? `<p class="ned-checked">${ic("check")}${esc(checkMsg)}</p>${addSample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}<div class="ned-act">${bare ? `<button class="ned-btn" data-ned-first>${ic("plus")}Add a criterion</button>` : `<button class="ned-btn pri" data-ned-done>${ic("check")}Done</button><button class="ned-btn" data-ned-addc>${ic("plus")}Add a criterion</button>${canRedraft() ? `<button class="ned-btn" data-o01cc-redraft${rd === "busy" ? " disabled" : ""}>${ic("sparkles")}Draft again from the job text</button>` : ""}<span class="ned-hint">Weights always add up to 100%</span>`}</div>${bare ? "" : rd === "busy" ? `<p class="o01cc-line" data-o01cc-wait role="status"><i class="ned-spin" aria-hidden="true"></i>${esc(window.APPBRAND.name)} reads the job text again</p>` : rd === "fail" ? `<p class="o01cc-line o01cc-bad" data-o01cc-fail role="status">${esc(window.APPBRAND.name)} could not read the job text now. Your criteria are unchanged.</p>` : ""}</div>`;
     /* the field in the place of the first criterion: Enter adds and keeps it open, Escape or leaving it empty closes it */
     const firstHTML = () => `<div class="ned-addc ned-first">${caHTML()}<p class="ned-hint ned-fh">Enter adds it. Esc closes.</p></div>`;
-    const calOK = () => !!(!none() && K && K.P && K.P.length >= 2 && (needPeople() < 0 ? K.P.length : needPeople()) >= 2 && view().scored.length > 1 && typeof M().read === "function");
+    const calOK = () => !!(!none() && K && K.P && K.P.length > 0 && needPeople() !== 0 && typeof M().read === "function");
     const closeFirst = r => { first = false; redrawCrit(); const b = r && r.querySelector("[data-ned-first]"); if (b) b.focus({ preventScroll: true }); };
     const redrawCrit = () => { const r = rows.get("crit"); if (r) drawCrit(r); };
     function setW(c, v) {
@@ -1208,10 +1221,11 @@
        files: [{ id, name, mime, size, read() -> Promise<Uint8Array> }]  (read is called only when that file is opened; kind comes from the name and mime)
        key: the id of the file to open at once; slot: the element where the viewer is drawn beside the page; onChange(kind, detail): "viewer-open" | "viewer-close" (detail.key, detail.mode). */
   const O = window.O01NEEDDOC = {
+    documentId,
     openFiles(o) { if (!o || !Array.isArray(o.files) || !o.slot) return null; const holder = document.createElement("div"), files = o.files.map(f => Object.assign({}, f, { kind: f.kind || kindOf(f.name, f.mime) }));
       const inst = make(holder, { K: o.K, X: null, need: { id: "files." + String(o.id || "x") }, readOnly: true, onChange: o.onChange, viewerOnly: { files, slot: o.slot } }); if (o.key) inst.openKey(o.key);
       return { open: k => inst.openKey(k), close: () => inst.closeViewer(), mode: () => inst.viewerMode(), destroy: () => { try { inst.destroy(); } catch (e) { /* gone */ } } }; },
-    mount(el, ctx) { if (!el || !ctx || !ctx.need) return; O.unmount(el); const i = make(el, ctx), k = san(needKey(ctx.need)); (mounted.get(k) || mounted.set(k, new Set()).get(k)).add(i); el.__ned = i; return i; },
+    mount(el, ctx) { if (!el || !ctx || !ctx.need) return; O.unmount(el); const i = make(el, ctx), k = san(i.id); (mounted.get(k) || mounted.set(k, new Set()).get(k)).add(i); el.__ned = i; return i; },
     unmount(el) { const i = el && el.__ned; if (!i) return; const k = san(i.id), s = mounted.get(k); if (s) { s.delete(i); if (!s.size) mounted.delete(k); } i.destroy(); delete el.__ned; },
     addNote(needId, text, tag) { return addNoteTo(needId, text, tag); },
     notes(needId) { return notesOf(needId); },

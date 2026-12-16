@@ -81,9 +81,22 @@ async function visit(page, base, signIn) {
   await page.waitForTimeout(1500);
   at.P2 = await page.locator("#view section.card").filter({ hasText: "Assessment criteria" }).locator(LINE).count();
   at.P3 = await count(`#view [data-s-scard] ${LINE}`);
+  if (at.readNeed.sample) {
+    // Canned criteria belong to another job. Confirm an excerpt before editing the saved brief.
+    await expect(page.locator("[data-s-w]")).toHaveCount(0);
+    await page.getByRole("combobox", { name: /French and Dutch/ }).selectOption("important");
+    await expect(page.locator("[data-s-w]")).toHaveCount(1);
+    await expect(page.locator("[data-brief-answer]")).toHaveCount(0);
+  } else {
+    const first = page.locator("[data-brief-answer]").first();
+    await first.fill("A later start is possible.");
+    await page.reload();
+    await expect(first).toHaveValue("A later start is possible.");
+  }
   for (let i = 0; i < 4 && /o01-newneed/.test(page.url()) && (await page.locator("[data-s-next]:not([disabled])").count()); i++) { await act("P3", page.locator("[data-s-next]"), "New need: Next to the end"); await page.waitForTimeout(1500); }
   await page.goto(base + "/app/ui/index.html?view=o01-need", { waitUntil: "load" });
   await act("P4", page.locator('#view [role=tab][data-s-tab="brief"]'), "the need page: the Brief tab"); // a need with people opens on People
+  if (!at.readNeed.sample) await expect(page.getByText("A later start is possible.", { exact: false })).toBeVisible();
   await act("P4", page.locator("[data-ned-edit]").first(), "the need page: Edit of the document");
   await act("P4", page.locator("[data-o01cc-redraft]").first(), 'the need page: "Draft again from the job text"');
   await shows("P4", page.locator(".o01cc-dlg"), "the need document's redraft dialog", 30000);

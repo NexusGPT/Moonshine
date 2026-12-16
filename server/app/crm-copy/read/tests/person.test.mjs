@@ -87,7 +87,7 @@ test("5 a consultant, a removed person, an unknown id, a wrong id", async () => 
   const unknown = await person("candidate:999999");
   assert.deepEqual(unknown, { mode: "real", available: false, reason: "The copy does not hold this record" });
   assert.deepEqual(await person("resource:999999"), unknown);
-  for (const bad of ["", "777", "company:1", "candidate:", "candidate:abc", "candidate:1;drop", "x".repeat(300)]) assert.match(await refused(() => person(bad)), /^invalid:id$/, `id ${JSON.stringify(bad.slice(0, 20))}`);
+  for (const bad of ["", "777", "company:1", "candidate:", "candidate:a.b", "candidate:1;drop", "x".repeat(300)]) assert.match(await refused(() => person(bad)), /^invalid:id$/, `id ${JSON.stringify(bad.slice(0, 20))}`);
   assert.match(await refused(() => call(db, "GET", `${BASE}/person`)), /^invalid:id$/);
 });
 

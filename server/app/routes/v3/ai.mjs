@@ -153,7 +153,7 @@ export async function needSearch(text, title, limitMs = SEARCH_TIMING.timeoutMs)
   if (!m.search) return done(null, `ok noSearch dropped=${d}`, null, checkIdle(), got.sample);
   const c = await coreCheck(out, m.search, text, limitMs - (Date.now() - t0));
   const s = c.search;
-  return done(s, `ok location=${s.location.length} languages=${s.languages.length} keywords=${s.keywords.length} years=${s.years ? 1 : 0} dropped=${d}`, null, c.check, got.sample || c.sample);
+  return { ...done(s, `ok location=${s.location.length} languages=${s.languages.length} keywords=${s.keywords.length} years=${s.years ? 1 : 0} dropped=${d}`, null, c.check, got.sample || c.sample), writerSample: got.sample };
 }
 
 async function body(ctx) {
@@ -180,7 +180,7 @@ export const routes = [
          name is searchFields: `fields` is already read-need's own answer (location, jobTitles, years, ...) and stays as it is. */
       const s = await searching;
       console.error(s.line.replace(`${SEARCH_LOG}:`, `${SEARCH_LOG}: req=${ctx.requestId}`));
-      return { ...answer, search: s.search, searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }), check: s.check, sample: got.sample || s.sample, searchSample: s.sample }; /* searchSample: the search's own step (or its check) answered a canned sample */
+      return { ...answer, search: s.search, searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }), check: s.check, sample: got.sample || s.sample, criteriaSample: got.sample, writerSample: s.writerSample ?? s.sample, searchSample: s.sample }; /* searchSample: the search's own step (or its check) answered a canned sample */
     },
   },
   {

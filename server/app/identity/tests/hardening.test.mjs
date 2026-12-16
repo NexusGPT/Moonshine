@@ -537,7 +537,8 @@ test("round 2: GET /api/welcome gives the sign-in connector's own label, and no 
   const { currentConnectors } = await import("../../../connectors/registry.mjs");
   const all = await currentConnectors(loadSettings());
   const others = Object.entries(all).filter(([k]) => k !== "sign-in");
-  assert.equal(others.length, 8, Object.keys(all).join(", "));
+  const { KINDS } = await import("../../../connectors/kinds.mjs");
+  assert.deepEqual(Object.keys(all).sort(), [...KINDS].sort());
   const text = JSON.stringify(r.body);
   const leaks = others.flatMap(([k, c]) => [c.label, c.name].filter((w) => typeof w === "string" && w.length > 3 && text.includes(`"${w}"`)).map((w) => `${k}: ${w}`));
   assert.deepEqual(leaks, []);

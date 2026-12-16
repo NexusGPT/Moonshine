@@ -12,9 +12,12 @@ check-decide.mjs | green
 check-full-through.mjs | green
 check-gate-note.mjs | dropped: the gate note of the full profile is not in Moonshine (no data-sr-gate in public/app/ui; a person who fails a must-have shows the ring tip "Out of the list: fails a must-have" in the table), and the script feeds the answer of a named outside people search
 check-open-rule.mjs | green
+check-page-store.mjs | todo: check-page-store
 check-password-min.mjs | green
 check-view-uses.mjs | green
+drive-ai-sample-line.mjs | todo: drive-ai-sample-line
 drive-brief-type.mjs | green
+drive-calib-one.mjs | todo: drive-calib-one
 drive-client-decides.mjs | green
 drive-client-logos.mjs | green
 drive-client-records.mjs | green
@@ -24,6 +27,7 @@ drive-client.mjs | dropped: checked by J25 step 2, J25 step 3, J25 step 5 and J2
 drive-clients-read7.mjs | green
 drive-clients.mjs | dropped: its counts, sorts, find hits and speed lines rest on the seed sample of 1,624 client lines, which this repository does not hold (its sample holds 5 clients); the Clients list itself, its strip of tiles, find box, columns, the count equal to the rows and the panel beside the list are checked by J25 step 1 and J25 step 2 (journeys/specs/J25.spec.mjs)
 drive-closed-everywhere.mjs | green
+drive-connections-c.mjs | todo: drive-connections-c
 drive-connections-cards.mjs | dropped: it checks the Connections cards of named providers (a messaging broker's accounts, a mail provider's status, a named people search's key and credits), which Moonshine does not draw; the neutral Connections screen is checked by J17 step 1 to J17 step 6
 drive-connections.mjs | dropped: it checks the Connections cards of named providers (a network signed in through its broker, a mail provider's sign-in page, a people search's credits), which Moonshine does not draw; the neutral Connections screen is checked by J17 step 1 to J17 step 6 and its Team tab by J18 step 7
 drive-cost-line.mjs | dropped: it checks the credit lines of two named outside people searches (their prices and answer shapes), which the core does not name
@@ -46,6 +50,7 @@ drive-empty-view.mjs | green
 drive-empty.mjs | green
 drive-file-viewer.mjs | dropped: it reads invented PowerPoint and Word files from journeys/seed-drives/fixtures/viewer/, a folder that is not in the repository; the viewer opened from a person's Files is checked by J26 step 2
 drive-found-once.mjs | green
+drive-found-twins.mjs | todo: drive-found-twins
 drive-home-first.mjs | green
 drive-icons.mjs | green
 drive-inbox-made.mjs | green
@@ -61,6 +66,7 @@ drive-need-added-person.mjs | green
 drive-need-card.mjs | green
 drive-need-close.mjs | green
 drive-need-criteria.mjs | green
+drive-need-crm-fold.mjs | todo: drive-need-crm-fold
 drive-need-doc.mjs | dropped: checked by J21 step 2, J21 step 8, J21 step 9 and J21 step 10 (journeys/specs/J21.spec.mjs: the need document, its criteria with weights that total 100, signed notes, a file added and opened in the viewer, a recording block from the slash menu)
 drive-need-found.mjs | green
 drive-need-panel.mjs | green

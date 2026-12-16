@@ -139,6 +139,14 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     const m = "J6: expected: the weights still total 100";
     await hit(page.locator(sel("next")), m, "click");
     await expect(page.locator('[data-s-row="location"] .chip'), m + " (absent before)").toHaveCount(0);
+    await expect(page.getByText("Sample answer: no AI is connected").first(), m).toBeVisible();
+    // Canned answers describe a different job. Choose the criteria as a recruiter would.
+    await expect(page.locator("[data-s-w]")).toHaveCount(0);
+    for (const [text, how] of [["Project delivery", "important"], ["Mentoring colleagues", "nice"], ["Notice period", "callMust"]]) {
+      await page.locator("[data-clarify-name]").fill(text);
+      await page.locator('[data-clarify="new"]').selectOption(how);
+    }
+    await expect(page.locator("[data-s-w]")).toHaveCount(2);
     await expect(page.locator("#view"), m).toContainText(/must-have/i);
     expect(await weightsTotal(), m).toBe(100);
     await hit(page.locator(sel("searchPlace")), m, "fill", "Belgium");
@@ -155,13 +163,28 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
   });
 
   await step("J6#5", async () => {
-    // signed J6.5: the ten choices start at once; the link "Calibrate later" skips them; the person stays on the choices
+    // signed J6.5: review people individually, keep both rejections on reload and undo the last decision
     const m = "J6: expected: the choice is kept for the end of the flow";
     await hit(page.locator(sel("next")), m, "click");
     await expect(page.locator(sel("calDock")).first(), m).toBeVisible();
     await expect(page.locator(sel("calLater")), m).toBeVisible();
-    await expect(page.locator("#view"), m).toContainText(/10 choices/);
-    await expect(page.locator(sel("calCard")).first(), m + " (a preview of one choice shows two profiles)").toBeVisible();
+    const card = page.locator(sel("calCard"));
+    await expect(card, m).toHaveCount(1);
+    const first = await card.locator("[data-person]").getAttribute("data-person");
+    for (let i = 0; i < 2; i++) {
+      await page.locator('[data-review="no"]').click();
+      await page.locator("[data-reason]").first().click();
+      await page.locator('[data-review="save"]').click();
+      if (!i) await expect(card.locator("[data-person]"), m).not.toHaveAttribute("data-person", first);
+    }
+    await page.reload();
+    await expect(page.locator("[data-review-count]"), m).toContainText("2 of");
+    await page.locator('[data-review="summary"]').click();
+    await expect(page.locator(".crv-record"), m).toHaveCount(2);
+    await expect(page.locator(".crv-record").filter({ hasText: "No" }), m).toHaveCount(2);
+    await page.locator('[data-review="undo"]').click();
+    await expect(page.locator("[data-review-count]"), m).toContainText("1 of");
+    await page.locator('[data-review="clear"]').click();
     await expect(page.locator(sel("calDock")).first(), m + " (the choices stay on screen)").toBeVisible();
   });
 
@@ -189,7 +212,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await hit(page.locator(sel("next")).filter({ hasText: /Create/ }), m, "click");
     await expect(page.locator(sel("done")), m).toContainText(/created/i);
     await expect(page.locator(sel("done")), m).toContainText(/running|Started/i);
-    await expect(page.locator(sel("done")), m).toContainText("Start the 10 choices");
+    await expect(page.locator(sel("done")), m).toContainText("Review people");
     for (const t of ["Platform engineer, Payments", "Belgium", "Learns fast", "Saturday", "12:00"]) await expect(page.locator(sel("done")), m).toContainText(t); // "What you set"
     await expect(page.locator(sel("top")), m + " (the first 5 people with their scores)").toHaveCount(5);
     seven = await firstFive("top");
@@ -200,6 +223,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     const doc = await needsStored();
     const mine = (Array.isArray(doc) ? doc : doc.d).find((n) => /Platform engineer, Payments/.test(JSON.stringify(n)));
     expect(mine, m + " (the new need is stored)").toBeTruthy();
+    expect(mine.reviews.map(r => r.verdict), m).toEqual(["no"]);
     for (const t of ["Sorrelune Systems", "Payments", "Belgium"]) expect(JSON.stringify(mine), m).toContain(t);
     // the need keeps its criteria by id (n.cr.ids), each criterion whole in x.spec (the page's own writer; plant.criteria says the same shape)
     await expect.poll(async () => {
@@ -223,5 +247,75 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(".o01tb.ppl"), m + " (ONE table)").toHaveCount(1);
     await expect(page.locator(sel("row")).first(), m).toBeVisible();
     expect(await firstFive("row"), m + " (the first five equal the five of J6#7)").toEqual(seven);
+
+    await page.evaluate(() => window.AppStore.flush());
+    const [first, second] = ids.take(2);
+    const twins = [first, second].map(id => mk(id, "Pool analyst", "No client", ""));
+    const stored = await needsStored();
+    await plant.doc("x.needs", [...(stored.d ?? stored), twins[0]]);
+    await page.reload();
+    const group = page.locator('.side [data-sb-c="No client"]');
+    const label = group.locator(".o01cl-lk");
+    await label.click();
+    await expect(label).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByText("Client not found")).toHaveCount(0);
+    await label.press("Space");
+    await expect(group).toHaveAttribute("data-exp", "false");
+    await label.press("Enter");
+    const rows = page.locator(".side .o01cl-n").filter({ hasText: "Pool analyst" });
+    const selected = () => page.evaluate(() => window.O01X?.open?.uid);
+    const notes = page.getByRole("tab", { name: /^Notes/ });
+    const firstNote = page.locator("[data-s-note]").filter({ hasText: "First pool only" });
+    await rows.first().click();
+    await notes.click();
+    await page.locator("[data-s-notein]").fill("First pool only");
+    await page.locator("[data-s-noteadd]").click();
+    await expect(firstNote.first()).toBeVisible();
+    await page.evaluate(() => window.AppStore.flush());
+
+    // Restore a legacy selection after a second role with the same title appears.
+    await plant.doc("x.needs", [...(stored.d ?? stored), ...twins]);
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("legacy-restored")) return;
+      localStorage.setItem("app.openNeed", "No client|Pool analyst");
+      sessionStorage.setItem("legacy-restored", "1");
+    });
+    await page.reload();
+    await expect(rows).toHaveCount(2);
+    await expect.poll(selected).toBe(twins[0].uid);
+    await expect(firstNote.first()).toBeVisible();
+    await rows.last().click();
+    await expect.poll(selected).toBe(twins[1].uid);
+    await page.reload();
+    await expect(rows.last()).toHaveClass(/\bon\b/);
+    await expect.poll(selected).toBe(twins[1].uid);
+    const note = page.locator("[data-s-note]").filter({ hasText: "Second pool only" });
+    await notes.click();
+    await expect(firstNote).toHaveCount(0);
+    await page.locator("[data-s-notein]").fill("Second pool only");
+    await page.locator("[data-s-noteadd]").click();
+    await expect(note.first()).toBeVisible();
+    await page.evaluate(() => window.AppStore.flush());
+    await rows.first().click();
+    await expect.poll(selected).toBe(twins[0].uid);
+    await expect(rows.last()).not.toHaveClass(/\bon\b/);
+    await notes.click();
+    await expect(note).toHaveCount(0);
+    await expect(firstNote.first()).toBeVisible();
+    await rows.last().click();
+    await notes.click();
+    await page.evaluate(() => window.AppStore.flush());
+    await plant.doc("x.needs", [...(stored.d ?? stored), twins[1], twins[0]]);
+    await page.reload();
+    await expect.poll(selected).toBe(twins[1].uid);
+    await expect(note.first()).toBeVisible();
+    await expect(firstNote).toHaveCount(0);
+    await rows.last().click();
+    await notes.click();
+    await expect(firstNote.first()).toBeVisible();
+    await expect(note).toHaveCount(0);
+    await group.hover();
+    await group.locator("[data-sb-add]").click();
+    await expect(page.locator("[data-s-pool]")).toHaveClass(/\bon\b/);
   });
 });

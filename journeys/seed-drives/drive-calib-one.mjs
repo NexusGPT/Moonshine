@@ -20,14 +20,14 @@ const dock = () => p.evaluate(() => ({ view: (document.querySelector("#view .scr
   profiles: document.querySelectorAll("#view [data-cd-col] .pk-profile").length, empty: !!document.querySelector("#view [data-cd-empty]") }));
 const click = async (sel, ms) => { const r = await p.click(sel, { timeout: 3000 }).then(() => true, e => { console.log("NOTE click " + sel + " " + String(e).split("\n")[0].slice(0, 100)); return false; }); await p.waitForTimeout(ms); return r; };
 
-/* the need's Criteria page: the card's button reads "Calibrate"; it opens the calibration screen with two profiles */
+/* the need's Criteria page: the card's button reads "Calibrate"; it opens the calibration screen with one profile */
 await p.goto(`${BASE}?view=o01-criteria&chrome=0&nostore=1&nopdl=1`, { waitUntil: "load" }); await p.waitForTimeout(1500);
 await look("the need's Criteria page");
 const btn = await p.evaluate(() => { const e = document.querySelector("#view [data-s-round]"); return e ? e.innerText.trim() : null; });
 say(btn === "Calibrate", 'the Criteria page\'s button reads "Calibrate"', btn);
 await click("#view [data-s-round]", 1200);
 let d = await dock();
-say(d.host && d.calibration && d.profiles === 2, "Calibrate on the Criteria page opens the calibration screen, two profiles on screen", d);
+say(d.host && d.calibration && d.profiles === 1, "Calibrate on the Criteria page opens the calibration screen, one profile on screen", d);
 await look("the need's Criteria page after Calibrate");
 const back = await click("#view [data-cr-calx]", 900);
 d = await dock();
@@ -38,7 +38,7 @@ await p.goto(`${BASE}?view=o01-need&chrome=0&nostore=1&nopdl=1`, { waitUntil: "l
 await look("the need page");
 const has = await p.$("#view [data-ned-cal]");
 if (has) { await click("#view [data-ned-cal]", 1500); d = await dock(); }
-say(!!has && /v-o01-criteria/.test(d.view) && d.calibration && d.profiles === 2, "the need document's Calibrate opens the Criteria page with the calibration screen, two profiles on screen", { has: !!has, d });
+say(!!has && /v-o01-criteria/.test(d.view) && d.calibration && d.profiles === 1, "the need document's Calibrate opens the Criteria page with the calibration screen, one profile on screen", { has: !!has, d });
 
 /* New need: the weights line of a client team that was calibrated says when, never "with 10 choices" */
 await p.goto(`${BASE}?view=o01-newneed&chrome=0&nostore=1&nopdl=1`, { waitUntil: "load" }); await p.waitForTimeout(1500);

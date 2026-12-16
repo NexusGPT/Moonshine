@@ -340,5 +340,45 @@
       onSave: (l, w) => { if (o.onSave && ctl) o.onSave(ctl.calib(), w); } });
     ctl.mount(el); return ctl;
   }
-  window.O01CALDOCK = { create, mountNeed, MIN, version: "1", active: () => ACTIVE }; /* active(): the controller on screen, read by the click test */
+    // Both entry points start with one profile. Pair answers stay with the
+  // comparison engine, including drafts created before individual reviews.
+  function review(cfg) {
+    let host, single, pair, closed = false, comparing = !!cfg.saved?.length;
+    const compare = () => {
+      comparing = true;
+      if (!pair) pair = create({ ...cfg, onSave(list, w, applied) {
+        if (applied) host.querySelector("[data-one]")?.remove();
+        cfg.onSave(list, w, applied);
+      } });
+      host.innerHTML = '<button type="button" class="btn sm" data-one>Review one at a time</button><div data-pairs></div>';
+      host.querySelector("[data-one]").onclick = () => {
+        comparing = false;
+        pair.destroy();
+        mount(host);
+      };
+      pair.mount(host.querySelector("[data-pairs]"));
+    };
+    function mount(el) {
+      host = el;
+      if (!cfg.people.length) {
+        el.innerHTML = '<div class="cd" data-cd><div class="cd-empty" data-cd-empty><b>No profiles to review</b><span>Run a search for this need or set the weights by hand.</span></div></div>';
+        cfg.onView?.({ step: "empty" });
+        return;
+      }
+      if (comparing) return compare();
+      if (single) return single.mount(el);
+      el.innerHTML = '<p class="muted" role="status">Opening profiles…</p>';
+      import("./calib-review.js").then(({ createReview }) => {
+        if (closed || comparing) return;
+        single ??= createReview({ ...cfg, compare, renderProfile: window.O01CALPROF.render }, esc);
+        single.mount(host);
+      }).catch(() => {
+        if (closed || comparing) return;
+        host.innerHTML = '<button class="btn" type="button">Could not open profiles. Retry</button>';
+        host.querySelector("button").onclick = () => mount(host);
+      });
+    }
+    return { mount, pending: () => !comparing && single?.pending(), calib: () => pair?.calib(), destroy() { closed = true; single?.destroy(); pair?.destroy(); } };
+  }
+  window.O01CALDOCK = { review, create, mountNeed, MIN, version: "1", active: () => ACTIVE }; /* active(): the controller on screen, read by the click test */
 })();

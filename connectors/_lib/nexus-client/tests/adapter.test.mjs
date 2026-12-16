@@ -27,13 +27,7 @@ const PEOPLE = JSON.parse(readFileSync(path.join(FIXTURES, "people-search-contra
 // The shapes of docs/ai-tasks/task-shapes.md, as the callers will pass them (the real
 // schemas land in src/contracts/envelopes.mjs; these mirror the ruling for the test).
 const factor = z.enum(MOCK_FACTORS);
-const readNeedOutputSchema = z.object({
-  noNeed: z.boolean(),
-  title: z.string().nullable(),
-  criteria: z.array(z.object({ text: z.string(), priority: z.enum(["must-have", "nice-to-have"]), factor, origin: z.enum(["stated", "assumed"]), quote: z.string().nullable() }).strict()),
-  conditions: z.array(z.object({ text: z.string(), kind: z.enum(["deadline", "other"]), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), quote: z.string() }).strict()),
-  questions: z.array(z.string()),
-}).strict();
+import { readNeedOutputSchema } from "../../../../src/contracts/ai-tasks.mjs";
 const judgeProfileOutputSchema = z.object({
   marks: z.array(z.object({ criterionId: z.string(), status: z.enum(["met", "likely", "not met", "not stated"]), profileLine: z.string().nullable() }).strict()),
   traits: z.array(z.object({ trait: z.string(), basisLine: z.string() }).strict()).max(5),
