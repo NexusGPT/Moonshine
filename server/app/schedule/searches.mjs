@@ -2,8 +2,9 @@
    last scheduled run and at or before now starts its run on the people-search connector of the settings.
 
    A run is one search() of the connector with the values of the search (sections of "Select manually" and the
-   keywords) and writes on the item: ranAt (the time of the schedule it ran for: the next tick finds nothing due
-   until the schedule's next time), last, found, fresh (the people not found by the run before), ids, state, and
+   keywords): the page after the one the run before read, when that page named a cursor (cursor below), else the first.
+   It writes on the item: ranAt (the time of the schedule it ran for: the next tick finds nothing due
+   until the schedule's next time), last, found, fresh (the people not found by the run before), ids, state, cursor, and
    run, the field the pages read for the last run of a search: { id, status: "done", running: false, taken, total, found,
    by: "schedule", at, people }. id names the run document it wrote, RUN_PREFIX + id, in the shape of the run route
    (routes/v3/people-run.mjs: { v: 3, source, userId: null, by: "schedule", search, startedAt, at, criteria, status: "done",
@@ -11,6 +12,8 @@
    person who started a run, so run.people holds the run's people (personOf, the shape of the route's answer): the
    Searches page lists them, puts them in the search's need at the first step with this run, and writes run back
    without people. People of an earlier scheduled run the page has not taken yet stay in run.people.
+   cursor: { of, next }: the cursor text the last page named as next (the contract's page text), and of, the input it was
+   named for. The next run asks that page (a paid service's "more"), never the first page again.
    x.searches is read and written as the page stores it, { v, d: [...] }, or as a bare list.
    Left as they are: a search with no schedule of a person, a paused one, one of the CRM alone (the CRM copy
    holds its people), one with nothing to search. A search that fails is left as it was and named in the note. */
@@ -80,10 +83,16 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
     if (!due) continue;
     const input = searchInput(item);
     if (!input) { none++; continue; }
+    /* Go on where the last run stopped; a new chain (the first page) only when the criteria changed since. A cursor is kept
+       when a page names no next (nothing more now may be more next time); a page number is never kept, since a connector may
+       need its own memory, which a restart loses, to read it. */
+    const of = JSON.stringify(input), goOn = item.cursor?.of === of && typeof item.cursor.next === "string" ? item.cursor.next : null;
     try {
-      const got = await peopleSearch.search(input);
+      const got = await peopleSearch.search(goOn ? { ...input, page: goOn } : input);
       const run = await saveRun(db, { source: peopleSearch.name ?? "people-search", item, input, got, now });
-      results.set(i, { name: item.name, due, run: { ...run, found: got.total ?? got.people.length }, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length });
+      const next = typeof got.next === "string" && got.next ? got.next : goOn;
+      results.set(i, { name: item.name, due, run: { ...run, found: got.total ?? got.people.length }, ids: got.people.map((p) => p.id), found: got.total ?? got.people.length,
+        cursor: next ? { of, next } : null });
     } catch (e) {
       failed.push(`search ${i + 1}: ${String(e?.message ?? e).split("\n")[0]}`);
     }
@@ -99,6 +108,7 @@ export async function runSearches({ db, peopleSearch, now, periodMinutes }) {
         const before = new Set(Array.isArray(it.ids) ? it.ids : []);
         Object.assign(it, { ranAt: r.due.toISOString(), last: stamp(now), found: r.found, fresh: r.ids.filter((x) => !before.has(x)).length, ids: r.ids, run: runOf(it.run, r.run),
           state: r.found === 0 ? "No result" : it.f.rep === "once" ? "Done" : "Scheduled" });
+        if (r.cursor) it.cursor = r.cursor; else delete it.cursor;
         changed = true;
       }
       return changed ? V : null;

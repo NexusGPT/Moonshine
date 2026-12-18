@@ -9,9 +9,10 @@
                                      a range that bounds it (a from above 0 or a to) or keyword groups; values only left out ask for nobody
                                      (a connector with searchCriteria() is judged on these, not on the query of search())
    byCriteria(c)                  -> true when the connector has the contract's optional searchCriteria()
-   searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered?, leftOutBy? }   one page of a search:
-                                     searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is not false), else
-                                     search({ ...(query || queryOf(criteria)), page }) as a connector without it has always been asked
+   searchPageOf(c, { criteria, query?, page, criteriaFirst?, exclude?, size? }) -> { people, total, next, notSearched?, filtered?, leftOutBy? }
+                                     one page of a search: searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is
+                                     not false), else search({ ...(query || queryOf(criteria)), page }) as a connector without it has always
+                                     been asked; exclude and size (the contract's RUN_PARTS) go with it when the caller gives them
    addLeftOut(a, b)               -> the lines of leftOutBy of two pages added up by label (the well-shaped lines only)
    personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none);
                                      the contract's url is also its linkedin, the field the Searches screen and the found store read
@@ -105,9 +106,9 @@ export function hasCriteria(c) {
 }
 
 export const byCriteria = (c) => typeof c.connector.searchCriteria === "function";
-export async function searchPageOf(c, { criteria, query, page = 1, criteriaFirst = true }) {
-  if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page });
-  return c.connector.search({ ...(query || queryOf(criteria)), page });
+export async function searchPageOf(c, { criteria, query, page = 1, criteriaFirst = true, ...run }) {
+  if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page, ...run });
+  return c.connector.search({ ...(query || queryOf(criteria)), page, ...run });
 }
 
 const leftOutLine = (x) => x && typeof x.label === "string" && x.label && Number.isInteger(x.notMet) && x.notMet >= 0 && Number.isInteger(x.notShown) && x.notShown >= 0;

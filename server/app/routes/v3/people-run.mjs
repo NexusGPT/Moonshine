@@ -19,6 +19,9 @@
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
    pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. by "criteria": the run started on a connector with
    searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
+   next is what the connector named: a page number or its own cursor text, kept here, so a run goes on after a restart and each run
+   on its own chain. Each page is asked with exclude, the ids the run holds or was given to leave out, and size, the room left (the
+   contract's RUN_PARTS), so a connector can pay for no one the run already has and for no more than it still takes.
    notSearched is the first page's, filtered the sum of the pages', leftOutBy the pages' lines added up by label (addLeftOut); each is
    answered (filtered and leftOutBy in progress) when the connector gave it.
    A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run ends (budget { calls, used }, budgetStop and
@@ -206,7 +209,7 @@ async function advance(ctx, pc, run, pages, id) {
   for (let i = 0; i < pages && run.status === "running"; i++) {
     const t0 = Date.now();
     let r;
-    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria" }); } catch (err) {
+    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size: run.max - run.taken }); } catch (err) {
       const f = failOf(err), busy = err?.name === "ConnectorError" && err.code === "busy";
       console.error(`${LOG} run=${id} page ${run.next} answered ${busy ? "busy" : f.code}`);
       if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) { run.retryAt = new Date(Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)).toISOString(); break; }
@@ -224,7 +227,7 @@ async function advance(ctx, pc, run, pages, id) {
     for (const p of r.people) { if (fresh.length >= room) break; if (!p || seen.has(p.id)) continue; seen.add(p.id); fresh.push(personOf(p, pc.name)); }
     got.push(...fresh); run.taken += fresh.length;
     if (!fresh.length) run.idle = (run.idle || 0) + 1;
-    run.next = Number.isInteger(r.next) ? r.next : null;
+    run.next = Number.isInteger(r.next) || (typeof r.next === "string" && r.next) ? r.next : null;
     if (run.next == null) run.status = "done";
     else if (run.taken >= run.max) run.status = "done";
     else if ((run.idle || 0) >= callBudget(run.max)) { run.status = "done"; run.next = null; run.budgetStop = true; run.reason = budgetReason(run.idle); }

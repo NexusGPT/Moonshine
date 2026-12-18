@@ -2,7 +2,8 @@
 /* The people search: the people-search connector of the settings (server/app/found/people-connector.mjs, the one door).
 
    POST /api/v3/people-search   { criteria: { titles, skills, locations, companies, languages, industries, keywords: string[], fields? }, page? }
-        200 { source, live: true, total, next, people, keywordsCut?, notSearched?, filtered?, leftOutBy? }: one page of the connector's search. The criteria become the
+        200 { source, live: true, total, next, people, keywordsCut?, notSearched?, filtered?, leftOutBy? }: one page of the connector's search
+        (page: a number, or the cursor text an answer's next named, sent back as it came). The criteria become the
         seven sections of "Select manually" and one keyword text (queryOf), or, to a connector with searchCriteria(), go as they are
         (searchPageOf); its notSearched, filtered and leftOutBy are answered too. No section value and no keyword: 400 invalid.
         A connector's error word is answered as a route's error word in plain words (failOf); its own message never.
@@ -881,7 +882,7 @@ export const routes = [
       const pc = await connectorOf(ctx), t0 = Date.now();
       /* a connector that searches the criteria themselves is judged on them: a school, a degree or years alone have no query of search() */
       if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(q)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
-      const page = Number.isInteger(b?.page) && b.page > 0 ? b.page : 1;
+      const page = (Number.isInteger(b?.page) && b.page > 0) || (typeof b?.page === "string" && b.page && b.page.length <= 200) ? b.page : 1;
       const r = await ask(ctx, () => searchPageOf(pc, { criteria: c, query: q, page }));
       const people = r.people.map((p) => personOf(p, pc.name));
       const rec = { at: new Date(t0).toISOString(), userId: who.userId ?? null, vendor: pc.name, size: people.length, profiles: people.length, total: r.total, status: 200, ms: Date.now() - t0 };
