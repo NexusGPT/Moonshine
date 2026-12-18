@@ -17,9 +17,10 @@
 
    The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.mjs), value
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
-   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, waits?, retryAt? }. by "criteria": the run started on a connector with
+   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. by "criteria": the run started on a connector with
    searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
-   notSearched is the first page's, filtered the sum of the pages'; both are answered (filtered in progress) when the connector gave them.
+   notSearched is the first page's, filtered the sum of the pages', leftOutBy the pages' lines added up by label (addLeftOut); each is
+   answered (filtered and leftOutBy in progress) when the connector gave it.
    A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run ends (budget { calls, used }, budgetStop and
    reason in each answer). A page with nobody is not the end: the run ends where the connector names no next page, or at its budget.
    A page the connector answers busy keeps the run running (waits, retryAt; waiting in the answer): no page is asked again before
@@ -31,7 +32,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
-import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS, byCriteria, searchPageOf } from "../../found/people-connector.mjs";
+import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS, byCriteria, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
 import { afterPage, afterFull, missOf, budgetOf } from "../../found/hooks.mjs"; /* found-store: the permanent store, after each write of today */
 
 export const RUN_PREFIX = "@server/people-run.";
@@ -217,6 +218,7 @@ async function advance(ctx, pc, run, pages, id) {
     run.pages = (run.pages || 0) + 1;
     if (Array.isArray(r.notSearched) && !run.notSearched) run.notSearched = r.notSearched;
     if (Number.isInteger(r.filtered)) run.filtered = (run.filtered || 0) + r.filtered;
+    if (Array.isArray(r.leftOutBy)) run.leftOutBy = addLeftOut(run.leftOutBy, r.leftOutBy);
     if (run.found == null && Number.isInteger(r.total)) run.found = r.total;
     const room = run.max - run.taken, fresh = [];
     for (const p of r.people) { if (fresh.length >= room) break; if (!p || seen.has(p.id)) continue; seen.add(p.id); fresh.push(personOf(p, pc.name)); }
@@ -237,7 +239,7 @@ async function advance(ctx, pc, run, pages, id) {
   return got;
 }
 const progressOf = (run) => ({ taken: run.taken || 0, total: run.total, done: run.status !== "running", pages: run.pages || 0, found: run.found ?? null, max: run.max,
-  ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}) });
+  ...(Number.isInteger(run.filtered) ? { filtered: run.filtered } : {}), ...(Array.isArray(run.leftOutBy) ? { leftOutBy: run.leftOutBy } : {}) });
 const answerOf = (id, run, people, from) => ({ runId: id, status: run.status, progress: progressOf(run), people, from, source: run.source, ranked: run.ranked !== false,
   ...(run.ranked === false ? { line: PLACE_ONLY } : {}), ...(run.error ? { error: run.error } : {}), ...(run.outOfCredits ? { outOfCredits: true } : {}), ...(run.keywordsCut ? { keywordsCut: run.keywordsCut } : {}),
   ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}), ...(run.notSearched ? { notSearched: run.notSearched } : {}), budget: { calls: callBudget(run.max), used: run.idle || 0 },

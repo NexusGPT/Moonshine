@@ -90,3 +90,11 @@ test("a connector without searchCriteria() is asked through search() with the qu
   const q = { sections: {}, keywords: "planner" };
   await assert.rejects(D.searchPageOf(withIt, { criteria: crit, query: q, page: 1, criteriaFirst: false }), /search\(\) asked/);
 });
+
+test("the lines of leftOutBy of a run's pages add up by check; a line not in the contract's shape is dropped", () => {
+  const p1 = [{ label: "Locations: Ghent", notMet: 14, notShown: 3 }, { label: "Years of experience, at least: 5", notMet: 2, notShown: 0 }];
+  const p2 = [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }, { label: "", notMet: 9, notShown: 9 }, { label: "Schools: invented", notMet: -1, notShown: 0 }, null];
+  assert.deepEqual(D.addLeftOut(p1, p2), [{ label: "Locations: Ghent", notMet: 18, notShown: 4 }, { label: "Years of experience, at least: 5", notMet: 2, notShown: 0 }]);
+  assert.deepEqual(D.addLeftOut(undefined, p1), p1);
+  assert.deepEqual(D.addLeftOut(undefined, "not a list"), []);
+});

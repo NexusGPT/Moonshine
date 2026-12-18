@@ -178,6 +178,20 @@ for (const name of ["fixture", "sample"]) {
       await assert.rejects(call("POST", "/api/v3/people-search/run", { runId: r.runId, max: 500 }, { user: "u-other" }), fails("not-found"));
     });
 
+    it("a run on a connector's own checks: filtered adds up its pages, leftOutBy each check's people by label, both in the progress", async () => {
+      const person = (n) => ({ id: `inv-lo-${n}`, name: `Invented Person ${n}`, headline: null, location: null, url: null, positions: [], education: [], skills: [], languages: [] });
+      const ns = [{ id: "zip", label: "Postal code", values: ["9000 Ghent"], reason: "no filter for it" }];
+      DOOR.plantForTests(name, "searchCriteria", async ({ page }) => ({ people: [person(page)], total: null, next: page < 2 ? page + 1 : null, notSearched: ns,
+        filtered: page === 1 ? 17 : 5, leftOutBy: page === 1 ? [{ label: "Locations: Ghent", notMet: 14, notShown: 3 }, { label: "Years of experience, at least: 5", notMet: 6, notShown: 0 }] : [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }] }));
+      const r = await startRun();
+      assert.equal(r.status, "done"); assert.equal(calls("searchCriteria"), 2); assert.equal(calls("search"), 0);
+      assert.equal(r.progress.filtered, 22);
+      assert.deepEqual(r.progress.leftOutBy, [{ label: "Locations: Ghent", notMet: 18, notShown: 4 }, { label: "Years of experience, at least: 5", notMet: 6, notShown: 0 }]);
+      assert.deepEqual(r.notSearched, ns);
+      const again = await call("GET", "/api/v3/people-search/run/:id", null, { params: { id: r.runId } });
+      assert.deepEqual(again.progress.leftOutBy, r.progress.leftOutBy, "kept with the run: a screen that comes back reads the same lines");
+    });
+
     it("the CRM's do-not-contact mark drops a similar person, by the CRM's own LinkedIn link; an unmarked person is kept", async () => {
       const mk = (n) => ({ id: `inv-sim-${n}`, name: `Invented Similar ${n}`, headline: null, location: null, url: `https://www.linkedin.com/in/inv-sim-${n}`, positions: [], education: [], skills: [], languages: [] });
       DOOR.plantForTests(name, "similar", async () => ({ people: [mk(1), mk(2)] }));

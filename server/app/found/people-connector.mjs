@@ -6,9 +6,10 @@
    queryOf(criteria)              -> { sections, keywords? }     the input of search(): the seven sections of "Select manually"
    isEmpty(query)                 -> true when no section value and no keyword
    byCriteria(c)                  -> true when the connector has the contract's optional searchCriteria()
-   searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered? }   one page of a search:
+   searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered?, leftOutBy? }   one page of a search:
                                      searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is not false), else
                                      search({ ...(query || queryOf(criteria)), page }) as a connector without it has always been asked
+   addLeftOut(a, b)               -> the lines of leftOutBy of two pages added up by label (the well-shaped lines only)
    personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none);
                                      the contract's url is also its linkedin, the field the Searches screen and the found store read
    failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
@@ -97,6 +98,16 @@ export const byCriteria = (c) => typeof c.connector.searchCriteria === "function
 export async function searchPageOf(c, { criteria, query, page = 1, criteriaFirst = true }) {
   if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page });
   return c.connector.search({ ...(query || queryOf(criteria)), page });
+}
+
+const leftOutLine = (x) => x && typeof x.label === "string" && x.label && Number.isInteger(x.notMet) && x.notMet >= 0 && Number.isInteger(x.notShown) && x.notShown >= 0;
+export function addLeftOut(a, b) {
+  const m = new Map();
+  for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(leftOutLine)) {
+    const y = m.get(x.label) || { label: x.label, notMet: 0, notShown: 0 };
+    m.set(x.label, { label: x.label, notMet: y.notMet + x.notMet, notShown: y.notShown + x.notShown });
+  }
+  return [...m.values()];
 }
 
 export function personOf(raw, source) {

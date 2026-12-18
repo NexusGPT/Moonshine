@@ -131,7 +131,7 @@
         s.kgo = window.O01SRL.offOf(Array.isArray(it.kgo) ? it.kgo : fk.more); }
       s.aiRead = it.aiRead && typeof it.aiRead === "object" ? JSON.parse(JSON.stringify(it.aiRead)) : null;
       s.when = it.when && typeof it.when === "object" ? { ...it.when } : null; if (it.count && typeof it.count === "object") s.count = { ...it.count };
-      if (it.run && typeof it.run === "object") { s.run = { ...it.run }; s.runId = it.run.id; s.runPrev = Array.isArray(it.run.prev) ? it.run.prev.filter(x => typeof x === "string").slice(-20) : []; /* search-keep K1 */ s.runLine = it.run.line || ""; s.runP = { taken: it.run.taken || 0, total: it.run.total, found: it.run.found, max: it.run.max, done: it.run.status !== "running", status: it.run.status, ...(it.run.src ? { src: it.run.src, filtered: +it.run.filtered || 0, ns: Array.isArray(it.run.ns) ? it.run.ns : [] } : {}) }; } /* search-all; renidly-run: its vendor and notes */
+      if (it.run && typeof it.run === "object") { s.run = { ...it.run }; s.runId = it.run.id; s.runPrev = Array.isArray(it.run.prev) ? it.run.prev.filter(x => typeof x === "string").slice(-20) : []; /* search-keep K1 */ s.runLine = it.run.line || ""; s.runP = { taken: it.run.taken || 0, total: it.run.total, found: it.run.found, max: it.run.max, done: it.run.status !== "running", status: it.run.status, ...(it.run.src ? { src: it.run.src, filtered: +it.run.filtered || 0, ns: Array.isArray(it.run.ns) ? it.run.ns : [], lb: lbOf(it.run.lb) } : {}) }; } /* search-all; renidly-run: its vendor and notes */
       s.readAt = Number.isFinite(+it.readAt) ? +it.readAt : 0;
       s.runKey = typeof it.runKey === "string" && !(it.run && it.run.id) ? it.runKey : ""; /* a run asked of the server whose answer the page did not get */
       s.noPlace = it.noPlace === true;  s.max = Number.isInteger(it.max) ? it.max : null; s.kwCut = it.kwCut && typeof it.kwCut === "object" ? { ...it.kwCut } : null; /* changes 2 and 3 */
@@ -481,19 +481,20 @@
   /* search-keep K5: a run that kept nobody says why, with its numbers; the list it held stays. "found nobody" only when the
      vendor answered no line. */
   const nf = v => Number(v || 0).toLocaleString("en-US"), pl = (v, a, b) => `${nf(v)} ${+v === 1 ? a : b}`;
-  const zeroOf = p => { if (!p || p.src !== "renidly" || +p.taken > 0) return null; return { t: "zero", read: +p.read || 0,  /* a run stored before K3 counted no lines: at least those it left out */ excl: +p.excluded || 0, filt: +p.filtered || 0, fk: +p.fk || 0, fl: +p.fl || 0, fw: +p.fw || 0, bs: !!p.budgetStop, calls: +p.calls || 0, max: +p.max || 0 }; };
+  const zeroOf = p => { if (!p || !p.src || +p.taken > 0) return null; return { t: "zero", src: p.src, lb: lbOf(p.lb), read: +p.read || 0,  /* a run stored before K3 counted no lines: at least those it left out */ excl: +p.excluded || 0, filt: +p.filtered || 0, fk: +p.fk || 0, fl: +p.fl || 0, fw: +p.fw || 0, bs: !!p.budgetStop, calls: +p.calls || 0, max: +p.max || 0 }; };
   const byRule = m => [m.fk ? `${nf(m.fk)} by your keywords` : "", m.fl ? `${nf(m.fl)} by your languages` : "", m.fw ? `${nf(m.fw)} by a left-out word` : ""].filter(Boolean).join(", ");
   const budgetText = m => `${window.APPBRAND.name} stopped after ${pl(m.calls, "call", "calls")}, before 'Take at most' (${nf(m.max)}): loosen your keywords or languages, or raise 'Take at most' to allow more calls.`;
   const zeroText = m => { let t;
     if (!m.read && !m.excl && !m.filt) t = "The people search found nobody with these criteria.";
     else if (m.excl && !m.filt) t = `No new person: the ${pl(m.excl, "person", "people")} this run read ${m.excl === 1 ? "is" : "are"} already in this search.`;
-    else if (m.filt && !m.excl) t = `No new person: the ${pl(m.filt, "person", "people")} this run read ${m.filt === 1 ? "was" : "were"} left out by ${byRule(m) ? `the filter: ${byRule(m)}` : "your keywords and languages"}.`;
+    else if (m.filt && !m.excl && !byRule(m) && (m.lb || []).length) t = `No new person: the people search left out the people it found for your filters: ${m.lb.map(lbText).join("; ")}.`;
+    else if (m.filt && !m.excl) t = `No new person: the ${pl(m.filt, "person", "people")} this run read ${m.filt === 1 ? "was" : "were"} left out by ${byRule(m) ? `the filter: ${byRule(m)}` : m.src === "renidly" ? "your keywords and languages" : "your filters"}.`;
     else if (m.filt && m.excl) t = `No new person: of the people this run read, ${nf(m.excl)} ${m.excl === 1 ? "is" : "are"} already in this search and ${nf(m.filt)} ${m.filt === 1 ? "was" : "were"} left out by the filter${byRule(m) ? ` (${byRule(m)})` : ""}.`;
     else t = `No new person: the ${pl(m.read, "line", "lines")} this run read held no one new.`;
     return m.bs ? `${t} ${budgetText(m)}` : t; };
   /* K5: the sentence of a run that kept nobody stands above the list (the list it held stays under it) */
   const above = S => { const m = missOf(S); return !!m && (m.t === "zero" || (m.t !== "none" && m.t !== "off" && !!(S.people || []).length)); };
-  const zeroLine = (K, S) => { const m = missOf(S); return above(S) ? `<p class="o01sk-zero" data-pdl-miss="${isCredit(m) ? "credits" : m.t}">${K.ic("info")}<span class="t" title="${K.esc(missText(m))}">${K.esc(missText(m))}</span>${m.t === "zero" && rnOf(S) ? `<button type="button" class="lnk" data-o01sk-details>Details</button>` : ""}${m.t === "still" ? NEWRUN : ""}</p>` : ""; }; 
+  const zeroLine = (K, S) => { const m = missOf(S); return above(S) ? `<p class="o01sk-zero" data-pdl-miss="${isCredit(m) ? "credits" : m.t}">${K.ic("info")}<span class="t" title="${K.esc(missText(m))}">${K.esc(missText(m))}</span>${m.t === "zero" && S.runP && S.runP.src ? `<button type="button" class="lnk" data-o01sk-details>Details</button>` : ""}${m.t === "still" ? NEWRUN : ""}</p>` : ""; }; 
   const missLine = (K, S) => { const m = missOf(S); if (!m) return "";
     return `<span class="o01sr-miss" data-pdl-miss="${isCredit(m) ? "credits" : m.t}">${K.ic("circle-alert")}${K.esc(missText(m))}${m.t === "still" ? NEWRUN : ""}</span>`; };
   const NEWRUN = `<button type="button" class="lnk" data-run-new>Start a new search</button>`;
@@ -621,15 +622,19 @@
     decideAll(K, add); PDL.push(...add);
     S.people = first ? add : [...S.people, ...add]; S.found = S.people.length; S.fresh = 0; S.pool = S.runP.total || S.found; S.pdl = { n: S.found, total: S.runP.total || S.found };
     S.run = { id: S.runId, status: S.runP.status, taken: S.runP.taken, total: S.runP.total, found: S.runP.found, max: S.runP.max, running: S.runP.status === "running", line: S.runLine || "",
-      ...(S.runP.src ? { src: S.runP.src, filtered: +S.runP.filtered || 0, ns: S.runP.ns || [] } : {}), ...(S.runPrev && S.runPrev.length ? { prev: S.runPrev.slice() } : {}) };
+      ...(S.runP.src ? { src: S.runP.src, filtered: +S.runP.filtered || 0, ns: S.runP.ns || [], lb: S.runP.lb || [] } : {}), ...(S.runPrev && S.runPrev.length ? { prev: S.runPrev.slice() } : {}) };
     S.isNew = () => false; S.foundAt = () => S.last; S.last = clock();
     if (R.run && R.run.s === i) R.run.tot = Math.max(1, S.people.length);
     runToNeed(K, i, ps);
   }
-  /* renidly-run: what a renidly run answer adds to the run's progress: its source, the rows the after-checks left out (progress.filtered) and
-     the fields not searched with the server's reason, kept small ({ label, reason }) */
-  const rnRun = j => j && j.source === "renidly" ? { src: "renidly", filtered: Number.isFinite(+(j.progress || {}).filtered) ? +j.progress.filtered : 0, ...rnCounts(j.progress || {}),
+  /* renidly-run: what a run answer adds to the run's progress: its source, the rows the connector's checks left out (progress.filtered), by
+     check (progress.leftOutBy, lbOf) and the fields not searched with the server's reason, kept small ({ label, reason }). Every connector
+     that answers its checks or its fields not searched (people-run.mjs), renidly always; none of them: nothing (the screens as before) */
+  const rnRun = j => j && (j.source === "renidly" || Number.isFinite(+(j.progress || {}).filtered) || Array.isArray(j.notSearched)) ? { src: str(j.source) || "search", filtered: Number.isFinite(+(j.progress || {}).filtered) ? +j.progress.filtered : 0, ...rnCounts(j.progress || {}), lb: lbOf((j.progress || {}).leftOutBy),
     ns: (Array.isArray(j.notSearched) ? j.notSearched : []).filter(x => x && str(x.reason)).slice(0, 30).map(x => ({ label: str(x.label || x.id) + (Array.isArray(x.values) && x.values.length ? ` (${x.values.map(str).filter(Boolean).slice(0, 8).join(", ")})` : ""), reason: str(x.reason).slice(0, 300) })) } : {};
+  /* the people each check of the connector left out (progress.leftOutBy: { label, notMet, notShown }), kept small; lbText: in words */
+  const lbOf = v => (Array.isArray(v) ? v : []).filter(x => x && str(x.label)).slice(0, 30).map(x => ({ label: str(x.label).slice(0, 300), notMet: +x.notMet || 0, notShown: +x.notShown || 0 }));
+  const lbText = x => `${x.label} (${nf(x.notMet)} not met${x.notShown ? `, ${nf(x.notShown)} not shown on the profile` : ""})`;
   /* search-keep K3: the counts a renidly run answers (people-run.mjs progressOf): lines read, people already in this search, left out by rule, the budget */
   const rnCounts = q => ({ read: +q.read || 0, excluded: +q.excluded || 0, fk: +((q.filteredBy || {}).keywords) || 0, fl: +((q.filteredBy || {}).languages) || 0, fw: +((q.filteredBy || {}).words) || 0,
     budgetStop: q.budgetStop === true, calls: +q.calls || 0, budget: +q.budget || 0 });
@@ -653,29 +658,33 @@
   /* Its lines:
      lines read; new people kept; already in this search; left out by the filter, by rule; the call budget; the words and fields not searched
      with why. The page keeps it in the markup, hidden, so nothing of it stands on the page until it is opened. */
-  const rnNotes = (K, S) => { const p = S && S.runP; if (!p || !p.src || p.src !== "renidly") return ""; const f = +p.filtered || 0, by = new Map();
+  const rnNotes = (K, S) => { const p = S && S.runP; if (!p || !p.src) return ""; const f = +p.filtered || 0, by = new Map(), lb = Array.isArray(p.lb) ? p.lb : [];
     (Array.isArray(p.ns) ? p.ns : []).forEach(x => { if (!x || !x.reason) return; if (!by.has(x.reason)) by.set(x.reason, []); by.get(x.reason).push(x.label); });
     const byRule = (+p.fk || 0) + (+p.fl || 0) + (+p.fw || 0) === f && f > 0, pl = (n, a, b2) => `${nf(n)} ${+n === 1 ? a : b2}`;
     const L = (k, ic, t, cls) => `<p class="o01sk-pl${cls || ""}" data-o01sk-l="${k}">${K.ic(ic)}<span>${t}</span></p>`;
     const done = p.done && Number.isFinite(+p.read) && (+p.read || +p.excluded || +p.calls); /* the counts of K3 are known (a run of before K3 has none) */
     const ls = [p.done && +p.read ? L("read", "database", `${pl(p.read, "line", "lines")} read`) : "", p.done ? L("kept", "circle-check", `${nf(p.taken)} new ${+p.taken === 1 ? "person" : "people"} kept`) : "",
       done ? L("held", "users", `${nf(p.excluded)} already in this search (not paid again)`) : "",
-      f > 0 ? `<p class="o01sk-pl o01sr-rnx${rnIn("f|" + S.at + "|" + f)}" data-rn-filtered data-o01sk-l="filtered">${K.ic("filter")}<span>${byRule ? `${nf(f)} left out by the filter (${nf(p.fk)} keywords, ${nf(p.fl)} languages${+p.fw ? `, ${nf(p.fw)} left-out words` : ""})` : `${nf(f)} left out by your keywords and languages`}</span></p>` : "",
+      f > 0 ? `<p class="o01sk-pl o01sr-rnx${rnIn("f|" + S.at + "|" + f)}" data-rn-filtered data-o01sk-l="filtered">${K.ic("filter")}<span>${byRule ? `${nf(f)} left out by the filter (${nf(p.fk)} keywords, ${nf(p.fl)} languages${+p.fw ? `, ${nf(p.fw)} left-out words` : ""})` : p.src === "renidly" ? `${nf(f)} left out by your keywords and languages` : lb.length ? `At least ${nf(f)} left out by your filters (a person who missed two counts on both lines below)` : `${nf(f)} left out by your filters`}</span></p>` : "",
+      ...lb.map(x => `<p class="o01sk-pl o01sr-rnx" data-rn-leftout data-o01sk-l="leftout">${K.ic("filter")}<span>${K.esc(lbText(x))}</span></p>`),
       done && p.budgetStop ? L("budget", "circle-alert", `The run stopped on its call budget (${nf(p.calls)} of ${nf(p.budget || p.calls)} calls): loosen the keywords or languages, or raise 'Take at most' to allow more calls.`) : "",
       ...[...by].map(([rs, ls2]) => `<p class="o01sk-pl o01sr-rnx${rnIn("n|" + S.at + "|" + rs)}" data-rn-ns data-o01sk-l="ns">${K.ic("info")}<span>Not searched: ${K.esc(ls2.filter(Boolean).join(", "))}. Why: ${K.esc(rs)}</span></p>`)].filter(Boolean);
     return ls.join(""); };
+  /* the run's "why so few, why nobody", for the headless checks (public/app/ui/search-place.test.mjs): run(answer) what a run answer adds to
+     the run's progress, zero(progress) a run that kept nobody, text(miss) its sentence, notes(K, S) the lines of Details */
+  window.O01RUNWHY = { run: j => rnRun(j), zero: p => zeroOf(p), text: m => missText(m), notes: (K, S) => rnNotes(K, S) };
   /* the panel: the run's lines, the limits' words (change 2's sentence) and the reading's failures; hidden unless opened */
   const panelOf = (K, S) => { const c = S && S.kwCut, cut = c && (c.groups || c.words || c.long) ? `<p class="o01sk-pl" data-kw-cut data-o01sk-l="cut">${K.ic("info")}<span>${cutText(c)}</span></p>` : "";
     const body = rnNotes(K, S) + cut; if (!body) return "";
     return `<div class="o01sk-panel" data-o01sk-panel data-o01sk-counts role="dialog" aria-label="What this run did"${R.o01skPanel ? "" : " hidden"}>${body}</div>`; };
   /* D2: the strip under the bar: small counters (icon, number, short label), "Details", and "Assessment criteria" at its right end */
-  const stripOf = (K, X, S, running) => { const p = S && S.runP, rn = !!(p && p.src === "renidly" && p.done && !running), c = S && S.kwCut, cw = c ? (+c.words || 0) + (+c.long || 0) : 0;
+  const stripOf = (K, X, S, running) => { const p = S && S.runP, rn = !!(p && p.src && p.done && !running), c = S && S.kwCut, cw = c ? (+c.words || 0) + (+c.long || 0) : 0;
     const C = (k, ic, t, tip) => `<button type="button" class="o01sk-c" data-o01sk-c="${k}"${R.o01skPanel ? "" : ` data-tip="${K.esc(tip || "What this run did")}"`}>${K.ic(ic)}<span>${t}</span></button>`, out = [];
     if (window.O01SO) out.push(...window.O01SO.strip(K, S)); /* own-match r2 (R1): a CRM search of a need starts its strip with Best matches | Words, Only with a CV, Ranked from */
     if (rn) { if (+p.read) out.push(C("read", "database", `${nf(p.read)} read`, "Lines read from the people search"));
       out.push(C("kept", "circle-check", `${nf(p.taken)} kept`, "New people kept by this run"));
       if (+p.excluded) out.push(C("held", "users", `${nf(p.excluded)} already here`, "Already in this search: not read or paid again"));
-      if (+p.filtered) out.push(C("filtered", "filter", `${nf(p.filtered)} filtered`, "Left out by your keywords and languages"));
+      if (+p.filtered) out.push(C("filtered", "filter", `${nf(p.filtered)} filtered`, p.src === "renidly" ? "Left out by your keywords and languages" : "Left out by your filters: Details says by which"));
       if (cw) out.push(C("words", "search-x", `${nf(cw)} words not searched`, "Left out by the limits of the people search")); }
     const st = S && RD.get(S);
     if (st && !st.wait && !st.end) { const n = st.all.filter(q => !q.lite).length, M = st.all.length;

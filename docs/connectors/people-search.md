@@ -42,12 +42,12 @@ optional: people similar to one profile.
 
 ### searchCriteria() (optional)
 
-optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why; filtered: the rows of this page its own checks left out.
+optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why; filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both).
 
 - input: `{ criteria: { titles: array of text, skills: array of text, locations: array of text, companies: array of text, languages: array of text, industries: array of text, keywords: array of text, yearsMin: whole number or null, fields: { <field id>: { inc: array of text, exc: array of text, range: [number or null, number or null] or null, when: text (optional), employer: { concept: text } (optional), groups: array of array of text (optional) } } (optional) }, page: whole number (optional) }`
-- answer: `{ people: array of { … }, total: whole number or null, next: whole number or null, notSearched: array of { id: text, label: text, values: array of text (optional), reason: text } (optional), filtered: whole number (optional) }`
+- answer: `{ people: array of { … }, total: whole number or null, next: whole number or null, notSearched: array of { id: text, label: text, values: array of text (optional), reason: text } (optional), filtered: whole number (optional), leftOutBy: array of { label: text, notMet: whole number, notShown: whole number } (optional) }`
 
-The criteria are the ones the search route cleans (criteriaOf of `server/app/routes/v3/people-search.mjs`). A connector that has searchCriteria() is asked through it for a need's search and for a run (`server/app/found/people-connector.mjs` searchPageOf); a connector without it is asked through search() with the seven sections and one keyword text made of the criteria, as always. The screens show notSearched as "Not used by this search" and filtered in the run's counts. The contract test runs it when the connector has it.
+The criteria are the ones the search route cleans (criteriaOf of `server/app/routes/v3/people-search.mjs`). A connector that has searchCriteria() is asked through it for a need's search and for a run (`server/app/found/people-connector.mjs` searchPageOf); a connector without it is asked through search() with the seven sections and one keyword text made of the criteria, as always. The screens show notSearched as "Not used by this search", filtered in the run's counts and leftOutBy one line a check in its Details, and say why a run that kept nobody did, whichever connector answered them. The contract test runs it when the connector has it.
 
 ## Errors
 
