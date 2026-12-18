@@ -4,14 +4,23 @@
    is made with redirect "manual" and any 3xx answer throws, so the key is never sent to the address a redirect names.
    prismCall({ base, key, method, route, body, idem, fetch, timeoutMs }) -> the parsed answer, or throws ConnectorError.
 
-   Every error of the service is { error: { code, message } }: the code is read, never the message (CODES below). A code the
-   page does not name is read by its HTTP status. After a 500 the same request is sent once more with the same
-   Idempotency-Key (the service never charges twice for one key); a 402 is never sent again.
+   Every error of the service is { error: { code, message, request_id, param?, details? } }: the code is read, never the
+   message (CODES below). A code the page does not name is read by its HTTP status. A search that answers status "failed" is an
+   error too ("unavailable"), with its failure. The error keeps what the service's support asks for: requestId (the Request-Id
+   header, else the error's request_id), param, details and failure, on the ConnectorError. Only the request id is also named in
+   its sentence: the core reads a refusal's sentence for the word "credit" (server/app/found/people-connector.mjs failOf), and
+   the service's own words or numbers must never decide that.
+   A brief outage is sent once more with the same Idempotency-Key (the service never charges twice for one key, and frees the
+   key of a failed search): a 500, 502, 503 or 504, a connection dropped before any answer came, and a search that failed with
+   failure.code search_unavailable. An answer whose body is cut off keeps its status. A time-out is not sent again (the search
+   may still run at the service); a 402 never.
    No error text holds the key, the body or a person. */
 
 import { ConnectorError } from "../../../../server/connectors/errors.mjs";
 
 export const TIMEOUT_MS = 25000;
+/** The answers of a brief outage, sent once more with the same key. */
+export const AGAIN = Object.freeze([500, 502, 503, 504]);
 
 /** Retry-After in whole seconds, or null. */
 export function retryAfter(res) {
@@ -21,14 +30,16 @@ export function retryAfter(res) {
 }
 const waitWords = (s) => (s == null ? "wait a moment and try again" : `wait ${s} second${s === 1 ? "" : "s"} and try again`);
 
-/** The service's error codes (its developer page, "Errors and retries") -> the contract's error word and a plain sentence. */
+/** The service's error codes (its developer page, "Errors and retries") -> the contract's error word and a plain sentence.
+    Only insufficient_credits names credits: the core shows its out-of-credits sentence for a refusal that does
+    (server/app/found/people-connector.mjs failOf), and the two monthly limits are not fixed by adding credits. */
 export const CODES = Object.freeze({
   invalid_json: ["refused", () => "the people search could not read this request"],
   invalid_request: ["refused", () => "the people search refused this search: a field of it is missing or invalid"],
   unauthorized: ["refused", () => "the people search refused the key: it is wrong or revoked"],
   insufficient_credits: ["refused", () => "the people search has no credits left for this: ask for fewer people, or add credits"],
-  spending_limit_reached: ["refused", () => "this would pass the account's monthly credit limit at the people search"],
-  monthly_cap_reached: ["refused", () => "the account's monthly spending cap at the people search is reached"],
+  spending_limit_reached: ["refused", () => "this search could pass the account's monthly spending limit at the people search: ask for fewer people, or wait for the next month"],
+  monthly_cap_reached: ["refused", () => "the account's monthly cap at the people search is reached: paid searches open again on the 1st of the month (UTC), or contact the people search to raise it"],
   account_disabled: ["refused", () => "the account at the people search is switched off: contact the people search"],
   not_found: ["not-found", () => "no person or search with this id at the people search"],
   method_not_allowed: ["unavailable", () => "the people search does not take this request"],
@@ -46,6 +57,26 @@ function byStatus(status) {
   return "unavailable";
 }
 
+const parse = (text) => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
+const plain = (v, n) => (typeof v === "string" && v.trim() ? v.replace(/[^\x20-\x7e]/g, "").trim().slice(0, n) || null : null);
+
+/** The id the service gave this answer: its Request-Id header, else the error's request_id; null when neither. */
+export function requestIdOf(res, parsed) {
+  const v = res?.headers?.get?.("request-id") || parsed?.error?.request_id;
+  return typeof v === "string" && /^[\w-]{1,100}$/.test(v) ? v : null;
+}
+
+/** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence. */
+function errorOf(word, sentence, { requestId, param, details, failure }) {
+  const keep = {};
+  if (failure && typeof failure === "object" && plain(failure.code, 40)) keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
+  if (plain(param, 200)) keep.param = plain(param, 200);
+  const nums = details && typeof details === "object" ? Object.entries(details).filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 10) : [];
+  if (nums.length) keep.details = Object.fromEntries(nums);
+  if (requestId) keep.requestId = requestId;
+  return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
+}
+
 export async function prismCall({ base, key, method = "GET", route, body, idem, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS }) {
   if (!key) throw new ConnectorError("not-connected");
   let url;
@@ -53,30 +84,38 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
   const headers = { authorization: `Bearer ${key}`, accept: "application/json" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (idem) headers["idempotency-key"] = idem;
+  /* { res, parsed }, or { dropped: true } when the connection ended before any status came */
   const once = async () => {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+      let res;
+      try { res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); } catch {
+        if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `the people search did not answer within ${timeoutMs / 1000} seconds`);
+        return { dropped: true };
+      }
       if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
         throw new ConnectorError("refused", "the people search answered with a redirect: the key is never sent to another address");
       }
-      return { res, text: await res.text() };
-    } catch (err) {
-      if (err instanceof ConnectorError) throw err;
-      throw new ConnectorError("unavailable", ctrl.signal.aborted ? `the people search did not answer within ${timeoutMs / 1000} seconds` : "the people search could not be reached");
+      /* a body cut off after its status keeps that status (a 402 is never sent again) */
+      let text = null;
+      try { text = await res.text(); } catch { text = null; }
+      return { res, parsed: parse(text) };
     } finally { clearTimeout(timer); }
   };
-  let { res, text } = await once();
-  if (res.status === 500) ({ res, text } = await once());
-  let parsed = null;
-  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
+  const brief = (g) => g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");
+  let got = await once();
+  if (brief(got)) got = await once();
+  if (got.dropped) throw new ConnectorError("unavailable", "the people search could not be reached");
+  const { res, parsed } = got, requestId = requestIdOf(res, parsed);
   if (res.ok) {
-    if (parsed && typeof parsed === "object") return parsed;
-    throw new ConnectorError("unavailable", "the people search answered something that is not JSON");
+    if (!parsed || typeof parsed !== "object") throw errorOf("unavailable", "the people search answered something that is not JSON", { requestId });
+    if (parsed.status === "failed") throw errorOf("unavailable", "the search failed at the people search", { requestId, failure: parsed.failure });
+    return parsed;
   }
-  const code = parsed && parsed.error && typeof parsed.error.code === "string" ? parsed.error.code : null;
+  const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};
+  const code = typeof err.code === "string" ? err.code : null;
   const known = code && Object.hasOwn(CODES, code) ? CODES[code] : null;
-  if (known) throw new ConnectorError(known[0], known[1](retryAfter(res)));
-  const word = byStatus(res.status);
-  throw new ConnectorError(word, word === "rate-limited" ? `the people search asks to ${waitWords(retryAfter(res))}` : `the people search answered ${res.status}`);
+  const word = known ? known[0] : byStatus(res.status);
+  const sentence = known ? known[1](retryAfter(res)) : word === "rate-limited" ? `the people search asks to ${waitWords(retryAfter(res))}` : `the people search answered ${res.status}`;
+  throw errorOf(word, sentence, { requestId, param: err.param, details: err.details });
 }
