@@ -213,13 +213,14 @@ test("what the service's checks left out comes back: filtered and one line a req
   assert.equal("filtered" in old || "leftOutBy" in old, false, "a search before the service answered removed: no count");
 });
 
-test("the pages are search()'s: a short page is not the end, the next goes on from the search before; the paid switch off sends nothing", async () => {
-  const x = await live(), c = criteria({ titles: f(["Planner"]) });
+test("the pages are search()'s: a short page is not the end, the next goes on from the search before by its cursor; exclude and size as search(); the paid switch off sends nothing", async () => {
+  const x = await live(), c = criteria({ titles: f(["Planner"]) }), held = `per_${"0".repeat(23)}a`;
   S.calls.length = 0;
-  const p1 = await x.searchCriteria({ criteria: c });
-  assert.ok(p1.people.length > 0 && p1.people.length < 25); assert.equal(p1.next, 2, "a short page is not the end");
-  await x.searchCriteria({ criteria: c, page: 2 });
+  const p1 = await x.searchCriteria({ criteria: c, exclude: ["crm-inv-1", held], size: 7 });
+  assert.ok(p1.people.length > 0 && p1.people.length < 25); assert.equal(p1.next, PAGE1.id, "a short page is not the end");
+  await x.searchCriteria({ criteria: c, page: p1.next, size: 3 });
   assert.deepEqual(S.calls.map((k) => k.path), ["/api/v1/searches", `/api/v1/searches/${PAGE1.id}/more`]);
+  assert.deepEqual([S.calls[0].body.exclude_person_ids, S.calls[0].body.max_results, S.calls[1].body], [[held], 7, { max_results: 3 }]);
   const off = await create({ settings: {}, env: env({ [LIVE_VAR]: "0" }) });
   S.calls.length = 0;
   await assert.rejects(off.searchCriteria({ criteria: c }), (e) => e.code === "not-connected" && e.message.includes(LIVE_VAR));

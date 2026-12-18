@@ -5,13 +5,30 @@
      S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers;
                  { drop: true } closes the connection with no answer; truncate: true sends the status, then closes the
                  connection after a part of the body; { status, reply: (request body) => answer } answers from what was asked
-     /moved/…    answers 302 to the same route under S.base (the redirect a key must never follow) */
+     /moved/…    answers 302 to the same route under S.base (the redirect a key must never follow)
+     S.pool      rows of the service to search instead of the recorded pages (null: the recorded pages). As the service does:
+                 POST /searches answers the first max_results rows not in its exclude_person_ids; POST /searches/{id}/more
+                 the next rows no search of its chain returned (whichever search of the chain is asked), at its own
+                 max_results, else the chain's; each answer is a new search with a new id, an unknown id 404.
+     S.charged   the id of every row S.pool answered: the service charges each person returned */
 
 import http from "node:http";
 import { reply, recorded } from "./replay.mjs";
 
 export async function startStandIn({ port = 0 } = {}) {
-  const S = { calls: [], script: [], recorded };
+  const S = { calls: [], script: [], recorded, pool: null, charged: [] };
+  const searches = new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
+  /* one search of S.pool: the first page (from null) or the next of the chain of search `from` */
+  const poolSearch = (from, body) => {
+    const before = from ? searches.get(from) : null;
+    if (from && !before) return { status: 404, body: recorded("error-404.json") };
+    const chain = before || { held: new Set(body?.exclude_person_ids || []), max: body?.max_results ?? 25 };
+    const results = S.pool.filter((p) => !chain.held.has(p.id)).slice(0, body?.max_results ?? chain.max);
+    for (const p of results) { chain.held.add(p.id); S.charged.push(p.id); }
+    const id = `00000000-0000-4000-9000-${String(searches.size + 1).padStart(12, "0")}`;
+    searches.set(id, chain);
+    return { status: 200, body: { ...recorded("search-page1.json"), id, parent_id: from, credits_charged: results.length, results } };
+  };
   const send = (res, status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(typeof body === "string" ? body : JSON.stringify(body)); };
   const server = http.createServer((req, res) => {
     let raw = "";
@@ -28,7 +45,8 @@ export async function startStandIn({ port = 0 } = {}) {
       if (s) return send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
-      const r = reply(req.method, u.pathname.slice(PREFIX.length), body);
+      const m = S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));
+      const r = m ? poolSearch(m[1] ?? null, body) : reply(req.method, u.pathname.slice(PREFIX.length), body);
       return send(res, r.status, r.body);
     });
   });

@@ -10,6 +10,7 @@
    - contact: true reads no e-mail and no phone, and the cost line has no contact price
    - a bad max is refused before any call; one request reads at most RUN_PAGES pages; the tick moves only its caller's runs
    - the call budget: a run whose filter keeps nobody stops at callBudget(max) calls
+   - the one-page search takes a whole page number only: a caller never hands a connector a cursor
    - a page with nobody is not the end of a run; busy waits until the connector's retryAfter, the RUN_WAITS-th busy fails the run
    - the same press asked again (a screen that got no answer) answers the run that press started; a press whose run was never
      written is never run again (only a new press starts one)
@@ -248,6 +249,15 @@ for (const name of ["fixture", "sample"]) {
     const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     const until = async (ok) => { for (let k = 0; k < 500 && !ok(); k++) await sleep(10); assert.ok(ok(), "the awaited moment came"); };
     const one = (tag) => (n) => ({ id: `inv-${tag}-${n}`, name: `Invented ${tag} ${n}`, headline: null, location: null, url: null, positions: [], education: [], skills: [], languages: [] });
+
+    it("a page a caller sends is a whole number from 1: a cursor never issued, other text or a bad number is refused 400 and nothing is asked; next is a page number or null", async () => {
+      for (const page of [["00000000", "0000", "4000", "8000", "0000000000ff"].join("-") /* a cursor never issued */, "x".repeat(201), "2", 0, -1, 1.5]) {
+        await assert.rejects(call("POST", "/api/v3/people-search", { ...CRIT[name], page }), fails("invalid", /whole number/), JSON.stringify(page).slice(0, 40));
+      }
+      assert.equal(calls("search"), 0, "no page asked");
+      const one = await call("POST", "/api/v3/people-search", { ...CRIT[name], page: 1 });
+      assert.ok(one.people.length > 0 && (one.next === null || Number.isInteger(one.next)), JSON.stringify(one.next));
+    });
 
     it("a page with nobody is not the end: the run goes on where the connector names a next page; a connector that names one forever stops at the budget", async () => {
       const person = one("empty");

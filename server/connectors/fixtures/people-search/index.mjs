@@ -13,7 +13,8 @@ const one = (id) => { const p = PEOPLE.find((x) => x.id === id); if (!p) throw n
 export default {
   label: "Fixture people search",
   connect: { test: async () => ({ state: "connected" }) },
-  search: async ({ sections = {}, keywords } = {}) => {
+  search: async ({ sections = {}, keywords, page } = {}) => {
+    if (page != null && !(Number.isInteger(page) && page >= 1)) throw new ConnectorError("invalid", "page must be a whole number from 1");
     for (const k of Object.keys(sections)) if (!SECTIONS.includes(k)) throw new ConnectorError("invalid", `no section ${k}`);
     const people = keywords ? PEOPLE.filter((p) => `${p.headline} ${p.skills.join(" ")}`.toLowerCase().includes(keywords.toLowerCase())) : PEOPLE;
     return { people, total: people.length, next: null };

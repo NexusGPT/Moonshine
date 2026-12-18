@@ -57,6 +57,11 @@ export default {
     }
   });
 
+  test("people-search: a connector that reads a page text it never named as page 1 fails page-text", async () => {
+    const hit = (await runContract("people-search", folder("pageless", `{ people: [P], total: null, next: null }`))).find((r) => r.test === "page-text");
+    assert.ok(hit && !hit.ok && hit.detail.includes("a page text it never named"), JSON.stringify(hit));
+  });
+
   test("people-search: the renidly connector on its recorded replies passes searchCriteria()", async () => {
     const results = await runContract("people-search", "renidly");
     assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);

@@ -5,6 +5,10 @@
    (SECTIONS below); the contract test "section-values" sends one value of each.
    searchCriteria() takes a need's criteria themselves (CRITERIA below, as criteriaOf of server/app/routes/v3/people-search.mjs
    cleans them); a connector that has it is asked through it for a need's search and a run, one without it through search().
+   A page of either is a whole number, or a cursor: a text the connector named as next and gets back as page (the core keeps it
+   on the server with a run or a scheduled search, never from a caller, so it must hold all the connector needs to go on, after a
+   restart too). A page text the connector never names is refused with invalid, never read as page 1 (the contract test
+   "page-text"). A run also gives each page RUN_PARTS; a connector may ignore them.
    Guide: docs/connectors/people-search.md. */
 
 import { z } from "zod";
@@ -26,6 +30,12 @@ export const rawPerson = z.object({
 
 const sectionValues = z.object(Object.fromEntries(SECTIONS.map((s) => [s, z.array(z.string().min(1)).optional()]))).strict();
 
+/** A page: a page number, or the cursor a connector named as next. */
+const pageIn = z.union([z.number().int().min(1), z.string().min(1).max(200)]);
+/** What a run or a scheduled search tells each page. exclude: the ids it holds or was given to leave out (a connector may leave
+    them out before it pays for them; a run also leaves them out after). size: the most people the run still takes. */
+const RUN_PARTS = { exclude: z.array(id).max(20000).optional(), size: z.number().int().min(1).optional() };
+
 const words = z.array(z.string());
 /** One field of the criteria's fields: included and left-out values, a range, and the field's own parts. */
 const criteriaField = z.object({
@@ -37,7 +47,7 @@ export const CRITERIA = z.object({
   titles: words, skills: words, locations: words, companies: words, languages: words, industries: words, keywords: words,
   yearsMin: z.number().int().min(0).nullable(), fields: z.record(z.string(), criteriaField).optional(),
 }).strict();
-const pageOut = { people: z.array(rawPerson), total: z.number().int().nullable(), next: z.number().int().nullable() };
+const pageOut = { people: z.array(rawPerson), total: z.number().int().nullable(), next: pageIn.nullable() };
 const exampleCriteria = { titles: ["Planner"], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null };
 
 export default {
@@ -45,10 +55,10 @@ export default {
   functions: {
     search: {
       required: true,
-      input: z.object({ sections: sectionValues, keywords: z.string().optional(), page: z.number().int().min(1).optional() }).strict(),
+      input: z.object({ sections: sectionValues, keywords: z.string().optional(), page: pageIn.optional(), ...RUN_PARTS }).strict(),
       output: z.object(pageOut).strict(),
       example: { sections: {}, keywords: "planner" },
-      words: "people for the chosen values of the seven sections and the keywords; next: the next page number or null",
+      words: "people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional)",
     },
     getProfile: {
       required: true,
@@ -76,7 +86,7 @@ export default {
     },
     searchCriteria: {
       required: false,
-      input: z.object({ criteria: CRITERIA, page: z.number().int().min(1).optional() }).strict(),
+      input: z.object({ criteria: CRITERIA, page: pageIn.optional(), ...RUN_PARTS }).strict(),
       output: z.object({
         ...pageOut,
         notSearched: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), values: words.optional(), reason: z.string().min(1), approximate: z.boolean().optional() }).strict()).optional(),

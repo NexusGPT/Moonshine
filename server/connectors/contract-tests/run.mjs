@@ -13,6 +13,7 @@
      connect-window  connect-window.js is beside index.mjs ("connect-window: missing" otherwise)
      window-calls    the window names no route but /api/v3/connections/<kind>/<name>/
      section-values  (people-search) search() answers people for one value of each of the seven sections of lists.js
+     page-text       (people-search) search() refuses a page text it never named with ConnectorError invalid, never reads it as page 1
      inputs-lint     no input shape of the contract has a protected field (server/connectors/lint-inputs.mjs) */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -26,6 +27,8 @@ import { ROOT } from "../../settings/load.mjs";
 import { lintContractInputs } from "../lint-inputs.mjs";
 
 export const LISTS_FILE = path.join(ROOT, "public/app/ui/lists.js");
+/** A page text no people-search connector names (the test page-text). */
+export const PAGE_TEXT = "page-never-named";
 
 /** The first value of each section of the kept page file lists.js: { ind: { label, value }, ... }. */
 export function sectionFirstValues(sections, file = LISTS_FILE) {
@@ -155,6 +158,13 @@ export async function runContract(kind, name) {
       }
     }
     add("section-values", refused.length === 0, refused.join("; "));
+  }
+  if (kind === "people-search" && failedFns.has("search")) add("page-text", false, "page-text not run: search() failed above");
+  else if (kind === "people-search") {
+    let why = "";
+    try { await c.search({ ...contract.functions.search.example, page: PAGE_TEXT }); why = `search() answered a page for "${PAGE_TEXT}", a page text it never named: expected ConnectorError invalid`; }
+    catch (e) { if (e?.code !== "invalid") why = `search() refused "${PAGE_TEXT}" with ${e?.code ?? "an error"}: expected ConnectorError invalid`; }
+    add("page-text", !why, why);
   }
 
   const lint = lintContractInputs(kind, contract);
