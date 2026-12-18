@@ -10,6 +10,9 @@
    - contact: true reads no e-mail and no phone, and the cost line has no contact price
    - a bad max is refused before any call; one request reads at most RUN_PAGES pages; the tick moves only its caller's runs
    - the call budget: a run whose filter keeps nobody stops at callBudget(max) calls
+   - a page with nobody is not the end of a run; busy waits until the connector's retryAfter, the RUN_WAITS-th busy fails the run
+   - the same press asked again (a screen that got no answer) answers the run that press started; a press whose run was never
+     written is never run again (only a new press starts one)
    - the similar search: the cap of MAX_PROFILES before any call, the hard stop at max, a credit only for an answered call,
      not connected stops at once, no similar() answers available false; the rule it does not apply is named
    - the CRM's do-not-contact mark drops a similar person (by the CRM's own LinkedIn link)
@@ -211,6 +214,80 @@ for (const name of ["fixture", "sample"]) {
       assert.deepEqual(g.budget, { calls: budget, used: budget });
       await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 500 });
       assert.equal(calls("search"), budget, "no call after the budget, a raised max included");
+    });
+
+    const runAt = (id) => call("GET", "/api/v3/people-search/run/:id", null, { params: { id } });
+    const goOn = (runId) => call("POST", "/api/v3/people-search/run", { runId });
+    const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const until = async (ok) => { for (let k = 0; k < 500 && !ok(); k++) await sleep(10); assert.ok(ok(), "the awaited moment came"); };
+    const one = (tag) => (n) => ({ id: `inv-${tag}-${n}`, name: `Invented ${tag} ${n}`, headline: null, location: null, url: null, positions: [], education: [], skills: [], languages: [] });
+
+    it("a page with nobody is not the end: the run goes on where the connector names a next page; a connector that names one forever stops at the budget", async () => {
+      const person = one("empty");
+      DOOR.plantForTests(name, "search", async ({ page }) => ({ people: page === 2 ? [person(2)] : [], total: null, next: page < 3 ? page + 1 : null }));
+      const a = await startRun();
+      assert.deepEqual([a.status, a.people.map((p) => p.id), calls("search")], ["done", ["inv-empty-2"], 3]);
+      DOOR.forgetConnectorCalls();
+      DOOR.plantForTests(name, "search", async ({ page }) => ({ people: [], total: null, next: page + 1 }));
+      const b = await startRun();
+      await goOn(b.runId);
+      const g = await runAt(b.runId);
+      assert.deepEqual([g.status, g.budgetStop, calls("search")], ["done", true, RUN.callBudget(10)]);
+    });
+
+    it("busy is a wait: the run stays running and asks nothing before the connector's retryAfter; after it, the same page again; the RUN_WAITS-th busy in a row fails the run in plain words, the people read kept", async () => {
+      const person = one("busy"), asked = [];
+      let busy = 1;
+      DOOR.plantForTests(name, "search", async ({ page }) => {
+        asked.push(page);
+        if (page === 2 && busy-- > 0) throw Object.assign(new ConnectorError("busy", "invented: a search is still running"), { retryAfter: 60 });
+        return { people: [person(page)], total: null, next: page === 1 ? 2 : null };
+      });
+      const a = await startRun();
+      assert.deepEqual([a.status, a.waiting, a.error, a.people.map((p) => p.id)], ["running", true, undefined, ["inv-busy-1"]]);
+      assert.ok(Date.parse(a.retryAt) - Date.now() > 50000, "the connector's retryAfter");
+      assert.equal((await goOn(a.runId)).waiting, true); await call("POST", "/api/v3/people-search/tick", {});
+      assert.deepEqual(asked, [1, 2], "nothing asked before retryAt, by a request or a tick");
+      await S.db.query("update app_state set value = jsonb_set(value, '{retryAt}', to_jsonb('2000-01-01T00:00:00.000Z'::text)) where key = $1", [RUN.RUN_PREFIX + a.runId]);
+      const b = await goOn(a.runId);
+      assert.deepEqual([b.status, b.people.map((p) => p.id), asked], ["done", ["inv-busy-2"], [1, 2, 2]], "after retryAt, the same page again");
+      RUN.WAIT.busyMs = 0;
+      try {
+        DOOR.forgetConnectorCalls();
+        DOOR.plantForTests(name, "search", async ({ page }) => { if (page > 1) throw new ConnectorError("busy"); return { people: [person(9)], total: null, next: 2 }; });
+        const c = await startRun();
+        for (let k = 2; k < RUN.RUN_WAITS; k++) assert.deepEqual([(await goOn(c.runId)).status, k], ["running", k]);
+        const end = await goOn(c.runId);
+        assert.deepEqual([end.status, end.error, calls("search") - 1], ["failed", RUN.BUSY_END, RUN.RUN_WAITS], "the RUN_WAITS-th busy fails it");
+        assert.deepEqual((await runAt(c.runId)).people.map((p) => p.id), ["inv-busy-9"], "the people read are kept");
+      } finally { RUN.WAIT.busyMs = 10000; }
+    });
+
+    it("a 504 on the first answer, then Run now, makes one paid run: the same press asked again answers 409 while its pages are read, then the run it started, and asks no page of its own", { timeout: 15000 }, async () => {
+      const person = one("press");
+      let open; const held = new Promise((ok) => { open = ok; });
+      DOOR.plantForTests(name, "search", async ({ page }) => { if (page === 1) await held; return { people: [person(page)], total: null, next: page < 3 ? page + 1 : null }; });
+      RUN.WAIT.askMs = 100;
+      try {
+        const first = startRun({ key: "click-press-0001" }); /* the request whose answer the screen never got */
+        await until(() => calls("search") >= 1);
+        await assert.rejects(startRun({ key: "click-press-0001" }), fails("conflict"), "asked again while its pages are read: no second run");
+        open();
+        const a = await first;
+        const again = await startRun({ key: "click-press-0001" }); /* Run now: the same press */
+        assert.deepEqual([again.runId, again.people.map((p) => p.id)], [a.runId, a.people.map((p) => p.id)]);
+        assert.equal(calls("search"), 3, "the pages of one run");
+      } finally { RUN.WAIT.askMs = 3000; open(); }
+    });
+
+    it("a press whose run was never written (its request died) is never run again by the same press, however old: it may have paid for pages; only a new press (a new key) starts a run", async () => {
+      await S.db.query("insert into app_state (key, value) values ($1, jsonb_build_object('runId', 'inv-dead-run-0001', 'at', now() - interval '2 days'))", [`${RUN.CLICK_PREFIX}u-guard.click-dead-0001`]);
+      RUN.WAIT.askMs = 100;
+      try {
+        await assert.rejects(startRun({ key: "click-dead-0001" }), fails("conflict"));
+        assert.equal(calls("search"), 0, "no page asked for that press");
+        assert.ok((await startRun({ key: "click-new-0002" })).runId, "a new press runs");
+      } finally { RUN.WAIT.askMs = 3000; }
     });
 
     it("the similar search's cap and credits: over MAX_PROFILES refused before any call; the estimate asks nothing; a run keeps at most max; a credit only for an answered call; not connected stops at once; no similar(): available false", async () => {

@@ -1,11 +1,15 @@
 /* The error words of every connector. A connector throws ConnectorError with one of these codes; the core
-   shows the screen's own error state for it and never the connector's raw message to a person. */
+   shows the screen's own error state for it and never the connector's raw message to a person.
+   busy is a wait, not a failure: a people-search run keeps running and asks the same page again later
+   (server/app/routes/v3/people-run.mjs RUN_WAITS). A connector may set retryAfter on the error: the seconds the
+   outside service asks to wait. */
 
 export const ERROR_CODES = Object.freeze({
   "not-connected": "the connector has no key or no sign-in yet: open Connections",
   refused: "the outside service refused the key or the request",
   unavailable: "the outside service did not answer in time",
   "rate-limited": "the outside service asks to wait before the next call",
+  busy: "the outside service is busy: the same call may work in a moment",
   "not-found": "no record with this id",
   invalid: "the input does not have the contract's shape",
   "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off",

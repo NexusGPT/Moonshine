@@ -121,6 +121,7 @@ const WORDS = {
   refused: ["refused", "The people search refused this request."],
   unavailable: ["unavailable", "The people search did not answer in time. Try again."],
   "rate-limited": ["unavailable", "The people search asks to wait before the next search. Try again in a minute."],
+  busy: ["unavailable", "The people search is busy. Try again in a minute."],
   "not-found": ["not-found", "The people search does not know this person."],
   invalid: ["invalid", "The people search cannot read these criteria."],
 };
