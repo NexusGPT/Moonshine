@@ -7,10 +7,13 @@
    Every error of the service is { error: { code, message, request_id, param?, details? } }: the code is read, never the
    message (CODES below). A code the page does not name is read by its HTTP status. A search that answers status "failed" is an
    error too ("unavailable"), with its failure. The error keeps what the service's support asks for: requestId (the Request-Id
-   header, else the error's request_id), param, details and failure, on the ConnectorError and at the end of its sentence.
+   header, else the error's request_id), param, details and failure, on the ConnectorError. Only the request id is also named in
+   its sentence: the core reads a refusal's sentence for the word "credit" (server/app/found/people-connector.mjs failOf), and
+   the service's own words or numbers must never decide that.
    A brief outage is sent once more with the same Idempotency-Key (the service never charges twice for one key, and frees the
-   key of a failed search): a 500, 502, 503 or 504, a connection dropped before the answer, and a search that failed with
-   failure.code search_unavailable. A time-out is not sent again (the search may still run at the service); a 402 never.
+   key of a failed search): a 500, 502, 503 or 504, a connection dropped before any answer came, and a search that failed with
+   failure.code search_unavailable. An answer whose body is cut off keeps its status. A time-out is not sent again (the search
+   may still run at the service); a 402 never.
    No error text holds the key, the body or a person. */
 
 import { ConnectorError } from "../../../../server/connectors/errors.mjs";
@@ -63,7 +66,7 @@ export function requestIdOf(res, parsed) {
   return typeof v === "string" && /^[\w-]{1,100}$/.test(v) ? v : null;
 }
 
-/** A ConnectorError that keeps the service's own references (only those the answer gave), each named at the end of its sentence. */
+/** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence. */
 function errorOf(word, sentence, { requestId, param, details, failure }) {
   const keep = {};
   if (failure && typeof failure === "object" && plain(failure.code, 40)) keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
@@ -71,8 +74,7 @@ function errorOf(word, sentence, { requestId, param, details, failure }) {
   const nums = details && typeof details === "object" ? Object.entries(details).filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 10) : [];
   if (nums.length) keep.details = Object.fromEntries(nums);
   if (requestId) keep.requestId = requestId;
-  const refs = [keep.failure && `failure ${keep.failure.code}`, keep.param && `param ${keep.param}`, nums.map(([k, v]) => `${k} ${v}`).join(", "), keep.requestId && `request ${keep.requestId}`].filter(Boolean);
-  return Object.assign(new ConnectorError(word, refs.length ? `${sentence} (${refs.join("; ")})` : sentence), keep);
+  return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
 }
 
 export async function prismCall({ base, key, method = "GET", route, body, idem, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS }) {
@@ -82,19 +84,22 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
   const headers = { authorization: `Bearer ${key}`, accept: "application/json" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (idem) headers["idempotency-key"] = idem;
-  /* { res, parsed }, or { dropped: true } when the connection ended before a whole answer */
+  /* { res, parsed }, or { dropped: true } when the connection ended before any status came */
   const once = async () => {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
+      let res;
+      try { res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); } catch {
+        if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `the people search did not answer within ${timeoutMs / 1000} seconds`);
+        return { dropped: true };
+      }
       if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
         throw new ConnectorError("refused", "the people search answered with a redirect: the key is never sent to another address");
       }
-      return { res, parsed: parse(await res.text()) };
-    } catch (err) {
-      if (err instanceof ConnectorError) throw err;
-      if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `the people search did not answer within ${timeoutMs / 1000} seconds`);
-      return { dropped: true };
+      /* a body cut off after its status keeps that status (a 402 is never sent again) */
+      let text = null;
+      try { text = await res.text(); } catch { text = null; }
+      return { res, parsed: parse(text) };
     } finally { clearTimeout(timer); }
   };
   const brief = (g) => g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");

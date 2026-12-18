@@ -91,14 +91,20 @@ test("a brief outage is sent once more with the same key: a 502, 503 or 504, a d
     await assert.rejects(c.search(q));
     assert.equal(S.calls.length, 1, `${JSON.stringify(once).slice(0, 60)} is not sent again`);
   }
+  S.calls.length = 0;
+  S.script.push({ status: 402, truncate: true });
+  await assert.rejects(c.search(q), (e) => e.code === "refused" && /answered 402/.test(e.message));
+  assert.equal(S.calls.length, 1, "a 402 whose body is cut off is a 402: never sent again");
 });
 
-test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence", async () => {
+test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {
   const c = await live(), said = {};
+  const details = { credits_needed: 25, credits_used: 990, credits_limit: 1000 };
   for (const code of ["insufficient_credits", "spending_limit_reached", "monthly_cap_reached"]) {
-    S.script.push({ status: 402, body: { error: { code, message: "Invented words.", request_id: "req_inv402" } } });
+    S.script.push({ status: 402, body: { error: { code, message: "Invented words about credits.", param: "credits", details, request_id: "req_inv402" } } });
     const e = await c.search({ sections: {}, keywords: "planner" }).catch((x) => x);
     assert.equal(e.code, "refused");
+    assert.deepEqual([e.details, e.param, e.requestId], [details, "credits", "req_inv402"], "kept on the error");
     said[code] = { message: e.message, outOfCredits: failOf(e).outOfCredits === true };
   }
   assert.deepEqual(Object.values(said).map((x) => x.outOfCredits), [true, false, false]);
@@ -107,20 +113,20 @@ test("the two monthly limits say what they are; only a lack of credits shows the
   for (const code of ["spending_limit_reached", "monthly_cap_reached"]) assert.doesNotMatch(said[code].message, /add credits/);
 });
 
-test("an error keeps the service's references, on the error and in its sentence: the Request-Id, the param, the details, a failed search's failure", async () => {
+test("an error keeps the service's references on the error: the Request-Id, the param, the details, a failed search's failure; its sentence names the request id only", async () => {
   const c = await live(), q = { sections: {}, keywords: "planner" };
   S.script.push({ status: 400, body: { error: { code: "invalid_request", message: "Invented words.", param: "requirements.locations[0]", request_id: "req_inv400" } } });
   const a = await c.search(q).catch((x) => x);
   assert.deepEqual([a.code, a.requestId, a.param], ["refused", "req_inv400", "requirements.locations[0]"]);
-  assert.match(a.message, /param requirements\.locations\[0\]; request req_inv400\)$/);
+  assert.match(a.message, /a field of it is missing or invalid \(request req_inv400\)$/);
   S.script.push({ status: 402, headers: { "request-id": "req_inv_header" }, body: { error: { code: "spending_limit_reached", message: "Invented words.", details: { needed: 25, limit: 1000, used: 990 }, request_id: "req_inv_body" } } });
   const b = await c.search(q).catch((x) => x);
   assert.deepEqual([b.requestId, b.details], ["req_inv_header", { needed: 25, limit: 1000, used: 990 }], "the header's id first");
-  assert.match(b.message, /\(needed 25, limit 1000, used 990; request req_inv_header\)$/);
+  assert.match(b.message, /next month \(request req_inv_header\)$/);
   S.script.push({ status: 200, headers: { "request-id": "req_inv_failed" }, body: { ...S.recorded("search-page1.json"), status: "failed", results: null, error: "Invented words.", failure: { code: "timed_out", message: "Invented words." } } });
   const f = await c.search(q).catch((x) => x);
   assert.deepEqual([f.code, f.requestId, f.failure], ["unavailable", "req_inv_failed", { code: "timed_out", message: "Invented words." }]);
-  assert.match(f.message, /failed at the people search \(failure timed_out; request req_inv_failed\)$/);
+  assert.match(f.message, /failed at the people search \(request req_inv_failed\)$/);
 });
 
 test("a redirect is refused: the key never follows it", async () => {
