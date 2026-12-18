@@ -16,12 +16,12 @@
       "summary": "Invented summary: planner of site work.",
       "location": "Ghent, Belgium",
       "linkedin_url": "https://www.linkedin.com/in/ysolde-vantreck-inv",
-      "photo_url": "https://pics.invalid/prism-person-1",
+      "photo_url": "https://media.licdn.com/dms/image/invented-prism-person-1",
       "total_experience_years": 8,
       "current_title": "Planner",
       "current_company": "Brivane",
       "experience": [
-        { "title": "Planner", "company": "Brivane", "start_date": "2021-03", "end_date": null, "is_current": true },
+        { "title": "Planner", "company": "Brivane", "start_date": "2021-03", "end_date": null, "is_current": true, "description": "Invented description: plans the site works of three teams." },
         { "title": "Site assistant", "company": "Lumenhal", "start_date": "2017", "end_date": "2021-02", "is_current": false }
       ],
       "education": [
@@ -38,7 +38,15 @@
       "match_score": 88,
       "match_reason": "Invented reason: plans site work.",
       "intent": { "band": "likely", "open_to_work": true },
-      "feedback": null
+      "feedback": null,
+      "requirements": [
+        { "requirement": "locations: Belgium", "verdict": "met", "evidence": "Ghent, Belgium" },
+        { "requirement": "skills: Scheduling", "verdict": "met", "evidence": "Scheduling" }
+      ],
+      "preferences": [
+        { "preference": "seniority: senior", "verdict": "not_shown", "evidence": null },
+        { "preference": "industries: construction", "verdict": "not_met", "evidence": "Invented industry: logistics" }
+      ]
     },
     {
       "id": "per_b2c3d4e5f6a7b8c9d0e1f2a3",
@@ -47,7 +55,7 @@
       "summary": null,
       "location": "Antwerp, Belgium",
       "linkedin_url": "https://www.linkedin.com/in/corwin-halbeck-inv",
-      "photo_url": null,
+      "photo_url": "http://media.licdn.com/dms/image/invented-prism-person-2",
       "total_experience_years": 5,
       "current_title": "Site engineer",
       "current_company": "Lumenhal",
@@ -61,7 +69,9 @@
       "match_score": 74,
       "match_reason": "Invented reason: plans works on site.",
       "intent": { "band": "might", "open_to_work": false },
-      "feedback": null
+      "feedback": null,
+      "requirements": [],
+      "preferences": [{ "preference": "seniority: senior", "verdict": "probably", "evidence": null }]
     },
     {
       "id": "per_c3d4e5f6a7b8c9d0e1f2a3b4",

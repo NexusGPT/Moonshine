@@ -17,14 +17,16 @@ What a connector may keep of a raw record is the shape below and nothing else: n
 people for the chosen values of the seven sections and the keywords; next: the next page (a number, or the connector's own cursor text) or null; exclude and size: what a run tells each page (optional).
 
 - input: `{ sections: { ind: array of text (optional), func: array of text (optional), level: array of text (optional), csize: array of text (optional), ctype: array of text (optional), loc: array of text (optional), lang: array of text (optional) }, keywords: text (optional), page: whole number or text (optional), exclude: array of text (optional), size: whole number (optional) }`
-- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … } }, total: whole number or null, next: whole number or text or null }`
+- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { … } (optional) }, total: whole number or null, next: whole number or text or null }`
 
 ### getProfile()
 
 the full profile of one person found by search(); an unknown id throws ConnectorError not-found.
 
 - input: `{ id: text }`
-- answer: `{ id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { title: text, company: text or null, from: text or null, to: text or null }, education: array of { school: text, degree: text or null, field: text or null }, skills: array of text, languages: array of { name: text, level: text or null } }`
+- answer: `{ id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { title: text, company: text or null, from: text or null, to: text or null, description: text or null (optional) }, education: array of { school: text, degree: text or null, field: text or null }, skills: array of text, languages: array of { name: text, level: text or null }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { score: number or null, reason: text or null, checks: array of { … } } (optional) }`
+
+A person's optional parts, when the service gives them: `picture`, the https address of their public profile picture; `summary`; `totalYears`; a position's `description`; and `fit`, what the search itself judged: `score` (0 to 100) or null, `reason` (one line) or null, and `checks`, each `{ field: "requirement" or "preference", label: text, verdict: "met" or "not_met" or "not_shown", evidence: text or null }`. Texts are bounded by the contract's `LIMITS`, and the core lets a part through only when it holds in the contract's shape. The screens show the picture, and the fit as the search's own ("Search fit"), apart from the app's score; the found store keeps neither, and no AI step takes either.
 
 ### cost() (optional)
 
@@ -38,7 +40,7 @@ optional: what one action costs, in the connector's own unit word (credits, call
 optional: people similar to one profile.
 
 - input: `{ id: text }`
-- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … } } }`
+- answer: `{ people: array of { id: text, name: text, headline: text or null, location: text or null, url: text or null, positions: array of { … }, education: array of { … }, skills: array of text, languages: array of { … }, picture: text (optional), summary: text or null (optional), totalYears: number or null (optional), fit: { … } (optional) } }`
 
 ### searchCriteria() (optional)
 
@@ -76,7 +78,7 @@ A run (`server/app/routes/v3/people-run.mjs`) reads pages until next is null, it
 - getProfile() is the service's refresh: it uses credits. similar() takes an id this connector found (`per_` and 24 hex characters); any other id is refused with no call. There is no cost(): the rate per person is in the account's agreement with the service.
 - The paid switch: `APP_PRISM_LIVE=1` lets search(), searchCriteria(), getProfile() and similar() call the service; any other value calls nothing and answers not-connected. The Connect window's test reads the balance, which uses no credits.
 - The key: typed on Connections, else the file named by `APP_PRISM_KEY_FILE` (default `~/.app-secrets/prism.key`), else `APP_PRISM_API_KEY`. `APP_PRISM_BASE` sets the address (tests point it at a stand-in).
-- A person keeps the contract's fields only: the picture, the e-mail, the match score and reason, the intent band and the feedback are dropped.
+- A person keeps the contract's fields only: `photo_url` becomes `picture` only when it is an https address on LinkedIn's image host (`media.licdn.com`) or under the service's own address (`APP_PRISM_BASE` and `/photos/`); any other address gives no picture, `total_experience_years` becomes `totalYears`, a role's `description` its position's `description`, and `match_score`, `match_reason`, `requirements` and `preferences` become `fit`. The e-mail, the intent band and the feedback are dropped.
 
 ## renidly
 

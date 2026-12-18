@@ -357,6 +357,13 @@ html.still .o01sr-skc,html.still .o01sr-skl{animation:none}
 .o01sr-fsc span{display:flex;flex-direction:column}
 .o01sr-fsc b{font-size:22px;color:var(--ink)}
 .o01sr-fsc small{font-size:12px;color:var(--sub)}
+/* the search's own fit (screen-searches-prof.js fit): its number, its reason, one short line per check */
+.o01sr-sfit{display:flex;flex-direction:column;gap:8px}
+.o01sr-sfit p{margin:0;font-size:13px;line-height:1.5;color:var(--text)}
+.o01sr-sfc{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}
+.o01sr-sfc li{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);min-width:0}
+.o01sr-sfc .e{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.o01sr-sfc small{color:var(--faint);font-size:11.5px;flex:none}
 
 /* the computed score of a real profile: the same ring, a tip says it is computed, no AI */
 .o01sr-cmp{display:inline-flex}

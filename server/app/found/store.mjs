@@ -8,7 +8,7 @@
    for a person kept without one, its row joins the handle row (key li:<handle>): vendor ids, short, full, contact by the rules above, its
    source rows moved, the row removed, in the same transaction. A row that already holds ANOTHER handle is never joined. Never by name.
    The seen count (F5) is counted from the source rows themselves after the write: a run is one row, whatever the number of writers.
-   No picture address is kept (clean). search_text from searchTextOf: never a birth date, a birth year, a gender or a picture address.
+   No picture address and no search's fit is kept (clean). search_text from searchTextOf: never a birth date, a birth year, a gender or a picture address.
    Nothing is logged here; a failure is thrown to the caller (hooks.mjs counts it). */
 
 import { withoutPictures } from "../../../connectors/people-search/renidly/lib/map.mjs";
@@ -31,10 +31,12 @@ export const STORE_LOCK = 726650078;
 export const LOCK_WAIT_MS = 2000;
 /** A picture address written inside a longer text (a summary that quotes one): the PICTURE_ADDRESS rule of renidly/map.mjs, not anchored. */
 export const PICTURE_IN_TEXT = /https?:\/\/(?:[^\s/?#]*licdn[^\s]*|[^\s?#]*\.(?:jpe?g|png|webp|gif)(?:[?#][^\s]*)?)/gi;
-/** The record as stored: withoutPictures (keys and whole values), then every picture address inside a text removed. */
+/** The record as stored: withoutPictures (keys and whole values), then every picture address inside a text removed. A search's fit
+    (people-search contract) is not kept: it judges the person against that one search, and a record holds the person across searches. */
 export function clean(v) {
   const inner = (x) => (typeof x === "string" ? x.replace(PICTURE_IN_TEXT, "") : Array.isArray(x) ? x.map(inner) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, inner(y)])) : x);
-  return inner(withoutPictures(v));
+  const top = v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== "fit")) : v;
+  return inner(withoutPictures(top));
 }
 const s = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
 const list = (v) => (Array.isArray(v) ? v : []);

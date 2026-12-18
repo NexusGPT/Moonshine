@@ -18,7 +18,8 @@
      not connected stops at once, no similar() answers available false; the rule it does not apply is named
    - the CRM's do-not-contact mark drops a similar person (by the CRM's own LinkedIn link)
    - the same person is kept once (in a run, and one row of the found store by LinkedIn handle)
-   - no gender, birth date, age or picture in an answer, a document or the found store
+   - no gender, birth date or age in an answer, a document or the found store; a picture only as the contract's https address on
+     the person, and neither it nor the search's fit in the found store
    - no e-mail, phone, name or key in a log line of these routes
    No outside call: any fetch outside 127.0.0.1 throws. Invented people only. */
 import { describe, it, before, after, beforeEach } from "node:test";
@@ -379,9 +380,11 @@ for (const name of ["fixture", "sample"]) {
       assert.equal(rows[0].seen_count, 3, "the two runs and the similar run are sightings of one row");
     });
 
-    it("no gender, birth date, age or picture of a person in an answer, a run document, a kept profile or the found store", async () => {
+    it("no gender, birth date or age of a person in an answer, a run document, a kept profile or the found store; the picture only as the contract's https address on the person, and neither it nor the search's fit in the found store", async () => {
+      const PIC = "https://pics.invented.example/p.jpg";
       const raw = { id: "inv-priv-1", name: "Invented Private", headline: "Invented planner", location: null, url: "https://www.linkedin.com/in/inv-priv-1", positions: [], education: [], skills: [], languages: [],
-        gender: "female", birth_date: "1990-01-02", birthYear: 1990, age: 36, picture: "https://pics.invented.example/p.jpg", profile_pic_url: "https://pics.invented.example/q.jpg" };
+        gender: "female", birth_date: "1990-01-02", birthYear: 1990, age: 36, picture: PIC, profile_pic_url: "https://pics.invented.example/q.jpg",
+        fit: { score: 77, reason: "Invented fit reason.", checks: [] } };
       DOOR.plantForTests(name, "search", async () => ({ people: [raw], total: 1, next: null }));
       DOOR.plantForTests(name, "getProfile", async () => raw);
       const a = await startRun();
@@ -389,7 +392,11 @@ for (const name of ["fixture", "sample"]) {
       const docs = (await S.db.query("select value::text as t from app_state where key like '@server/people%'")).rows.map((r) => r.t);
       const store = (await S.db.query("select to_jsonb(f)::text as t from found_person f where key = 'li:inv-priv-1'")).rows.map((r) => r.t);
       assert.equal(store.length, 1);
-      for (const t of [JSON.stringify(a), JSON.stringify(f), ...docs, ...store]) assert.doesNotMatch(t, /gender|female|birth|1990|"age"|picture|pics\.invented/i);
+      assert.deepEqual([a.people[0].picture, f.people[0].picture], [PIC, PIC], "the picture on the person of the answers");
+      /* the person's picture, and nowhere else: every copy of its address is the person's own picture field */
+      const elsewhere = (t) => t.replaceAll(`"picture": "${PIC}"`, "").replaceAll(`"picture":"${PIC}"`, "");
+      for (const t of [JSON.stringify(a), JSON.stringify(f), ...docs]) assert.doesNotMatch(elsewhere(t), /gender|female|birth|1990|"age"|picture|pics\.invented|profile_pic/i);
+      for (const t of store) assert.doesNotMatch(t, /gender|female|birth|1990|"age"|picture|pics\.invented|profile_pic|"fit"|Invented fit reason/i);
     });
 
     it("no e-mail, phone, name or key in a log line of a run, a person read, a failure and a similar run", async () => {
