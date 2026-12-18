@@ -392,7 +392,7 @@
      search.defaultPlace (window.APPSEARCH, words.js), else everywhere; none once the recruiter chose "Search everywhere" (D6, noPlace).
      { place, why } or null. */
   const namesPlace = S => (S.crit || []).some(c => c && (c.id === "loc" || c.id === "zip") && (c.inc || []).some(v => str(v)));
-  const dfltPlace = S => { if (!S || S.noPlace || namesPlace(S)) return null; const n = S.at != null && window.APP ? needOfS(window.APP, S) : null, np = n && typeof n.place === "string" ? n.place.trim() : "", dp = str(window.APPSEARCH && window.APPSEARCH.defaultPlace);
+  const dfltPlace = S => { if (!S || S.noPlace || namesPlace(S)) return null; const n = S.at != null && window.APP ? needOfS(window.APP, S) : null, np = typeof S.needPlace === "string" ? S.needPlace.trim() : n && typeof n.place === "string" ? n.place.trim() : "", dp = str(window.APPSEARCH && window.APPSEARCH.defaultPlace);
     return np ? { place: np, why: "the need's place" } : dp ? { place: dp, why: "the default place of this installation" } : null; };
   window.O01DFLTPLACE = dfltPlace;
   function pdlBody(S) {
@@ -676,7 +676,7 @@
     const L = (k, ic, t, cls) => `<p class="o01sk-pl${cls || ""}" data-o01sk-l="${k}">${K.ic(ic)}<span>${t}</span></p>`;
     const done = p.done && Number.isFinite(+p.read) && (+p.read || +p.excluded || +p.calls); /* the counts of K3 are known (a run of before K3 has none) */
     const ls = [p.done && +p.read ? L("read", "database", `${pl(p.read, "line", "lines")} read`) : "", p.done ? L("kept", "circle-check", `${nf(p.taken)} new ${+p.taken === 1 ? "person" : "people"} kept`) : "",
-      done ? L("held", "users", `${nf(p.excluded)} already in this search (not paid again)`) : "",
+      done ? L("held", "users", `${nf(p.excluded)} already in this search`) : "",
       f > 0 ? `<p class="o01sk-pl o01sr-rnx${rnIn("f|" + S.at + "|" + f)}" data-rn-filtered data-o01sk-l="filtered">${K.ic("filter")}<span>${byRule ? `${nf(f)} left out by the filter (${nf(p.fk)} keywords, ${nf(p.fl)} languages${+p.fw ? `, ${nf(p.fw)} left-out words` : ""})` : lb.length ? `At least ${nf(f)} left out by your filters (a person who missed two counts on both lines below)` : `${nf(f)} left out by your filters`}</span></p>` : "",
       ...lb.map(x => `<p class="o01sk-pl o01sr-rnx" data-rn-leftout data-o01sk-l="leftout">${K.ic("filter")}<span>${K.esc(lbText(x))}</span></p>`),
       done && p.budgetStop ? L("budget", "circle-alert", `The run stopped on its call budget (${nf(p.calls)} of ${nf(p.budget || p.calls)} calls): loosen the keywords or languages, or raise 'Take at most' to allow more calls.`) : "",
@@ -684,8 +684,8 @@
     return ls.join(""); };
   /* the run's "why so few, why nobody", for the headless checks (public/app/ui/search-place.test.mjs): run(answer) what a run answer adds to
      the run's progress, zero(progress) a run that kept nobody, text(miss) its sentence, notes(K, S) the lines of Details, strip(K, X, S) its
-     counters, words(notSearched, loose) and used(K, S) the lines of one page's answer */
-  window.O01RUNWHY = { run: j => rnRun(j), zero: p => zeroOf(p), text: m => missText(m), notes: (K, S) => rnNotes(K, S), used: (K, S) => notUsed(K, S), words: (list, loose) => nsWords(list, loose), strip: (K, X, S) => stripOf(K, X, S, false) };
+     counters, words(notSearched, loose) and used(K, S) the lines of one page's answer, page(S, answer, people) what it keeps of its checks */
+  window.O01RUNWHY = { run: j => rnRun(j), zero: p => zeroOf(p), text: m => missText(m), notes: (K, S) => rnNotes(K, S), used: (K, S) => notUsed(K, S), words: (list, loose) => nsWords(list, loose), strip: (K, X, S) => stripOf(K, X, S, false), page: (S, j, n) => pageWhy(S, j, n) };
   /* the panel: the run's lines, the limits' words (change 2's sentence) and the reading's failures; hidden unless opened */
   const panelOf = (K, S) => { const c = S && S.kwCut, cut = c && (c.groups || c.words || c.long) ? `<p class="o01sk-pl" data-kw-cut data-o01sk-l="cut">${K.ic("info")}<span>${cutText(c)}</span></p>` : "";
     const body = rnNotes(K, S) + cut; if (!body) return "";
@@ -696,7 +696,7 @@
     if (window.O01SO) out.push(...window.O01SO.strip(K, S)); /* own-match r2 (R1): a CRM search of a need starts its strip with Best matches | Words, Only with a CV, Ranked from */
     if (rn) { if (+p.read) out.push(C("read", "database", `${nf(p.read)} read`, "Lines read from the people search"));
       out.push(C("kept", "circle-check", `${nf(p.taken)} kept`, "New people kept by this run"));
-      if (+p.excluded) out.push(C("held", "users", `${nf(p.excluded)} already here`, "Already in this search: not read or paid again"));
+      if (+p.excluded) out.push(C("held", "users", `${nf(p.excluded)} already here`, "Already in this search"));
       if (+p.filtered) out.push(C("filtered", "filter", `${nf(p.filtered)} filtered`, (p.lb || []).length ? "Left out by your filters: Details says by which" : "Left out by your filters"));
       if (cw) out.push(C("words", "search-x", `${nf(cw)} words not searched`, "Left out by the limits of the people search")); }
     const st = S && RD.get(S);
@@ -712,8 +712,17 @@
     return `<div class="o01sk-strip" data-o01sk-strip>${out.join("")}${panel ? `<button type="button" class="lnk o01sk-det" data-o01sk-details>Details</button>` : ""}<span class="sp"></span>${link}${panel}</div>`; };
 
   /* A 200 answer of people-search shown on search i. Also window.O01PDL.apply(answer) for the headless checks (no call is made by it). */
+  /* one page's own checks (filtered, leftOutBy, notSearched) are kept as a run's are, a page with nobody included: it says why. true when
+     the answer carried them */
+  function pageWhy(S, j, n) {
+    const why = j ? rnRun({ source: j.source, progress: { filtered: j.filtered, leftOutBy: j.leftOutBy }, notSearched: j.notSearched }) : {};
+    if (!why.src) return false;
+    S.runP = { taken: n, total: n, done: true, status: "done", ...why }; if (!n) S.pdlMiss = zeroOf(S.runP);
+    return true;
+  }
   function applyPDL(K, i, j) {
     const M = model(K), S = M.L[i], ps = j && Array.isArray(j.people) ? j.people.filter(x => x && typeof x === "object") : []; /* search-all: no cap of 5 */
+    if (S && pageWhy(S, j, ps.length) && !ps.length) { put(K, S, ["pdlMiss"]); if (document.querySelector("#view .scr.v-o01-searches")) again(K); }
     if (!S || !ps.length) return false;
     { const list = ps.map((x, k) => rnHead(x, keepPriv(x, pdlPerson(x, k)))); decideAll(K, list); PDL.push(...list);  const tot = Number.isFinite(+j.total) && +j.total >= list.length ? +j.total : list.length;
         Object.assign(S, { people: list, found: list.length, fresh: 0, pool: tot, last: clock(), pdl: { n: list.length, total: tot }, pdlMiss: null }); put(K, S, ["pdlMiss"]); /* F7: a run with people removes the line */
@@ -724,7 +733,7 @@
     return true;
   }
   /* body(crit): the people-search body these criteria give (no call; for the checks). "up to N years" has no minimum: yearsMin null. */
-  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), body: (crit, kg, at) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null, ...(Number.isInteger(at) ? { at } : {}) }), bodyOf: S => pdlBody(S) /* what a run of search S sends (headless checks) */, selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
+  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), body: (crit, kg, at, needPlace) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null, ...(Number.isInteger(at) ? { at } : {}), ...(typeof needPlace === "string" ? { needPlace } : {}) }), bodyOf: S => pdlBody(S) /* what a run of search S sends (headless checks) */, selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
 
   /*
      One click runs ONE request (people-search with widen and exclude, size 5); nothing runs without a click. The answer joins the one list

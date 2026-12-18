@@ -4,18 +4,17 @@
    bodyOf({ sections, keywords }) -> { query, requirements?, preferences? } or throws ConnectorError invalid: the body of search(), from the
    seven sections of "Select manually" (public/app/ui/lists.js) and the keywords.
      query         one plain-English sentence holding the keywords and every value of every section
-     requirements  locations  <- loc, as placesOf sends them (search() keeps the people of keepPlaces)
+     requirements  locations  <- loc, as placesOf sends them
      preferences   industries <- ind; seniority <- level and company_size <- csize, where a value has the service's own exactly
                    (seniorityOf, sizesOf below); any other value is in the sentence only
    func, ctype and lang have no field of the service: they are in the sentence only.
 
-   criteriaBody(criteria) -> { body: { query, requirements?, preferences? }, notSearched, places } or throws ConnectorError invalid: the
+   criteriaBody(criteria) -> { body: { query, requirements?, preferences? }, notSearched } or throws ConnectorError invalid: the
    body of searchCriteria(), from a need's criteria (the contract's CRITERIA: the screen's lists and its fields). Each field goes to the
    service's field of the same meaning, as the recruiter set it:
      requirements  every person returned is checked against each; a profile that does not show one leaves the person out (the
                    service's default; include_not_shown is never sent)
-       locations                 <- loc (and the list locations, less the postal codes), as placesOf sends them; searchCriteria()
-                                    keeps the people of keepPlaces
+       locations                 <- loc (and the list locations, less the postal codes), as placesOf sends them
        titles, title_timing      <- titles: current (Moonshine's default) and any as they are; past as any, each title also in
                                     exclude_titles: held before and not now (the service has no past for a title)
        exclude_titles            <- the left-out titles (Moonshine leaves out a current title, as the service does)
@@ -52,74 +51,63 @@ export const SENIORITY = Object.freeze({ "Entry-level": "entry", Senior: "senior
 const SENIORITIES = ["entry", "senior", "lead", "manager", "director", "vp", "cxo"];
 export const seniorityOf = (v) => SENIORITY[v] || (SENIORITIES.includes(String(v).toLowerCase()) ? String(v).toLowerCase() : null);
 
-/* Company sizes: the screen's buckets by their smallest size (Self-employed 0, within 1-10), and the service's bucket each is part of. */
-const SCREEN_SIZES = [1, 11, 51, 201, 501, 1001, 5001, 10001];
-const SERVICE_SIZE = { 0: "1-10", 1: "1-10", 11: "11-50", 51: "51-200", 201: "201-1000", 501: "201-1000", 1001: "1001-5000", 5001: "5001+", 10001: "5001+" };
-const sizeLow = (v) => {
-  if (/^self-employed$/i.test(String(v).trim())) return 0;
-  const n = Number(((/\d[\d,.]*/.exec(String(v)) || [""])[0]).replace(/[,.]/g, ""));
-  return SCREEN_SIZES.includes(n) ? n : null;
+/* Company sizes: the service's buckets as ranges of employees, the last with no end. */
+const SERVICE_SIZES = [["1-10", 1, 10], ["11-50", 11, 50], ["51-200", 51, 200], ["201-1000", 201, 1000], ["1001-5000", 1001, 5000], ["5001+", 5001, Infinity]];
+/** A company size of the screen -> its whole range [from, to] ("51-200 employees" and "51 to 200" are 51 to 200, "10,001+ employees" and
+    "10,001 or more" 10001 to no end, Self-employed 1 to 1), or null. */
+const sizeRange = (v) => {
+  const t = String(v).trim(), n = (x) => Number(x.replace(/[,.\s]/g, ""));
+  if (/^self-employed$/i.test(t)) return [1, 1];
+  let m = /^(\d[\d,.]*)\s*(?:-|to)\s*(\d[\d,.]*)\b/i.exec(t);
+  if (m) return n(m[1]) <= n(m[2]) ? [n(m[1]), n(m[2])] : null;
+  m = /^(\d[\d,.]*)\s*(?:\+|or more)/i.exec(t);
+  return m ? [n(m[1]), Infinity] : null;
 };
-/** The company sizes of the screen ("51-200 employees", "51 to 200", "10,001+ employees", "Self-employed") -> { exact, near, none }:
-    exact the service's sizes the screen's make exactly (201-500 and 501-1000 together make 201-1000; Self-employed is within 1-10), each
-    with the screen's values; near the screen's values only part of a size of the service, by that size; none the values of no size. */
+/** The company sizes of the screen -> { exact, near, none }: exact the service's sizes the screen's cover exactly, both ends (201-500 and
+    501-1000 together cover 201-1000; Self-employed is within 1-10), each with the screen's values; near the screen's values inside a size
+    of the service they do not cover ("51-100 employees" is not 51-200), by that size; none the values of no size or across two. */
 export function sizesOf(vals) {
-  const low = new Map(vals.map((v) => [v, sizeLow(v)])), chosen = new Set(low.values()), exact = new Map(), near = new Map(), none = [];
-  for (const [v, n] of low) {
-    if (n == null) { none.push(v); continue; }
-    const b = SERVICE_SIZE[n], whole = SCREEN_SIZES.filter((m) => SERVICE_SIZE[m] === b).every((m) => chosen.has(m));
-    const to = whole ? exact : near;
-    to.set(b, [...(to.get(b) || []), v]);
+  const exact = new Map(), near = new Map(), none = [], ranges = vals.map((v) => [v, sizeRange(v)]);
+  for (const [b, lo, hi] of SERVICE_SIZES) {
+    const inside = ranges.filter(([, r]) => r && r[0] >= lo && r[1] <= hi).sort((x, y) => x[1][0] - y[1][0]);
+    if (!inside.length) continue;
+    let to = lo - 1;
+    for (const [, r] of inside) if (r[0] <= to + 1) to = Math.max(to, r[1]);
+    (to >= hi ? exact : near).set(b, inside.map(([v]) => v));
   }
+  for (const [v, r] of ranges) if (!r || !SERVICE_SIZES.some(([, lo, hi]) => r[0] >= lo && r[1] <= hi)) none.push(v);
   return { exact, near, none };
 }
 
-/* The service's way of reading words (its phrases.ts fold and hasPhrase): lower case, accents and punctuation folded, whole words. */
-const fold = (t) => ` ${String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}+#.]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").trim()} `;
-export const hasPhrase = (text, phrase) => { const n = fold(phrase).trim(); return !!text && !!n && fold(text).includes(` ${n} `); };
-/* the countries' English names, from the runtime's own region names (no list kept here) */
+/* the countries' English names, from the runtime's own region names (no list kept here): read on the places asked, never on a person's */
 let COUNTRIES = null;
 const isCountry = (v) => {
+  const fold = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
   if (!COUNTRIES) {
     const names = new Intl.DisplayNames(["en"], { type: "region" }), L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
     COUNTRIES = new Set([...L].flatMap((a) => [...L].map((b) => { try { const n = names.of(a + b); return n && n !== a + b ? fold(n) : null; } catch { return null; } })).filter(Boolean));
   }
   return COUNTRIES.has(fold(v));
 };
-const AREA_REASON = {
-  near: "asked as the town's own name: a town of the area under another name is not found",
-  anywhere: "asked as the town's own name: a town of the area under another name is not found, and a place of the same name elsewhere is",
+const PLACE_REASON = {
+  area: "asked as the town's own name: a town of the area under another name is not found",
+  town: (town) => `other places named ${town} may appear`,
 };
 /** The places of a search as the service checks them: it looks for a place's words, whole and together, in where a person lives (its
     locations.ts and requirements.ts), and a profile writes "Town, Region, Country".
-      - "Greater" and "Area" go from a part ("Antwerp Area" -> Antwerp), and a part that is only "Metropolitan": the place is then named
-        approximate (approx), as a town of the area under another name is not found;
-      - a place whose second part is a country ("Birmingham, United Kingdom", "Antwerp Area, Belgium") is sent as its first part, and a
-        person returned is kept only when where they live names that country (keepPlaces): a profile puts its region between the two;
-      - any other place is sent whole ("Portland, Maine", "Guangzhou, Guangdong, China"): the profile holds its words together.
-    -> [{ value, send, country?, approx? }], one a place (send: what the service gets). */
+      - "Town, Region" ("Portland, Maine") and "Town, Region, Country" go whole: the profile holds those words together;
+      - "Town, Country" ("Birmingham, United Kingdom", "Antwerp Area, Belgium") goes as the town, named approximate: other places named
+        so may appear. The connector reads no person's place: what the service returns is shown, and nothing paid for is hidden.
+        Once the service's check allows a region between a town and its country (and knows their other names), such a place can go whole.
+      - "Greater" and "Area" go from a part ("Antwerp Area" -> Antwerp), and a part that is only "Metropolitan", named approximate.
+    -> [{ value, send, approx: [reasons] }], one a place (send: what the service gets). */
 export function placesOf(values) {
   return values.map((value) => {
     const parts = String(value).split(",").map((x) => x.trim()).filter((x) => x && !/^metropolitan$/i.test(x));
     const bare = parts.map((x) => x.replace(/^greater\s+/i, "").replace(/\s+(metropolitan\s+)?area$/i, "").trim() || x);
-    const approx = bare.some((x, i) => x !== parts[i]) ? (bare.length > 1 ? AREA_REASON.near : AREA_REASON.anywhere) : null;
-    const town = bare.length > 1 && isCountry(bare[1]);
-    return { value, send: town ? bare[0] : bare.join(", "), ...(town ? { country: bare[1] } : {}), ...(approx ? { approx } : {}) };
+    const town = bare.length === 2 && isCountry(bare[1]), send = town ? bare[0] : bare.join(", ");
+    return { value, send, approx: [...(bare.some((x, i) => x !== parts[i]) ? [PLACE_REASON.area] : []), ...(town ? [PLACE_REASON.town(send)] : [])] };
   });
-}
-/** The people a page keeps of the places of placesOf: one returned for a place sent as its town is kept when where they live names its
-    country (or a place sent whole); one whose place names no country is not shown, one that names another is not met.
-    -> { people, line: { label, notMet, notShown } | null } (null when no place was sent as its town). */
-export function keepPlaces(people, places) {
-  const towns = places.filter((x) => x.country), whole = places.filter((x) => !x.country).map((x) => x.send);
-  if (!towns.length) return { people, line: null };
-  const line = { label: `Locations, their country: ${towns.map((x) => x.value).join("; ")}`, notMet: 0, notShown: 0 }, kept = [];
-  for (const p of people) {
-    const at = (p && p.location) || "", near = towns.filter((x) => hasPhrase(at, x.send));
-    if (!near.length || near.some((x) => hasPhrase(at, x.country)) || whole.some((w) => hasPhrase(at, w))) { kept.push(p); continue; }
-    if (at.includes(",")) line.notMet += 1; else line.notShown += 1;
-  }
-  return { people: kept, line };
 }
 
 const CLAUSE = {
@@ -233,16 +221,18 @@ export function criteriaBody(criteria) {
   const placeLists = [...byWord.values()], places = placeLists.slice(0, FIELD_MAX).flat(), cutPlaces = placeLists.slice(FIELD_MAX).flat();
   if (places.length) { requirements.locations = placeLists.slice(0, FIELD_MAX).map((g) => g[0].send); clauses.push(["loc", `located in ${or(places.map((x) => x.value))}`]); }
   if (cutPlaces.length) ns("loc", cutPlaces.map((x) => x.value), REASON.cut(FIELD_MAX));
-  for (const why of new Set(places.map((x) => x.approx).filter(Boolean))) ns("loc", places.filter((x) => x.approx === why).map((x) => x.value), why, true);
+  for (const why of new Set(places.flatMap((x) => x.approx))) ns("loc", places.filter((x) => x.approx.includes(why)).map((x) => x.value), why, true);
   /* languages: the screen's are any one of them; the service asks for every language it is given, so one only is a requirement */
   const langVals = texts([...texts(c.languages), ...inc("lang")]), langs = texts(langVals.map(langOf)), scripts = langVals.filter((v) => langOf(v) !== v);
   if (langs.length === 1) requirements.languages = [{ language: langs[0] }];
   if (langs.length) clauses.push(["lang", `who speak ${or(langs)}`]);
   if (langs.length > 1) ns("lang", langs, REASON.anyLang, true);
   if (scripts.length) ns("lang", scripts, REASON.script, true);
-  /* years: the field's range [from, to or null], else yearsMin; the service's 0 to 60 */
-  const r = Array.isArray(F.years?.range) ? F.years.range : [c.yearsMin ?? null, null];
-  const lo = Number.isFinite(r[0]) && r[0] > 0 ? Math.min(60, Math.floor(r[0])) : null, hi = Number.isFinite(r[1]) ? Math.min(60, Math.max(lo ?? 0, Math.floor(r[1]))) : null;
+  /* years: the field's range [from, to or null], else yearsMin, as whole years of the service's 0 to 60, from no more than to; anything
+     else is refused, never changed to fit (0 as from is no minimum) */
+  const r = Array.isArray(F.years?.range) ? F.years.range : [c.yearsMin ?? null, null], ok = (v) => v == null || (Number.isInteger(v) && v >= 0 && v <= 60);
+  if (!ok(r[0]) || !ok(r[1]) || (r[0] != null && r[1] != null && r[0] > r[1])) throw new ConnectorError("invalid", "the years of experience are whole years of 0 to 60, the first no more than the second");
+  const lo = r[0] > 0 ? r[0] : null, hi = r[1] ?? null;
   if (lo != null) requirements.min_experience_years = lo;
   if (hi != null) requirements.max_experience_years = hi;
   if (lo != null || hi != null) clauses.push(["years", yearsWords([lo ?? 0, hi])]);
@@ -276,10 +266,10 @@ export function criteriaBody(criteria) {
     if (next.length + 1 > QUERY_MAX) { if (!notSearched.some((x) => x.id === id && x.reason === REASON.long)) ns(id, [], REASON.long); continue; }
     query = next;
   }
+  if (query === "Find people") throw new ConnectorError("invalid", `this search does not fit the people search's sentence of ${QUERY_MAX} characters`);
   return {
     body: { query: `${query}.`, ...(Object.keys(requirements).length ? { requirements } : {}), ...(Object.keys(preferences).length ? { preferences } : {}) },
     notSearched,
-    places,
   };
 }
 
@@ -291,17 +281,14 @@ const CHECKS = { locations: "Locations", titles: "Job titles", exclude_titles: "
   max_experience_years: "Years of experience, at most", universities: "Schools", degrees: "Degrees", skills: "Skills" };
 const count = (v) => (Number.isInteger(v) && v > 0 ? v : 0);
 /** A finished search's `removed` (each requirement with the people it left out: not_met, the profile says otherwise; not_shown, the profile
-    does not say) and the line of the connector's own check (keepPlaces), if any -> { filtered, leftOutBy } of the contract: leftOutBy one
-    line a check that left somebody out, in the screen's words; filtered the most of one line of the service (a person who missed two
-    requirements counts on both, so it is the fewest people that can have been left out), plus the people of the connector's own line
-    (never returned by the service, so never counted there). {} when neither says anything (a search before the service gave `removed`). */
-export function leftOutOf(r, own = null) {
-  const mine = own && own.notMet + own.notShown > 0 ? [own] : [];
-  if ((!r || !Array.isArray(r.removed)) && !mine.length) return {};
-  const theirs = (r && Array.isArray(r.removed) ? r.removed : []).filter((x) => x && typeof x.requirement === "string" && count(x.not_met) + count(x.not_shown) > 0).map((x) => {
+    does not say) -> { filtered, leftOutBy } of the contract: leftOutBy one line a requirement that left somebody out, in the screen's
+    words; filtered the most of one line (a person who missed two requirements counts on both, so it is the fewest people that can have
+    been left out). {} when the answer has no `removed` (a search before the service gave it). */
+export function leftOutOf(r) {
+  if (!r || !Array.isArray(r.removed)) return {};
+  const leftOutBy = r.removed.filter((x) => x && typeof x.requirement === "string" && count(x.not_met) + count(x.not_shown) > 0).map((x) => {
     const at = x.requirement.indexOf(": "), field = at > 0 ? x.requirement.slice(0, at) : "";
     return { label: CHECKS[field] ? `${CHECKS[field]}: ${x.requirement.slice(at + 2)}` : x.requirement, notMet: count(x.not_met), notShown: count(x.not_shown) };
   });
-  const leftOutBy = [...theirs, ...mine];
-  return { filtered: Math.max(0, ...theirs.map((x) => x.notMet + x.notShown)) + mine.reduce((n, x) => n + x.notMet + x.notShown, 0), ...(leftOutBy.length ? { leftOutBy } : {}) };
+  return { filtered: Math.max(0, ...leftOutBy.map((x) => x.notMet + x.notShown)), ...(leftOutBy.length ? { leftOutBy } : {}) };
 }

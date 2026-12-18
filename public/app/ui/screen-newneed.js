@@ -181,6 +181,8 @@
   const reqText = (K, i) => i === 0 ? String((K.D.need || {}).text || "") : REQTXT[i] || "";
   /* 6 Dec (need page, "Use" on a sample request): the text of a sample request of CRM, by its place in X.crm; "" when there is none */
   window.O01NNREQTEXT = (K, i) => reqText(K, i);
+  /* the headless checks: the request of the count (it is asked, with fetch) and of the first run, for fields f and the need's place */
+  window.O01NNASK = { count: (f, place) => psCount(f, place), run: (f, at, place) => reqOf(f, at, place) };
   /* A pair
      client and team counts only when a need of the invented data holds it, never a need made in Moonshine (its CRM id, or made on this page: O01NEEDMADE). */
   const sampleNeed = n => n && !n.boId && !(window.O01NEEDMADE && window.O01NEEDMADE.has(n));
@@ -381,8 +383,12 @@
   const lcFields = s => { const f = sFields(s), out = [];
     ["loc", "lang"].forEach(id => { if (!f[id]) return; const inc = []; f[id].inc.forEach(v => { const m = lcList(id, v); if (m) inc.push(m); else out.push(v); }); if (inc.length) f[id] = { inc }; else delete f[id]; });
     return { f, out }; };
+  /* The one request of these fields, for the count and the first run alike: the Searches screen's body (O01PDL.body), so the default place
+     (the need's place, here the place of the request it is made from, else the settings' default place) comes in the same way in both */
+  const reqOf = (f, at, place) => { const crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
+    return window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null, at, typeof place === "string" ? place : "") : { criteria: { fields: f } }; };
   /* the people search's count of these fields: { n } or { n: null, why } */
-  const psCount = f => fetch("/api/v3/people-search/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: { fields: f } }) })
+  const psCount = (f, place = S.place || "") => fetch("/api/v3/people-search/count", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: reqOf(f, null, place).criteria }) })
     .then(r => r.ok ? r.json() : null).then(j => j && Number.isFinite(+j.total) && j.total !== null ? { n: +j.total } : { n: null, why: (j && j.why) || "The people search gave no count" }).catch(() => ({ n: null, why: "The people search did not answer" }));
   function liveCounts(K, X) {
     const { f, out } = S.srch ? lcFields(S.srch) : { f: {}, out: [] }, q = S.srch ? lcWords(S.srch) : "", sig = JSON.stringify([f, q]);
@@ -1086,8 +1092,7 @@
     const at = S.madeAt, s = at != null ? X.searches[at] : null;
     if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
     /* the places and languages go as values of the people search's own lists, as the count sends them (lcFields) */
-    const f = S.srch ? lcFields(S.srch).f : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
-    const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null, at) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
+    const f = S.srch ? lcFields(S.srch).f : {}, body = reqOf(f, at, S.place || "");
     S.frun = { busy: true, source: "", found: 0, err: null };
     Object.assign(s, { runKey: "nn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), runCrit: body.criteria }); X.save("searches");
     fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria, key: s.runKey }) })

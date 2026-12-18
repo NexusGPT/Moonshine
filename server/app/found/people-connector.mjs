@@ -5,8 +5,9 @@
    peopleConnector({ settings? }) -> { name, label, connector }   loaded once per connector name (the registry's loadConnector)
    queryOf(criteria)              -> { sections, keywords? }     the input of search(): the seven sections of "Select manually"
    isEmpty(query)                 -> true when no section value and no keyword
-   hasCriteria(criteria)          -> true when the criteria name anything: a value of a list, yearsMin, or a field with a value, a range or
-                                     keyword groups (a connector with searchCriteria() is judged on these, not on the query of search())
+   hasCriteria(criteria)          -> true when the criteria ask for anything: a value of a list, yearsMin above 0, or a field with a value,
+                                     a range that bounds it (a from above 0 or a to) or keyword groups; values only left out ask for nobody
+                                     (a connector with searchCriteria() is judged on these, not on the query of search())
    byCriteria(c)                  -> true when the connector has the contract's optional searchCriteria()
    searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered?, leftOutBy? }   one page of a search:
                                      searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is not false), else
@@ -99,7 +100,8 @@ const LISTS = ["titles", "skills", "locations", "companies", "languages", "indus
 export function hasCriteria(c) {
   const x = c && typeof c === "object" ? c : {}, F = x.fields && typeof x.fields === "object" ? x.fields : {};
   const any = (v) => Array.isArray(v) && v.length > 0;
-  return LISTS.some((k) => any(x[k])) || x.yearsMin != null || Object.values(F).some((f) => f && (any(f.inc) || any(f.exc) || Array.isArray(f.range) || any(f.groups)));
+  const bounds = (r) => Array.isArray(r) && ((Number(r[0]) > 0) || r[1] != null);
+  return LISTS.some((k) => any(x[k])) || Number(x.yearsMin) > 0 || Object.values(F).some((f) => f && (any(f.inc) || bounds(f.range) || any(f.groups)));
 }
 
 export const byCriteria = (c) => typeof c.connector.searchCriteria === "function";

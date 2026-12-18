@@ -14,12 +14,13 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (ctx, f) => vm.runInContext(fs.readFileSync(path.join(HERE, f), "utf8"), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
    people search's lists (lists.js), when a test names them */
-function page({ defaultPlace, needs = [], searches = [], lists } = {}) {
+function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [] } = {}) {
   const X = { needs, searches, groups: [] };
   const win = { APPBOOT: { app: { words: {}, brand: {}, ...(defaultPlace != null ? { search: { defaultPlace } } : {}) } }, O01: () => X, APP: { P: [] }, O01SRC: { groups: () => [] }, ...(lists ? { O01LISTS: lists } : {}) };
   const ctx = vm.createContext({ window: win, document: { addEventListener() {}, querySelector: () => null }, location: { search: "" }, URLSearchParams,
-    sessionStorage: { getItem: () => "", setItem() {} }, localStorage: { getItem: () => null, setItem() {} }, console, setTimeout, clearTimeout });
-  for (const f of ["words.js", "screen-searches-crit.js", "screen-searches.js"]) run(ctx, f);
+    sessionStorage: { getItem: () => "", setItem() {} }, localStorage: { getItem: () => null, setItem() {} }, console, setTimeout, clearTimeout,
+    fetch: async (u, init) => { asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ total: null, unknown: true }) }; } });
+  for (const f of ["words.js", "screen-searches-crit.js", "screen-searches.js", ...(wizard ? ["screen-newneed.js"] : [])]) run(ctx, f);
   return win;
 }
 const cr = (id, inc, exc = []) => ({ id, inc, exc, range: null });
@@ -118,4 +119,35 @@ test("a field asked only loosely is said so, never as 'not searched' or 'not use
   const used = R.used(K, { crit: [], notSearched: R.words(ns, false), loose: R.words(ns, true) });
   assert.match(used, /Not used by this search: Postal code \(9000 Ghent\)\./);
   assert.match(used, /Asked loosely, not as a filter: Spoken languages \(Dutch, French\)\./);
+});
+
+test("a new need's count and its first run ask the same request, the default place in both: the need's place, else the settings' one", async () => {
+  const asked = [], w = page({ defaultPlace: "Portugal", wizard: true, asked }), f = { titles: { inc: ["Planner"] } };
+  for (const [place, want] of [["Ghent", "Ghent"], ["", "Portugal"]]) {
+    asked.length = 0;
+    await w.O01NNASK.count(f, place);
+    const run = JSON.parse(JSON.stringify(w.O01NNASK.run(f, undefined, place)));
+    assert.deepEqual(asked[0].criteria, run.criteria, `the count asks what the run asks (${want})`);
+    assert.deepEqual([run.criteria.locations, run.criteria.fields.loc.inc], [[want], [want]]);
+  }
+});
+
+test("one page's answer keeps its checks' lines, a page with nobody too, and says why it holds nobody", () => {
+  const w = page(), R = w.O01RUNWHY, lines = [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }];
+  const empty = {};
+  assert.equal(R.page(empty, { source: "inv-search", people: [], filtered: 5, leftOutBy: lines }, 0), true);
+  assert.equal(R.text(empty.pdlMiss), "No new person: the people search left out the people it found for your filters: Locations: Ghent (4 not met, 1 not shown on the profile).");
+  const full = {};
+  R.page(full, { source: "inv-search", people: [{}, {}], filtered: 5, leftOutBy: lines }, 2);
+  assert.match(R.notes(K, { at: 0, runP: full.runP }), /Locations: Ghent \(4 not met, 1 not shown on the profile\)/);
+  assert.equal("pdlMiss" in full, false, "people on the page: no 'nobody' sentence");
+  assert.equal(R.page({}, { source: "inv-other", people: [] }, 0), false, "an answer with no checks changes nothing");
+});
+
+test("no claim that people already in the search are not paid again: no connector says so", () => {
+  const w = page(), R = w.O01RUNWHY;
+  const p = { taken: 0, done: true, ...R.run({ source: "inv-search", progress: { taken: 0, done: true, filtered: 0, read: 10, excluded: 4 } }) };
+  const notes = R.notes(K, { at: 0, runP: p }), strip = R.strip(K, { critOK: () => false }, { at: 0, runP: p });
+  assert.match(notes, /4 already in this search/); assert.match(strip, /4 already here/);
+  assert.doesNotMatch(notes + strip, /paid/);
 });

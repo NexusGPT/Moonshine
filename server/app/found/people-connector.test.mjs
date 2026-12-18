@@ -109,4 +109,7 @@ test("hasCriteria: a school, a degree or years alone are criteria (a connector t
   }
   assert.equal(D.hasCriteria(base), false);
   assert.equal(D.hasCriteria({ ...base, fields: { school: f({}) } }), false);
+  for (const [label, c] of [["yearsMin 0", { ...base, yearsMin: 0 }], ["years 0 to no end", { ...base, fields: { years: f({ range: [0, null] }) } }],
+    ["only left-out values", { ...base, fields: { titles: f({ exc: ["Account manager"] }), loc: f({ exc: ["Ghent"] }) } }]]) assert.equal(D.hasCriteria(c), false, label);
+  assert.equal(D.hasCriteria({ ...base, fields: { years: f({ range: [0, 10] }) } }), true, "at most 10 years bounds it");
 });
