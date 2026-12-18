@@ -2,14 +2,19 @@
    docs/connectors/people-search.md). create({ settings, env, typedKey, key }) answers the connector object.
 
    search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request; the next page
-                 is its "Get more results" (POST /searches/{id}/more) of the search of the page before, whose id is kept here
-                 by the contract's page number. A short page is not the end (the service checks every person against the
-                 requirements after its supplier answers), nor is one empty page; the service names no end of a search, so
-                 EMPTY_END empty pages in a row are the end. max_results: APP_PRISM_PAGE_SIZE (1 to PAGE_MAX), else PAGE.
+                 is its "Get more results" (POST /searches/{id}/more) of the search of the page before. next is a cursor (the
+                 contract's page text): that search's id, with ".<n>" after it when the n pages up to it were empty. The core
+                 keeps it with its run, so nothing of a chain is kept here: a run goes on after a restart, and two runs of the
+                 same criteria each go on with their own. A page number past 1 is refused. A short page is not the end (the
+                 service checks every person against the requirements after its supplier answers), nor is one empty page; the
+                 service names no end of a search, so EMPTY_END empty pages in a row are the end. max_results:
+                 APP_PRISM_PAGE_SIZE (1 to PAGE_MAX), else PAGE, and never more than the run's size. The first page leaves out
+                 the run's exclude: the service's own ids only (any other id would refuse the whole search), the last
+                 EXCLUDE_MAX; the service leaves out of each next page everyone of its chain and the first page's exclude.
                  include_email is always false: an e-mail is a person's contact detail and costs credits.
    getProfile()  the service's "refresh" (POST /people/{person_id}/refresh): it fetches a fresh profile and uses credits. An id
                  the service could not have given (not per_ and 24 hex characters) is not-found, with no call.
-   searchCriteria()  the same pages for a need's criteria themselves (lib/query.mjs criteriaBody): the filters go to the service's
+   searchCriteria()  the same pages, cursor, exclude and size for a need's criteria themselves (lib/query.mjs criteriaBody): the filters go to the service's
                  requirements and preferences, with notSearched naming what the service has no field for and what is only asked
                  near (approximate). filtered and leftOutBy are what the service's checks left out of the page (its `removed`,
                  lib/query.mjs leftOutOf). Every person the service returns is answered: none is paid for and then hidden.
@@ -64,6 +69,10 @@ export const EMPTY_END = 2;
 export const SEARCH_TIMEOUT_MS = 100000;
 /** The pattern of an id the service gives a person. */
 export const PERSON_ID = /^per_[0-9a-f]{24}$/;
+/** The most people one search may leave out by id (the service's exclude_person_ids takes at most 1000). */
+export const EXCLUDE_MAX = 1000;
+/** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
+const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
 const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
 
 /** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */
@@ -96,10 +105,6 @@ export default async function create({ settings = null, env = process.env, db = 
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
   const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
     prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
-  /* the search id of each page before the next, and the empty pages in a row up to it, by search: the service continues a
-     search by its id, the contract by page number */
-  const chains = new Map();
-
   /* a failed search is thrown by lib/call.mjs */
   const peopleOf = (r) => {
     if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
@@ -113,22 +118,28 @@ export default async function create({ settings = null, env = process.env, db = 
     return people;
   };
 
-  /* one page of a search of this body: page 1 starts it, page n goes on from the search of page n - 1 (r: the service's answer) */
-  async function pageOf(body, page) {
-    const max = pageSize(), at = JSON.stringify(body);
-    let r, before = { empty: 0 };
-    if (page > 1) {
-      before = chains.get(`${at}#${page}`);
-      if (!before) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
-      r = await call("POST", `/searches/${encodeURIComponent(before.id)}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+  /* one page of a search of this body (r: the service's answer). Page 1 starts it and leaves out the run's exclude: the service's
+     own ids only (any other id would refuse the whole search), the last EXCLUDE_MAX. A cursor (CURSOR) goes on from the search it
+     names; a page number past 1 is refused. Never more people than the run's size. */
+  async function pageOf(body, { page = 1, exclude, size } = {}) {
+    const max = Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX);
+    let r, empty = 0;
+    if (typeof page === "string") {
+      const c = CURSOR.exec(page);
+      if (!c) throw new ConnectorError("invalid", "this page is not one this people search named");
+      empty = Number(c[2] || 0);
+      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+    } else if (page > 1) {
+      throw new ConnectorError("invalid", `page ${page}: this people search goes on from the page the page before named, never from a number`);
     } else {
-      r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false }, { timeoutMs: SEARCH_TIMEOUT_MS });
+      const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
+      r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false, ...(skip.length ? { exclude_person_ids: skip } : {}) },
+        { timeoutMs: SEARCH_TIMEOUT_MS });
     }
     const people = peopleOf(r);
-    const empty = r.results.length ? 0 : before.empty + 1;
-    const more = typeof r.id === "string" && r.id && empty < EMPTY_END;
-    if (more) chains.set(`${at}#${page + 1}`, { id: r.id, empty });
-    return { r, out: { people, total: null, next: more ? page + 1 : null } };
+    empty = r.results.length ? 0 : empty + 1;
+    const more = typeof r.id === "string" && CURSOR.test(r.id) && empty < EMPTY_END;
+    return { r, out: { people, total: null, next: more ? (empty ? `${r.id}.${empty}` : r.id) : null } };
   }
 
   return {
@@ -145,14 +156,14 @@ export default async function create({ settings = null, env = process.env, db = 
         }
       },
     },
-    async search({ sections = {}, keywords, page = 1 } = {}) {
+    async search({ sections = {}, keywords, page = 1, exclude, size } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      return (await pageOf(bodyOf({ sections, keywords }), page)).out;
+      return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size })).out;
     },
-    async searchCriteria({ criteria, page = 1 } = {}) {
+    async searchCriteria({ criteria, page = 1, exclude, size } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const { body, notSearched } = criteriaBody(criteria);
-      const { r, out } = await pageOf(body, page);
+      const { r, out } = await pageOf(body, { page, exclude, size });
       return { ...out, notSearched, ...leftOutOf(r) };
     },
     async getProfile({ id }) {

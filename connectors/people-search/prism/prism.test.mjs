@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import contract from "../../../server/connectors/contracts/people-search.mjs";
 import { failOf } from "../../../server/app/found/people-connector.mjs";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE } from "./index.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
@@ -58,18 +58,50 @@ test("a search: fast, the core's page, no e-mail, a new Idempotency-Key, the key
   assert.equal(S.calls.at(-1).auth, `Bearer ${typed}`, "a key typed on Connections wins over the server's setting");
 });
 
-test("paging: a short page names the next, and so does one empty page; two empty pages in a row end the search", async () => {
+test("paging: a page's next is the id of its search, which the next page continues; a short page names the next, and so does one empty page; two empty pages in a row end the search", async () => {
   const c = await live(), q = { sections: {}, keywords: "planner" }, none = { ...S.recorded("search-more.json"), results: [] };
+  const first = S.recorded("search-page1.json").id, more = S.recorded("search-more.json").id;
   S.calls.length = 0;
   const one = await c.search(q);
-  assert.ok(one.people.length > 0 && one.people.length < PAGE); assert.equal(one.next, 2, "a short page is not the end");
+  assert.ok(one.people.length > 0 && one.people.length < PAGE); assert.equal(one.next, first, "a short page is not the end");
   S.script.push({ status: 200, body: none });
-  assert.deepEqual([(await c.search({ ...q, page: 2 })).next, S.calls[1].path], [3, `/api/v1/searches/${S.recorded("search-page1.json").id}/more`], "one empty page is not the end");
-  assert.ok((await c.search({ ...q, page: 3 })).people.length > 0, "people after an empty page");
+  const two = await c.search({ ...q, page: one.next });
+  assert.deepEqual([two.next, S.calls[1].path, S.calls[1].body], [`${more}.1`, `/api/v1/searches/${first}/more`, { max_results: PAGE }], "one empty page is not the end");
+  const three = await c.search({ ...q, page: two.next });
+  assert.ok(three.people.length > 0, "people after an empty page"); assert.equal(S.calls[2].path, `/api/v1/searches/${more}/more`);
   S.script.push({ status: 200, body: none }, { status: 200, body: none });
-  assert.equal((await c.search({ ...q, page: 4 })).next, 5, "the count of empty pages starts again after anyone");
-  const end = await c.search({ ...q, page: 5 });
+  const four = await c.search({ ...q, page: three.next });
+  assert.equal(four.next, `${more}.1`, "the count of empty pages starts again after anyone");
+  const end = await c.search({ ...q, page: four.next });
   assert.deepEqual([end.people.length, end.next], [0, null], "two empty pages in a row are the end");
+});
+
+test("nothing of a chain is kept in the connector: a new one (a restart) goes on from the cursor; a page number past 1, or a cursor it never names, is refused with no call", async () => {
+  const one = await (await live()).search({ sections: {}, keywords: "planner" });
+  S.calls.length = 0;
+  const again = await (await live()).search({ sections: {}, keywords: "planner", page: one.next });
+  assert.equal(S.calls[0].path, `/api/v1/searches/${one.next}/more`); assert.ok(again.people.length > 0);
+  S.calls.length = 0;
+  const c = await live();
+  for (const page of [2, "../balance", `${one.next}/x`, `${one.next}.0`, "per_a1b2c3d4e5f6a7b8c9d0e1f2"]) {
+    await assert.rejects(c.search({ sections: {}, keywords: "planner", page }), (e) => e.code === "invalid", String(page));
+  }
+  assert.equal(S.calls.length, 0, "no call for a page this connector did not name");
+});
+
+test("a run's parts: the first page leaves out the run's exclude, the service's own ids only, the last 1000; a next page sends none (the service's chain holds them); never more people than the run's size", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner" };
+  const ids = Array.from({ length: EXCLUDE_MAX + 1 }, (_, n) => `per_${n.toString(16).padStart(24, "0")}`);
+  S.calls.length = 0;
+  const one = await c.search({ ...q, exclude: ["crm-inv-1", "PER_0000", ...ids], size: 7 });
+  await c.search({ ...q, page: one.next, exclude: ids, size: 3 });
+  await c.search({ ...q, exclude: [], size: 500 });
+  await c.search(q);
+  const [a, b, d, e] = S.calls;
+  assert.deepEqual([a.body.exclude_person_ids, a.body.max_results], [ids.slice(-EXCLUDE_MAX), 7], "per_ ids only, the last 1000; the room left");
+  assert.deepEqual(b.body, { max_results: 3 }, "a next page takes max_results only");
+  assert.deepEqual(["exclude_person_ids" in d.body, d.body.max_results], [false, PAGE], "nobody to leave out: no list; a size over the page: the page");
+  assert.deepEqual(["exclude_person_ids" in e.body, e.body.max_results], [false, PAGE], "no run parts: the page as before");
 });
 
 test("a brief outage is sent once more with the same key: a 502, 503 or 504, a dropped connection, a search that failed with search_unavailable; never twice, and never another failure", async () => {
