@@ -14,7 +14,8 @@
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
      { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
-       crm: { views }, messaging: { channels } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm and messaging only for a caller with a session). GET /api/v3/boot/app answers the same
+       crm: { views }, messaging: { channels }, search: { defaultPlace } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
+       messaging and search only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
      part alone. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
@@ -121,6 +122,7 @@ export async function appPart({ withSession = false } = {}) {
     connectors: Object.fromEntries(KINDS.map((k) => [k, { name: connectors[k].name, label: connectors[k].label }])),
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
     messaging: { channels: channels.list, ...(channels.error ? { error: channels.error } : {}) },
+    search: { defaultPlace: settings.search?.defaultPlace ?? "" },
   };
 }
 

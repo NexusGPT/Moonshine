@@ -386,11 +386,17 @@
   const listIn = (id, inc) => LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
   const listOut = crit => (Array.isArray(crit) ? crit : []).filter(c => c && LISTED.includes(c.id)).flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
   window.O01LISTOUT = listOut;
+  /* The place of a search that names none (no location, no postal code): its need's own place, else the settings' search.defaultPlace
+     (window.APPSEARCH, words.js), else none: the search looks everywhere. None once the recruiter chose "Search everywhere" (D6,
+     noPlace). { place, why } or null; the criteria line draws it as the "default" chip (screen-searches-crit.js, window.O01DFLTPLACE). */
+  const dfltPlace = S => { if (!S || S.noPlace) return null; const n = S.at != null && window.APP ? needOfS(window.APP, S) : null, np = n && typeof n.place === "string" ? n.place.trim() : "", dp = str(window.APPSEARCH && window.APPSEARCH.defaultPlace);
+    return np ? { place: np, why: "the need's place" } : dp ? { place: dp, why: "the default place of this installation" } : null; };
+  window.O01DFLTPLACE = dfltPlace;
   function pdlBody(S) {
     const v = id => { const c = S.crit.find(x => x.id === id); return c ? listIn(id, c.inc.map(str).filter(Boolean)) : []; };
     const y = S.crit.find(x => x.id === "years"), ym = y ? (y.range && y.range.length ? +y.range[0] : +((String(y.inc[0] || "").match(/\d+/) || [])[0])) : NaN;
-    const dflt = !S.noPlace && !v("loc").length && !v("zip").length; 
-    return { criteria: { titles: v("titles"), skills: v("skills"), locations: dflt ? ["Belgium"] : [...v("loc"), ...v("zip")], companies: v("comp"), languages: v("lang"), industries: v("ind"), keywords: v("key"), yearsMin: Number.isFinite(ym) && ym > 0 ? ym : null, fields: fieldsBody(S) } }; /* search-all: no size of 5; the run route takes every match */
+    const dflt = !v("loc").length && !v("zip").length ? dfltPlace(S) : null;
+    return { criteria: { titles: v("titles"), skills: v("skills"), locations: dflt ? [dflt.place] : [...v("loc"), ...v("zip")], companies: v("comp"), languages: v("lang"), industries: v("ind"), keywords: v("key"), yearsMin: Number.isFinite(ym) && ym > 0 ? ym : null, fields: fieldsBody(S) } }; /* search-all: no size of 5; the run route takes every match */
   }
   /* The rules of contact are not a search field: Moonshine applies them itself. */
   function fieldsBody(S) {
@@ -402,7 +408,7 @@
       if (Array.isArray(c.range) && c.range.length === 2 && Number.isFinite(+c.range[0])) { const hi = Number.isFinite(+c.range[1]) && c.range[1] !== null ? +c.range[1] : null; range = [+c.range[0], hi != null && g.max != null && hi >= g.max ? null : hi]; }
       if (inc.length || exc.length || range) out[c.id] = { inc, exc, range };
     });
-    if (!S.noPlace && !out.loc && !out.zip) out.loc = { inc: ["Belgium"], exc: [], range: null }; 
+    { const d = !out.loc && !out.zip ? dfltPlace(S) : null; if (d) out.loc = { inc: [d.place], exc: [], range: null }; }
     ["titles", "comp"].forEach(id => { const w = whenOf(S, id); if (out[id] && w !== "current") out[id].when = w; }); /* F6: nothing sent for current */
     { const kg = window.O01SRC ? window.O01SRC.groups(S) : []; if (out.key && kg.length) out.key.groups = kg.map(g => g.slice(0, 40)).slice(0, 8); }
     if (out.titles && S.employer && S.employer.titles) out.titles.employer = { concept: S.employer.titles.concept }; 
@@ -711,7 +717,7 @@
     return true;
   }
   /* body(crit): the people-search body these criteria give (no call; for the checks). "up to N years" has no minimum: yearsMin null. */
-  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), body: (crit, kg) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null }), selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
+  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), body: (crit, kg, at) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null, ...(Number.isInteger(at) ? { at } : {}) }), selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
 
   /*
      One click runs ONE request (people-search with widen and exclude, size 5); nothing runs without a click. The answer joins the one list

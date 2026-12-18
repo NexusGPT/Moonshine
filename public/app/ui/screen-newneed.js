@@ -1087,7 +1087,7 @@
     if (!XR || !s || S.first !== "now" || !S.src.has("LinkedIn")) return;
     /* the places and languages go as values of the people search's own lists, as the count sends them (lcFields) */
     const f = S.srch ? lcFields(S.srch).f : {}, crit = Object.entries(f).map(([id, v]) => ({ id, inc: v.inc || [], exc: v.exc || [], range: v.range ? [v.range.min, v.range.max] : null }));
-    const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
+    const body = window.O01PDL && typeof window.O01PDL.body === "function" ? window.O01PDL.body(crit, null, at) : { criteria: { titles: S.title.trim() ? [S.title.trim()] : [], locations: (f.loc || { inc: [] }).inc, languages: (f.lang || { inc: [] }).inc, keywords: (f.key || { inc: [] }).inc } };
     S.frun = { busy: true, source: "", found: 0, err: null };
     Object.assign(s, { runKey: "nn-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10), runCrit: body.criteria }); X.save("searches");
     fetch("/api/v3/people-search/run", { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify({ criteria: body.criteria, key: s.runKey }) })

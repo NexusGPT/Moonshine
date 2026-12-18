@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readSettings } from "./load.mjs";
-import { looksLikeKey } from "./schema.mjs";
+import { looksLikeKey, settingsSchema } from "./schema.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const check = (...args) => {
@@ -44,6 +44,15 @@ test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a
   else assert.ok([settings.product.name, settings.roles.recruiter, settings.roles.lead].every((w) => typeof w === "string" && w.trim()), "a renamed copy names its product and its two roles");
   assert.equal(settings.stages.length, 6);
   assert.equal(Object.keys(settings.connectors).length, 10);
+});
+
+test("search.defaultPlace: empty in the shipped file (a search with no place looks everywhere); an agency's own place is read; optional", () => {
+  const { settings } = readSettings("moonshine.settings.yaml");
+  assert.deepEqual(settings.search, { defaultPlace: "" }, "no country in the shipped settings");
+  assert.equal(settingsSchema.parse({ ...settings, search: { defaultPlace: " Invented Region " } }).search.defaultPlace, "Invented Region");
+  const { search: _none, ...without } = settings;
+  assert.equal(settingsSchema.safeParse(without).success, true, "a settings file of before, with no search part");
+  assert.equal(settingsSchema.safeParse({ ...settings, search: { place: "Invented Region" } }).success, false, "no other setting under search");
 });
 
 test("key shapes: a known prefix, a password in an address and a long mixed run are keys; words, colours and names are not", () => {

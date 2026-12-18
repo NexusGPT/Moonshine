@@ -69,3 +69,8 @@ ai_steps:
 # The timer of the scheduled jobs.
 timer:
   every_minutes: 5
+
+# The people searches. defaultPlace: where a search looks when neither the search nor its need names a place: a country,
+# a region or a town, as the people search reads it. Empty: such a search looks everywhere.
+search:
+  defaultPlace: ""

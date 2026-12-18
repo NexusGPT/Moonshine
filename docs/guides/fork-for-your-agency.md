@@ -15,6 +15,7 @@ Keep your agency's copy apart from Moonshine by three things only: its settings 
 | `connectors` | the connector of each kind (see [write-a-connector.md](write-a-connector.md)) |
 | `ai_steps` | the runner of each AI step (see [edit-a-prompt.md](edit-a-prompt.md)) |
 | `timer` | how often the scheduled jobs run, in minutes |
+| `search` | `defaultPlace`: where a people search looks when neither the search nor its need names a place, for example a country; empty: everywhere |
 
 The Team screen can change the role names and the rules of contact later; its words win over the file's.
 
