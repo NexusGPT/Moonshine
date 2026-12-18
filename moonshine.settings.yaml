@@ -70,7 +70,7 @@ ai_steps:
 timer:
   every_minutes: 5
 
-# The people searches. defaultPlace: where a search looks when neither the search nor its need names a place: a country,
-# a region or a town, as the people search reads it. Empty: such a search looks everywhere.
+# The people searches. defaultPlace: where a search looks when neither the search nor its need names a place, read as a place
+# typed in a search is (a value of the people search's place list; one it does not hold is not used). Empty: everywhere.
 search:
   defaultPlace: ""

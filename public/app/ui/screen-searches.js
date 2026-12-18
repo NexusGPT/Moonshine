@@ -390,16 +390,19 @@
      line's "default" chip (screen-searches-crit.js, window.O01DFLTPLACE): a search that names no place to look in (no location and no
      postal code included, as the recruiter wrote them; a place left out is not one) looks in its need's own place, else the settings'
      search.defaultPlace (window.APPSEARCH, words.js), else everywhere; none once the recruiter chose "Search everywhere" (D6, noPlace).
-     { place, why } or null. */
+     The default goes to the people search as a typed place does, as a value of its own list (listIn: "Lyon" is "Lyon Area, France"); one
+     the list does not hold is sent nowhere and named as not used (unlisted), as a typed one is. { place, why } or { place: null,
+     unlisted, why } or null. */
   const namesPlace = S => (S.crit || []).some(c => c && (c.id === "loc" || c.id === "zip") && (c.inc || []).some(v => str(v)));
   const dfltPlace = S => { if (!S || S.noPlace || namesPlace(S)) return null; const n = S.at != null && window.APP ? needOfS(window.APP, S) : null, np = typeof S.needPlace === "string" ? S.needPlace.trim() : n && typeof n.place === "string" ? n.place.trim() : "", dp = str(window.APPSEARCH && window.APPSEARCH.defaultPlace);
-    return np ? { place: np, why: "the need's place" } : dp ? { place: dp, why: "the default place of this installation" } : null; };
+    const raw = np || dp; if (!raw) return null; const place = listIn("loc", [raw])[0] || null, why = np ? "the need's place" : "the default place of this installation";
+    return place ? { place, why } : { place: null, unlisted: raw, why }; };
   window.O01DFLTPLACE = dfltPlace;
   function pdlBody(S) {
     const v = id => { const c = S.crit.find(x => x.id === id); return c ? listIn(id, c.inc.map(str).filter(Boolean)) : []; };
     const y = S.crit.find(x => x.id === "years"), ym = y ? (y.range && y.range.length ? +y.range[0] : +((String(y.inc[0] || "").match(/\d+/) || [])[0])) : NaN;
     const dflt = dfltPlace(S);
-    return { criteria: { titles: v("titles"), skills: v("skills"), locations: dflt ? [dflt.place] : [...v("loc"), ...v("zip")], companies: v("comp"), languages: v("lang"), industries: v("ind"), keywords: v("key"), yearsMin: Number.isFinite(ym) && ym > 0 ? ym : null, fields: fieldsBody(S) } }; /* search-all: no size of 5; the run route takes every match */
+    return { criteria: { titles: v("titles"), skills: v("skills"), locations: dflt && dflt.place ? [dflt.place] : [...v("loc"), ...v("zip")], companies: v("comp"), languages: v("lang"), industries: v("ind"), keywords: v("key"), yearsMin: Number.isFinite(ym) && ym > 0 ? ym : null, fields: fieldsBody(S) } }; /* search-all: no size of 5; the run route takes every match */
   }
   /* The rules of contact are not a search field: Moonshine applies them itself. */
   function fieldsBody(S) {
@@ -411,7 +414,7 @@
       if (Array.isArray(c.range) && c.range.length === 2 && Number.isFinite(+c.range[0])) { const hi = Number.isFinite(+c.range[1]) && c.range[1] !== null ? +c.range[1] : null; range = [+c.range[0], hi != null && g.max != null && hi >= g.max ? null : hi]; }
       if (inc.length || exc.length || range) out[c.id] = { inc, exc, range };
     });
-    { const d = dfltPlace(S); if (d) out.loc = { inc: [d.place], exc: out.loc ? out.loc.exc : [], range: out.loc ? out.loc.range : null }; }
+    { const d = dfltPlace(S); if (d && d.place) out.loc = { inc: [d.place], exc: out.loc ? out.loc.exc : [], range: out.loc ? out.loc.range : null }; }
     ["titles", "comp"].forEach(id => { const w = whenOf(S, id); if (out[id] && w !== "current") out[id].when = w; }); /* F6: nothing sent for current */
     { const kg = window.O01SRC ? window.O01SRC.groups(S) : []; if (out.key && kg.length) out.key.groups = kg.map(g => g.slice(0, 40)).slice(0, 8); }
     if (out.titles && S.employer && S.employer.titles) out.titles.employer = { concept: S.employer.titles.concept }; 
@@ -421,7 +424,7 @@
      e8c3666 showed it; part F, F4). Nothing when it named none. */
   /* an answer's notSearched in words: the fields not used (loose false), or those asked only loosely (loose true: approximate) */
   const nsWords = (list, loose) => (Array.isArray(list) ? list : []).filter(x => x && (x.approximate === true) === loose).map(x => { const l = str(x.label || x.id), vs = Array.isArray(x.values) ? x.values.map(str).filter(Boolean) : []; return l && vs.length ? `${l} (${vs.join(", ")})` : l; }).filter(Boolean);
-  const notUsed = (K, S) => { const ns = [...new Set([...(S && Array.isArray(S.notSearched) ? S.notSearched : []), ...(S ? listOut(S.crit) : [])])];
+  const notUsed = (K, S) => { const d = S ? dfltPlace(S) : null, ns = [...new Set([...(S && Array.isArray(S.notSearched) ? S.notSearched : []), ...(S ? listOut(S.crit) : []), ...(d && d.unlisted ? [`${d.unlisted} (${d.why})`] : [])])];
     const lo = S && Array.isArray(S.loose) ? S.loose : [];
     return `${ns.length ? `<p class="muted o01sr-fx o01sr-nsu" data-not-searched>Not used by this search: ${K.esc(ns.join(", "))}.</p>` : ""}${lo.length ? `<p class="muted o01sr-fx o01sr-nsu" data-asked-loosely>Asked loosely, not as a filter: ${K.esc(lo.join(", "))}.</p>` : ""}`; };
   function pdlPerson(x, k) {

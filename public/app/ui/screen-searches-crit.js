@@ -39,7 +39,7 @@
       else parts.push(chip(c.id, first(c), "", all(c))); if (c.id === "loc" && !has("lang")) parts.push(chip("lang", "Any", "off")); });
     /* the default place of a search that names none: screen-searches.js dfltPlace, the one decision the search's body reads too; none: no chip */
     const dp = window.O01DFLTPLACE ? window.O01DFLTPLACE(S) : null;
-    if (dp) parts.unshift(chip("loc", `${E(dp.place)} <small class="o01sk-dflt">default</small><button type="button" class="o01sr-v-x o01sk-npx" data-o01sk-noplace aria-label="Search everywhere" data-tip="Remove: search everywhere">${K.ic("x")}</button>`, "o01sk-dloc", `${dp.place}, by default: ${dp.why}, as the search names no place`), ...(has("lang") ? [] : [chip("lang", "Any", "off")]));
+    if (dp && dp.place) parts.unshift(chip("loc", `${E(dp.place)} <small class="o01sk-dflt">default</small><button type="button" class="o01sr-v-x o01sk-npx" data-o01sk-noplace aria-label="Search everywhere" data-tip="Remove: search everywhere">${K.ic("x")}</button>`, "o01sk-dloc", `${dp.place}, by default: ${dp.why}, as the search names no place`), ...(has("lang") ? [] : [chip("lang", "Any", "off")]));
     else if (!has("loc") && !has("lang")) parts.unshift(chip("lang", "Any", "off"));
     /* part C2: "N to narrow" sits after the chips, always seen (the chips that do not fit the line hide) */
     if (o.nSug) parts.push(`<button class="o01sr-crl-g sug" data-cl-tog data-cl-sug data-tip="Suggested by the AI reading, not searched yet: open the criteria to keep one">${K.ic("users")}${o.nSug} ${o.nSug === 1 ? "suggestion" : "suggestions"}</button>`);

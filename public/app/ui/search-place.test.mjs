@@ -151,3 +151,15 @@ test("no claim that people already in the search are not paid again: no connecto
   assert.match(notes, /4 already in this search/); assert.match(strip, /4 already here/);
   assert.doesNotMatch(notes + strip, /paid/);
 });
+
+test("the default place goes to the people search as a typed place does, a value of its list; one the list does not hold is sent nowhere and named", () => {
+  const lists = { loc: { values: [{ v: "Lyon Area, France" }, { v: "Belgium" }] }, lang: { values: [] } };
+  const needs = [{ need: "Invented site manager", place: "Lyon" }, { need: "Invented planner", place: "Invented Town" }], searches = [{ need: 0 }, { need: 1 }];
+  const w = page({ lists, needs, searches }), S = (at) => ({ crit: crit({ titles: ["Planner"] }), at });
+  assert.deepEqual(placesOf(w, S(0)), { locations: ["Lyon Area, France"], loc: { inc: ["Lyon Area, France"], exc: [], range: null } }, "the list's own value, in both forms");
+  assert.equal(chipOf(w, S(0)), "Lyon Area, France");
+  assert.deepEqual(JSON.parse(JSON.stringify(w.O01PDL.body(crit({ titles: ["Planner"] }), null, undefined, "Lyon"))).criteria.locations, ["Lyon Area, France"], "a new need's place too");
+  assert.deepEqual(placesOf(w, S(1)), { locations: [], loc: null }, "not on the list: no place is sent");
+  assert.equal(chipOf(w, S(1)), null);
+  assert.match(w.O01RUNWHY.used(K, S(1)), /Not used by this search: Invented Town \(the need's place\)\./);
+});
