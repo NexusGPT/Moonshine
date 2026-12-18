@@ -47,7 +47,8 @@ export function inputOfSearch({ sections = {}, keywords, page } = {}) {
     const v = (Array.isArray(values) ? values : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
     if (v.length) out[SECTION_FIELDS[s]] = v;
   }
-  out.start = Number.isInteger(page) && page > 1 ? (page - 1) * PAGE_SIZE : 0;
+  if (page != null && !(Number.isInteger(page) && page >= 1)) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
+  out.start = page > 1 ? (page - 1) * PAGE_SIZE : 0;
   return out;
 }
 

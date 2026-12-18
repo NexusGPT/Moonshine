@@ -70,6 +70,7 @@ export default function create({ env = process.env } = {}) {
   }
 
   async function search({ sections = {}, keywords, page = 1 } = {}) {
+    if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
     const { query } = planOf({ sections, keywords });
     const size = pageSize(), at = JSON.stringify(query) + "|" + size;
     const token = page > 1 ? tokens.get(at)?.get(page) : null;

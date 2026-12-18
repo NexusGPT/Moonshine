@@ -18,7 +18,7 @@ import { ApiError } from "../../../server/app/router.mjs";
 import { forgetSettings } from "../../../server/settings/load.mjs";
 import * as DOOR from "../../../server/app/found/people-connector.mjs";
 import * as RUN from "../../../server/app/routes/v3/people-run.mjs";
-import { runSearches } from "../../../server/app/schedule/searches.mjs";
+import { runSearches, searchInput } from "../../../server/app/schedule/searches.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
 
@@ -42,7 +42,7 @@ before(async () => {
 after(async () => { DOOR.plantForTests(); await S.stop(); if (DB) await DB.drop(); delete process.env.MOONSHINE_SETTINGS; forgetSettings(); });
 beforeEach(async () => {
   S.calls.length = 0; S.charged.length = 0;
-  await DB.db.query("delete from app_state where key like '@server/people%' or key = 'x.searches'");
+  await DB.db.query("delete from app_state where key like '@server/people%' or key like '@server/search-chain.%' or key = 'x.searches'");
   await plant();
 });
 
@@ -97,22 +97,44 @@ test("two runs of the same criteria each go on with their own chain: the first o
   assert.deepEqual([b2.status, new Set([...b.people, ...b2.people].map((p) => p.id)).size], ["done", 14]);
 });
 
-test("a scheduled search's next period asks the service for more of the period before, not its first page again; changed criteria start a new search", async () => {
-  const item = { name: "Invented planners, every day at noon", src: "People search", f: { rep: "day", n: 1, at: "12:00" }, found: 0, fresh: 0, state: "Scheduled",
-    at: new Date(2026, 11, 8, 9, 0).toISOString(), fields: { key: { inc: ["planner"], exc: [] } } };
-  const put = (v) => DB.db.query("insert into app_state (key, value, updated_by) values ('x.searches', $1::jsonb, 'test') on conflict (key) do update set value = excluded.value", [JSON.stringify(v)]);
-  /* each period with a new connector, as on a server restarted in between */
-  const period = async (d) => {
-    const r = await runSearches({ db: DB.db, peopleSearch: await prism(), now: new Date(2026, 11, 9 + d, 12, 3), periodMinutes: 5 });
-    assert.equal(r.ok, true, r.note);
-    return (await DB.db.query("select value from app_state where key = 'x.searches'")).rows[0].value[0];
-  };
-  await put([item]);
-  const one = await period(0), two = await period(1);
-  assert.deepEqual(posts().map((c) => c.path), ["/api/v1/searches", `/api/v1/searches/${one.cursor.next}/more`]);
-  assert.deepEqual([one.found, two.found, new Set(S.charged).size, S.charged.length], [25, 25, 50, 50], "nobody paid twice");
-  assert.deepEqual([two.fresh, two.cursor.next === one.cursor.next], [25, false]);
-  await put([{ ...two, fields: { key: { inc: ["buyer"], exc: [] } } }]);
-  await period(2);
-  assert.equal(posts().at(-1).path, "/api/v1/searches", "new criteria: a new search");
+/* a scheduled search, run by the job at 12:03 on 9 December 2026 plus d days, each time with a new connector (a restart between) */
+const ITEM = { name: "Invented planners, every day at noon", src: "People search", f: { rep: "day", n: 1, at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0,
+  at: new Date(2026, 11, 8, 9, 0).toISOString(), fields: { key: { inc: ["planner"], exc: [] } } };
+const putSearches = (v) => DB.db.query("insert into app_state (key, value, updated_by) values ('x.searches', $1::jsonb, 'test') on conflict (key) do update set value = excluded.value", [JSON.stringify(v)]);
+const chainDocs = async () => (await DB.db.query("select value from app_state where key like '@server/search-chain.%'")).rows.map((r) => r.value);
+async function period(d, { minute = 3, ok = true } = {}) {
+  const r = await runSearches({ db: DB.db, peopleSearch: await prism(), now: new Date(2026, 11, 9 + d, 12, minute), periodMinutes: 5 });
+  assert.equal(r.ok, ok, r.note);
+  return (await DB.db.query("select value from app_state where key = 'x.searches'")).rows[0].value[0];
+}
+const UNISSUED = ["00000000", "0000", "4000", "8000", "0000000000ff"].join("-"); /* a search id of the right shape that nobody was given */
+
+test("a scheduled search's next period asks for more of the period before, not its first page again; new criteria start a new search that pays for nobody the search bought", async () => {
+  await putSearches([ITEM]);
+  const one = await period(0), [c1] = await chainDocs(), two = await period(1);
+  assert.deepEqual(posts().map((c) => c.path), ["/api/v1/searches", `/api/v1/searches/${c1.next}/more`]);
+  assert.deepEqual([one.found, two.found, two.fresh], [25, 25, 25]);
+  await putSearches([{ ...two, fields: { key: { inc: ["buyer"], exc: [] } } }]);
+  const three = await period(2), last = posts().at(-1);
+  assert.deepEqual([last.path, last.body.exclude_person_ids], ["/api/v1/searches", ids(0, 50)], "new criteria: a new search, leaving out the 50 bought");
+  assert.deepEqual([three.found, new Set(S.charged).size, S.charged.length], [25, 75, 75], "nobody paid twice over the three periods");
+});
+
+test("a cursor a caller writes on the search is never used: the job asks only cursors it keeps on the server", async () => {
+  await putSearches([{ ...ITEM, cursor: { of: JSON.stringify(searchInput(ITEM)), next: UNISSUED }, chain: { next: UNISSUED } }]);
+  await period(0);
+  assert.deepEqual(posts().map((c) => c.path), ["/api/v1/searches"]);
+});
+
+test("a cursor the service refuses for good (a search it does not know): that time fails once, the cursor is dropped, the next time starts a new search leaving out who the search bought", async () => {
+  await putSearches([ITEM]);
+  await period(0);
+  await DB.db.query("update app_state set value = jsonb_set(value, '{next}', to_jsonb($1::text)) where key like '@server/search-chain.%'", [UNISSUED]);
+  const failed = await period(1, { ok: false });
+  assert.deepEqual([failed.state, failed.ranAt, (await chainDocs())[0].next], ["Failed", new Date(2026, 11, 10, 12, 0).toISOString(), null]);
+  await period(1, { minute: 8 }); /* the timer's next tick of the same day: nothing is due */
+  const again = await period(2);
+  assert.deepEqual(posts().map((c) => c.path), ["/api/v1/searches", `/api/v1/searches/${UNISSUED}/more`, "/api/v1/searches"], "the refused cursor is asked once, never again");
+  assert.deepEqual(posts().at(-1).body.exclude_person_ids, ids(0, 25));
+  assert.deepEqual([again.state, new Set(S.charged).size, S.charged.length], ["Scheduled", 50, 50]);
 });

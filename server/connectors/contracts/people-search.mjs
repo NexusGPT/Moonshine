@@ -6,8 +6,9 @@
    searchCriteria() takes a need's criteria themselves (CRITERIA below, as criteriaOf of server/app/routes/v3/people-search.mjs
    cleans them); a connector that has it is asked through it for a need's search and a run, one without it through search().
    A page of either is a whole number, or a cursor: a text the connector named as next and gets back as page (the core keeps it
-   with a run, so it must hold all the connector needs to go on, after a restart too). A run also gives each page RUN_PARTS;
-   a connector may ignore them.
+   on the server with a run or a scheduled search, never from a caller, so it must hold all the connector needs to go on, after a
+   restart too). A page text the connector never names is refused with invalid, never read as page 1 (the contract test
+   "page-text"). A run also gives each page RUN_PARTS; a connector may ignore them.
    Guide: docs/connectors/people-search.md. */
 
 import { z } from "zod";
@@ -31,8 +32,8 @@ const sectionValues = z.object(Object.fromEntries(SECTIONS.map((s) => [s, z.arra
 
 /** A page: a page number, or the cursor a connector named as next. */
 const pageIn = z.union([z.number().int().min(1), z.string().min(1).max(200)]);
-/** What a run tells each page. exclude: the ids the run holds or was given to leave out (a connector may leave them out before it
-    pays for them; the core leaves them out after, in any case). size: the most people the run still takes. */
+/** What a run or a scheduled search tells each page. exclude: the ids it holds or was given to leave out (a connector may leave
+    them out before it pays for them; a run also leaves them out after). size: the most people the run still takes. */
 const RUN_PARTS = { exclude: z.array(id).max(20000).optional(), size: z.number().int().min(1).optional() };
 
 const words = z.array(z.string());

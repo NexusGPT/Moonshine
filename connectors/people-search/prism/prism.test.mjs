@@ -89,11 +89,13 @@ test("nothing of a chain is kept in the connector: a new one (a restart) goes on
   assert.equal(S.calls.length, 0, "no call for a page this connector did not name");
 });
 
-test("a run's parts: the first page leaves out the run's exclude, the service's own ids only, the last 1000; a next page sends none (the service's chain holds them); never more people than the run's size", async () => {
+test("a run's parts: the first page leaves out the run's exclude, the service's own ids only, the last 1000 of them; a next page sends none (the service's chain holds them); never more people than the run's size", async () => {
   const c = await live(), q = { sections: {}, keywords: "planner" };
   const ids = Array.from({ length: EXCLUDE_MAX + 1 }, (_, n) => `per_${n.toString(16).padStart(24, "0")}`);
+  /* ids the service never gives, among the last 1000: any of them would make the whole search a 400 */
+  const mixed = [...ids.slice(0, 990), "crm-inv-1", ...ids.slice(990, 995), "PER_0000AAAAAAAAAAAAAAAAAAAA", "per_short", ...ids.slice(995)];
   S.calls.length = 0;
-  const one = await c.search({ ...q, exclude: ["crm-inv-1", "PER_0000", ...ids], size: 7 });
+  const one = await c.search({ ...q, exclude: mixed, size: 7 });
   await c.search({ ...q, page: one.next, exclude: ids, size: 3 });
   await c.search({ ...q, exclude: [], size: 500 });
   await c.search(q);

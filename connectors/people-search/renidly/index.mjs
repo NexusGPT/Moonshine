@@ -140,6 +140,7 @@ export default async function create({ settings = null, env = process.env, db = 
     },
     async search({ sections = {}, keywords, page = 1 } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+      if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
       const queries = queriesOf({ sections, keywords });
       if (queries.length > 1 && page > 1) throw new ConnectorError("invalid", "a search of several values per section has one page");
       const seen = new Set(), people = [];

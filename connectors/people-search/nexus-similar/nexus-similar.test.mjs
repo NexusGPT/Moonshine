@@ -9,9 +9,16 @@ import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
 import create, { TOOL_VAR, CREDENTIAL_VAR, inputOfSearch } from "./index.mjs";
 import { replay, REPLIES } from "./lib/recorded.mjs";
+import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 
 const KEY = "invented-nexus-key-0042";
 const quiet = async (fn) => { const e = console.error; console.error = () => {}; try { return await fn(); } finally { console.error = e; } };
+
+test("the kind's contract tests pass on the recorded replies, page-text included: a page text it never named is refused, never read as page 1", async () => {
+  const results = await quiet(() => runContract("people-search", "nexus-similar"));
+  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
+  assert.ok(results.some((r) => r.test === "page-text"));
+});
 
 test("recorded replies: with no tool ids set, search, getProfile, similar and cost answer from the invented replies", async () => {
   const c = create({ env: {} });
