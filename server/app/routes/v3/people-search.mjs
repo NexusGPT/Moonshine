@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ApiError } from "../../router.mjs";
-import { peopleConnector, queryOf, isEmpty, personOf, failOf, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
+import { peopleConnector, queryOf, isEmpty, hasCriteria, byCriteria, personOf, failOf, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
 
 /* PAGE_SIZE is the older path's page (size 1 to 100); kept for the files that import it. */
 export const PAGE_SIZE = 100;
@@ -878,8 +878,9 @@ export const routes = [
       const b = await ctx.readJson();
       const { c } = criteriaOf(b);
       const q = queryOf(c);
-      if (isEmpty(q)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const pc = await connectorOf(ctx), t0 = Date.now();
+      /* a connector that searches the criteria themselves is judged on them: a school, a degree or years alone have no query of search() */
+      if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(q)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const page = Number.isInteger(b?.page) && b.page > 0 ? b.page : 1;
       const r = await ask(ctx, () => searchPageOf(pc, { criteria: c, query: q, page }));
       const people = r.people.map((p) => personOf(p, pc.name));

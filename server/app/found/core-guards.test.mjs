@@ -192,6 +192,19 @@ for (const name of ["fixture", "sample"]) {
       assert.deepEqual(again.progress.leftOutBy, r.progress.leftOutBy, "kept with the run: a screen that comes back reads the same lines");
     });
 
+    it("a school, a degree or years alone start a run and are counted on a connector with searchCriteria(); without it, refused before any call", async () => {
+      const crit = { criteria: { fields: { degree: { inc: ["Master"] }, years: { inc: [], range: [5, null] } } } };
+      await assert.rejects(call("POST", "/api/v3/people-search/run", { ...crit, max: 10 }), fails("invalid"));
+      await assert.rejects(call("POST", "/api/v3/people-search/count", crit), fails("invalid"));
+      assert.equal(calls("search"), 0);
+      DOOR.plantForTests(name, "searchCriteria", async () => ({ people: [], total: null, next: null }));
+      const r = await call("POST", "/api/v3/people-search/run", { ...crit, max: 10 });
+      assert.equal(r.status, "done"); assert.equal(calls("searchCriteria"), 1);
+      const n = await call("POST", "/api/v3/people-search/count", crit);
+      assert.deepEqual([n.total, n.unknown], [null, true], "no count, and no refusal"); assert.equal(calls("search"), 0);
+      await assert.rejects(call("POST", "/api/v3/people-search/run", { criteria: { fields: {} }, max: 10 }), fails("invalid"), "nothing at all is refused still");
+    });
+
     it("the CRM's do-not-contact mark drops a similar person, by the CRM's own LinkedIn link; an unmarked person is kept", async () => {
       const mk = (n) => ({ id: `inv-sim-${n}`, name: `Invented Similar ${n}`, headline: null, location: null, url: `https://www.linkedin.com/in/inv-sim-${n}`, positions: [], education: [], skills: [], languages: [] });
       DOOR.plantForTests(name, "similar", async () => ({ people: [mk(1), mk(2)] }));

@@ -79,12 +79,12 @@ export default {
       input: z.object({ criteria: CRITERIA, page: z.number().int().min(1).optional() }).strict(),
       output: z.object({
         ...pageOut,
-        notSearched: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), values: words.optional(), reason: z.string().min(1) }).strict()).optional(),
+        notSearched: z.array(z.object({ id: z.string().min(1), label: z.string().min(1), values: words.optional(), reason: z.string().min(1), approximate: z.boolean().optional() }).strict()).optional(),
         filtered: z.number().int().min(0).optional(),
         leftOutBy: z.array(z.object({ label: z.string().min(1), notMet: z.number().int().min(0), notShown: z.number().int().min(0) }).strict()).optional(),
       }).strict(),
       example: { criteria: exampleCriteria, page: 1 },
-      words: "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why; filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both)",
+      words: "optional: people for a need's criteria themselves, by page, as search() answers them; notSearched: the criteria the connector could not use, with why (approximate: true for one it asks only loosely, as words of its text or a nearby value); filtered: the rows of this page its own checks left out; leftOutBy: of these, the people each check left out, as not met (the profile says otherwise) and not shown (the profile does not say), in the recruiter's words (a person who missed two checks counts on both)",
     },
   },
 };

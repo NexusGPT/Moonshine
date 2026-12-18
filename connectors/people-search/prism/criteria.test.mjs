@@ -1,7 +1,8 @@
-/* Invented criteria, places and counts only. searchCriteria() of the prism connector: a need's criteria go to the service's own requirements,
-   exclusions and preferences (lib/query.mjs criteriaBody), what it has no field for is named in notSearched, and what its checks left out
-   (its `removed`) comes back as filtered and leftOutBy. On the stand-in on 127.0.0.1 (recorded/stand-in.mjs); nothing leaves this machine:
-   any other address throws.
+/* Invented criteria, people, places and counts only. searchCriteria() of the prism connector: a need's criteria go to the service's own
+   requirements, exclusions and preferences (lib/query.mjs criteriaBody), neither more nor less than the recruiter set; what it has no
+   field for, or asks only near, is named in notSearched; what the checks left out comes back as filtered and leftOutBy. On the stand-in
+   on 127.0.0.1 (recorded/stand-in.mjs), which here and there answers as the service's checks would (its requirements.ts, rewritten below
+   for the fields used); nothing leaves this machine: any other address throws.
    Run: node --test connectors/people-search/prism/criteria.test.mjs */
 
 import { test, after } from "node:test";
@@ -9,7 +10,7 @@ import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/people-search.mjs";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
-import { criteriaBody, bodyOf, FIELD_MAX } from "./lib/query.mjs";
+import { criteriaBody, bodyOf, placesOf, sizesOf, hasPhrase, FIELD_MAX } from "./lib/query.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
 
@@ -23,84 +24,187 @@ const f = (inc, o = {}) => ({ inc, exc: [], range: null, ...o });
 const criteria = (fields = {}, lists = {}) => ({ titles: [], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null, ...lists, fields });
 const sent = async (c, page = 1) => { const x = await live(); S.calls.length = 0; const r = await x.searchCriteria({ criteria: c, page }); return { r, body: S.calls[0].body }; };
 const ns = (out) => out.notSearched.map((x) => [x.id, x.values ?? null]);
+const loose = (out) => out.notSearched.filter((x) => x.approximate).map((x) => [x.id, x.values ?? null]);
 
-test("the hard filters are the service's requirements: titles and companies with their timing, places, languages, years, schools, degrees", async () => {
+/* invented people in the service's shape, and the service's checks of the fields used here (its requirements.ts) */
+const PAGE1 = S.recorded("search-page1.json");
+const person = (n, location, roles) => ({ ...structuredClone(PAGE1.results[0]), id: `per_${String(n).padStart(24, "0")}`, name: `Invented Person ${n}`, location,
+  experience: roles.map(([title, company, current]) => ({ title, company, start_date: "2019", end_date: current ? null : "2021", is_current: current })) });
+function serviceKeeps(q, p) {
+  const all = p.experience, now = all.filter((x) => x.is_current);
+  if (q.locations && !q.locations.some((l) => hasPhrase(p.location, l))) return false;
+  if (q.titles && !(q.title_timing === "any" ? all : now).some((x) => q.titles.some((t) => hasPhrase(x.title, t)))) return false;
+  if ((q.exclude_titles || []).some((t) => now.some((x) => hasPhrase(x.title, t)))) return false;
+  const at = { current: now, past: all.filter((x) => !x.is_current), any: all }[q.company_timing || "any"];
+  if (q.companies && !at.some((x) => q.companies.some((c) => hasPhrase(x.company, c)))) return false;
+  if ((q.exclude_companies || []).some((c) => now.some((x) => hasPhrase(x.company, c)))) return false;
+  return true;
+}
+const answering = (people, extra = {}) => ({ status: 200, reply: (body) => ({ ...PAGE1, results: people.filter((p) => serviceKeeps(body.requirements || {}, p)), ...extra }) });
+const names = (r) => r.people.map((p) => p.name);
+
+test("the hard filters are the service's requirements: titles and companies with their timing, places, one language, years, schools, degrees", async () => {
   const c = criteria({
     titles: f(["Planner", "Site planner"], { exc: ["Account manager"] }), comp: f(["Brivane"], { exc: ["Lumenhal"] }),
-    loc: f(["Antwerp Area, Belgium", "Belgium"]), lang: f(["Dutch", "Chinese - Simplified"]), years: f(["5 to 15 years"], { range: [5, 15] }),
+    loc: f(["Portland, Oregon", "Belgium"]), lang: f(["Dutch"]), years: f(["5 to 15 years"], { range: [5, 15] }),
     school: f(["Invented school of planning"]), degree: f(["Master"]),
-  }, { titles: ["Planner"], companies: ["Brivane"], locations: ["Antwerp Area, Belgium", "Belgium"], languages: ["Dutch"], yearsMin: 5 });
+  }, { titles: ["Planner"], companies: ["Brivane"], locations: ["Portland, Oregon", "Belgium"], languages: ["Dutch"], yearsMin: 5 });
   const { r, body } = await sent(c);
   assert.deepEqual(body.requirements, {
     titles: ["Planner", "Site planner"], title_timing: "current", exclude_titles: ["Account manager"],
     companies: ["Brivane"], company_timing: "current", exclude_companies: ["Lumenhal"],
-    locations: ["Antwerp", "Belgium"], languages: [{ language: "Dutch" }, { language: "Chinese" }],
+    locations: ["Portland, Oregon", "Belgium"], languages: [{ language: "Dutch" }],
     min_experience_years: 5, max_experience_years: 15, universities: ["Invented school of planning"], degrees: ["Master"],
   });
   assert.equal("include_not_shown" in body, false, "the service's strict default: a person whose profile does not show a requirement is left out");
   assert.equal(JSON.stringify(body.requirements.languages).includes("min_level"), false, "no level: the criteria carry none");
-  assert.match(body.query, /^Find people who work as Planner or Site planner, who work at Brivane, located in Antwerp Area, Belgium or Belgium, who speak Dutch and Chinese, with 5 to 15 years of experience, who studied at Invented school of planning, with a degree Master\.$/);
+  assert.equal(body.query, "Find people who work as Planner or Site planner, who work at Brivane, located in Portland, Oregon or Belgium, who speak Dutch, with 5 to 15 years of experience, who studied at Invented school of planning, with a degree Master.");
   assert.deepEqual(r.notSearched, []);
   assert.equal(contract.functions.searchCriteria.output.safeParse(r).success, true);
 });
 
-test("the timing of a title and of a company: the service's own, and a past title is held before and not now", () => {
+test("languages: one is a requirement; several are any one of them on the screen, so they are only in the sentence, and the recruiter is told", () => {
+  const one = criteriaBody(criteria({ lang: f(["Dutch"]) }));
+  assert.deepEqual(one.body.requirements.languages, [{ language: "Dutch" }]);
+  const two = criteriaBody(criteria({ lang: f(["Dutch", "French"]) }, { languages: ["Dutch"] }));
+  assert.equal("requirements" in two.body, false, "never every language at once");
+  assert.match(two.body.query, /who speak Dutch or French\.$/);
+  assert.deepEqual(loose(two), [["lang", ["Dutch", "French"]]]);
+  assert.match(two.notSearched[0].reason, /any of these is asked in the text, not as a strict filter/);
+  const script = criteriaBody(criteria({ lang: f(["Chinese - Simplified"]) }));
+  assert.deepEqual([script.body.requirements.languages, loose(script)], [[{ language: "Chinese" }], [["lang", ["Chinese - Simplified"]]]], "asked as the language: said so");
+});
+
+test("a past title is held before and not now: each title sent is also left out of the current job, and the limit never parts them", () => {
   const req = (fields) => criteriaBody(criteria(fields)).body.requirements;
   assert.deepEqual([req({ titles: f(["Planner"], { when: "any" }) }).title_timing, req({ titles: f(["Planner"], { when: "any" }) }).exclude_titles], ["any", undefined]);
   const past = req({ titles: f(["Planner"], { when: "past", exc: ["Intern"] }) });
-  assert.deepEqual([past.titles, past.title_timing, past.exclude_titles], [["Planner"], "any", ["Intern", "Planner"]]);
-  assert.equal(req({ comp: f(["Brivane"], { when: "past" }) }).company_timing, "past");
-  assert.equal(req({ comp: f(["Brivane"], { when: "any" }) }).company_timing, "any");
+  assert.deepEqual([past.titles, past.title_timing, past.exclude_titles], [["Planner"], "any", ["Planner", "Intern"]]);
+  const many = Array.from({ length: FIELD_MAX + 2 }, (_, i) => `Invented title ${i}`), left = ["Invented left-out 1", "Invented left-out 2"];
+  const full = criteriaBody(criteria({ titles: f(many, { when: "past", exc: left }) }));
+  const q = full.body.requirements;
+  assert.equal(q.titles.length, FIELD_MAX); assert.equal(q.exclude_titles.length, FIELD_MAX);
+  assert.ok(q.titles.every((t) => q.exclude_titles.includes(t)), "no title sent without its exclusion");
+  assert.deepEqual(ns(full), [["titles", many.slice(FIELD_MAX)], ["titles", left]], "what the limit cut is named");
+});
+
+test("a past company: worked there before and not now, its exclusion paired within the limit; any and current as they are; past companies alone as past", () => {
+  const req = (fields) => criteriaBody(criteria(fields)).body.requirements;
+  const past = req({ comp: f(["Brivane"], { when: "past", exc: ["Lumenhal"] }) });
+  assert.deepEqual([past.companies, past.company_timing, past.exclude_companies], [["Brivane"], "past", ["Brivane", "Lumenhal"]]);
+  assert.deepEqual([req({ comp: f(["Brivane"], { when: "any" }) }).company_timing, req({ comp: f(["Brivane"], { when: "any" }) }).exclude_companies], ["any", undefined]);
   assert.equal(req({ comp: f(["Brivane"]) }).company_timing, "current", "Moonshine's default is current, the service's any: always sent");
+  const many = Array.from({ length: FIELD_MAX + 1 }, (_, i) => `Invented company ${i}`), q = req({ comp: f(many, { when: "past" }) });
+  assert.ok(q.companies.length === FIELD_MAX && q.companies.every((x) => q.exclude_companies.includes(x)), "no company sent without its exclusion");
   const pastco = req({ pastco: f(["Ostrelle"]) });
-  assert.deepEqual([pastco.companies, pastco.company_timing], [["Ostrelle"], "past"]);
+  assert.deepEqual([pastco.companies, pastco.company_timing, pastco.exclude_companies], [["Ostrelle"], "past", undefined]);
   const both = criteriaBody(criteria({ comp: f(["Brivane"]), pastco: f(["Ostrelle"]) }));
   assert.deepEqual([both.body.requirements.companies, ns(both)], [["Brivane"], [["pastco", ["Ostrelle"]]]], "one list of companies: past companies beside it are named");
 });
 
-test("the soft fields are preferences: skills, industries, seniority and every company size of the screen", () => {
-  const sizes = ["Self-employed", "1-10 employees", "11-50 employees", "51-200 employees", "201-500 employees", "501-1000 employees", "1001-5000 employees", "5001-10,000 employees", "10,001+ employees"];
-  const out = criteriaBody(criteria({ skills: f(["Scheduling"]), ind: f(["Civil Engineering"]), level: f(["Entry", "Senior", "Vice President (VP)", "Partner"]), csize: f(sizes) }, { skills: ["Primavera"], industries: ["Rail"] }));
-  assert.deepEqual(out.body.preferences, {
-    skills: ["Primavera", "Scheduling"], industries: ["Rail", "Civil Engineering"], seniority: ["entry", "senior", "vp"],
-    company_size: ["1-10", "11-50", "51-200", "201-1000", "1001-5000", "5001+"],
-  });
+test("the people the service returns for a past title or a past company are those who held it before and do not hold it now", async () => {
+  const x = await live();
+  const people = [
+    person(1, "Ghent, Flemish Region, Belgium", [["Planner", "Brivane", false], ["Scheduler", "Ostrelle", true]]),
+    person(2, "Ghent, Flemish Region, Belgium", [["Planner", "Ostrelle", true]]),
+    person(3, "Ghent, Flemish Region, Belgium", [["Planner", "Brivane", false], ["Planner", "Ostrelle", true]]),
+    person(4, "Ghent, Flemish Region, Belgium", [["Cook", "Lumenhal", true]]),
+    person(5, "Ghent, Flemish Region, Belgium", [["Cook", "Brivane", true]]),
+    person(6, "Ghent, Flemish Region, Belgium", [["Cook", "Brivane", false], ["Chef", "Brivane", true]]),
+  ];
+  S.script.push(answering(people));
+  assert.deepEqual(names(await x.searchCriteria({ criteria: criteria({ titles: f(["Planner"], { when: "past" }) }) })), ["Invented Person 1"]);
+  S.script.push(answering(people));
+  assert.deepEqual(names(await x.searchCriteria({ criteria: criteria({ comp: f(["Brivane"], { when: "past" }) }) })), ["Invented Person 1", "Invented Person 3"]);
+});
+
+test("places: a place's words go whole where a profile holds them together; a town and its country go as the town, its people kept by their country", async () => {
+  assert.deepEqual(placesOf(["Portland, Maine", "Portland, Oregon", "Guangzhou, Guangdong, China", "Ghent"]).map((x) => [x.send, x.country ?? null]),
+    [["Portland, Maine", null], ["Portland, Oregon", null], ["Guangzhou, Guangdong, China", null], ["Ghent", null]], "the qualifier stays: the service's check uses it");
+  assert.deepEqual(placesOf(["Birmingham, United Kingdom", "Antwerp Area, Belgium"]).map((x) => [x.send, x.country]), [["Birmingham", "United Kingdom"], ["Antwerp", "Belgium"]]);
+  const x = await live();
+  const people = [
+    person(1, "Birmingham, England, United Kingdom", [["Planner", "Brivane", true]]),
+    person(2, "Birmingham, Alabama, United States", [["Planner", "Brivane", true]]),
+    person(3, "Birmingham Metropolitan Area", [["Planner", "Brivane", true]]),
+    person(4, "Portland, Maine, United States", [["Planner", "Brivane", true]]),
+    person(5, "Portland, Oregon, United States", [["Planner", "Brivane", true]]),
+  ];
+  S.calls.length = 0;
+  S.script.push(answering(people, { removed: [{ requirement: "locations: Birmingham, Portland, Maine", not_met: 4, not_shown: 1 }] }));
+  const r = await x.searchCriteria({ criteria: criteria({ loc: f(["Birmingham, United Kingdom", "Portland, Maine"]) }) });
+  assert.deepEqual(S.calls[0].body.requirements.locations, ["Birmingham", "Portland, Maine"]);
+  assert.deepEqual(names(r), ["Invented Person 1", "Invented Person 4"], "Portland, Oregon never; Birmingham elsewhere or with no country left out");
+  assert.deepEqual(r.leftOutBy, [{ label: "Locations: Birmingham, Portland, Maine", notMet: 4, notShown: 1 }, { label: "Locations, their country: Birmingham, United Kingdom", notMet: 1, notShown: 1 }]);
+  assert.equal(r.filtered, 7, "the service's most, and the connector's own two");
+  assert.equal(contract.functions.searchCriteria.output.safeParse(r).success, true);
+});
+
+test("places: Area and Greater go only with a word saying so; a place past the limit is in neither the request nor the sentence", () => {
+  const area = criteriaBody(criteria({ loc: f(["Greater Boston Area", "Antwerp Area, Belgium"]) }));
+  assert.deepEqual(area.body.requirements.locations, ["Boston", "Antwerp"]);
+  assert.deepEqual(loose(area), [["loc", ["Greater Boston Area"]], ["loc", ["Antwerp Area, Belgium"]]]);
+  assert.match(area.notSearched[0].reason, /a place of the same name elsewhere is/);
+  const many = Array.from({ length: FIELD_MAX + 1 }, (_, i) => `Invented town ${i}`), out = criteriaBody(criteria({ loc: f(many) }));
+  assert.equal(out.body.requirements.locations.length, FIELD_MAX);
+  assert.doesNotMatch(out.body.query, new RegExp(`${many.at(-1)}\\b`));
+  assert.deepEqual(ns(out), [["loc", [many.at(-1)]]]);
+});
+
+test("company sizes: only a size of the service the screen's sizes make exactly; one only near is named approximate, never widened", () => {
+  const ask = (v) => { const out = criteriaBody(criteria({ csize: f(v) })); return [out.body.preferences?.company_size ?? null, ns(out)]; };
+  assert.deepEqual(ask(["51-200 employees", "1001-5000 employees"]), [["51-200", "1001-5000"], []]);
+  assert.deepEqual(ask(["201-500 employees", "501-1000 employees"]), [["201-1000"], []], "two of the screen's sizes make one of the service's");
+  assert.deepEqual(ask(["Self-employed", "1-10 employees"]), [["1-10"], []]);
+  const near = criteriaBody(criteria({ titles: f(["Planner"]), csize: f(["201-500 employees", "10,001 or more", "Self-employed"]) }));
+  assert.equal("preferences" in near.body, false);
+  assert.deepEqual(ns(near), [["csize", ["201-500 employees"]], ["csize", ["10,001 or more"]], ["csize", ["Self-employed"]]]);
+  assert.ok(near.notSearched.every((x) => /^approximate: the people search's nearest company size is .* so it is not asked$/.test(x.reason)));
+  assert.deepEqual([...sizesOf(["201-500 employees"]).exact.keys()], []);
+  assert.deepEqual(bodyOf({ sections: { csize: ["201-500 employees", "51-200 employees"] }, keywords: "planner" }).preferences.company_size, ["51-200"], "search() too");
+});
+
+test("the soft fields are preferences: skills, industries and seniority the service has", () => {
+  const out = criteriaBody(criteria({ skills: f(["Scheduling"]), ind: f(["Civil Engineering"]), level: f(["Entry", "Senior", "Vice President (VP)", "Partner", "Training"]) }, { skills: ["Primavera"], industries: ["Rail"] }));
+  assert.deepEqual(out.body.preferences, { skills: ["Primavera", "Scheduling"], industries: ["Rail", "Civil Engineering"], seniority: ["entry", "senior", "vp"] });
   assert.equal("skills" in (out.body.requirements || {}), false, "as a requirement the service asks for every skill; the screen asks for any one");
-  assert.deepEqual(ns(out), [["level", ["Partner"]]]);
-  assert.deepEqual(criteriaBody(criteria({ csize: f(["51 to 200", "10,001 or more"]) })).body.preferences.company_size, ["51-200", "5001+"], "the screen's other labels");
+  assert.deepEqual(ns(out), [["level", ["Partner", "Training"]]]);
+});
+
+test("the function and the company type are in the sentence, as before, and named asked loosely; a search of only them is not refused", () => {
+  const fn = criteriaBody(criteria({ func: f(["Engineering"]) }));
+  assert.equal(fn.body.query, "Find people in the job function Engineering.");
+  assert.deepEqual(loose(fn), [["func", ["Engineering"]]]);
+  assert.match(fn.notSearched[0].reason, /asked in the text, not filtered/);
+  assert.equal(contract.functions.searchCriteria.output.safeParse({ people: [], total: null, next: null, notSearched: fn.notSearched }).success, true, "the contract's approximate");
+  const ct = criteriaBody(criteria({ ctype: f(["Privately held"]) }));
+  assert.deepEqual([ct.body.query, loose(ct)], ["Find people at a company that is a Privately held.", [["ctype", ["Privately held"]]]]);
 });
 
 test("what the service cannot search is named in notSearched with why, and never sent", () => {
-  const many = Array.from({ length: FIELD_MAX + 2 }, (_, i) => `Invented title ${i}`);
   const out = criteriaBody(criteria({
-    titles: f(many, { employer: { concept: "consultant" } }), loc: f(["Belgium"], { exc: ["Ghent"] }), zip: f(["9000 Ghent"]), func: f(["Engineering"]),
-    ctype: f(["Privately held"]), field: f(["Civil engineering"]), yrsco: f([], { range: [2, null] }), skills: f(["Scheduling"], { exc: ["Sales"] }),
-    pastco: f([], { exc: ["Ostrelle"] }),
+    titles: f(["Planner"], { employer: { concept: "consultant" } }), loc: f(["Belgium"], { exc: ["Ghent"] }), zip: f(["9000 Ghent"]),
+    field: f(["Civil engineering"]), yrsco: f([], { range: [2, null] }), skills: f(["Scheduling"], { exc: ["Sales"] }), pastco: f([], { exc: ["Ostrelle"] }),
   }, { locations: ["Belgium", "9000 Ghent"] }));
   assert.deepEqual(out.body.requirements.locations, ["Belgium"], "a postal code is not a place the service reads");
-  assert.equal(out.body.requirements.titles.length, FIELD_MAX);
-  assert.deepEqual(ns(out), [["titles", many.slice(FIELD_MAX)], ["titles", ["consultant"]], ["loc", ["Ghent"]], ["zip", ["9000 Ghent"]], ["func", ["Engineering"]],
-    ["ctype", ["Privately held"]], ["field", ["Civil engineering"]], ["yrsco", null], ["skills", ["Sales"]], ["pastco", ["Ostrelle"]]]);
-  assert.ok(out.notSearched.every((x) => x.label && x.reason));
+  assert.deepEqual(ns(out), [["titles", ["consultant"]], ["loc", ["Ghent"]], ["zip", ["9000 Ghent"]], ["field", ["Civil engineering"]], ["yrsco", null], ["skills", ["Sales"]], ["pastco", ["Ostrelle"]]]);
+  assert.ok(out.notSearched.every((x) => x.label && x.reason && !x.approximate));
   const words = JSON.stringify(out.body);
-  for (const w of ["9000", "Engineering", "Privately", "Civil engineering", "Sales", "Ostrelle", "Ghent"]) assert.equal(words.includes(w), false, w);
+  for (const w of ["9000", "Civil engineering", "Sales", "Ostrelle", "Ghent"]) assert.equal(words.includes(w), false, w);
+  assert.throws(() => criteriaBody(criteria({ zip: f(["9000 Ghent"]) })), (e) => e.code === "invalid", "nothing the service can use");
 });
 
-test("no place set: no location is sent (the search looks everywhere)", () => {
+test("no place set: no location is sent (the search looks everywhere); the keywords are in the sentence, one group each", () => {
   const out = criteriaBody(criteria({ titles: f(["Planner"]) }, { titles: ["Planner"] }));
   assert.equal("locations" in out.body.requirements, false);
   assert.doesNotMatch(out.body.query, /located/);
-});
-
-test("the keywords are in the sentence, one group each; nothing the service can use is a refusal", () => {
-  const out = criteriaBody(criteria({ key: f(["tender", "rail"], { groups: [["tender", "procurement"]] }) }, { keywords: ["tender", "rail"] }));
-  assert.equal(out.body.query, 'Find people with "tender" or "procurement", with "rail".');
-  assert.throws(() => criteriaBody(criteria({ func: f(["Engineering"]) })), (e) => e.code === "invalid");
+  const kw = criteriaBody(criteria({ key: f(["tender", "rail"], { groups: [["tender", "procurement"]] }) }, { keywords: ["tender", "rail"] }));
+  assert.equal(kw.body.query, 'Find people with "tender" or "procurement", with "rail".');
 });
 
 test("what the service's checks left out comes back: filtered and one line a requirement, in the recruiter's words", async () => {
   const x = await live();
-  S.script.push({ status: 200, body: { ...S.recorded("search-page1.json"), removed: [
+  S.script.push({ status: 200, body: { ...PAGE1, removed: [
     { requirement: "locations: Antwerp", not_met: 14, not_shown: 3 }, { requirement: "exclude_titles: Account manager", not_met: 2, not_shown: 0 },
     { requirement: "min_experience_years: 5", not_met: 0, not_shown: 0 },
   ] } });
@@ -118,15 +222,17 @@ test("the pages are search()'s: a short page is not the end, the next goes on fr
   const p1 = await x.searchCriteria({ criteria: c });
   assert.ok(p1.people.length > 0 && p1.people.length < 25); assert.equal(p1.next, 2, "a short page is not the end");
   await x.searchCriteria({ criteria: c, page: 2 });
-  assert.deepEqual(S.calls.map((k) => k.path), ["/api/v1/searches", `/api/v1/searches/${S.recorded("search-page1.json").id}/more`]);
+  assert.deepEqual(S.calls.map((k) => k.path), ["/api/v1/searches", `/api/v1/searches/${PAGE1.id}/more`]);
   const off = await create({ settings: {}, env: env({ [LIVE_VAR]: "0" }) });
   S.calls.length = 0;
   await assert.rejects(off.searchCriteria({ criteria: c }), (e) => e.code === "not-connected" && e.message.includes(LIVE_VAR));
   assert.equal(S.calls.length, 0);
 });
 
-test("search() too: every company size of the screen, and a place of LinkedIn's list as the words of a profile's place", () => {
-  const b = bodyOf({ sections: { csize: ["201-500 employees", "10,001+ employees", "Self-employed"], loc: ["Antwerp Area, Belgium", "Greater Boston Area"] }, keywords: "planner" });
-  assert.deepEqual(b.preferences.company_size, ["201-1000", "5001+", "1-10"]);
-  assert.deepEqual(b.requirements.locations, ["Antwerp", "Boston"]);
+test("search() too: a town and its country as the town, its people kept by their country", async () => {
+  const x = await live();
+  S.calls.length = 0;
+  S.script.push(answering([person(1, "Birmingham, England, United Kingdom", [["Planner", "Brivane", true]]), person(2, "Birmingham, Alabama, United States", [["Planner", "Brivane", true]])]));
+  const r = await x.search({ sections: { loc: ["Birmingham, United Kingdom"] }, keywords: "planner" });
+  assert.deepEqual([S.calls[0].body.requirements.locations, names(r)], [["Birmingham"], ["Invented Person 1"]]);
 });

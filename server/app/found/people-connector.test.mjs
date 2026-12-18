@@ -98,3 +98,15 @@ test("the lines of leftOutBy of a run's pages add up by check; a line not in the
   assert.deepEqual(D.addLeftOut(undefined, p1), p1);
   assert.deepEqual(D.addLeftOut(undefined, "not a list"), []);
 });
+
+test("hasCriteria: a school, a degree or years alone are criteria (a connector that reads the criteria themselves can search them); nothing is none", () => {
+  const base = { titles: [], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null };
+  const f = (o) => ({ inc: [], exc: [], range: null, ...o });
+  for (const [label, c] of [["school", { ...base, fields: { school: f({ inc: ["Invented school"] }) } }], ["degree", { ...base, fields: { degree: f({ inc: ["Master"] }) } }],
+    ["years range", { ...base, fields: { years: f({ range: [5, null] }) } }], ["yearsMin", { ...base, yearsMin: 5 }]]) {
+    assert.equal(D.hasCriteria(c), true, label);
+    assert.equal(D.isEmpty(D.queryOf(c)), true, `${label}: search() has no query of it`);
+  }
+  assert.equal(D.hasCriteria(base), false);
+  assert.equal(D.hasCriteria({ ...base, fields: { school: f({}) } }), false);
+});

@@ -37,8 +37,8 @@
     const kwn = kn ? ` <em class="o01sk-kwn" data-o01sk-kwn data-tip="${E(`${kn} ${kn === 1 ? "word is" : "words are"} not searched: the people search takes at most 8 groups, 40 words a group and 60 characters a word, and a run at most 12 queries. Details: the run's counters`)}">${kn} not searched</em>` : "";
     C.forEach(c => { if (c.id === "key") parts.push(chip("key", (g.map(w => `${E(w[0])}${w.length > 1 ? ` <em class="num">+${w.length - 1}</em>` : ""}`).join(" · ") || first(c)) + kwn, "", g.length ? g.map((w, i) => (i ? "and any of " : "any of ") + w.join(", ")).join("; ") : all(c)));
       else parts.push(chip(c.id, first(c), "", all(c))); if (c.id === "loc" && !has("lang")) parts.push(chip("lang", "Any", "off")); });
-    /* a search with no place of its own looks in its need's place or the settings' default place (screen-searches.js dfltPlace); with neither, everywhere: no chip */
-    const dp = !has("loc") && !has("zip") && window.O01DFLTPLACE ? window.O01DFLTPLACE(S) : null;
+    /* the default place of a search that names none: screen-searches.js dfltPlace, the one decision the search's body reads too; none: no chip */
+    const dp = window.O01DFLTPLACE ? window.O01DFLTPLACE(S) : null;
     if (dp) parts.unshift(chip("loc", `${E(dp.place)} <small class="o01sk-dflt">default</small><button type="button" class="o01sr-v-x o01sk-npx" data-o01sk-noplace aria-label="Search everywhere" data-tip="Remove: search everywhere">${K.ic("x")}</button>`, "o01sk-dloc", `${dp.place}, by default: ${dp.why}, as the search names no place`), ...(has("lang") ? [] : [chip("lang", "Any", "off")]));
     else if (!has("loc") && !has("lang")) parts.unshift(chip("lang", "Any", "off"));
     /* part C2: "N to narrow" sits after the chips, always seen (the chips that do not fit the line hide) */

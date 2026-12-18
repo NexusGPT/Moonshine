@@ -10,8 +10,10 @@
    getProfile()  the service's "refresh" (POST /people/{person_id}/refresh): it fetches a fresh profile and uses credits. An id
                  the service could not have given (not per_ and 24 hex characters) is not-found, with no call.
    searchCriteria()  the same pages for a need's criteria themselves (lib/query.mjs criteriaBody): the filters go to the service's
-                 requirements and preferences, with notSearched naming what the service has no field for. filtered and leftOutBy
-                 are what its checks left out of the page (lib/query.mjs leftOutOf of the service's `removed`).
+                 requirements and preferences, with notSearched naming what the service has no field for and what is only asked
+                 near (approximate). filtered and leftOutBy are what the checks left out of the page: the service's `removed`, and
+                 the people of a place sent as its town whose place names another country (lib/query.mjs keepPlaces, leftOutOf).
+                 search() keeps the same people of its places.
    similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call.
    cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
                  not know (a search holds credits_reserved and gives back all but credits_charged).
@@ -43,7 +45,7 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { prismCall } from "./lib/call.mjs";
 import { toPerson } from "./lib/person.mjs";
-import { bodyOf, criteriaBody, leftOutOf } from "./lib/query.mjs";
+import { bodyOf, criteriaBody, leftOutOf, placesOf, keepPlaces } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
 export const KEY_VAR = "APP_PRISM_API_KEY";
@@ -146,13 +148,14 @@ export default async function create({ settings = null, env = process.env, db = 
     },
     async search({ sections = {}, keywords, page = 1 } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      return (await pageOf(bodyOf({ sections, keywords }), page)).out;
+      const { out } = await pageOf(bodyOf({ sections, keywords }), page);
+      return { ...out, people: keepPlaces(out.people, placesOf(Array.isArray(sections.loc) ? sections.loc.map((v) => String(v).trim()).filter(Boolean) : [])).people };
     },
     async searchCriteria({ criteria, page = 1 } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      const { body, notSearched } = criteriaBody(criteria);
-      const { r, out } = await pageOf(body, page);
-      return { ...out, notSearched, ...leftOutOf(r) };
+      const { body, notSearched, places } = criteriaBody(criteria);
+      const { r, out } = await pageOf(body, page), kept = keepPlaces(out.people, places);
+      return { ...out, people: kept.people, notSearched, ...leftOutOf(r, kept.line) };
     },
     async getProfile({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";

@@ -654,6 +654,24 @@ test("R5 the employer kind is OR'd with the title phrases: exact clause for when
   assert.equal(JSON.stringify(qq("any", { concept: "lawyer", industries: ["law practice"] })).includes("industry"), false);
 });
 
+/* A school, a degree or years alone make no query of search(): a connector with searchCriteria() is judged on the criteria themselves. */
+test("C2 a school alone reaches a connector with searchCriteria(); one without it refuses it as before, with no call", async () => {
+  const DOOR = await import(pathToFileURL(path.join(here, "../../found/people-connector.mjs")).href);
+  const pc = await DOOR.peopleConnector({ check: false }), asked = [];
+  const body = { criteria: { fields: { school: { inc: ["Invented school of planning"] } } } };
+  const plain = await driveUsage({ body, db: usageDb() });
+  assert.equal(plain.err && plain.err.code, "invalid", "search() has nothing to search");
+  DOOR.plantForTests(pc.name, "searchCriteria", async (input) => { asked.push(input); return { people: [], total: null, next: null }; });
+  try {
+    const r = await driveUsage({ body, db: usageDb() });
+    assert.equal(r.err, null, String(r.err && r.err.message));
+    assert.deepEqual(asked.map((a) => a.criteria.fields.school.inc), [["Invented school of planning"]]);
+    const none = await driveUsage({ body: { criteria: { fields: {} } }, db: usageDb() });
+    assert.equal(none.err && none.err.code, "invalid", "no criterion at all is refused still");
+    assert.equal(asked.length, 1);
+  } finally { DOOR.plantForTests(); }
+});
+
 /* The need's search through the one door: a connector with searchCriteria() is asked by the criteria and its notSearched and filtered are
    answered; without it, search() as before and neither key appears. */
 test("C1 a connector with searchCriteria() gets the cleaned criteria; its notSearched, filtered and leftOutBy reach the answer; without it, search() and no new key", async () => {

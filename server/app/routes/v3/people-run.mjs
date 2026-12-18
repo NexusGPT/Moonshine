@@ -32,7 +32,7 @@
 import { randomUUID } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
-import { queryOf, isEmpty, personOf, failOf, costOf, OUT_OF_CREDITS, byCriteria, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
+import { queryOf, isEmpty, hasCriteria, personOf, failOf, costOf, OUT_OF_CREDITS, byCriteria, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
 import { afterPage, afterFull, missOf, budgetOf } from "../../found/hooks.mjs"; /* found-store: the permanent store, after each write of today */
 
 export const RUN_PREFIX = "@server/people-run.";
@@ -265,7 +265,8 @@ export const routes = [
       }
       const { c } = criteriaOf(b);
       const query = queryOf(c);
-      if (isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
+      /* a connector that searches the criteria themselves is judged on them: a school, a degree or years alone have no query of search() */
+      if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       if (b.exclude != null && (!Array.isArray(b.exclude) || b.exclude.some((x) => typeof x !== "string"))) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
       const ck = b.key ?? b.clickKey;
       if (ck != null && (typeof ck !== "string" || !CLICK_RE.test(ck))) ctx.fail("invalid", "key is the click key of one press: 8 to 80 letters, digits, - or _", "key");
@@ -332,13 +333,14 @@ export const routes = [
       await caller(ctx);
       const { c } = criteriaOf((await ctx.readJson()) || {});
       const query = queryOf(c);
-      if (isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const pc = await connectorOf(ctx);
+      if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(query)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const rk = { ranked: ranks(c), ...(ranks(c) ? {} : { line: PLACE_ONLY }) };
       /* A count costs nothing: the contract has no count, so it is the total of a first search() page, asked only of a connector whose
          cost() says a search costs 0. A paying connector, or one that names no cost: no call, total unknown. */
       const price = await ask(ctx, () => costOf(pc, "search"));
       if (price.amount !== 0) return { total: null, unknown: true, why: COUNT_UNKNOWN, ...rk };
+      if (isEmpty(query)) return { total: null, unknown: true, why: "The count is not asked: the people search counts its plain search only, and these criteria have none.", ...rk };
       const r = await ask(ctx, () => pc.connector.search({ ...query, page: 1 }));
       return { total: r.total, ...rk };
     },

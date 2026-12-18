@@ -4,7 +4,7 @@
      S.calls     every request { method, path, body, auth, idem }
      S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers;
                  { drop: true } closes the connection with no answer; truncate: true sends the status, then closes the
-                 connection after a part of the body
+                 connection after a part of the body; { status, reply: (request body) => answer } answers from what was asked
      /moved/…    answers 302 to the same route under S.base (the redirect a key must never follow) */
 
 import http from "node:http";
@@ -25,7 +25,7 @@ export async function startStandIn({ port = 0 } = {}) {
       const s = S.script.shift();
       if (s?.drop) return req.socket.destroy();
       if (s?.truncate) { res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" }); return res.write('{"error":{"co', () => req.socket.destroy()); }
-      if (s) return send(res, s.status, s.file ? recorded(s.file) : s.body, s.headers);
+      if (s) return send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
       const r = reply(req.method, u.pathname.slice(PREFIX.length), body);
