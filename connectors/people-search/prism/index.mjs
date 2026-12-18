@@ -3,15 +3,17 @@
 
    search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request; the next page
                  is its "Get more results" (POST /searches/{id}/more) of the search of the page before, whose id is kept here
-                 by the contract's page number. max_results: PAGE (the core's page of people), never the service's default.
+                 by the contract's page number. A short page is not the end (the service checks every person against the
+                 requirements after its supplier answers), nor is one empty page; the service names no end of a search, so
+                 EMPTY_END empty pages in a row are the end. max_results: APP_PRISM_PAGE_SIZE (1 to PAGE_MAX), else PAGE.
                  include_email is always false: an e-mail is a person's contact detail and costs credits.
    getProfile()  the service's "refresh" (POST /people/{person_id}/refresh): it fetches a fresh profile and uses credits. An id
                  the service could not have given (not per_ and 24 hex characters) is not-found, with no call.
    similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call.
    cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
                  not know (a search holds credits_reserved and gives back all but credits_charged).
-   Every request that uses credits sends a new Idempotency-Key (a UUID); a 500 is sent once more with the same key
-   (lib/call.mjs). The error codes of the service become the contract's error words there.
+   Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
+   (lib/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
 
    The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), getProfile() and similar() call the service; any other
    value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
@@ -48,8 +50,12 @@ export const SWITCH_OFF = `the paid switch of this people search is off on this 
 export const BASE_VAR = "APP_PRISM_BASE";
 export const BASE = "https://tryprism.com/api/v1";
 export const PAGE_VAR = "APP_PRISM_PAGE_SIZE";
-/** People a page: the core's page (server/app/routes/v3/people-search.mjs PAGE_SIZE), also the service's most. */
+/** People a page when APP_PRISM_PAGE_SIZE names none: the service's own default (each person returned is charged). */
 export const PAGE = 25;
+/** The most people one page of the service returns (its max_results takes 1 to 100). */
+export const PAGE_MAX = 100;
+/** Empty pages in a row that end a search: the service never says a search has no more people. */
+export const EMPTY_END = 2;
 /** A fast search answers in the same request, at most about 90 seconds. */
 export const SEARCH_TIMEOUT_MS = 100000;
 /** The pattern of an id the service gives a person. */
@@ -83,16 +89,16 @@ export default async function create({ settings = null, env = process.env, db = 
   const keyNow = async () => (recorded ? "recorded-replies" : keyFor({ typed: await typedNow(db, typedKey, env), env: settingKey(env) }).key);
   /* the recorded replies cost nothing: the switch guards the service only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
-  const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE; };
+  const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
   const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
     prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
-  /* the search id of each page before the next, by search: the service continues a search by its id, the contract by page number */
+  /* the search id of each page before the next, and the empty pages in a row up to it, by search: the service continues a
+     search by its id, the contract by page number */
   const chains = new Map();
 
+  /* a failed search is thrown by lib/call.mjs */
   const peopleOf = (r) => {
-    if (!r || r.status !== "done") {
-      throw new ConnectorError("unavailable", r?.status === "failed" ? "the search failed at the people search" : "the search is still running at the people search: try again in a moment");
-    }
+    if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
     if (!Array.isArray(r.results)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
     const seen = new Set(), people = [];
     for (const row of r.results) {
@@ -121,17 +127,18 @@ export default async function create({ settings = null, env = process.env, db = 
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const body = bodyOf({ sections, keywords });
       const max = pageSize(), at = JSON.stringify(body);
-      let r;
+      let r, before = { empty: 0 };
       if (page > 1) {
-        const id = chains.get(`${at}#${page}`);
-        if (!id) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
-        r = await call("POST", `/searches/${encodeURIComponent(id)}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+        before = chains.get(`${at}#${page}`);
+        if (!before) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
+        r = await call("POST", `/searches/${encodeURIComponent(before.id)}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
       } else {
         r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false }, { timeoutMs: SEARCH_TIMEOUT_MS });
       }
       const people = peopleOf(r);
-      const more = Array.isArray(r.results) && r.results.length >= max && typeof r.id === "string" && r.id;
-      if (more) chains.set(`${at}#${page + 1}`, r.id);
+      const empty = r.results.length ? 0 : before.empty + 1;
+      const more = typeof r.id === "string" && r.id && empty < EMPTY_END;
+      if (more) chains.set(`${at}#${page + 1}`, { id: r.id, empty });
       return { people, total: null, next: more ? page + 1 : null };
     },
     async getProfile({ id }) {

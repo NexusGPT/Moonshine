@@ -29,6 +29,11 @@
       ],
       "skills": ["Scheduling", "Cost control"],
       "languages": ["Dutch", "English"],
+      "language_details": [
+        { "language": "Dutch", "level": "native", "declared": true },
+        { "language": "English", "level": "professional_working", "declared": true },
+        { "language": "French", "level": null, "declared": false }
+      ],
       "email": "ysolde.vantreck@mail.invalid",
       "match_score": 88,
       "match_reason": "Invented reason: plans site work.",

@@ -6,6 +6,7 @@ import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import contract from "../../../server/connectors/contracts/people-search.mjs";
+import { failOf } from "../../../server/app/found/people-connector.mjs";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 
@@ -57,6 +58,71 @@ test("a search: fast, the core's page, no e-mail, a new Idempotency-Key, the key
   assert.equal(S.calls.at(-1).auth, `Bearer ${typed}`, "a key typed on Connections wins over the server's setting");
 });
 
+test("paging: a short page names the next, and so does one empty page; two empty pages in a row end the search", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner" }, none = { ...S.recorded("search-more.json"), results: [] };
+  S.calls.length = 0;
+  const one = await c.search(q);
+  assert.ok(one.people.length > 0 && one.people.length < PAGE); assert.equal(one.next, 2, "a short page is not the end");
+  S.script.push({ status: 200, body: none });
+  assert.deepEqual([(await c.search({ ...q, page: 2 })).next, S.calls[1].path], [3, `/api/v1/searches/${S.recorded("search-page1.json").id}/more`], "one empty page is not the end");
+  assert.ok((await c.search({ ...q, page: 3 })).people.length > 0, "people after an empty page");
+  S.script.push({ status: 200, body: none }, { status: 200, body: none });
+  assert.equal((await c.search({ ...q, page: 4 })).next, 5, "the count of empty pages starts again after anyone");
+  const end = await c.search({ ...q, page: 5 });
+  assert.deepEqual([end.people.length, end.next], [0, null], "two empty pages in a row are the end");
+});
+
+test("a brief outage is sent once more with the same key: a 502, 503 or 504, a dropped connection, a search that failed with search_unavailable; never twice, and never another failure", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner" };
+  const failed = (code) => ({ ...S.recorded("search-page1.json"), status: "failed", results: null, error: "Invented words.", failure: { code, message: "Invented words." } });
+  for (const first of [{ status: 502, body: "" }, { status: 503, body: "" }, { status: 504, body: "" }, { drop: true }, { status: 200, body: failed("search_unavailable") }]) {
+    S.calls.length = 0;
+    S.script.push(first);
+    assert.equal((await c.search(q)).people.length, 3, JSON.stringify(first));
+    assert.equal(S.calls.length, 2); assert.equal(S.calls[0].idem, S.calls[1].idem);
+  }
+  S.calls.length = 0;
+  S.script.push({ status: 503, body: "" }, { drop: true });
+  await assert.rejects(c.search(q), (e) => e.code === "unavailable" && /could not be reached/.test(e.message));
+  assert.equal(S.calls.length, 2, "once more, never twice");
+  for (const once of [{ status: 200, body: failed("timed_out") }, { status: 501, body: "" }, { status: 402, file: "error-402.json" }]) {
+    S.calls.length = 0;
+    S.script.push(once);
+    await assert.rejects(c.search(q));
+    assert.equal(S.calls.length, 1, `${JSON.stringify(once).slice(0, 60)} is not sent again`);
+  }
+});
+
+test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence", async () => {
+  const c = await live(), said = {};
+  for (const code of ["insufficient_credits", "spending_limit_reached", "monthly_cap_reached"]) {
+    S.script.push({ status: 402, body: { error: { code, message: "Invented words.", request_id: "req_inv402" } } });
+    const e = await c.search({ sections: {}, keywords: "planner" }).catch((x) => x);
+    assert.equal(e.code, "refused");
+    said[code] = { message: e.message, outOfCredits: failOf(e).outOfCredits === true };
+  }
+  assert.deepEqual(Object.values(said).map((x) => x.outOfCredits), [true, false, false]);
+  assert.match(said.spending_limit_reached.message, /monthly spending limit/);
+  assert.match(said.monthly_cap_reached.message, /monthly cap .* 1st of the month/);
+  for (const code of ["spending_limit_reached", "monthly_cap_reached"]) assert.doesNotMatch(said[code].message, /add credits/);
+});
+
+test("an error keeps the service's references, on the error and in its sentence: the Request-Id, the param, the details, a failed search's failure", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner" };
+  S.script.push({ status: 400, body: { error: { code: "invalid_request", message: "Invented words.", param: "requirements.locations[0]", request_id: "req_inv400" } } });
+  const a = await c.search(q).catch((x) => x);
+  assert.deepEqual([a.code, a.requestId, a.param], ["refused", "req_inv400", "requirements.locations[0]"]);
+  assert.match(a.message, /param requirements\.locations\[0\]; request req_inv400\)$/);
+  S.script.push({ status: 402, headers: { "request-id": "req_inv_header" }, body: { error: { code: "spending_limit_reached", message: "Invented words.", details: { needed: 25, limit: 1000, used: 990 }, request_id: "req_inv_body" } } });
+  const b = await c.search(q).catch((x) => x);
+  assert.deepEqual([b.requestId, b.details], ["req_inv_header", { needed: 25, limit: 1000, used: 990 }], "the header's id first");
+  assert.match(b.message, /\(needed 25, limit 1000, used 990; request req_inv_header\)$/);
+  S.script.push({ status: 200, headers: { "request-id": "req_inv_failed" }, body: { ...S.recorded("search-page1.json"), status: "failed", results: null, error: "Invented words.", failure: { code: "timed_out", message: "Invented words." } } });
+  const f = await c.search(q).catch((x) => x);
+  assert.deepEqual([f.code, f.requestId, f.failure], ["unavailable", "req_inv_failed", { code: "timed_out", message: "Invented words." }]);
+  assert.match(f.message, /failed at the people search \(failure timed_out; request req_inv_failed\)$/);
+});
+
 test("a redirect is refused: the key never follows it", async () => {
   const c = await live({ [BASE_VAR]: S.base.replace("/api/v1", "/moved") });
   S.calls.length = 0;
@@ -78,6 +144,13 @@ test("the allow-list: a picture address, an e-mail, a score and an intent band i
   assert.deepEqual(Object.keys(p).sort(), ["education", "headline", "id", "languages", "location", "name", "positions", "skills", "url"]);
   assert.equal(contract.functions.getProfile.output.safeParse(p).success, true);
   assert.deepEqual(p.positions[1], { title: "Site assistant", company: "Lumenhal", from: "2017-01-01", to: "2021-02-01" });
+});
+
+test("a language's level is the profile's own, in the words the person screens show; a language the profile does not list is not added", async () => {
+  const c = await live();
+  const s = await c.search({ sections: {}, keywords: "planner" });
+  assert.deepEqual(s.people[0].languages, [{ name: "Dutch", level: "NATIVE_OR_BILINGUAL" }, { name: "English", level: "PROFESSIONAL_WORKING" }]);
+  assert.deepEqual((await c.getProfile({ id: ID })).languages.map((l) => l.level), [null, null, null], "no language_details: no level");
 });
 
 test("the error codes: too_many_running waits Retry-After; a 500 is sent once more with the same key; a 402 never; unauthorized on the window's test", async () => {
