@@ -318,18 +318,34 @@ line(!F6.c.length, "F6c the pick is stored with the search and survives a reload
 line(!F6.d.length, "F6d an engine answer with when any shows \"current or past\" and sends it", F6.d.join(" | "));
 line(!F6.e.length, "F6e a widen keeps the pick", F6.e.join(" | "));
 
-/* ---- F7: a people search that did not run says so (server message, 25 s limit, nobody found), kept with the run ---- */
-const F7 = { a: [], b: [], c: [], d: [], e: [], f: [], g: [], h: [], i: [], ch: [] };
+/* ---- F7: a people search that did not run says so (server message, nobody found), kept with the run; no answer is not "did not run" ---- */
+const F7 = { a: [], b: [], c: [], d: [], e: [], f: [], g: [], h: [], i: [], k: [], n: [], o: [], q: [], s: [], v: [], w: [], ch: [] };
+/* the line of a run with no answer before its deadline (screen-searches.js RUN_STILL, data-pdl-miss "still"), with "Start a new search" */
+const STILL = "No answer from the server yet: this search may still be running. Open it again later to see its people.";
+const still = m => !!m && m.t === "still" && m.text.startsWith(STILL);
 const PIN = (id, name) => ({ id, name, title: "Buyer", company: "Veldmark Foods", companyWebsite: "veldmark.test", location: "Ghent, Belgium", linkedin: "linkedin.com/in/" + id, years: 6, industry: "food and beverages", seniority: "senior", skills: ["Negotiation"], languages: ["French"], experience: [{ title: "Buyer", company: "Veldmark Foods", from: "2019", to: "", summary: "Invented role." }], education: [], place: { locality: "Ghent", region: "Flanders", country: "Belgium" } });
 const missOf = pg => pg.evaluate(() => { const m = document.querySelector("[data-pdl-miss]"); return m ? { t: m.dataset.pdlMiss, text: m.textContent.trim() } : null; });
 const ROWS = "#view [data-t-row], #view .o01tb.ppl .o01row, #view [data-sr-person]";
 const peopleCard = pg => pg.evaluate(R => ({ rows: document.querySelectorAll(R).length, smp: document.querySelectorAll(".o01sr-res .o01sr-smp").length, ev: /evaluated/.test((document.querySelector(".o01sr-res .o01sr-meta") || {}).textContent || "") }), ROWS);
-async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg = P.pg; pg.__pdl = mode; P.asks = [];
-  await pg.addInitScript(() => { window.__appPdlAsk = true; const st = window.setTimeout; window.setTimeout = (f, d, ...a) => st(f, d === 25000 ? 1500 : d, ...a); }); /* the 25 s limit, shortened for the check */
-  await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { P.asks.push(1); const m = pg.__pdl; if (m === "never") return; await new Promise(z => setTimeout(z, 200));
+async function f7page(k, mode, o = {}) { const P = await page({ delay: 200 }); const pg = P.pg; pg.__pdl = mode; P.asks = []; P.at = []; P.gets = 0; P.runIds = [];
+  P.cut = []; pg.on("requestfailed", q => { if (/\/api\/v3\/people-search\/run/.test(q.url())) P.cut.push(Date.now()); });
+  await pg.addInitScript(req => { window.__appPdlAsk = true; const st = window.setTimeout; window.setTimeout = (f, d, ...a) => st(f, d === 25000 ? req : d === 300000 ? 12000 : d, ...a); }, o.req || 1500); /* the 25 s limit and the 5 minutes of asks with no answer, shortened */
+  await pg.route(u => /^\/api\/v3\/people-search(\/run)?$/.test(new URL(u).pathname), async r => { P.asks.push((() => { try { return (r.request().postDataJSON() || {}).key || 1; } catch (e) { return 1; } })()); P.at.push(Date.now()); const m = pg.__pdl; if (m === "never") return;
+    if (m === "bad") return r.fulfill({ status: 200, contentType: "application/json", body: "{\"runId\": \"run-fake-cut" }).catch(() => {}); /* a 200 cut off */
+    if (m === "e504") { const res = await r.fetch().catch(() => null), j = res && res.ok() ? await res.json().catch(() => null) : null; if (j && j.runId) P.runIds.push(j.runId); /* every ask reaches the app's own run route */
+      return P.open && res ? r.fulfill({ response: res }).catch(() => {}) : r.fulfill({ status: 504, contentType: "text/plain", body: "" }).catch(() => {}); } /* a gateway's 504 until Run now */
+    if ((m === "slow" || m === "hang") && P.asks.length > 1) return; /* the run's next request: no answer */
+    await new Promise(z => setTimeout(z, 200));
+    if (m === "wait") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(P.asks.length === 1 /* the people search asked to wait, then the same page is read */
+      ? { runId: "run-fake-wait", status: "running", waiting: true, retryAt: new Date(Date.now() + 4000).toISOString(), at: "a1", progress: { taken: 1, total: null, done: false, pages: 1 }, people: [PIN("inv-f1", "Invented Person One")], from: 0 }
+      : { runId: "run-fake-wait", status: "done", at: "a2", progress: { taken: 2, total: 2, done: true, pages: 2 }, people: [PIN("inv-f2", "Invented Person Two")], from: 1 }) }).catch(() => {});
+    if (m === "slow" || m === "hang") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ runId: "run-fake-slow", status: "running", at: "s1", progress: { taken: 1, total: null, done: false, pages: 1 }, people: [PIN("inv-f1", "Invented Person One")], from: 0 }) }).catch(() => {});
     if (m === "400") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: { code: "invalid", message: "A job title is required." } }) }).catch(() => {});
     r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(runShape(r.request().url(), { source: "people-data-labs", live: true, cap: 5, total: m === "zero" ? 0 : 40, people: m === "zero" ? [] : m === "three" ? [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two"), PIN("inv-f3", "Invented Person Three")] : [PIN("inv-f1", "Invented Person One"), PIN("inv-f2", "Invented Person Two")], notSearched: [] })) }).catch(() => {}); });
-  pg.__ans = T1([]); await openSearch(pg, scope("f7" + k)); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); /* Run the search runs it */ const t0 = Date.now(); while (Date.now() - t0 < 15000 && !(await missOf(pg))) await pg.waitForTimeout(300); await pg.waitForTimeout(400); return P; } /* the line shows once the run has read its rows */
+  if (mode === "slow" || mode === "hang") await pg.route(u => /^\/api\/v3\/people-search\/run\/run-fake-slow$/.test(new URL(u).pathname), r => { P.gets += 1; const done = P.gets > 1; if (mode === "hang") return; /* a read that never answers */ /* the run, read by its id: not written again once, then written by the late request */
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(done ? { runId: "run-fake-slow", status: "done", at: "s2", progress: { taken: 2, total: 2, done: true, pages: 2 }, people: [PIN("inv-f2", "Invented Person Two")], from: 1 }
+      : { runId: "run-fake-slow", status: "running", at: "s1", progress: { taken: 1, total: null, done: false, pages: 1 }, people: [], from: 1 }) }).catch(() => {}); });
+  pg.__ans = T1([]); await openSearch(pg, scope("f7" + k)); await setText(pg, "FDE in Belgium"); await pg.click(".o01bx [data-s-run]"); await waitOpen(pg); /* Run the search runs it */ const t0 = Date.now(); while (Date.now() - t0 < (o.max || 15000) && !(await missOf(pg)) && !(o.done && (await o.done(P)))) await pg.waitForTimeout(300); await pg.waitForTimeout(400); return P; } /* the line shows once the run has read its rows */
 { const P = await f7page("a", "400"); try { const { pg } = P; const m = await missOf(pg), pc = await peopleCard(pg);
   if (!m || m.text !== "The people search did not run: A job title is required" || pc.rows || pc.smp || pc.ev) F7.a.push("400: " + JSON.stringify({ m, pc, asks: P.asks.length }));
   await shot(pg, "r3-1440-pdl-not-run"); const ly = await pg.evaluate(() => { const e = document.querySelector("[data-pdl-miss]"), c = getComputedStyle(e); return { left: c.borderLeftWidth, bg: c.backgroundColor, scroll: document.documentElement.scrollHeight > innerHeight + 1 }; });
@@ -339,7 +355,48 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
   pg.__pdl = "people"; await pg.locator("[data-sr-runnow]").first().click(); await pg.waitForTimeout(3500); const m3 = await missOf(pg), chip = await pg.locator("[data-pdl]").count(), st = (await last(pg)).pdlMiss;
   if (m3 || !chip || st) F7.e.push("a run with people: " + JSON.stringify({ m3, chip, st }));
 } catch (e) { F7.a.push(String(e).slice(0, 200)); } await P.pg.close(); }
-{ const P = await f7page("b", "never"); try { const m = await missOf(P.pg), pc = await peopleCard(P.pg); if (!m || m.text !== "The people search did not run: no answer after 25 seconds" || pc.rows || pc.smp) F7.b.push("no answer: " + JSON.stringify({ m, pc })); } catch (e) { F7.b.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7b: no answer is never "did not run": the server may still be reading the run. The press asks again with its own click key until its
+   deadline, then says it may still be running and keeps the key: no draw asks again by itself; "Start a new search" asks with a new key */
+{ const P = await f7page("b", "never"); try { const { pg } = P, m = await missOf(pg), pc = await peopleCard(pg), keys = [...new Set(P.asks)], kept = ((await last(pg)) || {}).runKey, n = P.asks.length;
+  await pg.waitForTimeout(2000);
+  if (!still(m) || pc.rows || n < 2 || keys.length !== 1 || typeof keys[0] !== "string" || kept !== keys[0] || P.asks.length !== n) F7.b.push("no answer: " + JSON.stringify({ m, pc, asks: P.asks.length, keys, kept }));
+  await pg.locator("[data-run-new]").first().click(); await pg.waitForTimeout(800);
+  if (P.asks.length !== n + 1 || typeof P.asks[n] !== "string" || P.asks[n] === keys[0]) F7.b.push("Start a new search: " + JSON.stringify({ asks: P.asks.length, same: P.asks[n] === keys[0] })); } catch (e) { F7.b.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7s: Stop while the press waits to ask again: nothing more is asked, and no line comes later */
+{ const P = await f7page("s", "never", { done: async X => X.asks.length >= 1 && Date.now() - X.at[0] > 2000 }); try { const { pg } = P;
+  await pg.locator("[data-sr-stop], [data-run-stop]").first().click(); await pg.waitForTimeout(6000); const m = await missOf(pg);
+  if (P.asks.length !== 1 || still(m)) F7.s.push("Stop: " + JSON.stringify({ asks: P.asks.length, m })); } catch (e) { F7.s.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7w: one deadline from the click: a first ask still in flight when it runs out (its own limit 20 s here, the deadline 12 s) is cut then,
+   and the line comes then, not when the ask's own limit would have ended it */
+{ const t0 = Date.now(), P = await f7page("w", "never", { req: 20000 }); try { const { pg } = P, m = await missOf(pg), at = Date.now() - t0, cut = P.cut.length ? P.cut[0] - t0 : null;
+  if (!still(m) || P.asks.length !== 1 || cut == null || cut > at + 1000) F7.w.push("a deadline from the click: " + JSON.stringify({ m: !!m, asks: P.asks.length, lineAfter: at, cutAfter: cut })); } catch (e) { F7.w.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7v: a 200 cut off is no answer: it never moves the deadline, so the press still ends with the line, asked with its own key */
+{ const P = await f7page("v", "bad"); try { const { pg } = P, m = await missOf(pg), keys = [...new Set(P.asks)];
+  if (!still(m) || P.asks.length < 2 || keys.length !== 1) F7.v.push("a cut 200: " + JSON.stringify({ m, asks: P.asks.length, keys: keys.length })); } catch (e) { F7.v.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7n: a 504 on the first answer, then Run now, makes ONE paid run, counted where it is paid: at the people search's own door, the Prism
+   connector against its stand-in (recorded/stand-in.mjs on PRISM_STANDIN_PORT; the app runs with people-search: prism, APP_PRISM_LIVE=1,
+   an invented key and APP_PRISM_BASE=http://127.0.0.1:<port>/api/v1). Every ask reaches the app's run route; a gateway answers 504 to the
+   page until it says the run may still be running; Run now then asks with the same press. One run: one paid first page, each paid call
+   with its own Idempotency-Key, one run id answered, one click key */
+const SPORT = Number(process.env.PRISM_STANDIN_PORT) || 0;
+if (!SPORT) console.log("NOT RUN F7n: set PRISM_STANDIN_PORT and run the app with the Prism connector on that stand-in (see the comment above F7n)");
+else { const { startStandIn } = await import("../../connectors/people-search/prism/recorded/stand-in.mjs"); const SI = await startStandIn({ port: SPORT });
+  const P = await f7page("n", "e504"); try { const { pg } = P, m = await missOf(pg); P.open = true; await pg.locator("[data-sr-runnow]").first().click();
+    const runOf = async () => (((await last(pg)) || {}).run || {}).id; for (let t = 0; t < 30 && !(await runOf()); t++) await pg.waitForTimeout(300);
+    await pg.waitForTimeout(1500);
+    const kept = await runOf(), keys = [...new Set(P.asks.filter(x => typeof x === "string"))], paid = SI.calls.filter(c => c.method === "POST"), first = paid.filter(c => /\/searches$/.test(c.path)), idem = new Set(paid.map(c => c.idem));
+    if (!still(m) || !kept || kept !== P.runIds[0] || keys.length !== 1 || P.runIds.length < 2 || new Set(P.runIds).size !== 1 || first.length !== 1 || paid.some(c => !c.idem) || idem.size !== paid.length)
+      F7.n.push("504, then Run now: " + JSON.stringify({ still: still(m), same: kept === P.runIds[0], asks: P.asks.length, keys: keys.length, runs: [...new Set(P.runIds)].length, paid: paid.length, firstPages: first.length, keys2: idem.size })); } catch (e) { F7.n.push(String(e).slice(0, 200)); } finally { await SI.stop(); } await P.pg.close();
+  line(!F7.n.length, "F7n a 504 on the first answer, then Run now: one paid run at the people search's door (one first page, a key per paid call), one run, one click key", F7.n.join(" | ")); }
+/* F7o: the run's next request with no answer: the run is read by its id until that request has written it, never asked again at once */
+{ const P = await f7page("o", "slow", { done: async X => (await peopleCard(X.pg)).rows === 2 }); try { const { pg } = P, m = await missOf(pg), pc = await peopleCard(pg);
+  if (m || pc.rows !== 2 || P.asks.length !== 2 || P.gets < 2) F7.o.push("a late next request: " + JSON.stringify({ m, rows: pc.rows, asks: P.asks.length, gets: P.gets })); } catch (e) { F7.o.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7q: a read by its id that never answers is cut at its own deadline and asked again, until the wait runs out: then "may still be running" */
+{ const P = await f7page("q", "hang"); try { const { pg } = P, m = await missOf(pg);
+  if (!still(m) || P.gets < 2 || P.asks.length !== 2) F7.q.push("a read that never answers: " + JSON.stringify({ m, gets: P.gets, asks: P.asks.length })); } catch (e) { F7.q.push(String(e).slice(0, 200)); } await P.pg.close(); }
+/* F7k: a run whose people search asked to wait is asked again at its retryAt (4 s here), not at once nor after the screen's own pause */
+{ const P = await f7page("k", "wait", { done: async X => (await peopleCard(X.pg)).rows === 2 }); try { const { pg } = P, m = await missOf(pg), pc = await peopleCard(pg), gap = P.at.length > 1 ? P.at[1] - P.at[0] : 0;
+  if (m || pc.rows !== 2 || P.asks.length !== 2 || gap < 3500 || gap > 8000) F7.k.push("waiting: " + JSON.stringify({ m, rows: pc.rows, asks: P.asks.length, gap })); } catch (e) { F7.k.push(String(e).slice(0, 200)); } await P.pg.close(); }
 /* a run that found nobody: the search's page draws the block "No one matches these <n> search criteria" with what to loosen ([data-sr-lzs], screen-searches.js lzBlock) in place of the people table */
 { const P = await f7page("c", "zero"); try { const { pg } = P; const z = await pg.evaluate(() => { const e = document.querySelector("[data-sr-lzs]"); return e ? (e.querySelector("h2") || {}).textContent || "" : null; }), rows = await pg.locator(ROWS).count(), smp = await pg.locator("#view .o01sr-smp").count(), st = ((await last(pg)) || {}).pdlMiss;
   if (!z || !/^No one matches these \d+ search criteria$/.test(z) || rows || smp || !st || st.t !== "none") F7.c.push("zero: " + JSON.stringify({ z, rows, smp, st })); await shot(pg, "r3-1440-pdl-nobody");
@@ -368,7 +425,13 @@ async function f7page(k, mode) { const P = await page({ delay: 200 }); const pg 
   await pg.goto(BASE + "?view=o01-searches&chrome=0&nostore=1&state=one", { waitUntil: "load" }); await pg.waitForTimeout(1200); const pc = await peopleCard(pg); if (!pc.rows || !pc.smp) F7.h.push("seeded search people " + JSON.stringify(pc));
 } catch (e) { F7.h.push(String(e).slice(0, 200)); } await pg.close(); }
 line(!F7.a.length, "F7a a refusal: \"The people search did not run: <message>\", 0 rows, no sample tag, no evaluated count", F7.a.join(" | "));
-line(!F7.b.length, "F7b no answer in time: the 25 seconds line and 0 rows", F7.b.join(" | "));
+line(!F7.b.length, "F7b no answer: never \"did not run\"; asked again with its own click key, then \"may still be running\", the key kept; only \"Start a new search\" makes a new key", F7.b.join(" | "));
+line(!F7.s.length, "F7s Stop while a press waits to ask again: nothing more is asked", F7.s.join(" | "));
+line(!F7.v.length, "F7v a 200 cut off is no answer: the deadline still ends the wait", F7.v.join(" | "));
+line(!F7.w.length, "F7w one deadline from the click: the ask in flight is cut when it runs out, and the line comes then", F7.w.join(" | "));
+line(!F7.o.length, "F7o a late next request: the run is read by its id until it is written again, not asked again", F7.o.join(" | "));
+line(!F7.k.length, "F7k waiting: the page asks the run again at its retryAt", F7.k.join(" | "));
+line(!F7.q.length, "F7q a read by its id that never answers: cut at its deadline, asked again, then \"may still be running\"", F7.q.join(" | "));
 line(!F7.f.length, "F7f 200 with 3 people: exactly those 3, no sample tag", F7.f.join(" | "));
 line(!F7.g.length, "F7g before the run, the read box of a recruiter's search shows no count and no sample tag", F7.g.join(" | "));
 line(!F7.i.length, "F7i nopdl: a recruiter's search shows \"This page is opened without the people search.\" and 0 rows", F7.i.join(" | "));

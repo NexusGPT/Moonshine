@@ -4,7 +4,8 @@
    (the open screen, or the tick route when the screen is closed) goes on from the next page the connector named.
 
    POST /api/v3/people-search/run    { criteria, exclude?, runId?, max? }  start a run (no runId) or go on with it (a higher max raises it)
-        200 { runId, progress: { taken, total, done, pages, found, max }, status, people: [people of THIS request], from, source, ranked, error? }
+        200 { runId, progress: { taken, total, done, pages, found, max }, status, people: [people of THIS request], from, source, ranked, error?,
+              at, waiting?, retryAt? }   at: when the run was last written (a screen that got no answer knows from it when the run moved)
    GET  /api/v3/people-search/run/:id?from=N&count=M   the run's progress and its people from place N (a screen that comes back)
    GET  /api/v3/people-search/runs/:id   the earlier runs of the same search, newest first
    POST /api/v3/people-search/run/stop { runId }   the next page is dropped; the people that arrived stay
@@ -16,11 +17,14 @@
 
    The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.mjs), value
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
-   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered? }. by "criteria": the run started on a connector with
+   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, waits?, retryAt? }. by "criteria": the run started on a connector with
    searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
    notSearched is the first page's, filtered the sum of the pages'; both are answered (filtered in progress) when the connector gave them.
    A search call that keeps nobody new adds 1 to idle; at callBudget(max) the run ends (budget { calls, used }, budgetStop and
-   reason in each answer). The people are in documents RUN_PREFIX + runId + ".p<k>" of at most DOC_MAX characters each.
+   reason in each answer). A page with nobody is not the end: the run ends where the connector names no next page, or at its budget.
+   A page the connector answers busy keeps the run running (waits, retryAt; waiting in the answer): no page is asked again before
+   retryAt (the error's retryAfter, else WAIT.busyMs), and the RUN_WAITS-th busy in a row fails the run in plain words.
+   The people are in documents RUN_PREFIX + runId + ".p<k>" of at most DOC_MAX characters each.
    A page that fails keeps what arrived: status "failed" with the plain sentence of its error word (failOf); never the connector's message.
    No route of this file reads a setting of an outside service. Who may call: a signed-in person of the app's group; a run is its owner's. */
 
@@ -72,7 +76,7 @@ const gotRow = (r) => !!(r && Array.isArray(r.rows) && r.rows.length);
 export async function claim(db, key, holder) { if (gotRow(await db.query(CLAIM_SQL, [key, holder]))) return true; return gotRow(await db.query(TAKE_SQL, [key, holder])); }
 export const unclaim = (db, key, holder) => db.query(UNCLAIM_SQL, [key, holder]);
 /** The waits of a busy claim (tests shorten them). */
-export const WAIT = { askMs: ASK_WAIT_MS, pollMs: 200 };
+export const WAIT = { askMs: ASK_WAIT_MS, pollMs: 200, busyMs: 10000 };
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 /* ---- pay once: a full profile read through the door is kept, by connector and person id, and never paid again ---- */
@@ -187,18 +191,27 @@ export const CALLS_MIN = 6;
 export const callBudget = (max) => Math.max(CALLS_MIN, CALLS_PER_50 * Math.ceil((Number(max) || 1) / 50));
 export const budgetReason = (n) => `${productName()} stopped after ${n} calls that found nobody new: every person read was left out or taken before.`;
 
+/* ---- busy: a connector that asks to wait ---- */
+/** The busy answers in a row that fail a run: the RUN_WAITS-th one fails it, with BUSY_END. */
+export const RUN_WAITS = 10;
+export const BUSY_END = `The people search stayed busy: it asked to wait ${RUN_WAITS} times in a row. The people already read are kept; run the search again later.`;
+const waitsUntil = (run) => (run.retryAt ? Date.parse(run.retryAt) || 0 : 0);
+
 /* ---- a run goes on: pages of the connector's search() ---- */
 /** Reads up to `pages` pages; answers the new people (not in exclude, not taken before). Writes nothing but the people documents. */
 async function advance(ctx, pc, run, pages, id) {
   const got = [], seen = new Set([...(run.ids || []), ...(run.exclude || [])]);
+  if (waitsUntil(run) > Date.now()) return got; /* the connector asked to wait: no page before retryAt */
   for (let i = 0; i < pages && run.status === "running"; i++) {
     const t0 = Date.now();
     let r;
     try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria" }); } catch (err) {
-      const f = failOf(err);
-      console.error(`${LOG} run=${id} page ${run.next} answered ${f.code}`);
-      run.status = "failed"; run.error = f.message; if (f.outOfCredits) run.outOfCredits = true; break;
+      const f = failOf(err), busy = err?.name === "ConnectorError" && err.code === "busy";
+      console.error(`${LOG} run=${id} page ${run.next} answered ${busy ? "busy" : f.code}`);
+      if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) { run.retryAt = new Date(Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)).toISOString(); break; }
+      run.status = "failed"; run.error = busy ? BUSY_END : f.message; if (f.outOfCredits) run.outOfCredits = true; break;
     }
+    delete run.waits; delete run.retryAt;
     try { await recordUsage(ctx.db, { at: new Date(t0).toISOString(), userId: run.userId, vendor: pc.name, size: r.people.length, profiles: r.people.length, total: r.total, status: 200, ms: Date.now() - t0 }); }
     catch (err) { console.error(`${LOG} run=${id} usage record not written: ${logSafe(err?.message ?? err)}`); }
     run.pages = (run.pages || 0) + 1;
@@ -210,7 +223,7 @@ async function advance(ctx, pc, run, pages, id) {
     got.push(...fresh); run.taken += fresh.length;
     if (!fresh.length) run.idle = (run.idle || 0) + 1;
     run.next = Number.isInteger(r.next) ? r.next : null;
-    if (run.next == null || !r.people.length) { run.status = "done"; run.next = null; }
+    if (run.next == null) run.status = "done";
     else if (run.taken >= run.max) run.status = "done";
     else if ((run.idle || 0) >= callBudget(run.max)) { run.status = "done"; run.next = null; run.budgetStop = true; run.reason = budgetReason(run.idle); }
   }
@@ -228,7 +241,8 @@ const progressOf = (run) => ({ taken: run.taken || 0, total: run.total, done: ru
 const answerOf = (id, run, people, from) => ({ runId: id, status: run.status, progress: progressOf(run), people, from, source: run.source, ranked: run.ranked !== false,
   ...(run.ranked === false ? { line: PLACE_ONLY } : {}), ...(run.error ? { error: run.error } : {}), ...(run.outOfCredits ? { outOfCredits: true } : {}), ...(run.keywordsCut ? { keywordsCut: run.keywordsCut } : {}),
   ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}), ...(run.notSearched ? { notSearched: run.notSearched } : {}), budget: { calls: callBudget(run.max), used: run.idle || 0 },
-  ...(run.budgetStop ? { budgetStop: true, reason: run.reason } : {}) });
+  ...(run.budgetStop ? { budgetStop: true, reason: run.reason } : {}), at: run.at ?? null,
+  ...(run.status === "running" && waitsUntil(run) > Date.now() ? { waiting: true, retryAt: run.retryAt } : {}) });
 
 export const routes = [
   {

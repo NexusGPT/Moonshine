@@ -162,7 +162,7 @@ test("a language's level is the profile's own, in the words the person screens s
 test("the error codes: too_many_running waits Retry-After; a 500 is sent once more with the same key; a 402 never; unauthorized on the window's test", async () => {
   const c = await live();
   S.script.push({ status: 429, file: "error-429.json", headers: { "retry-after": "12" } });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "rate-limited" && /12 seconds/.test(e.message));
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "busy" && /12 seconds/.test(e.message));
   S.calls.length = 0;
   S.script.push({ status: 500, file: "error-500.json" });
   const r = await c.search({ sections: {}, keywords: "planner" });
@@ -177,4 +177,22 @@ test("the error codes: too_many_running waits Retry-After; a 500 is sent once mo
   assert.equal(t.state, "failed"); assert.match(t.reason, /wrong or revoked/); assert.equal(t.reason.includes(KEY), false);
   assert.deepEqual(await c.connect.test({}), { state: "connected" });
   await assert.rejects(c.similar({ id: "rn-inv-1" }), (e) => e.code === "invalid" && /per_/.test(e.message));
+});
+
+test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_running, with the Retry-After seconds; another 429 or 409 is not", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner" };
+  for (const [status, code] of [[429, "too_many_running"], [429, "rate_limited"], [409, "search_running"]]) {
+    S.script.push({ status, headers: { "retry-after": "10" }, body: { error: { code, message: "Invented words." } } });
+    await assert.rejects(c.search(q), (e) => e.code === "busy" && e.retryAfter === 10, code);
+  }
+  S.script.push({ status: 409, body: { error: { code: "idempotency_key_reused", message: "Invented words." } } }, { status: 429, body: "" });
+  await assert.rejects(c.search(q), (e) => e.code === "refused");
+  await assert.rejects(c.search(q), (e) => e.code === "rate-limited");
+  /* a code with another status than its own is read by that status: never busy */
+  for (const [status, code, word] of [[500, "too_many_running", "unavailable"], [503, "search_running", "unavailable"], [409, "rate_limited", "refused"], [429, "search_running", "rate-limited"], [409, "too_many_running", "refused"]]) {
+    const answer = { status, body: { error: { code, message: "Invented words." } } };
+    S.script.push(answer, answer); /* a 5xx is sent once more */
+    await assert.rejects(c.search(q), (e) => e.code === word, `${status} ${code}`);
+    S.script.length = 0;
+  }
 });
