@@ -90,3 +90,26 @@ test("a connector without searchCriteria() is asked through search() with the qu
   const q = { sections: {}, keywords: "planner" };
   await assert.rejects(D.searchPageOf(withIt, { criteria: crit, query: q, page: 1, criteriaFirst: false }), /search\(\) asked/);
 });
+
+test("the lines of leftOutBy of a run's pages add up by check; a line not in the contract's shape is dropped", () => {
+  const p1 = [{ label: "Locations: Ghent", notMet: 14, notShown: 3 }, { label: "Years of experience, at least: 5", notMet: 2, notShown: 0 }];
+  const p2 = [{ label: "Locations: Ghent", notMet: 4, notShown: 1 }, { label: "", notMet: 9, notShown: 9 }, { label: "Schools: invented", notMet: -1, notShown: 0 }, null];
+  assert.deepEqual(D.addLeftOut(p1, p2), [{ label: "Locations: Ghent", notMet: 18, notShown: 4 }, { label: "Years of experience, at least: 5", notMet: 2, notShown: 0 }]);
+  assert.deepEqual(D.addLeftOut(undefined, p1), p1);
+  assert.deepEqual(D.addLeftOut(undefined, "not a list"), []);
+});
+
+test("hasCriteria: a school, a degree or years alone are criteria (a connector that reads the criteria themselves can search them); nothing is none", () => {
+  const base = { titles: [], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null };
+  const f = (o) => ({ inc: [], exc: [], range: null, ...o });
+  for (const [label, c] of [["school", { ...base, fields: { school: f({ inc: ["Invented school"] }) } }], ["degree", { ...base, fields: { degree: f({ inc: ["Master"] }) } }],
+    ["years range", { ...base, fields: { years: f({ range: [5, null] }) } }], ["yearsMin", { ...base, yearsMin: 5 }]]) {
+    assert.equal(D.hasCriteria(c), true, label);
+    assert.equal(D.isEmpty(D.queryOf(c)), true, `${label}: search() has no query of it`);
+  }
+  assert.equal(D.hasCriteria(base), false);
+  assert.equal(D.hasCriteria({ ...base, fields: { school: f({}) } }), false);
+  for (const [label, c] of [["yearsMin 0", { ...base, yearsMin: 0 }], ["years 0 to no end", { ...base, fields: { years: f({ range: [0, null] }) } }],
+    ["only left-out values", { ...base, fields: { titles: f({ exc: ["Account manager"] }), loc: f({ exc: ["Ghent"] }) } }]]) assert.equal(D.hasCriteria(c), false, label);
+  assert.equal(D.hasCriteria({ ...base, fields: { years: f({ range: [0, 10] }) } }), true, "at most 10 years bounds it");
+});

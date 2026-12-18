@@ -2,9 +2,9 @@
 /* The people search: the people-search connector of the settings (server/app/found/people-connector.mjs, the one door).
 
    POST /api/v3/people-search   { criteria: { titles, skills, locations, companies, languages, industries, keywords: string[], fields? }, page? }
-        200 { source, live: true, total, next, people, keywordsCut?, notSearched?, filtered? }: one page of the connector's search. The criteria become the
+        200 { source, live: true, total, next, people, keywordsCut?, notSearched?, filtered?, leftOutBy? }: one page of the connector's search. The criteria become the
         seven sections of "Select manually" and one keyword text (queryOf), or, to a connector with searchCriteria(), go as they are
-        (searchPageOf); its notSearched and filtered are answered too. No section value and no keyword: 400 invalid.
+        (searchPageOf); its notSearched, filtered and leftOutBy are answered too. No section value and no keyword: 400 invalid.
         A connector's error word is answered as a route's error word in plain words (failOf); its own message never.
    GET  /api/v3/people-search/status   { source, label, live, cap }: the connector of the settings, by its label. No call.
    GET  /api/v3/people-search/usage    { month, calls, profiles, last: [<= 20, newest first] }
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ApiError } from "../../router.mjs";
-import { peopleConnector, queryOf, isEmpty, personOf, failOf, searchPageOf } from "../../found/people-connector.mjs";
+import { peopleConnector, queryOf, isEmpty, hasCriteria, byCriteria, personOf, failOf, searchPageOf, addLeftOut } from "../../found/people-connector.mjs";
 
 /* PAGE_SIZE is the older path's page (size 1 to 100); kept for the files that import it. */
 export const PAGE_SIZE = 100;
@@ -878,8 +878,9 @@ export const routes = [
       const b = await ctx.readJson();
       const { c } = criteriaOf(b);
       const q = queryOf(c);
-      if (isEmpty(q)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const pc = await connectorOf(ctx), t0 = Date.now();
+      /* a connector that searches the criteria themselves is judged on them: a school, a degree or years alone have no query of search() */
+      if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(q)) ctx.fail("invalid", "give at least one criterion to search", "criteria");
       const page = Number.isInteger(b?.page) && b.page > 0 ? b.page : 1;
       const r = await ask(ctx, () => searchPageOf(pc, { criteria: c, query: q, page }));
       const people = r.people.map((p) => personOf(p, pc.name));
@@ -887,7 +888,8 @@ export const routes = [
       try { await recordUsage(ctx.db, rec); } catch (err) { console.error(`${LOG} req=${ctx.requestId} usage record not written: ${logSafe(err?.message ?? err)}`); }
       const kCut = keywordsCutOf(b && b.criteria ? b.criteria : {});
       return { source: pc.name, live: true, total: r.total ?? people.length, next: r.next, people, ...(kCut ? { keywordsCut: kCut } : {}),
-        ...(Array.isArray(r.notSearched) ? { notSearched: r.notSearched } : {}), ...(Number.isInteger(r.filtered) ? { filtered: r.filtered } : {}) };
+        ...(Array.isArray(r.notSearched) ? { notSearched: r.notSearched } : {}), ...(Number.isInteger(r.filtered) ? { filtered: r.filtered } : {}),
+        ...(Array.isArray(r.leftOutBy) ? { leftOutBy: addLeftOut([], r.leftOutBy) } : {}) };
     },
   },
   {

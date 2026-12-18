@@ -10,6 +10,8 @@
      stage(i)         the name of stage i (0 to 5)
      setRoles(r)      the Team screen's words win: { recruiter?, lead? }
    window.APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
+   window.APPSEARCH   { defaultPlace }: where a people search looks when neither it nor its need names a place (the settings'
+                      search.defaultPlace); "" when the settings name none, or with no session: such a search looks everywhere
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */
 (function (root) {
@@ -58,6 +60,7 @@
     roleOf: (v) => roles[roleKey(v)],
   };
   root.APPBRAND = Object.assign({}, BASE.brand, app.brand || {});
+  root.APPSEARCH = { defaultPlace: app.search && typeof app.search.defaultPlace === "string" ? app.search.defaultPlace.trim() : "" };
   /* The names of the outside services a screen draws, from the connectors of the boot answer: app.connectors[kind].label
      and app.messaging.channels [{ id, label }]. A screen never writes a service's name itself; it draws:
        APPSERVICE.search    the people-search connector's label (where people are found, its fields, its profile pages)

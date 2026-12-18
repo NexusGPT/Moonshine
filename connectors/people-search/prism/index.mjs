@@ -9,14 +9,18 @@
                  include_email is always false: an e-mail is a person's contact detail and costs credits.
    getProfile()  the service's "refresh" (POST /people/{person_id}/refresh): it fetches a fresh profile and uses credits. An id
                  the service could not have given (not per_ and 24 hex characters) is not-found, with no call.
+   searchCriteria()  the same pages for a need's criteria themselves (lib/query.mjs criteriaBody): the filters go to the service's
+                 requirements and preferences, with notSearched naming what the service has no field for and what is only asked
+                 near (approximate). filtered and leftOutBy are what the service's checks left out of the page (its `removed`,
+                 lib/query.mjs leftOutOf). Every person the service returns is answered: none is paid for and then hidden.
    similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call.
    cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
                  not know (a search holds credits_reserved and gives back all but credits_charged).
    Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
    (lib/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
 
-   The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), getProfile() and similar() call the service; any other
-   value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
+   The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), searchCriteria(), getProfile() and similar() call the service;
+   any other value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
    The Connect window's test reads the balance (GET /balance), which uses no credits: it is not behind the switch.
    The key: one typed on the Connections screen (the core's key store: read at each call when a database is given, else the
    one the registry hands as typedKey) wins over the
@@ -40,7 +44,7 @@ import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { prismCall } from "./lib/call.mjs";
 import { toPerson } from "./lib/person.mjs";
-import { bodyOf } from "./lib/query.mjs";
+import { bodyOf, criteriaBody, leftOutOf } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
 export const KEY_VAR = "APP_PRISM_API_KEY";
@@ -109,6 +113,24 @@ export default async function create({ settings = null, env = process.env, db = 
     return people;
   };
 
+  /* one page of a search of this body: page 1 starts it, page n goes on from the search of page n - 1 (r: the service's answer) */
+  async function pageOf(body, page) {
+    const max = pageSize(), at = JSON.stringify(body);
+    let r, before = { empty: 0 };
+    if (page > 1) {
+      before = chains.get(`${at}#${page}`);
+      if (!before) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
+      r = await call("POST", `/searches/${encodeURIComponent(before.id)}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+    } else {
+      r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false }, { timeoutMs: SEARCH_TIMEOUT_MS });
+    }
+    const people = peopleOf(r);
+    const empty = r.results.length ? 0 : before.empty + 1;
+    const more = typeof r.id === "string" && r.id && empty < EMPTY_END;
+    if (more) chains.set(`${at}#${page + 1}`, { id: r.id, empty });
+    return { r, out: { people, total: null, next: more ? page + 1 : null } };
+  }
+
   return {
     label: "Prism",
     connect: {
@@ -125,21 +147,13 @@ export default async function create({ settings = null, env = process.env, db = 
     },
     async search({ sections = {}, keywords, page = 1 } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      const body = bodyOf({ sections, keywords });
-      const max = pageSize(), at = JSON.stringify(body);
-      let r, before = { empty: 0 };
-      if (page > 1) {
-        before = chains.get(`${at}#${page}`);
-        if (!before) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
-        r = await call("POST", `/searches/${encodeURIComponent(before.id)}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
-      } else {
-        r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false }, { timeoutMs: SEARCH_TIMEOUT_MS });
-      }
-      const people = peopleOf(r);
-      const empty = r.results.length ? 0 : before.empty + 1;
-      const more = typeof r.id === "string" && r.id && empty < EMPTY_END;
-      if (more) chains.set(`${at}#${page + 1}`, { id: r.id, empty });
-      return { people, total: null, next: more ? page + 1 : null };
+      return (await pageOf(bodyOf({ sections, keywords }), page)).out;
+    },
+    async searchCriteria({ criteria, page = 1 } = {}) {
+      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+      const { body, notSearched } = criteriaBody(criteria);
+      const { r, out } = await pageOf(body, page);
+      return { ...out, notSearched, ...leftOutOf(r) };
     },
     async getProfile({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";

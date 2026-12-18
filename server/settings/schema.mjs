@@ -60,4 +60,6 @@ export const settingsSchema = z.object({
     model: words(80).optional(),
   }).strict()]))).partial().strict(),
   timer: z.object({ every_minutes: z.number().int().min(1).max(1440) }).strict(),
+  /* defaultPlace: where a people search looks when neither it nor its need names a place; empty or unset: everywhere */
+  search: z.object({ defaultPlace: z.string().trim().max(100, "at most 100 characters").optional() }).strict().optional(),
 }).strict();
