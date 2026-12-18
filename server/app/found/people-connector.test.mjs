@@ -41,6 +41,16 @@ test("a raw person becomes the app's person: no gender, no birth date, no age; t
   for (const k of ["gender", "birthDate", "birthYear", "age", "sex", "picture", "photo"]) assert.equal(k in p, false, k);
 });
 
+test("a raw person's profile address is the app person's linkedin: the field the Searches screen and the found store read", async () => {
+  const { pageFinds } = await import(pathToFileURL(path.join(here, "store.mjs")).href);
+  const raw = { id: "ps-9", name: "Invented Person", headline: null, location: null, url: "https://www.linkedin.com/in/invented-person-9", positions: [], education: [], skills: [], languages: [] };
+  const p = D.personOf(raw, "fixture");
+  assert.equal(p.linkedin, raw.url);
+  assert.equal(p.url, raw.url, "similar.mjs's contact rules read url");
+  assert.equal(pageFinds("fixture", [p]).finds[0].linkedin, raw.url, "the found store keeps the address");
+  assert.equal(D.personOf({ ...raw, url: null }, "fixture").linkedin, null);
+});
+
 test("a connector's error word becomes a route's error word", () => {
   const w = (code) => D.failOf(new ConnectorError(code)).code;
   assert.deepEqual(["not-connected", "refused", "unavailable", "rate-limited", "not-found", "invalid"].map(w), ["unavailable", "refused", "unavailable", "unavailable", "not-found", "invalid"]);

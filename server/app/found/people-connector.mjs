@@ -9,7 +9,8 @@
    searchPageOf(c, { criteria, query?, page, criteriaFirst? }) -> { people, total, next, notSearched?, filtered? }   one page of a search:
                                      searchCriteria({ criteria, page }) when the connector has it (and criteriaFirst is not false), else
                                      search({ ...(query || queryOf(criteria)), page }) as a connector without it has always been asked
-   personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none)
+   personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none);
+                                     the contract's url is also its linkedin, the field the Searches screen and the found store read
    failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
    costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none
    similarCostOf(c, { seeds, depth, max }) -> { likely, ceiling, unit }   the credits of a similar search; null when the connector has no cost */
@@ -105,6 +106,7 @@ export function personOf(raw, source) {
   return {
     id: r.id, name: r.name, headline: r.headline ?? null, title: now ? now.title : null, company: now ? now.company ?? null : null,
     location: r.location ?? null, url: r.url ?? null,
+    linkedin: r.url ?? null, /* url stays too: similar.mjs's contact rules read it */
     skills: Array.isArray(r.skills) ? r.skills : [],
     languages: Array.isArray(r.languages) ? r.languages.map((l) => l.name) : [],
     languagesLevel: Array.isArray(r.languages) ? r.languages.map((l) => ({ name: l.name, level: l.level ?? null })) : [],
