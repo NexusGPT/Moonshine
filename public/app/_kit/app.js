@@ -17,8 +17,10 @@ if (qs.get("still") === "1") document.documentElement.classList.add("still");
 const ic = (n, c = "") => `<i data-lucide="${n}" class="ic ${c}"></i>`;
 const kbd = k => `<span class="kbds">${k.split(" ").map(x => `<kbd>${x === "mod" ? MODK : esc(x)}</kbd>`).join("")}</span>`;
 const city = p => String(p.location || "").split(",")[0];
-const img = p => ROOT + "_data/img/" + encodeURIComponent(String(p.img || "").split("/").pop());
-const av = (p, s = 32) => `<span class="av" style="--s:${s}px">${esc(p.initials)}${p.picture ? `<img src="${img(p)}" alt="" onerror="this.remove()">` : ""}</span>`;
+/* a person's picture: the https address a people search gave (picture), else a sample person's file (img); the letters stay under it,
+   and for good when it does not load. No referrer: the picture's host is not told which page shows it. */
+const img = p => /^https:\/\//i.test(String(p.picture)) ? String(p.picture) : ROOT + "_data/img/" + encodeURIComponent(String(p.img || "").split("/").pop());
+const av = (p, s = 32) => `<span class="av" style="--s:${s}px">${esc(p.initials)}${p.picture ? `<img src="${esc(img(p))}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}</span>`;
 const faces = (ps, s = 26, max = 4) => `<span class="faces">${ps.slice(0, max).map(p => av(p, s)).join("")}${ps.length > max ? `<span class="av more" style="--s:${s}px">+${ps.length - max}</span>` : ""}</span>`;
 const ST = { met: ["Met", "good", "check"], probable: ["Likely", "info", "equal"], not_stated: ["To check", "warn", "circle-help"], not_met: ["Not met", "bad", "x"] };
 const ev = (p, c) => (p.evaluation.find(e => e.criterion === c) || {}).status || "not_stated";

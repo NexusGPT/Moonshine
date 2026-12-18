@@ -38,8 +38,10 @@
    recorded replies (recorded/: invented data written by hand in the service's shape) and never calls out. The server
    always loads it with its settings, so it calls the service.
 
-   What a raw record keeps: the contract's person only (lib/person.mjs, an allow-list); the picture address, the e-mail, the
-   match score and reason, the intent band and the feedback are dropped before anything is answered or stored. */
+   What a raw record keeps: the contract's person only (lib/person.mjs, an allow-list), with the picture address (https, on
+   LinkedIn's image host or under this base's /photos/: lib/person.mjs photoOf), the summary, the total years, the role
+   descriptions and the search's own judgment (match score and reason, the requirements and preferences it checked) as the
+   contract's fit; the e-mail, the intent band and the feedback are dropped before anything is answered or stored. */
 
 import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
@@ -111,7 +113,7 @@ export default async function create({ settings = null, env = process.env, db = 
     if (!Array.isArray(r.results)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
     const seen = new Set(), people = [];
     for (const row of r.results) {
-      const p = toPerson(row);
+      const p = toPerson(row, base);
       if (!p.id || seen.has(p.id)) continue;
       seen.add(p.id); people.push(p);
     }
@@ -173,7 +175,7 @@ export default async function create({ settings = null, env = process.env, db = 
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = await call("POST", `/people/${pid}/refresh`, undefined, { timeoutMs: SEARCH_TIMEOUT_MS });
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
-      return toPerson(r.person);
+      return toPerson(r.person, base);
     },
     async similar({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";

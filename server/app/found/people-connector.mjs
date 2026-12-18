@@ -14,15 +14,17 @@
                                      not false), else search({ ...(query || queryOf(criteria)), page }) as a connector without it has always
                                      been asked; exclude and size (the contract's RUN_PARTS) go with it when the caller gives them
    addLeftOut(a, b)               -> the lines of leftOutBy of two pages added up by label (the well-shaped lines only)
-   personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age, no picture: the contract keeps none);
-                                     the contract's url is also its linkedin, the field the Searches screen and the found store read
+   personOf(raw, source)          -> the app's person of a rawPerson (no gender, no birth date, no age: the contract keeps none);
+                                     the contract's url is also its linkedin, the field the Searches screen and the found store read; its
+                                     optional parts only when they hold in the contract's shape (holds, fitOf): picture (https), summary, totalYears as years
+                                     and a position's description as its summary (the names the screens read), and fit
    failOf(err)                    -> { code, message }            a connector's error word as a route's error word, in plain words
    costOf(c, action)              -> { action, amount, unit, label }   cost() in the connector's own unit word; null when it has none
    similarCostOf(c, { seeds, depth, max }) -> { likely, ceiling, unit }   the credits of a similar search; null when the connector has no cost */
 
 import { loadSettings } from "../../settings/load.mjs";
 import { loadConnector } from "../../connectors/registry.mjs";
-import { SECTIONS } from "../../connectors/contracts/people-search.mjs";
+import { SECTIONS, LIMITS, rawPerson, fit as FIT, fitCheck } from "../../connectors/contracts/people-search.mjs";
 import { estimate, DEPTH_MIN } from "../similar/levels.mjs";
 
 /** The paid people searches an admin chooses between, and types a key for, on the Connections screen (adapters/providers/store.mjs PEOPLE).
@@ -121,10 +123,22 @@ export function addLeftOut(a, b) {
   return [...m.values()];
 }
 
+/* The optional parts of a rawPerson, each let through only when it holds in the contract's own shape (a connector's answer is not
+   parsed on its way in): an https picture, texts within LIMITS, a check with a known field and verdict word. */
+const holds = (schema, v) => v != null && schema.safeParse(v).success;
+function fitOf(f) {
+  if (!f || typeof f !== "object") return null;
+  const score = holds(FIT.shape.score, f.score) ? f.score : null, reason = holds(FIT.shape.reason, f.reason) ? f.reason : null;
+  const checks = (Array.isArray(f.checks) ? f.checks : []).filter((c) => c && typeof c === "object")
+    .map((c) => ({ field: c.field, label: c.label, verdict: c.verdict, evidence: c.evidence ?? null })).filter((c) => fitCheck.safeParse(c).success).slice(0, LIMITS.checks);
+  return score == null && reason == null && !checks.length ? null : { score, reason, checks };
+}
+
 export function personOf(raw, source) {
   const r = raw && typeof raw === "object" ? raw : {};
   const positions = Array.isArray(r.positions) ? r.positions : [];
   const now = positions.find((p) => p && p.to == null) || null;
+  const fit = fitOf(r.fit), S = rawPerson.shape, D = S.positions.element.shape.description;
   return {
     id: r.id, name: r.name, headline: r.headline ?? null, title: now ? now.title : null, company: now ? now.company ?? null : null,
     location: r.location ?? null, url: r.url ?? null,
@@ -132,8 +146,13 @@ export function personOf(raw, source) {
     skills: Array.isArray(r.skills) ? r.skills : [],
     languages: Array.isArray(r.languages) ? r.languages.map((l) => l.name) : [],
     languagesLevel: Array.isArray(r.languages) ? r.languages.map((l) => ({ name: l.name, level: l.level ?? null })) : [],
-    experience: positions.map((p) => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null, current: p.to == null })),
+    experience: positions.map((p) => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null, current: p.to == null,
+      ...(holds(D, p.description) ? { summary: p.description } : {}) })),
     education: Array.isArray(r.education) ? r.education.map((e) => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null })) : [],
+    ...(holds(S.picture, r.picture) ? { picture: r.picture } : {}),
+    ...(holds(S.summary, r.summary) ? { summary: r.summary } : {}),
+    ...(holds(S.totalYears, r.totalYears) ? { years: r.totalYears } : {}),
+    ...(fit ? { fit } : {}),
     source,
   };
 }

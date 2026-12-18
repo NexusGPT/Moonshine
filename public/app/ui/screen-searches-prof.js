@@ -25,6 +25,17 @@
   const born = v => { if (!v) return ""; const d = str(v.birthDate), m = d.match(/^(\d{4})/); return m ? m[1] : v.birthYear ? String(v.birthYear) : ""; };
   /* the whole birth date as the record gives it ("14 March 1979"), for the chip's tip: the chip shows the year as drawn, nothing is lost */
   const dob = v => { const m = v ? str(v.birthDate).match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?$/) : null; return m && m[2] ? (m[3] ? `${+m[3]} ` : "") + `${MONTHS[+m[2] - 1]} ${m[1]}` : ""; };
+  /* The search's own judgment of the person (p.fit, as the people search answered it), drawn apart from the app's score and never added
+     to it: its number of 100 ("Search fit"), its one-line reason, and each requirement or preference it checked, one short line each
+     (the profile text it rests on as the line's tip). Nothing when the search judged nothing. */
+  const FV = { met: ["Met", "good", "check"], not_met: ["Not met", "bad", "x"], not_shown: ["Not shown", "warn", "circle-help"] };
+  function fit(K, p) {
+    const f = p && p.fit && typeof p.fit === "object" ? p.fit : null; if (!f) return "";
+    const E = K.esc, n = Number.isFinite(f.score) ? Math.round(f.score) : null, why = str(f.reason), cs = (Array.isArray(f.checks) ? f.checks : []).filter(c => c && Object.hasOwn(FV, c.verdict) && str(c.label));
+    if (n == null && !why && !cs.length) return "";
+    return `<div class="o01sr-sfit" data-search-fit>${n != null ? `<div class="o01sr-fsc"><span><b class="num" data-search-fit-score>${n}</b><small>out of 100, from ${E(window.APPSERVICE.search)}</small></span></div>` : ""}${why ? `<p data-search-fit-reason>${E(why)}</p>` : ""}${cs.length ? `<ul class="o01sr-sfc">${cs.map(c => { const v = FV[c.verdict];
+      return `<li data-search-fit-check="${c.verdict}" data-tip="${E(v[0] + (str(c.evidence) ? ": " + str(c.evidence) : ""))}"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><span class="e">${E(c.label)}</span>${c.field === "preference" ? "<small>preferred</small>" : ""}</li>`; }).join("")}</ul>` : ""}</div>`;
+  }
   function full(K, X, S, p, h) {
     const E = K.esc, f = h.prof(p), lite = !!p.lite, v = h.priv(p), g = v ? str(v.gender) : "", by = born(v);
     const p0 = (p.positions || [])[0] || {}, role = [p0.title || p.headline, p0.company].map(str).filter(Boolean).join(" at ") || str(p.current); /* drawing: "Software Developer at Brightmoor Systems" */
@@ -42,12 +53,12 @@
       sec("skills", "Skills", "tag", sk.length ? `<div class="o01sr-fc">${sk.slice(0, 12).map(x => `<span class="chip sm">${E(x)}</span>`).join("")}${sk.length > 12 ? `<button class="chip sm more" data-sr-skall data-tip="${E(sk.slice(12).join(", "))}">+${sk.length - 12}</button>` : ""}</div>` : none(), sk.length)].join("");
     const match = h.scored ? `<div class="o01sr-fsc">${h.ring(p, 46)}<span><small>out of 100${p.pdl ? " · computed, no AI" : ""}</small></span></div>${h.parts(p)}`
       : `<div class="o01sr-mn"><span class="o01sr-ring0 lg" aria-hidden="true">${K.ic("scale")}</span><div><b>Not scored yet</b><small>The need has no confirmed assessment criteria.</small></div></div><button class="btn pri sm" data-sr-setcrit>${K.ic("sparkles")}Set the criteria</button>`;
-    const fst = h.fs || S.fullState, rnp = p.vendor === "renidly"; /* renidly-info B1: a renidly person's own read state (h.fs), else the search's */
+    const fst = h.fs || S.fullState, rnp = p.vendor === "renidly", sf = fit(K, p); /* renidly-info B1: a renidly person's own read state (h.fs), else the search's */
     const quiet = lite ? `<p class="muted o01sr-fx" data-full-state="${fst === "fail" ? "fail" : "wait"}">${fst === "fail" ? "The full record of this person could not be loaded. Shown: what the list holds." : "Loading the full record of this person."}${fst === "fail" && rnp ? `<button class="btn sm o01rn-rf" data-rn-refull="${E(p.id)}">${K.ic("rotate-cw")}Try again</button>` : ""}</p>` : "";
     return `<div class="o01sr-full o01sr-pf2" data-sr-fullbox role="dialog" aria-label="Full profile of ${E(p.name || p.short || "")}">
       <header class="o01sr-fh">${K.av(p, 64)}<div class="tt"><h2>${E(p.name || p.short || "Name not stated")}${marks}</h2><small>${E(role || "Role not stated")}</small><span class="o01sr-facts">${facts}</span></div><span class="sp"></span>
         <button class="btn" data-sr-skip="${h.i}">${K.ic("minus")}Skip</button>${h.inNeed ? `<span class="pill t-ink">${K.ic("check")}In the need</span>` : `<button class="btn pri" data-sr-add="${h.i}">${K.ic("bookmark")}Add to the need</button>`}<button class="btn" data-sr-full data-tip="Back to the list  Esc">${K.ic("minimize-2")}Back to the list</button></header>
-      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("search")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", contact(K, p))}</div></div></div>`;
+      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${sf ? sec("fit", "Search fit", "search", sf) : ""}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("search")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", contact(K, p))}</div></div></div>`;
   }
   /* A person whose source is renidly (vendor "renidly") gets, in its Contact box, ONE button
      "Get full info": the email and the phones are asked only on its click (POST people-search/person { runId, id, contact: true }), never by a
@@ -182,5 +193,5 @@
     const f = e.target.closest("[data-rn-refull]"); if (f) { e.preventDefault(); e.stopPropagation(); const fn = RN.refull; if (fn) fn(f.dataset.rnRefull); }
   }, true);
   const block = (K, p) => rnBlock(K, seen(p));
-  window.O01SRP = { full, contact, born, MONTHS, rnContact, isRn, rnId, block, ask, bulk, cost, RN, redrawAll };
+  window.O01SRP = { full, contact, fit, born, MONTHS, rnContact, isRn, rnId, block, ask, bulk, cost, RN, redrawAll };
 })();

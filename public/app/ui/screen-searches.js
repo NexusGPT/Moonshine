@@ -214,7 +214,7 @@
     let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + t.length; };
   /* what the list of a search needs of a person when its own document is missing: name, role, company and its site, place, years, languages */
   const listLine = p => { const p0 = (p.positions || [])[0] || {}; return { id: p.id, pdl: true, name: p.name, short: p.short, initials: p.initials, headline: p.headline, current: p.current, location: p.location,
-    linkedin: p.linkedin, years_total: p.years_total, positions: [{ title: p0.title || "", company: p0.company || "", website: p0.website || "", from: p0.from == null ? null : p0.from, to: p0.to == null ? null : p0.to }],
+    linkedin: p.linkedin, picture: p.picture || null, years_total: p.years_total, positions: [{ title: p0.title || "", company: p0.company || "", website: p0.website || "", from: p0.from == null ? null : p0.from, to: p0.to == null ? null : p0.to }],
     languages: (p.languages || []).map(l => ({ name: l && l.name })).filter(l => l.name), rawKey: p.rawKey || null, open_to_work: p.open_to_work === true ? true : null,
     skills: (p.skills || []).slice(0, 12), education: window.O01SRC && window.O01SRC.lastEdu(p) ? [window.O01SRC.lastEdu(p)] : [], summary: str(p.summary).slice(0, 400), cm: window.O01SRC && window.O01SRC.mail(p) ? 1 : 0, ct: window.O01SRC && window.O01SRC.tel(p) ? 1 : 0,
     score: Number.isFinite(p.score) ? p.score : null, gate: p.gate, computed: !!p.computed, sig: SIG0 }; };
@@ -438,6 +438,7 @@
       languages: (Array.isArray(x.languages) ? x.languages : []).map(n => ({ name: str(n) })).filter(l => l.name), skills: (Array.isArray(x.skills) ? x.skills : []).map(str).filter(Boolean),
       summary: str(x.summary), education: Array.isArray(x.education) ? x.education : [], evaluation: [], reason: "", score: null, ...contactOf(x),
       open_to_work: x.openToWork === true || x.open_to_work === true ? true : null, 
+      ...(https(x.picture) ? { picture: https(x.picture) } : {}), ...(x.fit && typeof x.fit === "object" ? { fit: x.fit } : {}), /* the search's picture and its own fit (screen-searches-prof.js fit) */
       wdp: { industry: str(x.industry) || null, seniority: str(x.seniority) || null }, /* for the widen actions and Find similar only (kept apart from the fields the rules read) */
       ...(x.source === "renidly" && window.O01SRP && window.O01SRP.rnContact ? { contact: window.O01SRP.rnContact(x, contactOf(x).contact) } : {}), /* renidly-info B5: what a "Get full info" press stored (confidence, asked parts) */
       ...(x.source === "renidly" ? { vendor: "renidly", lite: x.lite === true, headline: str(x.headline) || str(x.title) } : {}),
@@ -736,7 +737,7 @@
     return true;
   }
   /* body(crit): the people-search body these criteria give (no call; for the checks). "up to N years" has no minimum: yearsMin null. */
-  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), body: (crit, kg, at, needPlace) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null, ...(Number.isInteger(at) ? { at } : {}), ...(typeof needPlace === "string" ? { needPlace } : {}) }), bodyOf: S => pdlBody(S) /* what a run of search S sends (headless checks) */, selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
+  window.O01PDL = { apply: j => R.sel != null && applyPDL(window.APP, R.sel, j), people: () => PDL.slice(), person: x => pdlPerson(x, 0), body: (crit, kg, at, needPlace) => pdlBody({ crit: Array.isArray(crit) ? crit : [], kg: Array.isArray(kg) ? kg : null, ...(Number.isInteger(at) ? { at } : {}), ...(typeof needPlace === "string" ? { needPlace } : {}) }), bodyOf: S => pdlBody(S) /* what a run of search S sends (headless checks) */, selBody: () => R.sel != null && SS && SS.L[R.sel] ? pdlBody(SS.L[R.sel]) : null };
 
   /*
      One click runs ONE request (people-search with widen and exclude, size 5); nothing runs without a click. The answer joins the one list
@@ -1408,10 +1409,12 @@
     const fresh = R.pvLast !== p.id; if (fresh) { R.pvLast = p.id; R.pvSeq = (R.pvSeq || 0) + 1; R.pvTop = true; if (S.fullState === "fail") S.fullState = null; }
     if (p.vendor === "renidly" && !p.runId && S.runId) p.runId = S.runId;
     if (p.lite) loadFull(K, S, p);
+    const sfit = window.O01SRP.fit(K, p);
     return `<aside class="o01pn person o01sr-pp"><header>${K.av(p, 40)}<div class="tt"><b>${K.esc(p.short || p.name || "Name not stated")}${dnc(K, p) ? ` <span class="pill t-bad o01sr-dnc" data-dnc>Do not contact</span>` : ""}</b><small>${K.esc(p.current)}</small></div>${sc(K, p) == null && !X.critOK() ? window.O01SRS.ring(K, 34) : ring(K, p, 34)}</header>
       <div class="o01pt2">${s >= 1 ? `<span class="pill t-${STONE[s]}">${K.ic(SIC[s])}${STEPS[s]}</span>` : inNeed(K, p) ? `<span class="pill t-ink">${K.ic("bookmark")}${K.esc(AW.stage(1))}</span>` : `<span class="pill t-info">${K.ic("search")}In this search</span>`}<span class="muted">${K.ic("map-pin")}${K.esc(K.city(p))}</span><span class="sp"></span><button class="btn icon sm" data-sr-nav="-1" data-tip="Previous  K">${K.ic("chevron-up")}</button><button class="btn icon sm" data-sr-nav="1" data-tip="Next  J">${K.ic("chevron-down")}</button><button class="btn icon sm" data-sr-full data-tip="Expand to the full profile">${K.ic("maximize-2")}</button><button class="btn icon sm" data-sr-close data-tip="Back to the list  Esc">${K.ic("x")}</button></div>
       <div class="o01pb">${sc(K, p) == null || (p.pdl && !p.reason) ? "" : `<p class="o01why">${K.ic("sparkles")}<span>${K.esc(p.reason)}</span></p>`}
         <div class="o01sr-fnd">${K.ic(S.ic)}<span>Found by <b>${K.esc((window.O01SNAME ? window.O01SNAME(S) : S.name))}</b>, ${K.esc(S.foundAt(p))}</span>${S.isNew(p) ? `<span class="pill t-info">New</span>` : ""}</div>
+        ${sfit ? `<div class="o01lab">Search fit</div>${sfit}` : ""}
         ${isWd(S) && p.pdl && S.at != null ? simBox(K, p, i) : ""}
         ${sc(K, p) == null ? "" : `<div class="o01lab">Assessment criteria</div>`}
         ${(sc(K, p) == null ? [] : MD.crit).map(c => { const r = MD.read(p, c), v = EV[r.status] || EV.not_stated; return `<div class="o01cr" data-reading><div class="h"><span class="o01mk t-${v[1]}">${K.ic(v[2])}</span><b data-tip="${K.esc(c.name)}">${K.esc(c.name)}</b><span class="sp"></span><span class="o01pts num">${c.must ? yn(r) : r.v + "/10"}</span><span class="o01sure num" data-tip="${r.computed ? "Computed from the profile by the decision model, no AI" : `How sure ${K.esc(window.APPBRAND.name)} is of this reading`}">${howOf(r)}</span>${c.must ? "" : `<span class="o01pp num" data-tip="Points in the score of 100, at a weight of ${MD.S.w[c.id]}%">+${MD.pts(p, c).toFixed(1)}</span>`}</div><p>${K.esc(r.ev)}</p></div>`; }).join("")}

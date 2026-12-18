@@ -1,6 +1,7 @@
 /* The people-search contract: search() and getProfile(); optional cost(), similar() and searchCriteria().
    What a connector may keep of a raw record is the rawPerson shape below and nothing else: never a gender,
-   a birth date or an age (the contract test "private-part" fails when an answer carries one).
+   a birth date or an age (the contract test "private-part" fails when an answer carries one). Its picture, summary, total
+   years, position descriptions and fit are optional: a connector gives them when its service does.
    search() takes the values of the seven sections of "Select manually", as public/app/ui/lists.js lists them
    (SECTIONS below); the contract test "section-values" sends one value of each.
    searchCriteria() takes a need's criteria themselves (CRITERIA below, as criteriaOf of server/app/routes/v3/people-search.mjs
@@ -16,16 +17,33 @@ import { id, maybeText, position, language } from "./_shapes.mjs";
 
 export const SECTIONS = Object.freeze(["ind", "func", "level", "csize", "ctype", "loc", "lang"]);
 
+/** The longest texts of the optional parts below (characters), and the most checks of one person. */
+export const LIMITS = Object.freeze({ picture: 2000, summary: 5000, description: 5000, reason: 1000, label: 300, evidence: 1000, checks: 50 });
+export const VERDICTS = Object.freeze(["met", "not_met", "not_shown"]);
+const upTo = (n) => z.string().min(1).max(n);
+/** One requirement (a must: the search leaves out who misses it) or preference (never leaves anyone out) of the search, judged on the
+    profile: label in the service's words; not_met: the profile says otherwise; not_shown: the profile does not say. */
+export const fitCheck = z.object({ field: z.enum(["requirement", "preference"]), label: upTo(LIMITS.label), verdict: z.enum(VERDICTS), evidence: upTo(LIMITS.evidence).nullable() }).strict();
+/** What the search itself judged of a person, when it judges: its score of 0 to 100, its one-line reason and its checks. The screens
+    show it as the search's own, apart from the app's score; no AI step takes it and the found store does not keep it. */
+export const fit = z.object({ score: z.number().min(0).max(100).nullable(), reason: upTo(LIMITS.reason).nullable(), checks: z.array(fitCheck).max(LIMITS.checks) }).strict();
+
 export const rawPerson = z.object({
   id,
   name: z.string().min(1),
   headline: maybeText,
   location: maybeText,
   url: maybeText,
-  positions: z.array(position),
+  positions: z.array(position.extend({ description: upTo(LIMITS.description).nullable().optional() })),
   education: z.array(z.object({ school: z.string(), degree: maybeText, field: maybeText }).strict()),
   skills: z.array(z.string()),
   languages: z.array(language),
+  /** The address of the person's public profile picture, https only: shown on the screens, never kept in the found store and never
+      an input of an AI step (server/ai/step.mjs refuses a picture field). */
+  picture: z.string().max(LIMITS.picture).regex(/^https:\/\/[^\s"'<>\\]+$/).optional(),
+  summary: upTo(LIMITS.summary).nullable().optional(),
+  totalYears: z.number().min(0).max(80).nullable().optional(),
+  fit: fit.optional(),
 }).strict();
 
 const sectionValues = z.object(Object.fromEntries(SECTIONS.map((s) => [s, z.array(z.string().min(1)).optional()]))).strict();

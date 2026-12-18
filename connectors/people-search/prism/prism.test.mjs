@@ -5,9 +5,10 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
-import contract from "../../../server/connectors/contracts/people-search.mjs";
+import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.mjs";
 import { failOf } from "../../../server/app/found/people-connector.mjs";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX } from "./index.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE } from "./index.mjs";
+import { photoOf } from "./lib/person.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
@@ -170,20 +171,56 @@ test("a redirect is refused: the key never follows it", async () => {
   assert.deepEqual(S.calls.map((x) => x.path), ["/moved/searches"], "the redirect's target is never asked");
 });
 
-test("the allow-list: a picture address, an e-mail, a score and an intent band in the answer never come out", async () => {
+test("the allow-list: an e-mail, an intent band and the feedback in the answer never come out", async () => {
   const c = await live();
   const raw = S.recorded("search-page1.json").results[0];
-  assert.ok(raw.photo_url && raw.email && raw.match_reason, "the recorded reply holds them");
+  assert.ok(raw.email && raw.intent, "the recorded reply holds them");
   const s = await c.search({ sections: {}, keywords: "planner" });
   const p = await c.getProfile({ id: ID });
   const sim = await c.similar({ id: ID });
   for (const out of [s, p, sim]) {
     const t = JSON.stringify(out);
-    for (const bad of ["pics.invalid", "mail.invalid", "Invented reason", "likely", "Invented note"]) assert.equal(t.includes(bad), false, bad);
+    for (const bad of ["mail.invalid", "likely", "open_to_work", "Invented note"]) assert.equal(t.includes(bad), false, bad);
   }
-  assert.deepEqual(Object.keys(p).sort(), ["education", "headline", "id", "languages", "location", "name", "positions", "skills", "url"]);
+  assert.deepEqual(Object.keys(p).sort(), ["education", "headline", "id", "languages", "location", "name", "positions", "skills", "summary", "totalYears", "url"], "a photo on another host: no picture");
   assert.equal(contract.functions.getProfile.output.safeParse(p).success, true);
   assert.deepEqual(p.positions[1], { title: "Site assistant", company: "Lumenhal", from: "2017-01-01", to: "2021-02-01" });
+});
+
+test("what the service already judged reaches the contract's person: photo_url as picture (https only), match score and reason and the checked requirements and preferences as fit, the summary, the total years and a role's description", async () => {
+  const c = await live();
+  const [a, b, n] = (await c.search({ sections: {}, keywords: "planner" })).people;
+  assert.equal(a.picture, "https://media.licdn.com/dms/image/invented-prism-person-1");
+  assert.deepEqual([a.summary, a.totalYears, a.positions[0].description], ["Invented summary: planner of site work.", 8, "Invented description: plans the site works of three teams."]);
+  assert.equal("description" in a.positions[1], false, "a role with no description has none");
+  assert.deepEqual(a.fit, { score: 88, reason: "Invented reason: plans site work.", checks: [
+    { field: "requirement", label: "locations: Belgium", verdict: "met", evidence: "Ghent, Belgium" },
+    { field: "requirement", label: "skills: Scheduling", verdict: "met", evidence: "Scheduling" },
+    { field: "preference", label: "seniority: senior", verdict: "not_shown", evidence: null },
+    { field: "preference", label: "industries: construction", verdict: "not_met", evidence: "Invented industry: logistics" }] });
+  assert.equal("picture" in b, false, "a plain http picture is left out");
+  assert.deepEqual(b.fit, { score: 74, reason: "Invented reason: plans works on site.", checks: [] }, "a verdict word the contract does not know is left out");
+  assert.deepEqual(["picture", "summary", "totalYears", "fit"].filter((k) => k in n), [], "nothing judged, no picture, no summary, no years: none of the four");
+  const row = S.recorded("search-page1.json").results[0];
+  S.script.push({ status: 200, body: { ...S.recorded("search-page1.json"), results: [{ ...row, summary: "s".repeat(6000), requirements: [{ requirement: `skills: ${"k".repeat(400)}`, verdict: "met", evidence: null }] }] } });
+  const [long] = (await c.search({ sections: {}, keywords: "planner" })).people;
+  assert.deepEqual([long.summary.length, long.summary.at(-1), long.fit.checks[0].label.length], [LIMITS.summary, "…", LIMITS.label], "a text past the contract's limit is cut to it");
+  assert.equal(contract.functions.search.output.safeParse({ people: [a, b, n, long], total: null, next: null }).success, true);
+});
+
+test("a picture only where the service keeps its photos: https on LinkedIn's image host, or on the base's own host under its /photos/ (a self-hosted base too); another host, plain http, a look-alike host, another port or a user part gives none", async () => {
+  const b = new URL(S.base), at = (rest) => `${b.host}${b.pathname}${rest}`, own = `https://${at("/photos/per_invented-a.jpg")}`;
+  const urls = ["https://media.licdn.com/dms/image/invented-a", own,
+    `https://${at("/people/invented-b.jpg")}`, `https://${at("/photos/../keys")}`, `http://${at("/photos/invented-c.jpg")}`, "https://pics.example.com/invented-d.jpg",
+    "http://media.licdn.com/dms/image/invented-e", "https://media.licdn.com.example.com/invented-f", "https://evilmedia.licdn.com/invented-g", "https://media-licdn.com/invented-h",
+    "https://media.licdn.com@pics.example.com/invented-i", "https://media.licdn.com:8443/invented-j", "media.licdn.com/dms/image/invented-k"];
+  const row = S.recorded("search-page1.json").results[0];
+  S.script.push({ status: 200, body: { ...S.recorded("search-page1.json"), results: urls.map((photo_url, i) => ({ ...row, id: `per_${String(i).padStart(24, "0")}`, photo_url })) } });
+  const got = (await (await live()).search({ sections: {}, keywords: "planner" })).people.map((p) => p.picture ?? null);
+  assert.deepEqual(got, [urls[0], own, ...urls.slice(2).map(() => null)]);
+  assert.equal(photoOf("https://prism.example.org/api/v1/photos/invented-l", "https://prism.example.org/api/v1"), "https://prism.example.org/api/v1/photos/invented-l", "a self-hosted base");
+  assert.equal(photoOf(`${BASE}/photos/invented-l`, "https://prism.example.org/api/v1"), null, "the default base's host is not a self-hosted base's");
+  assert.equal(photoOf(`${BASE}/photos/invented-l`, BASE), `${BASE}/photos/invented-l`, "the default base");
 });
 
 test("a language's level is the profile's own, in the words the person screens show; a language the profile does not list is not added", async () => {

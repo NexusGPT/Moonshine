@@ -9,6 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 process.env.MOONSHINE_SETTINGS = path.join(here, "../../connectors/fixtures/settings.yaml");
 const D = await import(pathToFileURL(path.join(here, "people-connector.mjs")).href);
 const { ConnectorError } = await import(pathToFileURL(path.join(here, "../../connectors/errors.mjs")).href);
+const { LIMITS } = await import(pathToFileURL(path.join(here, "../../connectors/contracts/people-search.mjs")).href);
 
 test("the settings' people-search connector is the one loaded: the fixture's label and its functions", async () => {
   const c = await D.peopleConnector();
@@ -49,6 +50,41 @@ test("a raw person's profile address is the app person's linkedin: the field the
   assert.equal(p.url, raw.url, "similar.mjs's contact rules read url");
   assert.equal(pageFinds("fixture", [p]).finds[0].linkedin, raw.url, "the found store keeps the address");
   assert.equal(D.personOf({ ...raw, url: null }, "fixture").linkedin, null);
+});
+
+/* an invented person with every optional part of the contract */
+const FULL = { id: "ps-fit-1", name: "Invented Fitter", headline: null, location: null, url: null, skills: [], languages: [], education: [],
+  positions: [{ title: "Planner", company: "Invented Works", from: "2020-01-01", to: null, description: "Invented description: plans works." }],
+  picture: "https://pics.example.com/ps-fit-1.jpg", summary: "Invented summary.", totalYears: 6.5,
+  fit: { score: 81, reason: "Invented reason: plans works.", checks: [{ field: "requirement", label: "skills: Planning", verdict: "met", evidence: "Planning" },
+    { field: "preference", label: "seniority: senior", verdict: "not_shown", evidence: null }] } };
+
+test("a raw person's picture, summary, total years, role descriptions and the search's fit reach the app's person: years and a role's summary, the names the screens read", () => {
+  const p = D.personOf(FULL, "fixture");
+  assert.equal(p.picture, FULL.picture);
+  assert.deepEqual([p.summary, p.years, p.experience[0].summary], ["Invented summary.", 6.5, "Invented description: plans works."]);
+  assert.deepEqual(p.fit, FULL.fit);
+});
+
+test("personOf refuses what the contract refuses: a picture that is not a plain https address, an oversize text, an unknown verdict or field, a score past 100", () => {
+  const over = (k) => "x".repeat(LIMITS[k] + 1), [met, shown] = FULL.fit.checks;
+  for (const pic of ["http://pics.example.com/a.jpg", "javascript:alert(1)", 'https://pics.example.com/a"onerror="x', "https://pics.example.com/a b", `https://pics.example.com/${over("picture")}`]) {
+    assert.equal("picture" in D.personOf({ ...FULL, picture: pic }, "fixture"), false, pic);
+  }
+  const bad = D.personOf({ ...FULL, summary: over("summary"), totalYears: -1, positions: [{ ...FULL.positions[0], description: over("description") }],
+    fit: { score: 140, reason: over("reason"), checks: [met, { ...met, verdict: "probably" }, { ...met, field: "wish" }, { ...shown, label: over("label") }, { ...shown, evidence: over("evidence") }, { ...met, extra: "invented" }, "met"] } }, "fixture");
+  assert.deepEqual(["summary", "years"].filter((k) => k in bad), [], "an oversize summary, years below 0");
+  assert.equal("summary" in bad.experience[0], false, "an oversize description");
+  assert.deepEqual(bad.fit, { score: null, reason: null, checks: [met, met] }, "a check keeps the contract's four parts only");
+  assert.equal("fit" in D.personOf({ ...FULL, fit: { score: null, reason: null, checks: [{ ...met, verdict: "probably" }] } }, "fixture"), false, "nothing left: no fit");
+});
+
+test("a found person's picture and the search's fit reach no AI step: score-person and write-message read named fields only", async () => {
+  const { scorePersonInput, writeMessageInput } = await import(pathToFileURL(path.join(here, "../routes/v3/_ai-map.mjs")).href);
+  const p = D.personOf(FULL, "fixture");
+  const inputs = [scorePersonInput({ person: p, criteria: [{ name: "Planning" }] }, "2026-12-18"), writeMessageInput({ person: p, step: {}, need: { title: "Invented need" } }, "2026-12-18")];
+  for (const input of inputs) assert.doesNotMatch(JSON.stringify(input), /pics\.example|picture|Invented reason|skills: Planning|seniority/);
+  assert.match(JSON.stringify(inputs[0]), /Invented summary/, "the profile's own words still do");
 });
 
 test("a connector's error word becomes a route's error word", () => {
