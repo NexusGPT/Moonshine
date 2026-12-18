@@ -44,9 +44,11 @@ export const CODES = Object.freeze({
   not_found: ["not-found", () => "no person or search with this id at the people search"],
   method_not_allowed: ["unavailable", () => "the people search does not take this request"],
   idempotency_key_reused: ["refused", () => "the people search refused a repeated request key"],
-  rate_limited: ["rate-limited", (s) => `too many requests to the people search: ${waitWords(s)}`],
-  search_running: ["rate-limited", (s) => `a search of this chain is still running at the people search: ${waitWords(s)} once it is done`],
-  too_many_running: ["rate-limited", (s) => `too many searches are running on the account: ${waitWords(s)} once one is done`],
+  /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or
+     charged, so a run waits and asks the same page again (server/connectors/errors.mjs); another status is read by its status */
+  rate_limited: ["busy", (s) => `too many requests to the people search: ${waitWords(s)}`, 429],
+  search_running: ["busy", (s) => `a search of this chain is still running at the people search: ${waitWords(s)} once it is done`, 409],
+  too_many_running: ["busy", (s) => `too many searches are running on the account: ${waitWords(s)} once one is done`, 429],
   internal_error: ["unavailable", () => "the people search failed on its side: try again later"],
 });
 
@@ -67,13 +69,14 @@ export function requestIdOf(res, parsed) {
 }
 
 /** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence. */
-function errorOf(word, sentence, { requestId, param, details, failure }) {
+function errorOf(word, sentence, { requestId, param, details, failure, wait }) {
   const keep = {};
   if (failure && typeof failure === "object" && plain(failure.code, 40)) keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
   if (plain(param, 200)) keep.param = plain(param, 200);
   const nums = details && typeof details === "object" ? Object.entries(details).filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 10) : [];
   if (nums.length) keep.details = Object.fromEntries(nums);
   if (requestId) keep.requestId = requestId;
+  if (word === "busy" && wait != null) keep.retryAfter = wait; /* the contract's: the seconds the service asks to wait */
   return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
 }
 
@@ -114,8 +117,8 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
   }
   const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};
   const code = typeof err.code === "string" ? err.code : null;
-  const known = code && Object.hasOwn(CODES, code) ? CODES[code] : null;
+  const known = code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
   const word = known ? known[0] : byStatus(res.status);
   const sentence = known ? known[1](retryAfter(res)) : word === "rate-limited" ? `the people search asks to ${waitWords(retryAfter(res))}` : `the people search answered ${res.status}`;
-  throw errorOf(word, sentence, { requestId, param: err.param, details: err.details });
+  throw errorOf(word, sentence, { requestId, param: err.param, details: err.details, wait: retryAfter(res) });
 }
