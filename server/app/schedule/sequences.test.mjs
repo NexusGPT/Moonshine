@@ -437,3 +437,15 @@ test("the day's limit counts claims not answered yet: one left, two runs at once
   await Promise.all([run(db, m), run(db, m)]);
   assert.equal(m.sends.length, 1);
 });
+
+test("a person due in two sequences gets one step this run; the next run, Skip people contacted in 90 days holds the other", async () => {
+  const db = world({}, OWNED), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
+  D.list.push({ ...structuredClone(D.list[0]), id: "s2", name: "Planners again" });
+  D.enrolled.s2 = ["roster-1"];
+  await run(db, m);
+  assert.equal(m.sends.length, 1, "one step a person a run");
+  assert.equal(db.doc("x.sequences").d.runs.s2?.["roster-1"]?.steps?.[0], undefined, "the other waits");
+  await run(db, m, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s2["roster-1"].held, "contacted in the last 90 days by another sequence");
+});

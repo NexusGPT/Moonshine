@@ -33,7 +33,9 @@
        handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
        contact, said no, contacted too recently, at a client), held with that rule's words;
      - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today and
-       the claims not answered yet.
+       the claims not answered yet;
+     - "Skip people contacted in 90 days" (rules[2]) and another sequence sent to the same person (id or address) in that time.
+   One step a person goes in a run, across every sequence: the earliest due; the others wait.
    At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
    runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
@@ -220,6 +222,16 @@ async function replyOf(messaging, run, { offered }) {
 }
 /* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
 const inFlight = (x) => !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
+/* "Skip people contacted in 90 days" (screen-sequences.js rules[2], on unless turned off): a real send, or a claim not answered
+   yet, of another sequence to the same person (their id, or the same address) in the last 90 days holds the step. The timer's
+   own records are this contact history: Outreach's (thread and message rows) are read by the rules of contact through the
+   person table, which the people of the Sequences screen are not in. */
+const RECENT_MS = 90 * 864e5;
+const contactedElsewhere = (D, p, now) => Object.entries(D?.runs ?? {}).some(([seq, people]) => seq !== p.seq && Object.entries(people ?? {})
+  .some(([person, r]) => Object.values(r?.steps ?? {}).some((x) => (went(x) || inFlight(x)) && (person === p.person || (p.to && x.to === p.to)) && now - Date.parse(x.on) < RECENT_MS)));
+const ELSEWHERE = "contacted in the last 90 days by another sequence";
+/* when a plan's step came due: the step before's day plus its wait (the first step: at once) */
+const dueOf = (D, p) => { const prev = D.runs?.[p.seq]?.[p.person]?.steps?.[p.i - 1], s = D.list.find((x) => x.id === p.seq); return p.i && prev ? Date.parse(prev.on) + (Number(s?.steps?.[p.i]?.d) || 0) * 864e5 : 0; };
 /** The real sends of this Brussels day, and the claims not answered yet, by the Team screen's limit key. */
 function usedOn(D, day) {
   const used = Object.fromEntries(Object.keys(LIMITS).map((k) => [k, 0]));
@@ -253,14 +265,18 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
   };
   for (const p of plans) if (!p.why) p.why = await refused(p);
+  for (const p of plans) if (!p.why && ruleOn(D0.list.find((x) => x.id === p.seq), 2) && contactedElsewhere(D0, p, now)) p.why = ELSEWHERE;
+  plans.sort((a, b) => dueOf(D0, a) - dueOf(D0, b)); /* one step a person a run: the earliest due goes, the others wait */
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {};
   const lim = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v]));
   /* a later step about to go (inside the day's limits and this run's PER_SEND_MAX) asks once whether the person replied */
   const used0 = usedOn(D0, brusselsDay(now));
   let going = 0;
+  const going1 = new Set();
   for (const p of plans) {
     const k = LIMIT_OF[p.ch] ?? p.ch;
-    if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX) continue;
+    if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX || going1.has(p.person)) continue;
+    going1.add(p.person);
     used0[k] += 1; going += 1;
     if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true, replyAt: Date.now() });
   }
@@ -270,6 +286,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   await updateDoc(db, KEY, (V) => {
     const D = inner(V), still = new Set(dueSteps(D, now, live).map(key)), used = usedOn(D, brusselsDay(now));
     claimed = []; held = []; holding = 0;
+    const once = new Set();
     for (const p of plans) {
       const s = D.list.find((x) => x.id === p.seq);
       if (!still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
@@ -279,7 +296,8 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       if (why) { holding++; if (r.held !== why) { r.held = why; held.push({ ...p, why }); } continue; }
       const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
-      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked)) continue;
+      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked) || once.has(p.person)) continue;
+      once.add(p.person);
       used[k] += 1;
       delete r.held;
       (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer", channel: p.channel, to: p.to, ...(p.account ? { account: p.account } : {}) };
@@ -295,7 +313,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const enrolled = D?.enrolled && Object.hasOwn(D.enrolled, p.seq) && Array.isArray(D.enrolled[p.seq]) ? D.enrolled[p.seq].map(String) : [];
     if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
-    if (needOf(s, Array.isArray(needs) ? needs : []).why || (await refused(p))) return false;
+    if (needOf(s, Array.isArray(needs) ? needs : []).why || (await refused(p)) || (ruleOn(s, 2) && contactedElsewhere(D, p, now))) return false;
     const people = inner((await readDoc(db, "data"))?.value)?.people; /* their stage now: Replied or later, they go no further */
     if ((Array.isArray(people) ? people : []).some((x) => x && x.id != null && String(x.id) === p.person && REPLIED.test(str(x.stage)))) return false;
     if (p.i > 0 && !(p.replyAt >= started) && (await replyOf(messaging, r, ctx))) return false;
