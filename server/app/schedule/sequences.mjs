@@ -268,7 +268,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       const s = D.list.find((x) => x.id === p.seq);
       if (!still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
       const r = ((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} }, k = LIMIT_OF[p.ch] ?? p.ch;
-      if (p.stop) r.stopped = true;
+      if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.js runLine) */
       const why = p.why || (used[k] >= lim[k] ? `the team's limit of ${lim[k]} a day is reached` : null);
       if (why) { holding++; if (r.held !== why) { r.held = why; held.push({ ...p, why }); } continue; }
       const old = r.steps?.[p.i];

@@ -320,7 +320,7 @@ test("a person whose stage is Replied is stopped in the sequence: nothing more g
   const db = world({}, {}, [{ ...YSOLDE, stage: "Replied" }]), m = messaging();
   await run(db, m);
   assert.equal(m.sends.length, 0);
-  assert.equal(runOf(db).stopped, true);
+  assert.equal(runOf(db).stopped, "replied");
   assert.equal(runOf(db).held, "the person replied");
 });
 
@@ -356,7 +356,7 @@ test("before a later step, the connector is asked once whether the person wrote 
   await run(stopped, m);
   assert.deepEqual(m.asked, [{ channel: "email", to: "ysolde.vantreck@example.test", since: "2026-12-04T11:03:00.000Z", account: "acc-ol-1" }]);
   assert.equal(m.sends.length, 0);
-  assert.equal(runOf(stopped).stopped, true);
+  assert.equal(runOf(stopped).stopped, "replied");
   assert.equal(runOf(stopped).held, "the person replied");
   const goes = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), n = asking(() => ({ replied: false }));
   await run(goes, n);
