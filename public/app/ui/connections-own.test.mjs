@@ -33,7 +33,7 @@ function screen(answers) {
   const s = win.SCREENS["o01-connections"];
   let click = null;
   s.mount({ addEventListener: (type, fn) => { if (type === "click") click = click || fn; }, querySelector: () => null }, K);
-  return { s, asked, opened, timers, press: () => click({ target: { closest: (sel) => (sel.startsWith("[data-cx-me]") ? {} : null) } }) };
+  return { s, win, asked, opened, timers, press: () => click({ target: { closest: (sel) => (sel.startsWith("[data-cx-me]") ? {} : null) } }) };
 }
 const own = (state, extra = {}) => () => [200, { screen: "connect-signin", at: "2026-12-19T10:00:00Z", data: { product: "LinkedIn", provider: "LinkedIn", connectionId: "conn-invented", state, kind: state === "not connected" ? "create" : "reconnect", stoppedAt: null, stopReason: null, unipile: { ok: true, missing: [] }, sample: false, ...extra } }];
 const base = (state, more = {}) => ({ "GET /api/v3/connections": () => [200, { cards: [], me: { admin: false } }], "GET /api/screens/connect-signin?a=li": own(state), ...more });
@@ -83,4 +83,20 @@ test("a server with no public address says so in plain words; a server not set u
     assert.doesNotMatch(html, /APP_/, "a setting's name never shows");
     assert.deepEqual(t.opened, []);
   }
+});
+
+test("one source: the screens that read window.O01CONN (Inbox, Sequences, Team) see the member's own row, connected once it is", async () => {
+  let state = "not connected";
+  const t = screen(base(state, { "GET /api/screens/connect-signin?a=li": () => own(state)() }));
+  const li = () => t.win.O01CONN.accounts().find((a) => a.id === "li");
+  await t.win.O01CONN.refresh();
+  assert.deepEqual([li().live, li().state, t.win.O01CONN.live("linkedin")], [false, "off", false]);
+  state = "connected";
+  const again = screen(base(state, { "GET /api/screens/connect-signin?a=li": () => own(state)() }));
+  await again.win.O01CONN.refresh();
+  const on = again.win.O01CONN.accounts().find((a) => a.id === "li");
+  assert.deepEqual([on.live, on.state, on.sample, again.win.O01CONN.live("linkedin")], [true, "ok", false, true]);
+  const sample = screen(base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) }));
+  await sample.win.O01CONN.refresh();
+  assert.equal(sample.win.O01CONN.live("linkedin"), false, "a sample row is never a real connection");
 });

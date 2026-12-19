@@ -31,10 +31,11 @@
   window.O01CONN = {
     /* state: ok, fresh, fixed (connected), off (not connected), down (stopped); live: connected for real; sample: true while the account is the drawing.
        refresh(): asks the servers once (never with nostore=1) and resolves when the answers are in; a "o01conn" event fires on window after each answer. */
-    /* the server serves no per-vendor account route (the messaging connector stands behind it): only the people search's status is asked */
-    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0]).then(() => window.O01CONN.accounts()),
-    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && UL.real ? ({ id, kind: "linkedin", state: ulLive() ? "ok" : "off", paused: !!CD.accounts.li.paused, sample: false, live: ulLive(), account: null, label: UL.acc ? `${window.APPSERVICE.networkHead} account connected through ${window.APPSERVICE.messagingName}` : null, since: UL.acc ? UL.acc.since : null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
-    live: kind => (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "linkedin" && !OFFLINE && ulLive()) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
+    /* the server serves no per-vendor account route (the messaging connector stands behind it): the people search's status and the
+       member's own network account (their connection row, read as the card "Your ... account" reads it) are asked */
+    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0, !ME.asked && !OFFLINE ? (ME.asked = true, loadMe()) : 0]).then(() => window.O01CONN.accounts()),
+    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && ME.d && !ME.d.sample ? ({ id, kind: "linkedin", state: ME.d.state === "connected" ? "ok" : ME.d.state === "not connected" ? "off" : "down", paused: !!CD.accounts.li.paused, sample: false, live: meLive(), account: null, label: meLive() ? `${window.APPSERVICE.networkHead} account connected` : null, since: null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
+    live: kind => (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "linkedin" && !OFFLINE && meLive()) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
   };
   const XX = () => window.O01X || (typeof window.O01 === "function" && window.APP ? window.O01(window.APP) : null);
   const isReal = () => { const x = XX(); return !!(x && x.crm && x.crm.mode === "real"); };
@@ -55,10 +56,8 @@
   /* the paid people search: GET /api/v3/people-search/status -> { live, cap }, no vendor call. Never with nostore=1. */
   const PS = { asked: false, answered: false, live: false, cap: null };
   function psStatus() { if (OFFLINE) return Promise.resolve(); return fetch("/api/v3/people-search/status").then(r => r.ok ? r.json() : null).then(j => { if (j && typeof j.live === "boolean") { PS.answered = true; told(); } if (j && j.live === true) { PS.live = true; PS.cap = Number.isFinite(+j.cap) && +j.cap > 0 ? +j.cap : null; told(); } }).catch(e => console.info("[app connections] people search status: " + (e && e.message || e))); }
-  /* the messaging account of a person: /api/v3/unipile/accounts, never with nostore=1 */
-  const UL = { asked: false, real: false, acc: null };
-  function ulAccounts() { if (OFFLINE) return Promise.resolve(); return getJson("/api/v3/unipile/accounts").then(j => { const li = (Array.isArray(j.accounts) ? j.accounts : []).filter(a => a && a.provider === "LINKEDIN"); UL.real = true; UL.acc = li.find(a => a.status === "connected") || li[0] || null; told(); }).catch(e => { console.info("[app connections] accounts: " + (e && e.message || e)); told(); }); }
-  const ulLive = () => !!(UL.real && UL.acc && UL.acc.status === "connected");
+  /* the network account of a person: the member's own connection row (the card "Your ... account" below reads it, ME) */
+  const meLive = () => !!(ME.d && !ME.d.sample && ME.d.state === "connected" && !CD.accounts.li.paused);
 
   /* ---------- the Connections page ---------- */
   const API = "/api/v3/connections";
@@ -254,13 +253,13 @@
   }
 
   /* ---------- the signed-in member's own network account: its connection row (GET /api/screens/connect-signin?a=li, the
-     member is the session's). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
+     member is the session's), the one source of the network account other screens read through window.O01CONN ("li"). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
      (the server takes the member from the session: the page names only the product) and opens it; the line is read again
      every 5 seconds until the account is connected or the link expires. Never with nostore=1. ---------- */
   const ME = { asked: false, d: null, failed: false, busy: false, msg: null, link: null, wait: null };
   const ME_STATE = { "connected": ["good", "Connected"], "stopped": ["bad", "Needs signing in again"], "out of date": ["bad", "Needs signing in again"], "not connected": ["warn", "Not connected"] };
   const loadMe = () => getJson("/api/screens/connect-signin?a=li").then(j => { ME.d = j && j.data || null; ME.failed = !ME.d; })
-    .catch(e => { ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); }).then(redraw);
+    .catch(e => { ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); }).then(() => { told(); redraw(); });
   function followMe(until) {
     clearTimeout(ME.wait);
     ME.wait = setTimeout(() => loadMe().then(() => { if (ME.d && ME.d.state === "connected") { ME.msg = { ok: true, t: "Connected." }; ME.link = null; return redraw(); } if (Date.now() < until) followMe(until); }), 5000);
