@@ -200,3 +200,26 @@ test("connect.link: one hosted sign-in link for the messaging account, through a
 test("channels: e-mail, the network's messages and its invitations", async () => {
   assert.deepEqual((await create({ env: env() }).channels({})).map((c) => c.id), ["email", "linkedin", "invitation"]);
 });
+
+test("repliedSince: a mail from that address, or a message from that person in a chat, since the time; reads only", async () => {
+  const c = create({ env: env() });
+  assert.deepEqual(await c.repliedSince({ channel: "email", to: "Ines.Vandaal@example.test", since: "2026-12-01T00:00:00.000Z" }), { replied: true });
+  assert.deepEqual(await c.repliedSince({ channel: "email", to: "ines.vandaal@example.test", since: "2026-12-03T00:00:00.000Z" }), { replied: false });
+  assert.deepEqual(await c.repliedSince({ channel: "linkedin", to: LI("inv-neliah-brustor"), since: "2026-12-01T00:00:00.000Z", account: "acc-li-ok" }), { replied: true });
+  assert.deepEqual(await c.repliedSince({ channel: "linkedin", to: LI("inv-bram-tolvaneer"), since: "2026-12-01T00:00:00.000Z", account: "acc-li-ok" }), { replied: false });
+  assert.ok(double.requests.some((r) => r.line === "GET /api/v1/chats/chat-001/messages"));
+  assert.equal(double.sendHits(), 0);
+});
+
+test("repliedSince reads a chat's messages page after page, newest first, and stops at the first one older than the time", async () => {
+  const c = create({ env: env() }), since = (t) => c.repliedSince({ channel: "linkedin", to: LI("inv-bram-tolvaneer"), since: t, account: "acc-li-ok" });
+  assert.deepEqual(await since("2026-11-29T00:00:00.000Z"), { replied: true }, "Bram's reply is on the second page");
+  double.requests.length = 0;
+  assert.deepEqual(await since("2026-12-01T00:00:00.000Z"), { replied: false });
+  assert.equal(double.requests.filter((r) => r.line === "GET /api/v1/chats/chat-002/messages").length, 2, "the second page holds an older message: no third");
+});
+
+test("repliedSince with two LinkedIn accounts and none named is refused, never guessed", async () => {
+  await assert.rejects(() => create({ env: env() }).repliedSince({ channel: "linkedin", to: LI("inv-neliah-brustor"), since: "2026-12-01T00:00:00.000Z" }),
+    (e) => e instanceof ConnectorError && e.code === "refused");
+});

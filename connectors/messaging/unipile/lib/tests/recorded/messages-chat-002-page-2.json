@@ -1,0 +1,32 @@
+{
+  "_about": "Invented: the second page of the chat with Bram (older messages), written by hand in the provider's documented shape.",
+  "object": "MessageList",
+  "items": [
+    {
+      "object": "Message",
+      "id": "msg-200",
+      "provider_id": "p-200",
+      "sender_id": "ACoAAinventedBram",
+      "text": "Invented: I would like to hear more.",
+      "attachments": [],
+      "account_id": "acc-li-ok",
+      "chat_id": "chat-002",
+      "chat_provider_id": "2-invented-002",
+      "timestamp": "2026-11-30T10:00:00.000Z",
+      "is_sender": 0,
+      "reactions": [],
+      "seen": 1,
+      "seen_by": {},
+      "hidden": 0,
+      "deleted": 0,
+      "edited": 0,
+      "is_event": 0,
+      "delivered": 1,
+      "behavior": null,
+      "original": "{}",
+      "sender_attendee_id": "att-bram",
+      "message_type": "MESSAGE"
+    }
+  ],
+  "cursor": null
+}

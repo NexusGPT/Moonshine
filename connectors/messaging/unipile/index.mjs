@@ -18,6 +18,12 @@
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail, LinkedIn messages and invitations
      live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
+     repliedSince({ channel, to, since, account? })
+                                  -> { replied }: whether `to` wrote back since `since`, read from the account the send
+                                    would go from: an e-mail from that address (GET /api/v1/emails), or a message from
+                                    that person in a chat (GET /api/v1/chats, then GET /api/v1/chats/<id>/messages, newest
+                                    first, until a message older than `since`); at most REPLY_PAGES pages of each list,
+                                    else it throws unavailable. Reads only.
      connect.test({ key? })       -> { state: "connected" } when the key opens the account list and one account is
                                     signed in; else { state: "failed", reason }
      connect.link({})             -> { url, expiresAt }: one hosted sign-in link (POST /api/v1/hosted/accounts/link),
@@ -41,6 +47,9 @@ import { toIsoTime } from "./lib/time.mjs";
 export const CHANNELS = Object.freeze([["email", "E-mail"], ["linkedin", "LinkedIn messages"], ["invitation", "Invitations"]].map(([id, label]) => Object.freeze({ id, label })));
 const MAIL_TYPES = new Set(["OUTLOOK", "GOOGLE_OAUTH", "GOOGLE", "MAIL", "IMAP"]);
 const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]), invitation: new Set(["LINKEDIN"]) };
+/* the most pages of mails or chats a reply check reads before it gives up (unavailable): the caller then holds its step */
+const REPLY_PAGES = 10;
+const after = (at, since) => Date.parse(toIsoTime(at)) >= Date.parse(since);
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -99,6 +108,24 @@ export default function create({ env = process.env } = {}) {
     if (pick.length > 1) throw new ConnectorError("refused", `${pick.length} ${what} accounts are signed in: name the account to send from`);
     if (!pick.length) throw new ConnectorError("not-connected", `no ${what} account is signed in: open Connections`);
     return pick[0];
+  }
+
+  /** Whether a chat holds a message from the other person since `since`: its messages newest first, page after page, until one
+      older than `since` or the last page; more than REPLY_PAGES pages throws unavailable (the caller holds its step). */
+  async function repliedIn(s, chatId, since) {
+    let cursor;
+    for (let page = 0; page < REPLY_PAGES; page++) {
+      const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chatId)}/messages`, { query: { limit: PAGE_SIZE, cursor }, what: "the messages of one chat" });
+      if (!Array.isArray(msgs.items)) throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
+      for (const m of msgs.items) {
+        if (!m) continue;
+        if (!after(m.timestamp, since)) return false;
+        if (!m.is_sender) return true;
+      }
+      if (!msgs.cursor) return false;
+      cursor = msgs.cursor;
+    }
+    throw new UnipileAdapterError("unavailable", `more than ${REPLY_PAGES} pages of one chat to read for a reply check`);
   }
 
   /** The person `to` names: a profile link is looked up with the account; anything else is the provider's id already. */
@@ -248,6 +275,38 @@ export default function create({ env = process.env } = {}) {
 
     async live() {
       return { live: liveSendsOn(env) };
+    },
+
+    async repliedSince(input) {
+      const { channel, to, since, account } = input ?? {};
+      if (!TYPES[channel]) throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
+      if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a reply check needs a person");
+      if (typeof since !== "string" || !ISO_RE.test(since)) throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
+      const s = await connected();
+      try {
+        const from = await senderFor(s, channel, account);
+        const who = channel === "email" ? null : await personFor(s, from, to);
+        let cursor;
+        for (let page = 0; page < REPLY_PAGES; page++) {
+          const list = channel === "email"
+            ? await call(s, "/api/v1/emails", { query: { account_id: from.id, from: to, after: since, limit: PAGE_SIZE, cursor }, what: "the mails of one person" })
+            : await call(s, "/api/v1/chats", { query: { account_id: from.id, after: since, limit: PAGE_SIZE, cursor }, what: "the chats since a time" });
+          if (!Array.isArray(list.items)) throw new UnipileAdapterError("internal", "Unipile answered without a list");
+          for (const x of list.items) {
+            if (channel === "email") {
+              if (String(x?.from_attendee?.identifier ?? "").trim().toLowerCase() === to.trim().toLowerCase() && after(x.date, since)) return { replied: true };
+              continue;
+            }
+            if (x?.attendee_provider_id !== who.id || typeof x.id !== "string") continue;
+            if (await repliedIn(s, x.id, since)) return { replied: true };
+          }
+          if (!list.cursor) return { replied: false };
+          cursor = list.cursor;
+        }
+        throw new UnipileAdapterError("unavailable", `more than ${REPLY_PAGES} pages to read for one reply check`);
+      } catch (e) {
+        throw connectorError(e);
+      }
     },
   };
 }
