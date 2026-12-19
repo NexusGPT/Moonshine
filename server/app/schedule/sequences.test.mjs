@@ -10,8 +10,9 @@ import { runSequences } from "./sequences.mjs";
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
 
-/* "@members": the members by user id, { <user id>: { id, name, accounts: [connection rows] } }: the job's two reads of them */
-function memoryDb({ "@members": members = {}, ...docs }) {
+/* "@members": the members by user id, { <user id>: { id, name, accounts: [connection rows] } }: the job's two reads of them;
+   "@sectors": the copy of the CRM, { <request number>: the sector of its client } */
+function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs }) {
   const rows = new Map(Object.entries(docs).map(([key, value]) => [key, { value, at: "0" }]));
   const byId = new Map(Object.values(members).map((m) => [m.id, m]));
   let n = 0;
@@ -26,6 +27,7 @@ function memoryDb({ "@members": members = {}, ...docs }) {
       }
       if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
+      if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
       return { rows: [] };
     },
   };
@@ -159,5 +161,19 @@ test("a sequence with no owner, or an owner who is not a member, waits", async (
     await run(db, m);
     assert.equal(m.sends.length, 0);
     assert.equal(runOf(db).held, why);
+  }
+});
+
+test("{sector} is the sector of the need's client, read by ids through the need's CRM request; a need with none waits", async () => {
+  const steps = [{ ch: "out", d: 0, b: "Hello {first}, a {title} role in {sector}." }];
+  const need = (boId) => ({ "x.needs": { v: "1.1", d: [{ uid: "n-1", need: "Planner", client: "Invented Grid", state: "open", ...(boId ? { boId } : {}) }] }, "@sectors": { 7: "energy grid", 8: "-1" } });
+  const db = world({ steps, need: 0, needId: "n-1" }, need("opportunity:7")), m = messaging();
+  await run(db, m);
+  assert.deepEqual(m.sends.map((x) => x.text), ["Hello Ysolde, a Planner role in energy grid."]);
+  for (const boId of [null, "opportunity:8", "opportunity:9"]) {
+    const other = world({ steps, need: 0, needId: "n-1" }, need(boId)), m2 = messaging();
+    await run(other, m2);
+    assert.equal(m2.sends.length, 0, `${boId}: a need made by hand names its client by name only; "-1" is none; a request the copy does not hold`);
+    assert.equal(runOf(other).held, "no value for {sector}");
   }
 });

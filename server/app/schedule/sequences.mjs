@@ -19,8 +19,9 @@
        or that need is closed;
      - the person is not one person of the documents "data", "x.found" and "x.found.<k>" by their own id;
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
-     - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need and
-       {me}, the first name of the owner (their member row), have one here; {sector} has none;
+     - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need,
+       {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
+       the owner (their member row);
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network.
    Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" },
    on the version read only (docs.mjs), so two writers never send one step twice; then send({ channel, to, text }). The
@@ -101,6 +102,23 @@ async function ownersOf(db, D, due) {
   return out;
 }
 
+/* The sector of a need's client, by ids only: the need's CRM request (boId "opportunity:<n>", screen-need.js createFromCopy),
+   its client (company_id), and that client's sector in the copy of the CRM, the field the Client screen shows as its sector
+   (crm-copy/read/client.mjs). Not the request's snapshot kept on the need (bq), not a client found by its name. */
+const SECTOR_SQL = `select c.expertise_area as sector from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null
+  where o.crm_id = $1 and o.removed_at is null`;
+async function sectorOf(db, need) {
+  const id = /^opportunity:(.+)$/.exec(str(need?.boId))?.[1];
+  if (!id) return "";
+  try {
+    const { rows } = await db.query(SECTOR_SQL, [id]), v = rows.length === 1 ? str(rows[0].sector) : "";
+    return v === "-1" ? "" : v; /* the CRM's "-1" is none (screen-need.js bqSnap) */
+  } catch (e) {
+    if (e?.pgCode === "42P01" || e?.code === "42P01") return ""; /* no copy of the CRM */
+    throw e;
+  }
+}
+
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
 function needOf(s, needs) {
   if (s.need == null) return { need: null };
@@ -118,7 +136,7 @@ function addressOf(p, channel) {
 }
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
-function planOf(s, run, d, { needs, people, offered, owners, live }) {
+function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
   if (s.owner == null) return { why: "made before sequences kept their owner: make the sequence again" };
   const owner = owners.get(String(s.owner));
@@ -133,7 +151,7 @@ function planOf(s, run, d, { needs, people, offered, owners, live }) {
   const step = s.steps[d.i], channel = (CHANNEL_OF[step.ch] ?? []).find((id) => offered.has(id));
   if (!channel) return { why: `the messaging connector offers no channel for ${step.ch} steps` };
   const pos = (Array.isArray(p.positions) && p.positions[0]) || {};
-  const t = textOf(step, { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(n.need?.need), me: str(owner.name).split(/\s+/)[0] });
+  const t = textOf(step, { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(n.need?.need), sector: (n.need && sectors.get(n.need)) || "", me: str(owner.name).split(/\s+/)[0] });
   if (t.why) return t;
   const to = addressOf(p, channel);
   if (!to) return { why: channel === "email" ? "no e-mail address" : "no profile link" };
@@ -154,6 +172,8 @@ export async function runSequences({ db, messaging, now }) {
   const needs = inner((await readDoc(db, "x.needs"))?.value);
   const ctx = { live, owners: await ownersOf(db, D0, due), needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
     offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map((c) => c.id) : []) };
+  ctx.sectors = new Map();
+  for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
   const plans = due.map((d) => ({ ...d, ...planOf(D0.list.find((s) => s.id === d.seq), D0.runs?.[d.seq]?.[d.person], d, ctx) }));
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   let claimed = [], held = [];
