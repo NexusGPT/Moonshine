@@ -56,9 +56,9 @@ export default {
     connectedWith: {
       required: false,
       input: z.object({ to: z.string().min(1), account: z.string().min(1).optional() }).strict(),
-      output: z.object({ connected: z.boolean() }).strict(),
+      output: z.object({ connected: z.boolean(), invited: z.boolean().optional() }).strict(),
       example: { to: "https://www.linkedin.com/in/inv-ines-vandaal" },
-      words: "optional: whether the person `to` is a connection of the account on the network now (an invitation accepted); not-connected when the connector has no key or no sign-in yet",
+      words: "optional: whether the person `to` is a connection of the account on the network now (an invitation accepted), and whether an invitation of the account to them waits (invited); not-connected when the connector has no key or no sign-in yet",
     },
   },
 };

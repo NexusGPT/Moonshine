@@ -18,8 +18,10 @@
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail, LinkedIn messages and invitations
      live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
-     connectedWith({ to, account? })  -> { connected }: whether the profile `to` links to is a connection of the account
-                                    (the profile lookup); a provider id cannot be looked up this way: false. Reads only.
+     connectedWith({ to, account? })  -> { connected, invited }: whether the profile `to` links to is a connection of the
+                                    account, and whether the account's invitation to them waits (the profile lookup's
+                                    network_distance FIRST_DEGREE; invitation { type SENT, status PENDING }); a provider id
+                                    cannot be looked up this way: both false. Reads only.
      repliedSince({ channel, to, since, account? })
                                   -> { replied }: whether `to` wrote back since `since`, read from the account the send
                                     would go from: an e-mail from that address (GET /api/v1/emails), or a message from
@@ -136,7 +138,7 @@ export default function create({ env = process.env } = {}) {
     if (!m) return { id: to, connected: null };
     const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, { query: { account_id: account.id }, what: "a LinkedIn profile" });
     if (typeof p.provider_id !== "string" || !p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
-    return { id: p.provider_id, connected: p.network_distance === "FIRST_DEGREE" };
+    return { id: p.provider_id, connected: p.network_distance === "FIRST_DEGREE", invited: p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" };
   }
 
   async function chatThreads(s, account) {
@@ -284,7 +286,8 @@ export default function create({ env = process.env } = {}) {
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a connection check needs a person");
       const s = await connected();
       try {
-        return { connected: (await personFor(s, await senderFor(s, "linkedin", account), to)).connected === true };
+        const who = await personFor(s, await senderFor(s, "linkedin", account), to);
+        return { connected: who.connected === true, invited: who.invited === true };
       } catch (e) {
         throw connectorError(e);
       }

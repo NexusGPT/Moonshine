@@ -468,12 +468,13 @@ test("a message that waits for an accepted invitation goes only once the connect
   m.checked = []; m.connectedWith = async (q) => { m.checked.push(q); return { connected: accepted }; };
   await run(db, m);
   assert.deepEqual(m.sends, [{ channel: "invitation", to: LINK, text: "Hello Ysolde, can we connect?", account: "acc-li-1" }]);
+  assert.equal(m.checked.length, 1, "asked once before the invitation: not connected, not invited");
   await run(db, m, new Date("2026-12-14T09:30:00Z"));
-  assert.deepEqual(m.checked, [{ to: LINK, account: "acc-li-1" }], "asked with the address and the account the invitation went with");
+  assert.deepEqual(m.checked[1], { to: LINK, account: "acc-li-1" }, "asked with the address and the account the invitation went with");
   assert.equal(m.sends.length, 1);
   assert.equal(runOf(db).held, "waiting for the invitation to be accepted");
   await run(db, m, new Date("2026-12-14T15:00:00Z"));
-  assert.equal(m.checked.length, 1, "asked again a day later, not at every run");
+  assert.equal(m.checked.length, 2, "asked again a day later, not at every run");
   accepted = true;
   await run(db, m, new Date("2026-12-15T09:31:00Z"));
   assert.deepEqual(m.sends.map((x) => x.channel), ["invitation", "linkedin"], "the own accounts' connector names its network messages linkedin");
@@ -498,4 +499,43 @@ test("a network message to a person who is not a connection (not-yet) is not rec
   assert.equal(runOf(db).held, "not connected on LinkedIn yet: a message can go once they accept");
   await run(db, m, new Date("2026-12-09T15:00:00Z"));
   assert.equal(m.sends.length, 1, "not asked again the same day");
+});
+/* An invitation step about to go for real, with the connector's answer about the person (connectedWith). */
+const inviting = (answer, send = SENT) => {
+  const m = asking(() => ({ replied: false }));
+  m.channels = async () => ["email", "linkedin", "invitation"].map((id) => ({ id, label: id }));
+  m.checked = []; m.connectedWith = async (q) => { m.checked.push(q); return answer(m.checked.length); };
+  const answerSend = m.send; m.send = async (x) => (x.channel === "invitation" ? (m.sends.push(x), send(x)) : answerSend(x));
+  return m;
+};
+
+test("an invitation to a person already connected is not sent: the step is done and accepted, and the next one goes after its reply check", async () => {
+  const db = world({ steps: INVITE }, OWNED), m = inviting(() => ({ connected: true, invited: false }));
+  await run(db, m);
+  assert.equal(m.sends.length, 0, "no invitation to a connection");
+  assert.deepEqual(m.checked, [{ to: LINK, account: "acc-li-1" }]);
+  assert.equal(runOf(db).steps[0].already, "connected");
+  assert.equal(runOf(db).accepted, true);
+  assert.equal(db.doc("x.sequences").d.list[0].sent, 0, "not counted as sent");
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.deepEqual(m.sends.map((x) => x.channel), ["linkedin"]);
+  assert.equal(m.asked.length, 1, "the reply check still ran");
+});
+
+test("an invitation to a person already invited is not sent again: the step counts as sent and waits for acceptance as usual", async () => {
+  const db = world({ steps: INVITE }, OWNED), m = inviting(() => ({ connected: false, invited: true }));
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).steps[0].already, "invited");
+  assert.equal(runOf(db).steps[0].dry, false);
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "waiting for the invitation to be accepted");
+});
+
+test("an invitation the provider refuses for another reason stays failed", async () => {
+  const db = world({ steps: INVITE }, OWNED), m = inviting(() => ({ connected: false, invited: false }), () => { throw new ConnectorError("refused", "Unipile refused a LinkedIn invitation (422): cannot_resend_yet"); });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.match(runOf(db).steps[0].failed, /cannot_resend_yet/);
 });

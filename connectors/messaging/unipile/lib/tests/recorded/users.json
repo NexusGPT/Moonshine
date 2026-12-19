@@ -1,5 +1,5 @@
 {
-  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet.",
+  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet, one with an invitation of the account waiting.",
   "inv-neliah-brustor": {
     "object": "UserProfile",
     "provider": "LINKEDIN",
@@ -19,5 +19,19 @@
     "last_name": "Tolvaneer",
     "is_relationship": false,
     "network_distance": "SECOND_DEGREE"
+  },
+  "inv-liora-penhallow": {
+    "object": "UserProfile",
+    "provider": "LINKEDIN",
+    "provider_id": "ACoAAinventedLiora",
+    "public_identifier": "inv-liora-penhallow",
+    "first_name": "Liora",
+    "last_name": "Penhallow",
+    "is_relationship": false,
+    "network_distance": "SECOND_DEGREE",
+    "invitation": {
+      "type": "SENT",
+      "status": "PENDING"
+    }
   }
 }

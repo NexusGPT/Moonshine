@@ -221,8 +221,9 @@ test("repliedSince reads a chat's messages page after page, newest first, and st
 
 test("connectedWith: the profile lookup tells whether the person is a connection of the account; reads only", async () => {
   const c = create({ env: env() });
-  assert.deepEqual(await c.connectedWith({ to: LI("inv-neliah-brustor"), account: "acc-li-ok" }), { connected: true });
-  assert.deepEqual(await c.connectedWith({ to: LI("inv-bram-tolvaneer"), account: "acc-li-ok" }), { connected: false });
+  assert.deepEqual(await c.connectedWith({ to: LI("inv-neliah-brustor"), account: "acc-li-ok" }), { connected: true, invited: false });
+  assert.deepEqual(await c.connectedWith({ to: LI("inv-bram-tolvaneer"), account: "acc-li-ok" }), { connected: false, invited: false });
+  assert.deepEqual(await c.connectedWith({ to: LI("inv-liora-penhallow"), account: "acc-li-ok" }), { connected: false, invited: true }, "an invitation of the account waits");
   await assert.rejects(() => c.connectedWith({ to: LI("inv-bram-tolvaneer") }), (e) => e instanceof ConnectorError && e.code === "refused", "two accounts, none named");
   assert.equal(double.sendHits(), 0);
 });

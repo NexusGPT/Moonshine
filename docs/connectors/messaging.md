@@ -49,10 +49,10 @@ optional: whether the person `to` wrote back on this channel since a time; `not-
 
 ### connectedWith() (optional)
 
-optional: whether the person `to` is a connection of the account on the network now (an invitation accepted); `not-connected` when the connector has no key or no sign-in yet. A step of a sequence that waits for an accepted invitation goes only once it answers true; a connector without it, or one that answers false, keeps the step waiting (asked once a day).
+optional: whether the person `to` is a connection of the account on the network now (an invitation accepted), and whether an invitation of the account to them waits (invited); `not-connected` when the connector has no key or no sign-in yet. A step of a sequence that waits for an accepted invitation goes only once it answers true; a connector without it, or one that answers false, keeps the step waiting (asked once a day). Before an invitation goes for real, the sequences job asks it too: a person already connected gets no invitation (the step counts as done and accepted), one already invited gets none again (the step counts as sent).
 
 - input: `{ to: text, account: text (optional) }`
-- answer: `{ connected: true or false }`
+- answer: `{ connected: true or false, invited: true or false (optional) }`
 
 ## Errors
 
