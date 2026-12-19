@@ -539,3 +539,10 @@ test("an invitation the provider refuses for another reason stays failed", async
   assert.equal(m.sends.length, 1);
   assert.match(runOf(db).steps[0].failed, /cannot_resend_yet/);
 });
+
+test("a live invitation through a connector that cannot tell who is already connected waits: it is never sent blind", async () => {
+  const db = world({ steps: INVITE }, OWNED), m = messaging(SENT, ["email", "linkedin", "invitation"], true);
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "this connection can't confirm who is already connected");
+});

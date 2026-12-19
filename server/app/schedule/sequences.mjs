@@ -25,7 +25,8 @@
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
      - an invitation about to go for real is first checked (connectedWith): a person already connected gets none (the step is
        recorded done, already: "connected", and the run accepted), one already invited gets none again (recorded as sent,
-       already: "invited", and waits for acceptance); neither counts in the sent count or the day's limits;
+       already: "invited", and waits for acceptance); neither counts in the sent count or the day's limits; a connector that
+       cannot tell (no connectedWith) holds the invitation, never sends it blind;
      - a step that waits for an accepted invitation (a condition) goes only once the connector says the person is connected
        (connectedWith, asked with the address and account the step before went with, once a day; then run.accepted): the
        dry-run connector never says so, so a dry run stops there; a connector that cannot tell keeps it waiting;
@@ -234,9 +235,9 @@ async function replyOf(messaging, run, { offered }) {
 }
 /** Before an invitation goes for real: is the person a connection already, or invited already (connectedWith)? The plan's
     already ("connected": no invitation, the step done and accepted; "invited": none again, the step counts as sent and waits
-    for acceptance as usual), or its hold when the check fails. A connector that cannot tell sends the invitation as before. */
+    for acceptance as usual), or its hold when the check fails or the connector cannot tell (no connectedWith). */
 async function relationOf(messaging, p) {
-  if (typeof messaging.connectedWith !== "function") return { relationChecked: true };
+  if (typeof messaging.connectedWith !== "function") return { why: "this connection can't confirm who is already connected" };
   try {
     const a = await messaging.connectedWith({ to: p.to, ...(p.account ? { account: p.account } : {}) });
     return { relationChecked: true, ...(a?.connected === true ? { already: "connected" } : a?.invited === true ? { already: "invited" } : {}) };
