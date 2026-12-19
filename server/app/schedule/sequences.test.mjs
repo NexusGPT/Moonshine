@@ -72,7 +72,7 @@ test("the job reads the screen's { v, d } document; with real sending off every 
   assert.equal(out.ok, true, out.note);
   assert.deepEqual(m.sends, [{ channel: "email", to: "ysolde.vantreck@example.test", text: "Hello Ysolde, a planner role." }]);
   assert.equal(db.doc("x.sequences").v, 1, "written back in the envelope it was read in");
-  assert.deepEqual(runOf(db).steps[0], { ch: "out", at: "12:03", on: WEDNESDAY.toISOString(), dry: true, by: "timer" });
+  assert.deepEqual(runOf(db).steps[0], { ch: "out", at: "12:03", on: WEDNESDAY.toISOString(), dry: true, by: "timer", channel: "email", to: "ysolde.vantreck@example.test" });
   await run(db, m, new Date("2026-12-14T09:03:00Z"));
   assert.deepEqual(m.sends.map((x) => x.text), ["Hello Ysolde, a planner role.", "Ysolde, a follow-up."], "the dry run of step 1 moves the person to step 2");
   assert.equal(runOf(db).steps[1].dry, true);
@@ -348,7 +348,7 @@ test("an e-mail to an address the CRM marks do not contact is not sent", async (
 });
 
 /* Step 1 went for real five days ago; step 2 is due. The connector answers whether the person wrote back since. */
-const SENT_STEP1 = { "roster-1": { steps: { 0: { ch: "out", at: "12:03", on: "2026-12-04T11:03:00.000Z", dry: false, by: "timer" } } } };
+const SENT_STEP1 = { "roster-1": { steps: { 0: { ch: "out", at: "12:03", on: "2026-12-04T11:03:00.000Z", dry: false, by: "timer", channel: "email", to: "ysolde.vantreck@example.test", account: "acc-ol-1" } } } };
 const asking = (replied) => { const m = messaging(SENT, undefined, true); m.asked = []; m.repliedSince = async (q) => { m.asked.push(q); return replied(q); }; return m; };
 
 test("before a later step, the connector is asked once whether the person wrote back: a reply stops them, no reply lets the step go", async () => {
@@ -392,4 +392,15 @@ test("a later step is claimed only when its reply check ran in this run: one fre
   assert.equal(m.asked.length, 25, "the 25 that may go this run are asked, no more");
   assert.equal(m.sends.length, 24);
   assert.equal(db.doc("x.sequences").d.runs.s1["roster-26"].steps[1], undefined, "the 26th was not checked: it waits for the next run");
+});
+
+test("the reply check asks with the address and the account the first real send went with; a record without them holds the step", async () => {
+  const moved = world({}, OWNED, [{ ...YSOLDE, email: "ysolde.new@example.test" }], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: false }));
+  await run(moved, m);
+  assert.deepEqual(m.asked, [{ channel: "email", to: "ysolde.vantreck@example.test", since: "2026-12-04T11:03:00.000Z", account: "acc-ol-1" }], "the address the first step went to, not the one on the profile now");
+  const runs = structuredClone(SENT_STEP1); delete runs["roster-1"].steps[0].account;
+  const unknown = world({}, OWNED, [YSOLDE], runs), n = asking(() => ({ replied: false }));
+  await run(unknown, n);
+  assert.equal(n.asked.length + n.sends.length, 0);
+  assert.equal(runOf(unknown).held, "could not check for a reply: the first send's address or account is not known");
 });

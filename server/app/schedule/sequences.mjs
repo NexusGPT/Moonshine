@@ -10,8 +10,9 @@
    claimed whose answer was not written) or a failed one holds the person: the timer never sends that step again. A
    sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. A person
    whose stage is Replied or later (the screen's "Stopped: person replied"), or who wrote back since the sequence's first real
-   send to them (the connector's repliedSince, asked once for each later step about to go, on each channel a real send reached
-   them on), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
+   send to them (the connector's repliedSince, asked once for each later step about to go, on each kind of channel a real send
+   reached them on, with the address and the account that first send went with: each record keeps its channel, to and
+   account), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
    step that was not checked in this run (replyChecked) is never claimed: it waits for the next run. The step is held,
    not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes), when:
      - the rule "Ask me before each send" (rules[3]) is on;
@@ -193,18 +194,20 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
 
 /** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
 const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
-/** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied). */
-async function replyOf(messaging, s, run, person, { offered, owners }) {
-  const real = Object.values(run?.steps ?? {}).filter(went);
+/** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
+    Asked of the address and the account the first real send on each kind of channel went with, as its record keeps them; a
+    record that does not keep them holds the step (the connector would have to guess). */
+async function replyOf(messaging, run, { offered }) {
+  const real = Object.values(run?.steps ?? {}).filter(went).sort((a, b) => Date.parse(a.on) - Date.parse(b.on));
   if (!real.length) return null;
   if (typeof messaging.repliedSince !== "function") return { why: "the messaging connector cannot tell whether they replied" };
-  const since = real.map((r) => r.on).sort()[0], owner = owners.get(String(s.owner));
-  for (const ch of new Set(real.map((r) => (r.ch === "out" ? "out" : "msg")))) {
-    const channel = CHANNEL_OF[ch].find((id) => offered.has(id)), to = channel && addressOf(person, channel);
-    const line = owner?.accounts.find((a) => a.product === PRODUCT_OF[channel] && a.state === "connected" && a.messagingAccountId && !a.sample);
+  const since = real[0].on, firsts = new Map();
+  for (const r of real) if (!firsts.has(r.ch === "out" ? "out" : "msg")) firsts.set(r.ch === "out" ? "out" : "msg", r);
+  for (const [kind, r] of firsts) {
+    const channel = kind === "out" ? r.channel : CHANNEL_OF.msg.find((id) => offered.has(id));
     try {
-      if (!to) throw new Error(`no ${channel ?? ch} address`);
-      if ((await messaging.repliedSince({ channel, to, since, ...(line ? { account: line.messagingAccountId } : {}) }))?.replied === true) return { why: "the person replied", stop: true };
+      if (!r.to || !r.account || !channel) throw new Error("the first send's address or account is not known");
+      if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true) return { why: "the person replied", stop: true };
     } catch (e) {
       return { why: `could not check for a reply: ${String(e?.message ?? e).split("\n")[0]}` };
     }
@@ -253,8 +256,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const k = LIMIT_OF[p.ch] ?? p.ch;
     if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX) continue;
     used0[k] += 1; going += 1;
-    const s = D0.list.find((x) => x.id === p.seq);
-    if (p.i > 0) Object.assign(p, await replyOf(messaging, s, D0.runs?.[p.seq]?.[p.person], ctx.people.get(p.person), ctx), { replyChecked: true });
+    if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true });
   }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
@@ -274,7 +276,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked)) continue;
       used[k] += 1;
       delete r.held;
-      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer" };
+      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer", channel: p.channel, to: p.to, ...(p.account ? { account: p.account } : {}) };
       claimed.push(p);
     }
     return claimed.length || held.length ? V : null;
