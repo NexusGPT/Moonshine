@@ -2,7 +2,7 @@
 
      crm-copy   the CRM copy's tick (crm-copy.mjs)
      searches   the scheduled searches of x.searches start their runs (searches.mjs)
-     sequences  the due steps of x.sequences write dry-run sends (sequences.mjs)
+     sequences  the due steps of x.sequences go through the messaging connector, or wait with a reason (sequences.mjs)
      connections-hourly-check   each connected own account of x.connections is tested; a failed one is written down (connections-check.mjs)
 
    createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of

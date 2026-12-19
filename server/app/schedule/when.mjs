@@ -11,7 +11,7 @@
      step is the first not recorded. Step 1 is due at once; a later step is due its d days after the day of the step
      before, from 09:00 (screen-sequences.js: "every later step at 09:00"). A step with a condition ("Once the
      invitation is accepted") waits: a dry run never sees an acceptance. A stopped person has nothing due.
-   inWindow(now): sends go between 09:00 and 17:00 (screen-sequences.js WIN). */
+   WINDOW: sends go between 09:00 and 17:00 (screen-sequences.js WIN), Brussels time (sequences.mjs). */
 
 const DAY_MS = 864e5;
 export const WINDOW = Object.freeze(["09:00", "17:00"]);
@@ -65,11 +65,6 @@ export function searchDue(f, { since, now, anchor } = {}) {
     for (const h of hours) { const x = at(day, h); if (inside(x)) return x; }
   }
   return null;
-}
-
-export function inWindow(now) {
-  const m = now.getHours() * 60 + now.getMinutes(), [s, e] = WINDOW.map((v) => { const [h, mi] = hm(v); return h * 60 + mi; });
-  return m >= s && m <= e;
 }
 
 export function stepDue(sequence, run, now) {

@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDue, stepDue, inWindow } from "./when.mjs";
+import { searchDue, stepDue } from "./when.mjs";
 
 const at = (s) => new Date(s); /* local time: the screens draw the schedule in the server's local time too */
 
@@ -53,13 +53,6 @@ test("once: an ISO day or the screen's '1 December' form", () => {
 test("a schedule the job cannot read is never due", () => {
   for (const f of [null, {}, { rep: "day", n: 1 }, { rep: "year", n: 1, at: "09:00" }, { rep: "week", n: 1, days: [], at: "09:00" }])
     assert.equal(searchDue(f, { since: at("2026-12-01T00:00"), now: at("2026-12-09T23:00") }), null, JSON.stringify(f));
-});
-
-test("the send window is 09:00 to 17:00", () => {
-  assert.equal(inWindow(at("2026-12-09T08:59")), false);
-  assert.equal(inWindow(at("2026-12-09T09:00")), true);
-  assert.equal(inWindow(at("2026-12-09T16:59")), true);
-  assert.equal(inWindow(at("2026-12-09T17:01")), false);
 });
 
 const seq = { id: "s1", state: "active", steps: [{ ch: "out", d: 0, b: "a" }, { ch: "out", d: 4, b: "b" }, { ch: "msg", d: 3, b: "c", cond: "Once the invitation is accepted" }] };

@@ -12,7 +12,8 @@ import { JOB_NAMES, createRunner, startSchedule, stopSchedule } from "../index.m
 import { scratchDatabase, putDoc, getDoc } from "./_scratch.mjs";
 
 const FIXTURE_SETTINGS = "server/connectors/fixtures/settings.yaml";
-const NOW = new Date(2026, 11, 9, 12, 3); /* Wednesday 9 December 2026, 12:03 local: inside the send window */
+const NOW = new Date(2026, 11, 9, 12, 3); /* Wednesday 9 December 2026, 12:03 local */
+const SEQ_NOW = new Date("2026-12-09T11:03:00Z"); /* the same Wednesday, 12:03 in Brussels: inside the send window, which is Brussels time */
 const DAYS = (n) => new Date(NOW.getTime() - n * 864e5).toISOString();
 
 let scratch, db, settings, timer, messaging, peopleSearch, sends;
@@ -25,17 +26,19 @@ const SEARCHES = () => [
 ];
 const SEQUENCES = () => ({
   list: [
-    { id: "s1", name: "Planners, first touch", need: 0, state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
+    { id: "s1", name: "Planners, first touch", need: 0, needId: "need-planners", state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
     { id: "s2", name: "Paused one", need: 0, state: "paused", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }] },
   ],
   enrolled: { s1: ["roster-1", "roster-2", "roster-3"], s2: ["roster-4"] },
   runs: { s1: {
-    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: true } } }, /* step 2 due since 09:00 today */
+    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false } } }, /* sent for real; step 2 due since 09:00 today */
     "roster-2": { steps: { 0: { ch: "out", at: "15:57", on: DAYS(0), dry: true } } }, /* step 2 due in 4 days */
     "roster-3": { steps: { 0: { ch: "out", at: "16:00", on: DAYS(6), dry: true } }, stopped: true },
   } },
   tests: [],
 });
+const NEEDS = () => ({ v: "1.1", d: [{ uid: "need-planners", need: "Planner", client: "Invented Client", state: "open" }] });
+const DATA = () => ({ v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test" }, { id: "roster-2", firstName: "Bram" }] } });
 
 describe("the job registry", () => {
   before(async () => {
@@ -47,7 +50,7 @@ describe("the job registry", () => {
     scratch = await scratchDatabase(); db = scratch.db;
   });
   after(async () => { await stopSchedule(); if (scratch) await scratch.drop(); });
-  beforeEach(async () => { sends = []; await putDoc(db, "x.searches", SEARCHES()); await putDoc(db, "x.sequences", SEQUENCES()); });
+  beforeEach(async () => { sends = []; await putDoc(db, "x.searches", SEARCHES()); await putDoc(db, "x.sequences", SEQUENCES()); await putDoc(db, "x.needs", NEEDS()); await putDoc(db, "data", DATA()); });
 
   const connectors = () => ({ "scheduled-jobs": timer, messaging, "people-search": peopleSearch });
   const deps = () => ({ db, connectors: connectors(), settings, now: () => NOW, crm: { mode: "sample" } });
@@ -78,28 +81,28 @@ describe("the job registry", () => {
   });
 
   it("a sequence step due now writes one dry-run send and moves its enrolment", async () => {
-    await startSchedule(deps());
+    await startSchedule({ ...deps(), now: () => SEQ_NOW });
     const before = await getDoc(db, "x.sequences");
     const r = await timer.connector.tick("sequences");
     assert.doesNotThrow(() => jobResult.parse(r));
     assert.equal(r.ok, true, r.note);
     assert.equal(sends.length, 1, JSON.stringify(sends));
-    assert.equal(sends[0].to, "roster-1"); assert.equal(sends[0].channel, "email"); assert.ok(!/\{first\}/.test(sends[0].text));
+    assert.deepEqual(sends[0], { channel: "email", to: "ysolde.vantreck@example.test", text: "Ysolde, a short follow-up." });
     const after = await getDoc(db, "x.sequences");
     assert.notEqual(after.at, before.at, "a page holding the older version gets the conflict answer of the state route");
     const D = after.value, rec = D.runs.s1["roster-1"].steps[1];
-    assert.equal(rec.dry, true); assert.equal(rec.ch, "out"); assert.equal(rec.on, NOW.toISOString()); assert.equal(rec.at, "12:03");
+    assert.equal(rec.dry, true); assert.equal(rec.ch, "out"); assert.equal(rec.on, SEQ_NOW.toISOString()); assert.equal(rec.at, "12:03");
     assert.deepEqual(D.runs.s1["roster-2"], SEQUENCES().runs.s1["roster-2"]);
     assert.deepEqual(D.runs.s1["roster-3"], SEQUENCES().runs.s1["roster-3"]);
     assert.equal(D.runs.s2, undefined, "a paused sequence sends nothing");
-    assert.equal(D.list[0].sent, 4, "the screen's count: one per step recorded");
+    assert.equal(D.list[0].sent, 3, "a dry run is not counted as sent");
     const again = await timer.connector.tick("sequences");
     assert.equal(again.ok, true);
     assert.equal(sends.length, 1, "a step recorded is never sent again");
   });
 
   it("outside the send window nothing goes", async () => {
-    const run = createRunner({ ...deps(), now: () => new Date(2026, 11, 9, 20, 0) });
+    const run = createRunner({ ...deps(), now: () => new Date("2026-12-09T19:00:00Z") }); /* 20:00 in Brussels */
     const r = await run("sequences");
     assert.equal(r.ok, true);
     assert.equal(sends.length, 0);

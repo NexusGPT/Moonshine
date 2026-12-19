@@ -90,7 +90,8 @@
   }
 
   /* ---------- the saved document "x.sequences" (store.js): { list, enrolled: { <sequence id>: [person ids] }, runs, tests } ----------
-     runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry: true } }, stopped }: every send is a dry run, recorded here. */
+     runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry } }, stopped, held }: each step the sequences job
+     (server/app/schedule/sequences.mjs) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId). */
   const KEY = "x.sequences";
   const pid = (K, p) => p.id != null ? String(p.id) : "i" + K.idx(p);
   const byId = (K, id) => K.P.find(p => pid(K, p) === String(id));
@@ -390,7 +391,7 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
-    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
+    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
 
@@ -508,10 +509,9 @@
           const RS = window.O01REASON, X = window.O01X, ps = [...Q.add].map(i => K.P[i]).filter(Boolean);
           RS.askNeed(K, X, ps, { sub: (k, n) => k ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}` : `Every person has a reason on the need ${n.need}` })
             .then(r => { if (!r) return K.redraw(); if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason)); Q.rsOk = true; try { t.isConnected ? t.click() : (document.querySelector("[data-sq-addok]") || { click() {} }).click(); } finally { Q.rsOk = false; } }); return; }
-        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || (Q.D.runs[s.id] = {}), on = new Date().toISOString();
-          Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true;
-          ids.forEach((id, j) => { const r = RR[id] || (RR[id] = { steps: {} }); r.steps = r.steps || {}; if (!r.steps[0]) r.steps[0] = { ch: s.steps[0].ch, at: TIMES[j % TIMES.length], on, dry: true }; });
-          s.sent = Object.values(RR).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t}. Not sent: dry run`); }
+        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || {};
+          Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true; /* step 1 is the sequences job's to send and record */
+          s.sent = Object.values(RR).reduce((a, r) => a + Object.values(r.steps || {}).filter(x => x && x.dry === false).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t}. Not sent: dry run`); }
         else if (d.sqFlt) Q.flt = d.sqFlt;
         else if (d.sqPp) { const i = +d.sqPp; Q.pp = Q.pp === i ? null : i; }
         else if (d.sqStopp) { const p = K.P[+d.sqStopp], RR = Q.D.runs[s.id] || (Q.D.runs[s.id] = {}), r = RR[pid(K, p)] || (RR[pid(K, p)] = { steps: {} }); r.stopped = true; sv(); K.toast("Stopped for this person"); }
