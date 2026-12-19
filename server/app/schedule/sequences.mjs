@@ -235,12 +235,15 @@ async function replyOf(messaging, run, { offered }) {
 }
 /** Before an invitation goes for real: is the person a connection already, or invited already (connectedWith)? The plan's
     already ("connected": no invitation, the step done and accepted; "invited": none again, the step counts as sent and waits
-    for acceptance as usual), or its hold when the check fails or the connector cannot tell (no connectedWith). */
+    for acceptance as usual), or its hold when the check fails or the connector cannot tell (no connectedWith, or an answer
+    with no explicit connected false and invited true or false). */
 async function relationOf(messaging, p) {
   if (typeof messaging.connectedWith !== "function") return { why: "this connection can't confirm who is already connected" };
   try {
     const a = await messaging.connectedWith({ to: p.to, ...(p.account ? { account: p.account } : {}) });
-    return { relationChecked: true, ...(a?.connected === true ? { already: "connected" } : a?.invited === true ? { already: "invited" } : {}) };
+    if (a?.connected === true) return { relationChecked: true, already: "connected" };
+    if (a?.connected !== false || typeof a?.invited !== "boolean") return { why: "this connection can't confirm whether they are already invited" };
+    return { relationChecked: true, ...(a.invited ? { already: "invited" } : {}) };
   } catch (e) {
     return { why: `could not check the invitation: ${String(e?.message ?? e).split("\n")[0]}` };
   }

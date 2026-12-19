@@ -465,7 +465,7 @@ test("a message that waits for an accepted invitation goes only once the connect
   let accepted = false;
   const m = asking(() => ({ replied: false }));
   m.channels = async () => ["email", "linkedin", "invitation"].map((id) => ({ id, label: id }));
-  m.checked = []; m.connectedWith = async (q) => { m.checked.push(q); return { connected: accepted }; };
+  m.checked = []; m.connectedWith = async (q) => { m.checked.push(q); return { connected: accepted, invited: false }; };
   await run(db, m);
   assert.deepEqual(m.sends, [{ channel: "invitation", to: LINK, text: "Hello Ysolde, can we connect?", account: "acc-li-1" }]);
   assert.equal(m.checked.length, 1, "asked once before the invitation: not connected, not invited");
@@ -545,4 +545,11 @@ test("a live invitation through a connector that cannot tell who is already conn
   await run(db, m);
   assert.equal(m.sends.length, 0);
   assert.equal(runOf(db).held, "this connection can't confirm who is already connected");
+});
+
+test("a live invitation waits when the connector's answer does not say whether they were already invited", async () => {
+  const db = world({ steps: INVITE }, OWNED), m = inviting(() => ({ connected: false }));
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "this connection can't confirm whether they are already invited");
 });
