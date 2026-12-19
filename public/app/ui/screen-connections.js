@@ -31,10 +31,12 @@
   window.O01CONN = {
     /* state: ok, fresh, fixed (connected), off (not connected), down (stopped); live: connected for real; sample: true while the account is the drawing.
        refresh(): asks the servers once (never with nostore=1) and resolves when the answers are in; a "o01conn" event fires on window after each answer. */
-    /* the server serves no per-vendor account route (the messaging connector stands behind it): only the people search's status is asked */
-    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0]).then(() => window.O01CONN.accounts()),
-    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && UL.real ? ({ id, kind: "linkedin", state: ulLive() ? "ok" : "off", paused: !!CD.accounts.li.paused, sample: false, live: ulLive(), account: null, label: UL.acc ? `${window.APPSERVICE.networkHead} account connected through ${window.APPSERVICE.messagingName}` : null, since: UL.acc ? UL.acc.since : null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
-    live: kind => (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "linkedin" && !OFFLINE && ulLive()) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
+    /* the server serves no per-vendor account route (the messaging connector stands behind it): the people search's status and the
+       member's own network account (their connection row, read as the card "Your ... account" reads it) are asked */
+    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0, !ME.d && !OFFLINE ? loadMe() : 0]).then(() => window.O01CONN.accounts()),
+    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && ME.d ? ({ id, kind: "linkedin", state: ME.d.state === "connected" ? "ok" : ME.d.state === "not connected" ? "off" : "down", paused: !!CD.accounts.li.paused, sample: !!ME.d.sample, live: meLive(), account: null, label: meLive() ? `${window.APPSERVICE.networkHead} account connected` : null, since: null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
+    /* the network account: the member's own row whenever the server answered; the drawing only when it did not */
+    live: kind => kind === "linkedin" && !OFFLINE && ME.d ? meLive() : (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
   };
   const XX = () => window.O01X || (typeof window.O01 === "function" && window.APP ? window.O01(window.APP) : null);
   const isReal = () => { const x = XX(); return !!(x && x.crm && x.crm.mode === "real"); };
@@ -55,10 +57,9 @@
   /* the paid people search: GET /api/v3/people-search/status -> { live, cap }, no vendor call. Never with nostore=1. */
   const PS = { asked: false, answered: false, live: false, cap: null };
   function psStatus() { if (OFFLINE) return Promise.resolve(); return fetch("/api/v3/people-search/status").then(r => r.ok ? r.json() : null).then(j => { if (j && typeof j.live === "boolean") { PS.answered = true; told(); } if (j && j.live === true) { PS.live = true; PS.cap = Number.isFinite(+j.cap) && +j.cap > 0 ? +j.cap : null; told(); } }).catch(e => console.info("[app connections] people search status: " + (e && e.message || e))); }
-  /* the messaging account of a person: /api/v3/unipile/accounts, never with nostore=1 */
-  const UL = { asked: false, real: false, acc: null };
-  function ulAccounts() { if (OFFLINE) return Promise.resolve(); return getJson("/api/v3/unipile/accounts").then(j => { const li = (Array.isArray(j.accounts) ? j.accounts : []).filter(a => a && a.provider === "LINKEDIN"); UL.real = true; UL.acc = li.find(a => a.status === "connected") || li[0] || null; told(); }).catch(e => { console.info("[app connections] accounts: " + (e && e.message || e)); told(); }); }
-  const ulLive = () => !!(UL.real && UL.acc && UL.acc.status === "connected");
+  /* the network account of a person: the member's own connection row (the card "Your ... account" below reads it, ME) */
+  const meOn = () => !!(ME.d && !ME.d.sample && ME.d.state === "connected");
+  const meLive = () => meOn() && !CD.accounts.li.paused;
 
   /* ---------- the Connections page ---------- */
   const API = "/api/v3/connections";
@@ -253,6 +254,57 @@
     K.toast(`Not sent: dry run. Would remind ${m.name || "the member"} to ${remindWhat(m)}.`);
   }
 
+  /* ---------- the signed-in member's own network account: its connection row (GET /api/screens/connect-signin?a=li, the
+     member is the session's), the one source of the network account other screens read through window.O01CONN ("li"). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
+     (the server takes the member from the session: the page names only the product) and opens it; the line is read again
+     every 5 seconds until the account is connected or the link expires. A read that fails forgets the last answer; a failed
+     read is asked again by refresh(), by Try again and when the screen is drawn anew. A sample row is never connected.
+     Never with nostore=1. ---------- */
+  const ME = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: null };
+  const ME_STATE = { "connected": ["good", "Connected"], "stopped": ["bad", "Needs signing in again"], "out of date": ["bad", "Needs signing in again"], "not connected": ["warn", "Not connected"] };
+  const loadMe = () => ME.reading || (ME.reading = getJson("/api/screens/connect-signin?a=li").then(j => { ME.d = j && j.data || null; ME.failed = !ME.d; })
+    .catch(e => { ME.d = null; ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); })
+    .then(() => { ME.reading = null; told(); redraw(); }));
+  function followMe(until) {
+    clearTimeout(ME.wait);
+    ME.wait = setTimeout(() => loadMe().then(() => { if (meOn()) { ME.msg = { ok: true, t: "Connected." }; ME.link = null; return redraw(); } if (Date.now() < until) followMe(until); }), 5000);
+  }
+  async function signIn() {
+    if (ME.busy || !ME.d) return;
+    ME.busy = true; ME.msg = null; ME.link = null; redraw();
+    const r = await post("/api/actions/connect-connection", { product: ME.d.product });
+    ME.busy = false;
+    const link = r.status === 200 && r.j && r.j.ok ? ((r.j.changes || []).find(c => c.field === "signInLink") || {}).after : null;
+    const err = r.j && r.j.error || {};
+    if (!link || !link.url) {
+      ME.msg = { ok: false, t: r.status === 0 ? window.APPBRAND.name + "'s server does not answer. Check that it runs, then try again."
+        : err.field === "origin" ? "The sign-in cannot report back: this app has no public address yet. Ask the administrator to set it."
+        : err.code === "unavailable" ? "Signing in is not set up on this server yet. Ask the administrator." : why(r, "The sign-in could not start.") };
+      return redraw();
+    }
+    const w = window.open(link.url, "connect-network", "popup,width=520,height=720");
+    ME.link = w ? null : link.url;
+    ME.msg = { ok: true, t: w ? "Finish signing in in the window that opened. This line changes when it is done." : "Open the sign-in page and finish signing in there. This line changes when it is done." };
+    followMe(Date.parse(link.expiresAt) || Date.now() + 30 * 6e4);
+    redraw();
+  }
+  function meBlock(K) {
+    if (OFFLINE) return "";
+    if (!ME.d && !ME.failed) loadMe();
+    const head = `<div class="o01cx-lab">Your ${K.esc(window.APPSERVICE.networkHead)} account</div>`;
+    if (!ME.d) return `<section class="o01cx-card" data-cx-me-card>${head}<p class="${ME.failed ? "o01cx-err" : "o01cx-wait"}" role="${ME.failed ? "alert" : "status"}">${ME.failed ? "Your account could not be read here." : "Reading your account…"}</p>${ME.failed ? `<button class="o01cx-btn" data-cx-me-again>Try again</button>` : ""}</section>`;
+    const on = meOn(), smp = !!ME.d.sample, again = !smp && (ME.d.state === "stopped" || ME.d.state === "out of date");
+    const s = smp ? ["warn", "Sample"] : ME_STATE[ME.d.state] || ["warn", cap1(ME.d.state)];
+    const line = on ? "Your own account is connected: sends go from it."
+      : smp ? "A sample account is drawn here: connect your own to send from it."
+      : again ? `It stopped${ME.d.stoppedAt ? " at " + when(ME.d.stoppedAt) : ""}. Sign in again to send from it.`
+      : "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.";
+    return `<section class="o01cx-card" data-cx-me-card>${head}<div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>${K.esc(window.APPSERVICE.networkHead)}</b><small>Your own account</small></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
+      <p class="o01cx-why">${K.esc(line)}</p>
+      ${on ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
+      ${ME.msg ? `<p class="o01cx-msg ${ME.msg.ok ? "ok" : "no"}" role="status">${K.esc(ME.msg.t)}</p>` : ""}</section>`;
+  }
+
   /* ---------- drawing ---------- */
   const STATE = { "connected": ["good", "Connected"], "waits for its key": ["warn", "Waits for its key"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
   const TILE = { "connected": ["", "Connected"], "waits for its key": ["warn", "Waits"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
@@ -378,6 +430,7 @@
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       ${banner(K, cards)}${strip(K, cards)}
       <div class="o01cx-cols"><div class="o01cx-left">
+        ${meBlock(K)}
         ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => card(K, c, true)).join("")}</section>` : ""}
         <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
       </div>${right(K, cards)}</div>${repairBox(K)}</div>`;
@@ -391,7 +444,7 @@
     acts: K => PHONE() && N.cards && N.tab !== "team" ? `<button class="btn" data-cx-px="history">${K.ic("history")}<span class="lbl">History</span></button>` : "",
     html(K) { if (!N.asked) { N.asked = true; load(); } return page(K); },
     mount(root, K) {
-      if (N.keep) { root.scrollTop = N.top; N.keep = false; }
+      if (N.keep) { root.scrollTop = N.top; N.keep = false; } else if (ME.failed) loadMe(); /* drawn anew: a failed read is asked again */
       root.addEventListener("click", e => {
         const tt = e.target.closest("[data-cn-tab],[data-cn-tf],[data-cn-row],[data-cn-remind]");
         if (tt) { const d = tt.dataset;
@@ -399,6 +452,8 @@
           if (d.cnTf) { TM.f = d.cnTf === "need" ? "need" : "all"; return redraw(); }
           if (d.cnRow) { TM.open = TM.open === d.cnRow ? null : d.cnRow; return redraw(); }
           if (d.cnRemind) return remind(K, d.cnRemind); }
+        if (e.target.closest("[data-cx-me]:not([disabled])")) return signIn();
+        if (e.target.closest("[data-cx-me-again]")) return loadMe();
         const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
         const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);
