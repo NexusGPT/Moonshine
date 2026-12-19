@@ -253,6 +253,52 @@
     K.toast(`Not sent: dry run. Would remind ${m.name || "the member"} to ${remindWhat(m)}.`);
   }
 
+  /* ---------- the signed-in member's own network account: its connection row (GET /api/screens/connect-signin?a=li, the
+     member is the session's). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
+     (the server takes the member from the session: the page names only the product) and opens it; the line is read again
+     every 5 seconds until the account is connected or the link expires. Never with nostore=1. ---------- */
+  const ME = { asked: false, d: null, failed: false, busy: false, msg: null, link: null, wait: null };
+  const ME_STATE = { "connected": ["good", "Connected"], "stopped": ["bad", "Needs signing in again"], "out of date": ["bad", "Needs signing in again"], "not connected": ["warn", "Not connected"] };
+  const loadMe = () => getJson("/api/screens/connect-signin?a=li").then(j => { ME.d = j && j.data || null; ME.failed = !ME.d; })
+    .catch(e => { ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); }).then(redraw);
+  function followMe(until) {
+    clearTimeout(ME.wait);
+    ME.wait = setTimeout(() => loadMe().then(() => { if (ME.d && ME.d.state === "connected") { ME.msg = { ok: true, t: "Connected." }; ME.link = null; return redraw(); } if (Date.now() < until) followMe(until); }), 5000);
+  }
+  async function signIn() {
+    if (ME.busy || !ME.d) return;
+    ME.busy = true; ME.msg = null; ME.link = null; redraw();
+    const r = await post("/api/actions/connect-connection", { product: ME.d.product });
+    ME.busy = false;
+    const link = r.status === 200 && r.j && r.j.ok ? ((r.j.changes || []).find(c => c.field === "signInLink") || {}).after : null;
+    const err = r.j && r.j.error || {};
+    if (!link || !link.url) {
+      ME.msg = { ok: false, t: r.status === 0 ? window.APPBRAND.name + "'s server does not answer. Check that it runs, then try again."
+        : err.field === "origin" ? "The sign-in cannot report back: this app has no public address yet. Ask the administrator to set it."
+        : err.code === "unavailable" ? "Signing in is not set up on this server yet. Ask the administrator." : why(r, "The sign-in could not start.") };
+      return redraw();
+    }
+    const w = window.open(link.url, "connect-network", "popup,width=520,height=720");
+    ME.link = w ? null : link.url;
+    ME.msg = { ok: true, t: w ? "Finish signing in in the window that opened. This line changes when it is done." : "Open the sign-in page and finish signing in there. This line changes when it is done." };
+    followMe(Date.parse(link.expiresAt) || Date.now() + 30 * 6e4);
+    redraw();
+  }
+  function meBlock(K) {
+    if (OFFLINE) return "";
+    if (!ME.asked) { ME.asked = true; loadMe(); }
+    const head = `<div class="o01cx-lab">Your ${K.esc(window.APPSERVICE.networkHead)} account</div>`;
+    if (!ME.d) return `<section class="o01cx-card" data-cx-me-card>${head}<p class="${ME.failed ? "o01cx-err" : "o01cx-wait"}" role="${ME.failed ? "alert" : "status"}">${ME.failed ? "Your account could not be read here. Try again in a moment." : "Reading your account…"}</p></section>`;
+    const s = ME_STATE[ME.d.state] || ["warn", cap1(ME.d.state)], again = ME.d.state === "stopped" || ME.d.state === "out of date";
+    const line = ME.d.state === "connected" ? "Your own account is connected: sends go from it."
+      : again ? `It stopped${ME.d.stoppedAt ? " at " + when(ME.d.stoppedAt) : ""}. Sign in again to send from it.`
+      : "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.";
+    return `<section class="o01cx-card" data-cx-me-card>${head}<div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>${K.esc(window.APPSERVICE.networkHead)}</b><small>Your own account</small></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
+      <p class="o01cx-why">${K.esc(line)}</p>
+      ${ME.d.state === "connected" ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
+      ${ME.msg ? `<p class="o01cx-msg ${ME.msg.ok ? "ok" : "no"}" role="status">${K.esc(ME.msg.t)}</p>` : ""}</section>`;
+  }
+
   /* ---------- drawing ---------- */
   const STATE = { "connected": ["good", "Connected"], "waits for its key": ["warn", "Waits for its key"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
   const TILE = { "connected": ["", "Connected"], "waits for its key": ["warn", "Waits"], "not connected": ["warn", "Not connected"], "failed": ["bad", "Failed"], "stopped": ["bad", "Stopped"] };
@@ -378,6 +424,7 @@
       ${N.err ? `<p class="o01cx-err" role="alert">${K.esc(N.err)}</p>` : ""}
       ${banner(K, cards)}${strip(K, cards)}
       <div class="o01cx-cols"><div class="o01cx-left">
+        ${meBlock(K)}
         ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => card(K, c, true)).join("")}</section>` : ""}
         <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
       </div>${right(K, cards)}</div>${repairBox(K)}</div>`;
@@ -399,6 +446,7 @@
           if (d.cnTf) { TM.f = d.cnTf === "need" ? "need" : "all"; return redraw(); }
           if (d.cnRow) { TM.open = TM.open === d.cnRow ? null : d.cnRow; return redraw(); }
           if (d.cnRemind) return remind(K, d.cnRemind); }
+        if (e.target.closest("[data-cx-me]:not([disabled])")) return signIn();
         const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
         const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);

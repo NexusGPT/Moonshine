@@ -1,6 +1,6 @@
 /* Is Unipile configured: booleans and variable names only, never a value. Read at call time. */
 
-import { READ_VARS, SIGN_IN_VARS } from "./constants.mjs";
+import { PUBLIC_URL_VAR, READ_VARS, SIGN_IN_VARS } from "./constants.mjs";
 
 const isSet = (env, name) => typeof env[name] === "string" && env[name].trim() !== "";
 
@@ -13,4 +13,13 @@ export function unipileStatus(env = process.env, vars = READ_VARS) {
 /** The first missing variable the sign-in needs, or null. */
 export function firstMissingForSignIn(env = process.env) {
   return SIGN_IN_VARS.find((name) => !isSet(env, name)) ?? null;
+}
+
+/* a host the messaging service cannot call back: this machine or a private network */
+const LOCAL_HOST = /^(localhost|.+\.localhost|.+\.local|127(\.\d+){3}|0\.0\.0\.0|::1|10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/i;
+
+/** True when the sign-in's callback cannot reach this app: no public address is set and the request came to a local host. */
+export function callbackUnreachable(origin, env = process.env) {
+  if (isSet(env, PUBLIC_URL_VAR)) return false;
+  try { return LOCAL_HOST.test(new URL(origin).hostname.replace(/^\[|\]$/g, "")); } catch { return true; }
 }
