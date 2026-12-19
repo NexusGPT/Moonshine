@@ -8,9 +8,13 @@
    run moves the person on, so a dry-run installation walks every step; with it on, only a real send does, so a person
    whose step 1 went as a dry run only gets step 1 for real, never a later step first. A record with no answer (a send
    claimed whose answer was not written) or a failed one holds the person: the timer never sends that step again. A
-   sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. The
-   step is held, not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes),
-   when:
+   sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. A person
+   whose stage is Replied or later (the screen's "Stopped: person replied"), or who wrote back since the sequence's first real
+   send to them (the connector's repliedSince, asked once for each later step about to go, on each kind of channel a real send
+   reached them on, with every address and account a real send of this sequence went with: each record keeps its channel, to
+   and account), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
+   step that was not checked in this run (replyChecked) is never claimed: it waits for the next run. The step is held,
+   not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes), when:
      - the rule "Ask me before each send" (rules[3]) is on;
      - the sequence names no owner (owner: the user id of the member who last changed what it sends, set by the server,
        routes/v3/state.mjs keepSequences), or its owner is not a member; with real sending on, the owner has no own account connected for the channel's product (their
@@ -22,27 +26,45 @@
      - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need,
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
        the owner (their member row);
-     - the person has no address for the channel: an e-mail address, or a link to their profile on the network.
-   Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" },
-   on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
+     - the person has no address for the channel: an e-mail address, or a link to their profile on the network;
+     - who the person is is unknown: no LinkedIn handle by the rule of found/identity.mjs handleOf (the rules of contact are
+       kept by it), so they cannot be checked; or a step to their LinkedIn goes to an address whose handle is not that one;
+     - a rule of contact refuses the person (contactRules of routes/v3/similar.mjs) as the step would reach them: by the
+       handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
+       contact, said no, contacted too recently, at a client), held with that rule's words;
+     - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today and
+       the claims not answered yet;
+     - "Skip people contacted in 90 days" (rules[2]) and another sequence sent to the same person (id or address) in that time.
+   One step a person goes in a run, across every sequence: the earliest due; the others wait.
+   At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
+   runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
-   plans it again. Right before each send it is read again on fresh data: the person still enrolled and not stopped, the
-   sequence active and unchanged, its need open, the owner's account still connected with the same id, the window (and the rule "Weekdays only") on the clock; anything changed,
-   the claim is taken back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on
-   the record: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
+   plans it again. Right before each send it is read again on fresh data: the person still enrolled, not stopped and not at
+   Replied or later (a reply check of their own in this run, else asked again then), the sequence active and unchanged, its
+   need open, the owner's account still connected with the same id, the rules of contact, the window (and the rule
+   "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for the next run. Then
+   send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps count in the
+   sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
-import { brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
+import { brusselsDay, brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
 import { safeKey } from "../routes/v3/state.mjs";
+import { contactRules } from "../routes/v3/similar.mjs";
+import { handleOf, handleOfValue } from "../found/identity.mjs";
+import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
 
 export const KEY = "x.sequences";
 const LOG = "[app:schedule] sequences:";
 /* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
 const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network"], inm: ["paid"] };
 const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
+/* the Team screen's limits a day per account until the team saves its own (screen-team.js R0), by the screen's step channel */
+const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 }, LIMIT_OF = { out: "mail" };
+/* a stage at or past Replied (words.js KEYS; "Interview" is the kit's own key) */
+const REPLIED = /^(replied|interview|interviewed|submitted)$/i;
 /* the product of a member's own account (connection.product) each channel goes from */
 const PRODUCT_OF = { email: "Outlook", network: "LinkedIn", invitation: "LinkedIn", paid: "LinkedIn Recruiter" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -151,6 +173,8 @@ function addressOf(p, channel) {
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   if (people.get(d.person)?.twice) return { why: "two people share this id" };
+  const p = people.get(d.person);
+  if (p && REPLIED.test(str(p.stage))) return { why: "the person replied", stop: true };
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
   if (s.owner == null) return { why: "edit and save this sequence to send it from your own account" };
   const owner = owners.get(String(s.owner));
@@ -160,7 +184,6 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   if (rec && rec.dry !== true && rec.dry !== false) return { why: `step ${d.i + 1} may have gone: its answer was not written` };
   const n = needOf(s, needs);
   if (n.why) return n;
-  const p = people.get(d.person);
   if (!p) return { why: "the person is not found by their own id" };
   const step = s.steps[d.i], channel = (CHANNEL_OF[step.ch] ?? []).find((id) => offered.has(id));
   if (!channel) return { why: `the messaging connector offers no channel for ${step.ch} steps` };
@@ -174,10 +197,53 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   return { ch: step.ch, channel, to, text: t.text, ...(line ? { account: line.messagingAccountId } : {}) };
 }
 
+/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
+const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
+/** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
+    Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
+    address, or a profile on the network, whose messages are read); a record that does not keep them holds the step (the
+    connector would have to guess). */
+async function replyOf(messaging, run, { offered }) {
+  const real = Object.values(run?.steps ?? {}).filter(went).sort((a, b) => Date.parse(a.on) - Date.parse(b.on));
+  if (!real.length) return null;
+  if (typeof messaging.repliedSince !== "function") return { why: "the messaging connector cannot tell whether they replied" };
+  const since = real[0].on, asks = new Map();
+  for (const r of real) asks.set(JSON.stringify([r.ch === "out", r.to, r.account]), r);
+  for (const r of asks.values()) {
+    const channel = r.ch === "out" ? r.channel : CHANNEL_OF.msg.find((id) => offered.has(id));
+    try {
+      if (!r.to || !r.account || !channel) throw new Error("the address or the account of a send is not known");
+      if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true) return { why: "the person replied", stop: true };
+    } catch (e) {
+      return { why: `could not check for a reply: ${String(e?.message ?? e).split("\n")[0]}` };
+    }
+  }
+  return null;
+}
+/* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
+const inFlight = (x) => !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
+/* "Skip people contacted in 90 days" (screen-sequences.js rules[2], on unless turned off): a real send, or a claim not answered
+   yet, of another sequence to the same person (their id, or the same address) in the last 90 days holds the step. The timer's
+   own records are this contact history: Outreach's (thread and message rows) are read by the rules of contact through the
+   person table, which the people of the Sequences screen are not in. */
+const RECENT_MS = 90 * 864e5;
+const contactedElsewhere = (D, p, now) => Object.entries(D?.runs ?? {}).some(([seq, people]) => seq !== p.seq && Object.entries(people ?? {})
+  .some(([person, r]) => Object.values(r?.steps ?? {}).some((x) => (went(x) || inFlight(x)) && (person === p.person || (p.to && x.to === p.to)) && now - Date.parse(x.on) < RECENT_MS)));
+const ELSEWHERE = "contacted in the last 90 days by another sequence";
+/* when a plan's step came due: the step before's day plus its wait (the first step: at once) */
+const dueOf = (D, p) => { const prev = D.runs?.[p.seq]?.[p.person]?.steps?.[p.i - 1], s = D.list.find((x) => x.id === p.seq); return p.i && prev ? Date.parse(prev.on) + (Number(s?.steps?.[p.i]?.d) || 0) * 864e5 : 0; };
+/** The real sends of this Brussels day, and the claims not answered yet, by the Team screen's limit key. */
+function usedOn(D, day) {
+  const used = Object.fromEntries(Object.keys(LIMITS).map((k) => [k, 0]));
+  for (const runs of Object.values(D.runs ?? {})) for (const r of Object.values(runs ?? {})) for (const x of Object.values(r?.steps ?? {}))
+    if ((went(x) || inFlight(x)) && Number.isFinite(Date.parse(x.on)) && brusselsDay(new Date(x.on)) === day) used[LIMIT_OF[x.ch] ?? x.ch] += 1;
+  return used;
+}
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
 const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
 export async function runSequences({ db, messaging, now, clock = () => now }) {
+  const started = Date.now();
   const [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3)), m = brusselsMinutes(now);
   const open = (t, s) => { const x = brusselsMinutes(t); return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t)); };
   if (m < from || m > to) return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
@@ -190,21 +256,51 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   ctx.sectors = new Map();
   for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
   const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq); return { ...d, ...planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx), from: madeFrom(s, d.i) }; });
+  /* the rules of contact on the very address a step goes to: null, or why they refuse it */
+  const rules = plans.some((p) => !p.why) ? await contactRules(db, now) : null;
+  const refused = async (p) => {
+    const who = ctx.people.get(p.person), id = handleOf(who), mail = p.channel === "email";
+    return !id ? "who this is is unknown, so the rules of contact cannot be checked"
+      : !mail && handleOfValue(p.to) !== id ? "this person's LinkedIn details don't agree"
+      : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
+  };
+  for (const p of plans) if (!p.why) p.why = await refused(p);
+  for (const p of plans) if (!p.why && ruleOn(D0.list.find((x) => x.id === p.seq), 2) && contactedElsewhere(D0, p, now)) p.why = ELSEWHERE;
+  plans.sort((a, b) => dueOf(D0, a) - dueOf(D0, b)); /* one step a person a run: the earliest due goes, the others wait */
+  const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {};
+  const lim = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v]));
+  /* a later step about to go (inside the day's limits and this run's PER_SEND_MAX) asks once whether the person replied */
+  const used0 = usedOn(D0, brusselsDay(now));
+  let going = 0;
+  const going1 = new Set();
+  for (const p of plans) {
+    const k = LIMIT_OF[p.ch] ?? p.ch;
+    if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX || going1.has(p.person)) continue;
+    going1.add(p.person);
+    used0[k] += 1; going += 1;
+    if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true, replyAt: Date.now() });
+  }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
-  let claimed = [], held = [];
+  let claimed = [], held = [], holding = 0;
   await updateDoc(db, KEY, (V) => {
-    const D = inner(V), still = new Set(dueSteps(D, now, live).map(key));
-    claimed = []; held = [];
+    const D = inner(V), still = new Set(dueSteps(D, now, live).map(key)), used = usedOn(D, brusselsDay(now));
+    claimed = []; held = []; holding = 0;
+    const once = new Set();
     for (const p of plans) {
       const s = D.list.find((x) => x.id === p.seq);
       if (!still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
-      const r = ((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} };
-      if (p.why) { if (r.held !== p.why) { r.held = p.why; held.push(p); } continue; }
+      const r = ((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} }, k = LIMIT_OF[p.ch] ?? p.ch;
+      if (p.stop) r.stopped = "replied"; /* the screen says "Stopped: they replied" (screen-sequences.js runLine) */
+      const why = p.why || (used[k] >= lim[k] ? `the team's limit of ${lim[k]} a day is reached` : null);
+      if (why) { holding++; if (r.held !== why) { r.held = why; held.push({ ...p, why }); } continue; }
       const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
+      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked) || once.has(p.person)) continue;
+      once.add(p.person);
+      used[k] += 1;
       delete r.held;
-      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer" };
+      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer", channel: p.channel, to: p.to, ...(p.account ? { account: p.account } : {}) };
       claimed.push(p);
     }
     return claimed.length || held.length ? V : null;
@@ -217,7 +313,10 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const enrolled = D?.enrolled && Object.hasOwn(D.enrolled, p.seq) && Array.isArray(D.enrolled[p.seq]) ? D.enrolled[p.seq].map(String) : [];
     if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
-    if (needOf(s, Array.isArray(needs) ? needs : []).why) return false;
+    if (needOf(s, Array.isArray(needs) ? needs : []).why || (await refused(p)) || (ruleOn(s, 2) && contactedElsewhere(D, p, now))) return false;
+    const people = inner((await readDoc(db, "data"))?.value)?.people; /* their stage now: Replied or later, they go no further */
+    if ((Array.isArray(people) ? people : []).some((x) => x && x.id != null && String(x.id) === p.person && REPLIED.test(str(x.stage)))) return false;
+    if (p.i > 0 && !(p.replyAt >= started) && (await replyOf(messaging, r, ctx))) return false;
     if (!p.account) return true; /* a dry run goes from no account */
     const lines = (await db.query("select * from connection where member_id = $1 order by id", [ctx.owners.get(String(s.owner))?.member])).rows;
     return lines.some((a) => a.product === PRODUCT_OF[p.channel] && a.messagingAccountId === p.account && a.state === "connected" && !a.sample);
@@ -242,8 +341,8 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       return V;
     });
   }
-  const dry = dryRuns.length, waiting = plans.filter((p) => p.why).length;
-  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held${late.length ? `, ${late.length} back to wait` : ""}`
+  const dry = dryRuns.length;
+  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${holding} held${late.length ? `, ${late.length} back to wait` : ""}`
     + (failed.length ? `; failed: ${failed.map((p) => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
 }

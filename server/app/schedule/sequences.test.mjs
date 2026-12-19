@@ -18,7 +18,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
   const byId = new Map(Object.values(members).map((m) => [m.id, m]));
   let n = 0;
   const db = {
-    doc: (key) => rows.get(key)?.value,
+    doc: (key) => rows.get(key)?.value, dnc: new Set(), /* handles the CRM marks do not contact from now on */
     transaction: async (fn) => fn({ query: (sql, params) => db.query(sql, params) }),
     async query(sql, params = []) {
       const [key, value, , at] = params;
@@ -34,6 +34,9 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
       if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
+      /* the contact rules' one read per person (routes/v3/similar.mjs ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
+         reads as do not contact in the CRM */
+      if (/as crmdnc/.test(sql)) return { rows: [{ crmdnc: String(key).includes("dnc") || db.dnc.has(key), crmdncmail: String(params[5]).includes("dnc") }] };
       return { rows: [] };
     },
   };
@@ -41,7 +44,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
 }
 
 /* A sequence of two e-mails for people with an address, stored as the Sequences screen stores it. */
-const YSOLDE = { id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", positions: [{ company: "Brivane", title: "Planner" }] };
+const YSOLDE = { id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck", positions: [{ company: "Brivane", title: "Planner" }] };
 const MEMBERS = { "user-1": { id: "member-1", name: "Ines Vandaal", accounts: [] } };
 const LINE = (product, id) => ({ id: `conn-${id}`, memberId: "member-1", provider: "linkedin", product, messagingAccountId: id, state: "connected", sample: false });
 /* the owner with their own accounts connected, for the tests with real sending on */
@@ -69,7 +72,7 @@ test("the job reads the screen's { v, d } document; with real sending off every 
   assert.equal(out.ok, true, out.note);
   assert.deepEqual(m.sends, [{ channel: "email", to: "ysolde.vantreck@example.test", text: "Hello Ysolde, a planner role." }]);
   assert.equal(db.doc("x.sequences").v, 1, "written back in the envelope it was read in");
-  assert.deepEqual(runOf(db).steps[0], { ch: "out", at: "12:03", on: WEDNESDAY.toISOString(), dry: true, by: "timer" });
+  assert.deepEqual(runOf(db).steps[0], { ch: "out", at: "12:03", on: WEDNESDAY.toISOString(), dry: true, by: "timer", channel: "email", to: "ysolde.vantreck@example.test" });
   await run(db, m, new Date("2026-12-14T09:03:00Z"));
   assert.deepEqual(m.sends.map((x) => x.text), ["Hello Ysolde, a planner role.", "Ysolde, a follow-up."], "the dry run of step 1 moves the person to step 2");
   assert.equal(runOf(db).steps[1].dry, true);
@@ -293,4 +296,156 @@ test("right before each send the owner's account is read again: disconnected aft
   await run(db, m);
   assert.equal(m.sends.length, 1);
   assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("a person a rule of contact refuses is held with that rule's words: do not contact in the CRM", async () => {
+  const db = world({}, {}, [{ ...YSOLDE, linkedin: "https://www.linkedin.com/in/ysolde-dnc" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "marked do not contact in the CRM");
+});
+
+test("the team's limit a day: with e-mails at 1 a day and 3 people due, 1 goes and 2 wait, today and at the next tick", async () => {
+  const people = [1, 2, 3].map((k) => ({ id: `roster-${k}`, firstName: `Inv${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, { "x.team": { v: 1, d: { rules: { lim: { inv: 20, msg: 40, inm: 25, mail: 1 } } } } }, people), m = messaging(SENT);
+  const out = await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.match(out.note, /1 sent, 2 held/);
+  assert.deepEqual(["roster-2", "roster-3"].map((id) => db.doc("x.sequences").d.runs.s1[id].held), Array(2).fill("the team's limit of 1 a day is reached"));
+  await run(db, m, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(m.sends.length, 1);
+});
+
+test("a person whose stage is Replied is stopped in the sequence: nothing more goes to them", async () => {
+  const db = world({}, {}, [{ ...YSOLDE, stage: "Replied" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).stopped, "replied");
+  assert.equal(runOf(db).held, "the person replied");
+});
+
+test("who the person is comes from every field that can hold their LinkedIn: one under linkedin_url who is do not contact gets nothing", async () => {
+  const { linkedin, ...noLink } = YSOLDE;
+  const db = world({}, {}, [{ ...noLink, linkedin_url: "https://www.linkedin.com/in/inv-ysolde-dnc" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "marked do not contact in the CRM");
+});
+
+test("a person whose LinkedIn handle cannot be found waits: the rules of contact cannot be checked", async () => {
+  const { linkedin, ...noLink } = YSOLDE;
+  const db = world({}, {}, [noLink]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "who this is is unknown, so the rules of contact cannot be checked");
+});
+
+test("an e-mail to an address the CRM marks do not contact is not sent", async () => {
+  const db = world({}, {}, [{ ...YSOLDE, email: "ysolde.dnc@example.test" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "marked do not contact in the CRM");
+});
+
+/* Step 1 went for real five days ago; step 2 is due. The connector answers whether the person wrote back since. */
+const SENT_STEP1 = { "roster-1": { steps: { 0: { ch: "out", at: "12:03", on: "2026-12-04T11:03:00.000Z", dry: false, by: "timer", channel: "email", to: "ysolde.vantreck@example.test", account: "acc-ol-1" } } } };
+const asking = (replied) => { const m = messaging(SENT, undefined, true); m.asked = []; m.repliedSince = async (q) => { m.asked.push(q); return replied(q); }; return m; };
+
+test("before a later step, the connector is asked once whether the person wrote back: a reply stops them, no reply lets the step go", async () => {
+  const stopped = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: true }));
+  await run(stopped, m);
+  assert.deepEqual(m.asked, [{ channel: "email", to: "ysolde.vantreck@example.test", since: "2026-12-04T11:03:00.000Z", account: "acc-ol-1" }]);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(stopped).stopped, "replied");
+  assert.equal(runOf(stopped).held, "the person replied");
+  const goes = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), n = asking(() => ({ replied: false }));
+  await run(goes, n);
+  assert.deepEqual(n.sends.map((x) => x.text), ["Ysolde, a follow-up."]);
+  await run(goes, n, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(n.asked.length, 1, "nothing due: nothing asked");
+});
+
+test("a reply check that fails, or a connector that cannot tell, holds the step", async () => {
+  const failing = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => { throw new Error("the service did not answer"); });
+  await run(failing, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(failing).held, "could not check for a reply: the service did not answer");
+  const blind = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), n = messaging(SENT, undefined, true);
+  await run(blind, n);
+  assert.equal(n.sends.length, 0);
+  assert.equal(runOf(blind).held, "the messaging connector cannot tell whether they replied");
+});
+
+test("a LinkedIn step is checked on the very address messaged: a handle and a link naming two people hold the step", async () => {
+  const db = world({ steps: [{ ch: "msg", d: 0, b: "Hello {first}." }] }, {}, [{ ...YSOLDE, handle: "inv-ysolde-vantreck", linkedin: "https://www.linkedin.com/in/inv-other-dnc" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0, "never cleared on one person and sent to another");
+  assert.equal(runOf(db).held, "this person's LinkedIn details don't agree");
+});
+
+test("a later step is claimed only when its reply check ran in this run: one freed place under the 25 a run is not filled unchecked", async () => {
+  const people = Array.from({ length: 26 }, (_, k) => ({ ...YSOLDE, id: `roster-${k + 1}`, linkedin: `https://www.linkedin.com/in/inv-${k + 1}` }));
+  const runs = Object.fromEntries(people.map((p) => [p.id, structuredClone(SENT_STEP1["roster-1"])]));
+  const db = world({}, OWNED, people, runs);
+  const m = asking(() => { db.doc("x.sequences").d.runs.s1["roster-1"].stopped = true; return { replied: false }; }); /* another writer stops one person meanwhile */
+  await run(db, m);
+  assert.equal(m.asked.length, 25, "the 25 that may go this run are asked, no more");
+  assert.equal(m.sends.length, 24);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-26"].steps[1], undefined, "the 26th was not checked: it waits for the next run");
+});
+
+test("the reply check asks with the address and the account the first real send went with; a record without them holds the step", async () => {
+  const moved = world({}, OWNED, [{ ...YSOLDE, email: "ysolde.new@example.test" }], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: false }));
+  await run(moved, m);
+  assert.deepEqual(m.asked, [{ channel: "email", to: "ysolde.vantreck@example.test", since: "2026-12-04T11:03:00.000Z", account: "acc-ol-1" }], "the address the first step went to, not the one on the profile now");
+  const runs = structuredClone(SENT_STEP1); delete runs["roster-1"].steps[0].account;
+  const unknown = world({}, OWNED, [YSOLDE], runs), n = asking(() => ({ replied: false }));
+  await run(unknown, n);
+  assert.equal(n.asked.length + n.sends.length, 0);
+  assert.equal(runOf(unknown).held, "could not check for a reply: the address or the account of a send is not known");
+});
+
+test("the rules of contact are read again right before each send: a person marked do not contact after the claim gets nothing", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, {}, people), m = messaging(() => { db.dnc.add("inv-2"); return { id: "m-1", state: "dry-run" }; });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("the reply check asks of every address and account a send of the sequence went with, not only the first", async () => {
+  const runs = structuredClone(SENT_STEP1), steps = [...world().doc("x.sequences").d.list[0].steps, { ch: "out", d: 4, b: "{first}, a last word." }];
+  runs["roster-1"].steps[1] = { ...runs["roster-1"].steps[0], on: "2026-12-08T11:03:00.000Z", to: "ysolde.second@example.test" };
+  const db = world({ steps }, OWNED, [YSOLDE], runs), m = asking(() => ({ replied: false }));
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.deepEqual(m.asked.map((q) => q.to), ["ysolde.vantreck@example.test", "ysolde.second@example.test"]);
+  assert.equal(m.sends.length, 1);
+});
+
+test("right before each send the person's stage is read again: Replied after the claim, nothing more goes to them", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, {}, people), m = messaging(() => { db.doc("data").d.people[1].stage = "Replied"; return { id: "m-1", state: "dry-run" }; });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("the day's limit counts claims not answered yet: one left, two runs at once, one send", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, { "x.team": { v: 1, d: { rules: { lim: { inv: 20, msg: 40, inm: 25, mail: 1 } } } } }, people);
+  const m = messaging(async () => { await new Promise((r) => setTimeout(r, 5)); return { id: "m-1", state: "sent" }; });
+  await Promise.all([run(db, m), run(db, m)]);
+  assert.equal(m.sends.length, 1);
+});
+
+test("a person due in two sequences gets one step this run; the next run, Skip people contacted in 90 days holds the other", async () => {
+  const db = world({}, OWNED), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
+  D.list.push({ ...structuredClone(D.list[0]), id: "s2", name: "Planners again" });
+  D.enrolled.s2 = ["roster-1"];
+  await run(db, m);
+  assert.equal(m.sends.length, 1, "one step a person a run");
+  assert.equal(db.doc("x.sequences").d.runs.s2?.["roster-1"]?.steps?.[0], undefined, "the other waits");
+  await run(db, m, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s2["roster-1"].held, "contacted in the last 90 days by another sequence");
 });
