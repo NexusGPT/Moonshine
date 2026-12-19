@@ -1,4 +1,4 @@
-/* The messaging contract: send() and listThreads(); optional channels(), live() and repliedSince(). A connector sends nothing for real
+/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince() and connectedWith(). A connector sends nothing for real
    unless the person turned real sending on: by default send() answers state "dry-run". Guide: docs/connectors/messaging.md. */
 
 import { z } from "zod";
@@ -52,6 +52,13 @@ export default {
       output: z.object({ replied: z.boolean() }).strict(),
       example: { channel: "email", to: "ines.vandaal@example.test", since: "2026-12-01T09:00:00.000Z" },
       words: "optional: whether the person `to` wrote back on this channel since a time; not-connected when the connector has no key or no sign-in yet",
+    },
+    connectedWith: {
+      required: false,
+      input: z.object({ to: z.string().min(1), account: z.string().min(1).optional() }).strict(),
+      output: z.object({ connected: z.boolean() }).strict(),
+      example: { to: "https://www.linkedin.com/in/inv-ines-vandaal" },
+      words: "optional: whether the person `to` is a connection of the account on the network now (an invitation accepted); not-connected when the connector has no key or no sign-in yet",
     },
   },
 };

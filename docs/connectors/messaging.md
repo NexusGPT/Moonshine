@@ -47,6 +47,13 @@ optional: whether the person `to` wrote back on this channel since a time; `not-
 - input: `{ channel: text, to: text, since: time as YYYY-MM-DDThh:mm, account: text (optional) }`
 - answer: `{ replied: true or false }`
 
+### connectedWith() (optional)
+
+optional: whether the person `to` is a connection of the account on the network now (an invitation accepted); `not-connected` when the connector has no key or no sign-in yet. A step of a sequence that waits for an accepted invitation goes only once it answers true; a connector without it, or one that answers false, keeps the step waiting (asked once a day).
+
+- input: `{ to: text, account: text (optional) }`
+- answer: `{ connected: true or false }`
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:

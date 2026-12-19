@@ -18,6 +18,8 @@
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail, LinkedIn messages and invitations
      live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
+     connectedWith({ to, account? })  -> { connected }: whether the profile `to` links to is a connection of the account
+                                    (the profile lookup); a provider id cannot be looked up this way: false. Reads only.
      repliedSince({ channel, to, since, account? })
                                   -> { replied }: whether `to` wrote back since `since`, read from the account the send
                                     would go from: an e-mail from that address (GET /api/v1/emails), or a message from
@@ -275,6 +277,17 @@ export default function create({ env = process.env } = {}) {
 
     async live() {
       return { live: liveSendsOn(env) };
+    },
+
+    async connectedWith(input) {
+      const { to, account } = input ?? {};
+      if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a connection check needs a person");
+      const s = await connected();
+      try {
+        return { connected: (await personFor(s, await senderFor(s, "linkedin", account), to)).connected === true };
+      } catch (e) {
+        throw connectorError(e);
+      }
     },
 
     async repliedSince(input) {

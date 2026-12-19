@@ -219,6 +219,14 @@ test("repliedSince reads a chat's messages page after page, newest first, and st
   assert.equal(double.requests.filter((r) => r.line === "GET /api/v1/chats/chat-002/messages").length, 2, "the second page holds an older message: no third");
 });
 
+test("connectedWith: the profile lookup tells whether the person is a connection of the account; reads only", async () => {
+  const c = create({ env: env() });
+  assert.deepEqual(await c.connectedWith({ to: LI("inv-neliah-brustor"), account: "acc-li-ok" }), { connected: true });
+  assert.deepEqual(await c.connectedWith({ to: LI("inv-bram-tolvaneer"), account: "acc-li-ok" }), { connected: false });
+  await assert.rejects(() => c.connectedWith({ to: LI("inv-bram-tolvaneer") }), (e) => e instanceof ConnectorError && e.code === "refused", "two accounts, none named");
+  assert.equal(double.sendHits(), 0);
+});
+
 test("repliedSince with two LinkedIn accounts and none named is refused, never guessed", async () => {
   await assert.rejects(() => create({ env: env() }).repliedSince({ channel: "linkedin", to: LI("inv-neliah-brustor"), since: "2026-12-01T00:00:00.000Z" }),
     (e) => e instanceof ConnectorError && e.code === "refused");

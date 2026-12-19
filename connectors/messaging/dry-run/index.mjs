@@ -12,6 +12,7 @@
      listThreads({ since? })            -> { threads: [] }  (nothing was sent, so no conversation comes back)
      channels({})                       -> the four channels [{ id, label }]
      repliedSince({ channel, to, since }) -> { replied: false }: nothing was sent, so nobody wrote back
+     connectedWith({ to })              -> { connected: false }: no invitation was sent, so none was accepted
      records()                          -> copies of this connector's dry-run records, oldest first (the last 500):
                                            { id, state: "dry-run", sent: false, channel, to, text, subject, at, words }
    A send with a channel outside the four, or an empty address or text, throws ConnectorError "invalid". */
@@ -65,6 +66,7 @@ export default function create() {
 
     listThreads: async () => ({ threads: [] }),
     repliedSince: async () => ({ replied: false }),
+    connectedWith: async () => ({ connected: false }),
     channels: async () => CHANNELS.map((c) => ({ ...c })),
     records: () => kept.map((r) => ({ ...r })),
   };

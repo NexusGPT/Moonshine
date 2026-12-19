@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { runSequences } from "./sequences.mjs";
 import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
 import { ConnectorError } from "../../connectors/errors.mjs";
+import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
 
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
@@ -454,23 +455,47 @@ test("a person due in two sequences gets one step this run; the next run, Skip p
 test("an invitation goes on the invitation channel; the message after it waits until the person is a connection, asked once a day", async () => {
   const steps = [{ ch: "inv", d: 0, b: "Hello {first}, can we connect?" }, { ch: "msg", d: 3, b: "Thank you for connecting, {first}.", cond: "Once the invitation is accepted" }];
   const db = world({ steps }, OWNED);
+});
+
+const INVITE = [{ ch: "inv", d: 0, b: "Hello {first}, can we connect?" }, { ch: "msg", d: 3, b: "Thank you for connecting, {first}.", cond: "Once the invitation is accepted" }];
+const LINK = "https://www.linkedin.com/in/inv-ysolde-vantreck";
+
+test("a message that waits for an accepted invitation goes only once the connector says they are connected, asked once a day", async () => {
+  const db = world({ steps: INVITE }, OWNED);
   let accepted = false;
   const m = asking(() => ({ replied: false }));
   m.channels = async () => ["email", "linkedin", "invitation"].map((id) => ({ id, label: id }));
-  const answer = m.send;
-  m.send = async (x) => { if (x.channel === "linkedin" && !accepted) { m.sends.push(x); throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept"); } return answer(x); };
+  m.checked = []; m.connectedWith = async (q) => { m.checked.push(q); return { connected: accepted }; };
   await run(db, m);
-  assert.deepEqual(m.sends, [{ channel: "invitation", to: "https://www.linkedin.com/in/inv-ysolde-vantreck", text: "Hello Ysolde, can we connect?", account: "acc-li-1" }]);
+  assert.deepEqual(m.sends, [{ channel: "invitation", to: LINK, text: "Hello Ysolde, can we connect?", account: "acc-li-1" }]);
   await run(db, m, new Date("2026-12-14T09:30:00Z"));
-  assert.equal(m.sends.length, 2);
-  assert.equal(m.sends[1].channel, "linkedin", "the own accounts' connector names its network messages linkedin");
-  assert.equal(runOf(db).steps[1], undefined, "not recorded: it goes once they accept");
-  assert.equal(runOf(db).held, "not connected on LinkedIn yet: a message can go once they accept");
+  assert.deepEqual(m.checked, [{ to: LINK, account: "acc-li-1" }], "asked with the address and the account the invitation went with");
+  assert.equal(m.sends.length, 1);
+  assert.equal(runOf(db).held, "waiting for the invitation to be accepted");
   await run(db, m, new Date("2026-12-14T15:00:00Z"));
-  assert.equal(m.sends.length, 2, "asked again a day later, not at every tick");
+  assert.equal(m.checked.length, 1, "asked again a day later, not at every run");
   accepted = true;
   await run(db, m, new Date("2026-12-15T09:31:00Z"));
-  assert.equal(m.sends.length, 3);
+  assert.deepEqual(m.sends.map((x) => x.channel), ["invitation", "linkedin"], "the own accounts' connector names its network messages linkedin");
+  assert.equal(runOf(db).accepted, true);
   assert.equal(runOf(db).steps[1].dry, false);
-  assert.equal(runOf(db).held, undefined);
+});
+
+test("with the dry-run connector a dry run stops at a step that waits for an accepted invitation: no dry-run invitation is accepted", async () => {
+  const db = world({ steps: INVITE }), m = dryRun();
+  await run(db, m);
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.deepEqual(m.records().map((r) => r.channel), ["invitation"]);
+  assert.equal(runOf(db).steps[1], undefined);
+  assert.equal(runOf(db).held, "waiting for the invitation to be accepted");
+});
+
+test("a network message to a person who is not a connection (not-yet) is not recorded and is asked again a day later", async () => {
+  const db = world({ steps: [{ ch: "msg", d: 0, b: "Hello {first}." }] }, OWNED);
+  const m = messaging(() => { throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept"); }, ["email", "linkedin"], true);
+  await run(db, m);
+  assert.equal(runOf(db).steps[0], undefined);
+  assert.equal(runOf(db).held, "not connected on LinkedIn yet: a message can go once they accept");
+  await run(db, m, new Date("2026-12-09T15:00:00Z"));
+  assert.equal(m.sends.length, 1, "not asked again the same day");
 });
