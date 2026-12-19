@@ -35,6 +35,7 @@ import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
 import { brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
+import { safeKey } from "../routes/v3/state.mjs";
 
 export const KEY = "x.sequences";
 const LOG = "[app:schedule] sequences:";
@@ -67,10 +68,11 @@ export function dueSteps(D, now, live = false) {
   const out = [];
   if (!D || !Array.isArray(D.list)) return out;
   for (const s of D.list) {
-    if (!s || s.state !== "active" || !Array.isArray(s.steps) || (ruleOn(s, 1) && !isWeekday(now))) continue;
-    const runs = (D.runs && D.runs[s.id]) || {};
-    for (const person of (D.enrolled && D.enrolled[s.id]) || []) {
-      const i = stepDue(s, runs[person], now, countsIn(live));
+    if (!s || !safeKey(String(s.id)) || s.state !== "active" || !Array.isArray(s.steps) || (ruleOn(s, 1) && !isWeekday(now))) continue;
+    const has = (o, k) => !!o && typeof o === "object" && Object.hasOwn(o, k), runs = has(D.runs, s.id) ? D.runs[s.id] : {};
+    for (const person of has(D.enrolled, s.id) && Array.isArray(D.enrolled[s.id]) ? D.enrolled[s.id] : []) {
+      if (!safeKey(String(person))) continue; /* every write of the job is keyed by a step dueSteps names */
+      const i = stepDue(s, has(runs, String(person)) ? runs[String(person)] : undefined, now, countsIn(live));
       if (i != null) out.push({ seq: s.id, person: String(person), i });
     }
   }

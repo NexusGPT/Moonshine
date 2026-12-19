@@ -64,3 +64,16 @@ test("a save on another version than the one stored still writes nothing: 409", 
   await assert.rejects(() => PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", owner: "user-b" }]), base: "v-older", gen: M.MIN_GEN })), (e) => e.sent?.status === 409);
   assert.deepEqual(owners(db), { "s-a": "user-a" });
 });
+
+test("ids that reach an object's prototype (__proto__, constructor, prototype) are left alone: nothing pollutes, the other records merge", async () => {
+  const stored = JSON.parse(`{"v":1,"d":{"list":[{"id":"s-a","owner":"user-a","steps":[]}],"enrolled":{},"tests":[],"runs":{
+    "__proto__":{"p-x":{"held":"polluted"}},
+    "s-a":{"__proto__":{"held":"polluted"},"constructor":{"held":"polluted"},"prototype":{"held":"polluted"},
+      "p-1":{"steps":{"0":{"ch":"out","on":"2026-12-09T11:03:00.000Z","dry":false,"by":"timer","extra":"dropped"}},"held":"kept","polluted":"dropped"}}}}}`);
+  const db = dbOf({ "x.sequences": stored });
+  await PUT.handler(ctxOf(db, "user-a", { value: JSON.parse(`{"v":1,"d":{"list":[{"id":"__proto__","steps":[]},{"id":"s-a","steps":[]}],"enrolled":{},"runs":{},"tests":[]}}`), base: "v0", gen: M.MIN_GEN }));
+  assert.equal(Object.prototype["p-x"], undefined);
+  assert.equal(({}).held, undefined);
+  assert.deepEqual(db.doc("x.sequences").d.runs["s-a"]["p-1"], { steps: { 0: { ch: "out", on: "2026-12-09T11:03:00.000Z", dry: false, by: "timer" } }, held: "kept" });
+  assert.equal(Object.hasOwn(db.doc("x.sequences").d.runs["s-a"], "constructor"), false);
+});

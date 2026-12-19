@@ -217,3 +217,13 @@ test("a page saving an older copy without the job's records takes none away: the
   await run(db, m);
   assert.equal(m.sends.length, 0);
 });
+
+test("a sequence's people or runs keyed by a name an object's prototype answers to are left alone: nothing pollutes, the others go", async () => {
+  const db = world(), m = messaging();
+  db.doc("x.sequences").d.enrolled.s1 = ["__proto__", "constructor", "roster-1"]; /* no run of theirs yet: runs.s1["__proto__"] would be Object.prototype */
+  await run(db, m);
+  assert.equal(({}).held, undefined);
+  assert.equal(({}).steps, undefined);
+  assert.equal(Object.held, undefined);
+  assert.deepEqual(m.sends.map((x) => x.to), ["ysolde.vantreck@example.test"]);
+});

@@ -122,21 +122,33 @@ const answerMe = (me) => ({ userId: me.userId, email: me.email });
      a page may add a record or stop a person, never take one away or change it, even with a save of an older copy.
    In place; the value is answered. */
 export const OWNED_KEY = "x.sequences";
+/** A sequence's or a person's id as x.sequences keys by it: Moonshine's id characters only, never a name an object's prototype
+    answers to ("__proto__" never matches; "constructor" and "prototype" are refused by name). Any other key is left alone. */
+export const safeKey = (k) => typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && k !== "constructor" && k !== "prototype";
+/* the fields the sequences job writes on a person's run and on each of its step records: the only ones carried over */
+const RUN_FIELDS = ["held", "stopped", "wait"], RECORD_FIELDS = ["ch", "at", "on", "by", "dry", "failed", "channel", "to", "account"];
+const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null);
+const pick = (o, keys) => Object.fromEntries(keys.filter((k) => Object.hasOwn(o, k)).map((k) => [k, o[k]]));
 export function keepSequences(value, stored, writer) {
   const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
   const D = inner(value), S = inner(stored);
   if (!D || typeof D !== "object") return value;
-  const sends = (doc, s) => JSON.stringify([s.steps, s.state, s.need ?? null, s.needId ?? null, doc?.enrolled?.[s.id] ?? []]);
-  const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && s.id != null).map((s) => [String(s.id), s]));
+  const sends = (doc, s) => JSON.stringify([s.steps, s.state, s.need ?? null, s.needId ?? null, own(doc?.enrolled, s.id) ?? []]);
+  const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && safeKey(String(s.id))).map((s) => [String(s.id), s]));
   for (const s of Array.isArray(D.list) ? D.list : []) {
-    if (!s || typeof s !== "object" || s.id == null) continue;
+    if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
     s.owner = !old || sends(D, s) !== sends(S, old) ? writer ?? null : old.owner ?? null;
   }
-  for (const [seq, people] of Object.entries(S?.runs ?? {})) for (const [person, r] of Object.entries(people ?? {})) {
-    if (!r || typeof r !== "object") continue;
-    const mine = ((D.runs ||= {})[seq] ||= {})[person] ||= {};
-    Object.assign(mine, r, { steps: { ...mine.steps, ...r.steps } }, mine.stopped === true ? { stopped: true } : {});
+  for (const [seq, people] of Object.entries(own(S, "runs") ?? {})) {
+    if (!safeKey(seq) || !people || typeof people !== "object") continue;
+    for (const [person, r] of Object.entries(people)) {
+      if (!safeKey(person) || !r || typeof r !== "object") continue;
+      const runs = own(D, "runs") ?? (D.runs = {}), bySeq = own(runs, seq) ?? (runs[seq] = {}), mine = own(bySeq, person) ?? (bySeq[person] = {});
+      const steps = own(mine, "steps") ?? (mine.steps = {});
+      for (const [i, x] of Object.entries(own(r, "steps") ?? {})) if (/^\d{1,3}$/.test(i) && x && typeof x === "object") steps[i] = pick(x, RECORD_FIELDS);
+      Object.assign(mine, pick(r, RUN_FIELDS), mine.stopped === true ? { stopped: true } : {});
+    }
   }
   return value;
 }
