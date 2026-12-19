@@ -40,6 +40,13 @@ optional: whether a send goes for real now (real sending is on); a connector wit
 - input: `{  }`
 - answer: `{ live: true or false }`
 
+### repliedSince() (optional)
+
+optional: whether the person `to` wrote back on this channel since a time; `not-connected` when the connector has no key or no sign-in yet. Before a later step of a sequence the sequences job asks it, from the first real send to the person on: a reply stops the person; a connector without it, or a check that throws, holds the step.
+
+- input: `{ channel: text, to: text, since: time as YYYY-MM-DDThh:mm, account: text (optional) }`
+- answer: `{ replied: true or false }`
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:

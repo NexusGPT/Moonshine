@@ -1,4 +1,4 @@
-/* The messaging contract: send() and listThreads(); optional channels() and live(). A connector sends nothing for real
+/* The messaging contract: send() and listThreads(); optional channels(), live() and repliedSince(). A connector sends nothing for real
    unless the person turned real sending on: by default send() answers state "dry-run". Guide: docs/connectors/messaging.md. */
 
 import { z } from "zod";
@@ -45,6 +45,13 @@ export default {
       output: z.object({ live: z.boolean() }).strict(),
       example: {},
       words: "optional: whether a send goes for real now (real sending is on); a connector without it sends dry runs only",
+    },
+    repliedSince: {
+      required: false,
+      input: z.object({ channel: z.string().min(1), to: z.string().min(1), since: isoTime, account: z.string().min(1).optional() }).strict(),
+      output: z.object({ replied: z.boolean() }).strict(),
+      example: { channel: "email", to: "ines.vandaal@example.test", since: "2026-12-01T09:00:00.000Z" },
+      words: "optional: whether the person `to` wrote back on this channel since a time; not-connected when the connector has no key or no sign-in yet",
     },
   },
 };

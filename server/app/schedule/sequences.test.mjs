@@ -346,3 +346,32 @@ test("an e-mail to an address the CRM marks do not contact is not sent", async (
   assert.equal(m.sends.length, 0);
   assert.equal(runOf(db).held, "marked do not contact in the CRM");
 });
+
+/* Step 1 went for real five days ago; step 2 is due. The connector answers whether the person wrote back since. */
+const SENT_STEP1 = { "roster-1": { steps: { 0: { ch: "out", at: "12:03", on: "2026-12-04T11:03:00.000Z", dry: false, by: "timer" } } } };
+const asking = (replied) => { const m = messaging(SENT, undefined, true); m.asked = []; m.repliedSince = async (q) => { m.asked.push(q); return replied(q); }; return m; };
+
+test("before a later step, the connector is asked once whether the person wrote back: a reply stops them, no reply lets the step go", async () => {
+  const stopped = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: true }));
+  await run(stopped, m);
+  assert.deepEqual(m.asked, [{ channel: "email", to: "ysolde.vantreck@example.test", since: "2026-12-04T11:03:00.000Z", account: "acc-ol-1" }]);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(stopped).stopped, true);
+  assert.equal(runOf(stopped).held, "the person replied");
+  const goes = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), n = asking(() => ({ replied: false }));
+  await run(goes, n);
+  assert.deepEqual(n.sends.map((x) => x.text), ["Ysolde, a follow-up."]);
+  await run(goes, n, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(n.asked.length, 1, "nothing due: nothing asked");
+});
+
+test("a reply check that fails, or a connector that cannot tell, holds the step", async () => {
+  const failing = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => { throw new Error("the service did not answer"); });
+  await run(failing, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(failing).held, "could not check for a reply: the service did not answer");
+  const blind = world({}, OWNED, [YSOLDE], structuredClone(SENT_STEP1)), n = messaging(SENT, undefined, true);
+  await run(blind, n);
+  assert.equal(n.sends.length, 0);
+  assert.equal(runOf(blind).held, "the messaging connector cannot tell whether they replied");
+});

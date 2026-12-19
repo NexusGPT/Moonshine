@@ -9,7 +9,9 @@
    whose step 1 went as a dry run only gets step 1 for real, never a later step first. A record with no answer (a send
    claimed whose answer was not written) or a failed one holds the person: the timer never sends that step again. A
    sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. A person
-   whose stage is Replied or later (the screen's "Stopped: person replied") is stopped in the sequence. The step is held,
+   whose stage is Replied or later (the screen's "Stopped: person replied"), or who wrote back since the sequence's first real
+   send to them (the connector's repliedSince, asked once for each later step about to go, on each channel a real send reached
+   them on), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step. The step is held,
    not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes), when:
      - the rule "Ask me before each send" (rules[3]) is on;
      - the sequence names no owner (owner: the user id of the member who last changed what it sends, set by the server,
@@ -190,6 +192,24 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
 
 /** The person as the contact rules read one: their LinkedIn handle, an e-mail address, their employers now. */
 const ruleOf = (p) => ({ url: handleOf(p), email: addressOf(p, "email"), experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
+/** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied). */
+async function replyOf(messaging, s, run, person, { offered, owners }) {
+  const real = Object.values(run?.steps ?? {}).filter(went);
+  if (!real.length) return null;
+  if (typeof messaging.repliedSince !== "function") return { why: "the messaging connector cannot tell whether they replied" };
+  const since = real.map((r) => r.on).sort()[0], owner = owners.get(String(s.owner));
+  for (const ch of new Set(real.map((r) => (r.ch === "out" ? "out" : "msg")))) {
+    const channel = CHANNEL_OF[ch].find((id) => offered.has(id)), to = channel && addressOf(person, channel);
+    const line = owner?.accounts.find((a) => a.product === PRODUCT_OF[channel] && a.state === "connected" && a.messagingAccountId && !a.sample);
+    try {
+      if (!to) throw new Error(`no ${channel ?? ch} address`);
+      if ((await messaging.repliedSince({ channel, to, since, ...(line ? { account: line.messagingAccountId } : {}) }))?.replied === true) return { why: "the person replied", stop: true };
+    } catch (e) {
+      return { why: `could not check for a reply: ${String(e?.message ?? e).split("\n")[0]}` };
+    }
+  }
+  return null;
+}
 /** The real sends of this Brussels day, by the Team screen's limit key. */
 function usedOn(D, day) {
   const used = Object.fromEntries(Object.keys(LIMITS).map((k) => [k, 0]));
@@ -219,6 +239,16 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   }
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {};
   const lim = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v]));
+  /* a later step about to go (inside the day's limits and this run's PER_SEND_MAX) asks once whether the person replied */
+  const used0 = usedOn(D0, brusselsDay(now));
+  let going = 0;
+  for (const p of plans) {
+    const k = LIMIT_OF[p.ch] ?? p.ch;
+    if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX) continue;
+    used0[k] += 1; going += 1;
+    const s = D0.list.find((x) => x.id === p.seq);
+    if (p.i > 0) Object.assign(p, await replyOf(messaging, s, D0.runs?.[p.seq]?.[p.person], ctx.people.get(p.person), ctx));
+  }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
   let claimed = [], held = [], holding = 0;

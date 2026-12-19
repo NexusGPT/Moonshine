@@ -11,6 +11,7 @@
      send({ channel, to, text, subject? }) -> { id, state: "dry-run" }  and one dry-run record
      listThreads({ since? })            -> { threads: [] }  (nothing was sent, so no conversation comes back)
      channels({})                       -> the four channels [{ id, label }]
+     repliedSince({ channel, to, since }) -> { replied: false }: nothing was sent, so nobody wrote back
      records()                          -> copies of this connector's dry-run records, oldest first (the last 500):
                                            { id, state: "dry-run", sent: false, channel, to, text, subject, at, words }
    A send with a channel outside the four, or an empty address or text, throws ConnectorError "invalid". */
@@ -63,6 +64,7 @@ export default function create() {
     },
 
     listThreads: async () => ({ threads: [] }),
+    repliedSince: async () => ({ replied: false }),
     channels: async () => CHANNELS.map((c) => ({ ...c })),
     records: () => kept.map((r) => ({ ...r })),
   };
