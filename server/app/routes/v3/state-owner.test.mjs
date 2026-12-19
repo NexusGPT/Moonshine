@@ -1,4 +1,5 @@
-/* PUT /api/v3/state/x.sequences binds each sequence's owner on the server (state.mjs bindOwners): never the owner the page sent.
+/* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.mjs keepSequences): each sequence's owner is the person who
+   last changed what it sends, never the owner the page sent, and no save takes away or changes a record of the sequences job.
    The handler runs against a stand-in database that keeps app_state in memory, with its version check. Invented data only.
    Run: node --test server/app/routes/v3/state-owner.test.mjs */
 import { test } from "node:test";
@@ -20,6 +21,7 @@ function dbOf(docs) {
         return { rows: [{ at: `v${n}` }] };
       }
       if (/^insert into app_state .* do nothing/.test(s)) { if (rows.has(p[0])) return { rows: [] }; rows.set(p[0], { value: JSON.parse(p[1]), at: `v${++n}` }); return { rows: [{ at: `v${n}` }] }; }
+      if (/^insert into app_state .* do update/.test(s)) { rows.set(p[0], { value: JSON.parse(p[1]), at: `v${++n}` }); return { rows: [{ at: `v${n}` }] }; }
       return { rows: [] };
     },
   };
@@ -27,7 +29,8 @@ function dbOf(docs) {
 const ctxOf = (db, user, body) => ({ requestId: "test", twin: false, db, query: new URLSearchParams(), params: { key: "x.sequences" }, url: new URL("http://localhost/api/v3/state/x.sequences"),
   req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": user, "x-vibe-user-email": `${user}@example.test` } }, readJson: async () => body,
   json: (status, b) => { throw Object.assign(new Error("json " + status), { sent: { status, body: b } }); }, fail: (code, message) => { throw Object.assign(new Error(message), { code }); } });
-const doc = (list) => ({ v: 1, d: { list, enrolled: {}, runs: {}, tests: [] } });
+const doc = (list, runs = {}, enrolled = {}) => ({ v: 1, d: { list, enrolled, runs, tests: [] } });
+const STEPS = [{ ch: "out", d: 0, b: "Hello {first}." }];
 const owners = (db) => Object.fromEntries(db.doc("x.sequences").d.list.map((s) => [s.id, s.owner]));
 
 test("member B saves a new sequence naming A as its owner: the stored owner is B", async () => {
@@ -36,10 +39,24 @@ test("member B saves a new sequence naming A as its owner: the stored owner is B
   assert.deepEqual(owners(db), { "s-new": "user-b" });
 });
 
-test("member B changes the owner of A's sequence: it stays A; a sequence stored with no owner gets B", async () => {
-  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a" }, { id: "s-old" }]) });
-  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", owner: "user-b" }, { id: "s-old", owner: "user-a" }, { id: "s-b" }]), base: "v0", gen: M.MIN_GEN }));
-  assert.deepEqual(owners(db), { "s-a": "user-a", "s-old": "user-b", "s-b": "user-b" });
+test("member B writes another owner on A's sequence and on one with no owner, changing nothing they send: both stay as stored", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }, { id: "s-old", steps: STEPS }]) });
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", owner: "user-b", steps: STEPS }, { id: "s-old", owner: "user-b", steps: STEPS }, { id: "s-b", steps: STEPS }]), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-a": "user-a", "s-old": null, "s-b": "user-b" });
+});
+
+test("member B changes what A's sequence sends (a text, its people): B becomes its owner; a sequence with no owner gets one only when it is changed", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }, { id: "s-p", owner: "user-a", steps: STEPS }, { id: "s-old", steps: STEPS }]) });
+  const text = [{ ...STEPS[0], b: "Hello {first}, from B." }];
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", steps: text }, { id: "s-p", steps: STEPS }, { id: "s-old", steps: text }], {}, { "s-p": ["p-1"] }), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-a": "user-b", "s-p": "user-b", "s-old": "user-b" });
+});
+
+test("a save of an older copy, without base, that drops or rewinds the job's records: every stored record stays", async () => {
+  const sent = { ch: "out", at: "12:03", on: "2026-12-09T11:03:00.000Z", by: "timer", dry: false };
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }], { "s-a": { "p-1": { steps: { 0: sent }, held: "the person replied", stopped: true } } }) });
+  await PUT.handler(ctxOf(db, "user-a", { value: doc([{ id: "s-a", steps: STEPS }], { "s-a": { "p-1": { steps: { 0: { ...sent, dry: true } } }, "p-2": { steps: {}, stopped: true } } }) }));
+  assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: { 0: sent }, held: "the person replied", stopped: true }, "p-2": { steps: {}, stopped: true } } });
 });
 
 test("a save on another version than the one stored still writes nothing: 409", async () => {

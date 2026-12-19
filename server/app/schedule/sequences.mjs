@@ -12,8 +12,8 @@
    step is held, not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes),
    when:
      - the rule "Ask me before each send" (rules[3]) is on;
-     - the sequence names no owner (owner: the user id of the member who first saved it, set by the server, routes/v3/state.mjs
-       bindOwners), or its owner is not a member; with real sending on, the owner has no own account connected for the channel's product (their
+     - the sequence names no owner (owner: the user id of the member who last changed what it sends, set by the server,
+       routes/v3/state.mjs keepSequences), or its owner is not a member; with real sending on, the owner has no own account connected for the channel's product (their
        connection row): a step goes only from its owner's own account, passed to the connector as account;
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
@@ -24,9 +24,12 @@
        the owner (their member row);
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network.
    Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" },
-   on the version read only (docs.mjs), so two writers never send one step twice; then send({ channel, to, text }). The
-   answer is written on it: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw
-   failed: <why>. */
+   on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
+   already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
+   since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
+   plans it again. Right before each send the window (and the rule "Weekdays only") is read again on the clock: a step past
+   it is taken back and waits. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false
+   (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -119,6 +122,9 @@ async function sectorOf(db, need) {
   }
 }
 
+/* What a plan was made from: a claim on a sequence that changed since is refused */
+const madeFrom = (s, i) => JSON.stringify([s?.state, s?.rules, s?.owner, s?.need, s?.needId, s?.steps?.[i]]);
+
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
 function needOf(s, needs) {
   if (s.need == null) return { need: null };
@@ -138,7 +144,7 @@ function addressOf(p, channel) {
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
-  if (s.owner == null) return { why: "no owner yet: open and save the sequence again" };
+  if (s.owner == null) return { why: "edit and save this sequence to send it from your own account" };
   const owner = owners.get(String(s.owner));
   if (!owner) return { why: "its owner is not a member of the team" };
   const rec = run?.steps?.[d.i];
@@ -163,8 +169,9 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
 const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
-export async function runSequences({ db, messaging, now }) {
-  const m = brusselsMinutes(now), [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3));
+export async function runSequences({ db, messaging, now, clock = () => now }) {
+  const [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3)), m = brusselsMinutes(now);
+  const open = (t, s) => { const x = brusselsMinutes(t); return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t)); };
   if (m < from || m > to) return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
   const live = typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
   const D0 = inner((await readDoc(db, KEY))?.value), due = dueSteps(D0, now, live);
@@ -174,16 +181,20 @@ export async function runSequences({ db, messaging, now }) {
     offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map((c) => c.id) : []) };
   ctx.sectors = new Map();
   for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
-  const plans = due.map((d) => ({ ...d, ...planOf(D0.list.find((s) => s.id === d.seq), D0.runs?.[d.seq]?.[d.person], d, ctx) }));
+  const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq); return { ...d, ...planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx), from: madeFrom(s, d.i) }; });
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
+  const needsNow = inner((await readDoc(db, "x.needs"))?.value);
   let claimed = [], held = [];
   await updateDoc(db, KEY, (V) => {
     const D = inner(V), still = new Set(dueSteps(D, now, live).map(key));
     claimed = []; held = [];
     for (const p of plans) {
-      if (!still.has(key(p))) continue;
+      const s = D.list.find((x) => x.id === p.seq);
+      if (!still.has(key(p)) || madeFrom(s, p.i) !== p.from) continue;
       const r = ((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} };
       if (p.why) { if (r.held !== p.why) { r.held = p.why; held.push(p); } continue; }
+      const old = r.steps?.[p.i];
+      if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
       delete r.held;
       (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer" };
       claimed.push(p);
@@ -191,8 +202,9 @@ export async function runSequences({ db, messaging, now }) {
     return claimed.length || held.length ? V : null;
   });
   for (const p of held) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
-  const sent = [], failed = [], dryRuns = [];
+  const sent = [], failed = [], dryRuns = [], late = [];
   for (const p of claimed) {
+    if (!open(clock(), D0.list.find((x) => x.id === p.seq))) { late.push(p); continue; }
     try {
       ((await messaging.send({ channel: p.channel, to: p.to, text: p.text, ...(p.account ? { account: p.account } : {}) })).state === "sent" ? sent : dryRuns).push(p);
     } catch (e) {
@@ -205,12 +217,13 @@ export async function runSequences({ db, messaging, now }) {
       for (const p of sent) { const r = recordOf(D, p); if (r && r.on === on) r.dry = false; }
       for (const p of dryRuns) { const r = recordOf(D, p); if (r && r.on === on) r.dry = true; }
       for (const p of failed) { const r = recordOf(D, p); if (r && r.on === on) r.failed = p.failed; }
+      for (const p of late) { if (recordOf(D, p)?.on === on) delete D.runs[p.seq][p.person].steps[p.i]; }
       for (const id of new Set(sent.map((p) => p.seq))) { const s = D.list?.find((x) => x.id === id); if (s) s.sent = sentOf(D, id); }
       return V;
     });
   }
   const dry = dryRuns.length, waiting = plans.filter((p) => p.why).length;
-  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held`
+  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held${late.length ? `, ${late.length} past the window` : ""}`
     + (failed.length ? `; failed: ${failed.map((p) => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
 }

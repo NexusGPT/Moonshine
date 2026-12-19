@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runSequences } from "./sequences.mjs";
+import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
 
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
@@ -25,6 +26,9 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
         rows.set(key, { value: JSON.parse(value), at: String(++n) });
         return { rowCount: 1 };
       }
+      /* the state route's read of the stored version and its save without base (a page) */
+      if (/^select value from app_state where key/.test(sql)) return { rows: rows.has(key) ? [{ value: structuredClone(rows.get(key).value) }] : [] };
+      if (/^\s*insert into app_state .* do update/s.test(sql)) { rows.set(key, { value: JSON.parse(value), at: String(++n) }); return { rows: [{ at: String(n) }] }; }
       if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
@@ -156,7 +160,7 @@ test("the owner: {me} is the owner's first name; with real sending on a step goe
 });
 
 test("a sequence with no owner, or an owner who is not a member, waits", async () => {
-  for (const [owner, why] of [[null, "no owner yet: open and save the sequence again"], ["user-gone", "its owner is not a member of the team"]]) {
+  for (const [owner, why] of [[null, "edit and save this sequence to send it from your own account"], ["user-gone", "its owner is not a member of the team"]]) {
     const db = world({ owner }), m = messaging();
     await run(db, m);
     assert.equal(m.sends.length, 0);
@@ -176,4 +180,40 @@ test("{sector} is the sector of the need's client, read by ids through the need'
     assert.equal(m2.sends.length, 0, `${boId}: a need made by hand names its client by name only; "-1" is none; a request the copy does not hold`);
     assert.equal(runOf(other).held, "no value for {sector}");
   }
+});
+
+test("two runs at once: the step goes once", async () => {
+  const db = world(), m = messaging(async () => { await new Promise((r) => setTimeout(r, 5)); return { id: "m-1", state: "dry-run" }; });
+  await Promise.all([run(db, m), run(db, m)]);
+  assert.equal(m.sends.length, 1);
+});
+
+test("a rule changed between the plan and the claim is read at the claim: approval turned on meanwhile, nothing goes", async () => {
+  const db = world(), m = messaging();
+  m.channels = async () => { db.doc("x.sequences").d.list[0].rules = [true, true, true, true]; return [{ id: "email", label: "email" }]; }; /* a person turns it on meanwhile */
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db)?.steps?.[0], undefined, "not claimed: the next run plans it again, and holds it");
+});
+
+test("the window is read again right before each send: past 17:00 in the middle of a run, the rest wait", async () => {
+  const people = [1, 2, 3].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
+  const db = world({}, {}, people), m = messaging(), times = [new Date("2026-12-09T15:59:00Z")];
+  const out = await runSequences({ db, messaging: m, now: new Date("2026-12-09T15:58:00Z"), clock: () => times.shift() ?? new Date("2026-12-09T16:01:00Z") });
+  assert.equal(m.sends.length, 1);
+  assert.match(out.note, /2 past the window/);
+  assert.deepEqual(["roster-2", "roster-3"].map((id) => db.doc("x.sequences").d.runs.s1[id].steps[0]), [undefined, undefined], "taken back: they go at the next run inside the window");
+});
+
+test("a page saving an older copy without the job's records takes none away: the step is not sent again", async () => {
+  const sent = { ch: "out", at: "12:03", on: WEDNESDAY.toISOString(), by: "timer", dry: false };
+  const db = world({}, {}, [YSOLDE], { "roster-1": { steps: { 0: sent } } }), m = messaging();
+  const stale = structuredClone(db.doc("x.sequences")); stale.d.runs = {};
+  const ctx = { requestId: "test", twin: false, db, query: new URLSearchParams(), params: { key: "x.sequences" }, url: new URL("http://localhost/api/v3/state/x.sequences"),
+    req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-1", "x-vibe-user-email": "user-1@example.test" } }, readJson: async () => ({ value: stale, gen: MIN_GEN }),
+    json: () => { throw new Error("refused"); }, fail: (code, message) => { throw Object.assign(new Error(message), { code }); } };
+  await stateRoutes.find((r) => r.method === "PUT").handler(ctx);
+  assert.deepEqual(runOf(db).steps[0], sent);
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
 });

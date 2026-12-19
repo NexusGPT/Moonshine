@@ -19,8 +19,9 @@
    The answer of a write carries the new version { ok, key, at }. A PUT without base writes as before (last writer wins).
    GET /api/v3/state/:key -> { key, value, at } for one key (404 not-found when there is none). Both honour ?scope.
 
-   The owner of each sequence of x.sequences (bindOwners) is set here, by the server, never taken from the page: the sequences
-   job sends a sequence's steps from its owner's own accounts, under the owner's name.
+   x.sequences is kept here (keepSequences): the owner of each sequence is set by the server, never taken from the page (the
+   sequences job sends a sequence's steps from its owner's own accounts, under the owner's name), and a save never takes away
+   or changes the sequences job's records of what it sent.
 
    The clients' logo pictures (crm-copy/client-logos.mjs): the rows "client-logo.<id>" are written by the
    logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
@@ -113,14 +114,30 @@ async function caller(ctx) {
 }
 const answerMe = (me) => ({ userId: me.userId, email: me.email });
 
-/* x.sequences (public/app/ui/screen-sequences.js): owner is the user id of the person who made the sequence. In the value a page
-   saves, a sequence the stored version does not hold gets the writer as its owner, whatever the page sent; a stored one keeps
-   its stored owner, and one stored with none (made before owners were kept) gets the writer. In place; the value is answered. */
+/* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version:
+   - owner: the user id of the person who last changed what a sequence sends (its steps and their texts, its people, its state,
+     its need). A new sequence, or one whose sends the save changes, gets the writer, whatever the page sent; any other keeps
+     its stored owner (none for one made before owners were kept, until someone changes it).
+   - runs: every record the stored version holds stays as stored (what the sequences job claimed, sent, failed, held, stopped):
+     a page may add a record or stop a person, never take one away or change it, even with a save of an older copy.
+   In place; the value is answered. */
 export const OWNED_KEY = "x.sequences";
-export function bindOwners(value, stored, writer) {
-  const listOf = (v) => { const d = v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v; return d && typeof d === "object" && Array.isArray(d.list) ? d.list : []; };
-  const before = new Map(listOf(stored).filter((s) => s && s.id != null).map((s) => [String(s.id), s.owner ?? null]));
-  for (const s of listOf(value)) if (s && typeof s === "object" && s.id != null) s.owner = before.get(String(s.id)) ?? writer ?? null;
+export function keepSequences(value, stored, writer) {
+  const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
+  const D = inner(value), S = inner(stored);
+  if (!D || typeof D !== "object") return value;
+  const sends = (doc, s) => JSON.stringify([s.steps, s.state, s.need ?? null, s.needId ?? null, doc?.enrolled?.[s.id] ?? []]);
+  const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && s.id != null).map((s) => [String(s.id), s]));
+  for (const s of Array.isArray(D.list) ? D.list : []) {
+    if (!s || typeof s !== "object" || s.id == null) continue;
+    const old = before.get(String(s.id));
+    s.owner = !old || sends(D, s) !== sends(S, old) ? writer ?? null : old.owner ?? null;
+  }
+  for (const [seq, people] of Object.entries(S?.runs ?? {})) for (const [person, r] of Object.entries(people ?? {})) {
+    if (!r || typeof r !== "object") continue;
+    const mine = ((D.runs ||= {})[seq] ||= {})[person] ||= {};
+    Object.assign(mine, r, { steps: { ...mine.steps, ...r.steps } }, mine.stopped === true ? { stopped: true } : {});
+  }
   return value;
 }
 
@@ -170,7 +187,7 @@ export const routes = [
       if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: `this page runs an older version of ${productName()}: reload the page to save`, field: "gen" } }); return undefined; }
       await ensure(ctx.db);
       /* the owners of the version the write is checked against: a write on another version changes nothing (409) */
-      if (key === OWNED_KEY) bindOwners(body.value, (await ctx.db.query("select value from app_state where key = $1", [rowKey(pre, key, me)])).rows[0]?.value, me.userId);
+      if (key === OWNED_KEY) keepSequences(body.value, (await ctx.db.query("select value from app_state where key = $1", [rowKey(pre, key, me)])).rows[0]?.value, me.userId);
       const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
       if (PERSONAL.includes(key) && me.email) await ctx.db.query(
         `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)

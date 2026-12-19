@@ -92,8 +92,8 @@
   /* ---------- the saved document "x.sequences" (store.js): { list, enrolled: { <sequence id>: [person ids] }, runs, tests } ----------
      runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry } }, stopped, held }: each step the sequences job
      (server/app/schedule/sequences.mjs) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId)
-     and its owner, the user id of the person who made it (owner), set by the server when the sequence is first saved (routes/v3/state.mjs
-     bindOwners), never by this page: its steps go from the owner's own accounts. */
+     and its owner, the user id of the person who last changed what it sends (owner), set by the server when it is saved (routes/v3/state.mjs
+     keepSequences), never by this page: its steps go from the owner's own accounts. A save never takes away the job's records. */
   const KEY = "x.sequences";
   const pid = (K, p) => p.id != null ? String(p.id) : "i" + K.idx(p);
   const byId = (K, id) => K.P.find(p => pid(K, p) === String(id));
