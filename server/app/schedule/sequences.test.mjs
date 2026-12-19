@@ -18,7 +18,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
   const byId = new Map(Object.values(members).map((m) => [m.id, m]));
   let n = 0;
   const db = {
-    doc: (key) => rows.get(key)?.value,
+    doc: (key) => rows.get(key)?.value, dnc: new Set(), /* handles the CRM marks do not contact from now on */
     transaction: async (fn) => fn({ query: (sql, params) => db.query(sql, params) }),
     async query(sql, params = []) {
       const [key, value, , at] = params;
@@ -36,7 +36,7 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
       if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
       /* the contact rules' one read per person (routes/v3/similar.mjs ALLOWED_SQL): "dnc" in their handle ($1) or their e-mail address ($6)
          reads as do not contact in the CRM */
-      if (/as crmdnc/.test(sql)) return { rows: [{ crmdnc: String(key).includes("dnc"), crmdncmail: String(params[5]).includes("dnc") }] };
+      if (/as crmdnc/.test(sql)) return { rows: [{ crmdnc: String(key).includes("dnc") || db.dnc.has(key), crmdncmail: String(params[5]).includes("dnc") }] };
       return { rows: [] };
     },
   };
@@ -402,5 +402,22 @@ test("the reply check asks with the address and the account the first real send 
   const unknown = world({}, OWNED, [YSOLDE], runs), n = asking(() => ({ replied: false }));
   await run(unknown, n);
   assert.equal(n.asked.length + n.sends.length, 0);
-  assert.equal(runOf(unknown).held, "could not check for a reply: the first send's address or account is not known");
+  assert.equal(runOf(unknown).held, "could not check for a reply: the address or the account of a send is not known");
+});
+
+test("the rules of contact are read again right before each send: a person marked do not contact after the claim gets nothing", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, {}, people), m = messaging(() => { db.dnc.add("inv-2"); return { id: "m-1", state: "dry-run" }; });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("the reply check asks of every address and account a send of the sequence went with, not only the first", async () => {
+  const runs = structuredClone(SENT_STEP1), steps = [...world().doc("x.sequences").d.list[0].steps, { ch: "out", d: 4, b: "{first}, a last word." }];
+  runs["roster-1"].steps[1] = { ...runs["roster-1"].steps[0], on: "2026-12-08T11:03:00.000Z", to: "ysolde.second@example.test" };
+  const db = world({ steps }, OWNED, [YSOLDE], runs), m = asking(() => ({ replied: false }));
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.deepEqual(m.asked.map((q) => q.to), ["ysolde.vantreck@example.test", "ysolde.second@example.test"]);
+  assert.equal(m.sends.length, 1);
 });

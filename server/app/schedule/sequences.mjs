@@ -11,8 +11,8 @@
    sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. A person
    whose stage is Replied or later (the screen's "Stopped: person replied"), or who wrote back since the sequence's first real
    send to them (the connector's repliedSince, asked once for each later step about to go, on each kind of channel a real send
-   reached them on, with the address and the account that first send went with: each record keeps its channel, to and
-   account), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
+   reached them on, with every address and account a real send of this sequence went with: each record keeps its channel, to
+   and account), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
    step that was not checked in this run (replyChecked) is never claimed: it waits for the next run. The step is held,
    not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes), when:
      - the rule "Ask me before each send" (rules[3]) is on;
@@ -38,9 +38,10 @@
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
    plans it again. Right before each send it is read again on fresh data: the person still enrolled and not stopped, the
-   sequence active and unchanged, its need open, the owner's account still connected with the same id, the window (and the rule "Weekdays only") on the clock; anything changed,
-   the claim is taken back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on
-   the record: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
+   sequence active and unchanged, its need open, the owner's account still connected with the same id, the rules of contact,
+   the window (and the rule "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for
+   the next run. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps
+   count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -195,18 +196,19 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
 /** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
 const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
 /** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
-    Asked of the address and the account the first real send on each kind of channel went with, as its record keeps them; a
-    record that does not keep them holds the step (the connector would have to guess). */
+    Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
+    address, or a profile on the network, whose messages are read); a record that does not keep them holds the step (the
+    connector would have to guess). */
 async function replyOf(messaging, run, { offered }) {
   const real = Object.values(run?.steps ?? {}).filter(went).sort((a, b) => Date.parse(a.on) - Date.parse(b.on));
   if (!real.length) return null;
   if (typeof messaging.repliedSince !== "function") return { why: "the messaging connector cannot tell whether they replied" };
-  const since = real[0].on, firsts = new Map();
-  for (const r of real) if (!firsts.has(r.ch === "out" ? "out" : "msg")) firsts.set(r.ch === "out" ? "out" : "msg", r);
-  for (const [kind, r] of firsts) {
-    const channel = kind === "out" ? r.channel : CHANNEL_OF.msg.find((id) => offered.has(id));
+  const since = real[0].on, asks = new Map();
+  for (const r of real) asks.set(JSON.stringify([r.ch === "out", r.to, r.account]), r);
+  for (const r of asks.values()) {
+    const channel = r.ch === "out" ? r.channel : CHANNEL_OF.msg.find((id) => offered.has(id));
     try {
-      if (!r.to || !r.account || !channel) throw new Error("the first send's address or account is not known");
+      if (!r.to || !r.account || !channel) throw new Error("the address or the account of a send is not known");
       if ((await messaging.repliedSince({ channel, to: r.to, since, account: r.account }))?.replied === true) return { why: "the person replied", stop: true };
     } catch (e) {
       return { why: `could not check for a reply: ${String(e?.message ?? e).split("\n")[0]}` };
@@ -237,16 +239,15 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   ctx.sectors = new Map();
   for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
   const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq); return { ...d, ...planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx), from: madeFrom(s, d.i) }; });
-  if (plans.some((p) => !p.why)) {
-    const rules = await contactRules(db, now);
-    for (const p of plans) {
-      if (p.why) continue;
-      const who = ctx.people.get(p.person), id = handleOf(who), mail = p.channel === "email";
-      p.why = !id ? "who this is is unknown, so the rules of contact cannot be checked"
-        : !mail && handleOfValue(p.to) !== id ? "this person's LinkedIn details don't agree"
-        : await rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
-    }
-  }
+  /* the rules of contact on the very address a step goes to: null, or why they refuse it */
+  const rules = plans.some((p) => !p.why) ? await contactRules(db, now) : null;
+  const refused = async (p) => {
+    const who = ctx.people.get(p.person), id = handleOf(who), mail = p.channel === "email";
+    return !id ? "who this is is unknown, so the rules of contact cannot be checked"
+      : !mail && handleOfValue(p.to) !== id ? "this person's LinkedIn details don't agree"
+      : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
+  };
+  for (const p of plans) if (!p.why) p.why = await refused(p);
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {};
   const lim = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v]));
   /* a later step about to go (inside the day's limits and this run's PER_SEND_MAX) asks once whether the person replied */
@@ -289,7 +290,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const enrolled = D?.enrolled && Object.hasOwn(D.enrolled, p.seq) && Array.isArray(D.enrolled[p.seq]) ? D.enrolled[p.seq].map(String) : [];
     if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
-    if (needOf(s, Array.isArray(needs) ? needs : []).why) return false;
+    if (needOf(s, Array.isArray(needs) ? needs : []).why || (await refused(p))) return false;
     if (!p.account) return true; /* a dry run goes from no account */
     const lines = (await db.query("select * from connection where member_id = $1 order by id", [ctx.owners.get(String(s.owner))?.member])).rows;
     return lines.some((a) => a.product === PRODUCT_OF[p.channel] && a.messagingAccountId === p.account && a.state === "connected" && !a.sample);
