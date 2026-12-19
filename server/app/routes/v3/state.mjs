@@ -158,6 +158,9 @@ export function keepSequences(value, stored, writer) {
    runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
    as for any key: a save on another version writes nothing and answers 409 with the current document. */
 async function putSequences(ctx, k, key, body, me) {
+  const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o), d = plain(body.value) ? body.value.d : null;
+  if (!plain(d) || !Array.isArray(d.list) || ["enrolled", "runs"].some((x) => d[x] !== undefined && !plain(d[x])) || (d.tests !== undefined && !Array.isArray(d.tests)))
+    ctx.fail("invalid", "x.sequences is saved as { v, d: { list, enrolled, runs, tests } }: a list of sequences, an object of people, an object of runs, a list of tests", "value");
   const by = me.userId ?? me.email ?? null;
   const out = await ctx.db.transaction(async (tx) => {
     const cur = (await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k])).rows[0] ?? null;

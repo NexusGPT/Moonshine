@@ -89,3 +89,11 @@ test("ids an object answers to through its prototype (__proto__, constructor, to
   assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: {}, stopped: true } } });
   assert.deepEqual(db.doc("x.sequences").d.list.map((s) => [s.id, s.owner ?? null]), [["__proto__", null], ["toString", null], ["s-a", "user-a"]]);
 });
+
+test("a document not in the shape of x.sequences ({ v, d: { list, enrolled, runs, tests } }) is refused, so its runs can never be lost", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }], { "s-a": { "p-1": { steps: { 0: { dry: false } } } } }) });
+  for (const value of [{ v: 1, d: [] }, { v: 1, d: { list: {} } }, { v: 1, d: { list: [], runs: [] } }, [], { list: [] }]) {
+    await assert.rejects(() => PUT.handler(ctxOf(db, "user-a", { value, base: "v0", gen: M.MIN_GEN })), (e) => e.code === "invalid", JSON.stringify(value));
+  }
+  assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: { 0: { dry: false } } } } });
+});

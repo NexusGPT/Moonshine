@@ -82,8 +82,11 @@
   const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
   const given = { search: lab("people-search"), network: chan("network"), email: chan("email"), messaging: lab("messaging") };
   root.APPSERVICE = {};
+  /* whether the messaging connection sends for real now (its live(), boot.mjs app.messaging.live); null when not known */
+  const live = app.messaging && typeof app.messaging.live === "boolean" ? app.messaging.live : null;
   for (const k of Object.keys(SBASE)) {
     const g = given[k];
     Object.assign(root.APPSERVICE, { [k]: g || SBASE[k], [k + "Name"]: g || SBARE[k], [k + "Cap"]: g || cap(SBASE[k]), [k + "Head"]: g || cap(SBARE[k]) });
   }
+  root.APPSERVICE.live = live;
 })(typeof window !== "undefined" ? window : globalThis);

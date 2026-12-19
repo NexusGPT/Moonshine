@@ -27,10 +27,10 @@
    on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
-   plans it again. Right before each send it is read again on fresh data: the person not stopped, the sequence active and
-   unchanged, its need open, the window (and the rule "Weekdays only") on the clock; anything changed, the claim is taken
-   back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false
-   (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
+   plans it again. Right before each send it is read again on fresh data: the person still enrolled and not stopped, the
+   sequence active and unchanged, its need open, the window (and the rule "Weekdays only") on the clock; anything changed,
+   the claim is taken back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on
+   the record: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -52,7 +52,7 @@ const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n) => String(n).padStart(2, "0");
 const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
 const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
-const ruleOn = (s, k) => (Array.isArray(s.rules) ? s.rules[k] : RULES[k]) === true;
+const ruleOn = (s, k) => (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) === true; /* each rule its own default */
 const went = (r) => !!r && r.dry === false && !r.failed;
 /** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
 const countsIn = (live) => (r) => !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
@@ -88,12 +88,13 @@ async function peopleOf(db) {
     if (m && typeof m === "object" && !Array.isArray(m)) { for (const [id, r] of Object.entries(m)) if (r?.person) found.set(id, { ...r.person, id }); }
     else if (k >= 0) break;
   }
-  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people;
+  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people, own = new Map();
   for (const p of Array.isArray(lines) ? lines : []) {
     if (!p || p.id == null) continue;
     const id = String(p.id);
-    if (!p.xf) people.set(id, p); else if (found.has(id)) people.set(id, { ...p, ...found.get(id) });
+    if (!p.xf) { people.set(id, p); own.set(id, (own.get(id) ?? 0) + 1); } else if (found.has(id)) people.set(id, { ...p, ...found.get(id) });
   }
+  for (const [id, n] of own) if (n > 1) people.set(id, { id, twice: true }); /* two people of "data" with one id: never pick one */
   return people;
 }
 
@@ -146,6 +147,7 @@ function addressOf(p, channel) {
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
+  if (people.get(d.person)?.twice) return { why: "two people share this id" };
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
   if (s.owner == null) return { why: "edit and save this sequence to send it from your own account" };
   const owner = owners.get(String(s.owner));
@@ -209,7 +211,8 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
      not stopped, inside the window */
   const goes = async (p) => {
     const D = inner((await readDoc(db, KEY))?.value), s = D?.list?.find((x) => x.id === p.seq), r = D?.runs?.[p.seq]?.[p.person];
-    if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
+    const enrolled = D?.enrolled && Object.hasOwn(D.enrolled, p.seq) && Array.isArray(D.enrolled[p.seq]) ? D.enrolled[p.seq].map(String) : [];
+    if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
     return !needOf(s, Array.isArray(needs) ? needs : []).why;
   };

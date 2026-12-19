@@ -39,6 +39,6 @@ test("a page of generation 2 saves \"data\"; a save that names no generation is 
 for (const key of ["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]) {
   test(`generation 1 cannot save ${key} either; generation 2 saves it`, async () => {
     const r = await put(key, { value: LIST, base: null, gen: 1 }); assert.equal(r.status, 426, JSON.stringify(r)); assert.equal(r.writes, 0);
-    const r2 = await put(key, { value: LIST, base: null, gen: 2 }); assert.equal(r2.status, 200, JSON.stringify(r2)); assert.equal(r2.writes, 1);
+    const r2 = await put(key, { value: key === "x.sequences" ? { v: 1, d: { list: [], enrolled: {}, runs: {}, tests: [] } } : LIST, base: null, gen: 2 }); /* x.sequences: its own shape (state.mjs putSequences) */ assert.equal(r2.status, 200, JSON.stringify(r2)); assert.equal(r2.writes, 1);
   });
 }

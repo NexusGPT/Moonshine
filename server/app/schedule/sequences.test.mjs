@@ -249,3 +249,24 @@ test("a person enrolled under a name an object answers to (toString) is left alo
   assert.equal(Object.prototype.valueOf.held, undefined);
   assert.deepEqual(m.sends.map((x) => x.to), ["ysolde.vantreck@example.test"]);
 });
+
+test("each rule keeps its own default when the saved list is short: [true] keeps Weekdays only on, nothing on Saturday", async () => {
+  const db = world({ rules: [true] }), m = messaging();
+  await run(db, m, SATURDAY);
+  assert.equal(m.sends.length, 0);
+});
+
+test("two people of the data with the id a step goes to: the step waits, never picking one", async () => {
+  const db = world({}, {}, [YSOLDE, { ...YSOLDE, email: "another.person@example.test" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "two people share this id");
+});
+
+test("a person taken out of the sequence after the claim gets nothing: the claim is taken back", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
+  const db = world({}, {}, people), m = messaging(() => { db.doc("x.sequences").d.enrolled.s1 = ["roster-1"]; return { id: "m-1", state: "dry-run" }; });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined);
+});
