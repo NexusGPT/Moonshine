@@ -21,7 +21,7 @@
      connectedWith({ to, account? })  -> { connected, invited? }: whether the profile `to` links to is a connection of the
                                     account, and whether the account's invitation to them waits (the profile lookup's
                                     network_distance FIRST_DEGREE or is_relationship; invitation { type SENT, status PENDING });
-                                    invited only when the profile says both its relationship and its invitation (null: none);
+                                    invited only when the profile states its relationship (no invitation field: none);
                                     a provider id cannot be looked up this way: connected false. Reads only.
      repliedSince({ channel, to, since, account? })
                                   -> { replied }: whether `to` wrote back since `since`, read from the account the send
@@ -139,10 +139,11 @@ export default function create({ env = process.env } = {}) {
     if (!m) return { id: to, connected: null };
     const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, { query: { account_id: account.id }, what: "a LinkedIn profile" });
     if (typeof p.provider_id !== "string" || !p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
-    /* a profile that leaves out its relationship (network_distance, is_relationship) or its invitation field: not known (null) */
+    /* a profile that leaves out its relationship (network_distance, is_relationship): not known (null); one that states it and
+       leaves out invitation has none waiting, as the provider's documented profile answer does */
     const relation = typeof p.network_distance === "string" || typeof p.is_relationship === "boolean";
     return { id: p.provider_id, connected: relation ? p.network_distance === "FIRST_DEGREE" || p.is_relationship === true : null,
-      invited: Object.hasOwn(p, "invitation") ? p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" : null };
+      invited: relation ? p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" : null };
   }
 
   async function chatThreads(s, account) {

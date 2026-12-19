@@ -9,6 +9,8 @@ import { runSequences } from "./sequences.mjs";
 import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
 import { ConnectorError } from "../../connectors/errors.mjs";
 import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
+import unipile from "../../../connectors/messaging/unipile/index.mjs";
+import { startDouble } from "../../../connectors/messaging/unipile/lib/tests/double.mjs";
 
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
@@ -552,4 +554,22 @@ test("a live invitation waits when the connector's answer does not say whether t
   await run(db, m);
   assert.equal(m.sends.length, 0);
   assert.equal(runOf(db).held, "this connection can't confirm whether they are already invited");
+});
+
+test("through the own accounts' connector: a profile that states its relationship and no invitation gets the invitation; one that leaves its relationship out waits", async () => {
+  const double = await startDouble({ port: 0, apiKey: "invented-unipile-test-key-4c2e" });
+  double.acceptSends(true);
+  try {
+    const env = { APP_UNIPILE_DSN: `http://127.0.0.1:${double.port}`, APP_UNIPILE_API_KEY: "invented-unipile-test-key-4c2e", APP_UNIPILE_KEY_FILE: "/nonexistent", APP_LIVE_SENDS: "on" };
+    const members = { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-ok")] } };
+    for (const [handle, sends, held] of [["inv-bram-tolvaneer", 1, undefined], ["inv-wendel-tarrow", 0, "this connection can't confirm whether they are already invited"]]) {
+      const before = double.sendHits();
+      const db = world({ steps: INVITE }, { "@members": members }, [{ ...YSOLDE, linkedin: `https://www.linkedin.com/in/${handle}` }]);
+      await run(db, unipile({ env }));
+      assert.equal(double.sendHits() - before, sends, handle);
+      assert.equal(runOf(db).held, held, handle);
+    }
+  } finally {
+    await double.close();
+  }
 });

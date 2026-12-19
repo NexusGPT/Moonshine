@@ -1,5 +1,5 @@
 {
-  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet, one with an invitation of the account waiting, one whose answer leaves out its relationship and invitation.",
+  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet (no invitation field, as the documented answer), one with an invitation of the account waiting, one whose answer leaves out its relationship.",
   "inv-neliah-brustor": {
     "object": "UserProfile",
     "provider": "LINKEDIN",
@@ -19,8 +19,7 @@
     "first_name": "Bram",
     "last_name": "Tolvaneer",
     "is_relationship": false,
-    "network_distance": "SECOND_DEGREE",
-    "invitation": null
+    "network_distance": "SECOND_DEGREE"
   },
   "inv-liora-penhallow": {
     "object": "UserProfile",
