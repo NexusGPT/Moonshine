@@ -23,6 +23,15 @@
        or that need is closed;
      - the person is not one person of the documents "data", "x.found" and "x.found.<k>" by their own id;
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
+     - an invitation about to go for real is first checked (connectedWith): a person already connected gets none (the step is
+       recorded done, already: "connected", and the run accepted), one already invited gets none again (recorded as sent,
+       already: "invited", and waits for acceptance); neither counts in the sent count or the day's limits; a connector that
+       cannot tell (no connectedWith) holds the invitation, never sends it blind;
+     - a step that waits for an accepted invitation (a condition) goes only once the connector says the person is connected
+       (connectedWith, asked with the address and account the step before went with, once a day; then run.accepted): the
+       dry-run connector never says so, so a dry run stops there; a connector that cannot tell keeps it waiting;
+     - the connector answered not-yet (a network message to a person not yet a connection): the step is not recorded
+       and is asked again a day later (wait), so a message after an invitation goes once it is accepted;
      - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need,
        {sector} of the need's client (sectorOf: by ids in the copy of the CRM, never by a name) and {me}, the first name of
        the owner (their member row);
@@ -47,7 +56,7 @@
    send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps count in the
    sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
-import { stepDue, WINDOW } from "./when.mjs";
+import { stepDue, awaitsAcceptance, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
 import { brusselsDay, brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
@@ -59,14 +68,15 @@ import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
 export const KEY = "x.sequences";
 const LOG = "[app:schedule] sequences:";
 /* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
-const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network"], inm: ["paid"] };
+const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network", "linkedin"], inm: ["paid"] }; /* linkedin: the same messages, as the connector of the own accounts names them */
+const DAY_MS = 864e5;
 const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
 /* the Team screen's limits a day per account until the team saves its own (screen-team.js R0), by the screen's step channel */
 const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 }, LIMIT_OF = { out: "mail" };
 /* a stage at or past Replied (words.js KEYS; "Interview" is the kit's own key) */
 const REPLIED = /^(replied|interview|interviewed|submitted)$/i;
 /* the product of a member's own account (connection.product) each channel goes from */
-const PRODUCT_OF = { email: "Outlook", network: "LinkedIn", invitation: "LinkedIn", paid: "LinkedIn Recruiter" };
+const PRODUCT_OF = { email: "Outlook", network: "LinkedIn", linkedin: "LinkedIn", invitation: "LinkedIn", paid: "LinkedIn Recruiter" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
 /* the words the screens write where a person has no name or a need no title (screen-searches.js, screen-need.js) */
@@ -75,7 +85,9 @@ const pad = (n) => String(n).padStart(2, "0");
 const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
 const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
 const ruleOn = (s, k) => (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) === true; /* each rule its own default */
-const went = (r) => !!r && r.dry === false && !r.failed;
+const went = (r) => !!r && r.dry === false && !r.failed && !r.already;
+/* a step that reached the person: a real send, or an invitation step they had no need of (already: connected or invited) */
+const reached = (r) => !!r && r.dry === false && !r.failed;
 /** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
 const countsIn = (live) => (r) => !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
 
@@ -87,7 +99,7 @@ export function textOf(step, values) {
 }
 
 /** [{ seq, person, i }] of the document now, in this mode (countsIn). */
-export function dueSteps(D, now, live = false) {
+export function dueSteps(D, now, live = false, which = stepDue) {
   const out = [];
   if (!D || !Array.isArray(D.list)) return out;
   for (const s of D.list) {
@@ -95,7 +107,7 @@ export function dueSteps(D, now, live = false) {
     const has = (o, k) => !!o && typeof o === "object" && Object.hasOwn(o, k), runs = has(D.runs, s.id) ? D.runs[s.id] : {};
     for (const person of has(D.enrolled, s.id) && Array.isArray(D.enrolled[s.id]) ? D.enrolled[s.id] : []) {
       if (!safeKey(String(person))) continue; /* every write of the job is keyed by a step dueSteps names */
-      const i = stepDue(s, has(runs, String(person)) ? runs[String(person)] : undefined, now, countsIn(live));
+      const i = which(s, has(runs, String(person)) ? runs[String(person)] : undefined, now, countsIn(live));
       if (i != null) out.push({ seq: s.id, person: String(person), i });
     }
   }
@@ -171,10 +183,11 @@ function addressOf(p, channel) {
 }
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
-function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
+function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now }) {
   if (people.get(d.person)?.twice) return { why: "two people share this id" };
   const p = people.get(d.person);
   if (p && REPLIED.test(str(p.stage))) return { why: "the person replied", stop: true };
+  if (run?.wait && now - Date.parse(run.wait) < DAY_MS) return { why: run.held || "not yet" };
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
   if (s.owner == null) return { why: "edit and save this sequence to send it from your own account" };
   const owner = owners.get(String(s.owner));
@@ -204,7 +217,7 @@ const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.po
     address, or a profile on the network, whose messages are read); a record that does not keep them holds the step (the
     connector would have to guess). */
 async function replyOf(messaging, run, { offered }) {
-  const real = Object.values(run?.steps ?? {}).filter(went).sort((a, b) => Date.parse(a.on) - Date.parse(b.on));
+  const real = Object.values(run?.steps ?? {}).filter(reached).sort((a, b) => Date.parse(a.on) - Date.parse(b.on));
   if (!real.length) return null;
   if (typeof messaging.repliedSince !== "function") return { why: "the messaging connector cannot tell whether they replied" };
   const since = real[0].on, asks = new Map();
@@ -219,6 +232,39 @@ async function replyOf(messaging, run, { offered }) {
     }
   }
   return null;
+}
+/** Before an invitation goes for real: is the person a connection already, or invited already (connectedWith)? The plan's
+    already ("connected": no invitation, the step done and accepted; "invited": none again, the step counts as sent and waits
+    for acceptance as usual), or its hold when the check fails or the connector cannot tell (no connectedWith, or an answer
+    with no explicit connected false and invited true or false). */
+async function relationOf(messaging, p) {
+  if (typeof messaging.connectedWith !== "function") return { why: "this connection can't confirm who is already connected" };
+  try {
+    const a = await messaging.connectedWith({ to: p.to, ...(p.account ? { account: p.account } : {}) });
+    if (a?.connected === true) return { relationChecked: true, already: "connected" };
+    if (a?.connected !== false || typeof a?.invited !== "boolean") return { why: "this connection can't confirm whether they are already invited" };
+    return { relationChecked: true, ...(a.invited ? { already: "invited" } : {}) };
+  } catch (e) {
+    return { why: `could not check the invitation: ${String(e?.message ?? e).split("\n")[0]}` };
+  }
+}
+/** The people whose next step waits only for an accepted invitation, asked of the connector once a day with the address and
+    the account the step before went with: { accepted, waiting: [with why] }. */
+async function acceptanceOf(messaging, D, waits, now) {
+  const accepted = [], waiting = [];
+  for (const d of waits) {
+    const run = D.runs[d.seq][d.person], before = run.steps?.[d.i - 1];
+    if (run.wait && now - Date.parse(run.wait) < DAY_MS) continue;
+    let why = "waiting for the invitation to be accepted";
+    try {
+      if (typeof messaging.connectedWith !== "function") why = "the messaging connector cannot tell whether the invitation was accepted";
+      else if (before?.to && (await messaging.connectedWith({ to: before.to, ...(before.account ? { account: before.account } : {}) }))?.connected === true) { accepted.push(d); continue; }
+    } catch (e) {
+      why = `could not check the invitation: ${String(e?.message ?? e).split("\n")[0]}`;
+    }
+    waiting.push({ ...d, why });
+  }
+  return { accepted, waiting };
 }
 /* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
 const inFlight = (x) => !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
@@ -248,10 +294,13 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   const open = (t, s) => { const x = brusselsMinutes(t); return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t)); };
   if (m < from || m > to) return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
   const live = typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
-  const D0 = inner((await readDoc(db, KEY))?.value), due = dueSteps(D0, now, live);
-  if (!due.length) return { ok: true, note: "0 steps due" };
+  const D0 = inner((await readDoc(db, KEY))?.value);
+  const asks = await acceptanceOf(messaging, D0, dueSteps(D0, now, live, awaitsAcceptance), now);
+  for (const a of asks.accepted) { D0.runs[a.seq][a.person].accepted = true; delete D0.runs[a.seq][a.person].wait; }
+  const due = dueSteps(D0, now, live);
+  if (!due.length && !asks.waiting.length) return { ok: true, note: "0 steps due" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
-  const ctx = { live, owners: await ownersOf(db, D0, due), needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
+  const ctx = { now, live, owners: await ownersOf(db, D0, due), needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
     offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map((c) => c.id) : []) };
   ctx.sectors = new Map();
   for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
@@ -279,13 +328,19 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     going1.add(p.person);
     used0[k] += 1; going += 1;
     if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true, replyAt: Date.now() });
+    if (live && !p.why && p.channel === "invitation") Object.assign(p, await relationOf(messaging, p));
   }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
   let claimed = [], held = [], holding = 0;
+  let marked = false;
   await updateDoc(db, KEY, (V) => {
-    const D = inner(V), still = new Set(dueSteps(D, now, live).map(key)), used = usedOn(D, brusselsDay(now));
-    claimed = []; held = []; holding = 0;
+    const D = inner(V), mark = (d) => D.runs?.[d.seq]?.[d.person];
+    marked = false;
+    for (const a of asks.accepted) { const r = mark(a); if (r && r.accepted !== true) { r.accepted = true; delete r.wait; marked = true; } }
+    for (const w of asks.waiting) { const r = mark(w); if (r) { r.held = w.why; r.wait = on; marked = true; } }
+    const still = new Set(dueSteps(D, now, live).map(key)), used = usedOn(D, brusselsDay(now));
+    claimed = []; held = []; holding = asks.waiting.length;
     const once = new Set();
     for (const p of plans) {
       const s = D.list.find((x) => x.id === p.seq);
@@ -296,16 +351,23 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       if (why) { holding++; if (r.held !== why) { r.held = why; held.push({ ...p, why }); } continue; }
       const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
-      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked) || once.has(p.person)) continue;
+      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked) || (live && p.channel === "invitation" && !p.relationChecked) || once.has(p.person)) continue;
       once.add(p.person);
+      if (p.already) { /* no invitation goes: done, and accepted when they are connected already */
+        delete r.held; delete r.wait;
+        (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer", channel: p.channel, to: p.to, ...(p.account ? { account: p.account } : {}), dry: false, already: p.already };
+        if (p.already === "connected") r.accepted = true;
+        marked = true;
+        continue;
+      }
       used[k] += 1;
-      delete r.held;
+      delete r.held; delete r.wait;
       (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer", channel: p.channel, to: p.to, ...(p.account ? { account: p.account } : {}) };
       claimed.push(p);
     }
-    return claimed.length || held.length ? V : null;
+    return claimed.length || held.length || marked ? V : null;
   });
-  for (const p of held) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
+  for (const p of [...held, ...asks.waiting.filter((w) => D0.runs[w.seq][w.person].held !== w.why)]) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
   /* right before each send, on fresh data: still this claim, this sequence unchanged and active, its need open, the person
      not stopped, inside the window */
   const goes = async (p) => {
@@ -321,18 +383,21 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const lines = (await db.query("select * from connection where member_id = $1 order by id", [ctx.owners.get(String(s.owner))?.member])).rows;
     return lines.some((a) => a.product === PRODUCT_OF[p.channel] && a.messagingAccountId === p.account && a.state === "connected" && !a.sample);
   };
-  const sent = [], failed = [], dryRuns = [], late = [];
+  const sent = [], failed = [], dryRuns = [], late = [], waiting = [];
   for (const p of claimed) {
     if (!(await goes(p))) { late.push(p); continue; }
     try {
       ((await messaging.send({ channel: p.channel, to: p.to, text: p.text, ...(p.account ? { account: p.account } : {}) })).state === "sent" ? sent : dryRuns).push(p);
     } catch (e) {
-      failed.push({ ...p, failed: String(e?.message ?? e).split("\n")[0] || "the send failed" });
+      if (e?.code === "not-yet") waiting.push({ ...p, why: String(e.message).split("\n")[0] });
+      else failed.push({ ...p, failed: String(e?.message ?? e).split("\n")[0] || "the send failed" });
     }
   }
+  for (const p of waiting) if (D0.runs?.[p.seq]?.[p.person]?.held !== p.why) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
   if (claimed.length) {
     await updateDoc(db, KEY, (V) => {
       const D = inner(V);
+      for (const p of waiting) { const r = D.runs[p.seq][p.person]; if (recordOf(D, p)?.on === on) { delete r.steps[p.i]; Object.assign(r, { held: p.why, wait: on }); } }
       for (const p of sent) { const r = recordOf(D, p); if (r && r.on === on) r.dry = false; }
       for (const p of dryRuns) { const r = recordOf(D, p); if (r && r.on === on) r.dry = true; }
       for (const p of failed) { const r = recordOf(D, p); if (r && r.on === on) r.failed = p.failed; }
@@ -342,7 +407,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     });
   }
   const dry = dryRuns.length;
-  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${holding} held${late.length ? `, ${late.length} back to wait` : ""}`
+  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${holding + waiting.length} held${late.length ? `, ${late.length} back to wait` : ""}`
     + (failed.length ? `; failed: ${failed.map((p) => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
 }

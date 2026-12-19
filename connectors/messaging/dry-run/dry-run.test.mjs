@@ -17,6 +17,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
+test("connectedWith: no dry-run invitation is ever accepted", async () => {
+  assert.deepEqual(await (await create()).connectedWith({ to: "https://www.linkedin.com/in/inv-ines-vandaal" }), { connected: false });
+});
+
 test("repliedSince: nobody ever wrote back to a dry run", async () => {
   assert.deepEqual(await (await create()).repliedSince({ channel: "email", to: "ines.vandaal@example.test", since: "2026-12-01T09:00:00.000Z" }), { replied: false });
 });

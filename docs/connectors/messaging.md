@@ -47,6 +47,13 @@ optional: whether the person `to` wrote back on this channel since a time; `not-
 - input: `{ channel: text, to: text, since: time as YYYY-MM-DDThh:mm, account: text (optional) }`
 - answer: `{ replied: true or false }`
 
+### connectedWith() (optional)
+
+optional: whether the person `to` is a connection of the account on the network now (an invitation accepted), and whether an invitation of the account to them waits (invited); `not-connected` when the connector has no key or no sign-in yet. A step of a sequence that waits for an accepted invitation goes only once it answers true; a connector without it, or one that answers false, keeps the step waiting (asked once a day). Before an invitation goes for real, the sequences job asks it too: a person already connected gets no invitation (the step counts as done and accepted), one already invited gets none again (the step counts as sent).
+
+- input: `{ to: text, account: text (optional) }`
+- answer: `{ connected: true or false, invited: true or false (optional) }`
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
@@ -55,6 +62,7 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 - `refused`: the outside service refused the key or the request
 - `unavailable`: the outside service did not answer in time
 - `rate-limited`: the outside service asks to wait before the next call
+- `not-yet`: the person cannot get this yet (on a network: not a connection): the same send may work later
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
 

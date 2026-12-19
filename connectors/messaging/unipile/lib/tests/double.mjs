@@ -36,6 +36,7 @@ export async function startDouble({ port = 0, apiKey }) {
         const sends = rec("sends.json");
         if (line === "POST /api/v1/emails") return send(201, sends.email);
         if (line === "POST /api/v1/chats") return send(201, sends.chatStarted);
+        if (line === "POST /api/v1/users/invite") return send(201, sends.invitation);
         return send(201, sends.message);
       }
       if (line === "POST /api/v1/hosted/accounts/link") return send(200, rec("hosted-link.json"));
@@ -48,9 +49,11 @@ export async function startDouble({ port = 0, apiKey }) {
         const id = decodeURIComponent(acc[1]);
         return accounts[id] ? send(200, accounts[id]) : send(404, { title: "Not found", type: "errors/resource_not_found", status: 404, detail: `Account ${id} not found` });
       }
-      if (line === "GET /api/v1/chats") return send(200, rec("chats.json"));
+      const user = line.match(/^GET \/api\/v1\/users\/([^/]+)$/);
+      if (user) { const u = rec("users.json")[decodeURIComponent(user[1])]; return u ? send(200, u) : send(404, { title: "Not found", type: "errors/resource_not_found", status: 404 }); }
+      if (line === "GET /api/v1/chats") return send(200, url.searchParams.get("cursor") ? { object: "ChatList", items: [], cursor: null } : rec("chats.json"));
       if (line === "GET /api/v1/chats/chat-001/messages") return send(200, rec("messages.json"));
-      if (line === "GET /api/v1/chats/chat-002/messages") return send(200, rec("messages-chat-002.json"));
+      if (line === "GET /api/v1/chats/chat-002/messages") return send(200, rec(url.searchParams.get("cursor") === "page-2" ? "messages-chat-002-page-2.json" : "messages-chat-002.json"));
       if (line === "GET /api/v1/emails") return send(200, rec("emails.json"));
       if (line === "POST /api/v1/linkedin/search") return send(200, rec("search.json"));
       return send(404, { title: "Not found", type: "errors/resource_not_found", status: 404 });

@@ -6,11 +6,14 @@
      The answer is the latest time of the schedule after since and at or before now, else null. The counts of
      "every n days, weeks, months" start at the anchor (the search's creation; else Monday 5 January 1970), so a
      search keeps its rhythm whatever day the timer reads it. An hourly search runs from the hour of at to 18:00.
-   stepDue(sequence, run, now) -> index | null
+   stepDue(sequence, run, now, counts?) -> index | null
      sequence is an item of x.sequences.list, run its record of one person (runs[<sequence>][<person>]). The next
-     step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at once; a later step is due its d days after the day of the step
-     before, from 09:00 (screen-sequences.js: "every later step at 09:00"). A step with a condition ("Once the
-     invitation is accepted") waits: a dry run never sees an acceptance. A stopped person has nothing due.
+     step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at
+     once; a later step is due its d days after the day of the step before, from 09:00 (screen-sequences.js: "every later
+     step at 09:00"). A step with a condition ("Once the invitation is accepted") waits too until the run is marked
+     accepted (run.accepted), which sequences.mjs writes once the messaging connector says the person is connected.
+     A stopped person has nothing due.
+   awaitsAcceptance(sequence, run, now, counts?) -> index | null: that step with a condition, its day come, not accepted yet.
    WINDOW: sends go between 09:00 and 17:00 (screen-sequences.js WIN), Brussels time (sequences.mjs). */
 
 const DAY_MS = 864e5;
@@ -67,19 +70,29 @@ export function searchDue(f, { since, now, anchor } = {}) {
   return null;
 }
 
-export function stepDue(sequence, run, now, counts = Boolean) {
+/* The next step of a run once its day has come, { i, cond }, else null. */
+function nextStep(sequence, run, now, counts) {
   const steps = Array.isArray(sequence?.steps) ? sequence.steps : [];
   if (run && run.stopped) return null;
   const done = (run && run.steps && typeof run.steps === "object") ? run.steps : {};
   let next = 0;
   while (next < steps.length && counts(done[next])) next++;
   if (next >= steps.length) return null;
-  if (next === 0) return 0;
+  if (next === 0) return { i: 0, cond: false };
   const step = steps[next];
-  if (step.cond) return null;
   const before = new Date(done[next - 1].on);
   if (!valid(before)) return null;
   const due = dayOf(before); due.setDate(due.getDate() + (Number(step.d) > 0 ? Number(step.d) : 0));
   const [h, mi] = hm(WINDOW[0]); due.setHours(h, mi, 0, 0);
-  return now >= due ? next : null;
+  return now >= due ? { i: next, cond: !!step.cond } : null;
+}
+
+export function stepDue(sequence, run, now, counts = Boolean) {
+  const n = nextStep(sequence, run, now, counts);
+  return n && (!n.cond || run?.accepted === true) ? n.i : null;
+}
+
+export function awaitsAcceptance(sequence, run, now, counts = Boolean) {
+  const n = nextStep(sequence, run, now, counts);
+  return n && n.cond && run?.accepted !== true ? n.i : null;
 }
