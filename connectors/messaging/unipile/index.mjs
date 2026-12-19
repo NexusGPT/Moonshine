@@ -18,10 +18,11 @@
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail, LinkedIn messages and invitations
      live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
-     connectedWith({ to, account? })  -> { connected, invited }: whether the profile `to` links to is a connection of the
+     connectedWith({ to, account? })  -> { connected, invited? }: whether the profile `to` links to is a connection of the
                                     account, and whether the account's invitation to them waits (the profile lookup's
-                                    network_distance FIRST_DEGREE; invitation { type SENT, status PENDING }); a provider id
-                                    cannot be looked up this way: both false. Reads only.
+                                    network_distance FIRST_DEGREE or is_relationship; invitation { type SENT, status PENDING });
+                                    invited only when the profile says both its relationship and its invitation (null: none);
+                                    a provider id cannot be looked up this way: connected false. Reads only.
      repliedSince({ channel, to, since, account? })
                                   -> { replied }: whether `to` wrote back since `since`, read from the account the send
                                     would go from: an e-mail from that address (GET /api/v1/emails), or a message from
@@ -138,7 +139,10 @@ export default function create({ env = process.env } = {}) {
     if (!m) return { id: to, connected: null };
     const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, { query: { account_id: account.id }, what: "a LinkedIn profile" });
     if (typeof p.provider_id !== "string" || !p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
-    return { id: p.provider_id, connected: p.network_distance === "FIRST_DEGREE", invited: p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" };
+    /* a profile that leaves out its relationship (network_distance, is_relationship) or its invitation field: not known (null) */
+    const relation = typeof p.network_distance === "string" || typeof p.is_relationship === "boolean";
+    return { id: p.provider_id, connected: relation ? p.network_distance === "FIRST_DEGREE" || p.is_relationship === true : null,
+      invited: Object.hasOwn(p, "invitation") ? p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" : null };
   }
 
   async function chatThreads(s, account) {
@@ -287,7 +291,7 @@ export default function create({ env = process.env } = {}) {
       const s = await connected();
       try {
         const who = await personFor(s, await senderFor(s, "linkedin", account), to);
-        return { connected: who.connected === true, invited: who.invited === true };
+        return { connected: who.connected === true, ...(who.connected !== null && typeof who.invited === "boolean" ? { invited: who.invited } : {}) }; /* invited only when known */
       } catch (e) {
         throw connectorError(e);
       }

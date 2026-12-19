@@ -1,5 +1,5 @@
 {
-  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet, one with an invitation of the account waiting.",
+  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet, one with an invitation of the account waiting, one whose answer leaves out its relationship and invitation.",
   "inv-neliah-brustor": {
     "object": "UserProfile",
     "provider": "LINKEDIN",
@@ -8,7 +8,8 @@
     "first_name": "Neliah",
     "last_name": "Brustor",
     "is_relationship": true,
-    "network_distance": "FIRST_DEGREE"
+    "network_distance": "FIRST_DEGREE",
+    "invitation": null
   },
   "inv-bram-tolvaneer": {
     "object": "UserProfile",
@@ -18,7 +19,8 @@
     "first_name": "Bram",
     "last_name": "Tolvaneer",
     "is_relationship": false,
-    "network_distance": "SECOND_DEGREE"
+    "network_distance": "SECOND_DEGREE",
+    "invitation": null
   },
   "inv-liora-penhallow": {
     "object": "UserProfile",
@@ -33,5 +35,13 @@
       "type": "SENT",
       "status": "PENDING"
     }
+  },
+  "inv-wendel-tarrow": {
+    "object": "UserProfile",
+    "provider": "LINKEDIN",
+    "provider_id": "ACoAAinventedWendel",
+    "public_identifier": "inv-wendel-tarrow",
+    "first_name": "Wendel",
+    "last_name": "Tarrow"
   }
 }
