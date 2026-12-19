@@ -28,7 +28,7 @@
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
    plans it again. Right before each send it is read again on fresh data: the person still enrolled and not stopped, the
-   sequence active and unchanged, its need open, the window (and the rule "Weekdays only") on the clock; anything changed,
+   sequence active and unchanged, its need open, the owner's account still connected with the same id, the window (and the rule "Weekdays only") on the clock; anything changed,
    the claim is taken back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on
    the record: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
@@ -80,21 +80,24 @@ export function dueSteps(D, now, live = false) {
   return out;
 }
 
-/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound). */
+/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound).
+    An id held twice is { twice: true }. */
 async function peopleOf(db) {
-  const found = new Map();
+  const found = new Map(), seen = new Map(), saw = (id) => seen.set(id, (seen.get(id) ?? 0) + 1);
   for (let k = -1; ; k++) {
     const m = inner((await readDoc(db, k < 0 ? "x.found" : `x.found.${k}`))?.value);
-    if (m && typeof m === "object" && !Array.isArray(m)) { for (const [id, r] of Object.entries(m)) if (r?.person) found.set(id, { ...r.person, id }); }
+    if (m && typeof m === "object" && !Array.isArray(m)) { for (const [id, r] of Object.entries(m)) if (r?.person) { found.set(id, { ...r.person, id }); saw(id); } }
     else if (k >= 0) break;
   }
-  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people, own = new Map();
+  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people;
   for (const p of Array.isArray(lines) ? lines : []) {
     if (!p || p.id == null) continue;
     const id = String(p.id);
-    if (!p.xf) { people.set(id, p); own.set(id, (own.get(id) ?? 0) + 1); } else if (found.has(id)) people.set(id, { ...p, ...found.get(id) });
+    if (!p.xf) { people.set(id, p); saw(id); } else if (found.has(id)) people.set(id, { ...p, ...found.get(id) });
   }
-  for (const [id, n] of own) if (n > 1) people.set(id, { id, twice: true }); /* two people of "data" with one id: never pick one */
+  /* one id twice among the people of "data" and the found records of every document: never pick one (a found person's own
+     short line in "data", xf, is their marks, not a second person) */
+  for (const [id, n] of seen) if (n > 1) people.set(id, { id, twice: true });
   return people;
 }
 
@@ -104,7 +107,7 @@ async function ownersOf(db, D, due) {
   const out = new Map();
   for (const id of new Set(due.map((d) => D.list.find((s) => s.id === d.seq)?.owner).filter((v) => v != null).map(String))) {
     const { member } = await readPersonByIdentity(db, id);
-    out.set(id, member && { name: member.name, accounts: (await db.query("select * from connection where member_id = $1 order by id", [member.id])).rows });
+    out.set(id, member && { member: member.id, name: member.name, accounts: (await db.query("select * from connection where member_id = $1 order by id", [member.id])).rows });
   }
   return out;
 }
@@ -131,7 +134,7 @@ const madeFrom = (s, i) => JSON.stringify([s?.state, s?.rules, s?.owner, s?.need
 
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
 function needOf(s, needs) {
-  if (s.need == null) return { need: null };
+  if (s.need == null && s.needId == null) return { need: null }; /* a need id alone still names its need */
   const m = s.needId == null ? [] : needs.filter((n) => n && n.uid != null && String(n.uid) === String(s.needId));
   if (m.length !== 1) return { why: s.needId == null ? "its need is not linked for certain: make the sequence again" : "its need is not found" };
   return m[0].state === "closed" ? { why: "its need is closed" } : { need: m[0] };
@@ -214,7 +217,10 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const enrolled = D?.enrolled && Object.hasOwn(D.enrolled, p.seq) && Array.isArray(D.enrolled[p.seq]) ? D.enrolled[p.seq].map(String) : [];
     if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
-    return !needOf(s, Array.isArray(needs) ? needs : []).why;
+    if (needOf(s, Array.isArray(needs) ? needs : []).why) return false;
+    if (!p.account) return true; /* a dry run goes from no account */
+    const lines = (await db.query("select * from connection where member_id = $1 order by id", [ctx.owners.get(String(s.owner))?.member])).rows;
+    return lines.some((a) => a.product === PRODUCT_OF[p.channel] && a.messagingAccountId === p.account && a.state === "connected" && !a.sample);
   };
   const sent = [], failed = [], dryRuns = [], late = [];
   for (const p of claimed) {

@@ -61,7 +61,7 @@ const messaging = (answer = () => ({ id: "m-1", state: "dry-run" }), ids = ["ema
 };
 const SENT = () => ({ id: "m-1", state: "sent" });
 const run = (db, m, now = WEDNESDAY) => runSequences({ db, messaging: m, now });
-const runOf = (db) => db.doc("x.sequences").d.runs.s1["roster-1"];
+const runOf = (db, id = "roster-1") => db.doc("x.sequences").d.runs.s1[id];
 
 test("the job reads the screen's { v, d } document; with real sending off every step goes in turn as a dry run, never counted as sent", async () => {
   const db = world(), m = messaging();
@@ -269,4 +269,28 @@ test("a person taken out of the sequence after the claim gets nothing: the claim
   await run(db, m);
   assert.equal(m.sends.length, 1);
   assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined);
+});
+
+test("a sequence that names its need by id only (need null) still has its need read: closed, it waits", async () => {
+  const db = world({ need: null, needId: "n-1" }, { "x.needs": { v: "1.1", d: [{ uid: "n-1", need: "Planner", state: "closed" }] } }), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "its need is closed");
+});
+
+test("one id in two found documents: the step waits, never picking one", async () => {
+  const rec = (email) => ({ person: { name: "Ysolde Vantreck", firstName: "Ysolde", email, linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck" } });
+  const db = world({}, { "x.found.0": { v: "1.1", d: { "pdl-1": rec("ysolde.vantreck@example.test") } }, "x.found.1": { v: "1.1", d: { "pdl-1": rec("someone.else@example.test") } } }, [{ id: "pdl-1", xf: 1 }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db, "pdl-1").held, "two people share this id");
+});
+
+test("right before each send the owner's account is read again: disconnected after the claim, the step waits", async () => {
+  const members = structuredClone(OWNED["@members"]), people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
+  const db = world({}, { "@members": members }, people);
+  const m = messaging(() => { members["user-1"].accounts.find((a) => a.product === "Outlook").state = "stopped"; return { id: "m-1", state: "sent" }; }, undefined, true);
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
 });
