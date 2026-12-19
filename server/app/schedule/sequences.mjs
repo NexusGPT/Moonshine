@@ -26,10 +26,10 @@
        the owner (their member row);
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network;
      - who the person is is unknown: no LinkedIn handle by the rule of found/identity.mjs handleOf (the rules of contact are
-       kept by it), so they cannot be checked;
-     - a rule of contact refuses the person (contactRules of routes/v3/similar.mjs: do not contact in the CRM, by their
-       handle or one of their e-mail addresses, a rule of contact, said no, contacted too recently, at a client), held with
-       that rule's words;
+       kept by it), so they cannot be checked; or a step to their LinkedIn goes to an address whose handle is not that one;
+     - a rule of contact refuses the person (contactRules of routes/v3/similar.mjs) as the step would reach them: by the
+       handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
+       contact, said no, contacted too recently, at a client), held with that rule's words;
      - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today.
    At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
    runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
@@ -46,7 +46,7 @@ import { brusselsDay, brusselsMinutes, isWeekday } from "../usecases/campaigns/c
 import { readPersonByIdentity } from "../identity/person-query.mjs";
 import { safeKey } from "../routes/v3/state.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
-import { handleOf } from "../found/identity.mjs";
+import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
 
 export const KEY = "x.sequences";
@@ -190,8 +190,8 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   return { ch: step.ch, channel, to, text: t.text, ...(line ? { account: line.messagingAccountId } : {}) };
 }
 
-/** The person as the contact rules read one: their LinkedIn handle, an e-mail address, their employers now. */
-const ruleOf = (p) => ({ url: handleOf(p), email: addressOf(p, "email"), experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
+/** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
+const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
 /** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied). */
 async function replyOf(messaging, s, run, person, { offered, owners }) {
   const real = Object.values(run?.steps ?? {}).filter(went);
@@ -235,7 +235,13 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
   const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq); return { ...d, ...planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx), from: madeFrom(s, d.i) }; });
   if (plans.some((p) => !p.why)) {
     const rules = await contactRules(db, now);
-    for (const p of plans) if (!p.why) { const who = ruleOf(ctx.people.get(p.person)); p.why = who.url ? await rules.refusal(who) : "who this is is unknown, so the rules of contact cannot be checked"; }
+    for (const p of plans) {
+      if (p.why) continue;
+      const who = ctx.people.get(p.person), id = handleOf(who), mail = p.channel === "email";
+      p.why = !id ? "who this is is unknown, so the rules of contact cannot be checked"
+        : !mail && handleOfValue(p.to) !== id ? "this person's LinkedIn details don't agree"
+        : await rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
+    }
   }
   const team = inner((await readDoc(db, "x.team"))?.value)?.rules?.lim ?? {};
   const lim = Object.fromEntries(Object.entries(LIMITS).map(([k, v]) => [k, Number.isInteger(team[k]) && team[k] >= 0 ? team[k] : v]));

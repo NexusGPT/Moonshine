@@ -375,3 +375,10 @@ test("a reply check that fails, or a connector that cannot tell, holds the step"
   assert.equal(n.sends.length, 0);
   assert.equal(runOf(blind).held, "the messaging connector cannot tell whether they replied");
 });
+
+test("a LinkedIn step is checked on the very address messaged: a handle and a link naming two people hold the step", async () => {
+  const db = world({ steps: [{ ch: "msg", d: 0, b: "Hello {first}." }] }, {}, [{ ...YSOLDE, handle: "inv-ysolde-vantreck", linkedin: "https://www.linkedin.com/in/inv-other-dnc" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0, "never cleared on one person and sent to another");
+  assert.equal(runOf(db).held, "this person's LinkedIn details don't agree");
+});
