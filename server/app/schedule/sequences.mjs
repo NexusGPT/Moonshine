@@ -11,7 +11,8 @@
    sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. A person
    whose stage is Replied or later (the screen's "Stopped: person replied"), or who wrote back since the sequence's first real
    send to them (the connector's repliedSince, asked once for each later step about to go, on each channel a real send reached
-   them on), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step. The step is held,
+   them on), is stopped in the sequence; a check that fails, or a connector that cannot tell, holds the step, and a later
+   step that was not checked in this run (replyChecked) is never claimed: it waits for the next run. The step is held,
    not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes), when:
      - the rule "Ask me before each send" (rules[3]) is on;
      - the sequence names no owner (owner: the user id of the member who last changed what it sends, set by the server,
@@ -253,7 +254,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX) continue;
     used0[k] += 1; going += 1;
     const s = D0.list.find((x) => x.id === p.seq);
-    if (p.i > 0) Object.assign(p, await replyOf(messaging, s, D0.runs?.[p.seq]?.[p.person], ctx.people.get(p.person), ctx));
+    if (p.i > 0) Object.assign(p, await replyOf(messaging, s, D0.runs?.[p.seq]?.[p.person], ctx.people.get(p.person), ctx), { replyChecked: true });
   }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
@@ -270,7 +271,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
       if (why) { holding++; if (r.held !== why) { r.held = why; held.push({ ...p, why }); } continue; }
       const old = r.steps?.[p.i];
       if ((old && !(live && old.dry === true)) || needOf(s, Array.isArray(needsNow) ? needsNow : []).why) continue;
-      if (claimed.length >= PER_SEND_MAX) continue;
+      if (claimed.length >= PER_SEND_MAX || (p.i > 0 && !p.replyChecked)) continue;
       used[k] += 1;
       delete r.held;
       (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer" };

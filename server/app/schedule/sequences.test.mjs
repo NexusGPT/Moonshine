@@ -382,3 +382,14 @@ test("a LinkedIn step is checked on the very address messaged: a handle and a li
   assert.equal(m.sends.length, 0, "never cleared on one person and sent to another");
   assert.equal(runOf(db).held, "this person's LinkedIn details don't agree");
 });
+
+test("a later step is claimed only when its reply check ran in this run: one freed place under the 25 a run is not filled unchecked", async () => {
+  const people = Array.from({ length: 26 }, (_, k) => ({ ...YSOLDE, id: `roster-${k + 1}`, linkedin: `https://www.linkedin.com/in/inv-${k + 1}` }));
+  const runs = Object.fromEntries(people.map((p) => [p.id, structuredClone(SENT_STEP1["roster-1"])]));
+  const db = world({}, OWNED, people, runs);
+  const m = asking(() => { db.doc("x.sequences").d.runs.s1["roster-1"].stopped = true; return { replied: false }; }); /* another writer stops one person meanwhile */
+  await run(db, m);
+  assert.equal(m.asked.length, 25, "the 25 that may go this run are asked, no more");
+  assert.equal(m.sends.length, 24);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-26"].steps[1], undefined, "the 26th was not checked: it waits for the next run");
+});
