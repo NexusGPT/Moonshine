@@ -33,6 +33,13 @@ optional: the channels this connector sends on (email, a network's messages).
 - input: `{  }`
 - answer: `array of { id: text, label: text }`
 
+### live() (optional)
+
+optional: whether a send goes for real now (real sending is on); a connector without it sends dry runs only. The sequences job reads it once a run: with real sending off a dry run moves a person to the next step, with it on only a real send does.
+
+- input: `{  }`
+- answer: `{ live: true or false }`
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:

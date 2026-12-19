@@ -52,9 +52,9 @@ export async function runJob(name) {
   return fn();
 }
 
-/* The functions that only describe a connector (the channels it sends on, the CRM's views, the people search's
-   cost per call) reach no outside service: outside: false. Every other function is an outside call. */
-export const DESCRIBING = new Set(["channels", "views", "cost"]);
+/* The functions that only describe a connector (the channels it sends on, whether its sends go for real, the CRM's views,
+   the people search's cost per call) reach no outside service: outside: false. Every other function is an outside call. */
+export const DESCRIBING = new Set(["channels", "live", "views", "cost"]);
 const journal = [];
 let seq = 0;
 /* No secret in the journal. The sign-in kind: the function's name and the count of its arguments, never their

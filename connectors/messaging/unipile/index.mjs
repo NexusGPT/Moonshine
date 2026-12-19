@@ -10,6 +10,7 @@
      listThreads({ since? })      -> { threads }: the chats of each LinkedIn account and the mail threads of each mail
                                     account, newest first; with no address or no key set, no threads (and no request).
      channels()                   -> e-mail and LinkedIn messages
+     live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
      connect.test({ key? })       -> { state: "connected" } when the key opens the account list and one account is
                                     signed in; else { state: "failed", reason }
      connect.link({})             -> { url, expiresAt }: one hosted sign-in link (POST /api/v1/hosted/accounts/link),
@@ -211,6 +212,10 @@ export default function create({ env = process.env } = {}) {
 
     async channels() {
       return CHANNELS.map((c) => ({ ...c }));
+    },
+
+    async live() {
+      return { live: liveSendsOn(env) };
     },
   };
 }

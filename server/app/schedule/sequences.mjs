@@ -3,7 +3,11 @@
    sequence tick (routes/sequences/tick.mjs) reads the older tables sequence_* only; this job reads the screen's
    documents as the page stores them ({ v, d }), or bare.
 
-   For each running sequence (state "active"), each person enrolled and not stopped, the step stepDue() names. A
+   For each running sequence (state "active"), each person enrolled and not stopped, the step stepDue() names: the first
+   step with no record in the mode the connector sends in now (its live(); none: dry runs). With real sending off, a dry
+   run moves the person on, so a dry-run installation walks every step; with it on, only a real send does, so a person
+   whose step 1 went as a dry run only gets step 1 for real, never a later step first. A record with no answer (a send
+   claimed whose answer was not written) or a failed one holds the person: the timer never sends that step again. A
    sequence with the rule "Weekdays only" (rules[1], on unless turned off) sends nothing on Saturday and Sunday. The
    step is held, not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes),
    when:
@@ -14,12 +18,11 @@
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
      - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need
        have one here; {sector} and {me} have none;
-     - the person has no address for the channel: an e-mail address, or a link to their profile on the network;
-     - the step before it did not go for real: a dry run or a send that failed.
-   Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, dry: true,
-   by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice; then send({ channel,
-   to, text }). An answer "sent" marks it dry: false, and only such steps count in the sequence's sent; a dry run stays
-   dry: true; a send that throws marks it failed: the timer never sends it again. */
+     - the person has no address for the channel: an e-mail address, or a link to their profile on the network.
+   Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" },
+   on the version read only (docs.mjs), so two writers never send one step twice; then send({ channel, to, text }). The
+   answer is written on it: "sent" dry: false (only such steps count in the sequence's sent), "dry-run" dry: true, a throw
+   failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -39,6 +42,8 @@ const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() 
 const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
 const ruleOn = (s, k) => (Array.isArray(s.rules) ? s.rules[k] : RULES[k]) === true;
 const went = (r) => !!r && r.dry === false && !r.failed;
+/** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
+const countsIn = (live) => (r) => !!r && !r.failed && (r.dry === false || (!live && r.dry === true));
 
 /** The step's text with the values filled: { text }, or { why } when a {variable} keeps no value. */
 export function textOf(step, values) {
@@ -47,15 +52,15 @@ export function textOf(step, values) {
   return !text ? { why: "the step has no text" } : left.length ? { why: `no value for ${left.join(", ")}` } : { text };
 }
 
-/** [{ seq, person, i }] of the document now. */
-export function dueSteps(D, now) {
+/** [{ seq, person, i }] of the document now, in this mode (countsIn). */
+export function dueSteps(D, now, live = false) {
   const out = [];
   if (!D || !Array.isArray(D.list)) return out;
   for (const s of D.list) {
     if (!s || s.state !== "active" || !Array.isArray(s.steps) || (ruleOn(s, 1) && !isWeekday(now))) continue;
     const runs = (D.runs && D.runs[s.id]) || {};
     for (const person of (D.enrolled && D.enrolled[s.id]) || []) {
-      const i = stepDue(s, runs[person], now);
+      const i = stepDue(s, runs[person], now, countsIn(live));
       if (i != null) out.push({ seq: s.id, person: String(person), i });
     }
   }
@@ -98,7 +103,9 @@ function addressOf(p, channel) {
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered }) {
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
-  if (d.i > 0 && !went(run?.steps?.[d.i - 1])) return { why: `step ${d.i} did not go for real` };
+  const rec = run?.steps?.[d.i];
+  if (rec?.failed) return { why: `step ${d.i + 1} failed: ${rec.failed}` };
+  if (rec && rec.dry !== true && rec.dry !== false) return { why: `step ${d.i + 1} may have gone: its answer was not written` };
   const n = needOf(s, needs);
   if (n.why) return n;
   const p = people.get(d.person);
@@ -118,7 +125,8 @@ const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a
 export async function runSequences({ db, messaging, now }) {
   const m = brusselsMinutes(now), [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3));
   if (m < from || m > to) return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
-  const D0 = inner((await readDoc(db, KEY))?.value), due = dueSteps(D0, now);
+  const live = typeof messaging.live === "function" && (await messaging.live({}))?.live === true;
+  const D0 = inner((await readDoc(db, KEY))?.value), due = dueSteps(D0, now, live);
   if (!due.length) return { ok: true, note: "0 steps due" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
   const ctx = { needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
@@ -127,37 +135,38 @@ export async function runSequences({ db, messaging, now }) {
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   let claimed = [], held = [];
   await updateDoc(db, KEY, (V) => {
-    const D = inner(V), still = new Set(dueSteps(D, now).map(key));
+    const D = inner(V), still = new Set(dueSteps(D, now, live).map(key));
     claimed = []; held = [];
     for (const p of plans) {
       if (!still.has(key(p))) continue;
       const r = ((D.runs ||= {})[p.seq] ||= {})[p.person] ||= { steps: {} };
       if (p.why) { if (r.held !== p.why) { r.held = p.why; held.push(p); } continue; }
       delete r.held;
-      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, dry: true, by: "timer" };
+      (r.steps ||= {})[p.i] = { ch: p.ch, at, on, by: "timer" };
       claimed.push(p);
     }
     return claimed.length || held.length ? V : null;
   });
   for (const p of held) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
-  const sent = [], failed = [];
+  const sent = [], failed = [], dryRuns = [];
   for (const p of claimed) {
     try {
-      if ((await messaging.send({ channel: p.channel, to: p.to, text: p.text })).state === "sent") sent.push(p);
+      ((await messaging.send({ channel: p.channel, to: p.to, text: p.text })).state === "sent" ? sent : dryRuns).push(p);
     } catch (e) {
       failed.push({ ...p, failed: String(e?.message ?? e).split("\n")[0] || "the send failed" });
     }
   }
-  if (sent.length || failed.length) {
+  if (claimed.length) {
     await updateDoc(db, KEY, (V) => {
       const D = inner(V);
       for (const p of sent) { const r = recordOf(D, p); if (r && r.on === on) r.dry = false; }
+      for (const p of dryRuns) { const r = recordOf(D, p); if (r && r.on === on) r.dry = true; }
       for (const p of failed) { const r = recordOf(D, p); if (r && r.on === on) r.failed = p.failed; }
       for (const id of new Set(sent.map((p) => p.seq))) { const s = D.list?.find((x) => x.id === id); if (s) s.sent = sentOf(D, id); }
       return V;
     });
   }
-  const dry = claimed.length - sent.length - failed.length, waiting = plans.filter((p) => p.why).length;
+  const dry = dryRuns.length, waiting = plans.filter((p) => p.why).length;
   const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held`
     + (failed.length ? `; failed: ${failed.map((p) => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
