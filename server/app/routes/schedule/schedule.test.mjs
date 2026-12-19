@@ -50,7 +50,7 @@ describe("POST /api/schedule/<job>", () => {
     setScheduleClockForTests(null); forgetConnectors();
     for (const [k, v] of [["MOONSHINE_SETTINGS", saved.settings], ["APP_TICK_SECRET", saved.secret]]) if (v === undefined) delete process.env[k]; else process.env[k] = v;
   });
-  beforeEach(async () => { process.env.APP_TICK_SECRET = SECRET; await putDoc(scratch.db, "x.sequences", SEQUENCES()); await putDoc(scratch.db, "data", { v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test" }] } }); });
+  beforeEach(async () => { process.env.APP_TICK_SECRET = SECRET; await putDoc(scratch.db, "x.sequences", SEQUENCES()); await putDoc(scratch.db, "data", { v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck" }] } }); });
 
   it("without the secret, or with a wrong one, each of the three jobs answers 401 and runs nothing", async () => {
     for (const job of ["crm-copy", "searches", "sequences"]) {

@@ -118,7 +118,8 @@ function maxOf(ctx, b) {
 /* The one comparison of a person and an address: their LinkedIn handles, lower case (found/link.mjs cuts the CRM's out of ALLOWED_SQL). */
 const HANDLE_SQL = (col) => `lower(substring(${col} from 'linkedin\\.com/in/([^/?#]+)'))`;
 /* $1 the person's LinkedIn handle (lower case) or null, $2 their current employers (lower case), $3 the start of the
-   said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted. */
+   said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted,
+   $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.mjs matches one). */
 export const ALLOWED_SQL = (crm, state = false) => `select exists (select 1 from person p join thread t on t.person_id = p.id join message m on m.thread_id = t.id
            where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and m.at >= $4::timestamptz) as recent,
   (not $5::boolean and exists (select 1 from client c where lower(btrim(c.name)) = any($2::text[]))) as ownclient,
@@ -129,10 +130,12 @@ export const ALLOWED_SQL = (crm, state = false) => `select exists (select 1 from
   exists (select 1 from person p join thread t on t.person_id = p.id
            where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and t.status = 'refused'
              and exists (select 1 from message m where m.thread_id = t.id and m.at >= $3::timestamptz)) as saidno,
-  ${crm ? `exists (select 1 from crm_person b where $1::text is not null and b.do_not_contact and ${HANDLE_SQL(state ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url")} = $1::text)` : "false"} as crmdnc`;
+  ${crm ? `exists (select 1 from crm_person b where $1::text is not null and b.do_not_contact and ${HANDLE_SQL(state ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url")} = $1::text)` : "false"} as crmdnc,
+  ($6::text is not null and ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and exists (select 1 from jsonb_array_elements_text(case when jsonb_typeof(b.emails) = 'array' then b.emails else '[]'::jsonb end) e
+           where lower(btrim(e)) = lower(btrim($6::text))))` : "false"}) as crmdncmail`;
 
 /* Each rule of ALLOWED_SQL in the words of its refusal, for a caller that names the rule (the sequences job). */
-const REFUSALS = [["crmdnc", "marked do not contact in the CRM"], ["personrule", "a rule of contact names this person"], ["clientrule", "a rule of contact names their employer"],
+const REFUSALS = [["crmdnc", "marked do not contact in the CRM"], ["crmdncmail", "marked do not contact in the CRM"], ["personrule", "a rule of contact names this person"], ["clientrule", "a rule of contact names their employer"],
   ["saidno", `said no in the last ${SAID_NO_MONTHS} months`], ["recent", "contacted within the team's wait between contacts"], ["ownclient", "works at a client of the agency"]];
 
 /** { allowed(person), refusal(person), rules } for one run: allowed is true when no rule of contact refuses the person; refusal
@@ -148,7 +151,8 @@ export async function contactRules(db, now) {
   const refusal = async (person) => {
     const url = handleOfValue(person.url);
     const employers = [...new Set((person.experience || []).filter((e) => e && e.current && typeof e.company === "string" && e.company.trim()).map((e) => e.company.trim().toLowerCase()))];
-    const x = (await db.query(sql, [url, employers, saidNo.toISOString(), recent.toISOString(), r.contactOwnClientsPeople === true])).rows[0] || {};
+    const email = typeof person.email === "string" && person.email.trim() ? person.email.trim() : null;
+    const x = (await db.query(sql, [url, employers, saidNo.toISOString(), recent.toISOString(), r.contactOwnClientsPeople === true, email])).rows[0] || {};
     return REFUSALS.find(([k]) => x[k])?.[1] ?? null;
   };
   return { allowed: async (person) => !(await refusal(person)), refusal, rules, notApplied };

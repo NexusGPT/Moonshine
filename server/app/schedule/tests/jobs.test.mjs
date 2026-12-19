@@ -39,7 +39,7 @@ const SEQUENCES = () => ({
 });
 const MEMBER_SQL = "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-1', 'user-1', 'local', 'Ines Vandaal', null, false)"; /* the sequences' owner, invented */
 const NEEDS = () => ({ v: "1.1", d: [{ uid: "need-planners", need: "Planner", client: "Invented Client", state: "open" }] });
-const DATA = () => ({ v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test" }, { id: "roster-2", firstName: "Bram" }] } });
+const DATA = () => ({ v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck" }, { id: "roster-2", firstName: "Bram" }] } });
 
 describe("the job registry", () => {
   before(async () => {
