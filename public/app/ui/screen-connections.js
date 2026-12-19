@@ -33,9 +33,10 @@
        refresh(): asks the servers once (never with nostore=1) and resolves when the answers are in; a "o01conn" event fires on window after each answer. */
     /* the server serves no per-vendor account route (the messaging connector stands behind it): the people search's status and the
        member's own network account (their connection row, read as the card "Your ... account" reads it) are asked */
-    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0, !ME.asked && !OFFLINE ? (ME.asked = true, loadMe()) : 0]).then(() => window.O01CONN.accounts()),
-    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && ME.d && !ME.d.sample ? ({ id, kind: "linkedin", state: ME.d.state === "connected" ? "ok" : ME.d.state === "not connected" ? "off" : "down", paused: !!CD.accounts.li.paused, sample: false, live: meLive(), account: null, label: meLive() ? `${window.APPSERVICE.networkHead} account connected` : null, since: null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
-    live: kind => (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "linkedin" && !OFFLINE && meLive()) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
+    refresh: () => Promise.all([!PS.asked && !OFFLINE ? (PS.asked = true, psStatus()) : 0, !ME.d && !OFFLINE ? loadMe() : 0]).then(() => window.O01CONN.accounts()),
+    accounts: () => Object.keys(CD.accounts).map(id => id === "bd" && isReal() ? ({ id, kind: "crm", state: BD().available ? "ok" : "off", paused: !!CD.accounts.bd.paused, sample: false, live: BD().available, reason: BD().available ? null : BD().reason, lim: CD.accounts.bd.lim.slice(), rules: { ...CD.accounts.bd.rules } }) : id === "li" && !OFFLINE && ME.d ? ({ id, kind: "linkedin", state: ME.d.state === "connected" ? "ok" : ME.d.state === "not connected" ? "off" : "down", paused: !!CD.accounts.li.paused, sample: !!ME.d.sample, live: meLive(), account: null, label: meLive() ? `${window.APPSERVICE.networkHead} account connected` : null, since: null, lim: CD.accounts.li.lim.slice(), rules: { ...CD.accounts.li.rules } }) : id === "pd" && !OFFLINE && PS.answered ? ({ id, kind: "people", state: PS.live ? "ok" : "off", paused: !!CD.accounts.pd.paused, sample: false, live: PS.live, cap: PS.cap, lim: CD.accounts.pd.lim.slice(), rules: { ...CD.accounts.pd.rules } }) : olReal(id) ? ({ id, kind: "outlook", state: OL.connected ? "ok" : "off", paused: false, sample: false, live: OL.connected, account: OL.account, since: OL.since, lim: CD.accounts.ol.lim.slice(), rules: { ...CD.accounts.ol.rules } }) : ({ id, kind: CD.accounts[id].kind, state: CD.accounts[id].state, paused: !!CD.accounts[id].paused, sample: !CD.accounts[id].real, live: CD.accounts[id].real === true && !CD.accounts[id].paused && CD.accounts[id].state !== "off" && CD.accounts[id].state !== "down", lim: CD.accounts[id].lim.slice(), rules: { ...CD.accounts[id].rules } })),
+    /* the network account: the member's own row whenever the server answered; the drawing only when it did not */
+    live: kind => kind === "linkedin" && !OFFLINE && ME.d ? meLive() : (kind === "crm" && isReal() && BD().available) || (kind === "outlook" && !OFFLINE && OL.connected) || (kind === "people" && !OFFLINE && PS.live) || Object.values(CD.accounts).some(a => a.kind === kind && a.real === true && !a.paused && a.state !== "off" && a.state !== "down"),
   };
   const XX = () => window.O01X || (typeof window.O01 === "function" && window.APP ? window.O01(window.APP) : null);
   const isReal = () => { const x = XX(); return !!(x && x.crm && x.crm.mode === "real"); };
@@ -57,7 +58,8 @@
   const PS = { asked: false, answered: false, live: false, cap: null };
   function psStatus() { if (OFFLINE) return Promise.resolve(); return fetch("/api/v3/people-search/status").then(r => r.ok ? r.json() : null).then(j => { if (j && typeof j.live === "boolean") { PS.answered = true; told(); } if (j && j.live === true) { PS.live = true; PS.cap = Number.isFinite(+j.cap) && +j.cap > 0 ? +j.cap : null; told(); } }).catch(e => console.info("[app connections] people search status: " + (e && e.message || e))); }
   /* the network account of a person: the member's own connection row (the card "Your ... account" below reads it, ME) */
-  const meLive = () => !!(ME.d && !ME.d.sample && ME.d.state === "connected" && !CD.accounts.li.paused);
+  const meOn = () => !!(ME.d && !ME.d.sample && ME.d.state === "connected");
+  const meLive = () => meOn() && !CD.accounts.li.paused;
 
   /* ---------- the Connections page ---------- */
   const API = "/api/v3/connections";
@@ -255,14 +257,17 @@
   /* ---------- the signed-in member's own network account: its connection row (GET /api/screens/connect-signin?a=li, the
      member is the session's), the one source of the network account other screens read through window.O01CONN ("li"). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
      (the server takes the member from the session: the page names only the product) and opens it; the line is read again
-     every 5 seconds until the account is connected or the link expires. Never with nostore=1. ---------- */
-  const ME = { asked: false, d: null, failed: false, busy: false, msg: null, link: null, wait: null };
+     every 5 seconds until the account is connected or the link expires. A read that fails forgets the last answer; a failed
+     read is asked again by refresh(), by Try again and when the screen is drawn anew. A sample row is never connected.
+     Never with nostore=1. ---------- */
+  const ME = { d: null, failed: false, reading: null, busy: false, msg: null, link: null, wait: null };
   const ME_STATE = { "connected": ["good", "Connected"], "stopped": ["bad", "Needs signing in again"], "out of date": ["bad", "Needs signing in again"], "not connected": ["warn", "Not connected"] };
-  const loadMe = () => getJson("/api/screens/connect-signin?a=li").then(j => { ME.d = j && j.data || null; ME.failed = !ME.d; })
-    .catch(e => { ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); }).then(() => { told(); redraw(); });
+  const loadMe = () => ME.reading || (ME.reading = getJson("/api/screens/connect-signin?a=li").then(j => { ME.d = j && j.data || null; ME.failed = !ME.d; })
+    .catch(e => { ME.d = null; ME.failed = true; console.info("[app connections] own account: " + (e && e.message || e)); })
+    .then(() => { ME.reading = null; told(); redraw(); }));
   function followMe(until) {
     clearTimeout(ME.wait);
-    ME.wait = setTimeout(() => loadMe().then(() => { if (ME.d && ME.d.state === "connected") { ME.msg = { ok: true, t: "Connected." }; ME.link = null; return redraw(); } if (Date.now() < until) followMe(until); }), 5000);
+    ME.wait = setTimeout(() => loadMe().then(() => { if (meOn()) { ME.msg = { ok: true, t: "Connected." }; ME.link = null; return redraw(); } if (Date.now() < until) followMe(until); }), 5000);
   }
   async function signIn() {
     if (ME.busy || !ME.d) return;
@@ -285,16 +290,18 @@
   }
   function meBlock(K) {
     if (OFFLINE) return "";
-    if (!ME.asked) { ME.asked = true; loadMe(); }
+    if (!ME.d && !ME.failed) loadMe();
     const head = `<div class="o01cx-lab">Your ${K.esc(window.APPSERVICE.networkHead)} account</div>`;
-    if (!ME.d) return `<section class="o01cx-card" data-cx-me-card>${head}<p class="${ME.failed ? "o01cx-err" : "o01cx-wait"}" role="${ME.failed ? "alert" : "status"}">${ME.failed ? "Your account could not be read here. Try again in a moment." : "Reading your account…"}</p></section>`;
-    const s = ME_STATE[ME.d.state] || ["warn", cap1(ME.d.state)], again = ME.d.state === "stopped" || ME.d.state === "out of date";
-    const line = ME.d.state === "connected" ? "Your own account is connected: sends go from it."
+    if (!ME.d) return `<section class="o01cx-card" data-cx-me-card>${head}<p class="${ME.failed ? "o01cx-err" : "o01cx-wait"}" role="${ME.failed ? "alert" : "status"}">${ME.failed ? "Your account could not be read here." : "Reading your account…"}</p>${ME.failed ? `<button class="o01cx-btn" data-cx-me-again>Try again</button>` : ""}</section>`;
+    const on = meOn(), smp = !!ME.d.sample, again = !smp && (ME.d.state === "stopped" || ME.d.state === "out of date");
+    const s = smp ? ["warn", "Sample"] : ME_STATE[ME.d.state] || ["warn", cap1(ME.d.state)];
+    const line = on ? "Your own account is connected: sends go from it."
+      : smp ? "A sample account is drawn here: connect your own to send from it."
       : again ? `It stopped${ME.d.stoppedAt ? " at " + when(ME.d.stoppedAt) : ""}. Sign in again to send from it.`
       : "Connect it to send from your own account. You sign in on the network's own page: this app never sees your password.";
     return `<section class="o01cx-card" data-cx-me-card>${head}<div class="o01cx-top"><span class="o01cx-tile">${K.ic("share-2")}</span><div class="o01cx-tt"><b>${K.esc(window.APPSERVICE.networkHead)}</b><small>Your own account</small></div><span class="o01cx-sp"></span><span class="o01cx-chip ${s[0]}">${K.esc(s[1])}</span></div>
       <p class="o01cx-why">${K.esc(line)}</p>
-      ${ME.d.state === "connected" ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
+      ${on ? "" : `<div class="o01cx-key"><button class="o01cx-btn pri" data-cx-me ${ME.busy ? "disabled" : ""}>${ME.busy ? `<i class="o01cx-spin"></i>Opening` : again ? "Sign in again" : "Connect"}</button>${ME.link ? `<a class="o01cx-btn" href="${K.esc(ME.link)}" target="_blank" rel="noopener">Open the sign-in page</a>` : ""}</div>`}
       ${ME.msg ? `<p class="o01cx-msg ${ME.msg.ok ? "ok" : "no"}" role="status">${K.esc(ME.msg.t)}</p>` : ""}</section>`;
   }
 
@@ -437,7 +444,7 @@
     acts: K => PHONE() && N.cards && N.tab !== "team" ? `<button class="btn" data-cx-px="history">${K.ic("history")}<span class="lbl">History</span></button>` : "",
     html(K) { if (!N.asked) { N.asked = true; load(); } return page(K); },
     mount(root, K) {
-      if (N.keep) { root.scrollTop = N.top; N.keep = false; }
+      if (N.keep) { root.scrollTop = N.top; N.keep = false; } else if (ME.failed) loadMe(); /* drawn anew: a failed read is asked again */
       root.addEventListener("click", e => {
         const tt = e.target.closest("[data-cn-tab],[data-cn-tf],[data-cn-row],[data-cn-remind]");
         if (tt) { const d = tt.dataset;
@@ -446,6 +453,7 @@
           if (d.cnRow) { TM.open = TM.open === d.cnRow ? null : d.cnRow; return redraw(); }
           if (d.cnRemind) return remind(K, d.cnRemind); }
         if (e.target.closest("[data-cx-me]:not([disabled])")) return signIn();
+        if (e.target.closest("[data-cx-me-again]")) return loadMe();
         const t = e.target.closest("[data-cx-test],[data-cx-connect],[data-cx-row],[data-cx-all],[data-cx-history],[data-cx-ev],[data-cx-evx],[data-cx-tile],[data-cx-copy],[data-cx-repair],[data-cx-repair-next],[data-cx-repair-again],[data-cx-repair-ban],[data-cx-heat-of],[data-cx-repair-done],[data-cx-repair-x]");
         if (!t || t.disabled) return;
         const d = t.dataset, find = k => cardsNow().find(c => keyOf(c) === k);

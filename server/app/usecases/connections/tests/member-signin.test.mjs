@@ -12,11 +12,12 @@ import { requestSignIn } from "../index.mjs";
 const SET = { APP_UNIPILE_DSN: "https://api.example.com:443", APP_UNIPILE_API_KEY: "invented", APP_UNIPILE_NOTIFY_SECRET: "invented" };
 
 test("the callback cannot reach this app from this machine or a private network, unless a public address is set", () => {
-  for (const o of ["http://localhost:8080", "http://127.0.0.1:3000", "http://[::1]:8080", "http://192.168.1.20", "http://10.0.0.5:80", "http://172.20.0.2", "http://moonshine.local"]) {
+  for (const o of ["http://localhost:8080", "http://127.0.0.1:3000", "http://[::1]:8080", "http://192.168.1.20", "http://10.0.0.5:80", "http://172.20.0.2", "http://moonshine.local",
+    "http://[fd12:3456:789a::1]:8080", "http://[fc00::5]", "http://[fe80::1]", "http://[FEBF::9]", "http://[::]"]) {
     assert.equal(callbackUnreachable(o, {}), true, o);
     assert.equal(callbackUnreachable(o, { APP_PUBLIC_URL: "https://app.example.com" }), false, o);
   }
-  for (const o of ["https://app.example.com", "http://172.32.0.1", "https://moonshine.example.org:8443"]) assert.equal(callbackUnreachable(o, {}), false, o);
+  for (const o of ["https://app.example.com", "http://172.32.0.1", "https://moonshine.example.org:8443", "http://[2001:db8::1]", "http://[fec0::1]", "http://[fc::1]"]) assert.equal(callbackUnreachable(o, {}), false, o);
 });
 
 test("a sign-in whose callback could never arrive is refused, field origin, before any statement or request", async () => {

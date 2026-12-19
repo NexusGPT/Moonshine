@@ -15,7 +15,7 @@ const K = { esc, ic: () => "", kbd: () => "", toast() {} };
 const tick = () => new Promise((r) => setImmediate(r));
 
 /** The page file in a context of its own: answers by address, the requests it made, the windows it opened, its timers. */
-function screen(answers) {
+function screen(answers, saved = null) {
   const asked = [], opened = [], timers = [];
   const fetch = async (url, init = {}) => {
     asked.push({ url, method: init.method || "GET", body: init.body ? JSON.parse(init.body) : undefined });
@@ -24,7 +24,7 @@ function screen(answers) {
   };
   const win = {
     APPSERVICE: { networkHead: "The network", emailHead: "E-mail" }, APPBRAND: { name: "The app" },
-    AppStore: { off: false, get: (k, make) => make(), save() {}, flush: async () => {} },
+    AppStore: { off: false, get: (k, make) => (k === "x.connections" && saved ? saved : make()), save() {}, flush: async () => {} },
     open: (url) => { opened.push(url); return {}; },
   };
   const document = { addEventListener() {}, querySelector: () => null };
@@ -33,7 +33,7 @@ function screen(answers) {
   const s = win.SCREENS["o01-connections"];
   let click = null;
   s.mount({ addEventListener: (type, fn) => { if (type === "click") click = click || fn; }, querySelector: () => null }, K);
-  return { s, win, asked, opened, timers, press: () => click({ target: { closest: (sel) => (sel.startsWith("[data-cx-me]") ? {} : null) } }) };
+  return { s, win, asked, opened, timers, press: (attr = "[data-cx-me]") => click({ target: { closest: (sel) => (sel.startsWith(attr) ? {} : null) } }) };
 }
 const own = (state, extra = {}) => () => [200, { screen: "connect-signin", at: "2026-12-19T10:00:00Z", data: { product: "LinkedIn", provider: "LinkedIn", connectionId: "conn-invented", state, kind: state === "not connected" ? "create" : "reconnect", stoppedAt: null, stopReason: null, unipile: { ok: true, missing: [] }, sample: false, ...extra } }];
 const base = (state, more = {}) => ({ "GET /api/v3/connections": () => [200, { cards: [], me: { admin: false } }], "GET /api/screens/connect-signin?a=li": own(state), ...more });
@@ -99,4 +99,58 @@ test("one source: the screens that read window.O01CONN (Inbox, Sequences, Team) 
   const sample = screen(base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) }));
   await sample.win.O01CONN.refresh();
   assert.equal(sample.win.O01CONN.live("linkedin"), false, "a sample row is never a real connection");
+});
+
+/* the drawing of x.connections: a network account saved as connected for real, before any answer of the server */
+const DRAWN = () => ({ accounts: { li: { kind: "linkedin", state: "ok", real: true, paused: false, lim: [80, 150, 150], rules: {} }, ol: { kind: "outlook", state: "off", real: false, lim: [0, 0, 0], rules: {} } }, log: [] });
+const failing = () => [500, { error: { code: "internal", message: "invented failure" } }];
+
+test("the server's answer is authoritative: a stopped or not connected row is never live, whatever the drawing says; no answer falls back", async () => {
+  for (const state of ["stopped", "not connected"]) {
+    const t = screen(base(state), DRAWN());
+    await t.win.O01CONN.refresh();
+    assert.equal(t.win.O01CONN.live("linkedin"), false, state);
+    assert.equal(t.win.O01CONN.accounts().find((a) => a.id === "li").live, false, state);
+  }
+  const none = screen(base("stopped", { "GET /api/screens/connect-signin?a=li": failing }), DRAWN());
+  await none.win.O01CONN.refresh();
+  assert.equal(none.win.O01CONN.live("linkedin"), true, "with no answer at all the drawing is read, as before");
+});
+
+test("a failed read forgets the last answer, and polling never says Connected from it", async () => {
+  let answer = own("stopped");
+  const t = screen(base("stopped", { "GET /api/screens/connect-signin?a=li": () => answer(),
+    "POST /api/actions/connect-connection": () => [200, { ok: true, changes: [{ field: "signInLink", after: { url: "https://example.com/sign-in/invented", expiresAt: "2099-01-01T00:00:00Z" } }] }] }));
+  await drawn(t);
+  await t.press();
+  answer = failing;
+  t.timers.shift()();
+  await tick(); await tick();
+  assert.equal(t.win.O01CONN.accounts().find((a) => a.id === "li").state, "off", "the stopped answer is not kept: the drawing is read");
+  assert.doesNotMatch(t.s.html(K), /Connected\.|Your own account is connected/);
+  assert.equal(t.timers.length, 1, "the line is read again");
+});
+
+test("a failed first read is asked again: by refresh, and by Try again", async () => {
+  let answer = failing;
+  const t = screen(base("connected", { "GET /api/screens/connect-signin?a=li": () => answer() }));
+  await t.win.O01CONN.refresh();
+  assert.equal(t.win.O01CONN.live("linkedin"), false);
+  answer = own("connected");
+  await t.win.O01CONN.refresh();
+  assert.equal(t.win.O01CONN.live("linkedin"), true);
+  const u = screen(base("connected", { "GET /api/screens/connect-signin?a=li": () => answer() }));
+  answer = failing;
+  assert.match(await drawn(u), /data-cx-me-again/);
+  answer = own("connected");
+  await u.press("[data-cx-me-again]");
+  assert.match(u.s.html(K), /Your own account is connected/);
+  assert.equal(u.asked.filter((a) => a.url.startsWith("/api/screens/connect-signin")).length, 2);
+});
+
+test("a sample row is never shown connected: no connected line, and Connect stays", async () => {
+  const html = await drawn(screen(base("connected", { "GET /api/screens/connect-signin?a=li": own("connected", { sample: true }) })));
+  assert.doesNotMatch(html, /Your own account is connected/);
+  assert.match(html, />Sample</);
+  assert.match(html, /data-cx-me [^>]*>Connect</);
 });
