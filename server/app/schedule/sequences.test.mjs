@@ -17,24 +17,27 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
   const rows = new Map(Object.entries(docs).map(([key, value]) => [key, { value, at: "0" }]));
   const byId = new Map(Object.values(members).map((m) => [m.id, m]));
   let n = 0;
-  return {
+  const db = {
     doc: (key) => rows.get(key)?.value,
-    async query(sql, [key, value, , at] = []) {
+    transaction: async (fn) => fn({ query: (sql, params) => db.query(sql, params) }),
+    async query(sql, params = []) {
+      const [key, value, , at] = params;
       if (/^select value, updated_at/.test(sql)) return { rows: rows.has(key) ? [structuredClone(rows.get(key))] : [] };
       if (/^update app_state/.test(sql)) {
-        if (rows.get(key)?.at !== at) return { rowCount: 0 };
+        if (params.length > 3 && rows.get(key)?.at !== at) return { rowCount: 0, rows: [] };
         rows.set(key, { value: JSON.parse(value), at: String(++n) });
-        return { rowCount: 1 };
+        return { rowCount: 1, rows: [{ at: String(n) }] };
       }
       /* the state route's read of the stored version and its save without base (a page) */
       if (/^select value from app_state where key/.test(sql)) return { rows: rows.has(key) ? [{ value: structuredClone(rows.get(key).value) }] : [] };
-      if (/^\s*insert into app_state .* do update/s.test(sql)) { rows.set(key, { value: JSON.parse(value), at: String(++n) }); return { rows: [{ at: String(n) }] }; }
+      if (/^\s*insert into app_state .* do (update|nothing)/s.test(sql)) { if (/do nothing/.test(sql) && rows.has(key)) return { rows: [] }; rows.set(key, { value: JSON.parse(value), at: String(++n) }); return { rows: [{ at: String(n) }] }; }
       if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
       return { rows: [] };
     },
   };
+  return db;
 }
 
 /* A sequence of two e-mails for people with an address, stored as the Sequences screen stores it. */
@@ -201,7 +204,7 @@ test("the window is read again right before each send: past 17:00 in the middle 
   const db = world({}, {}, people), m = messaging(), times = [new Date("2026-12-09T15:59:00Z")];
   const out = await runSequences({ db, messaging: m, now: new Date("2026-12-09T15:58:00Z"), clock: () => times.shift() ?? new Date("2026-12-09T16:01:00Z") });
   assert.equal(m.sends.length, 1);
-  assert.match(out.note, /2 past the window/);
+  assert.match(out.note, /2 back to wait/);
   assert.deepEqual(["roster-2", "roster-3"].map((id) => db.doc("x.sequences").d.runs.s1[id].steps[0]), [undefined, undefined], "taken back: they go at the next run inside the window");
 });
 
@@ -225,5 +228,24 @@ test("a sequence's people or runs keyed by a name an object's prototype answers 
   assert.equal(({}).held, undefined);
   assert.equal(({}).steps, undefined);
   assert.equal(Object.held, undefined);
+  assert.deepEqual(m.sends.map((x) => x.to), ["ysolde.vantreck@example.test"]);
+});
+
+test("each send is read again on fresh data right before it goes: approval turned on, or the person stopped, after the claim: it waits", async () => {
+  for (const change of [(D) => { D.list[0].rules = [true, true, true, true]; }, (D) => { D.runs.s1["roster-2"].stopped = true; }]) {
+    const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
+    const db = world({}, {}, people), m = messaging(() => { change(db.doc("x.sequences").d); return { id: "m-1", state: "dry-run" }; });
+    await run(db, m);
+    assert.equal(m.sends.length, 1, "the second send waits");
+    assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+  }
+});
+
+test("a person enrolled under a name an object answers to (toString) is left alone: nothing is written on its prototype", async () => {
+  const db = world(), m = messaging();
+  db.doc("x.sequences").d.enrolled.s1 = ["toString", "valueOf", "roster-1"];
+  await run(db, m);
+  assert.equal(Object.prototype.toString.held, undefined);
+  assert.equal(Object.prototype.valueOf.held, undefined);
   assert.deepEqual(m.sends.map((x) => x.to), ["ysolde.vantreck@example.test"]);
 });

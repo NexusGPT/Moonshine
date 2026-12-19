@@ -1,5 +1,6 @@
-/* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.mjs keepSequences): each sequence's owner is the person who
-   last changed what it sends, never the owner the page sent, and no save takes away or changes a record of the sequences job.
+/* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.mjs keepSequences, putSequences): each sequence's owner is
+   the person who last changed anything in it, never the owner the page sent, and the runs are the sequences job's: a page can
+   only stop a person. The stored version is read under a row lock, in the transaction of the write.
    The handler runs against a stand-in database that keeps app_state in memory, with its version check. Invented data only.
    Run: node --test server/app/routes/v3/state-owner.test.mjs */
 import { test } from "node:test";
@@ -9,14 +10,16 @@ import * as M from "./state.mjs";
 const PUT = M.routes.find((r) => r.method === "PUT");
 function dbOf(docs) {
   const rows = new Map(Object.entries(docs).map(([k, value]) => [k, { value, at: "v0" }]));
-  let n = 0;
-  return {
-    doc: (k) => rows.get(k)?.value,
+  let n = 0, tx = null;
+  const db = {
+    doc: (k) => rows.get(k)?.value, txs: [],
+    async transaction(fn) { tx = []; db.txs.push(tx); try { return await fn({ query: db.query }); } finally { tx = null; } },
     async query(sql, p = []) {
       const s = String(sql).replace(/\s+/g, " ").trim();
+      if (tx) tx.push(s);
       if (/^select value(, updated_at::text as at)? from app_state where key = \$1/.test(s)) return { rows: rows.has(p[0]) ? [structuredClone(rows.get(p[0]))] : [] };
       if (/^update app_state set value = \$2::jsonb/.test(s)) {
-        if (rows.get(p[0])?.at !== p[3]) return { rows: [] };
+        if (p.length > 3 && rows.get(p[0])?.at !== p[3]) return { rows: [] };
         rows.set(p[0], { value: JSON.parse(p[1]), at: `v${++n}` });
         return { rows: [{ at: `v${n}` }] };
       }
@@ -25,6 +28,7 @@ function dbOf(docs) {
       return { rows: [] };
     },
   };
+  return db;
 }
 const ctxOf = (db, user, body) => ({ requestId: "test", twin: false, db, query: new URLSearchParams(), params: { key: "x.sequences" }, url: new URL("http://localhost/api/v3/state/x.sequences"),
   req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": user, "x-vibe-user-email": `${user}@example.test` } }, readJson: async () => body,
@@ -52,11 +56,20 @@ test("member B changes what A's sequence sends (a text, its people): B becomes i
   assert.deepEqual(owners(db), { "s-a": "user-b", "s-p": "user-b", "s-old": "user-b" });
 });
 
-test("a save of an older copy, without base, that drops or rewinds the job's records: every stored record stays", async () => {
-  const sent = { ch: "out", at: "12:03", on: "2026-12-09T11:03:00.000Z", by: "timer", dry: false };
-  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }], { "s-a": { "p-1": { steps: { 0: sent }, held: "the person replied", stopped: true } } }) });
-  await PUT.handler(ctxOf(db, "user-a", { value: doc([{ id: "s-a", steps: STEPS }], { "s-a": { "p-1": { steps: { 0: { ...sent, dry: true } } }, "p-2": { steps: {}, stopped: true } } }) }));
-  assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: { 0: sent }, held: "the person replied", stopped: true }, "p-2": { steps: {}, stopped: true } } });
+test("member B changes anything in A's sequence (its approval rule, its name): B becomes its owner; an older sent count is no change", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 }, { id: "s-n", owner: "user-a", name: "Planners", steps: STEPS }, { id: "s-c", owner: "user-a", steps: STEPS, sent: 4 }]) });
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-r", steps: STEPS, rules: [true, true, true, true], sent: 4 }, { id: "s-n", name: "Planners B", steps: STEPS }, { sent: 1, steps: STEPS, id: "s-c" }]), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-r": "user-b", "s-n": "user-b", "s-c": "user-a" });
+});
+
+test("the runs are the job's: a page's runs are dropped, even an older copy saved without base; a page can only stop a person", async () => {
+  const sent = { ch: "out", at: "12:03", on: "2026-12-09T11:03:00.000Z", by: "timer", dry: false, channel: "email", to: "inv1@example.test", account: "acc-ol-1" };
+  const stored = { "s-a": { "p-1": { steps: { 0: sent }, held: "the person replied", stopped: "replied" }, "p-3": { steps: { 0: { ch: "out", at: "12:03", on: "2026-12-10T11:03:00.000Z", by: "timer", channel: "email", to: "inv3@example.test", account: "acc-ol-1" } } } } }; /* p-3: a claim whose answer is not written yet */
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }], structuredClone(stored)) });
+  const forged = { steps: { 0: { ...sent, to: "probe@example.test", account: "acc-other" }, 1: { ...sent } }, accepted: true };
+  await PUT.handler(ctxOf(db, "user-a", { value: doc([{ id: "s-a", steps: STEPS }], { "s-a": { "p-1": { steps: {}, stopped: true }, "p-2": { steps: {}, stopped: true }, "p-3": forged, "p-4": forged } }) }));
+  assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { ...stored["s-a"], "p-2": { steps: {}, stopped: true } } }, "the job's claim of p-3 stays; p-1 stays stopped on its reply; p-2 is stopped by the page; nothing forged");
+  assert.ok(db.txs.some((t) => /for update/.test(t[0]) && t.some((x) => /^update app_state/.test(x))), "read under a row lock, written in the same transaction");
 });
 
 test("a save on another version than the one stored still writes nothing: 409", async () => {
@@ -65,15 +78,14 @@ test("a save on another version than the one stored still writes nothing: 409", 
   assert.deepEqual(owners(db), { "s-a": "user-a" });
 });
 
-test("ids that reach an object's prototype (__proto__, constructor, prototype) are left alone: nothing pollutes, the other records merge", async () => {
-  const stored = JSON.parse(`{"v":1,"d":{"list":[{"id":"s-a","owner":"user-a","steps":[]}],"enrolled":{},"tests":[],"runs":{
-    "__proto__":{"p-x":{"held":"polluted"}},
-    "s-a":{"__proto__":{"held":"polluted"},"constructor":{"held":"polluted"},"prototype":{"held":"polluted"},
-      "p-1":{"steps":{"0":{"ch":"out","on":"2026-12-09T11:03:00.000Z","dry":false,"by":"timer","extra":"dropped"}},"held":"kept","polluted":"dropped"}}}}}`);
-  const db = dbOf({ "x.sequences": stored });
-  await PUT.handler(ctxOf(db, "user-a", { value: JSON.parse(`{"v":1,"d":{"list":[{"id":"__proto__","steps":[]},{"id":"s-a","steps":[]}],"enrolled":{},"runs":{},"tests":[]}}`), base: "v0", gen: M.MIN_GEN }));
+test("ids an object answers to through its prototype (__proto__, constructor, toString) are left alone: nothing pollutes", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: [] }], { "s-a": { "p-1": { steps: {} } } }) });
+  const page = JSON.parse(`{"v":1,"d":{"list":[{"id":"__proto__","steps":[]},{"id":"toString","steps":[]},{"id":"s-a","steps":[]}],"enrolled":{},"tests":[],"runs":{
+    "__proto__":{"p-x":{"stopped":true}},"toString":{"p-x":{"stopped":true}},"s-a":{"__proto__":{"stopped":true},"constructor":{"stopped":true},"toString":{"stopped":true},"p-1":{"stopped":true}}}}}`);
+  await PUT.handler(ctxOf(db, "user-a", { value: page, base: "v0", gen: M.MIN_GEN }));
   assert.equal(Object.prototype["p-x"], undefined);
-  assert.equal(({}).held, undefined);
-  assert.deepEqual(db.doc("x.sequences").d.runs["s-a"]["p-1"], { steps: { 0: { ch: "out", on: "2026-12-09T11:03:00.000Z", dry: false, by: "timer" } }, held: "kept" });
-  assert.equal(Object.hasOwn(db.doc("x.sequences").d.runs["s-a"], "constructor"), false);
+  assert.equal(({}).stopped, undefined);
+  assert.equal(Object.prototype.toString.stopped, undefined);
+  assert.deepEqual(db.doc("x.sequences").d.runs, { "s-a": { "p-1": { steps: {}, stopped: true } } });
+  assert.deepEqual(db.doc("x.sequences").d.list.map((s) => [s.id, s.owner ?? null]), [["__proto__", null], ["toString", null], ["s-a", "user-a"]]);
 });

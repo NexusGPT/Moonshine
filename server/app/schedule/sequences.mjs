@@ -27,8 +27,9 @@
    on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
-   plans it again. Right before each send the window (and the rule "Weekdays only") is read again on the clock: a step past
-   it is taken back and waits. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false
+   plans it again. Right before each send it is read again on fresh data: the person not stopped, the sequence active and
+   unchanged, its need open, the window (and the rule "Weekdays only") on the clock; anything changed, the claim is taken
+   back and the step waits for the next run. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false
    (only such steps count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
@@ -204,9 +205,17 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     return claimed.length || held.length ? V : null;
   });
   for (const p of held) console.log(`${LOG} ${p.seq} step ${p.i + 1} held: ${p.why}`);
+  /* right before each send, on fresh data: still this claim, this sequence unchanged and active, its need open, the person
+     not stopped, inside the window */
+  const goes = async (p) => {
+    const D = inner((await readDoc(db, KEY))?.value), s = D?.list?.find((x) => x.id === p.seq), r = D?.runs?.[p.seq]?.[p.person];
+    if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
+    const needs = inner((await readDoc(db, "x.needs"))?.value);
+    return !needOf(s, Array.isArray(needs) ? needs : []).why;
+  };
   const sent = [], failed = [], dryRuns = [], late = [];
   for (const p of claimed) {
-    if (!open(clock(), D0.list.find((x) => x.id === p.seq))) { late.push(p); continue; }
+    if (!(await goes(p))) { late.push(p); continue; }
     try {
       ((await messaging.send({ channel: p.channel, to: p.to, text: p.text, ...(p.account ? { account: p.account } : {}) })).state === "sent" ? sent : dryRuns).push(p);
     } catch (e) {
@@ -225,7 +234,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     });
   }
   const dry = dryRuns.length, waiting = plans.filter((p) => p.why).length;
-  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held${late.length ? `, ${late.length} past the window` : ""}`
+  const note = `${due.length} step${due.length === 1 ? "" : "s"} due: ${dry} dry run, ${sent.length} sent, ${waiting} held${late.length ? `, ${late.length} back to wait` : ""}`
     + (failed.length ? `; failed: ${failed.map((p) => `${p.seq} step ${p.i + 1}: ${p.failed}`).join("; ")}` : "");
   return { ok: failed.length === 0, note };
 }

@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import * as M from "./state.mjs";
 
 const PUT = M.routes.find((r) => r.method === "PUT");
-function dbOf() { const calls = []; return { calls, query: async (sql, params) => { calls.push(String(sql).replace(/\s+/g, " ").trim().slice(0, 40)); return /returning/.test(sql) ? { rows: [{ at: "t1" }] } : { rows: [] }; } }; }
+function dbOf() { const calls = []; return { calls, transaction(fn) { return fn(this); }, query: async (sql, params) => { calls.push(String(sql).replace(/\s+/g, " ").trim().slice(0, 40)); return /returning/.test(sql) ? { rows: [{ at: "t1" }] } : { rows: [] }; } }; }
 function ctxOf(db, key, body) {
   return { requestId: "test", twin: false, db, query: new URLSearchParams({ scope: "gen" }), params: { key }, url: new URL("http://localhost/api/v3/state/" + key + "?scope=gen"),
     req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-test", "x-vibe-user-email": "tester@example.test" } }, readJson: async () => body,
