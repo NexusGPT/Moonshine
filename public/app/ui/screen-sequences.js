@@ -122,6 +122,7 @@
       return n;
     },
     of(personId) { const D = doc(); return D ? vw(D.list).filter(s => (D.enrolled[s.id] || []).includes(String(personId))).map(s => ({ id: s.id, name: s.name, state: s.state })) : []; },
+    line: (K, run) => runLine(K, run), /* what a person's run says: { st, tone, ic } or null */
   };
 
   /* ---------- state of the screen ---------- */
@@ -180,10 +181,15 @@
   const slot = (K, i, p) => i ? WIN[0] : plan(0).at;
   const dry = (K, ch, t) => `<div class="o01sq-dry">${K.ic("flask-conical")}<span><b>Not sent: dry run.</b> Would go from your ${CH[ch].from} at ${t}</span></div>`;
 
+  /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
+     written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
+  const runLine = (K, R) => !R ? null
+    : R.stopped ? (R.stopped === "replied" ? { st: "Stopped: they replied", tone: "info", ic: "reply" } : { st: "Stopped by you", tone: "mute", ic: "circle-pause" })
+    : typeof R.held === "string" && R.held.trim() ? { st: K.esc(/^waiting\b/i.test(R.held) ? R.held[0].toUpperCase() + R.held.slice(1) : "Waiting: " + R.held), tone: "warn", ic: "hourglass" } : null;
   /* where each real person stands in s1 (from the stage of the person in the data) */
   function where(K, s, p) {
-    const R = runOf(K, s, p), w = whereBase(K, s, p);
-    return R && R.stopped ? { ...w, st: "Stopped by you", tone: "mute", ic: "circle-pause", next: "" } : w;
+    const w = whereBase(K, s, p), l = runLine(K, runOf(K, s, p));
+    return l ? { ...w, ...l, next: "" } : w;
   }
   function whereBase(K, s, p) {
     const g = K.stage(p), n = s.steps.length, i = K.idx(p), R = runOf(K, s, p), done = R && R.steps ? Object.keys(R.steps).length : 0;

@@ -147,7 +147,7 @@ export function keepSequences(value, stored, writer) {
       const runs = own(D, "runs") ?? (D.runs = {}), bySeq = own(runs, seq) ?? (runs[seq] = {}), mine = own(bySeq, person) ?? (bySeq[person] = {});
       const steps = own(mine, "steps") ?? (mine.steps = {});
       for (const [i, x] of Object.entries(own(r, "steps") ?? {})) if (/^\d{1,3}$/.test(i) && x && typeof x === "object") steps[i] = pick(x, RECORD_FIELDS);
-      Object.assign(mine, pick(r, RUN_FIELDS), mine.stopped === true ? { stopped: true } : {});
+      Object.assign(mine, pick(r, RUN_FIELDS), mine.stopped === true && !r.stopped ? { stopped: true } : {});
     }
   }
   return value;
