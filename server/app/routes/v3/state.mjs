@@ -19,6 +19,9 @@
    The answer of a write carries the new version { ok, key, at }. A PUT without base writes as before (last writer wins).
    GET /api/v3/state/:key -> { key, value, at } for one key (404 not-found when there is none). Both honour ?scope.
 
+   The owner of each sequence of x.sequences (bindOwners) is set here, by the server, never taken from the page: the sequences
+   job sends a sequence's steps from its owner's own accounts, under the owner's name.
+
    The clients' logo pictures (crm-copy/client-logos.mjs): the rows "client-logo.<id>" are written by the
    logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
    leaves them out, so their pictures are never read); GET and PUT of such a key answer 403 forbidden and change nothing. */
@@ -110,6 +113,17 @@ async function caller(ctx) {
 }
 const answerMe = (me) => ({ userId: me.userId, email: me.email });
 
+/* x.sequences (public/app/ui/screen-sequences.js): owner is the user id of the person who made the sequence. In the value a page
+   saves, a sequence the stored version does not hold gets the writer as its owner, whatever the page sent; a stored one keeps
+   its stored owner, and one stored with none (made before owners were kept) gets the writer. In place; the value is answered. */
+export const OWNED_KEY = "x.sequences";
+export function bindOwners(value, stored, writer) {
+  const listOf = (v) => { const d = v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v; return d && typeof d === "object" && Array.isArray(d.list) ? d.list : []; };
+  const before = new Map(listOf(stored).filter((s) => s && s.id != null).map((s) => [String(s.id), s.owner ?? null]));
+  for (const s of listOf(value)) if (s && typeof s === "object" && s.id != null) s.owner = before.get(String(s.id)) ?? writer ?? null;
+  return value;
+}
+
 export const routes = [
   {
     method: "GET",
@@ -155,6 +169,8 @@ export const routes = [
       if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
       if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: `this page runs an older version of ${productName()}: reload the page to save`, field: "gen" } }); return undefined; }
       await ensure(ctx.db);
+      /* the owners of the version the write is checked against: a write on another version changes nothing (409) */
+      if (key === OWNED_KEY) bindOwners(body.value, (await ctx.db.query("select value from app_state where key = $1", [rowKey(pre, key, me)])).rows[0]?.value, me.userId);
       const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
       if (PERSONAL.includes(key) && me.email) await ctx.db.query(
         `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)

@@ -12,8 +12,8 @@
    step is held, not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes),
    when:
      - the rule "Ask me before each send" (rules[3]) is on;
-     - the sequence names no owner (owner: the user id of the member who made it, written by the screen), or its owner is
-       not a member; with real sending on, the owner has no own account connected for the channel's product (their
+     - the sequence names no owner (owner: the user id of the member who first saved it, set by the server, routes/v3/state.mjs
+       bindOwners), or its owner is not a member; with real sending on, the owner has no own account connected for the channel's product (their
        connection row): a step goes only from its owner's own account, passed to the connector as account;
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
@@ -91,7 +91,7 @@ async function peopleOf(db) {
   return people;
 }
 
-/** The owners of the sequences of these steps, by the user id the screen wrote: { name, accounts } of the member (their
+/** The owners of the sequences of these steps, by the user id the server bound: { name, accounts } of the member (their
     connection rows), or null when no member has that id. */
 async function ownersOf(db, D, due) {
   const out = new Map();
@@ -138,7 +138,7 @@ function addressOf(p, channel) {
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live }) {
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
-  if (s.owner == null) return { why: "made before sequences kept their owner: make the sequence again" };
+  if (s.owner == null) return { why: "no owner yet: open and save the sequence again" };
   const owner = owners.get(String(s.owner));
   if (!owner) return { why: "its owner is not a member of the team" };
   const rec = run?.steps?.[d.i];

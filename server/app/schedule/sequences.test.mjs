@@ -156,7 +156,7 @@ test("the owner: {me} is the owner's first name; with real sending on a step goe
 });
 
 test("a sequence with no owner, or an owner who is not a member, waits", async () => {
-  for (const [owner, why] of [[null, "made before sequences kept their owner: make the sequence again"], ["user-gone", "its owner is not a member of the team"]]) {
+  for (const [owner, why] of [[null, "no owner yet: open and save the sequence again"], ["user-gone", "its owner is not a member of the team"]]) {
     const db = world({ owner }), m = messaging();
     await run(db, m);
     assert.equal(m.sends.length, 0);

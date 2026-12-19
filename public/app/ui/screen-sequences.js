@@ -92,7 +92,8 @@
   /* ---------- the saved document "x.sequences" (store.js): { list, enrolled: { <sequence id>: [person ids] }, runs, tests } ----------
      runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry } }, stopped, held }: each step the sequences job
      (server/app/schedule/sequences.mjs) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId)
-     and its owner, the user id of the person who made it (owner), which no later change of the sequence touches: its steps go from the owner's own accounts. */
+     and its owner, the user id of the person who made it (owner), set by the server when the sequence is first saved (routes/v3/state.mjs
+     bindOwners), never by this page: its steps go from the owner's own accounts. */
   const KEY = "x.sequences";
   const pid = (K, p) => p.id != null ? String(p.id) : "i" + K.idx(p);
   const byId = (K, id) => K.P.find(p => pid(K, p) === String(id));
@@ -392,7 +393,7 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
-    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, owner: (window.AppStore && window.AppStore.me && (window.AppStore.me() || {}).userId) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
+    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
 
