@@ -32,16 +32,18 @@
      - a rule of contact refuses the person (contactRules of routes/v3/similar.mjs) as the step would reach them: by the
        handle of the very address messaged, and the very e-mail address written to (do not contact in the CRM, a rule of
        contact, said no, contacted too recently, at a client), held with that rule's words;
-     - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today.
+     - the team's limit a day for the channel (x.team rules.lim, screen-team.js) is reached by the real sends of today and
+       the claims not answered yet.
    At most PER_SEND_MAX steps go in one run; the others wait for the next. Else the step is recorded first,
    runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" }, on the version read only (docs.mjs), so two writers never send one step twice: the claim is refused when that step
    already has a record (a dry run only may give way to a real send), and when the sequence, its need or the person changed
    since the plan (the sequence's state, rules, owner, need and step; its need closed; the person stopped): the next run
-   plans it again. Right before each send it is read again on fresh data: the person still enrolled and not stopped, the
-   sequence active and unchanged, its need open, the owner's account still connected with the same id, the rules of contact,
-   the window (and the rule "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for
-   the next run. Then send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps
-   count in the sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
+   plans it again. Right before each send it is read again on fresh data: the person still enrolled, not stopped and not at
+   Replied or later (a reply check of their own in this run, else asked again then), the sequence active and unchanged, its
+   need open, the owner's account still connected with the same id, the rules of contact, the window (and the rule
+   "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for the next run. Then
+   send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps count in the
+   sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
 
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -216,17 +218,20 @@ async function replyOf(messaging, run, { offered }) {
   }
   return null;
 }
-/** The real sends of this Brussels day, by the Team screen's limit key. */
+/* a claim of the timer not answered yet: it may go, so it counts in the day's limit (two runs at once never pass it) */
+const inFlight = (x) => !!x && x.by === "timer" && x.dry !== true && x.dry !== false && !x.failed;
+/** The real sends of this Brussels day, and the claims not answered yet, by the Team screen's limit key. */
 function usedOn(D, day) {
   const used = Object.fromEntries(Object.keys(LIMITS).map((k) => [k, 0]));
   for (const runs of Object.values(D.runs ?? {})) for (const r of Object.values(runs ?? {})) for (const x of Object.values(r?.steps ?? {}))
-    if (went(x) && Number.isFinite(Date.parse(x.on)) && brusselsDay(new Date(x.on)) === day) used[LIMIT_OF[x.ch] ?? x.ch] += 1;
+    if ((went(x) || inFlight(x)) && Number.isFinite(Date.parse(x.on)) && brusselsDay(new Date(x.on)) === day) used[LIMIT_OF[x.ch] ?? x.ch] += 1;
   return used;
 }
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
 const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
 export async function runSequences({ db, messaging, now, clock = () => now }) {
+  const started = Date.now();
   const [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3)), m = brusselsMinutes(now);
   const open = (t, s) => { const x = brusselsMinutes(t); return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t)); };
   if (m < from || m > to) return { ok: true, note: "outside the send window (09:00 to 17:00, Brussels time): nothing sent" };
@@ -257,7 +262,7 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     const k = LIMIT_OF[p.ch] ?? p.ch;
     if (p.why || used0[k] >= lim[k] || going >= PER_SEND_MAX) continue;
     used0[k] += 1; going += 1;
-    if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true });
+    if (p.i > 0) Object.assign(p, await replyOf(messaging, D0.runs?.[p.seq]?.[p.person], ctx), { replyChecked: true, replyAt: Date.now() });
   }
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
   const needsNow = inner((await readDoc(db, "x.needs"))?.value);
@@ -291,6 +296,9 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     if (!s || s.state !== "active" || madeFrom(s, p.i) !== p.from || !enrolled.includes(p.person) || !r || r.stopped || r.steps?.[p.i]?.on !== on || !open(clock(), s)) return false;
     const needs = inner((await readDoc(db, "x.needs"))?.value);
     if (needOf(s, Array.isArray(needs) ? needs : []).why || (await refused(p))) return false;
+    const people = inner((await readDoc(db, "data"))?.value)?.people; /* their stage now: Replied or later, they go no further */
+    if ((Array.isArray(people) ? people : []).some((x) => x && x.id != null && String(x.id) === p.person && REPLIED.test(str(x.stage)))) return false;
+    if (p.i > 0 && !(p.replyAt >= started) && (await replyOf(messaging, r, ctx))) return false;
     if (!p.account) return true; /* a dry run goes from no account */
     const lines = (await db.query("select * from connection where member_id = $1 order by id", [ctx.owners.get(String(s.owner))?.member])).rows;
     return lines.some((a) => a.product === PRODUCT_OF[p.channel] && a.messagingAccountId === p.account && a.state === "connected" && !a.sample);

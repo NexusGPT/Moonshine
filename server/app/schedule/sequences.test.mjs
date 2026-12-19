@@ -421,3 +421,19 @@ test("the reply check asks of every address and account a send of the sequence w
   assert.deepEqual(m.asked.map((q) => q.to), ["ysolde.vantreck@example.test", "ysolde.second@example.test"]);
   assert.equal(m.sends.length, 1);
 });
+
+test("right before each send the person's stage is read again: Replied after the claim, nothing more goes to them", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, {}, people), m = messaging(() => { db.doc("data").d.people[1].stage = "Replied"; return { id: "m-1", state: "dry-run" }; });
+  await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("the day's limit counts claims not answered yet: one left, two runs at once, one send", async () => {
+  const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
+  const db = world({}, { "x.team": { v: 1, d: { rules: { lim: { inv: 20, msg: 40, inm: 25, mail: 1 } } } } }, people);
+  const m = messaging(async () => { await new Promise((r) => setTimeout(r, 5)); return { id: "m-1", state: "sent" }; });
+  await Promise.all([run(db, m), run(db, m)]);
+  assert.equal(m.sends.length, 1);
+});
