@@ -131,7 +131,12 @@ export const ALLOWED_SQL = (crm, state = false) => `select exists (select 1 from
              and exists (select 1 from message m where m.thread_id = t.id and m.at >= $3::timestamptz)) as saidno,
   ${crm ? `exists (select 1 from crm_person b where $1::text is not null and b.do_not_contact and ${HANDLE_SQL(state ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url")} = $1::text)` : "false"} as crmdnc`;
 
-/** { allowed(person), rules } for one run: allowed is true when no rule of contact refuses the person. Throws on a database failure. */
+/* Each rule of ALLOWED_SQL in the words of its refusal, for a caller that names the rule (the sequences job). */
+const REFUSALS = [["crmdnc", "marked do not contact in the CRM"], ["personrule", "a rule of contact names this person"], ["clientrule", "a rule of contact names their employer"],
+  ["saidno", `said no in the last ${SAID_NO_MONTHS} months`], ["recent", "contacted within the team's wait between contacts"], ["ownclient", "works at a client of the agency"]];
+
+/** { allowed(person), refusal(person), rules } for one run: allowed is true when no rule of contact refuses the person; refusal
+    names the first rule that does, or null. Throws on a database failure. */
 export async function contactRules(db, now) {
   const r = await teamRules({ db });
   const { rows } = await db.query("select to_regclass('crm_person') is not null as crm, to_regclass('app_state') is not null as state");
@@ -140,13 +145,13 @@ export async function contactRules(db, now) {
   const recent = new Date(now.getTime() - r.daysBetweenContacts * 86400000);
   const rules = { daysBetweenContacts: r.daysBetweenContacts, contactOwnClientsPeople: r.contactOwnClientsPeople, from: r.from };
   const notApplied = [{ rule: "maxOpenNeedsPerPerson", value: r.maxOpenNeedsPerPerson ?? null, line: OPEN_NEEDS_NOT_APPLIED }];
-  const allowed = async (person) => {
+  const refusal = async (person) => {
     const url = handleOfValue(person.url);
     const employers = [...new Set((person.experience || []).filter((e) => e && e.current && typeof e.company === "string" && e.company.trim()).map((e) => e.company.trim().toLowerCase()))];
     const x = (await db.query(sql, [url, employers, saidNo.toISOString(), recent.toISOString(), r.contactOwnClientsPeople === true])).rows[0] || {};
-    return !(x.recent || x.ownclient || x.personrule || x.clientrule || x.saidno || x.crmdnc);
+    return REFUSALS.find(([k]) => x[k])?.[1] ?? null;
   };
-  return { allowed, rules, notApplied };
+  return { allowed: async (person) => !(await refusal(person)), refusal, rules, notApplied };
 }
 
 /* ---- the run documents ---- */

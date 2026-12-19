@@ -34,6 +34,8 @@ function memoryDb({ "@members": members = {}, "@sectors": sectors = {}, ...docs 
       if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
       if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       if (/from crm_opportunity o join crm_company c/.test(sql)) return { rows: Object.hasOwn(sectors, key) ? [{ sector: sectors[key] }] : [] };
+      /* the contact rules' one read per person (routes/v3/similar.mjs ALLOWED_SQL), $1 their profile handle: "dnc" in it reads as do not contact in the CRM */
+      if (/as crmdnc/.test(sql)) return { rows: [{ crmdnc: String(key).includes("dnc") }] };
       return { rows: [] };
     },
   };
@@ -293,4 +295,30 @@ test("right before each send the owner's account is read again: disconnected aft
   await run(db, m);
   assert.equal(m.sends.length, 1);
   assert.equal(db.doc("x.sequences").d.runs.s1["roster-2"].steps[0], undefined, "its claim is taken back");
+});
+
+test("a person a rule of contact refuses is held with that rule's words: do not contact in the CRM", async () => {
+  const db = world({}, {}, [{ ...YSOLDE, linkedin: "https://www.linkedin.com/in/ysolde-dnc" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "marked do not contact in the CRM");
+});
+
+test("the team's limit a day: with e-mails at 1 a day and 3 people due, 1 goes and 2 wait, today and at the next tick", async () => {
+  const people = [1, 2, 3].map((k) => ({ id: `roster-${k}`, firstName: `Inv${k}`, email: `inv${k}@example.test` }));
+  const db = world({}, { "x.team": { v: 1, d: { rules: { lim: { inv: 20, msg: 40, inm: 25, mail: 1 } } } } }, people), m = messaging(SENT);
+  const out = await run(db, m);
+  assert.equal(m.sends.length, 1);
+  assert.match(out.note, /1 sent, 2 held/);
+  assert.deepEqual(["roster-2", "roster-3"].map((id) => db.doc("x.sequences").d.runs.s1[id].held), Array(2).fill("the team's limit of 1 a day is reached"));
+  await run(db, m, new Date("2026-12-09T13:00:00Z"));
+  assert.equal(m.sends.length, 1);
+});
+
+test("a person whose stage is Replied is stopped in the sequence: nothing more goes to them", async () => {
+  const db = world({}, {}, [{ ...YSOLDE, stage: "Replied" }]), m = messaging();
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).stopped, true);
+  assert.equal(runOf(db).held, "the person replied");
 });
