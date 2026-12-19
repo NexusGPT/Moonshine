@@ -10,7 +10,8 @@
      sequence is an item of x.sequences.list, run its record of one person (runs[<sequence>][<person>]). The next
      step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at once; a later step is due its d days after the day of the step
      before, from 09:00 (screen-sequences.js: "every later step at 09:00"). A step with a condition ("Once the
-     invitation is accepted") waits: a dry run never sees an acceptance. A stopped person has nothing due.
+     invitation is accepted") is due on its days too: the messaging connector holds a message to a person who is not a
+     connection yet (not-yet), and sequences.mjs asks again the next day. A stopped person has nothing due.
    WINDOW: sends go between 09:00 and 17:00 (screen-sequences.js WIN), Brussels time (sequences.mjs). */
 
 const DAY_MS = 864e5;
@@ -76,7 +77,6 @@ export function stepDue(sequence, run, now, counts = Boolean) {
   if (next >= steps.length) return null;
   if (next === 0) return 0;
   const step = steps[next];
-  if (step.cond) return null;
   const before = new Date(done[next - 1].on);
   if (!valid(before)) return null;
   const due = dayOf(before); due.setDate(due.getDate() + (Number(step.d) > 0 ? Number(step.d) : 0));

@@ -55,6 +55,7 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 - `refused`: the outside service refused the key or the request
 - `unavailable`: the outside service did not answer in time
 - `rate-limited`: the outside service asks to wait before the next call
+- `not-yet`: the person cannot get this yet (on a network: not a connection): the same send may work later
 - `not-found`: no record with this id
 - `invalid`: the input does not have the contract's shape
 

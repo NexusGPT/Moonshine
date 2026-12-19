@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runSequences } from "./sequences.mjs";
 import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
+import { ConnectorError } from "../../connectors/errors.mjs";
 
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
@@ -448,4 +449,28 @@ test("a person due in two sequences gets one step this run; the next run, Skip p
   await run(db, m, new Date("2026-12-09T13:00:00Z"));
   assert.equal(m.sends.length, 1);
   assert.equal(db.doc("x.sequences").d.runs.s2["roster-1"].held, "contacted in the last 90 days by another sequence");
+});
+
+test("an invitation goes on the invitation channel; the message after it waits until the person is a connection, asked once a day", async () => {
+  const steps = [{ ch: "inv", d: 0, b: "Hello {first}, can we connect?" }, { ch: "msg", d: 3, b: "Thank you for connecting, {first}.", cond: "Once the invitation is accepted" }];
+  const db = world({ steps }, OWNED);
+  let accepted = false;
+  const m = asking(() => ({ replied: false }));
+  m.channels = async () => ["email", "linkedin", "invitation"].map((id) => ({ id, label: id }));
+  const answer = m.send;
+  m.send = async (x) => { if (x.channel === "linkedin" && !accepted) { m.sends.push(x); throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept"); } return answer(x); };
+  await run(db, m);
+  assert.deepEqual(m.sends, [{ channel: "invitation", to: "https://www.linkedin.com/in/inv-ysolde-vantreck", text: "Hello Ysolde, can we connect?", account: "acc-li-1" }]);
+  await run(db, m, new Date("2026-12-14T09:30:00Z"));
+  assert.equal(m.sends.length, 2);
+  assert.equal(m.sends[1].channel, "linkedin", "the own accounts' connector names its network messages linkedin");
+  assert.equal(runOf(db).steps[1], undefined, "not recorded: it goes once they accept");
+  assert.equal(runOf(db).held, "not connected on LinkedIn yet: a message can go once they accept");
+  await run(db, m, new Date("2026-12-14T15:00:00Z"));
+  assert.equal(m.sends.length, 2, "asked again a day later, not at every tick");
+  accepted = true;
+  await run(db, m, new Date("2026-12-15T09:31:00Z"));
+  assert.equal(m.sends.length, 3);
+  assert.equal(runOf(db).steps[1].dry, false);
+  assert.equal(runOf(db).held, undefined);
 });

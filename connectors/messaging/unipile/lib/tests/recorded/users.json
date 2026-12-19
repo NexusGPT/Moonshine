@@ -1,0 +1,23 @@
+{
+  "_about": "Invented answers of the provider's profile lookup (GET /api/v1/users/<public id>), written by hand in its documented shape: one connection, one person who is not a connection yet.",
+  "inv-neliah-brustor": {
+    "object": "UserProfile",
+    "provider": "LINKEDIN",
+    "provider_id": "ACoAAinventedNeliah",
+    "public_identifier": "inv-neliah-brustor",
+    "first_name": "Neliah",
+    "last_name": "Brustor",
+    "is_relationship": true,
+    "network_distance": "FIRST_DEGREE"
+  },
+  "inv-bram-tolvaneer": {
+    "object": "UserProfile",
+    "provider": "LINKEDIN",
+    "provider_id": "ACoAAinventedBram",
+    "public_identifier": "inv-bram-tolvaneer",
+    "first_name": "Bram",
+    "last_name": "Tolvaneer",
+    "is_relationship": false,
+    "network_distance": "SECOND_DEGREE"
+  }
+}

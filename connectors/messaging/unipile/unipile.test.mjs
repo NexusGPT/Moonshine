@@ -82,13 +82,51 @@ test("with the switch exactly 'on' an e-mail leaves from the mail account: one s
   assert.match(String(sent.body), /ines\.vandaal@example\.test/);
 });
 
-test("with the switch exactly 'on' a network message starts a chat with the person's id", async () => {
+test("with the switch exactly 'on' a network message starts a chat with the person's id, from the account named", async () => {
   double.acceptSends(true);
-  const out = await create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "linkedin", to: "ACoAAinventedNeliah", text: "Invented hello." });
+  const out = await create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "linkedin", to: "ACoAAinventedNeliah", text: "Invented hello.", account: "acc-li-ok" });
   assert.deepEqual(out, { id: "msg-invented-started-1", state: "sent" });
   const sent = double.requests.find((r) => r.line === "POST /api/v1/chats");
   assert.match(String(sent.body), /ACoAAinventedNeliah/);
   assert.match(String(sent.body), /acc-li-ok/);
+});
+
+test("two LinkedIn accounts signed in and none named: the send is refused, never guessed, and nothing is sent", async () => {
+  double.acceptSends(true);
+  await assert.rejects(() => create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "linkedin", to: "ACoAAinventedNeliah", text: "Invented hello." }),
+    (e) => e instanceof ConnectorError && e.code === "refused" && /2 LinkedIn accounts/.test(e.message));
+  assert.deepEqual(double.requests.map((r) => r.line), ["GET /api/v1/accounts"], "the account list only");
+  assert.equal(double.sendHits(), 0);
+});
+
+const LI = (handle) => `https://www.linkedin.com/in/${handle}/`;
+
+test("a profile link: the profile is looked up with the account, then the chat starts with the provider id it names", async () => {
+  double.acceptSends(true);
+  const out = await create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "linkedin", to: LI("inv-neliah-brustor"), text: "Invented hello.", account: "acc-li-ok" });
+  assert.deepEqual(out, { id: "msg-invented-started-1", state: "sent" });
+  const lookup = double.requests.find((r) => r.line === "GET /api/v1/users/inv-neliah-brustor");
+  assert.deepEqual(lookup.query, { account_id: "acc-li-ok" });
+  const chat = double.requests.find((r) => r.line === "POST /api/v1/chats");
+  assert.match(String(chat.body), /ACoAAinventedNeliah/);
+  assert.doesNotMatch(String(chat.body), /linkedin\.com/);
+});
+
+test("an invitation: the provider's invite call with the person's provider id, the account and the note", async () => {
+  double.acceptSends(true);
+  const out = await create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "invitation", to: LI("inv-bram-tolvaneer"), text: "Invented note.", account: "acc-li-ok" });
+  assert.deepEqual(out, { id: "inv-invented-sent-1", state: "sent" });
+  const invite = double.requests.find((r) => r.line === "POST /api/v1/users/invite");
+  assert.deepEqual(invite.body, { provider_id: "ACoAAinventedBram", account_id: "acc-li-ok", message: "Invented note." });
+  assert.equal(double.sendHits(), 1);
+});
+
+test("a message to a profile that is not a connection yet throws not-yet: no chat starts", async () => {
+  double.acceptSends(true);
+  await assert.rejects(() => create({ env: env({ APP_LIVE_SENDS: "on" }) }).send({ channel: "linkedin", to: LI("inv-bram-tolvaneer"), text: "Invented hello.", account: "acc-li-ok" }),
+    (e) => e instanceof ConnectorError && e.code === "not-yet");
+  assert.ok(double.requests.some((r) => r.line === "GET /api/v1/users/inv-bram-tolvaneer"));
+  assert.equal(double.sendHits(), 0);
 });
 
 test("a send with a wrong shape or an unknown channel throws invalid, with no request", async () => {
@@ -159,6 +197,6 @@ test("connect.link: one hosted sign-in link for the messaging account, through a
   assert.ok(!logged.join("\n").includes("LINKCANARY"), "the link is in no log line");
 });
 
-test("channels: e-mail and the network's messages", async () => {
-  assert.deepEqual((await create({ env: env() }).channels({})).map((c) => c.id), ["email", "linkedin"]);
+test("channels: e-mail, the network's messages and its invitations", async () => {
+  assert.deepEqual((await create({ env: env() }).channels({})).map((c) => c.id), ["email", "linkedin", "invitation"]);
 });

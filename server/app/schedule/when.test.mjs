@@ -64,11 +64,12 @@ test("a step is due its d days after the day of the step before, from 09:00", ()
   assert.equal(stepDue(seq, run, at("2026-12-08T16:00")), null);
 });
 
-test("a person with no step recorded is due step 1 now; stopped, every step done or a waiting condition: nothing", () => {
+test("a person with no step recorded is due step 1 now; stopped or every step done: nothing; a step with a condition is due on its days", () => {
   assert.equal(stepDue(seq, undefined, at("2026-12-09T10:00")), 0);
   assert.equal(stepDue(seq, { steps: {} }, at("2026-12-09T10:00")), 0);
   assert.equal(stepDue(seq, { steps: {}, stopped: true }, at("2026-12-09T10:00")), null);
   const two = { steps: { 0: { on: at("2026-11-01T10:00").toISOString() }, 1: { on: at("2026-11-05T10:00").toISOString() } } };
-  assert.equal(stepDue(seq, two, at("2026-12-09T10:00")), null, "step 3 waits for an acceptance no dry run can see");
+  assert.equal(stepDue(seq, two, at("2026-11-07T10:00")), null);
+  assert.equal(stepDue(seq, two, at("2026-12-09T10:00")), 2, "the connector, not the clock, holds a message until the invitation is accepted");
   assert.equal(stepDue({ ...seq, steps: seq.steps.slice(0, 2) }, two, at("2026-12-09T10:00")), null, "every step done");
 });

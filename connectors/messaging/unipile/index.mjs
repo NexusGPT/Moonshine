@@ -3,13 +3,20 @@
    Its contract: server/connectors/contracts/messaging.mjs (guide docs/connectors/messaging.md).
 
    create({ env }) answers the connector:
-     send({ channel, to, text })  -> { id, state: "dry-run" }  unless the live switch APP_LIVE_SENDS is exactly "on";
-                                    then { id, state: "sent" }: channel "email" leaves from the first mail account
-                                    (POST /api/v1/emails), channel "linkedin" starts a chat with the person whose
-                                    provider id is `to` (POST /api/v1/chats). A dry run makes no request at all.
+     send({ channel, to, text, account? })
+                                  -> { id, state: "dry-run" }  unless the live switch APP_LIVE_SENDS is exactly "on";
+                                    then { id, state: "sent" }, from the account named (account: its id), else from the
+                                    one account signed in for the channel: with two or more, the send is refused, never
+                                    guessed. Channel "email" sends a mail (POST /api/v1/emails). Channel "linkedin"
+                                    starts a chat (POST /api/v1/chats) and "invitation" sends an invitation, `text` its
+                                    note (POST /api/v1/users/invite), to the person `to` names: a link to their profile,
+                                    looked up first (GET /api/v1/users/<public id>) for their provider id and whether
+                                    they are a connection, else their provider id itself. A message to a profile that
+                                    is not a connection throws not-yet: it can go once they accept. A dry run makes no
+                                    request at all.
      listThreads({ since? })      -> { threads }: the chats of each LinkedIn account and the mail threads of each mail
                                     account, newest first; with no address or no key set, no threads (and no request).
-     channels()                   -> e-mail and LinkedIn messages
+     channels()                   -> e-mail, LinkedIn messages and invitations
      live()                       -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request)
      connect.test({ key? })       -> { state: "connected" } when the key opens the account list and one account is
                                     signed in; else { state: "failed", reason }
@@ -31,9 +38,10 @@ import { toIsoTime } from "./lib/time.mjs";
 
 /* The channels as [id, label] pairs: plain words, not the connector's label (the service-names rule of
    scripts/check-policies.mjs reads each `label:` written in this file as the name of a service). */
-export const CHANNELS = Object.freeze([["email", "E-mail"], ["linkedin", "LinkedIn messages"]].map(([id, label]) => Object.freeze({ id, label })));
+export const CHANNELS = Object.freeze([["email", "E-mail"], ["linkedin", "LinkedIn messages"], ["invitation", "Invitations"]].map(([id, label]) => Object.freeze({ id, label })));
 const MAIL_TYPES = new Set(["OUTLOOK", "GOOGLE_OAUTH", "GOOGLE", "MAIL", "IMAP"]);
-const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]) };
+const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]), invitation: new Set(["LINKEDIN"]) };
+const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/([^/?#\s]+)/i;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const NO_DSN = `the address of the messaging service is not set on this server (${DSN_VAR})`;
@@ -77,13 +85,29 @@ export default function create({ env = process.env } = {}) {
     return answer.items.filter((a) => a && typeof a.id === "string");
   }
 
-  /** The first account that sends on this channel; one whose sources are all OK comes first. */
-  async function senderFor(s, channel) {
+  /** The account that sends on this channel: the one named, else the only one (those whose sources are all OK first). Never a guess. */
+  async function senderFor(s, channel, named) {
     const fit = (await accounts(s)).filter((a) => TYPES[channel].has(String(a.type ?? "").toUpperCase()));
-    const ok = (a) => Array.isArray(a.sources) && a.sources.length > 0 && a.sources.every((x) => x?.status === "OK");
-    const pick = fit.find(ok) ?? fit[0];
-    if (!pick) throw new ConnectorError("not-connected", `no ${channel === "email" ? "mail" : "LinkedIn"} account is signed in: open Connections`);
-    return pick;
+    const what = channel === "email" ? "mail" : "LinkedIn";
+    if (named !== undefined) {
+      const a = fit.find((x) => x.id === named);
+      if (!a) throw new ConnectorError("invalid", `the account named is not a ${what} account signed in here`);
+      return a;
+    }
+    const ok = fit.filter((a) => Array.isArray(a.sources) && a.sources.length > 0 && a.sources.every((x) => x?.status === "OK"));
+    const pick = ok.length ? ok : fit;
+    if (pick.length > 1) throw new ConnectorError("refused", `${pick.length} ${what} accounts are signed in: name the account to send from`);
+    if (!pick.length) throw new ConnectorError("not-connected", `no ${what} account is signed in: open Connections`);
+    return pick[0];
+  }
+
+  /** The person `to` names: a profile link is looked up with the account; anything else is the provider's id already. */
+  async function personFor(s, account, to) {
+    const m = PROFILE_RE.exec(to);
+    if (!m) return { id: to, connected: null };
+    const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, { query: { account_id: account.id }, what: "a LinkedIn profile" });
+    if (typeof p.provider_id !== "string" || !p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
+    return { id: p.provider_id, connected: p.network_distance === "FIRST_DEGREE" };
   }
 
   async function chatThreads(s, account) {
@@ -158,28 +182,36 @@ export default function create({ env = process.env } = {}) {
     },
 
     async send(input) {
-      const { channel, to, text } = input ?? {};
+      const { channel, to, text, account } = input ?? {};
       if (!TYPES[channel]) throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a send needs a person to send to");
       if (typeof text !== "string" || !text.trim()) throw new ConnectorError("invalid", "a send needs a text");
       if (channel === "email" && !EMAIL_RE.test(to)) throw new ConnectorError("invalid", "an e-mail needs a valid address");
+      if (account !== undefined && (typeof account !== "string" || !account.trim())) throw new ConnectorError("invalid", "an account is named by its id");
       if (!liveSendsOn(env)) return { id: `dry-run-${randomUUID()}`, state: "dry-run" };
 
       const s = await connected();
       try {
-        const account = await senderFor(s, channel);
+        const from = await senderFor(s, channel, account);
         if (channel === "email") {
           const subject = text.trim().split("\n")[0].slice(0, 80);
           const answer = await call(s, "/api/v1/emails", {
             method: "POST",
-            form: { account_id: account.id, to: JSON.stringify([{ display_name: to, identifier: to }]), subject, body: text },
+            form: { account_id: from.id, to: JSON.stringify([{ display_name: to, identifier: to }]), subject, body: text },
             what: "an email",
           });
           const id = answer.provider_id ?? answer.tracking_id;
           if (typeof id !== "string" || !id) throw new UnipileAdapterError("internal", "Unipile answered the e-mail without an id");
           return { id, state: "sent" };
         }
-        const answer = await call(s, "/api/v1/chats", { method: "POST", form: { account_id: account.id, text, attendees_ids: [to] }, what: "a LinkedIn message" });
+        const who = await personFor(s, from, to);
+        if (channel === "invitation") {
+          const answer = await call(s, "/api/v1/users/invite", { method: "POST", json: { provider_id: who.id, account_id: from.id, message: text }, what: "a LinkedIn invitation" });
+          if (typeof answer.invitation_id !== "string" || !answer.invitation_id) throw new UnipileAdapterError("internal", "Unipile answered the invitation without an id");
+          return { id: answer.invitation_id, state: "sent" };
+        }
+        if (who.connected === false) throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept");
+        const answer = await call(s, "/api/v1/chats", { method: "POST", form: { account_id: from.id, text, attendees_ids: [who.id] }, what: "a LinkedIn message" });
         const id = answer.message_id ?? answer.chat_id;
         if (typeof id !== "string" || !id) throw new UnipileAdapterError("internal", "Unipile answered the message without an id");
         return { id, state: "sent" };
