@@ -8,10 +8,10 @@
      search keeps its rhythm whatever day the timer reads it. An hourly search runs from the hour of at to 18:00.
    stepDue(sequence, run, now) -> index | null
      sequence is an item of x.sequences.list, run its record of one person (runs[<sequence>][<person>]). The next
-     step is the first not recorded. Step 1 is due at once; a later step is due its d days after the day of the step
+     step is the first whose record does not count (counts(record); by default any record counts). Step 1 is due at once; a later step is due its d days after the day of the step
      before, from 09:00 (screen-sequences.js: "every later step at 09:00"). A step with a condition ("Once the
      invitation is accepted") waits: a dry run never sees an acceptance. A stopped person has nothing due.
-   inWindow(now): sends go between 09:00 and 17:00 (screen-sequences.js WIN). */
+   WINDOW: sends go between 09:00 and 17:00 (screen-sequences.js WIN), Brussels time (sequences.mjs). */
 
 const DAY_MS = 864e5;
 export const WINDOW = Object.freeze(["09:00", "17:00"]);
@@ -67,17 +67,12 @@ export function searchDue(f, { since, now, anchor } = {}) {
   return null;
 }
 
-export function inWindow(now) {
-  const m = now.getHours() * 60 + now.getMinutes(), [s, e] = WINDOW.map((v) => { const [h, mi] = hm(v); return h * 60 + mi; });
-  return m >= s && m <= e;
-}
-
-export function stepDue(sequence, run, now) {
+export function stepDue(sequence, run, now, counts = Boolean) {
   const steps = Array.isArray(sequence?.steps) ? sequence.steps : [];
   if (run && run.stopped) return null;
   const done = (run && run.steps && typeof run.steps === "object") ? run.steps : {};
   let next = 0;
-  while (next < steps.length && done[next]) next++;
+  while (next < steps.length && counts(done[next])) next++;
   if (next >= steps.length) return null;
   if (next === 0) return 0;
   const step = steps[next];

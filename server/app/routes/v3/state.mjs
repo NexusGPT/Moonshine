@@ -19,6 +19,10 @@
    The answer of a write carries the new version { ok, key, at }. A PUT without base writes as before (last writer wins).
    GET /api/v3/state/:key -> { key, value, at } for one key (404 not-found when there is none). Both honour ?scope.
 
+   x.sequences is kept here (keepSequences, putSequences): the owner of each sequence is set by the server, never taken from the
+   page (the sequences job sends a sequence's steps from its owner's own accounts, under the owner's name), and its runs are the
+   sequences job's: a page can only stop a person, never write, take away or change a record.
+
    The clients' logo pictures (crm-copy/client-logos.mjs): the rows "client-logo.<id>" are written by the
    logo loader only and read through /api/v3/copy/logo. GET never answers one, in any scope and whatever ?skip says (the statement
    leaves them out, so their pictures are never read); GET and PUT of such a key answer 403 forbidden and change nothing. */
@@ -110,6 +114,68 @@ async function caller(ctx) {
 }
 const answerMe = (me) => ({ userId: me.userId, email: me.email });
 
+/* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version (read under the write's
+   own row lock, putSequences):
+   - owner: the user id of the member who last changed anything in a sequence (its steps and texts, its rules, approval and
+     weekdays included, its state, its need, its name, its people; not owner, and not sent, the sequences job's count). A new
+     sequence, or one the save changes, gets the writer, whatever the page sent; any other keeps its stored owner (none for one
+     made before owners were kept, until someone changes it).
+   - runs: the sequences job's alone. Whatever a page sends under runs is dropped and the stored runs stay as they are, with one
+     page action: a person stopped on the page (stopped: true, "Stopped by you"), when they are not stopped yet.
+   In place; the value is answered. */
+export const OWNED_KEY = "x.sequences";
+/** A sequence's or a person's id as x.sequences keys by it: Moonshine's id characters only, and never a name an object
+    answers to through its prototype (toString, constructor, __proto__ ...) or "prototype". Any other key is left alone. */
+export const safeKey = (k) => typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && !(k in Object.prototype) && k !== "prototype";
+const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null);
+/* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
+const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((j) => [j, x[j]])) : x));
+export function keepSequences(value, stored, writer) {
+  const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
+  const D = inner(value), S = inner(stored);
+  if (!D || typeof D !== "object") return value;
+  const what = (doc, s) => { const { owner, sent, ...rest } = s; return stable([rest, own(doc?.enrolled, s.id) ?? []]); };
+  const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && safeKey(String(s.id))).map((s) => [String(s.id), s]));
+  for (const s of Array.isArray(D.list) ? D.list : []) {
+    if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
+    const old = before.get(String(s.id));
+    s.owner = !old || what(D, s) !== what(S, old) ? writer ?? null : old.owner ?? null;
+  }
+  const runs = structuredClone(own(S, "runs") ?? {});
+  for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {
+    if (!safeKey(seq) || !people || typeof people !== "object") continue;
+    for (const [person, r] of Object.entries(people)) {
+      if (!safeKey(person) || !r || typeof r !== "object" || r.stopped !== true) continue;
+      const bySeq = own(runs, seq) ?? (runs[seq] = {}), mine = own(bySeq, person) ?? (bySeq[person] = { steps: {} });
+      if (!mine.stopped) mine.stopped = true;
+    }
+  }
+  D.runs = runs;
+  return value;
+}
+
+/* The save of x.sequences: the stored version is read under a row lock and the new one written in the same transaction, so the
+   runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
+   as for any key: a save on another version writes nothing and answers 409 with the current document. */
+async function putSequences(ctx, k, key, body, me) {
+  const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o), d = plain(body.value) ? body.value.d : null;
+  if (!plain(d) || !Array.isArray(d.list) || ["enrolled", "runs"].some((x) => d[x] !== undefined && !plain(d[x])) || (d.tests !== undefined && !Array.isArray(d.tests)))
+    ctx.fail("invalid", "x.sequences is saved as { v, d: { list, enrolled, runs, tests } }: a list of sequences, an object of people, an object of runs, a list of tests", "value");
+  const by = me.userId ?? me.email ?? null;
+  const out = await ctx.db.transaction(async (tx) => {
+    const cur = (await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k])).rows[0] ?? null;
+    if (body.base !== undefined && (body.base === null ? cur !== null : !cur || cur.at !== body.base)) return { current: cur };
+    const value = JSON.stringify(keepSequences(body.value, cur ? cur.value : undefined, me.userId));
+    const { rows } = cur
+      ? await tx.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 returning updated_at::text as at", [k, value, by])
+      : await tx.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at", [k, value, by]);
+    return rows[0] ? { at: rows[0].at } : { current: null };
+  });
+  if (out.at !== undefined) return { ok: true, key, at: out.at };
+  ctx.json(409, { error: { code: "conflict", message: "the document changed since this page read it", field: "base" }, current: { value: out.current ? out.current.value : null, at: out.current ? out.current.at : null } });
+  return undefined;
+}
+
 export const routes = [
   {
     method: "GET",
@@ -155,6 +221,8 @@ export const routes = [
       if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
       if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: `this page runs an older version of ${productName()}: reload the page to save`, field: "gen" } }); return undefined; }
       await ensure(ctx.db);
+      /* the owners of the version the write is checked against: a write on another version changes nothing (409) */
+      if (key === OWNED_KEY) return putSequences(ctx, rowKey(pre, key, me), key, body, me);
       const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
       if (PERSONAL.includes(key) && me.email) await ctx.db.query(
         `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)

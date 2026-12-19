@@ -2,7 +2,7 @@
 
      crm-copy   the CRM copy's tick (crm-copy.mjs)
      searches   the scheduled searches of x.searches start their runs (searches.mjs)
-     sequences  the due steps of x.sequences write dry-run sends (sequences.mjs)
+     sequences  the due steps of x.sequences go through the messaging connector, or wait with a reason (sequences.mjs)
      connections-hourly-check   each connected own account of x.connections is tested; a failed one is written down (connections-check.mjs)
 
    createRunner({ db, connectors, settings, now?, crm? }) -> run(name) -> Promise<{ ok, note? }>, the job function of
@@ -34,7 +34,7 @@ export function createRunner({ db, connectors, settings, now = () => new Date(),
   const JOBS = {
     "crm-copy": () => runCrmCopy({ db, crm }),
     searches: () => runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
-    sequences: () => runSequences({ db, messaging: connectorOf(connectors, "messaging"), now: now() }),
+    sequences: () => runSequences({ db, messaging: connectorOf(connectors, "messaging"), now: now(), clock: now }),
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
   };
   return async function run(name) {

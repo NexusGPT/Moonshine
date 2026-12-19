@@ -90,7 +90,10 @@
   }
 
   /* ---------- the saved document "x.sequences" (store.js): { list, enrolled: { <sequence id>: [person ids] }, runs, tests } ----------
-     runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry: true } }, stopped }: every send is a dry run, recorded here. */
+     runs[<sequence id>][<person id>] = { steps: { <step index>: { ch, at, on, dry } }, stopped, held }: each step the sequences job
+     (server/app/schedule/sequences.mjs) sent, dry: false only for a real send; held, why it waits. A sequence keeps its need's uid (needId)
+     and its owner, the user id of the person who last changed what it sends (owner), set by the server when it is saved (routes/v3/state.mjs
+     keepSequences), never by this page: its steps go from the owner's own accounts. A save never takes away the job's records. */
   const KEY = "x.sequences";
   const pid = (K, p) => p.id != null ? String(p.id) : "i" + K.idx(p);
   const byId = (K, id) => K.P.find(p => pid(K, p) === String(id));
@@ -119,6 +122,9 @@
       return n;
     },
     of(personId) { const D = doc(); return D ? vw(D.list).filter(s => (D.enrolled[s.id] || []).includes(String(personId))).map(s => ({ id: s.id, name: s.name, state: s.state })) : []; },
+    line: (K, run) => runLine(K, run), /* what a person's run says: { st, tone, ic } or null */
+    firstStep: () => firstStep(), /* what the screen says of step 1 once people are added */
+    done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
   };
 
   /* ---------- state of the screen ---------- */
@@ -176,15 +182,29 @@
   /* the time a step goes, as its schedule says: step 1 when the person is added (today from 15:42, inside 09:00 to 17:00), every later step at 09:00 */
   const slot = (K, i, p) => i ? WIN[0] : plan(0).at;
   const dry = (K, ch, t) => `<div class="o01sq-dry">${K.ic("flask-conical")}<span><b>Not sent: dry run.</b> Would go from your ${CH[ch].from} at ${t}</span></div>`;
+  /* the screen says "dry run" of a step to come only when the messaging connection sends dry runs (its live(), read at the start:
+     words.js APPSERVICE.live false); sending for real, or not known: queued, the next run sends it */
+  const dryRuns = () => !!window.APPSERVICE && window.APPSERVICE.live === false;
+  const firstStep = () => dryRuns() ? `Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t} in dry run. Nothing is sent.` : `Queued: the next run sends step 1, ${plan(0).day.toLowerCase()} from ${plan(0).t}.`;
+  /* a person's steps done, from their records: "dry run" only when every one of them was a dry run */
+  const doneLine = (R, s, done) => { const n = s.steps.length, dr = Object.values(R.steps).every(x => x && x.dry === true) ? ", dry run" : "", at = Math.min(done, n - 1);
+    return done >= n ? { at: n - 1, done: n, st: `Every step done${dr}`, tone: "good", ic: "check-check", next: "" } : { at, done, st: `Step ${done} done${dr}`, tone: "ink", ic: dr ? "flask-conical" : "check", next: s.steps[at].cond ? "When accepted" : `Day ${dayAt(s, at)}` }; };
+  /* a rule of a sequence, each with its own default when the saved list is short (server/app/schedule/sequences.mjs ruleOn) */
+  const ruleAt = (s, k) => Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : [true, true, true, false][k];
 
+  /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
+     written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
+  const runLine = (K, R) => !R ? null
+    : R.stopped ? (R.stopped === "replied" ? { st: "Stopped: they replied", tone: "info", ic: "reply" } : { st: "Stopped by you", tone: "mute", ic: "circle-pause" })
+    : typeof R.held === "string" && R.held.trim() ? { st: K.esc(/^waiting\b/i.test(R.held) ? R.held[0].toUpperCase() + R.held.slice(1) : "Waiting: " + R.held), tone: "warn", ic: "hourglass" } : null;
   /* where each real person stands in s1 (from the stage of the person in the data) */
   function where(K, s, p) {
-    const R = runOf(K, s, p), w = whereBase(K, s, p);
-    return R && R.stopped ? { ...w, st: "Stopped by you", tone: "mute", ic: "circle-pause", next: "" } : w;
+    const w = whereBase(K, s, p), l = runLine(K, runOf(K, s, p));
+    return l ? { ...w, ...l, next: "" } : w;
   }
   function whereBase(K, s, p) {
     const g = K.stage(p), n = s.steps.length, i = K.idx(p), R = runOf(K, s, p), done = R && R.steps ? Object.keys(R.steps).length : 0;
-    if (done) { const at = Math.min(done, n - 1); return done >= n ? { at: n - 1, done: n, st: "Every step done, dry run", tone: "good", ic: "check-check", next: "" } : { at, done, st: `Step ${done} done, dry run`, tone: "ink", ic: "flask-conical", next: s.steps[at].cond ? "When accepted" : `Day ${dayAt(s, at)}` }; }
+    if (done) return doneLine(R, s, done);
     if (g === "Interview") return { at: 1, done: 2, st: "Stopped: person selected", tone: "good", ic: "user-round-check", next: "" };
     if (g === AW.KEY.replied) return { at: 1, done: 2, st: "Stopped: person replied", tone: "info", ic: "reply", next: "" };
     if (g === AW.KEY.contacted) return i % 2 ? { at: 1, done: 1, st: "Waiting for acceptance", tone: "mute", ic: "hourglass", next: "When accepted" } : { at: 2, done: 2, st: "Email due " + plan(0).day.toLowerCase(), tone: "ink", ic: "clock", next: plan(0).l };
@@ -265,7 +285,7 @@
     const m = me(K), used = new Set(s.steps.map(x => CH[x.ch].from));
     return `<div class="o01sq-rail">
       <section class="card o01sq-rc"><div class="mh"><h3>Sends from</h3></div>${["LinkedIn", "LinkedIn Recruiter", "Outlook"].filter(f => used.has(f)).map(f => { const a = accOf(f); return accOn(a) ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>${f === "Outlook" ? "Signed in, same thread for each email" : "Signed in, through your own session"}</small></div><span class="pill t-good">${K.ic("check")}On</span></div>` : accSmp(a) ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>A sample account, not connected for real</small></div>${SMPL}</div>` : `<div class="o01sq-acc off"><span class="tile sm t-soft">${K.ic("plug")}</span><div class="t">${a ? `<b>${ACCN[ACC[f]]} is not connected</b>` : `<b>${ACCN[ACC[f]]}: state not known</b>`}<a class="lnk" data-go="o01-connections">Connect it in Connections${K.ic("arrow-right")}</a></div></div>`; }).join("")}</section>
-      <section class="card o01sq-rc"><div class="mh"><h3>Rules</h3></div>${[["Stop on a reply", "On every channel of the person"], ["Weekdays only", "Nothing on Saturday and Sunday"], ["Skip people contacted in 90 days", "By anyone of the firm"], ["Ask me before each send", "Off: each send waits in dry run"]].map(([t, d], k) => `<button class="o01sq-tg ${(s.rules || [true, true, true, false])[k] ? "on" : ""}" data-sq-tg="${k}"><span class="sw"><i></i></span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</section>
+      <section class="card o01sq-rc"><div class="mh"><h3>Rules</h3></div>${[["Stop on a reply", "On every channel of the person"], ["Weekdays only", "Nothing on Saturday and Sunday"], ["Skip people contacted in 90 days", "By anyone of the firm"], ["Ask me before each send", dryRuns() ? "Off: each send waits in dry run" : "Off: each step goes at its time"]].map(([t, d], k) => `<button class="o01sq-tg ${ruleAt(s, k) ? "on" : ""}" data-sq-tg="${k}"><span class="sw"><i></i></span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</section>
       <section class="card o01sq-rc"><div class="mh"><h3>Language</h3><span class="sp"></span><div class="o01seg">${["FR", "NL", "EN"].map(l => `<button class="${(s.lang || "EN") === l ? "on" : ""}" data-sq-lang="${l}">${l}</button>`).join("")}</div></div><p class="o01sq-note">One text per language. ${K.esc(window.APPBRAND.name)} picks the language of each profile.</p></section></div>`;
   }
   function peopleTab(K, s) {
@@ -279,7 +299,7 @@
         <span class="o01sq-nm">${K.av(p, 30)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(pos(p).title || p.current || "")}${pos(p).company ? " · " + K.esc(pos(p).company) : ""}</small></span></span>
         <span class="o01sq-at"><span class="o01sq-dots">${s.steps.map((x, i) => `<i class="${i < w.done ? "d" : i === w.at && !/stopped/i.test(w.st) ? "c" : ""}" data-tip="Step ${i + 1}, ${CH[x.ch].l}">${K.ic(CH[x.ch].ic)}</i>`).join("")}</span><small>Step ${w.at + 1} of ${n} · ${CH[s.steps[w.at].ch].s}</small></span>
         <span><span class="pill t-${w.tone}">${K.ic(w.ic)}${w.st}</span></span>
-        <span class="o01sq-nx">${w.next ? `<b class="num">${K.esc(w.next)}</b>${isPlan(w.next) ? `<small>dry run</small>` : ""}` : `<span class="muted">None</span>`}</span>
+        <span class="o01sq-nx">${w.next ? `<b class="num">${K.esc(w.next)}</b>${isPlan(w.next) ? `<small>${dryRuns() ? "dry run" : "queued"}</small>` : ""}` : `<span class="muted">None</span>`}</span>
         <span>${K.bfaces([member(K, s.own[K.idx(p) % s.own.length])], 24)}</span></div>`).join("")}</div></section>`;
   }
   function personPanel(K, s, p) {
@@ -346,7 +366,7 @@
           ${used.map(([k, l]) => `<div class="o01sq-fl ${v[k] ? "" : "miss"}"><small>${l}</small><b>${v[k] ? K.esc(v[k]) : "Not on the profile"}</b><em>${k === "title" || k === "sector" ? "From the need" : k === "me" ? "From your account" : `From the ${window.APPSERVICE.searchName} profile`}</em></div>`).join("")}
           ${miss.length ? `<p class="o01sq-warn">${K.ic("triangle-alert")}This person misses ${miss.length} value. Edit the text, or ${K.esc(window.APPBRAND.name)} skips the step for this person.</p>` : `<p class="o01sq-okl">${K.ic("check")}Every value is filled for this person</p>`}
           <div class="o01sq-fl"><small>Length</small><b class="num">${fill(x.b, v).length}${c.max ? ` of ${c.max.toLocaleString("en")} characters` : " characters"}</b></div></aside></div>
-      <footer><button class="btn" data-sq-test>${K.ic("send")}Send a test to myself</button><span class="muted">${K.ic("flask-conical")}Every send is a dry run</span><span class="sp"></span><button class="btn" data-sq-ovx>Close</button><button class="btn pri" data-sq-okpv>${K.ic("check")}Looks right</button></footer></div></div>`;
+      <footer><button class="btn" data-sq-test>${K.ic("send")}Send a test to myself</button><span class="muted">${K.ic("flask-conical")}${dryRuns() ? "Every send is a dry run" : "The test is a dry run"}</span><span class="sp"></span><button class="btn" data-sq-ovx>Close</button><button class="btn pri" data-sq-okpv>${K.ic("check")}Looks right</button></footer></div></div>`;
   }
 
   /* ---------- add people ---------- */
@@ -355,7 +375,7 @@
     return `<div class="o01ov" data-sq-ovx><div class="o01sheet o01sq-as"><header><span class="tile sm t-soft">${K.ic("user-plus")}</span><h2>Add people to ${K.esc(s.name)}</h2><span class="sp"></span><button class="btn icon sm" data-sq-ovx data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01sb"><div class="o01sq-asf"><span class="chip">${n ? LG(K, n, "xs") : ""}People of ${n ? K.esc(n.need) : "the pool"}</span><span class="chip">${K.ic("bookmark")}${K.esc(AW.stage(1))} first</span><span class="sp"></span><span class="muted num"><b data-sq-addn>${Q.add.size}</b> of ${P.length} ticked</span></div>
         <div class="o01sq-asl">${P.map(p => { const i = K.idx(p), o = other(p); return `<label class="o01sq-ar ${o ? "dim" : ""}"><input type="checkbox" data-sq-addt="${i}" ${Q.add.has(i) ? "checked" : ""}>${K.av(p, 28)}<span class="t"><b>${K.esc(p.short)}</b><small>${K.esc(p.current || "")}</small></span>${o ? `<span class="pill t-mute">${K.ic("reply")}Already replied</span>` : `<span class="pill t-${K.stage(p) === "Kept" ? "ink" : "mute"}">${K.esc(K.stage(p) === "Kept" ? AW.stage(1) : K.stage(p) === "To review" ? "Found, not reviewed" : AW.stageOf(K.stage(p)))}</span>`}${K.ring(p, 26)}</label>`; }).join("")}</div></div>
-      <footer><span class="muted">${K.ic("flask-conical")}Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t} in dry run. Nothing is sent.</span><span class="sp"></span><button class="btn" data-sq-ovx>Cancel</button><button class="btn pri" data-sq-addok ${Q.add.size ? "" : "disabled"}>${K.ic("play")}Start with <span data-sq-addn2>${Q.add.size}</span> people</button></footer></div></div>`;
+      <footer><span class="muted">${K.ic(dryRuns() ? "flask-conical" : "clock")}${firstStep()}</span><span class="sp"></span><button class="btn" data-sq-ovx>Cancel</button><button class="btn pri" data-sq-addok ${Q.add.size ? "" : "disabled"}>${K.ic("play")}Start with <span data-sq-addn2>${Q.add.size}</span> people</button></footer></div></div>`;
   }
 
   /* ---------- new sequence ---------- */
@@ -390,7 +410,7 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
-    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
+    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
 
@@ -480,7 +500,7 @@
         if (d.sqVar) { const tx = root.querySelector("[data-sq-tx]"); if (!tx) return; const sel = getSelection(); const inside = sel.rangeCount && tx.contains(sel.anchorNode); tx.focus(); if (!inside) { const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
           const r = sel.getRangeAt(0), sp = document.createElement("span"); sp.className = "o01sq-var"; sp.contentEditable = "false"; sp.dataset.v = d.sqVar; sp.textContent = VL[d.sqVar]; r.deleteContents(); r.insertNode(sp); const sp2 = document.createTextNode(" "); sp.after(sp2); r.setStartAfter(sp2); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); tx.dispatchEvent(new Event("input", { bubbles: true })); return; }
         if (d.sqTest != null) { Q.D.tests.push({ seq: s.id, step: Q.step, ch: s.steps[Q.step].ch, at: window.O01CLOCK.todayIn(10), on: new Date().toISOString(), dry: true }); if (Q.D.tests.length > 50) Q.D.tests.splice(0, Q.D.tests.length - 50); sv(); K.toast(`Not sent: dry run. Would go from your ${CH[s.steps[Q.step].ch].from} to you at ${window.O01CLOCK.todayIn(10)}`); return; }
-        if (d.sqTg != null) { const k = +d.sqTg; s.rules = s.rules || [true, true, true, false]; s.rules[k] = !s.rules[k]; t.classList.toggle("on", s.rules[k]); sv(); return; }
+        if (d.sqTg != null) { const k = +d.sqTg; s.rules = [0, 1, 2, 3].map(j => ruleAt(s, j)); s.rules[k] = !s.rules[k]; t.classList.toggle("on", s.rules[k]); sv(); return; }
         if (t.hasAttribute("data-sq-ai")) { aiWrite(K, s, Q.step); return; }
         if (d.sqWl) { ui().lang[s.id + ":" + Q.step] = d.sqWl; if (!Q.ro) window.AppStore.save("ui.sequences"); return again(K); }
         if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); c.steps.forEach(x => { x.ok = false; }); Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
@@ -501,17 +521,16 @@
         else if (d.sqD) { const x = s.steps[Q.step]; x.d = Math.max(3, Math.min(28, x.d + +d.sqD)); sv(); }
         else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
         else if (t.hasAttribute("data-sq-addst")) { s.steps.push({ ch: "msg", d: 7, b: "{first}, ", subj: "", ok: false }); Q.step = s.steps.length - 1; Q.mode = "step"; sv(); K.redraw(); return; }
-        else if (t.hasAttribute("data-sq-pause")) { s.state = s.state === "paused" ? "active" : "paused"; sv(); K.toast(s.state === "paused" ? "Paused. Nothing goes out until you start it again" : "Running again, in dry run"); }
+        else if (t.hasAttribute("data-sq-pause")) { s.state = s.state === "paused" ? "active" : "paused"; sv(); K.toast(s.state === "paused" ? "Paused. Nothing goes out until you start it again" : dryRuns() ? "Running again, in dry run" : "Running again"); }
         else if (t.hasAttribute("data-sq-addp")) { if (!Q.sel) return; Q.mode = "add"; if (!Q.add.size) Q.add = new Set(K.P.filter(p => K.stage(p) !== AW.KEY.replied && K.stage(p) !== "Interview").map(K.idx)); }
         else if (t.hasAttribute("data-sq-addok") && !Q.rsOk && window.O01REASON && window.O01REASON.askNeed && window.O01X && window.O01REASON.openNeeds(window.O01X, [...Q.add].map(i => K.P[i]).filter(Boolean)).length) {
           /* No open need at all: the add goes through with no question. */
           const RS = window.O01REASON, X = window.O01X, ps = [...Q.add].map(i => K.P[i]).filter(Boolean);
           RS.askNeed(K, X, ps, { sub: (k, n) => k ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}` : `Every person has a reason on the need ${n.need}` })
             .then(r => { if (!r) return K.redraw(); if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason)); Q.rsOk = true; try { t.isConnected ? t.click() : (document.querySelector("[data-sq-addok]") || { click() {} }).click(); } finally { Q.rsOk = false; } }); return; }
-        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || (Q.D.runs[s.id] = {}), on = new Date().toISOString();
-          Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true;
-          ids.forEach((id, j) => { const r = RR[id] || (RR[id] = { steps: {} }); r.steps = r.steps || {}; if (!r.steps[0]) r.steps[0] = { ch: s.steps[0].ch, at: TIMES[j % TIMES.length], on, dry: true }; });
-          s.sent = Object.values(RR).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t}. Not sent: dry run`); }
+        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || {};
+          Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true; /* step 1 is the sequences job's to send and record */
+          s.sent = Object.values(RR).reduce((a, r) => a + Object.values(r.steps || {}).filter(x => x && x.dry === false).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. ${firstStep()}`); }
         else if (d.sqFlt) Q.flt = d.sqFlt;
         else if (d.sqPp) { const i = +d.sqPp; Q.pp = Q.pp === i ? null : i; }
         else if (d.sqStopp) { const p = K.P[+d.sqStopp], RR = Q.D.runs[s.id] || (Q.D.runs[s.id] = {}), r = RR[pid(K, p)] || (RR[pid(K, p)] = { steps: {} }); r.stopped = true; sv(); K.toast("Stopped for this person"); }
