@@ -12,12 +12,15 @@
    step is held, not sent, with a short reason on runs[<seq>][<person>].held (written and logged only when it changes),
    when:
      - the rule "Ask me before each send" (rules[3]) is on;
+     - the sequence names no owner (owner: the user id of the member who made it, written by the screen), or its owner is
+       not a member; with real sending on, the owner has no own account connected for the channel's product (their
+       connection row): a step goes only from its owner's own account, passed to the connector as account;
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
      - the person is not one person of the documents "data", "x.found" and "x.found.<k>" by their own id;
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
-     - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need
-       have one here; {sector} and {me} have none;
+     - the text keeps a {variable} with no value: {first}, {company} and {role} of the person, {title} of the need and
+       {me}, the first name of the owner (their member row), have one here; {sector} has none;
      - the person has no address for the channel: an e-mail address, or a link to their profile on the network.
    Else the step is recorded first, runs[<seq>][<person>].steps[<i>] = { ch, at "HH:MM" (Brussels), on <ISO>, by: "timer" },
    on the version read only (docs.mjs), so two writers never send one step twice; then send({ channel, to, text }). The
@@ -27,12 +30,15 @@
 import { stepDue, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
 import { brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
+import { readPersonByIdentity } from "../identity/person-query.mjs";
 
 export const KEY = "x.sequences";
 const LOG = "[app:schedule] sequences:";
 /* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
 const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network"], inm: ["paid"] };
 const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
+/* the product of a member's own account (connection.product) each channel goes from */
+const PRODUCT_OF = { email: "Outlook", network: "LinkedIn", invitation: "LinkedIn", paid: "LinkedIn Recruiter" };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
 /* the words the screens write where a person has no name or a need no title (screen-searches.js, screen-need.js) */
@@ -84,6 +90,17 @@ async function peopleOf(db) {
   return people;
 }
 
+/** The owners of the sequences of these steps, by the user id the screen wrote: { name, accounts } of the member (their
+    connection rows), or null when no member has that id. */
+async function ownersOf(db, D, due) {
+  const out = new Map();
+  for (const id of new Set(due.map((d) => D.list.find((s) => s.id === d.seq)?.owner).filter((v) => v != null).map(String))) {
+    const { member } = await readPersonByIdentity(db, id);
+    out.set(id, member && { name: member.name, accounts: (await db.query("select * from connection where member_id = $1 order by id", [member.id])).rows });
+  }
+  return out;
+}
+
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
 function needOf(s, needs) {
   if (s.need == null) return { need: null };
@@ -101,8 +118,11 @@ function addressOf(p, channel) {
 }
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
-function planOf(s, run, d, { needs, people, offered }) {
+function planOf(s, run, d, { needs, people, offered, owners, live }) {
   if (ruleOn(s, 3)) return { why: "waiting for approval: the rule \"Ask me before each send\" is on" };
+  if (s.owner == null) return { why: "made before sequences kept their owner: make the sequence again" };
+  const owner = owners.get(String(s.owner));
+  if (!owner) return { why: "its owner is not a member of the team" };
   const rec = run?.steps?.[d.i];
   if (rec?.failed) return { why: `step ${d.i + 1} failed: ${rec.failed}` };
   if (rec && rec.dry !== true && rec.dry !== false) return { why: `step ${d.i + 1} may have gone: its answer was not written` };
@@ -113,10 +133,13 @@ function planOf(s, run, d, { needs, people, offered }) {
   const step = s.steps[d.i], channel = (CHANNEL_OF[step.ch] ?? []).find((id) => offered.has(id));
   if (!channel) return { why: `the messaging connector offers no channel for ${step.ch} steps` };
   const pos = (Array.isArray(p.positions) && p.positions[0]) || {};
-  const t = textOf(step, { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(n.need?.need) });
+  const t = textOf(step, { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(n.need?.need), me: str(owner.name).split(/\s+/)[0] });
   if (t.why) return t;
   const to = addressOf(p, channel);
-  return to ? { ch: step.ch, channel, to, text: t.text } : { why: channel === "email" ? "no e-mail address" : "no profile link" };
+  if (!to) return { why: channel === "email" ? "no e-mail address" : "no profile link" };
+  const line = owner.accounts.find((a) => a.product === PRODUCT_OF[channel] && a.state === "connected" && a.messagingAccountId && !a.sample);
+  if (live && !line) return { why: `the owner's own ${PRODUCT_OF[channel] ?? channel} account is not connected` };
+  return { ch: step.ch, channel, to, text: t.text, ...(line ? { account: line.messagingAccountId } : {}) };
 }
 
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
@@ -129,7 +152,7 @@ export async function runSequences({ db, messaging, now }) {
   const D0 = inner((await readDoc(db, KEY))?.value), due = dueSteps(D0, now, live);
   if (!due.length) return { ok: true, note: "0 steps due" };
   const needs = inner((await readDoc(db, "x.needs"))?.value);
-  const ctx = { needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
+  const ctx = { live, owners: await ownersOf(db, D0, due), needs: Array.isArray(needs) ? needs : [], people: await peopleOf(db),
     offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map((c) => c.id) : []) };
   const plans = due.map((d) => ({ ...d, ...planOf(D0.list.find((s) => s.id === d.seq), D0.runs?.[d.seq]?.[d.person], d, ctx) }));
   const on = now.toISOString(), at = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, key = (d) => `${d.seq}\n${d.person}\n${d.i}`;
@@ -151,7 +174,7 @@ export async function runSequences({ db, messaging, now }) {
   const sent = [], failed = [], dryRuns = [];
   for (const p of claimed) {
     try {
-      ((await messaging.send({ channel: p.channel, to: p.to, text: p.text })).state === "sent" ? sent : dryRuns).push(p);
+      ((await messaging.send({ channel: p.channel, to: p.to, text: p.text, ...(p.account ? { account: p.account } : {}) })).state === "sent" ? sent : dryRuns).push(p);
     } catch (e) {
       failed.push({ ...p, failed: String(e?.message ?? e).split("\n")[0] || "the send failed" });
     }

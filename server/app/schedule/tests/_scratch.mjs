@@ -1,9 +1,11 @@
 /* A scratch database for the schedule tests: ms_scratch_core_schedule_<pid>_<hex> on the local Postgres of the lane
-   (SCHEDULE_TEST_PG, else postgres://atlas@127.0.0.1:54329), made with app_state only, dropped at the end. It carries the
+   (SCHEDULE_TEST_PG, else postgres://atlas@127.0.0.1:54329), made with the app's tables (its migrations, as the server's start
+   applies them: the sequences job reads members, their accounts and the rules of contact) and app_state, dropped at the end. It carries the
    mark of journeys/lib/scratch-db.mjs, so a stopped test process drops it and the next start drops what a killed one left. */
 
 import { createDatabase } from "../../db/index.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
+import { up } from "../../migrations/runner.mjs";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
 
 const SERVER = process.env.SCHEDULE_TEST_PG || "postgres://atlas@127.0.0.1:54329";
@@ -19,6 +21,7 @@ export async function scratchDatabase() {
     }
   };
   try {
+    await up({ connectionString: scratch.url });
     await ensureState(db);
   } catch (e) {
     await drop();

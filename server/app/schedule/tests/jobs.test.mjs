@@ -26,7 +26,7 @@ const SEARCHES = () => [
 ];
 const SEQUENCES = () => ({
   list: [
-    { id: "s1", name: "Planners, first touch", need: 0, needId: "need-planners", state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
+    { id: "s1", name: "Planners, first touch", need: 0, needId: "need-planners", owner: "user-1", state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
     { id: "s2", name: "Paused one", need: 0, state: "paused", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }] },
   ],
   enrolled: { s1: ["roster-1", "roster-2", "roster-3"], s2: ["roster-4"] },
@@ -37,6 +37,7 @@ const SEQUENCES = () => ({
   } },
   tests: [],
 });
+const MEMBER_SQL = "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-1', 'user-1', 'local', 'Ines Vandaal', null, false)"; /* the sequences' owner, invented */
 const NEEDS = () => ({ v: "1.1", d: [{ uid: "need-planners", need: "Planner", client: "Invented Client", state: "open" }] });
 const DATA = () => ({ v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test" }, { id: "roster-2", firstName: "Bram" }] } });
 
@@ -48,6 +49,7 @@ describe("the job registry", () => {
     messaging = { ...m, connector: { ...m.connector, send: async (input) => { sends.push(input); return m.connector.send(input); } } };
     peopleSearch = await loadConnector("people-search", "fixture", { settings });
     scratch = await scratchDatabase(); db = scratch.db;
+    await db.query(MEMBER_SQL);
   });
   after(async () => { await stopSchedule(); if (scratch) await scratch.drop(); });
   beforeEach(async () => { sends = []; await putDoc(db, "x.searches", SEARCHES()); await putDoc(db, "x.sequences", SEQUENCES()); await putDoc(db, "x.needs", NEEDS()); await putDoc(db, "data", DATA()); });

@@ -16,7 +16,7 @@ A messaging connector sends nothing for real until the person turns real sending
 
 send one message; answers dry-run when real sending is off.
 
-- input: `{ channel: text, to: text, text: text }`
+- input: `{ channel: text, to: text, text: text, account: text (optional) }`: account, the provider's id of the sender's own account (the `connection` row of the member) when the caller knows it
 - answer: `{ id: text, state: "sent" or "dry-run" }`
 
 ### listThreads()

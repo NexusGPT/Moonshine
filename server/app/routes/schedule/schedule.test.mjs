@@ -19,12 +19,13 @@ const NOW = new Date(2026, 11, 9, 12, 3);
 const SEQ_NOW = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels: the send window of the sequences is Brussels time */
 const DAYS = (n) => new Date(NOW.getTime() - n * 864e5).toISOString();
 const SEQUENCES = () => ({
-  list: [{ id: "s1", name: "Planners, first touch", need: null, state: "active", sent: 1, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "" }] }],
+  list: [{ id: "s1", name: "Planners, first touch", need: null, owner: "user-1", state: "active", sent: 1, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "" }] }],
   enrolled: { s1: ["roster-1"] },
   runs: { s1: { "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false } } } } },
   tests: [],
 });
 
+const MEMBER_SQL = "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-1', 'user-1', 'local', 'Ines Vandaal', null, false)"; /* the sequences' owner, invented */
 let scratch, server, base, saved;
 
 const call = (job, headers = {}, method = "POST") => fetch(`${base}/api/schedule/${job}`, { method, headers }).then(async (r) => ({ status: r.status, body: await r.json() }));
@@ -36,6 +37,7 @@ describe("POST /api/schedule/<job>", () => {
     forgetConnectors();
     setScheduleClockForTests(() => NOW);
     scratch = await scratchDatabase();
+    await scratch.db.query(MEMBER_SQL);
     const router = await createAppRouter({ db: scratch.db, roots: [HERE] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
     server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));

@@ -10,8 +10,10 @@ import { runSequences } from "./sequences.mjs";
 const WEDNESDAY = new Date("2026-12-09T11:03:00Z"); /* 12:03 in Brussels */
 const SATURDAY = new Date("2026-12-12T11:03:00Z");
 
-function memoryDb(docs) {
+/* "@members": the members by user id, { <user id>: { id, name, accounts: [connection rows] } }: the job's two reads of them */
+function memoryDb({ "@members": members = {}, ...docs }) {
   const rows = new Map(Object.entries(docs).map(([key, value]) => [key, { value, at: "0" }]));
+  const byId = new Map(Object.values(members).map((m) => [m.id, m]));
   let n = 0;
   return {
     doc: (key) => rows.get(key)?.value,
@@ -22,6 +24,8 @@ function memoryDb(docs) {
         rows.set(key, { value: JSON.parse(value), at: String(++n) });
         return { rowCount: 1 };
       }
+      if (/from member b/.test(sql)) { const m = members[key]; return { rows: m ? [{ id: m.id, nexusIdentity: key, name: m.name, unit: null, sample: false, membershipRole: null, teamId: null }] : [] }; }
+      if (/from connection where member_id/.test(sql)) return { rows: byId.get(key)?.accounts ?? [] };
       return { rows: [] };
     },
   };
@@ -29,9 +33,14 @@ function memoryDb(docs) {
 
 /* A sequence of two e-mails for people with an address, stored as the Sequences screen stores it. */
 const YSOLDE = { id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", positions: [{ company: "Brivane", title: "Planner" }] };
+const MEMBERS = { "user-1": { id: "member-1", name: "Ines Vandaal", accounts: [] } };
+const LINE = (product, id) => ({ id: `conn-${id}`, memberId: "member-1", provider: "linkedin", product, messagingAccountId: id, state: "connected", sample: false });
+/* the owner with their own accounts connected, for the tests with real sending on */
+const OWNED = { "@members": { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-1"), LINE("Outlook", "acc-ol-1")] } } };
 const world = (seq = {}, more = {}, people = [YSOLDE], runs = {}) => memoryDb({
+  "@members": MEMBERS,
   "x.sequences": { v: 1, d: {
-    list: [{ id: "s1", name: "Planners", need: null, state: "active", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a follow-up." }], ...seq }],
+    list: [{ id: "s1", name: "Planners", need: null, owner: "user-1", state: "active", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a follow-up." }], ...seq }],
     enrolled: { s1: people.map((p) => p.id) }, runs: { s1: runs }, tests: [] } },
   data: { v: 1, d: { people } },
   ...more,
@@ -60,7 +69,7 @@ test("the job reads the screen's { v, d } document; with real sending off every 
 
 test("with real sending on, a person whose step 1 went as a dry run only gets step 1 for real, never step 2 first", async () => {
   const dryRun = { ch: "out", at: "12:03", on: "2026-12-01T11:03:00.000Z", dry: true, by: "timer" };
-  const db = world({}, {}, [YSOLDE], { "roster-1": { steps: { 0: dryRun } } }), m = messaging(SENT, undefined, true);
+  const db = world({}, OWNED, [YSOLDE], { "roster-1": { steps: { 0: dryRun } } }), m = messaging(SENT, undefined, true);
   await run(db, m);
   assert.deepEqual(m.sends.map((x) => x.text), ["Hello Ysolde, a planner role."]);
   assert.equal(runOf(db).steps[0].dry, false);
@@ -132,4 +141,23 @@ test("a real send counts as sent", async () => {
   await run(db, m);
   assert.equal(runOf(db).steps[0].dry, false);
   assert.equal(db.doc("x.sequences").d.list[0].sent, 1);
+});
+
+test("the owner: {me} is the owner's first name; with real sending on a step goes from the owner's own account, else it waits", async () => {
+  const steps = [{ ch: "out", d: 0, b: "Hello {first}, a planner role. {me}" }];
+  const db = world({ steps }), m = messaging(SENT, undefined, true);
+  await run(db, m);
+  assert.equal(m.sends.length, 0);
+  assert.equal(runOf(db).held, "the owner's own Outlook account is not connected");
+  await run(world({ steps }, OWNED), m);
+  assert.deepEqual(m.sends, [{ channel: "email", to: "ysolde.vantreck@example.test", text: "Hello Ysolde, a planner role. Ines", account: "acc-ol-1" }]);
+});
+
+test("a sequence with no owner, or an owner who is not a member, waits", async () => {
+  for (const [owner, why] of [[null, "made before sequences kept their owner: make the sequence again"], ["user-gone", "its owner is not a member of the team"]]) {
+    const db = world({ owner }), m = messaging();
+    await run(db, m);
+    assert.equal(m.sends.length, 0);
+    assert.equal(runOf(db).held, why);
+  }
 });
