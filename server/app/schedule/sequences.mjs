@@ -54,7 +54,10 @@
    need open, the owner's account still connected with the same id, the rules of contact, the window (and the rule
    "Weekdays only") on the clock; anything changed, the claim is taken back and the step waits for the next run. Then
    send({ channel, to, text }). The answer is written on the record: "sent" dry: false (only such steps count in the
-   sequence's sent), "dry-run" dry: true, a throw failed: <why>. */
+   sequence's sent), "dry-run" dry: true, a throw failed: <why>.
+   A messaging connector that runs campaigns of steps itself (startCampaign) sends none of this: each sequence goes as its
+   campaign (sequence-campaigns.mjs). With another connector, the campaigns an earlier one made are paused first, through
+   that one (pauseLeft); a sequence whose campaign could not be paused sends nothing here. */
 
 import { stepDue, awaitsAcceptance, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
@@ -64,6 +67,7 @@ import { safeKey } from "../routes/v3/state.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
+import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.mjs";
 
 export const KEY = "x.sequences";
 const LOG = "[app:schedule] sequences:";
@@ -72,7 +76,8 @@ const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network", "link
 const DAY_MS = 864e5;
 const RULES = [true, true, true, false]; /* the screen's rules of a sequence that has none (screen-sequences.js make) */
 /* the Team screen's limits a day per account until the team saves its own (screen-team.js R0), by the screen's step channel */
-const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 }, LIMIT_OF = { out: "mail" };
+export const LIMITS = { inv: 20, msg: 40, inm: 25, mail: 60 };
+const LIMIT_OF = { out: "mail" };
 /* a stage at or past Replied (words.js KEYS; "Interview" is the kit's own key) */
 const REPLIED = /^(replied|interview|interviewed|submitted)$/i;
 /* the product of a member's own account (connection.product) each channel goes from */
@@ -82,9 +87,9 @@ const PROFILE_RE = /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
 /* the words the screens write where a person has no name or a need no title (screen-searches.js, screen-need.js) */
 const NO_VALUE = new Set(["Name not given", "New need"]);
 const pad = (n) => String(n).padStart(2, "0");
-const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
-const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
-const ruleOn = (s, k) => (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) === true; /* each rule its own default */
+export const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
+export const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
+export const ruleOn = (s, k) => (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) === true; /* each rule its own default */
 const went = (r) => !!r && r.dry === false && !r.failed && !r.already;
 /* a step that reached the person: a real send, or an invitation step they had no need of (already: connected or invited) */
 const reached = (r) => !!r && r.dry === false && !r.failed;
@@ -96,6 +101,19 @@ export function textOf(step, values) {
   const text = (String(step?.b ?? "").trim() || String(step?.subj ?? "").trim()).replace(/\{(\w+)\}/g, (m, k) => (Object.hasOwn(values, k) && values[k]) || m);
   const left = [...new Set(text.match(/\{\w+\}/g))];
   return !text ? { why: "the step has no text" } : left.length ? { why: `no value for ${left.join(", ")}` } : { text };
+}
+
+/** The campaigns a messaging connector the settings no longer name made (their records' by) are paused through it, loaded
+    for that alone; one that cannot be loaded or answer leaves its sequences held (unsafe), so no step goes twice. */
+async function pauseLeft(db, now, name, load) {
+  const runs = inner((await readDoc(db, KEY))?.value)?.runs ?? {}, by = new Map();
+  for (const [seq, people] of Object.entries(runs)) { const c = people?.[CAMPAIGN]; if (c?.by && c.by !== name && (c.campaign || c.pendingCampaign)) by.set(c.by, [...(by.get(c.by) ?? []), seq]); }
+  for (const [left, seqs] of by) {
+    let c = null;
+    try { c = typeof load === "function" ? await load(left) : null; } catch (e) { console.log(`${LOG} the connector ${left} did not load: ${String(e?.message ?? e).split("\n")[0]}`); }
+    if (c?.connector?.setCampaignStatus) { await runCampaigns({ db, messaging: c.connector, now, name: left, cleanup: true }); continue; }
+    await updateDoc(db, KEY, (V) => { for (const seq of seqs) Object.assign(inner(V).runs[seq][CAMPAIGN], { unsafe: true, held: `its campaign at the earlier messaging connection may still be sending: give that connection its key on Connections` }); return V; });
+  }
 }
 
 /** [{ seq, person, i }] of the document now, in this mode (countsIn). */
@@ -116,7 +134,7 @@ export function dueSteps(D, now, live = false, which = stepDue) {
 
 /** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound).
     An id held twice is { twice: true }. */
-async function peopleOf(db) {
+export async function peopleOf(db) {
   const found = new Map(), seen = new Map(), saw = (id) => seen.set(id, (seen.get(id) ?? 0) + 1);
   for (let k = -1; ; k++) {
     const m = inner((await readDoc(db, k < 0 ? "x.found" : `x.found.${k}`))?.value);
@@ -137,7 +155,7 @@ async function peopleOf(db) {
 
 /** The owners of the sequences of these steps, by the user id the server bound: { name, accounts } of the member (their
     connection rows), or null when no member has that id. */
-async function ownersOf(db, D, due) {
+export async function ownersOf(db, D, due) {
   const out = new Map();
   for (const id of new Set(due.map((d) => D.list.find((s) => s.id === d.seq)?.owner).filter((v) => v != null).map(String))) {
     const { member } = await readPersonByIdentity(db, id);
@@ -151,7 +169,7 @@ async function ownersOf(db, D, due) {
    (crm-copy/read/client.mjs). Not the request's snapshot kept on the need (bq), not a client found by its name. */
 const SECTOR_SQL = `select c.expertise_area as sector from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null
   where o.crm_id = $1 and o.removed_at is null`;
-async function sectorOf(db, need) {
+export async function sectorOf(db, need) {
   const id = /^opportunity:(.+)$/.exec(str(need?.boId))?.[1];
   if (!id) return "";
   try {
@@ -167,7 +185,7 @@ async function sectorOf(db, need) {
 const madeFrom = (s, i) => JSON.stringify([s?.state, s?.rules, s?.owner, s?.need, s?.needId, s?.steps?.[i]]);
 
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
-function needOf(s, needs) {
+export function needOf(s, needs) {
   if (s.need == null && s.needId == null) return { need: null }; /* a need id alone still names its need */
   const m = s.needId == null ? [] : needs.filter((n) => n && n.uid != null && String(n.uid) === String(s.needId));
   if (m.length !== 1) return { why: s.needId == null ? "its need is not linked for certain: make the sequence again" : "its need is not found" };
@@ -175,11 +193,17 @@ function needOf(s, needs) {
 }
 
 /** Where a step goes: the person's first e-mail address as the screens list them (screen-searches-cols.js mails), else their profile link. */
-function addressOf(p, channel) {
+export function addressOf(p, channel) {
   if (channel !== "email") return PROFILE_RE.test(str(p.linkedin)) ? str(p.linkedin) : null;
   const c = p.contact || {};
   return [c.workEmail, c.personalEmails, c.recommendedPersonalEmail, c.emails, p.email, p.emails].flat()
     .map((v) => str(typeof v === "string" ? v : v?.address)).find((v) => EMAIL_RE.test(v)) ?? null;
+}
+
+/** The values of a step's {variables} for one person: theirs, their need's and the first name of the sequence's owner. */
+export function valuesOf(p, need, sector, owner) {
+  const pos = (Array.isArray(p.positions) && p.positions[0]) || {};
+  return { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(need?.need), sector: sector || "", me: str(owner.name).split(/\s+/)[0] };
 }
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
@@ -200,8 +224,7 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now 
   if (!p) return { why: "the person is not found by their own id" };
   const step = s.steps[d.i], channel = (CHANNEL_OF[step.ch] ?? []).find((id) => offered.has(id));
   if (!channel) return { why: `the messaging connector offers no channel for ${step.ch} steps` };
-  const pos = (Array.isArray(p.positions) && p.positions[0]) || {};
-  const t = textOf(step, { first: str(p.firstName) || str(p.short || p.name).split(/\s+/)[0], company: str(pos.company), role: str(pos.title), title: str(n.need?.need), sector: (n.need && sectors.get(n.need)) || "", me: str(owner.name).split(/\s+/)[0] });
+  const t = textOf(step, valuesOf(p, n.need, (n.need && sectors.get(n.need)) || "", owner));
   if (t.why) return t;
   const to = addressOf(p, channel);
   if (!to) return { why: channel === "email" ? "no e-mail address" : "no profile link" };
@@ -211,7 +234,7 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now 
 }
 
 /** The person as the contact rules read one: a LinkedIn handle, an e-mail address, their employers now. */
-const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
+export const ruleOf = (p, url, email) => ({ url, email, experience: (Array.isArray(p.positions) ? p.positions : []).map((x) => ({ company: x?.company, current: x?.to == null })) });
 /** Whether the person wrote back since this sequence's first real send to them: null, or the plan's hold (stop: they replied).
     Asked of every address and account a real send of this sequence went with, as the server's records keep them (an e-mail
     address, or a profile on the network, whose messages are read); a record that does not keep them holds the step (the
@@ -273,9 +296,12 @@ const inFlight = (x) => !!x && x.by === "timer" && x.dry !== true && x.dry !== f
    own records are this contact history: Outreach's (thread and message rows) are read by the rules of contact through the
    person table, which the people of the Sequences screen are not in. */
 const RECENT_MS = 90 * 864e5;
-const contactedElsewhere = (D, p, now) => Object.entries(D?.runs ?? {}).some(([seq, people]) => seq !== p.seq && Object.entries(people ?? {})
-  .some(([person, r]) => Object.values(r?.steps ?? {}).some((x) => (went(x) || inFlight(x)) && (person === p.person || (p.to && x.to === p.to)) && now - Date.parse(x.on) < RECENT_MS)));
-const ELSEWHERE = "contacted in the last 90 days by another sequence";
+export const contactedElsewhere = (D, p, now) => Object.entries(D?.runs ?? {}).some(([seq, people]) => seq !== p.seq && Object.entries(people ?? {})
+  .some(([person, r]) => Object.values(r?.steps ?? {}).some((x) => (went(x) || inFlight(x)) && (person === p.person || (p.to && x.to === p.to)) && now - Date.parse(x.on) < RECENT_MS)
+    || joinedIn(r, person, p, now)));
+/* a person who joined a sequence's campaign in the last 90 days: contacted by that sequence (sequence-campaigns.mjs) */
+const joinedIn = (r, person, p, now) => !!r && typeof r.enrolment === "string" && (person === p.person || (p.to && r.to === p.to)) && now - Date.parse(r.joinedOn) < RECENT_MS;
+export const ELSEWHERE = "contacted in the last 90 days by another sequence";
 /* when a plan's step came due: the step before's day plus its wait (the first step: at once) */
 const dueOf = (D, p) => { const prev = D.runs?.[p.seq]?.[p.person]?.steps?.[p.i - 1], s = D.list.find((x) => x.id === p.seq); return p.i && prev ? Date.parse(prev.on) + (Number(s?.steps?.[p.i]?.d) || 0) * 864e5 : 0; };
 /** The real sends of this Brussels day, and the claims not answered yet, by the Team screen's limit key. */
@@ -286,9 +312,11 @@ function usedOn(D, day) {
   return used;
 }
 const recordOf = (D, d) => D?.runs?.[d.seq]?.[d.person]?.steps?.[d.i];
-const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
+export const sentOf = (D, seq) => Object.values(D.runs?.[seq] ?? {}).reduce((a, r) => a + Object.values(r?.steps ?? {}).filter(went).length, 0);
 
-export async function runSequences({ db, messaging, now, clock = () => now }) {
+export async function runSequences({ db, messaging, now, clock = () => now, name = null, load = null }) {
+  if (typeof messaging.startCampaign === "function") return runCampaigns({ db, messaging, now, name }); /* the service sends the steps itself */
+  await pauseLeft(db, now, name, load);
   const started = Date.now();
   const [from, to] = WINDOW.map((v) => +v.slice(0, 2) * 60 + +v.slice(3)), m = brusselsMinutes(now);
   const open = (t, s) => { const x = brusselsMinutes(t); return x >= from && x <= to && (!ruleOn(s, 1) || isWeekday(t)); };
@@ -304,7 +332,8 @@ export async function runSequences({ db, messaging, now, clock = () => now }) {
     offered: new Set(typeof messaging.channels === "function" ? (await messaging.channels({})).map((c) => c.id) : []) };
   ctx.sectors = new Map();
   for (const d of due) { const n = needOf(D0.list.find((s) => s.id === d.seq), ctx.needs).need; if (n && !ctx.sectors.has(n)) ctx.sectors.set(n, await sectorOf(db, n)); }
-  const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq); return { ...d, ...planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx), from: madeFrom(s, d.i) }; });
+  const plans = due.map((d) => { const s = D0.list.find((x) => x.id === d.seq), camp = D0.runs?.[d.seq]?.[CAMPAIGN];
+    return { ...d, ...(camp?.unsafe ? { why: camp.held } : planOf(s, D0.runs?.[d.seq]?.[d.person], d, ctx)), from: madeFrom(s, d.i) }; });
   /* the rules of contact on the very address a step goes to: null, or why they refuse it */
   const rules = plans.some((p) => !p.why) ? await contactRules(db, now) : null;
   const refused = async (p) => {

@@ -15,9 +15,11 @@ left join lateral (select e.at, e.reason from connection_event e
 where c.member_id = $1 and c.product = $2 and ($3::boolean or c.sample)
 order by c.id limit 1`;
 
-export async function readConnectSignin(db, { memberId, product, env = process.env }) {
+/* `own`: the messaging connector signs the member in with its own link (request-sign-in.mjs signsInItself), so the
+   member's real row is read without the configuration of Unipile */
+export async function readConnectSignin(db, { memberId, product, env = process.env, own = false }) {
   const unipile = unipileStatus(env);
-  const { rows } = await db.query(SIGNIN_SQL, [memberId, product, unipile.ok]);
+  const { rows } = await db.query(SIGNIN_SQL, [memberId, product, unipile.ok || own]);
   const row = rows[0] ?? null;
   const waiting = row && NEEDS_SIGN_IN.includes(row.state);
   return connectSigninPayloadSchema.parse({

@@ -42,7 +42,7 @@ contact_rules:
 connectors:
   crm: sample                   # invented people and clients; also: the example CRM connector in connectors/crm/
   people-search: sample         # invented people; also: pdl, renidly, nexus-similar, prism
-  messaging: dry-run            # writes the message down, sends nothing; also: unipile
+  messaging: dry-run            # writes the message down, sends nothing; also: unipile, prism
   file-reading: builtin         # reads PDF, Word and text files on this machine; also: address
   typing-suggestions: off       # no suggestions while typing; also: ai-autocomplete
   company-logos: site           # the icon of the company's own site; also: people-search-lookup

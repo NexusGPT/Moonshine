@@ -4,7 +4,7 @@ import { PRODUCTS } from "../../../../src/contracts/index.mjs";
 import {
   connectionsReadSchema, connectSigninReadSchema, connectionsTeamReadSchema, connectionHistoryReadSchema,
 } from "../../../../src/contracts/screens/api-connections.mjs";
-import { readConnections, readConnectSignin, readConnectionsTeam, readConnectionHistory } from "../../usecases/connections/index.mjs";
+import { readConnections, readConnectSignin, readConnectionsTeam, readConnectionHistory, signsInItself } from "../../usecases/connections/index.mjs";
 import { deps } from "./_deps.mjs";
 import { requireMember, isoNow } from "./_http.mjs";
 
@@ -33,7 +33,8 @@ export const routes = [
     handler: async (ctx) => {
       const me = await requireMember(ctx); if (!me) return;
       const product = productOf(ctx, "LinkedIn");
-      return envelope(connectSigninReadSchema, "connect-signin", await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: deps.env }));
+      const own = product === "LinkedIn" && signsInItself(await deps.messaging());
+      return envelope(connectSigninReadSchema, "connect-signin", await readConnectSignin(ctx.db, { memberId: me.member.id, product, env: deps.env, own }));
     },
   },
   {

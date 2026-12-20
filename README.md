@@ -131,6 +131,7 @@ Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default n
 | | `prism` | a people search that takes a plain-English sentence; calls nothing until its paid switch is on | yes |
 | `messaging` | **`dry-run`** | nothing: it writes down what it would send | no |
 | | `unipile` | your own LinkedIn and mail accounts; sends only with its live switch on | yes |
+| | `prism` | each member's own LinkedIn account, signed in on the service's page; sends only with its live switch on | yes |
 | `file-reading` | **`builtin`** | PDF, Word and text files, read on this machine | no |
 | | `address` | a file reading service at an address you name | yes |
 | `typing-suggestions` | **`off`** | nothing | no |
@@ -190,7 +191,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
   - `connectors/crm`: `connectors/crm/sample`, `connectors/crm/folio` (the small example to copy: a CRM connector written from the guide alone, on recorded invented replies), and the example CRM connector of a real CRM.
   - `connectors/email`: `connectors/email/off`, `connectors/email/smtp`.
   - `connectors/file-reading`: `connectors/file-reading/builtin`, `connectors/file-reading/address`.
-  - `connectors/messaging`: `connectors/messaging/dry-run`, `connectors/messaging/unipile`.
+  - `connectors/messaging`: `connectors/messaging/dry-run`, `connectors/messaging/unipile`, `connectors/messaging/prism`.
   - `connectors/people-search`: `connectors/people-search/sample`, `connectors/people-search/pdl`, `connectors/people-search/renidly`, `connectors/people-search/nexus-similar`, `connectors/people-search/prism`.
   - `connectors/scheduled-jobs`: `connectors/scheduled-jobs/timer`, `connectors/scheduled-jobs/caller`.
   - `connectors/sign-in`: `connectors/sign-in/local`, `connectors/sign-in/nexus`.
