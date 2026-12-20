@@ -89,4 +89,6 @@
     Object.assign(root.APPSERVICE, { [k]: g || SBASE[k], [k + "Name"]: g || SBARE[k], [k + "Cap"]: g || cap(SBASE[k]), [k + "Head"]: g || cap(SBARE[k]) });
   }
   root.APPSERVICE.live = live;
+  /* whether the messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns) */
+  root.APPSERVICE.campaigns = !!(app.messaging && app.messaging.campaigns === true);
 })(typeof window !== "undefined" ? window : globalThis);

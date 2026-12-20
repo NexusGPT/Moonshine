@@ -112,7 +112,8 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
   const { res, parsed } = got, requestId = requestIdOf(res, parsed);
   if (res.ok) {
     if (!parsed || typeof parsed !== "object") throw errorOf("unavailable", "the people search answered something that is not JSON", { requestId });
-    if (parsed.status === "failed") throw errorOf("unavailable", "the search failed at the people search", { requestId, failure: parsed.failure });
+    /* a search's failure only: the messaging connector's sends answer their own status, read by that connector */
+    if (parsed.status === "failed" && route.startsWith("/searches")) throw errorOf("unavailable", "the search failed at the people search", { requestId, failure: parsed.failure });
     return parsed;
   }
   const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};

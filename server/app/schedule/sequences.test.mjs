@@ -573,3 +573,354 @@ test("through the own accounts' connector: a profile that states its relationshi
     await double.close();
   }
 });
+
+/* ---------- a messaging connector that runs campaigns of steps itself: each sequence goes as its campaign ----------
+   The service is a stand-in that holds what a real one holds (its campaigns, their status and people); the tests read what
+   it holds after a run, as the job does: level-triggered. */
+const service = (live = true) => {
+  const asked = [], campaigns = new Map(), keys = new Map(), ask = (fn, f) => async (x) => { asked.push([fn, x]); return f(x); };
+  const S = { asked, campaigns, on: live, live: async () => ({ live: S.on }), channels: async () => [{ id: "network", label: "n" }, { id: "invitation", label: "i" }],
+    send: async () => { throw new Error("the timer sent a step itself"); },
+    ensureClient: ask("ensureClient", () => ({ id: "cli_1" })), ensureRole: ask("ensureRole", () => ({ id: "rol_1" })),
+    startCampaign: ask("startCampaign", (x) => {
+      if (!keys.has(x.key)) { const id = `cmp_${keys.size + 1}`; keys.set(x.key, id); campaigns.set(id, { id, status: "active", accountId: x.accountId, metadata: x.metadata, people: [] }); }
+      return { id: keys.get(x.key), status: campaigns.get(keys.get(x.key)).status };
+    }),
+    readCampaign: ask("readCampaign", ({ campaignId }) => ({ id: campaignId, status: campaigns.get(campaignId).status })),
+    setCampaignStatus: ask("setCampaignStatus", ({ campaignId, status }) => { campaigns.get(campaignId).status = status; return { id: campaignId, status }; }),
+    findCampaigns: ask("findCampaigns", ({ metadata }) => ({ campaigns: [...campaigns.values()].filter((c) => Object.entries(metadata).every(([k, v]) => c.metadata?.[k] === v))
+      .map((c) => ({ id: c.id, status: c.status, metadata: c.metadata ?? {} })) })),
+    listPeople: ask("listPeople", ({ campaignId }) => ({ people: campaigns.get(campaignId).people.map((x) => ({ id: x.id, person: x.person, active: x.status === "active", done: 0,
+      state: x.status === "active" ? "going" : "ended", reason: x.status === "active" ? null : "taken out of the campaign", joinedAt: "2026-12-08T10:00:00.000Z" })) })),
+    addPeople: ask("addPeople", ({ campaignId, people }) => {
+      const c = campaigns.get(campaignId);
+      return { added: people.map((x) => { const e = { id: `enr_${c.people.length}`, person: x.person, status: "active" }; c.people.push(e); return { id: e.id, person: e.person }; }), skipped: [] };
+    }),
+    removePerson: ask("removePerson", ({ campaignId, personId }) => { campaigns.get(campaignId).people.find((x) => x.id === personId).status = "stopped"; return { id: personId, status: "stopped" }; }),
+  };
+  /* a campaign the service holds already, as an earlier run made it */
+  S.hold = (id, status, people = [], metadata = { sequence: "s1", key: "k-earlier" }) => campaigns.set(id, { id, status, accountId: "acc-li-1", metadata, people: people.map(([pid, person, st = "active"]) => ({ id: pid, person, status: st })) });
+  return S;
+};
+const NEEDS = { "x.needs": { v: 1, d: [{ uid: "n1", need: "Planner", client: "Brivane", state: "running", jobText: "An invented planner role." }] } };
+const CAMPAIGN_STEPS = [{ ch: "inv", d: 0, b: "" }, { ch: "msg", d: 3, b: "Hello {first}, about {title}.", cond: "Once the invitation is accepted" }];
+const campaignWorld = (seq = {}, runs = {}, people = [YSOLDE], more = {}) => world({ needId: "n1", steps: CAMPAIGN_STEPS, ...seq }, { ...OWNED, ...NEEDS, ...more }, people, runs);
+const BOUND = { client: "cli_1", role: "rol_1", campaign: "cmp_1", status: "active", owner: "user-1", account: "acc-li-1", ownerName: "Ines" };
+const fns = (m) => m.asked.map(([fn]) => fn);
+const statusOf = (S, id = "cmp_1") => S.campaigns.get(id).status;
+const inIt = (S, id = "cmp_1") => S.campaigns.get(id).people.filter((x) => x.status === "active").map((x) => x.person);
+
+test("a connector that runs campaigns: the timer sends no step; the sequence's client, role and campaign are made once and its people join by their profile link", async () => {
+  const db = campaignWorld(), S = service();
+  const out = await run(db, S);
+  assert.equal(out.ok, true, out.note);
+  const [, role] = S.asked.find(([fn]) => fn === "ensureRole"), [, start] = S.asked.find(([fn]) => fn === "startCampaign"), [, add] = S.asked.find(([fn]) => fn === "addPeople");
+  const { key: roleKey, ...roleAsked } = role, { key: campaignKey, ...started } = start;
+  assert.deepEqual(roleAsked, { clientId: "cli_1", title: "Planner", description: "An invented planner role.", mustHaves: ["Planner"] });
+  assert.deepEqual(started, { roleId: "rol_1", accountId: "acc-li-1", name: "Planners", steps: [{ type: "invitation" }, { type: "message", text: "Hello {first}, about {title}.", delayHours: 72 }],
+    schedule: { timezone: "Europe/Brussels", days: ["mon", "tue", "wed", "thu", "fri"], start: "09:00", end: "17:00" }, metadata: { install: db.doc("@server/install").id, sequence: "s1", key: campaignKey } });
+  assert.match(roleKey, /^[0-9a-f]{64}$/);
+  assert.deepEqual(add, { campaignId: "cmp_1", people: [{ person: YSOLDE.linkedin, variables: { first: "Ysolde", title: "Planner" } }] });
+  const runs = db.doc("x.sequences").d.runs.s1;
+  assert.deepEqual(runs["@campaign"], { client: "cli_1", role: "rol_1", campaign: "cmp_1", status: "active", owner: "user-1", account: "acc-li-1", ownerName: "Ines" });
+  assert.deepEqual([runs["roster-1"].enrolment, runs["roster-1"].to], ["enr_0", YSOLDE.linkedin]);
+  S.asked.length = 0;
+  await run(db, S);
+  assert.deepEqual(fns(S).filter((fn) => !["findCampaigns", "readCampaign", "listPeople"].includes(fn)), [], "made once: a second run only reads");
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
+});
+
+test("campaigns obey the live switch: off, nothing starts and the people wait with why; a running campaign is paused, and resumed once it is on", async () => {
+  const db = campaignWorld(), S = service(false);
+  await run(db, S);
+  assert.equal(S.campaigns.size, 0);
+  assert.equal(runOf(db).held, "real sending is off: the campaign starts once it is on");
+  const on = campaignWorld({}, { "@campaign": BOUND }), S2 = service(false);
+  S2.hold("cmp_1", "active");
+  await run(on, S2);
+  assert.equal(statusOf(S2), "paused");
+  S2.on = true;
+  await run(on, S2);
+  assert.equal(statusOf(S2), "active");
+});
+
+test("a step a campaign cannot take, or a rule it cannot keep, holds the whole sequence with why and starts nothing", async () => {
+  for (const [seq, why] of [
+    [{ steps: [{ ch: "out", d: 0, b: "Hello {first}." }, ...CAMPAIGN_STEPS.slice(1)] }, "an e-mail cannot go in a campaign: remove step 1"],
+    [{ steps: [{ ch: "inm", d: 0, b: "Hello." }] }, "a paid message cannot go in a campaign: remove step 1"],
+    [{ steps: [{ ch: "inv", d: 0, b: "A note." }, CAMPAIGN_STEPS[1]] }, "an invitation with a note cannot go in a campaign: remove its note"],
+    [{ rules: [true, true, true, true] }, "a campaign sends without asking: turn off \"Ask me before each send\""],
+    [{ needId: "n-gone" }, "its need is not found"],
+  ]) {
+    const db = campaignWorld(seq), S = service();
+    await run(db, S);
+    assert.equal(S.campaigns.size, 0, why);
+    assert.equal(runOf(db).held, why);
+  }
+  const db = world({ needId: "n1", steps: CAMPAIGN_STEPS }, { ...NEEDS, "@members": MEMBERS }), S = service();
+  await run(db, S);
+  assert.equal(runOf(db).held, "the owner's own LinkedIn account is not connected");
+  assert.equal(S.campaigns.size, 0);
+});
+
+test("the campaign follows the sequence: paused, a draft or any other state pauses it, archived stops it, with the switch off too; a person stopped on the page is taken out", async () => {
+  for (const [state, want] of [["paused", "paused"], ["draft", "paused"], ["waiting-for-review", "paused"], ["archived", "stopped"]]) {
+    const db = campaignWorld({ state }, { "@campaign": BOUND }), S = service(false);
+    S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+    await run(db, S);
+    assert.equal(statusOf(S), want, state);
+  }
+  const db = campaignWorld({}, { "@campaign": BOUND, "roster-1": { steps: {}, stopped: true } }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+});
+
+test("a person the rules of contact refuse, or with a {variable} with no value, stays out of the campaign with why", async () => {
+  const dnc = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-dnc-person" }, nameless = { ...YSOLDE, id: "roster-3", firstName: "", name: "", linkedin: "https://www.linkedin.com/in/inv-no-name" };
+  const db = campaignWorld({}, {}, [YSOLDE, dnc, nameless]), S = service();
+  await run(db, S);
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
+  assert.match(runOf(db, "roster-2").held, /contact/i);
+  assert.equal(runOf(db, "roster-3").held, "no value for {first}");
+});
+
+test("a campaign stays on the account it was started from: another owner, the owner's account signed in again as another, or disconnected, pauses it and adds nobody", async () => {
+  const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
+  const OTHER = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("LinkedIn", "acc-li-2"), memberId: "member-2" }] } };
+  for (const [seq, members, why] of [
+    [{ owner: "user-2" }, { ...OWNED["@members"], ...OTHER }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
+    [{}, { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-9")] } }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
+    [{}, MEMBERS, "the owner's own LinkedIn account is not connected"],
+  ]) {
+    const db = world({ needId: "n1", steps: CAMPAIGN_STEPS, ...seq }, { "@members": members, ...NEEDS }, [YSOLDE, second], { "@campaign": BOUND }), S = service();
+    S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+    await run(db, S);
+    assert.equal(statusOf(S), "paused", why);
+    assert.deepEqual(inIt(S), [YSOLDE.linkedin], "nobody added");
+    assert.equal(runOf(db, "roster-2").held, why);
+  }
+});
+
+test("only ids the state route keeps are read: a sequence or a person under __proto__ or toString is left alone, and Object.prototype is untouched", async () => {
+  const db = memoryDb({ ...OWNED, ...NEEDS, data: { v: 1, d: { people: [YSOLDE] } }, "x.sequences": { v: 1, d: {
+    list: [{ id: "toString", name: "Bad", owner: "user-1", state: "active", needId: "n1", steps: CAMPAIGN_STEPS }, { id: "s1", name: "Planners", owner: "user-1", state: "active", needId: "n1", steps: CAMPAIGN_STEPS }],
+    enrolled: JSON.parse('{"toString": ["roster-1"], "s1": ["__proto__", "toString", "roster-1"]}'), runs: {}, tests: [] } } });
+  const S = service();
+  await run(db, S);
+  assert.equal(S.campaigns.size, 1, "one campaign: s1's");
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
+  assert.deepEqual(Object.keys(db.doc("x.sequences").d.runs), ["s1"]);
+  for (const k of ["held", "enrolment", "steps", "@campaign"]) assert.equal(Object.hasOwn(Object.prototype, k), false, k);
+});
+
+test("a person the rules of contact refuse after they joined is taken out, with the switch off too, and their line says the rule's words", async () => {
+  const db = campaignWorld({}, { "@campaign": BOUND, "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin } }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  db.dnc.add("inv-ysolde-vantreck");
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+  assert.match(runOf(db).stopped, /contact/i);
+});
+
+test("what the page took away stops sending: a deleted sequence's campaign is stopped, and a person taken out of a sequence is taken out of its campaign, with the switch off too", async () => {
+  const deleted = memoryDb({ ...OWNED, ...NEEDS, data: { v: 1, d: { people: [YSOLDE] } }, "x.sequences": { v: 1, d: { list: [], enrolled: {}, runs: { s1: { "@campaign": BOUND } }, tests: [] } } }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(deleted, S);
+  assert.equal(statusOf(S), "stopped");
+  const left = campaignWorld({}, { "@campaign": BOUND }, []), S2 = service(false);
+  S2.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(left, S2);
+  assert.deepEqual(inIt(S2), []);
+});
+
+/* ---------- a campaign is never lost, never started on stale data, never shared between sequences ---------- */
+const twoSequences = (b = {}, people = [YSOLDE]) => memoryDb({ ...OWNED, ...NEEDS, data: { v: 1, d: { people } }, "x.sequences": { v: 1, d: {
+  list: [{ id: "s1", name: "Planners", owner: "user-1", state: "active", needId: "n1", steps: CAMPAIGN_STEPS }, { id: "s2", name: "Planners", owner: "user-1", state: "active", needId: "n1", steps: CAMPAIGN_STEPS, ...b }],
+  enrolled: { s1: people.map((p) => p.id), s2: [] }, runs: {}, tests: [] } } });
+
+test("a campaign is never lost: its id is written as soon as it comes, though another sequence fails in the same run; a deleted sequence, even one only asked for, is stopped", async () => {
+  const db = twoSequences({}, [YSOLDE]), S = service(), start = S.startCampaign;
+  db.doc("x.sequences").d.enrolled.s2 = ["roster-1"];
+  S.startCampaign = async (x) => { const c = await start(x); if (x.metadata.sequence === "s2") throw new Error("the answer was lost"); return c; };
+  const out = await run(db, S);
+  assert.equal(out.ok, false);
+  const runs = db.doc("x.sequences").d.runs;
+  assert.equal(runs.s1["@campaign"].campaign, "cmp_1");
+  assert.equal(runs.s2["@campaign"].campaign, undefined);
+  db.doc("x.sequences").d.list = [];
+  S.on = false;
+  await run(db, S);
+  assert.deepEqual([statusOf(S, "cmp_1"), statusOf(S, "cmp_2")], ["stopped", "stopped"], "the one only asked for is found by the sequence it keeps");
+});
+
+test("right before a call that starts sending, the sequence, its need and the account are read again: a need closed meanwhile starts nothing and adds nobody", async () => {
+  const db = campaignWorld(), S = service(), role = S.ensureRole;
+  S.ensureRole = async (x) => { await db.query("update app_state set value = $2::jsonb", ["x.needs", JSON.stringify({ v: 1, d: [{ ...NEEDS["x.needs"].d[0], state: "closed" }] })]); return role(x); };
+  await run(db, S);
+  assert.equal(S.campaigns.size, 0);
+  assert.equal(db.doc("x.sequences").d.runs.s1["@campaign"].role, "rol_1", "what was made is kept");
+});
+
+test("each sequence has its own campaign, by its own key, even with the same steps and name; pausing one never touches the other", async () => {
+  const db = twoSequences(), S = service();
+  db.doc("x.sequences").d.enrolled.s2 = [];
+  db.doc("x.sequences").d.list.push({ ...db.doc("x.sequences").d.list[1], id: "s3" });
+  db.doc("x.sequences").d.enrolled = { s1: ["roster-1"], s3: ["roster-1"] };
+  db.doc("x.sequences").d.list[2].rules = [true, true, false, false]; /* s3 does not skip people contacted elsewhere */
+  await run(db, S);
+  const runs = db.doc("x.sequences").d.runs, a = runs.s1["@campaign"].campaign, b = runs.s3["@campaign"].campaign;
+  assert.notEqual(a, b);
+  db.doc("x.sequences").d.list.find((s) => s.id === "s3").state = "paused";
+  await run(db, S);
+  assert.deepEqual([statusOf(S, a), statusOf(S, b)], ["active", "paused"]);
+});
+
+test("a person the own setup already sent a step of this sequence to never joins its campaign", async () => {
+  const sent = { ch: "inv", at: "10:00", on: "2026-12-07T09:00:00.000Z", by: "timer", dry: false, channel: "invitation", to: YSOLDE.linkedin, account: "acc-li-1" };
+  const db = campaignWorld({}, { "roster-1": { steps: { 0: sent } } }), S = service();
+  await run(db, S);
+  assert.equal(fns(S).includes("addPeople"), false);
+  assert.equal(runOf(db).held, "already contacted by this sequence");
+});
+
+test("a person who joined one sequence's campaign counts as contacted: another campaign, and the own setup, hold them for 90 days", async () => {
+  const db = twoSequences({}, [YSOLDE]), S = service();
+  db.doc("x.sequences").d.enrolled.s2 = ["roster-1"];
+  await run(db, S);
+  const runs = db.doc("x.sequences").d.runs;
+  assert.equal(typeof runs.s1["roster-1"].enrolment, "string");
+  assert.equal(runs.s2["roster-1"].held, "contacted in the last 90 days by another sequence");
+  const own = world({ steps: [{ ch: "out", d: 0, b: "Hello {first}." }] }, OWNED, [YSOLDE], {});
+  own.doc("x.sequences").d.runs.s9 = { "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin, joinedOn: WEDNESDAY.toISOString() } };
+  const mm = messaging(SENT, undefined, true);
+  await run(own, mm);
+  assert.deepEqual(mm.sends, []);
+  assert.equal(runOf(own).held, "contacted in the last 90 days by another sequence");
+});
+
+test("the team's daily limits reach the owner's account, with the switch off too", async () => {
+  const db = campaignWorld({}, {}, [YSOLDE], { "x.team": { v: 1, d: { rules: { lim: { inv: 15, msg: 30, inm: 25, mail: 60 } } } } }), S = service(false), limits = [];
+  S.setDailyLimits = async (input) => { limits.push(input); return { invitations: input.invitations, messages: input.messages }; };
+  await run(db, S);
+  assert.deepEqual(limits, [{ accountId: "acc-li-1", invitations: 15, messages: 30 }]);
+});
+
+test("an ask kept as pending goes again only when it asks the same: another account since then stops what it made, and the new campaign is the new account's", async () => {
+  const db = campaignWorld(), S = service(), start = S.startCampaign;
+  S.startCampaign = async (x) => { await start(x); throw new Error("the answer was lost"); };
+  await run(db, S);
+  const oldKey = db.doc("x.sequences").d.runs.s1["@campaign"].pendingCampaign.key;
+  /* the same ask again: the same key; the campaign it made is found by it */
+  S.startCampaign = start;
+  const again = memoryDb({ ...OWNED, ...NEEDS, data: db.doc("data"), "x.sequences": structuredClone(db.doc("x.sequences")), "@server/install": db.doc("@server/install") });
+  await run(again, S);
+  assert.equal(again.doc("x.sequences").d.runs.s1["@campaign"].campaign, "cmp_1");
+  assert.equal(S.campaigns.size, 1);
+  /* the owner's account signed in again as another: the old ask is never reused, what it made is stopped */
+  S.startCampaign = async (x) => { await start(x); throw new Error("the answer was lost"); };
+  const install = db.doc("@server/install").id;
+  const moved = memoryDb({ "@members": { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-2")] } }, ...NEEDS, data: db.doc("data"), "x.sequences": db.doc("x.sequences"), "@server/install": { id: install } });
+  S.campaigns.clear();
+  S.startCampaign = start;
+  const S3 = service();
+  S3.hold("cmp_old", "active", [], { install, sequence: "s1", key: oldKey });
+  await run(moved, S3);
+  assert.equal(statusOf(S3, "cmp_old"), "stopped");
+  const rec = moved.doc("x.sequences").d.runs.s1["@campaign"];
+  assert.deepEqual([rec.account, rec.owner, rec.pendingCampaign], ["acc-li-2", "user-1", undefined], "bound to the account it was asked from");
+  assert.equal(S3.campaigns.get(rec.campaign).accountId, "acc-li-2");
+});
+
+/* ---------- level-triggered: what the service holds is read and put right, whatever an earlier run asked of it ---------- */
+test("(a) the messaging connector switched to another: a running campaign is paused through the one that made it; with no way to reach it, the sequence sends nothing", async () => {
+  const db = campaignWorld({}, { "@campaign": { ...BOUND, by: "made-it" } }), S = service(false), mm = messaging();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await runSequences({ db, messaging: mm, now: WEDNESDAY, name: "dry-run", load: async (n) => (n === "made-it" ? { connector: S } : null) });
+  assert.equal(statusOf(S), "paused");
+  const cut = campaignWorld({}, { "@campaign": { ...BOUND, by: "made-it" } }), mm2 = messaging();
+  await runSequences({ db: cut, messaging: mm2, now: WEDNESDAY, name: "dry-run", load: async () => { throw new Error("no key"); } });
+  assert.equal(cut.doc("x.sequences").d.runs.s1["@campaign"].unsafe, true);
+  assert.deepEqual(mm2.sends, [], "no step goes while its campaign may still be sending");
+});
+
+test("(b) a taking out that fails never keeps an archived sequence's campaign from stopping", async () => {
+  const db = campaignWorld({ state: "archived" }, { "@campaign": BOUND, "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin, stopped: true } }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  S.removePerson = async () => { throw new Error("the service did not answer"); };
+  await run(db, S);
+  assert.equal(statusOf(S), "stopped");
+});
+
+test("(c) a join whose answer was lost, then a new profile link, then stopped: the person the service holds under the old link is taken out", async () => {
+  const moved = { ...YSOLDE, linkedin: "https://www.linkedin.com/in/inv-ysolde-new" };
+  const db = campaignWorld({}, { "@campaign": BOUND, "roster-1": { steps: {}, stopped: true } }, [moved]), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+});
+
+test("(d) a join whose answer was lost, taken out and put back in the sequence, then marked do not contact: taken out of the campaign", async () => {
+  const db = campaignWorld({}, { "@campaign": BOUND }), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  db.dnc.add("inv-ysolde-vantreck");
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+});
+
+test("the service's people are compared by LinkedIn handle: another spelling of the same link is the same person, kept, or taken out once refused", async () => {
+  const jane = { ...YSOLDE, id: "roster-9", firstName: "Jane", linkedin: "https://linkedin.com/in/Jane-Doe" };
+  const db = campaignWorld({}, { "@campaign": BOUND }, [jane]), S = service();
+  S.hold("cmp_1", "active", [["enr_0", "https://www.linkedin.com/in/jane-doe/"]]);
+  await run(db, S);
+  assert.deepEqual(inIt(S), ["https://www.linkedin.com/in/jane-doe/"], "the same person: kept, and not added twice");
+  assert.equal(fns(S).includes("addPeople"), false);
+  const bare = { ...jane, linkedin: "linkedin.com/in/Jane-Doe" }, db2 = campaignWorld({}, { "@campaign": BOUND }, [bare]), S2 = service();
+  S2.hold("cmp_1", "active", [["enr_0", "https://www.linkedin.com/in/jane-doe/"]]);
+  db2.dnc.add("jane-doe");
+  await run(db2, S2);
+  assert.deepEqual(inIt(S2), [], "do not contact: taken out");
+});
+
+test("a stop wins for a handle: two person ids with one LinkedIn handle, one of them stopped, and the campaign's person at that handle is taken out", async () => {
+  const twin = { ...YSOLDE, id: "roster-7" };
+  const db = campaignWorld({}, { "@campaign": BOUND, "roster-7": { steps: {}, stopped: true } }, [YSOLDE, twin]), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+  assert.equal(fns(S).includes("addPeople"), false, "and never added back for the other id");
+});
+
+test("stops read again right before a resume: a person stopped after the list was read is taken out before the campaign resumes", async () => {
+  const db = campaignWorld({}, { "@campaign": { ...BOUND, status: "paused" } }), S = service(), list = S.listPeople;
+  S.hold("cmp_1", "paused", [["enr_0", YSOLDE.linkedin]]);
+  S.listPeople = async (x) => {
+    const out = await list(x), doc = structuredClone(db.doc("x.sequences"));
+    doc.d.runs.s1["roster-1"] = { steps: {}, stopped: true };
+    await db.query("update app_state set value = $2::jsonb", ["x.sequences", JSON.stringify(doc)]);
+    return out;
+  };
+  await run(db, S);
+  const order = S.asked.filter(([fn, x]) => fn === "removePerson" || (fn === "setCampaignStatus" && x.status === "active")).map(([fn]) => fn);
+  assert.deepEqual(order, ["removePerson", "setCampaignStatus"]);
+  assert.deepEqual(inIt(S), []);
+});
+
+test("only this installation's campaigns are touched: another installation's, with a sequence unknown here, is left running; ours of a deleted sequence is stopped", async () => {
+  const db = memoryDb({ ...OWNED, ...NEEDS, "@server/install": { id: "install-ours" }, data: { v: 1, d: { people: [YSOLDE] } }, "x.sequences": { v: 1, d: { list: [], enrolled: {}, runs: {}, tests: [] } } }), S = service(false);
+  S.hold("cmp_theirs", "active", [["enr_0", YSOLDE.linkedin]], { install: "install-staging", sequence: "s-unknown", key: "k" });
+  S.hold("cmp_untagged", "active", [], { sequence: "s-gone" });
+  S.hold("cmp_ours", "active", [], { install: "install-ours", sequence: "s-gone", key: "k" });
+  await run(db, S);
+  assert.deepEqual([statusOf(S, "cmp_theirs"), statusOf(S, "cmp_untagged"), statusOf(S, "cmp_ours")], ["active", "active", "stopped"]);
+  assert.deepEqual(S.asked.find(([fn]) => fn === "findCampaigns")[1], { metadata: { install: "install-ours" } });
+});
+
+test("this installation's id is made once on the server and kept", async () => {
+  const db = campaignWorld(), S = service(false);
+  await run(db, S);
+  const id = db.doc("@server/install").id;
+  assert.match(id, /^[0-9a-f-]{36}$/);
+  await run(db, S);
+  assert.equal(db.doc("@server/install").id, id);
+});

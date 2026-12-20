@@ -22,6 +22,13 @@
     out: { l: (window.APPSERVICE.email === "e-mail" ? "Email" : `Email from ${window.APPSERVICE.email}`), s: "Email", ic: "mail", from: "Outlook", subj: true },
   };
   const CHK = ["inv", "msg", "inm", "out"];
+  /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation (first,
+     with no note) and messages only, no approval before each send, and the steps of a started sequence stay as they are. */
+  const CMP = () => !!(window.APPSERVICE && window.APPSERVICE.campaigns);
+  const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv", "msg"]) : CHK;
+  const locked = s => CMP() && s.state !== "draft";
+  const fitSteps = steps => { if (!CMP()) return steps; const f = steps.filter((x, i) => kindsAt(i ? 1 : 0).includes(x.ch) || (x.ch === "inv" && !i)).filter((x, i) => x.ch === "msg" || !i).map(x => x.ch === "inv" ? { ...x, b: "" } : x); return f.length ? f : [{ ch: "msg", d: 0, b: "Hello {first}, ", subj: "" }]; };
+  const LOCKED = "A started sequence keeps its steps: duplicate it to change them";
   const VARS = [["first", "First name"], ["company", "Current company"], ["role", "Current role"], ["title", "Title of the need"], ["sector", "Sector of the client"], ["me", "Your first name"]];
   const VL = Object.fromEntries(VARS);
   /* A planned step agrees with it:
@@ -124,6 +131,7 @@
     of(personId) { const D = doc(); return D ? vw(D.list).filter(s => (D.enrolled[s.id] || []).includes(String(personId))).map(s => ({ id: s.id, name: s.name, state: s.state })) : []; },
     line: (K, run) => runLine(K, run), /* what a person's run says: { st, tone, ic } or null */
     firstStep: () => firstStep(), /* what the screen says of step 1 once people are added */
+    kinds: i => kindsAt(i), locked: s => locked(s), fit: steps => fitSteps(steps), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
     done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
   };
 
@@ -195,7 +203,7 @@
   /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
      written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
   const runLine = (K, R) => !R ? null
-    : R.stopped ? (R.stopped === "replied" ? { st: "Stopped: they replied", tone: "info", ic: "reply" } : { st: "Stopped by you", tone: "mute", ic: "circle-pause" })
+    : R.stopped ? (R.stopped === "replied" ? { st: "Stopped: they replied", tone: "info", ic: "reply" } : typeof R.stopped === "string" ? { st: K.esc("Stopped: " + R.stopped), tone: "mute", ic: "octagon-x" } : { st: "Stopped by you", tone: "mute", ic: "circle-pause" })
     : typeof R.held === "string" && R.held.trim() ? { st: K.esc(/^waiting\b/i.test(R.held) ? R.held[0].toUpperCase() + R.held.slice(1) : "Waiting: " + R.held), tone: "warn", ic: "hourglass" } : null;
   /* where each real person stands in s1 (from the stage of the person in the data) */
   function where(K, s, p) {
@@ -278,14 +286,14 @@
           ${s.people && !s.fresh ? `<span class="o01sq-sx num"><b>${Math.max(0, s.people - i * 3)}</b> sent<i></i><b>${i === 0 && x.ch === "inv" ? Math.round(s.people * .6) : Math.max(0, Math.round(s.replied / s.steps.length) + (i === 1 ? 1 : 0))}</b> ${i === 0 && x.ch === "inv" ? "accepted" : "replied"}</span>` : x.ok ? `<span class="pill t-good">${K.ic("check")}Checked</span>` : s.fresh ? `<span class="pill t-warn">${K.ic("eye")}To check</span>` : ""}
           <button class="btn sm" data-sq-prev="${i}">${K.ic("eye")}Preview</button><button class="btn sm" data-sq-step="${i}">${K.ic("pencil")}Edit</button></header>
           ${x.subj ? `<p class="o01sq-subj"><small>Subject</small>${rich(K, x.subj)}</p>` : ""}<div class="o01sq-body">${rich(K, x.b)}</div></div></article>`).join("")}
-      <div class="o01sq-wait"><button class="o01sq-addst" data-sq-addst>${K.ic("plus")}Add a step</button></div>
+      <div class="o01sq-wait">${locked(s) ? `<span class="o01sq-wp">${K.ic("lock")}${LOCKED}</span>` : `<button class="o01sq-addst" data-sq-addst>${K.ic("plus")}Add a step</button>`}</div>
       <article class="o01sq-st end"><div class="o01sq-sn">${K.ic("octagon-x")}</div><div class="o01sq-sc"><header><div class="t"><b>The sequence stops for a person who replies</b><small>Also on a refusal, when the person is selected for an interview, or when you stop it for that person</small></div></header></div></article></div>`;
   }
   function rail(K, s) {
     const m = me(K), used = new Set(s.steps.map(x => CH[x.ch].from));
     return `<div class="o01sq-rail">
       <section class="card o01sq-rc"><div class="mh"><h3>Sends from</h3></div>${["LinkedIn", "LinkedIn Recruiter", "Outlook"].filter(f => used.has(f)).map(f => { const a = accOf(f); return accOn(a) ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>${f === "Outlook" ? "Signed in, same thread for each email" : "Signed in, through your own session"}</small></div><span class="pill t-good">${K.ic("check")}On</span></div>` : accSmp(a) ? `<div class="o01sq-acc">${K.bav(m, 26)}<div class="t"><b>Your ${SQL(f)}</b><small>A sample account, not connected for real</small></div>${SMPL}</div>` : `<div class="o01sq-acc off"><span class="tile sm t-soft">${K.ic("plug")}</span><div class="t">${a ? `<b>${ACCN[ACC[f]]} is not connected</b>` : `<b>${ACCN[ACC[f]]}: state not known</b>`}<a class="lnk" data-go="o01-connections">Connect it in Connections${K.ic("arrow-right")}</a></div></div>`; }).join("")}</section>
-      <section class="card o01sq-rc"><div class="mh"><h3>Rules</h3></div>${[["Stop on a reply", "On every channel of the person"], ["Weekdays only", "Nothing on Saturday and Sunday"], ["Skip people contacted in 90 days", "By anyone of the firm"], ["Ask me before each send", dryRuns() ? "Off: each send waits in dry run" : "Off: each step goes at its time"]].map(([t, d], k) => `<button class="o01sq-tg ${ruleAt(s, k) ? "on" : ""}" data-sq-tg="${k}"><span class="sw"><i></i></span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</section>
+      <section class="card o01sq-rc"><div class="mh"><h3>Rules</h3></div>${[["Stop on a reply", "On every channel of the person"], ["Weekdays only", "Nothing on Saturday and Sunday"], ["Skip people contacted in 90 days", "By anyone of the firm"], ["Ask me before each send", dryRuns() ? "Off: each send waits in dry run" : "Off: each step goes at its time"]].map(([t, d], k) => CMP() && k === 3 && !ruleAt(s, 3) ? "" : `<button class="o01sq-tg ${ruleAt(s, k) ? "on" : ""}" data-sq-tg="${k}"><span class="sw"><i></i></span><span class="t"><b>${t}</b><small>${d}</small></span></button>`).join("")}</section>
       <section class="card o01sq-rc"><div class="mh"><h3>Language</h3><span class="sp"></span><div class="o01seg">${["FR", "NL", "EN"].map(l => `<button class="${(s.lang || "EN") === l ? "on" : ""}" data-sq-lang="${l}">${l}</button>`).join("")}</div></div><p class="o01sq-note">One text per language. ${K.esc(window.APPBRAND.name)} picks the language of each profile.</p></section></div>`;
   }
   function peopleTab(K, s) {
@@ -329,21 +337,21 @@
 
   /* ---------- one step, edited ---------- */
   function editor(K, s) {
-    const i = Q.step, x = s.steps[i], c = CH[x.ch], P = inSeq(K, s), v = vals(K, s, P[0] || null), len = fill(x.b, v).length;
+    const i = Q.step, x = s.steps[i], c = CH[x.ch], P = inSeq(K, s), v = vals(K, s, P[0] || null), len = fill(x.b, v).length, ro = locked(s), bare = CMP() && x.ch === "inv" && !String(x.b || "").trim(); /* a note kept from before shows, to be taken away */
     const cnt = c.max ? `<span class="o01sq-cn ${len > c.max ? "bad" : ""}" data-sq-cnt><b class="num">${len}</b> of ${c.max.toLocaleString("en")} characters once filled</span>` : `<span class="o01sq-cn" data-sq-cnt><b class="num">${fill(x.b, v).split(/\s+/).filter(Boolean).length}</b> words</span>`;
     return `<div class="o01sq-ed2"><nav class="card o01sq-sl"><div class="mh"><h3>Steps</h3><span class="cntb">${s.steps.length}</span></div>
         ${s.steps.map((y, j) => `${j ? `<div class="o01sq-slw">${K.ic("hourglass")}${y.d} days</div>` : ""}<button class="o01sq-si ${j === i ? "on" : ""} ${y.ok ? "ok" : ""}" data-sq-step="${j}">${chIc(K, y.ch)}<span class="t"><b>Step ${j + 1} · ${CH[y.ch].s}</b><small>Day ${dayAt(s, j)}</small></span>${y.ok ? `<i class="ck">${K.ic("check")}</i>` : ""}</button>`).join("")}
-        <button class="o01sq-addst sl" data-sq-addst>${K.ic("plus")}Add a step</button></nav>
+        ${ro ? "" : `<button class="o01sq-addst sl" data-sq-addst>${K.ic("plus")}Add a step</button>`}</nav>
       <section class="card o01sq-ed"><header><span class="o01sq-sn sm" data-tip="Day ${dayAt(s, i)} · ${c.l}">${K.ic(c.ic)}</span><b class="o01sq-et">Day ${dayAt(s, i)} · ${c.l}</b><span class="sp"></span>
-          <button class="btn sm" data-sq-del ${s.steps.length < 2 ? "disabled" : ""} data-tip="Remove this step">${K.ic("trash-2")}</button><button class="btn sm" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></header>
+          ${ro ? "" : `<button class="btn sm" data-sq-del ${s.steps.length < 2 ? "disabled" : ""} data-tip="Remove this step">${K.ic("trash-2")}</button>`}<button class="btn sm" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></header>
         <div class="o01sq-eb">
-          <div class="o01sq-chs">${CHK.map(k => `<button class="${x.ch === k ? "on" : ""}" data-sq-ch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div>
-          <div class="o01sq-time">${K.ic("hourglass")}${i ? `Wait <span class="o01sq-stp" data-tip="${window.APPSERVICE.networkCap} allows 3 to 28 days"><button data-sq-d="-1" ${x.d <= 3 ? "disabled" : ""}>${K.ic("minus")}</button><b class="num" data-sq-days>${x.d} days</b><button data-sq-d="1" ${x.d >= 28 ? "disabled" : ""}>${K.ic("plus")}</button></span> after step ${i}${x.cond ? `, ${K.esc(x.cond.toLowerCase())}` : ""}` : `Goes when a person is added`}<i></i>${K.ic("clock")}<b>${i ? WIN[0] : `${WIN[0]} to ${WIN[1]}`}</b> on weekdays, Brussels time</div>
+          ${ro ? `<p class="o01sq-note">${LOCKED}.</p>` : ""}<div class="o01sq-chs">${(ro ? [x.ch] : kindsAt(i)).map(k => `<button class="${x.ch === k ? "on" : ""}" data-sq-ch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div>
+          <div class="o01sq-time">${K.ic("hourglass")}${i ? `Wait <span class="o01sq-stp" data-tip="${window.APPSERVICE.networkCap} allows 3 to 28 days"><button data-sq-d="-1" ${x.d <= 3 || ro ? "disabled" : ""}>${K.ic("minus")}</button><b class="num" data-sq-days>${x.d} days</b><button data-sq-d="1" ${x.d >= 28 || ro ? "disabled" : ""}>${K.ic("plus")}</button></span> after step ${i}${x.cond ? `, ${K.esc(x.cond.toLowerCase())}` : ""}` : `Goes when a person is added`}<i></i>${K.ic("clock")}<b>${i ? WIN[0] : `${WIN[0]} to ${WIN[1]}`}</b> on weekdays, Brussels time</div>
           <div class="o01sq-fr"><small>From</small>${K.bav(me(K), 22)}${(() => { const a = accOf(c.from); return accOn(a) ? `<b>Your ${c.from}</b><span class="pill t-good">${K.ic("check")}Signed in</span>` : accSmp(a) ? `<b>Your ${c.from}</b>${SMPL}` : accOff(K, c.from); })()}</div>
           ${c.subj ? `<label class="o01sq-sj"><small>Subject</small><input data-sq-subj value="${K.esc(x.subj || "")}"></label>` : ""}
-          <div class="o01sq-vb"><small>Insert</small>${VARS.map(([k, l]) => `<button data-sq-var="${k}">${K.ic("braces")}${l}</button>`).join("")}</div>
-          <div class="o01sq-tx" contenteditable="true" data-sq-tx spellcheck="false">${rich(K, x.b)}</div>
-          ${Q.ai && Q.ai.i === i && Q.ai.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span><button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div></div></div>
+          ${bare ? `<p class="o01sq-note">An invitation goes with no note.</p>` : `${ro ? "" : `<div class="o01sq-vb"><small>Insert</small>${VARS.map(([k, l]) => `<button data-sq-var="${k}">${K.ic("braces")}${l}</button>`).join("")}</div>`}
+          <div class="o01sq-tx" contenteditable="${ro ? "false" : "true"}" data-sq-tx spellcheck="false">${rich(K, x.b)}</div>`}
+          ${Q.ai && Q.ai.i === i && Q.ai.sample && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}<div class="o01sq-ef">${cnt}${Q.ai && Q.ai.i === i && Q.ai.note ? `<span class="o01sq-ain">${K.ic("info")}${K.esc(Q.ai.note)}</span>` : ""}<span class="sp"></span>${ro || bare ? "" : `<button class="btn sm" data-sq-ai ${Q.ai && Q.ai.busy ? "disabled" : ""}>${K.ic("sparkles")}${Q.ai && Q.ai.busy ? "Writing" : "Write with AI"}</button><span class="o01sq-lng" data-tip="The language of the next draft for this step">${K.ic("languages")}</span><div class="o01seg o01sq-wls">${WL.map(([k, l]) => `<button class="${wl(s, i) === k ? "on" : ""}" data-sq-wl="${k}">${l}</button>`).join("")}</div>`}</div></div>
         <footer><button class="btn" data-sq-back>${K.ic("arrow-left")}All steps</button><span class="sp"></span><button class="btn ${x.ok ? "on" : ""}" data-sq-ok>${K.ic(x.ok ? "check-check" : "check")}${x.ok ? "Checked" : "Mark as checked"}</button><button class="btn pri" data-sq-prev="${i}">${K.ic("eye")}Preview with a person</button></footer></section></div>`;
   }
 
@@ -410,6 +418,7 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
+    steps = fitSteps(steps);
     const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
@@ -497,13 +506,14 @@
         const t = e.target.closest("[data-sq-row],[data-sq-close],[data-sq-open],[data-sq-tf],[data-sq-tab],[data-sq-step],[data-sq-prev],[data-sq-back],[data-sq-ok],[data-sq-okpv],[data-sq-who],[data-sq-ovx],[data-sq-test],[data-sq-ch],[data-sq-d],[data-sq-var],[data-sq-del],[data-sq-addst],[data-sq-pause],[data-sq-addp],[data-sq-addok],[data-sq-flt],[data-sq-pp],[data-sq-stopp],[data-sq-way],[data-sq-pick],[data-sq-use],[data-sq-nlang],[data-sq-lang],[data-sq-bch],[data-sq-tg],[data-sq-ai],[data-sq-dup],[data-sq-arch],[data-sq-scope],[data-sq-wl]");
         if (!t) return; const d = t.dataset, s = seq();
         if (t.hasAttribute("data-sq-ovx")) { if (t.classList.contains("o01ov") && e.target !== t) return; if (Q.mode === "preview") Q.mode = "step"; else if (Q.mode === "add") Q.mode = "open"; else if (Q.mode === "list") Q.sel = null; else Q.mode = s ? "open" : "list"; return again(K); }
+        if (d.sqVar && locked(s)) return;
         if (d.sqVar) { const tx = root.querySelector("[data-sq-tx]"); if (!tx) return; const sel = getSelection(); const inside = sel.rangeCount && tx.contains(sel.anchorNode); tx.focus(); if (!inside) { const r = document.createRange(); r.selectNodeContents(tx); r.collapse(false); sel.removeAllRanges(); sel.addRange(r); }
           const r = sel.getRangeAt(0), sp = document.createElement("span"); sp.className = "o01sq-var"; sp.contentEditable = "false"; sp.dataset.v = d.sqVar; sp.textContent = VL[d.sqVar]; r.deleteContents(); r.insertNode(sp); const sp2 = document.createTextNode(" "); sp.after(sp2); r.setStartAfter(sp2); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); tx.dispatchEvent(new Event("input", { bubbles: true })); return; }
         if (d.sqTest != null) { Q.D.tests.push({ seq: s.id, step: Q.step, ch: s.steps[Q.step].ch, at: window.O01CLOCK.todayIn(10), on: new Date().toISOString(), dry: true }); if (Q.D.tests.length > 50) Q.D.tests.splice(0, Q.D.tests.length - 50); sv(); K.toast(`Not sent: dry run. Would go from your ${CH[s.steps[Q.step].ch].from} to you at ${window.O01CLOCK.todayIn(10)}`); return; }
         if (d.sqTg != null) { const k = +d.sqTg; s.rules = [0, 1, 2, 3].map(j => ruleAt(s, j)); s.rules[k] = !s.rules[k]; t.classList.toggle("on", s.rules[k]); sv(); return; }
         if (t.hasAttribute("data-sq-ai")) { aiWrite(K, s, Q.step); return; }
         if (d.sqWl) { ui().lang[s.id + ":" + Q.step] = d.sqWl; if (!Q.ro) window.AppStore.save("ui.sequences"); return again(K); }
-        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); c.steps.forEach(x => { x.ok = false; }); Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
+        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); c.steps = fitSteps(c.steps); c.steps.forEach(x => { x.ok = false; }); if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false]; Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
         if (t.hasAttribute("data-sq-arch")) { if (s.state === "archived") { s.state = s.prev || "paused"; K.toast("Restored from the archive"); } else { s.prev = s.state === "active" ? "paused" : s.state; s.state = "archived"; Q.mode = "list"; Q.sel = null; Q.tabF = "arch"; K.toast("Archived. Nothing goes out from it"); } sv(); return again(K); }
         if (d.sqScope) { Q.scope = d.sqScope; Q.sel = null; return again(K); }
         if (d.sqRow) { Q.sel = Q.sel === d.sqRow ? null : d.sqRow; }
@@ -517,7 +527,8 @@
         else if (t.hasAttribute("data-sq-ok")) { const x = s.steps[Q.step]; x.ok = !x.ok; sv(); if (x.ok && s.fresh) { const n = s.steps.findIndex(y => !y.ok); if (n > -1) { Q.step = n; K.toast(`Step ${Q.step + 1} of ${s.steps.length}: check it next`); } else { Q.mode = "open"; K.toast("Every step is checked. Add people to start"); } } }
         else if (t.hasAttribute("data-sq-okpv")) { s.steps[Q.step].ok = true; Q.mode = "step"; sv(); }
         else if (d.sqWho) { Q.who = Math.max(0, Q.who + +d.sqWho + K.P.length) % K.P.length; }
-        else if (d.sqCh) { const x = s.steps[Q.step]; x.ch = d.sqCh; if (CH[d.sqCh].subj && !x.subj) x.subj = "{title} on {sector} works"; if (d.sqCh === "inv" && x.b.length > 300) x.b = T.inv1; sv(); }
+        else if (locked(s) && (d.sqCh || d.sqD || d.sqVar || t.hasAttribute("data-sq-del") || t.hasAttribute("data-sq-addst") || t.hasAttribute("data-sq-ai"))) { K.toast(LOCKED); return; }
+        else if (d.sqCh) { const x = s.steps[Q.step]; x.ch = d.sqCh; if (CMP() && d.sqCh === "inv") x.b = ""; if (CH[d.sqCh].subj && !x.subj) x.subj = "{title} on {sector} works"; if (d.sqCh === "inv" && x.b.length > 300) x.b = T.inv1; sv(); }
         else if (d.sqD) { const x = s.steps[Q.step]; x.d = Math.max(3, Math.min(28, x.d + +d.sqD)); sv(); }
         else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
         else if (t.hasAttribute("data-sq-addst")) { s.steps.push({ ch: "msg", d: 7, b: "{first}, ", subj: "", ok: false }); Q.step = s.steps.length - 1; Q.mode = "step"; sv(); K.redraw(); return; }
@@ -546,6 +557,7 @@
       root.addEventListener("mousedown", e => { if (e.target.closest("[data-sq-var]")) e.preventDefault(); });
       root.addEventListener("input", e => {
         const t = e.target, s = seq();
+        if (t.matches("[data-sq-tx]") && locked(s)) return;
         if (t.matches("[data-sq-tx]")) { const x = s.steps[Q.step]; x.b = flat(t); const c = CH[x.ch], v = vals(K, s, inSeq(K, s)[0] || null), f = fill(x.b, v), el = root.querySelector("[data-sq-cnt]"); if (el) { el.querySelector("b").textContent = c.max ? f.length : f.split(/\s+/).filter(Boolean).length; el.classList.toggle("bad", !!c.max && f.length > c.max); } sv(); }
         else if (t.matches("[data-sq-subj]")) { s.steps[Q.step].subj = t.value; sv(); }
         else if (t.matches("[data-sq-name]")) { const v = t.textContent.replace(/\s+/g, " ").trim(); if (v) { s.name = v.slice(0, 120); sv(); } }

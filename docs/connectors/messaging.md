@@ -54,6 +54,47 @@ optional: whether the person `to` is a connection of the account on the network 
 - input: `{ to: text, account: text (optional) }`
 - answer: `{ connected: true or false, invited: true or false (optional) }`
 
+### signInLink() (optional)
+
+optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.
+
+- input: `{ member: text, accountId: text (optional) }`
+- answer: `{ id: text, url: text (https), expiresAt: text }`
+
+When the connector offers it and readSignInLink(), a member's LinkedIn sign-in on Connections uses its link, and reads it with readSignInLink() until it is used or expires: no callback address is needed.
+
+### readSignInLink() (optional)
+
+optional: whether a sign-in link was used, and the account it signed in; not-connected with no key.
+
+- input: `{ id: text }`
+- answer: `{ state: "pending" or "used" or "expired", accountId: text or null }`
+
+### events() (optional)
+
+optional: one page of what happened after the event `after`, oldest first; `after` of the answer is the one to ask with next; not-connected with no key.
+
+- input: `{ after: text (optional) }`
+- answer: `{ events: array of event, after: text or null, more: true or false }`
+- an event: `{ id, at, type: "reply", accountId, threadId, messageId, from: { name, profileUrl }, text, optOut }`, `{ id, at, type: "account", accountId, state, reason }` (state: one of the connection states), `{ id, at, type: "reply-unread", accountId, threadId, messageId, from }` (a reply named but not read yet: ask again), `{ id, at, type: "campaign-person", campaignId, personId, done, state, reason }` (done: the steps that went; state: going, replied or ended) or `{ id, at, type: "other", name }`.
+
+### Campaigns (optional)
+
+For a service that runs a campaign of steps itself. Each is optional; not-connected with no key.
+
+Starting, filling and resuming a campaign send messages, so they obey real sending as send() does: with it off they ask nothing and answer a dry run, `{ id, state: "dry-run" }`. A pause, a stop and a removal only send less, so they always go.
+
+- `ensureClient({ name })` -> `{ id }`: the client of this name, made when there is none.
+- `ensureRole({ clientId, title, description, mustHaves, key })` -> `{ id }`: a role at a client; asked again with the same key and values, the same role.
+- `startCampaign({ roleId, accountId, name, steps, schedule?, key, metadata? })` -> `{ id, status }`: asked again with the same key and values, the same campaign; sent from the member's own account `accountId`; steps are `{ type: "invitation" }` and `{ type: "message", text, delayHours }`, a text's `{variable}` filled from each person's variables; schedule `{ timezone, days, start, end }` the hours it sends in; asked again with the same values, the same campaign.
+- `addPeople({ campaignId, people: [{ person, variables? }] })` -> `{ added: [{ id, person }], skipped: [{ person, reason }] }`: `person` is a profile address; another is skipped and never sent, and with none the call is refused.
+- `setCampaignStatus({ campaignId, status })` -> `{ id, status }`: active, paused or stopped (final).
+- `findCampaigns({ metadata })` -> `{ campaigns: [{ id, status, metadata }] }`: every campaign that keeps each pair of this metadata (none given: every campaign).
+- `readCampaign({ campaignId })` -> `{ id, status }`: a campaign's status now.
+- `listPeople({ campaignId })` -> `{ people: [{ id, person, active, done, state, reason, joinedAt }] }`: every person of a campaign, every page, and where each stands; unavailable rather than a part of them.
+- `setDailyLimits({ accountId, invitations, messages })` -> `{ invitations, messages }`: the most the account sends a day, changed only where it differs; the answer is what is in force. It sends nothing, so it goes with real sending off.
+- `removePerson({ campaignId, personId })` -> `{ id, status }`: `personId` is an id of `added`.
+
 ## Errors
 
 A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with one of these codes:
