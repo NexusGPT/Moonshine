@@ -3,6 +3,7 @@
    so the first assertion on the planted sequence is red (J15#1). Every locator below carries its source line (rule: nothing is a guess). */
 import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 // LOC-BEGIN
 const LOC = {
@@ -485,7 +486,7 @@ const STAGES = [
 /* The people document: the shape of the page's own sample file (public/app/_data/data.js), with the people of sample/roster.json. */
 function plantedData(roster, needTitle) {
   const win = {};
-  new Function("window", readFileSync(new URL("../../public/app/_data/data.js", import.meta.url), "utf8"))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: needTitle, client: "Brivane Group", unit: "Data platform" };
   D.people = roster.slice(0, 10).map((r, i) => {

@@ -3,6 +3,7 @@
    so the first assertion on the planted waiting rows is red (J16#1). Every locator carries its source line. */
 import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 // LOC-BEGIN
 const MENU = '.side .nav a.ni[data-go="o01-inbox"]';
@@ -166,7 +167,7 @@ const put = async (loc, text) => {
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 function plantedData(roster, applicant) {
   const win = {};
-  new Function("window", readFileSync(new URL("../../public/app/_data/data.js", import.meta.url), "utf8"))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
   const who = roster.slice(0, 10).map((r, i) => (i === 2 ? applicant : r)); // the application of the sample is the person at place 2
