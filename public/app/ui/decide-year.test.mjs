@@ -8,7 +8,8 @@ import { AppDecide, start } from "./decide.js";
 start();
 const D = AppDecide;
 
-test('that the decision model (public/app/ui/decide.js) ends a role still open ("to today") at the year of its date,', () => {
+test('that the decision model (public/app/ui/decide.js) ends a role still open ("to today") at the year of its date,', t => {
+  /** @param {boolean} ok @param {string} label @param {unknown} [got] */
   const say = (ok, label, got) =>
     assert.ok(ok, String(label) + (got === undefined ? "" : " -> " + JSON.stringify(got)));
 
@@ -115,24 +116,14 @@ test('that the decision model (public/app/ui/decide.js) ends a role still open (
     [D.profile(open, { now: MAR27 }).total, D.profile(open, { now: DEC26 }).total]
   );
 
-  const RealDate = globalThis.Date;
-
+  /** fn's answer with the clock at d (node:test's own clock: new Date() and Date.now() read it)
+      @template T @param {Date} d @param {() => T} fn @returns {T} */
   const atClock = (d, fn) => {
-    const t = d.getTime();
-    class Fake extends RealDate {
-      constructor(...a) {
-        if (a.length) super(...a);
-        else super(t);
-      }
-      static now() {
-        return t;
-      }
-    }
-    globalThis.Date = Fake;
+    t.mock.timers.enable({ apis: ["Date"], now: d.getTime() });
     try {
       return fn();
     } finally {
-      globalThis.Date = RealDate;
+      t.mock.timers.reset();
     }
   };
 
@@ -171,6 +162,7 @@ test('that the decision model (public/app/ui/decide.js) ends a role still open (
     'a caller date that is no date ("soon", an invalid Date): the clock (7 years)'
   );
 
+  /** @param {number} now */
   const at = now => D.part(total, open, { now }).v;
 
   say(at(2027.5) === 7, "2027.5 gives the year 2027: 7 years", at(2027.5));

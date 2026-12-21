@@ -76,6 +76,7 @@ test('the word rule R2 of the decision model (public/app/ui/decide.js) on a crit
     ["Senior engineers", "engineer", false]
   ];
 
+  /** @param {boolean} ok @param {string} label */
   const say = (ok, label) => assert.ok(ok, String(label));
 
   let todayFails = 0;
@@ -91,6 +92,7 @@ test('the word rule R2 of the decision model (public/app/ui/decide.js) on a crit
     positions: [{ title: "Tile layer", company: "Example Build", from: 2016, to: 2024, description: "" }]
   };
 
+  /** @param {string[]} words @param {boolean} stamp */
   const part = (words, stamp) => ({
     kind: "calc",
     measure: "flag",
@@ -100,6 +102,7 @@ test('the word rule R2 of the decision model (public/app/ui/decide.js) on a crit
     ...(stamp ? { match: R2 } : {})
   });
 
+  /** @param {ReturnType<typeof part>} pt */
   const must = pt => ({ type: "must", parts: [pt] });
 
   const stamped = D.crit(must(part(["tile lay*"], true)), tiler, {});

@@ -7,12 +7,16 @@ start();
 const D = AppDecide;
 
 test("the decision model (public/app/ui/decide.js) on invented profiles", () => {
+  /** @param {boolean} ok @param {string} label @param {unknown} [extra] */
   const say = (ok, label, extra) =>
     assert.ok(ok, String(label) + (extra === undefined ? "" : " -> " + JSON.stringify(extra)));
 
-  const G = (...w) => ({ words: w }),
-    N = (...w) => ({ words: w, not: true }),
-    ST = a => a.map(([at, s]) => ({ at, s }));
+  /** @param {...string} w */
+  const G = (...w) => ({ words: w });
+  /** @param {...string} w */
+  const N = (...w) => ({ words: w, not: true });
+  /** @param {Array<[number, number]>} a */
+  const ST = a => a.map(([at, s]) => ({ at, s }));
 
   const AT = { now: "2026-12-09" };
 

@@ -10,13 +10,16 @@ start();
 const D = AppDecide;
 
 test("that the decision model (public/app/ui/decide.js) reads a seniority word of the current title only as a whole word or a", () => {
+  /** @param {boolean} ok @param {string} label @param {unknown} [got] */
   const say = (ok, label, got) =>
     assert.ok(ok, String(label) + (got === undefined ? "" : " -> " + JSON.stringify(got)));
 
   const AT = { now: "2026-12-09" };
 
+  /** @param {string} title @param {number} n */
   const withYears = (title, n) => ({ positions: [{ title, from: 2026 - n, to: null }] });
 
+  /** @param {string} title @param {number} n */
   const lv = (title, n) => D.profile(withYears(title, n), AT).level;
 
   const byYears = [
@@ -38,6 +41,7 @@ test("that the decision model (public/app/ui/decide.js) reads a seniority word o
     say(lv(t, 4) === 1, `"${t}" with 4 years reads Confirmed (1) by its years`, lv(t, 4));
   }
 
+  /** @type {Array<[number, string[]]>} */
   const whole = [
     [3, ["Team leader", "Lead developer", "Tech lead", "Principal consultant", "Manager of operations"]],
     [
@@ -78,6 +82,7 @@ test("that the decision model (public/app/ui/decide.js) reads a seniority word o
     D.profile({ level: 3, headline: "International project engineer" }, AT).level
   );
 
+  /** @type {Array<[number, string[]]>} */
   const keep = [
     [
       4,
