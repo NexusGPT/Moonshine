@@ -154,3 +154,12 @@ test("a sample row is never shown connected: no connected line, and Connect stay
   assert.match(html, />Sample</);
   assert.match(html, /data-cx-me [^>]*>Connect</);
 });
+
+test("the messaging card follows the member's own network account: its row connected, the card is not drawn as not connected", async () => {
+  const card = { kind: "messaging", kindWords: "Messaging", name: "invented-messaging", label: "Invented messaging", state: "connected", source: null, last4: null, can: ["test"] };
+  const answers = (state) => base(state, { "GET /api/v3/connections": () => [200, { cards: [card], me: { admin: false } }] });
+  const off = await drawn(screen(answers("not connected")));
+  assert.match(off, /Your own account is not connected yet/, "row not connected: the card says so, as before");
+  const on = await drawn(screen(answers("connected")));
+  assert.doesNotMatch(on, /Your own account is not connected yet/);
+});
