@@ -1056,3 +1056,14 @@ test("guard: every field of a sequence the job reads to send is in SENDS, the on
   assert.equal(SENDS.some((k) => Object.hasOwn(NOT_SENDS, k)), false);
   for (const f of ["sequences.mjs", "sequence-campaigns.mjs"]) assert.match(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"), /const madeFrom = [^\n]*\.\.\.SENDS\.map/, `${f} plans from the one list`);
 });
+
+test("a step a campaign's people list shows done, before its event came, keeps a guessed time that the event's own send time then replaces", async () => {
+  const { applyMove } = await import("./sequence-campaigns.mjs");
+  const s = { steps: [{ ch: "inv" }, { ch: "msg" }] }, r = {};
+  applyMove(s, r, { at: "2026-12-20T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
+  assert.equal(r.steps[0].on, "2026-12-20T08:00:00.000Z");
+  applyMove(s, r, { at: "2026-12-20T10:15:00.000Z", done: 1, state: "going", reason: null });
+  assert.deepEqual([r.steps[0].on, r.steps[0].guessed], ["2026-12-20T10:15:00.000Z", undefined], "the send's own time, no longer a guess");
+  applyMove(s, r, { at: "2026-12-21T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
+  assert.equal(r.steps[0].on, "2026-12-20T10:15:00.000Z", "a guess never replaces a known time");
+});

@@ -165,10 +165,13 @@ async function freshOf(db, seq, plan) {
 
 /** A person's place in a campaign shown on their run record (the screen's line): each step that went done, by the campaign and
     not a dry run; replied stops them as replied; an end for another reason stops them with its words. */
-export function applyMove(s, r, { at, done, state, reason }) {
+export function applyMove(s, r, { at, done, state, reason, guessed = false }) {
   const steps = own(r, "steps") ?? (r.steps = {}), m = brusselsMinutes(new Date(at)), pad = (v) => String(v).padStart(2, "0");
   for (let i = 0; i < Math.min(done, Array.isArray(s?.steps) ? s.steps.length : 0); i++) {
-    if (own(steps, i)?.dry !== false) steps[i] = { ch: s.steps[i]?.ch, at: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, on: at, by: "campaign", dry: false };
+    /* guessed: a time the people list gives (when the person joined), not the send's own; an event's real send time replaces it,
+       and a guess never replaces a known time */
+    const was = own(steps, i);
+    if (was?.dry !== false || (was.guessed === true && !guessed)) steps[i] = { ch: s.steps[i]?.ch, at: `${pad(Math.floor(m / 60))}:${pad(m % 60)}`, on: at, by: "campaign", dry: false, ...(guessed ? { guessed: true } : {}) };
   }
   if (state === "replied") r.stopped = "replied";
   else if (state === "ended" && !r.stopped) r.stopped = reason || "ended in the campaign";
@@ -300,7 +303,7 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
         const p = ctx.people.get(id), k = handleOfValue(runOf(id)?.to) ?? handleOfValue(p && !p.twice ? addressOf(p, "network") : null), m = k && present.get(k);
         if (!m || show.has(id)) continue;
         const r = structuredClone(runOf(id) ?? { steps: {} });
-        applyMove(s, r, { at: m.joinedAt ?? now.toISOString(), done: m.done, state: m.state, reason: m.reason });
+        applyMove(s, r, { at: m.joinedAt ?? now.toISOString(), done: m.done, state: m.state, reason: m.reason, guessed: true });
         show.set(id, { enrolment: m.id, to: m.person, joinedOn: m.joinedAt ?? r.joinedOn ?? now.toISOString(), steps: r.steps, held: (m.active && waitWhy) || null, ...(r.stopped ? { stopped: r.stopped } : {}) });
       }
       for (const [id, v] of show) holds.set(id, v);
