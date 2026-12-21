@@ -16,6 +16,8 @@
    name); `sample` is true when the canned runner answered with a sample. No body is logged. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
+import { z } from "zod";
+import { bodyOf } from "../_body.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 
 const STEP = "judge-criterion";
@@ -38,37 +40,54 @@ async function caller(ctx) {
 }
 
 /** The request, checked; or { field, message } for a 400. */
-export function checkJudgeBody(b) {
-  const L = JUDGE_LIMITS;
-  if (!b || typeof b !== "object" || Array.isArray(b)) return { field: null, message: "the body is an object" };
-  if (b.kind !== "must" && b.kind !== "nice") return { field: "kind", message: 'kind is "must" or "nice"' };
-  if (typeof b.question !== "string" || !b.question.trim())
-    return { field: "question", message: "question is required" };
-  if (b.question.length > L.questionChars)
-    return { field: "question", message: `question is at most ${L.questionChars} characters` };
-  const levels = b.levels == null ? [] : b.levels;
-  if (!Array.isArray(levels)) return { field: "levels", message: "levels is a list of { s, t }" };
-  if (b.kind === "nice" && levels.length < 2)
-    return { field: "levels", message: "a nice-to-have needs at least 2 level texts" };
-  if (levels.length > L.levels) return { field: "levels", message: `at most ${L.levels} levels` };
-  for (const l of levels) {
-    if (!l || !Number.isInteger(l.s) || l.s < 1 || l.s > 10)
-      return {
-        field: "levels",
-        message:
-          "levels: each level has s, a whole number from 1 to 10 (the decision model scores 2 to 10 levels; 0 is refused)"
-      };
-    if (typeof l.t !== "string" || !l.t.trim() || l.t.length > L.levelTextChars)
-      return { field: "levels", message: `each level has t, a text of 1 to ${L.levelTextChars} characters` };
-  }
-  if (!Array.isArray(b.lines)) return { field: "lines", message: "lines is a list of texts" };
-  if (b.lines.length > L.lines) return { field: "lines", message: `at most ${L.lines} lines` };
-  if (b.lines.some(x => typeof x !== "string" || x.length > L.lineChars))
-    return { field: "lines", message: `each line is a text of at most ${L.lineChars} characters` };
-  if (JSON.stringify(b.lines).length > L.jsonChars)
-    return { field: "lines", message: `lines is at most ${L.jsonChars} characters as JSON` };
-  return null;
-}
+const LEVEL_FAULT =
+  "levels: each level has s, a whole number from 1 to 10 (the decision model scores 2 to 10 levels; 0 is refused)";
+const LEVEL_TEXT = `each level has t, a text of 1 to ${JUDGE_LIMITS.levelTextChars} characters`;
+const LINE = `each line is a text of at most ${JUDGE_LIMITS.lineChars} characters`;
+
+/** The body of the judge route: a criterion (must or nice, with its levels), and the lines of one person to read. */
+export const judgeBodySchema = z
+  .object(
+    {
+      kind: z.enum(["must", "nice"], { error: 'kind is "must" or "nice"' }),
+      question: z
+        .string({ error: "question is required" })
+        .refine(q => q.trim() !== "", { error: "question is required" })
+        .max(JUDGE_LIMITS.questionChars, { error: `question is at most ${JUDGE_LIMITS.questionChars} characters` }),
+      levels: z
+        .array(
+          z.object(
+            {
+              s: z.int({ error: LEVEL_FAULT }).min(1, { error: LEVEL_FAULT }).max(10, { error: LEVEL_FAULT }),
+              t: z
+                .string({ error: LEVEL_TEXT })
+                .refine(t => t.trim() !== "", { error: LEVEL_TEXT })
+                .max(JUDGE_LIMITS.levelTextChars, { error: LEVEL_TEXT })
+            },
+            { error: LEVEL_FAULT }
+          ),
+          { error: "levels is a list of { s, t }" }
+        )
+        .max(JUDGE_LIMITS.levels, { error: `at most ${JUDGE_LIMITS.levels} levels` })
+        .nullish()
+        .transform(l => l ?? []),
+      lines: z
+        .array(z.string({ error: LINE }).max(JUDGE_LIMITS.lineChars, { error: LINE }), {
+          error: "lines is a list of texts"
+        })
+        .max(JUDGE_LIMITS.lines, { error: `at most ${JUDGE_LIMITS.lines} lines` })
+        .refine(l => JSON.stringify(l).length <= JUDGE_LIMITS.jsonChars, {
+          error: `lines is at most ${JUDGE_LIMITS.jsonChars} characters as JSON`
+        })
+    },
+    { error: "the body is an object" }
+  )
+  // a nice-to-have is read on its levels: it needs two of them
+  .superRefine((b, zc) => {
+    if (b.kind === "nice" && b.levels.length < 2)
+      zc.addIssue({ code: "custom", message: "a nice-to-have needs at least 2 level texts", path: ["levels"] });
+  });
+/** @typedef {z.infer<typeof judgeBodySchema>} JudgeBody */
 
 /** The task input: only these four fields, the lines numbered. */
 export function judgeInput(b) {
@@ -79,7 +98,7 @@ export function judgeInput(b) {
   return {
     kind: b.kind,
     question: b.question.trim(),
-    levels: (b.levels || []).map(l => ({ s: l.s, t: l.t.trim() })),
+    levels: b.levels.map(l => ({ s: l.s, t: l.t.trim() })),
     lines
   };
 }
@@ -128,9 +147,7 @@ export const routes = [
     path: "/api/v3/ai/judge",
     handler: async ctx => {
       await caller(ctx);
-      const b = await ctx.readJson();
-      const bad = checkJudgeBody(b);
-      if (bad) ctx.fail("invalid", bad.message, bad.field);
+      const b = await bodyOf(ctx, judgeBodySchema);
       const input = judgeInput(b);
       if (!input.lines.length) return empty(b.kind, { reason: "no line to read: not stated" });
       const got = await runJudge(ctx, input);

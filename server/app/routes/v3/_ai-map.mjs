@@ -11,6 +11,7 @@
    folder ai-steps/<step>/ and the runner the settings name for it. The tests swap it (useStepRunner). */
 
 import { FACTORS, CHANNELS, LANGUAGES } from "../../../../src/contracts/base.mjs";
+import { z } from "zod";
 import { runStep } from "../../../ai/step.mjs";
 import { productName } from "../../../settings/load.mjs";
 
@@ -60,22 +61,21 @@ const str = v => (typeof v === "string" ? v.trim() : v == null ? "" : String(v).
 const list = v => (Array.isArray(v) ? v : []);
 const uniq = a => [...new Set(a.filter(Boolean))];
 
-/* ---- input checks: null when fine, else { field, message } ---- */
+/* ---- input fields: the schemas the routes read their bodies with (server/app/routes/_body.mjs) ---- */
 
-export function checkText(body) {
-  const t = body?.text;
-  if (typeof t !== "string" || !t.trim()) return { field: "text", message: "text is required" };
-  if (t.length > LIMITS.textChars) return { field: "text", message: `text is at most ${LIMITS.textChars} characters` };
-  return null;
-}
+/** The text of a need: required, at most LIMITS.textChars characters as typed. */
+export const needTextSchema = z
+  .string({ error: "text is required" })
+  .refine(t => t.trim() !== "", { error: "text is required" })
+  .max(LIMITS.textChars, { error: `text is at most ${LIMITS.textChars} characters` });
 
-export function checkJson(body, field, kind) {
-  const v = body?.[field];
-  const ok = kind === "array" ? Array.isArray(v) : v && typeof v === "object" && !Array.isArray(v);
-  if (!ok) return { field, message: `${field} is required (${kind === "array" ? "a list" : "an object"})` };
-  if (JSON.stringify(v).length > LIMITS.jsonChars)
-    return { field, message: `${field} is at most ${LIMITS.jsonChars} characters as JSON` };
-  return null;
+/** A field an AI step takes whole: an object or a list, at most LIMITS.jsonChars characters as JSON. */
+export function jsonFieldSchema(field, kind) {
+  const required = `${field} is required (${kind === "array" ? "a list" : "an object"})`;
+  const whole = kind === "array" ? z.array(z.unknown(), { error: required }) : z.record(z.string(), z.unknown(), { error: required });
+  return whole.refine(v => JSON.stringify(v).length <= LIMITS.jsonChars, {
+    error: `${field} is at most ${LIMITS.jsonChars} characters as JSON`
+  });
 }
 
 /* ---- read-need ---- */

@@ -23,6 +23,8 @@
 
 import { createHash } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf } from "../_body.mjs";
+import { REASONS_LIMITS, reasonsBodySchema } from "./_ai-reasons-body.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 import { dropNullKeys, fold, holdsInstruction } from "./_ai-formula.mjs";
 import { productName } from "../../../settings/load.mjs";
@@ -31,27 +33,7 @@ const STEP = "write-reasons";
 /** Under the 20 s the screen allows, with room for the route's own work. Tests shorten it. */
 export const REASONS_TIMING = { timeoutMs: 18000 };
 export const REASONS_CACHE_MS = 60000;
-export const REASONS_LIMITS = Object.freeze({
-  bodyChars: 200000,
-  titleChars: 200,
-  criteria: 40,
-  nameChars: 120,
-  critTextChars: 2000,
-  levels: 11,
-  levelChars: 300,
-  reasons: 500,
-  ids: 40,
-  newWords: 10,
-  newChars: 200,
-  reasonChars: 1000,
-  texts: 3,
-  added: 3,
-  addChars: 600,
-  whyChars: 300,
-  from: 5,
-  fromChars: 200,
-  minReasons: 3
-});
+export { REASONS_LIMITS, reasonsBodySchema } from "./_ai-reasons-body.mjs";
 const L = REASONS_LIMITS;
 const LOG = "[app:v3-ai-reasons]";
 
@@ -498,54 +480,8 @@ export function keptBySafeList(text) {
 
 /* ---- the request ---- */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
-const str = (v, max) => typeof v === "string" && v.length <= max;
-const strList = (v, n, max) => Array.isArray(v) && v.length <= n && v.every(x => str(x, max));
 
 /** null when fine, else { field, message } for a 400. */
-export function checkReasonsBody(b) {
-  if (!isObj(b)) return { field: null, message: "the body is an object { need, reasons }" };
-  if (JSON.stringify(b).length > L.bodyChars)
-    return { field: null, message: `the body is at most ${L.bodyChars} characters as JSON` };
-  const n = b.need;
-  if (!isObj(n)) return { field: "need", message: "need is an object { title, criteria }" };
-  if (!str(n.title, L.titleChars))
-    return { field: "need.title", message: `need.title is a text of at most ${L.titleChars} characters` };
-  if (!Array.isArray(n.criteria) || n.criteria.length > L.criteria)
-    return { field: "need.criteria", message: `need.criteria is a list of at most ${L.criteria}` };
-  for (const c of n.criteria) {
-    if (!isObj(c) || !str(c.id, 80) || !c.id.trim() || !str(c.name, L.nameChars) || !c.name.trim())
-      return { field: "need.criteria", message: "each criterion has an id and a name" };
-    if (c.kind !== "must" && c.kind !== "nice")
-      return { field: "need.criteria", message: 'each criterion has kind "must" or "nice"' };
-    if (c.text != null && !str(c.text, L.critTextChars))
-      return { field: "need.criteria", message: `a criterion text is at most ${L.critTextChars} characters` };
-    if (
-      c.levels != null &&
-      !(
-        Array.isArray(c.levels) &&
-        c.levels.length <= L.levels &&
-        c.levels.every(x => str(x, L.levelChars) || (isObj(x) && str(x.t ?? "", L.levelChars)))
-      )
-    )
-      return { field: "need.criteria", message: "levels is a short list of texts" };
-  }
-  if (new Set(n.criteria.map(c => c.id)).size !== n.criteria.length)
-    return { field: "need.criteria", message: "two criteria share an id" };
-  if (!Array.isArray(b.reasons) || !b.reasons.length || b.reasons.length > L.reasons)
-    return { field: "reasons", message: `reasons is a list of 1 to ${L.reasons}` };
-  for (const r of b.reasons) {
-    if (!isObj(r) || (r.kind !== "yes" && r.kind !== "no"))
-      return { field: "reasons", message: 'each reason has kind "yes" or "no"' };
-    for (const k of ["good", "weak"])
-      if (r[k] != null && !strList(r[k], L.ids, 80))
-        return { field: "reasons", message: `${k} is a list of criterion ids` };
-    if (r.new != null && !strList(r.new, L.newWords, L.newChars))
-      return { field: "reasons", message: `new is a list of at most ${L.newWords} texts` };
-    if (r.text != null && !str(r.text, L.reasonChars))
-      return { field: "reasons", message: `text is at most ${L.reasonChars} characters` };
-  }
-  return null;
-}
 
 /** The task input: only these fields. */
 export function reasonsInput(b, today) {
@@ -828,9 +764,7 @@ export const routes = [
     path: "/api/v3/ai-reasons",
     handler: async ctx => {
       await caller(ctx);
-      const b = await ctx.readJson();
-      const bad = checkReasonsBody(b);
-      if (bad) ctx.fail("invalid", bad.message, bad.field);
+      const b = await bodyOf(ctx, reasonsBodySchema);
       const input = reasonsInput(b, new Date().toISOString().slice(0, 10));
       const key = keyOf(input);
       const hit = fromCache(key);
