@@ -10,7 +10,7 @@ export let AiBadge;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function (root) {
+  (function () {
     "use strict";
     const SAMPLE_LINE = "Sample answer: no AI is connected.";
     const esc = s =>
@@ -25,5 +25,5 @@ export function start() {
       if (html) el.insertAdjacentHTML("afterend", html);
     }
     AiBadge = { SAMPLE_LINE, badge, place };
-  })(typeof window !== "undefined" ? window : globalThis);
+  })();
 }

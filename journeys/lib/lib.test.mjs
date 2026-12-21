@@ -258,3 +258,10 @@ test("a scratch database name has the prefix, and only this machine is reached",
   assert.throws(() => assertLocal("postgres://u@db.example.com:5432/x"), /not this machine/);
   assert.throws(() => assertLocal("not a url"), /not a valid URL/);
 });
+
+test("plant reads the people document's shape from the page's data file, a module that main.js starts", async () => {
+  const { pageDataShape } = await import("./plant.mjs");
+  const D = pageDataShape();
+  for (const part of ["note", "need", "criteria", "people"]) assert.ok(part in D, `the data file's ${part}`);
+  assert.ok(Array.isArray(D.people) && D.people.length > 0, "the page's people");
+});

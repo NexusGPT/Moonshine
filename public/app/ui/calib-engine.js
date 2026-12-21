@@ -28,7 +28,7 @@ export { engine as CalibEngine };
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function (root) {
+  (function () {
     "use strict";
     /* the product's name of the settings (ui/words.js), in the words a person reads; the product's own name where no page set one */
     const PN = () => (APPBRAND && APPBRAND.name) || "Moonshine";
@@ -1152,5 +1152,5 @@ export function start() {
 
     const CalibEngine = { create, score, rank, words, CalibError, version: "1" };
     engine = CalibEngine;
-  })(typeof window !== "undefined" ? window : typeof globalThis !== "undefined" ? globalThis : this);
+  })();
 }

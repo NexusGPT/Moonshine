@@ -5,7 +5,6 @@
    Run: node --test public/app/ui/search-place.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";

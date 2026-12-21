@@ -194,7 +194,7 @@ export function pageDataShape(root = REPO) {
   const file = path.join(root, "public", "app", "_data", "data.js");
   const sandbox = { window: {} };
   vm.runInNewContext(moduleAsScript(readFileSync(file, "utf8")), sandbox, { filename: file, timeout: 2000 });
-  const D = sandbox.DATA;
+  const D = sandbox.window.DATA;
   if (!D || typeof D !== "object") throw new Error(`plant: ${path.relative(root, file)} defines no DATA`);
   return JSON.parse(JSON.stringify(D));
 }

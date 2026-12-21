@@ -12,7 +12,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import fs from "node:fs";
 import vm from "node:vm";
 import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 

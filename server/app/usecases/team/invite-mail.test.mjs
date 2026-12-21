@@ -13,7 +13,6 @@ import http from "node:http";
 import net from "node:net";
 import tls from "node:tls";
 import path from "node:path";
-import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";

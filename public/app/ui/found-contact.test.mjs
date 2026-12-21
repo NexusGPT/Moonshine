@@ -4,7 +4,6 @@
    Run: node --test public/app/ui/found-contact.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";

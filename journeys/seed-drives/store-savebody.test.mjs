@@ -1,6 +1,3 @@
-// save sends the list AS READ plus uids, never the page's live list. The real store.js in a node vm; the server is a stand-in (named) that records every
-// PUT body and answers, per case, 200, 409 with { current }, 503 or 426. Last line "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";

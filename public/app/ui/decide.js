@@ -21,7 +21,7 @@ export let AppDecide;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function (root) {
+  (function () {
     "use strict";
     const D = {};
     const fold = s =>
@@ -451,5 +451,5 @@ export function start() {
     });
     AppDecide = D;
     if (typeof module !== "undefined" && module.exports) module.exports = D;
-  })(typeof window !== "undefined" ? window : globalThis);
+  })();
 }

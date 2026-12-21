@@ -1,9 +1,3 @@
-// node journeys/v3/store-merge.test.mjs [<a store.js>]   The three-way merge of store.js (AppStore.merge) on lists merged by place (lane run-chips,
-// Owner's fault: a page that read 9 needs made a tenth while the store lost the 9; merge(base 9, mine 10, theirs 0) let the side
-// that removed win and dropped the new need. Rule: when one side lost items by place and the other side ADDED items after the base's end, the added
-// items are kept, in both directions; with nobody adding, the side that removed still wins (today's behaviour). store.js runs in a vm with ?nostore=1
-// (it asks nothing). Last line: "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";

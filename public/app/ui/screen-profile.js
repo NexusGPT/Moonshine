@@ -154,9 +154,9 @@ export function start() {
     const SECS = ["about", "exp", "edu", "cert", "skills", "lang"];
     const hitsOf = (K, cid) => {
       const M = cid && data(K).model,
-        c = M && M.crit.find(x => x.id === cid),
+        c = M?.crit.find(x => x.id === cid),
         rule = c && M.ruleOf ? M.ruleOf(c) : null,
-        parts = ((rule && rule.parts) || []).filter(pt => pt && pt.kind !== "read");
+        parts = (rule?.parts || []).filter(pt => pt && pt.kind !== "read");
       const words = [
         ...new Set(
           parts
@@ -234,7 +234,7 @@ export function start() {
     const rec = (K, p, w) => {
       const k = String(data(K).ui.open != null ? data(K).ui.open : 0),
         all = p.pf && typeof p.pf === "object" ? p.pf : null;
-      if (all && all[k]) return all[k];
+      if (all?.[k]) return all[k];
       if (!w) return NIL;
       const r = JSON.parse(JSON.stringify(NIL));
       (p.pf = all || {})[k] = r;
@@ -311,15 +311,15 @@ export function start() {
     const RL = K => !!data(K).real;
     const canC = (K, p) => {
       const X = data(K);
-      return !X.canContact || X.canContact(p) !== false;
+      return X.canContact?.(p) !== false;
     };
     const NOW_OFF = "Writing to the CRM is not on yet";
     /* Writing a person to the CRM (real mode): GET /api/v3/crm/write says whether the CRM connector can write ({ enabled, reason }), asked once
      per page load; "Add to the CRM" is on only then. A click posts one candidate record; the answer { written, crmId } (or 409 { exists, crmId })
      becomes the person's own CRM record p.bo, saved with "data". */
     const CW = "/api/v3/crm/write";
-    const cwOn = () => !!(S.cw && S.cw.enabled),
-      cwWhy = () => (S.cw && S.cw.reason ? S.cw.reason : NOW_OFF);
+    const cwOn = () => !!S.cw?.enabled,
+      cwWhy = () => (S.cw?.reason ? S.cw.reason : NOW_OFF);
     const cwAsk = K => {
       if (S.cw) return;
       S.cw = { enabled: false, reason: NOW_OFF, wait: true };
@@ -406,19 +406,18 @@ export function start() {
           if (document.querySelector(".o01pf-page")) again(K);
         });
     }
-    const inB = (K, p) =>
-      RL(K) ? !!(p && p.bo && p.bo.id) : rec(K, p).bo || ranked(K).indexOf(p) % 3 === 1 || pst(K, p) >= 5;
+    const inB = (K, p) => (RL(K) ? !!p?.bo?.id : rec(K, p).bo || ranked(K).indexOf(p) % 3 === 1 || pst(K, p) >= 5);
     const me = n => n.own.find(b => b.me) || n.own[0];
     /* fix2: a marked passage lands just under the section links, whose height grows when the marked-passages bar takes its own line. */
     const jumpH = r => {
-      const j = r && r.querySelector(".o01pf-jump");
+      const j = r?.querySelector(".o01pf-jump");
       return Math.max(60, (j ? j.getBoundingClientRect().height : 44) + 16);
     };
     const plural = (v, w) => `${v} ${w}${v === 1 ? "" : "s"}`;
     /* One redraw that keeps the place: the scroll of the page and of the right column, no entrance animation. */
     const again = (K, o = {}) => {
       const r = document.querySelector("#view .scr"),
-        pn = r && r.querySelector("[data-pf-pane]");
+        pn = r?.querySelector("[data-pf-pane]");
       S.top = r ? r.scrollTop : 0;
       S.ptop = pn ? pn.scrollTop : 0;
       S.keep = !o.fresh;
@@ -611,8 +610,7 @@ export function start() {
     /* A criterion with no read part is "computed"; one with a read part is "judged by the decision model"
      when its answer is there, "not judged yet" before. No language model reads or scores a person, and this screen never invents a level. */
     const how0 = r => {
-      const ps =
-        r && r.r && Array.isArray(r.r.parts) ? r.r.parts.filter(o => o && o.kind === "read" && !o.skipped) : [];
+      const ps = r?.r && Array.isArray(r.r.parts) ? r.r.parts.filter(o => o && o.kind === "read" && !o.skipped) : [];
       return !ps.length ? "computed" : ps.some(o => o.pending) ? "not judged yet" : "judged by the decision model";
     };
     const how = r => how0(r);
@@ -630,7 +628,7 @@ export function start() {
     function onReadings(e) {
       const K = APP,
         page = document.querySelector(".o01pf-page");
-      if (!K || !page || !e || !e.detail) return;
+      if (!K || !page || !e?.detail) return;
       const p = cur(K);
       if (!p || e.detail.id !== p.id) return;
       const X = data(K),
@@ -783,7 +781,7 @@ export function start() {
       const I = O01INBOX,
         K = APP;
       try {
-        if (I && I.waitingIds && K) I.waitingIds(K);
+        if (I?.waitingIds && K) I.waitingIds(K);
       } catch (e) {
         /* the Inbox draws its own error */
       }
@@ -804,7 +802,7 @@ export function start() {
         done = Math.max(0, +q.done || 0),
         dry = Array.isArray(th.dry) ? th.dry : [];
       const msgs = [
-        ...th.replies.filter(r => r && r.text).map(r => ({ them: true, t: r.text, at: r.at })),
+        ...th.replies.filter(r => r?.text).map(r => ({ them: true, t: r.text, at: r.at })),
         ...dry.map(x => ({ t: typeof x === "string" ? x : x.t, at: x.at }))
       ].sort((a, b) => String(a.at || "").localeCompare(String(b.at || "")));
       const steps = Array.from(
@@ -947,16 +945,16 @@ export function start() {
         .then(r => {
           S.hist[id] =
             !r || r.available === false
-              ? { st: "off", reason: String((r && r.reason) || "no answer") }
+              ? { st: "off", reason: String(r?.reason || "no answer") }
               : { st: "ok", lines: (Array.isArray(r.history) ? r.history : []).slice(0, 50) };
         })
         .catch(e => {
-          S.hist[id] = { st: "off", reason: String((e && e.message) || e) };
+          S.hist[id] = { st: "off", reason: String(e?.message || e) };
         })
         .finally(() => {
           const pn = document.querySelector(".o01pf-page [data-pf-pane]"),
             p = cur(K);
-          if (pn && S.tab === "crm" && p && p.bo && p.bo.id === id) {
+          if (pn && S.tab === "crm" && p?.bo && p.bo.id === id) {
             const t = pn.scrollTop;
             pn.innerHTML = realCrm(K, data(K), p);
             if (K.icons) K.icons();
@@ -971,7 +969,7 @@ export function start() {
       const f = (l, v) =>
           `<div><small>${l}</small><b class="e" data-tip="${K.esc(String(v).replace(/<[^>]+>/g, ""))}">${v}</b></div>`,
         ns = "Not stated";
-      if (!bo || !bo.id) {
+      if (!bo?.id) {
         cwAsk(K);
         const fs = cwFields(p),
           on = cwOn() && !S.cwBusy;
@@ -981,7 +979,7 @@ export function start() {
       <button class="btn pri o01pf-wide" ${on ? "data-pf-crm" : `disabled data-tip="${K.esc(S.cwBusy ? "Writing to the CRM" : cwWhy())}"`}>${K.ic(S.cwBusy ? "loader" : "plus")}Add to the CRM</button>`;
       }
       const num = String(bo.id).split(":").pop(),
-        st = bo.state && bo.state.label ? bo.state.label : ns,
+        st = bo.state?.label ? bo.state.label : ns,
         since = DAYF(bo.since),
         kind = bo.kind === "consultant" ? "Consultant" : bo.kind === "candidate" ? "Candidate" : ns;
       const h = S.hist[bo.id];
@@ -992,10 +990,10 @@ export function start() {
           : h.st === "off"
             ? `<div class="o01pf-bn" data-pf-boff>${K.ic("circle-alert")}<span>The CRM did not answer: ${K.esc(h.reason)}</span><span class="sp"></span><button class="btn sm" data-pf-hist>${K.ic("refresh-cw")}Try again</button></div>`
             : h.lines.length
-              ? `<ol class="o01pf-tl sm" data-pf-hl>${h.lines.map(x => `<li><span class="o01pf-dot t-mute">${K.ic("history")}</span><div><b>${K.esc((x.type && x.type.label) || "Action")}</b>${x.text ? `<small>${K.esc(x.text)}</small>` : ""}</div><time>${K.esc(DAYF(x.date) || "")}</time></li>`).join("")}</ol>`
+              ? `<ol class="o01pf-tl sm" data-pf-hl>${h.lines.map(x => `<li><span class="o01pf-dot t-mute">${K.ic("history")}</span><div><b>${K.esc(x.type?.label || "Action")}</b>${x.text ? `<small>${K.esc(x.text)}</small>` : ""}</div><time>${K.esc(DAYF(x.date) || "")}</time></li>`).join("")}</ol>`
               : `<p class="muted o01pf-hw">No history in the CRM for this person</p>`;
       return `<div class="o01pf-bh"><span class="tile t-ink">${K.ic("database")}</span><span class="t"><b>${kind === "Consultant" ? "Consultant record" : "Candidate record"}</b><small><span class="num" data-pf-bno>${K.esc(num)}</span>${since ? ` · in the CRM since ${K.esc(since)}` : ""}</small></span></div>
-      <div class="o01pf-bf">${f("Name", E(p.name || ns))}${f("Current title", E(pos.title || p.headline || ns))}${f("Company", E(pos.company || ns))}${f("Place", E(K.city(p) || p.location || ns))}${f("Languages", (p.languages || []).length ? (p.languages || []).length + " listed" : ns)}${f("Source", "CRM")}${f("Availability", K.esc(bo.availability != null && bo.availability !== "" ? String(bo.availability) : ns))}${f("Owner", K.esc(bo.owner && bo.owner.name ? bo.owner.name : ns))}${f("Status in the CRM", K.esc(st))}</div>
+      <div class="o01pf-bf">${f("Name", E(p.name || ns))}${f("Current title", E(pos.title || p.headline || ns))}${f("Company", E(pos.company || ns))}${f("Place", E(K.city(p) || p.location || ns))}${f("Languages", (p.languages || []).length ? (p.languages || []).length + " listed" : ns)}${f("Source", "CRM")}${f("Availability", K.esc(bo.availability != null && bo.availability !== "" ? String(bo.availability) : ns))}${f("Owner", K.esc(bo.owner?.name ? bo.owner.name : ns))}${f("Status in the CRM", K.esc(st))}</div>
       <div class="o01pf-lab"><b>History in the CRM</b></div>${hist}`;
     }
     /* The team notes on a person live in the document ui.person, field notes, under the key the Person page uses (nkey there: in real mode
@@ -1007,13 +1005,7 @@ export function start() {
       return d;
     };
     const nkey = (K, p) =>
-      !data(K).real
-        ? K.idx(p)
-        : p.bo && p.bo.id
-          ? p.bo.id
-          : p.id != null && p.id !== ""
-            ? "id:" + p.id
-            : "place:" + K.idx(p);
+      !data(K).real ? K.idx(p) : p.bo?.id ? p.bo.id : p.id != null && p.id !== "" ? "id:" + p.id : "place:" + K.idx(p);
     const ini2 = s =>
       String(s || "?")
         .split(/[\s@._-]+/)
@@ -1022,7 +1014,7 @@ export function start() {
         .map(w => w[0].toUpperCase())
         .join("") || "?";
     const isMe = by => {
-      const m = AppStore && AppStore.me();
+      const m = AppStore?.me();
       if (!m || !by || typeof by !== "object") return false;
       return by.userId != null && m.userId != null
         ? String(by.userId) === String(m.userId)
@@ -1036,7 +1028,7 @@ export function start() {
       }
       if (isMe(by)) return me(n);
       const mail = String(by.email || "").toLowerCase(),
-        team = ((TEAM || {}).members || []).concat(n.own),
+        team = (TEAM?.members || []).concat(n.own),
         b = team.find(o => o && (by.name ? o.n === by.name : mail && String(o.email || "").toLowerCase() === mail));
       const nm = b ? b.n : by.name || (mail ? mail.split("@")[0] : "A colleague");
       return b ? { ...b, me: false } : { n: nm, i: ini2(nm) };
@@ -1056,7 +1048,7 @@ export function start() {
         if (seen.has(k)) return;
         seen.add(k);
         const by = x && typeof x === "object" ? x.by : null,
-          at = x && x.at;
+          at = x?.at;
         out.push({ w: author(X.open, by), t, at, d: at ? when(at) : "Just now" });
       });
       return out.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
@@ -1165,7 +1157,7 @@ export function start() {
       const r = S.rs,
         L = S.rsLine,
         RS = O01REASON;
-      if (!r || !L || !RS || !RS.valid(L.get())) return;
+      if (!r || !L || !RS?.valid(L.get())) return;
       RS.save(data(K).open, p, r.kind, L.get());
       S.rs = null;
       if (r.kind === "yes") {
@@ -1254,7 +1246,7 @@ export function start() {
       },
       mount(root, K) {
         fitAlso(root);
-        if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitAlso(root));
+        if (document.fonts?.ready) document.fonts.ready.then(() => fitAlso(root));
         if (!O01PFFIT) {
           O01PFFIT = true;
           window.addEventListener("resize", () => {
@@ -1288,13 +1280,7 @@ export function start() {
         }
         /* Escape typed in the reason box closes the line (the shell gives no Escape from a text box to esc(K)); the line's own menu closes first in reason.js */
         root.addEventListener("keydown", e => {
-          if (
-            e.key !== "Escape" ||
-            e.defaultPrevented ||
-            !S.rs ||
-            !(e.target.closest && e.target.closest("[data-pf-rs]"))
-          )
-            return;
+          if (e.key !== "Escape" || e.defaultPrevented || !S.rs || !e.target.closest?.("[data-pf-rs]")) return;
           e.preventDefault();
           e.stopPropagation();
           S.rs = null;
@@ -1409,7 +1395,7 @@ export function start() {
             again(K);
             if (on) {
               const r = document.querySelector("#view .scr"),
-                h = r && r.querySelector(".o01pf-prof .o01pf-hit");
+                h = r?.querySelector(".o01pf-prof .o01pf-hit");
               if (h) {
                 h.classList.add("o01pf-cur");
                 r.scrollTo({
@@ -1558,7 +1544,7 @@ export function start() {
             if (cur(K) === p && document.querySelector(".o01pf-page")) again(K);
           };
           if (t.hasAttribute("data-pf-hist")) {
-            if (p.bo && p.bo.id) {
+            if (p.bo?.id) {
               loadHist(K, p.bo.id);
               const pn = root.querySelector("[data-pf-pane]");
               if (pn) {
@@ -1677,7 +1663,7 @@ export function start() {
               if (ta) ta.focus();
               return;
             }
-            const m = AppStore && AppStore.me(),
+            const m = AppStore?.me(),
               D = UPN().notes,
               nk = nkey(K, p);
             (D[nk] = Array.isArray(D[nk]) ? D[nk] : []).unshift({

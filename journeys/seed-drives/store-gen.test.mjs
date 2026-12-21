@@ -1,8 +1,3 @@
-// A page of the NEW code starts a save while the server is the one of before or is restarting (the PUT fails: 503); the
-// retry reaches the new server. store.js builds the body again at each PUT, so the retry carries gen too and the new route (its own refuseOld)
-// accepts it. The real store.js runs in a vm; the server is a stand-in that answers 503 first, then applies the route's refuseOld. Last line
-// "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";

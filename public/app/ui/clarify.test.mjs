@@ -1,7 +1,6 @@
 // Invented hiring brief. Exercise the browser module without a live reader.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 

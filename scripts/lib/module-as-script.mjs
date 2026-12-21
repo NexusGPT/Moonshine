@@ -10,7 +10,7 @@ export function moduleAsScript(source) {
   const exported = [];
   const renamed = [];
   const imported = [];
-  let s = source.replace(/^import \{([^}]*)\} from "[^"]+";\n/gm, (m, names) => {
+  let s = source.replace(/^import \{([^}]*)\} from "[^"]+";\n/gm, (_match, names) => {
     imported.push(
       ...names
         .split(",")
@@ -19,11 +19,11 @@ export function moduleAsScript(source) {
     );
     return "";
   });
-  s = s.replace(/^export let ([^;]+);\n/gm, (m, names) => {
+  s = s.replace(/^export let ([^;]+);\n/gm, (_match, names) => {
     exported.push(...names.split(",").map(n => n.trim()));
     return "";
   });
-  s = s.replace(/^export \{ (\w+) as (\w+) \};\n/gm, (m, local, name) => {
+  s = s.replace(/^export \{ (\w+) as (\w+) \};\n/gm, (_match, local, name) => {
     renamed.push([local, name]);
     return "";
   });

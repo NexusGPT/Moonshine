@@ -68,7 +68,7 @@ store.start();
 if (AppStore && !AppStore.off && AppStore.error() === "the state answered 401") {
   document.documentElement.style.visibility = "hidden";
   location.replace("/app/welcome/index.html");
-} else if (AppStore && !AppStore.off && APPBOOT && APPBOOT.signin && APPBOOT.signin.status === 200) {
+} else if (AppStore && !AppStore.off && APPBOOT?.signin && APPBOOT.signin.status === 200) {
   /* a session with no team yet (the start read's sign-in part says "first sign-in") goes to Welcome's "Name your team" */
   const WS = APPBOOT.signin.body,
     WD = WS && (WS.data || WS);
@@ -83,7 +83,7 @@ window.addEventListener("pageshow", e => {
 });
 words.start();
 /* the page title is the product name of the settings */
-if (APPBRAND && APPBRAND.name) document.title = APPBRAND.name;
+if (APPBRAND?.name) document.title = APPBRAND.name;
 kitBrand.start();
 aiBadge.start();
 aiSampleLine.start();
@@ -94,7 +94,7 @@ logosIndex.start();
 decide.start();
 data.start();
 // the invented copy of the CRM, read only in the page's own sample mode
-if (!O01MODE || O01MODE.mode !== "real") (await import("./copy-sample.js")).start();
+if (O01MODE?.mode !== "real") (await import("./copy-sample.js")).start();
 copy.start();
 flow.start();
 linker.start();
