@@ -7,7 +7,7 @@
    REAL: the need of the data and its client, the ten people (names, photos, companies, stages), the members.
    SAMPLE: every other sequence, message text and ready sequence. The overview's figures are x.sequences' own (sequence-figures.js). */
 import { AppStore } from "./store.js";
-import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
+import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
 import { O01CLOCK, O01LOGO, O01X } from "./data.js";
 import { O01REASON } from "./reason.js";
@@ -775,7 +775,7 @@ export function start() {
       const k = (ic, l, n, x, t = "") =>
         `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
       return `<section class="card o01sq-ov"><div class="o01sq-ks">
-        ${k("users", "People", ppl, `in ${S.length} sequences`)}
+        ${k("users", "People", ppl, `in ${plural(S.length, "sequence")}`)}
         ${k("send", "Steps sent", F.sent30, `in 30 days${dryNote()}`)}
         ${k("reply", K.esc(AW.stage(3)), rep, `${Math.round((rep / Math.max(1, ppl)) * 100)}% of the people`, "up")}
         ${k("clock", "Due " + plan(0).day.toLowerCase(), F.due[7] + (plan(0).day === "Today" ? 0 : F.due[8]), "next at " + plan(0).at)}</div>

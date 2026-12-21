@@ -3,14 +3,15 @@
    The database part makes its own scratch database ms_scratch_sample_data_t<pid> on the server DATABASE_URL names,
    runs the script twice and drops it; it is skipped, with the reason, when that server does not answer. */
 
-import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pageVersions } from "../../journeys/lib/plant.mjs";
+import { daysFrom, movedBy, SAMPLE_DAY } from "../../scripts/seed-sample.mjs";
 import { testDatabaseUrl } from "../../server/app/db/test-server.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -136,6 +137,11 @@ test("the seed writes the documents on an empty database, reports the figures, a
         true,
         "a search's name is written as name"
       );
+      assert.equal(
+        rows.find((/** @type {{ key: string }} */ r) => r.key === "x.needs").value.d[0].closes,
+        movedBy(docs["x.needs"].d[0].closes, daysFrom(new Date())),
+        "the need's closing day is moved to the day of the write"
+      );
     } finally {
       await db.end();
     }
@@ -172,4 +178,55 @@ test("a database that already holds a page document is left as it is", {
 
 test.after(async () => {
   if (typeof admin !== "string") await admin.end();
+});
+
+test("the sample's dates move from its own day to the day of the write, each in the form it was written", () => {
+  const days = daysFrom(new Date("2026-12-22T15:00:00Z"));
+  assert.equal(days, 14);
+  assert.equal(daysFrom(new Date(`${SAMPLE_DAY}T12:00:00Z`)), 0);
+  assert.equal(daysFrom(new Date("2026-12-21T23:30:00Z")), 14, "00:30 in Brussels is the next day there");
+  for (const [was, now] of [
+    ["2026-12-07T07:00:00.000Z", "2026-12-21T07:00:00.000Z"],
+    ["2026-12-01T07:00:00Z", "2026-12-15T07:00:00Z"],
+    ["2026-12-07", "2026-12-21"],
+    ["18 December", "1 January"],
+    ["Once, 2 December", "Once, 16 December"],
+    ["09:00", "09:00"],
+    ["Today", "Today"],
+    ["available from February", "available from February"]
+  ])
+    assert.equal(movedBy(was, days), now, was);
+  assert.deepEqual(
+    movedBy({ a: ["3 January"], n: 5 }, -30),
+    { a: ["4 December"], n: 5 },
+    "a day of January is of the next year"
+  );
+  assert.equal(movedBy("18 December", 0), "18 December");
+});
+
+test("the sample sequence's runs are in the sequences job's shape, and the people who wrote back in the Inbox are stopped as replied", () => {
+  const { list, enrolled, runs } = docs["x.sequences"].d;
+  const seq = list[0];
+  assert.deepEqual(Object.keys(runs), [seq.id], "runs[<sequence>][<person>] (server/app/schedule/sequences.mjs)");
+  const mine = runs[seq.id];
+  for (const [person, run] of Object.entries(mine)) {
+    assert.ok(enrolled[seq.id].includes(person), `${person} is enrolled`);
+    for (const [i, step] of Object.entries(run.steps)) {
+      assert.equal(step.ch, seq.steps[Number(i)].ch, `${person} step ${i}: the channel of the sequence's step`);
+      assert.match(step.at, /^\d{2}:\d{2}$/, `${person} step ${i}: at is the hour`);
+      assert.ok(!Number.isNaN(Date.parse(step.on)), `${person} step ${i}: on is the day it went`);
+    }
+  }
+  const sent = Object.values(mine).reduce((n, r) => n + Object.keys(r.steps).length, 0);
+  assert.equal(sent, seq.sent, "the steps recorded are the sequence's sent");
+  const wrote = Object.values(docs["x.inbox"].d.c)
+    .filter(t => (t.msgs ?? []).some((/** @type {{ by: unknown }} */ m) => m.by === "them"))
+    .map(t => t.who.replace(/^id:/, ""))
+    .filter(p => enrolled[seq.id].includes(p))
+    .sort();
+  const stopped = Object.keys(mine)
+    .filter(p => mine[p].stopped === "replied")
+    .sort();
+  assert.deepEqual(stopped, wrote);
+  assert.equal(seq.replied, stopped.length);
 });

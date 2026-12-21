@@ -12,7 +12,7 @@
         "state": "active",
         "people": 6,
         "sent": 6,
-        "replied": 2,
+        "replied": 3,
         "real": true,
         "ready": "Specific mission",
         "steps": [
@@ -39,61 +39,78 @@
       "s1": ["sample-1", "sample-2", "sample-3", "sample-4", "sample-5", "sample-6"]
     },
     "runs": {
-      "sample-1": {
-        "steps": {
-          "0": {
-            "ch": "msg",
-            "at": "2026-12-03T09:00:00.000Z",
-            "on": true,
-            "dry": true
+      "s1": {
+        "sample-1": {
+          "steps": {},
+          "stopped": "replied"
+        },
+        "sample-2": {
+          "steps": {
+            "0": {
+              "ch": "msg",
+              "at": "09:00",
+              "on": "2026-12-03T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            }
           },
-          "1": {
-            "ch": "out",
-            "at": "2026-12-07T09:00:00.000Z",
-            "on": true,
-            "dry": true
-          }
+          "stopped": "replied"
         },
-        "stopped": null
-      },
-      "sample-2": {
-        "steps": {
-          "0": {
-            "ch": "msg",
-            "at": "2026-12-04T09:00:00.000Z",
-            "on": true,
-            "dry": true
+        "sample-3": {
+          "steps": {
+            "0": {
+              "ch": "msg",
+              "at": "09:00",
+              "on": "2026-12-04T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            }
           },
-          "1": {
-            "ch": "out",
-            "at": "2026-12-07T09:00:00.000Z",
-            "on": true,
-            "dry": true
-          }
+          "stopped": "replied"
         },
-        "stopped": "replied"
-      },
-      "sample-3": {
-        "steps": {
-          "0": {
-            "ch": "msg",
-            "at": "2026-12-05T09:00:00.000Z",
-            "on": true,
-            "dry": true
-          }
+        "sample-4": {
+          "steps": {
+            "0": {
+              "ch": "msg",
+              "at": "09:00",
+              "on": "2026-12-03T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            },
+            "1": {
+              "ch": "out",
+              "at": "09:00",
+              "on": "2026-12-07T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            }
+          },
+          "stopped": null
         },
-        "stopped": null
-      },
-      "sample-4": {
-        "steps": {
-          "0": {
-            "ch": "msg",
-            "at": "2026-12-06T09:00:00.000Z",
-            "on": true,
-            "dry": true
-          }
+        "sample-5": {
+          "steps": {
+            "0": {
+              "ch": "msg",
+              "at": "09:00",
+              "on": "2026-12-04T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            }
+          },
+          "stopped": null
         },
-        "stopped": null
+        "sample-6": {
+          "steps": {
+            "0": {
+              "ch": "msg",
+              "at": "09:00",
+              "on": "2026-12-07T08:00:00.000Z",
+              "by": "timer",
+              "dry": true
+            }
+          },
+          "stopped": null
+        }
       }
     },
     "tests": []

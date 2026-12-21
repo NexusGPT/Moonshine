@@ -6,7 +6,7 @@
    SAMPLE: the counts of each need for this week, the week before, the selected people and the replies waiting per member,
    the closed needs, the CRM share of the needs other than the first, the dates of the replies. */
 import { AppStore } from "./store.js";
-import { APPSERVICE, APPWORDS } from "./words.js";
+import { APPSERVICE, APPWORDS, plural } from "./words.js";
 import { O01LOGO, O01ME, O01NEEDSHUT, O01X } from "./data.js";
 import { O01FLOW } from "./flow.js";
 import { O01NEED, O01NEEDPPL } from "./screen-need.js";
@@ -559,7 +559,7 @@ export function start() {
         ];
         leg = `<span><i style="background:var(--chart)"></i><em class="nm" data-tip="${APPSERVICE.searchHead}">${APPSERVICE.searchHead}</em><b class="num">${layers[0].v[0]}</b></span><span><i style="background:#374151"></i><em class="nm" data-tip="CRM">CRM</em><b class="num">${bo[0]}</b></span>`;
       }
-      return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${X.count(X.needs)} needs · ${perL().toLowerCase()}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
+      return `<div class="mh"><h3>Team funnel</h3><span class="muted o01ds-hm">${plural(X.count(X.needs), "need")} · ${perL().toLowerCase()}</span><span class="sp"></span><span class="o01leg o01ds-leg">${leg}</span>
         <div class="o01seg o01ds-sp" data-tip="Split the ribbon">${[
           ["client", "Client"],
           ["source", "Source"]

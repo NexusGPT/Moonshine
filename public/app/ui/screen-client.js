@@ -5,7 +5,7 @@
    The contract of the eight other tabs is O01CLIENT (below). It is frozen: a part may gain an option, never lose one.
    New classes carry the prefix o01cl2- (o01cl- is the side bar's); the cards reuse the need page's classes (o01nt-cd, o01nt-ch, o01nt-props, o01nt-none, o01nt-sk). */
 import { AppStore } from "./store.js";
-import { APPBRAND } from "./words.js";
+import { APPBRAND, plural } from "./words.js";
 import { O01LOGO, O01NEEDSHUT } from "./data.js";
 import { O01COPY } from "./copy.js";
 import { O01PCOPY } from "./screen-person.js";
@@ -63,7 +63,6 @@ export function start() {
         .toLowerCase()
         .trim();
     const num = v => (+v || 0).toLocaleString("en-US");
-    const plural = (n, w, ws) => `${n} ${n === 1 ? w : ws || w + "s"}`;
     /* ---- dates: a day "2026-12-02" is read as written (no time zone shift) ---- */
     const dayOf = v => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
