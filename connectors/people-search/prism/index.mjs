@@ -147,6 +147,8 @@ export default async function create({ settings = null, env = process.env, db = 
   return {
     label: "Prism",
     connect: {
+      /* the card waits only while none of the keys keyNow reads is there: the server's setting counts (no request) */
+      needsKey: async () => !(await keyNow()),
       async test({ key } = {}) {
         const k = (typeof key === "string" && key.trim()) || (await keyNow());
         if (!k) return { state: "failed", reason: `no key: type the key here, or set ${KEY_VAR} on the server` };

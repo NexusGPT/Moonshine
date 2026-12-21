@@ -10,6 +10,7 @@ import { failOf } from "../../../server/app/found/people-connector.mjs";
 import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE } from "./index.mjs";
 import { photoOf } from "./lib/person.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
+import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
 
@@ -266,4 +267,11 @@ test("busy, so a run waits: 429 too_many_running and rate_limited, 409 search_ru
     await assert.rejects(c.search(q), (e) => e.code === word, `${status} ${code}`);
     S.script.length = 0;
   }
+});
+
+test("the Connections card does not wait for a key the server's setting gives the connector; with none, it waits", async () => {
+  const cardWith = async (e) => cardOf({ kind: "people-search", name: "prism", label: "Prism", dir: new URL(".", import.meta.url).pathname, connector: await create({ settings: {}, env: e }) }, {}, { env: {} });
+  assert.equal((await cardWith(env())).state, STATE_WORDS.connected, `${KEY_VAR} set: the key the connector uses`);
+  const none = env(); delete none[KEY_VAR];
+  assert.equal((await cardWith(none)).state, STATE_WORDS.waits);
 });

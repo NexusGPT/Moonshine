@@ -45,6 +45,8 @@
                                      LinkedIn profile address joins a campaign; another is skipped here, never asked.
      connect.test({ key? })        -> { state: "connected" } when the key opens the account list (GET /accounts): the key alone
                                      is judged, so it is kept before any member has signed in.
+     connect.needsKey()            -> true only while none of the keys below is there (no request), so the card does not wait
+                                     for a key the server's setting already gives.
 
    The key: one typed on this connector's card (the registry's `key`), else the one typed on the people search "prism", else
    the server's setting the people search reads (connectors/people-search/prism/index.mjs settingKey): one key serves both.
@@ -207,6 +209,7 @@ export default function create({ settings = null, env = process.env, db = null, 
   return {
     label: "Prism",
     connect: {
+      needsKey: async () => !(await keyNow()),
       async test({ key: typed } = {}) {
         const k = (filled(typed) && typed.trim()) || (await keyNow());
         if (!k) return { state: "failed", reason: NO_KEY };

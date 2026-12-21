@@ -270,6 +270,30 @@ test("two people of the data with the id a step goes to: the step waits, never p
   assert.equal(runOf(db).held, "two people share this id");
 });
 
+test("a person added on the People screen (ui.people) is one of the people: their step goes; the same id in data is that line, and an id added twice waits", async () => {
+  const added = (...people) => ({ "ui.people": { v: 1, d: { person: null, removed: {}, added: people } }, data: { v: 1, d: { people: [] } } });
+  const db = world({}, added(YSOLDE)), m = messaging();
+  await run(db, m);
+  assert.deepEqual(m.sends.map((x) => x.to), [YSOLDE.email]);
+  const both = world({}, { "ui.people": { v: 1, d: { added: [{ ...YSOLDE, email: "an.older.copy@example.test" }] } } }), m2 = messaging();
+  await run(both, m2);
+  assert.deepEqual(m2.sends.map((x) => x.to), [YSOLDE.email], "the line of data is the person, as the page shows them");
+  const twice = world({}, added(YSOLDE, { ...YSOLDE, email: "another.person@example.test" })), m3 = messaging();
+  await run(twice, m3);
+  assert.equal(m3.sends.length, 0);
+  assert.equal(runOf(twice).held, "two people share this id");
+});
+
+test("a person removed on the People screen gets nothing more: removed wins over data and the People screen's own list", async () => {
+  const removed = { "roster-1": { at: "2026-12-08T10:00:00.000Z" } };
+  for (const more of [{ "ui.people": { v: 1, d: { removed } } }, { "ui.people": { v: 1, d: { added: [YSOLDE], removed } }, data: { v: 1, d: { people: [] } } }]) {
+    const db = world({}, more), m = messaging();
+    await run(db, m);
+    assert.equal(m.sends.length, 0);
+    assert.equal(runOf(db).held, "removed on the People screen");
+  }
+});
+
 test("a person taken out of the sequence after the claim gets nothing: the claim is taken back", async () => {
   const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
   const db = world({}, {}, people), m = messaging(() => { db.doc("x.sequences").d.enrolled.s1 = ["roster-1"]; return { id: "m-1", state: "dry-run" }; });
@@ -630,6 +654,13 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
   assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
 });
 
+test("a person added on the People screen joins the sequence's campaign by their profile link", async () => {
+  const db = campaignWorld({}, {}, [YSOLDE], { "ui.people": { v: 1, d: { added: [YSOLDE] } }, data: { v: 1, d: { people: [] } } }), S = service();
+  const out = await run(db, S);
+  assert.equal(out.ok, true, out.note);
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
+});
+
 test("campaigns obey the live switch: off, nothing starts and the people wait with why; a running campaign is paused, and resumed once it is on", async () => {
   const db = campaignWorld(), S = service(false);
   await run(db, S);
@@ -721,6 +752,15 @@ test("a person the rules of contact refuse after they joined is taken out, with 
   await run(db, S);
   assert.deepEqual(inIt(S), []);
   assert.match(runOf(db).stopped, /contact/i);
+});
+
+test("a person removed on the People screen after they joined is taken out of the campaign, with the switch off too, and their line says so", async () => {
+  const removed = { "ui.people": { v: 1, d: { added: [YSOLDE], removed: { "roster-1": { at: "2026-12-08T10:00:00.000Z" } } } }, data: { v: 1, d: { people: [] } } };
+  const db = campaignWorld({}, { "@campaign": BOUND, "roster-1": { steps: {}, enrolment: "enr_0", to: YSOLDE.linkedin } }, [YSOLDE], removed), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual(inIt(S), []);
+  assert.equal(runOf(db).stopped, "removed on the People screen");
 });
 
 test("what the page took away stops sending: a deleted sequence's campaign is stopped, and a person taken out of a sequence is taken out of its campaign, with the switch off too", async () => {

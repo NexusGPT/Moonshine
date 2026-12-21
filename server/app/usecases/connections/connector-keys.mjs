@@ -46,9 +46,11 @@ async function writeEntry(db, id, entry, by) {
     [KEYS_DOC, JSON.stringify({ [id]: entry }), [], by == null ? null : String(by)]);
 }
 
-/** Does the connector wait for a key: it says so (connect.needsKey), else its window draws a key box. */
-export function needsKey(c) {
+/** Does the connector wait for a key: it says so (connect.needsKey: true or false, or a function that answers it with no outside
+    call, for a connector that also reads a key of its own), else its window draws a key box. A function that throws: it waits. */
+export async function needsKey(c) {
   const said = c.connector && c.connector.connect && c.connector.connect.needsKey;
+  if (typeof said === "function") { try { return (await said.call(c.connector.connect)) !== false; } catch { return true; } }
   if (typeof said === "boolean") return said;
   const file = path.join(c.dir, "connect-window.js");
   return existsSync(file) && /\.keyBox\(/.test(readFileSync(file, "utf8"));
@@ -95,7 +97,7 @@ export async function cardOf(c, doc, { env = process.env, can = [] } = {}) {
   if (k.error) return { ...base, state: STATE_WORDS.failed, reason: k.error, can };
   const test = e.test && typeof e.test === "object" ? e.test : null;
   if (test && test.state === "failed") return { ...base, state: STATE_WORDS.failed, reason: test.reason || "the last test failed", testedAt: test.at ?? null, can };
-  if (!k.key && needsKey(c)) return { ...base, state: STATE_WORDS.waits, can };
+  if (!k.key && (await needsKey(c))) return { ...base, state: STATE_WORDS.waits, can };
   return { ...base, state: STATE_WORDS.connected, ...(test ? { testedAt: test.at ?? null } : {}), can };
 }
 

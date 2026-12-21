@@ -35,7 +35,7 @@ import { contactRules } from "../routes/v3/similar.mjs";
 import { safeKey } from "../routes/v3/state.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { brusselsMinutes } from "../usecases/campaigns/clock.mjs";
-import { KEY, LIMITS, inner, str, ruleOn, needOf, peopleOf, ownersOf, sectorOf, addressOf, valuesOf, ruleOf, contactedElsewhere, ELSEWHERE } from "./sequences.mjs";
+import { KEY, LIMITS, REMOVED, inner, str, ruleOn, needOf, peopleOf, ownersOf, sectorOf, addressOf, valuesOf, ruleOf, contactedElsewhere, ELSEWHERE } from "./sequences.mjs";
 
 export const CAMPAIGN = "@campaign";
 /* this installation's own id, made once on the server: every campaign it makes keeps it in its metadata, and it never touches
@@ -192,7 +192,7 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
     const runs = own(own(D, "runs"), seq) ?? {}, list = own(D?.enrolled, seq), wanted = new Map(), refused = new Map(), blocked = new Set();
     for (const id of (Array.isArray(list) ? list : []).map(String).filter(safeKey)) {
       const p = ctx.people.get(id), r = own(runs, id), to = p && !p.twice ? addressOf(p, "network") : null, k = handleOfValue(to);
-      const x = r?.stopped ? true : !p || p.twice ? (p ? "two people share this id" : "the person is not found by their own id") : !to ? "no profile link"
+      const x = r?.stopped ? true : p?.removed ? REMOVED : !p || p.twice ? (p ? "two people share this id" : "the person is not found by their own id") : !to ? "no profile link"
         : !handleOf(p) ? "who this is is unknown, so the rules of contact cannot be checked" : k !== handleOf(p) ? "this person's LinkedIn details don't agree"
         : await rules.refusal(ruleOf(p, k, addressOf(p, "email")));
       if (!x) { wanted.set(k, { id, p, to }); continue; }
