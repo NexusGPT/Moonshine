@@ -154,10 +154,7 @@ const applicationBodySchema = z.looseObject({
                   { error: CRITERION }
                 )
                 // a nice-to-have is fitted on its levels: it needs two of them
-                .superRefine((c, zc) => {
-                  if (c.kind === "nice" && (c.levels ?? []).length < 2)
-                    zc.addIssue({ code: "custom", message: LEVELS, path: ["levels"] });
-                }),
+                .refine(c => c.kind !== "nice" || (c.levels ?? []).length >= 2, { error: LEVELS, path: ["levels"] }),
               { error: CRITERIA }
             )
             .min(1, { error: CRITERIA })

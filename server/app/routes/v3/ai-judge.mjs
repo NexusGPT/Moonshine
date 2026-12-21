@@ -83,9 +83,9 @@ export const judgeBodySchema = z
     { error: "the body is an object" }
   )
   // a nice-to-have is read on its levels: it needs two of them
-  .superRefine((b, zc) => {
-    if (b.kind === "nice" && b.levels.length < 2)
-      zc.addIssue({ code: "custom", message: "a nice-to-have needs at least 2 level texts", path: ["levels"] });
+  .refine(b => b.kind !== "nice" || b.levels.length >= 2, {
+    error: "a nice-to-have needs at least 2 level texts",
+    path: ["levels"]
   });
 /** @typedef {z.infer<typeof judgeBodySchema>} JudgeBody */
 

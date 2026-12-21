@@ -75,12 +75,8 @@ export const writeFormulaBodySchema = z.preprocess(
       kind: z.enum(["must", "nice"], { error: 'kind is "must", "nice" or null' }).nullish()
     })
     // one of the two names, never both
-    .superRefine((b, zc) => {
-      if (b.text != null && b.sentence != null)
-        zc.addIssue({ code: "custom", message: "send text only", path: ["text"] });
-      else if (b.text == null && b.sentence == null)
-        zc.addIssue({ code: "custom", message: "text is required", path: ["text"] });
-    })
+    .refine(b => b.text == null || b.sentence == null, { error: "send text only", path: ["text"] })
+    .refine(b => b.text != null || b.sentence != null, { error: "text is required", path: ["text"] })
     .transform(b => ({ text: (b.text ?? b.sentence).trim(), kind: b.kind ?? null, old: b.text == null }))
 );
 /** @typedef {z.infer<typeof writeFormulaBodySchema>} WriteFormulaBody */
