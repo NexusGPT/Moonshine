@@ -28,18 +28,28 @@ import { DATA_VERSION } from "../_data/data.js";
 import { APPBRAND } from "./words.js";
 import { O01MODE } from "./data.js";
 import { shared } from "./shared.js";
+import { answerOf } from "./read-ahead.js";
 
 export let APPBOOT, AppStore;
 
+/* LAZY: asked one by one (AppStore.load); ?store=<name>: a test scope; ?nostore=1 (or a bad name): nothing read or written */
+const LAZY = ["x.people-raw.", "needdoc-f.", "clientdoc-f.", "copy-logo."];
+function placeOf() {
+  const qs = new URLSearchParams(location.search);
+  const sc = qs.get("store") || "";
+  const SCOPE = /^[a-z0-9-]{1,20}$/.test(sc) ? sc : "";
+  return { SCOPE, SQ: SCOPE && "?scope=" + SCOPE, OFF: qs.get("nostore") === "1" || (sc !== "" && !SCOPE) };
+}
+export function startAddresses() {
+  const { OFF, SQ } = placeOf();
+  const q = (SQ ? SQ + "&" : "?") + "skip=" + LAZY.join(",") + "&with=app";
+  return OFF ? [] : ["/api/v3/boot" + q, "/api/v3/state" + q];
+}
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
     "use strict";
-    const qs = new URLSearchParams(location.search),
-      SC = qs.get("store"),
-      SCOPE = SC && /^[a-z0-9-]{1,20}$/.test(SC) ? SC : "";
-    const OFF = qs.get("nostore") === "1" || (SC != null && SC !== "" && !SCOPE),
-      SQ = SCOPE ? "?scope=" + SCOPE : "";
+    const { SCOPE, OFF, SQ } = placeOf();
     const API = "/api/v3/",
       docs = {},
       ver = {},
@@ -48,10 +58,8 @@ export function start() {
       at = {},
       seen = {},
       rules = {};
-    /* Every other key loads at start exactly as before. */
-    const LAZY = ["x.people-raw.", "needdoc-f.", "clientdoc-f.", "copy-logo."],
-      loading =
-        {}; /* "copy-logo.": the server's kept logo answers, one per client domain; no screen reads them, so they never ride along at start */
+    const loading =
+      {}; /* "copy-logo.": the server's kept logo answers, one per client domain; no screen reads them, so they never ride along at start */
     let online = false,
       me = null,
       timer = null,
@@ -65,21 +73,13 @@ export function start() {
      way). That write may have reached the database, so the version this page holds may be old; an answered write clears the key. */
     const unsure = new Set();
     let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
-    /* The start read (lane perf-start, 6 Dec): ONE synchronous request, GET v3/boot (server/app/routes/v3/boot.mjs). Its top level is the state
-     answer plus `status`; its parts `crm` (the mode question of data.js), `signin` (who signs in, screen-welcome.js) and `app` (the settings part, asked with with=app: the words of words.js, the connectors of
-     data.js, the CRM views of screen-people.js) wait on APPBOOT for those files, which then ask nothing. No answer 200 from the boot route (an older server: 404): the state route,
-     as before, and those files ask their own routes. */
+    /* The start read main.js made: v3/boot (boot.mjs), the state answer with `status` and the parts crm, signin and app kept on APPBOOT;
+     with no boot route (an older server) v3/state, and main.js reads what data.js, words.js and screen-people.js need on its own. */
     if (!OFF) {
       try {
-        const read = url => {
-            const x = new XMLHttpRequest();
-            x.open("GET", url, false);
-            x.send();
-            return x;
-          },
-          QS = (SQ ? SQ + "&" : "?") + "skip=" + LAZY.join(",") + "&with=app";
-        let x = read(API + "boot" + QS);
-        if (x.status !== 200) x = read(API + "state" + QS);
+        const [boot, state] = startAddresses(); /* main.js read them before this start */
+        let x = answerOf(boot);
+        if (x.status !== 200) x = answerOf(state);
         const r = x.status === 200 ? JSON.parse(x.responseText) : null,
           st = r && typeof r.status === "number" ? r.status : x.status;
         startStatus = st;

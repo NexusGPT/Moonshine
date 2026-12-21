@@ -17,6 +17,7 @@ import { O01LISTVAL, O01NEEDADD, O01PDL, O01SRGO } from "./screen-searches.js";
 import { O01TEAM } from "./screen-team.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { answerOf } from "./read-ahead.js";
 
 export let O01NNADDKEY, O01NNASK, O01NNCAL, O01NNCALGO, O01NNREQTEXT;
 
@@ -51,9 +52,7 @@ export function start() {
         TRC = (() => {
           const out = { daysBetweenContacts: 30, contactOwnClientsPeople: false };
           try {
-            const x = new XMLHttpRequest();
-            x.open("GET", "/api/v3/rules/contact", false);
-            x.send();
+            const x = answerOf("/api/v3/rules/contact");
             if (x.status === 200) {
               const a = JSON.parse(x.responseText) || {};
               if (Number.isInteger(a.daysBetweenContacts) && a.daysBetweenContacts >= 0)

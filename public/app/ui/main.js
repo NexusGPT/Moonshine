@@ -59,85 +59,7 @@ import * as emptyPopups from "./empty-popups.js";
 import { APPBOOT, AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
 import { O01MODE } from "./data.js";
-
-dataData.start();
-store.start();
-/* Welcome: a visitor with no session (the start read of store.js answered 401) goes to the Welcome page, public/app/welcome/; the one
-   place this is decided. With ?nostore=1 (the pages' own sample mode) nothing is read, so nothing is sent. A signed-in visitor who opens
-   the Welcome page is sent here by public/app/welcome/welcome.js (go). */
-if (AppStore && !AppStore.off && AppStore.error() === "the state answered 401") {
-  document.documentElement.style.visibility = "hidden";
-  location.replace("/app/welcome/index.html");
-} else if (AppStore && !AppStore.off && APPBOOT?.signin && APPBOOT.signin.status === 200) {
-  /* a session with no team yet (the start read's sign-in part says "first sign-in") goes to Welcome's "Name your team" */
-  const WS = APPBOOT.signin.body,
-    WD = WS && (WS.data || WS);
-  if (WD && WD.access === "first sign-in") {
-    document.documentElement.style.visibility = "hidden";
-    location.replace("/app/welcome/index.html#team");
-  }
-}
-/* a page the browser kept in its memory (Back after a sign-out) is read again, so the gate asks the server once more */
-window.addEventListener("pageshow", e => {
-  if (e.persisted && AppStore && !AppStore.off) location.reload();
-});
-words.start();
-/* the page title is the product name of the settings */
-if (APPBRAND?.name) document.title = APPBRAND.name;
-kitBrand.start();
-aiBadge.start();
-aiSampleLine.start();
-kitAlts.start();
-kitRoutes.start();
-kitTip.start();
-logosIndex.start();
-decide.start();
-data.start();
-// the invented copy of the CRM, read only in the page's own sample mode
-if (O01MODE?.mode !== "real") (await import("./copy-sample.js")).start();
-copy.start();
-flow.start();
-linker.start();
-writerWait.start();
-screen.start();
-screenTable.start();
-needDoc.start();
-reason.start();
-screenNeed.start();
-calibCore.start();
-calibEngine.start();
-calibProfile.start();
-calibDock.start();
-screenCriteria.start();
-screenSearchesCols.start();
-liPlaces.start();
-placePick.start();
-screenSearchesCrit.start();
-screenSearchesScore.start();
-screenSearchesProf.start();
-screenSearchOwn.start();
-screenSearches.start();
-screenSearchRead.start();
-screenNeedSearch.start();
-screenProfile.start();
-screenPerson.start();
-screenSequences.start();
-screenInbox.start();
-screenConnections.start();
-screenTeam.start();
-teamList.start();
-screenDash.start();
-clarify.start();
-screenNewneed.start();
-screenPeople.start();
-screenClient.start();
-clientTabs.start();
-clientTabsRecords.start();
-screenClients.start();
-kitApp.start();
-shell.start();
-crmWrite.start();
-emptyPopups.start();
+import { readAhead } from "./read-ahead.js";
 
 /* For the click tests and a developer's console: every module's exports by name, read live, and the shared values
    (window.moonshine.AppStore.flush()). The app itself reads none of it. */
@@ -209,3 +131,92 @@ window.moonshine = new Proxy(
     }
   }
 );
+
+/* the start read of store.js: v3/boot, else v3/state (read-ahead.js) */
+const [bootRead, stateRead] = store.startAddresses();
+if (bootRead && (await readAhead(bootRead)).status !== 200) await readAhead(stateRead);
+dataData.start();
+store.start();
+/* Welcome: a visitor with no session (the start read of store.js answered 401) goes to the Welcome page, public/app/welcome/; the one
+   place this is decided. With ?nostore=1 (the pages' own sample mode) nothing is read, so nothing is sent. A signed-in visitor who opens
+   the Welcome page is sent here by public/app/welcome/welcome.js (go). */
+if (AppStore && !AppStore.off && AppStore.error() === "the state answered 401") {
+  document.documentElement.style.visibility = "hidden";
+  location.replace("/app/welcome/index.html");
+} else if (AppStore && !AppStore.off && APPBOOT?.signin && APPBOOT.signin.status === 200) {
+  /* a session with no team yet (the start read's sign-in part says "first sign-in") goes to Welcome's "Name your team" */
+  const WS = APPBOOT.signin.body,
+    WD = WS && (WS.data || WS);
+  if (WD && WD.access === "first sign-in") {
+    document.documentElement.style.visibility = "hidden";
+    location.replace("/app/welcome/index.html#team");
+  }
+}
+/* a page the browser kept in its memory (Back after a sign-out) is read again, so the gate asks the server once more */
+window.addEventListener("pageshow", e => {
+  if (e.persisted && AppStore && !AppStore.off) location.reload();
+});
+/* what the start read did not carry, each read where a file used to ask it (the same conditions), all at once */
+await Promise.all([
+  AppStore && !AppStore.off && AppStore.startStatus() === 200 && !APPBOOT?.crm && readAhead("/api/v3/crm"),
+  !APPBOOT?.app && readAhead("/api/v3/boot/app"),
+  !Array.isArray(APPBOOT?.app?.crm?.views) && readAhead("/api/v3/crm/views"),
+  readAhead("/api/v3/rules/contact")
+]);
+words.start();
+/* the page title is the product name of the settings */
+if (APPBRAND?.name) document.title = APPBRAND.name;
+kitBrand.start();
+aiBadge.start();
+aiSampleLine.start();
+kitAlts.start();
+kitRoutes.start();
+kitTip.start();
+logosIndex.start();
+decide.start();
+data.start();
+// the invented copy of the CRM, read only in the page's own sample mode
+if (O01MODE?.mode !== "real") (await import("./copy-sample.js")).start();
+copy.start();
+flow.start();
+linker.start();
+writerWait.start();
+screen.start();
+screenTable.start();
+needDoc.start();
+reason.start();
+screenNeed.start();
+calibCore.start();
+calibEngine.start();
+calibProfile.start();
+calibDock.start();
+screenCriteria.start();
+screenSearchesCols.start();
+liPlaces.start();
+placePick.start();
+screenSearchesCrit.start();
+screenSearchesScore.start();
+screenSearchesProf.start();
+screenSearchOwn.start();
+screenSearches.start();
+screenSearchRead.start();
+screenNeedSearch.start();
+screenProfile.start();
+screenPerson.start();
+screenSequences.start();
+screenInbox.start();
+screenConnections.start();
+screenTeam.start();
+teamList.start();
+screenDash.start();
+clarify.start();
+screenNewneed.start();
+screenPeople.start();
+screenClient.start();
+clientTabs.start();
+clientTabsRecords.start();
+screenClients.start();
+kitApp.start();
+shell.start();
+crmWrite.start();
+emptyPopups.start();

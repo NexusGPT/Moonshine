@@ -23,6 +23,7 @@ import { O01SEQ } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { AppCrmWrite } from "./crm-write.js";
 import { shared } from "./shared.js";
+import { answerOf } from "./read-ahead.js";
 
 export let O01PEOPLE, O01PPDOC;
 
@@ -1009,9 +1010,7 @@ export function start() {
       let L = b && Array.isArray(b.views) ? b.views : null;
       if (!L) {
         try {
-          const x = new XMLHttpRequest();
-          x.open("GET", "/api/v3/crm/views", false);
-          x.send();
+          const x = answerOf("/api/v3/crm/views");
           L = x.status === 200 ? JSON.parse(x.responseText).views || [] : [];
         } catch (e) {
           L = [];

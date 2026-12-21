@@ -15,12 +15,13 @@
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */
 import { APPBOOT } from "./store.js";
+import { answerOf } from "./read-ahead.js";
 
 export let APPBRAND, APPSEARCH, APPSERVICE, APPWORDS;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function (root) {
+  (function () {
     "use strict";
     const BASE = {
       roles: { recruiter: "Recruiter", lead: "Team lead" },
@@ -38,9 +39,7 @@ export function start() {
       const b = APPBOOT && APPBOOT.app;
       if (b) return b;
       try {
-        const x = new root.XMLHttpRequest();
-        x.open("GET", "/api/v3/boot/app", false);
-        x.send();
+        const x = answerOf("/api/v3/boot/app");
         if (x.status === 200) return JSON.parse(x.responseText);
       } catch (e) {
         /* no server: the product's own words */
@@ -159,5 +158,5 @@ export function start() {
     APPSERVICE.replies = !!(app.messaging && app.messaging.replies === true);
     /* whether the people search gives a found person's e-mail and phone on a click (boot.mjs app.search.contact) */
     APPSERVICE.searchContact = !!(app.search && app.search.contact === true);
-  })(typeof window !== "undefined" ? window : globalThis);
+  })();
 }
