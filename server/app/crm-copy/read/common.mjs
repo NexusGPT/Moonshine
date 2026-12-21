@@ -21,6 +21,12 @@ export class Invalid extends Error {
 
 /** A body read through its zod schema: the parsed body, or Invalid naming the field of the first fault (the last name
     on its path: "ref" for the ref of a person of a list, "states" for an item of states). */
+/**
+ * @template {import("zod").ZodType} S
+ * @param {S} schema
+ * @param {unknown} body
+ * @returns {import("zod").output<S>}
+ */
 export function parseWith(schema, body) {
   const r = schema.safeParse(body);
   if (r.success) return r.data;

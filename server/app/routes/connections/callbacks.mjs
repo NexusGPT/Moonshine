@@ -31,7 +31,7 @@ export const signInReportSchema = z.preprocess(
     status: textField.refine(s => s === "CREATION_SUCCESS" || s === "RECONNECTED", {
       error: iss => `Unknown sign-in status ${iss.input}`
     }),
-    account_id: textField.refine(Boolean, { error: "The sign-in report has no account id" }),
+    account_id: textField.pipe(z.string({ error: "The sign-in report has no account id" })),
     name: textField
   })
 );
@@ -42,8 +42,8 @@ export const signInReportSchema = z.preprocess(
 export const statusReportSchema = z.preprocess(
   b => objectOf(objectOf(b).AccountStatus),
   z.object({
-    account_id: textField.refine(Boolean, { error: "The status report has no account id" }),
-    message: textField.refine(Boolean, { error: "The status report has no status" })
+    account_id: textField.pipe(z.string({ error: "The status report has no account id" })),
+    message: textField.pipe(z.string({ error: "The status report has no status" }))
   })
 );
 /** @typedef {z.infer<typeof statusReportSchema>} StatusReport */

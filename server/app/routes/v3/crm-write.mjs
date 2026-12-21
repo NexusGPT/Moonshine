@@ -59,12 +59,15 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v */
 const filledText = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
 const PERSON = "person is an object with an id";
 const FIELDS = "fields is an object with at least one field";
 const LEFT = "leftOut is a list of field keys";
+/** @param {{ leftOut?: string[] | null, fields: Record<string, unknown> }} b */
 const overlap = b => (b.leftOut ?? []).filter(k => Object.hasOwn(b.fields, k));
 
 /** The body of a write to the CRM: the kind of record, the person, the fields to write and the keys left out. */
@@ -97,9 +100,10 @@ export const crmWriteBodySchema = z
       personId: String(b.person.id).trim(),
       name: filledText(b.fields.name) ?? filledText(b.person.name),
       fields: Object.fromEntries(
-        Object.entries(b.fields)
-          .filter(([, v]) => filledText(v))
-          .map(([k, v]) => [k, v.trim().slice(0, 500)])
+        Object.entries(b.fields).flatMap(([k, v]) => {
+          const t = filledText(v);
+          return t ? [[k, t.slice(0, 500)]] : [];
+        })
       ),
       n: Object.keys(b.fields).length,
       left: left.length

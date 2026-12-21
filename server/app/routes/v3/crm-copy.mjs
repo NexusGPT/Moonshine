@@ -395,7 +395,7 @@ export const routes = [
       const asked = fileTextBodySchema.safeParse(await ctx.readJson());
       if (!asked.success) {
         textLog("invalid");
-        ctx.fail("invalid", asked.error.issues[0].message, "id");
+        return ctx.fail("invalid", asked.error.issues[0].message, "id");
       }
       const { id } = asked.data;
       const [r, ms] = await timed(() => fileText(ctx.db, id, { parse: file => parseFile(file), ready: parserReady() }));

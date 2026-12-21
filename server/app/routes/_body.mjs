@@ -4,7 +4,13 @@
    The field is the issue's path down to its first list index ("need.title", or "levels" for a fault inside a level);
    a key the schema does not take names itself. */
 
-/** The body of the request, as the schema answers it; a body the schema refuses fails `invalid`. */
+/**
+ * The body of the request, as the schema answers it; a body the schema refuses fails `invalid`.
+ * @template {import("zod").ZodType} S
+ * @param {{ readJson: () => Promise<unknown>, fail: (code: string, message: string, field?: string | null) => never }} ctx
+ * @param {S} schema
+ * @returns {Promise<import("zod").output<S>>}
+ */
 export async function bodyOf(ctx, schema) {
   const parsed = schema.safeParse(await ctx.readJson());
   if (parsed.success) return parsed.data;
@@ -15,5 +21,8 @@ export async function bodyOf(ctx, schema) {
   return ctx.fail("invalid", issue.message, field);
 }
 
-/** A body that is not an object (none, null, a list, a text) read as an empty object, as the routes always have. */
-export const objectOf = raw => (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {});
+/** @param {unknown} raw @returns {raw is Record<string, unknown>} */
+const isObject = raw => raw !== null && typeof raw === "object" && !Array.isArray(raw);
+/** A body that is not an object (none, null, a list, a text) read as an empty object, as the routes always have.
+    @param {unknown} raw @returns {Record<string, unknown>} */
+export const objectOf = raw => (isObject(raw) ? raw : {});
