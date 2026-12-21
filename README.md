@@ -130,8 +130,8 @@ Ten kinds. **Bold** is the default of `moonshine.settings.yaml`. Every default n
 | | `nexus-similar` | people search and similar people, through a hosted tool | yes |
 | | `prism` | a people search that takes a plain-English sentence; calls nothing until its paid switch is on | yes |
 | `messaging` | **`dry-run`** | nothing: it writes down what it would send | no |
-| | `unipile` | your own LinkedIn and mail accounts; sends only with its live switch on | yes |
-| | `prism` | each member's own LinkedIn account, signed in on the service's page; sends only with its live switch on | yes |
+| | `unipile` | your own setup: each member's own LinkedIn and mail accounts, through which the sequences job sends each step; sends only with its live switch on | yes |
+| | `prism` | the managed option: each member's own LinkedIn account, signed in on the service's page; the service runs each sequence as a campaign and the Inbox answers through it; sends only with its live switch on | yes |
 | `file-reading` | **`builtin`** | PDF, Word and text files, read on this machine | no |
 | | `address` | a file reading service at an address you name | yes |
 | `typing-suggestions` | **`off`** | nothing | no |
@@ -177,6 +177,8 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 **Change a prompt.** Edit `ai-steps/<step>/prompt.md`. Check the folder with `node scripts/cases.mjs --check-folder <step>`, and run the cases with `npm run cases -- <step> --runner <name>` on a runner that calls a model. Guide: [docs/guides/edit-a-prompt.md](docs/guides/edit-a-prompt.md).
 
+**Set up messaging.** Your own setup (`messaging: unipile`) or the managed option (`messaging: prism`): what each needs, what it sends and when, and what the managed option cannot do. Guide: [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
+
 **Change the brand and the words.** In `moonshine.settings.yaml`: `product` holds the name, the logo and the colours; `roles` the two role names; `stages` the six stage names; `contact_rules` the first rules of contact. Check it with `node server/settings/check.mjs`. Restart. Guide: [docs/guides/fork-for-your-agency.md](docs/guides/fork-for-your-agency.md).
 
 ## Where things are
@@ -207,7 +209,7 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 
 ## What it deliberately does NOT do
 
-- It sends no message by itself, and no e-mail unless you switch the e-mail connector on. A message not sent shows the dry run line, `DRY_RUN_TEXT` in `server/connectors/contracts/messaging.mjs`.
+- It sends no message until the server's environment turns real sending on (`APP_LIVE_SENDS=on`). With the default `messaging: dry-run` nothing ever leaves the app. With `messaging: unipile` the switch lets the sequences job send the due steps, from 09:00 to 17:00 Brussels time, from each owner's own accounts. With `messaging: prism` it lets each sequence's campaign start and the Inbox's Send answer for real. With it off, every send is a dry run and the screens say so. A paid people search calls nothing until its own paid switch is on (`APP_PRISM_LIVE=1` for `prism`). It sends no e-mail unless you switch the e-mail connector on, and then only an invitation's one-time code. See [docs/guides/set-up-messaging.md](docs/guides/set-up-messaging.md).
 - It stores no gender, birth date or age. No score, search or AI input uses age, gender, origin, religion, health or family situation.
 - The core names no vendor. The screens say "CRM"; a product's name stays inside its connector folder.
 - An AI answer with no connected runner is a sample answer, and the screen labels it as one.
@@ -217,7 +219,8 @@ No input of a step holds a person's age, gender, origin, religion, health or fam
 ## What is not built yet
 
 - **AI on more than one model.** Each AI step ran its cases once on one real model through the Nexus runner: every answer holds in the step's format, and the counts are in `docs/ai-steps.md`. No second model is measured, and the direct runner has answered on a real model for one fixture step only.
-- **Live outside services.** Seven connectors are proven against their live service. The others are tested on recorded invented answers only, each for a reason named in [docs/connectors/live-proofs.md](docs/connectors/live-proofs.md).
+- **Live outside services.** Eight connectors are proven against their live service. The others are tested on recorded invented answers only, each for a reason named in [docs/connectors/live-proofs.md](docs/connectors/live-proofs.md).
+- **Replies in your own setup.** With `messaging: unipile`, a reply stops the person's sequence, but no reply lands in the Inbox, and the Inbox's Send is a dry run. With `messaging: prism`, replies land in the Inbox and Send answers them.
 - **Password reset by e-mail.** Not built. The e-mail connector sends an invitation's one-time code and nothing else, and it is tested against a stand-in mail server on the same machine only.
 - **Phones.** Every screen has a phone layout. It is checked in a phone-size browser window only, never yet on a real phone.
 - **Older click tests that were dropped.** Of the older click tests, 102 pass and 38 are dropped, each with its reason in [docs/TESTS.md](docs/TESTS.md). What a dropped test checked is not checked today.
