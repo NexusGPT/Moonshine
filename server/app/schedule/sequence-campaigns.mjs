@@ -108,9 +108,13 @@ function holdOf(s, ctx) {
 
 /* an own property of an object of the document, never one it answers to through its prototype */
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] : undefined);
-/** The campaign was started from another account than the owner's own one now: the sequence waits for a new one. */
-const rebound = (rec, s, h) => rec.campaign && (rec.owner !== String(s.owner) || rec.account !== h.account)
-  ? `started from ${rec.ownerName || "another member"}'s LinkedIn; only they can change it, or start a new sequence` : null;
+/** The campaign was started from another account than the owner's own one now: the sequence waits, saying what happened. */
+const rebound = (rec, s, h) => {
+  if (!rec.campaign) return null;
+  const from = rec.ownerName || "another member", who = str(h.owner?.name).split(/\s+/)[0] || "a teammate";
+  if (rec.owner !== String(s.owner)) return `${who} changed what this sequence sends, but its campaign can only send from ${from}'s LinkedIn, the account it started from: start a new sequence to send from ${who}'s`;
+  return rec.account !== h.account ? `${from}'s LinkedIn is signed in as another account than the one its campaign started from, and a campaign keeps its account: start a new sequence` : null;
+};
 /** A key of one Moonshine object and what is asked of it: the same object asking the same thing again, the same key. */
 const keyOf = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 /* what a campaign was planned from: a sequence changed since is read again at the next run */

@@ -450,6 +450,18 @@ test("the reply check asks of every address and account a send of the sequence w
   assert.equal(m.sends.length, 1);
 });
 
+test("a teammate takes over a running sequence: a person's later step goes only from the account their earlier steps went from, else it waits with why; never from the new owner's account", async () => {
+  const JORIS = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("Outlook", "acc-ol-2"), memberId: "member-2" }] } };
+  const moved = world({ owner: "user-2" }, { "@members": { ...OWNED["@members"], ...JORIS } }, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: false }));
+  await run(moved, m);
+  assert.deepEqual(m.sends, [], "nothing from Joris's account to a person Ines wrote to");
+  assert.match(runOf(moved).held, /^their earlier steps went from another Outlook account than the owner's connected one/);
+  const both = { "user-2": { ...JORIS["user-2"], accounts: [...JORIS["user-2"].accounts, { ...LINE("Outlook", "acc-ol-1"), id: "conn-ol-1b", memberId: "member-2" }] } };
+  const kept = world({ owner: "user-2" }, { "@members": { ...OWNED["@members"], ...both } }, [YSOLDE], structuredClone(SENT_STEP1)), k = asking(() => ({ replied: false }));
+  await run(kept, k);
+  assert.deepEqual(k.sends.map((x) => x.account), ["acc-ol-1"], "the owner's own line with that account: the step goes from it");
+});
+
 test("right before each send the person's stage is read again: Replied after the claim, nothing more goes to them", async () => {
   const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
   const db = world({}, {}, people), m = messaging(() => { db.doc("data").d.people[1].stage = "Replied"; return { id: "m-1", state: "dry-run" }; });
@@ -740,12 +752,29 @@ test("a person the campaign does not take is held with the campaign's own reason
   assert.deepEqual(asked(), ["2", "3", "4"], "the person's values changed: asked again");
 });
 
+test("a teammate who adds people to a running campaign's sequence does not take it over: the campaign keeps running and they join", async () => {
+  const db = campaignWorld({}, { "@campaign": BOUND }), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
+  db.doc("data").d.people.push(second);
+  const saved = structuredClone(db.doc("x.sequences"));
+  saved.d.enrolled.s1.push("roster-2");
+  const PUT = stateRoutes.find((r) => r.method === "PUT");
+  await PUT.handler({ requestId: "t", twin: false, db, query: new URLSearchParams(), params: { key: "x.sequences" }, url: new URL("http://localhost/api/v3/state/x.sequences"),
+    req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-2", "x-vibe-user-email": "joris@example.test" } }, readJson: async () => ({ value: saved, base: "0", gen: MIN_GEN }),
+    json: (status, b) => { throw Object.assign(new Error(`json ${status}`), { sent: b }); }, fail: (code, message) => { throw Object.assign(new Error(message), { code }); } });
+  assert.equal(db.doc("x.sequences").d.list[0].owner, "user-1", "adding people changes no owner");
+  await run(db, S);
+  assert.equal(statusOf(S), "active");
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin, second.linkedin]);
+});
+
 test("a campaign stays on the account it was started from: another owner, the owner's account signed in again as another, or disconnected, pauses it and adds nobody", async () => {
   const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
   const OTHER = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("LinkedIn", "acc-li-2"), memberId: "member-2" }] } };
   for (const [seq, members, why] of [
-    [{ owner: "user-2" }, { ...OWNED["@members"], ...OTHER }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
-    [{}, { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-9")] } }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
+    [{ owner: "user-2" }, { ...OWNED["@members"], ...OTHER }, "Joris changed what this sequence sends, but its campaign can only send from Ines's LinkedIn, the account it started from: start a new sequence to send from Joris's"],
+    [{}, { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-9")] } }, "Ines's LinkedIn is signed in as another account than the one its campaign started from, and a campaign keeps its account: start a new sequence"],
     [{}, MEMBERS, "the owner's own LinkedIn account is not connected"],
   ]) {
     const db = world({ needId: "n1", steps: CAMPAIGN_STEPS, ...seq }, { "@members": members, ...NEEDS }, [YSOLDE, second], { "@campaign": BOUND }), S = service();

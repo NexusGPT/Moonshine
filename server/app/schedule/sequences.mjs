@@ -18,7 +18,8 @@
      - the rule "Ask me before each send" (rules[3]) is on;
      - the sequence names no owner (owner: the user id of the member who last changed what it sends, set by the server,
        routes/v3/state.mjs keepSequences), or its owner is not a member; with real sending on, the owner has no own account connected for the channel's product (their
-       connection row): a step goes only from its owner's own account, passed to the connector as account;
+       connection row): a step goes only from its owner's own account, passed to the connector as account; a later step goes
+       only from the account the person's earlier steps of that product went from (their run record keeps it), never another;
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
      - the person is not one person of the documents "data", "x.found" and "x.found.<k>", or added on the People screen
@@ -242,7 +243,10 @@ function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now 
   if (t.why) return t;
   const to = addressOf(p, channel);
   if (!to) return { why: channel === "email" ? "no e-mail address" : "no profile link" };
-  const line = owner.accounts.find((a) => a.product === PRODUCT_OF[channel] && a.state === "connected" && a.messagingAccountId && !a.sample);
+  /* a person stays on the account their earlier steps of this product went from: never moved to another mid-sequence */
+  const was = Object.values(run?.steps ?? {}).find((x) => reached(x) && x.account && PRODUCT_OF[x.channel] === PRODUCT_OF[channel])?.account;
+  const line = owner.accounts.find((a) => a.product === PRODUCT_OF[channel] && a.state === "connected" && a.messagingAccountId && !a.sample && (!was || a.messagingAccountId === was));
+  if (live && !line && was) return { why: `their earlier steps went from another ${PRODUCT_OF[channel] ?? channel} account than the owner's connected one, and a person is never moved to another account mid-sequence: that account signs in again, or start a new sequence for them` };
   if (live && !line) return { why: `the owner's own ${PRODUCT_OF[channel] ?? channel} account is not connected` };
   return { ch: step.ch, channel, to, text: t.text, ...(line ? { account: line.messagingAccountId } : {}) };
 }
