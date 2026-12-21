@@ -9,7 +9,7 @@
       a channel other than LinkedIn, more than 25, no LinkedIn line, a line not connected, fewer
       Recruiter credits than messages.
    4. send() once per message, in order. "dry-run" (real sending off, the default): nothing left this machine.
-      "sent": the connector sent it for real (the person turned real sending on in Connections).
+      "sent": the connector sent it for real (the server's live switch is on).
       The first error stops the sends; the messages answered before it are still recorded (one may have gone).
    5. ONE transaction for the messages answered: thread (reused or new), message out with send mode 'dry run' and
       no provider id, or 'live' and the connector's id; draft sent; pipeline Sourced/none → Contacted.

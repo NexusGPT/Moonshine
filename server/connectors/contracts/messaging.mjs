@@ -1,7 +1,7 @@
 /* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith(), reply(), optOut() and listOf(); for
    a service that signs each member in on its own page and keeps what happened: signInLink(), readSignInLink() and events();
    for one that runs campaigns of steps itself: ensureClient(), ensureRole(), startCampaign(), addPeople(),
-   setCampaignStatus(), removePerson(). A connector sends nothing for real unless the person turned real sending on: by
+   setCampaignStatus(), removePerson(). A connector sends nothing for real unless the server's live switch is on: by
    default send() answers state "dry-run". Guide: docs/connectors/messaging.md. */
 
 import { z } from "zod";
@@ -9,7 +9,7 @@ import { id, isoTime } from "./_shapes.mjs";
 
 /* The dry-run text (docs/CONTRACT.md "Dry-run text"): the one copy of the words a screen shows for a message that
    was not sent because real sending is off. */
-export const DRY_RUN_TEXT = "Dry run: nothing was sent. Real sending is off; turn it on in Connections to send.";
+export const DRY_RUN_TEXT = "Dry run: nothing was sent. Real sending is off on this server; whoever runs the server turns it on.";
 
 export const thread = z.object({
   id,
