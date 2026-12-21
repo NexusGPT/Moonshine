@@ -149,6 +149,19 @@ test("a search the service answers as still running (202 on a retry with the sam
   assert.equal(S.calls.at(-1).method, "GET");
 });
 
+test("similar(): the run's exclude (the service's own ids, the last 1000) and its place go to the service, never more people than its size; cost() is the service's credits", async () => {
+  const c = await live(), other = "per_0123456789abcdef01234567";
+  S.calls.length = 0;
+  await c.similar({ id: ID, exclude: [other, "crm-inv-1", ...Array.from({ length: EXCLUDE_MAX }, (_, n) => `per_${n.toString(16).padStart(24, "0")}`)], size: 4, place: ["ghent, belgium", "ghent"] });
+  const b = S.calls[0].body;
+  assert.deepEqual([b.like_person_ids, b.max_results, b.requirements, b.exclude_person_ids.length, b.exclude_person_ids.includes("crm-inv-1"), b.exclude_person_ids.includes(other)],
+    [[ID], 4, { locations: ["ghent, belgium", "ghent"] }, EXCLUDE_MAX, false, false]);
+  await c.similar({ id: ID, place: Array.from({ length: 26 }, (_, n) => `Invented town ${n}`) });
+  assert.equal("requirements" in S.calls[1].body, false, "more places than the service takes go as none: the run checks each person");
+  assert.deepEqual([await c.cost({ action: "similar" }), await c.cost({ action: "search" }), await c.cost({ action: "profile" })],
+    [{ amount: PAGE, unit: "credits" }, { amount: PAGE, unit: "credits" }, { amount: 1, unit: "credits" }]);
+});
+
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {
   const c = await live(), said = {};
   const details = { credits_needed: 25, credits_used: 990, credits_limit: 1000 };

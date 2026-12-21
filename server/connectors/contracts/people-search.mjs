@@ -96,11 +96,11 @@ export default {
     },
     similar: {
       required: false,
-      input: z.object({ id }).strict(),
+      input: z.object({ id, ...RUN_PARTS, place: z.array(z.string().min(1)).optional() }).strict(),
       output: z.object({ people: z.array(rawPerson) }).strict(),
       from: "search",
       example: async (c) => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
-      words: "optional: people similar to one profile",
+      words: "optional: people similar to one profile. A similar run gives each call three optional parts a connector may use or ignore (the run leaves the same people out after the call in any case): exclude, the ids the run has seen or was given to leave out; size, the most people the run still takes; place, the places a person must live in, any one of them, each as written (\"Town, Country\", a town or a country)",
     },
     searchCriteria: {
       required: false,

@@ -18,6 +18,8 @@ import { ApiError } from "../../../server/app/router.mjs";
 import { forgetSettings } from "../../../server/settings/load.mjs";
 import * as DOOR from "../../../server/app/found/people-connector.mjs";
 import * as RUN from "../../../server/app/routes/v3/people-run.mjs";
+import * as SIM from "../../../server/app/routes/v3/similar.mjs";
+import { ceilingOf } from "../../../server/app/similar/levels.mjs";
 import { runSearches, searchInput } from "../../../server/app/schedule/searches.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
@@ -46,9 +48,9 @@ beforeEach(async () => {
   await plant();
 });
 
-async function call(method, p, body) {
-  const r = RUN.routes.find((x) => x.method === method && x.path === p);
-  return r.handler({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } }, res: {}, requestId: "prism-run", twin: false, params: {},
+async function call(method, p, body, params = {}) {
+  const r = [...RUN.routes, ...SIM.routes].find((x) => x.method === method && x.path === p);
+  return r.handler({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } }, res: {}, requestId: "prism-run", twin: false, params,
     query: new URLSearchParams(), db: DB.db, readJson: async () => body, json: () => {}, fail: (c, m, f = null) => { throw new ApiError(c, m, f); } });
 }
 const startRun = (extra) => call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
@@ -95,6 +97,27 @@ test("two runs of the same criteria each go on with their own chain: the first o
   assert.deepEqual([a2.status, a2.progress.taken], ["done", 14]);
   const b2 = await goOn(b.runId);
   assert.deepEqual([b2.status, new Set([...b.people, ...b2.people].map((p) => p.id)).size], ["done", 14]);
+});
+
+test("a similar run pays for nobody it drops: the people it has seen and its place go to the service, never more than the room left, and the credit ceiling applies", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  S.pool = pool.map((p, n) => ({ ...p, location: n % 2 ? "Ghent, Flemish Region, Belgium" : "Ghent, Kentucky, United States" })); S.byPlace = true;
+  try {
+    const [seed, ...held] = ids(0, 6), filter = { countries: ["Belgium"], towns: ["Ghent"] };
+    const est = await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 2, max: 8 });
+    assert.deepEqual([est.ceiling, est.unit], [ceilingOf(8) * 25, "credits"], "the connector's cost: a call is at most a page of 25 people at 1 credit");
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 2, max: 8, filter, exclude: held });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length >= 1 && asks.every((x) => x.body.requirements?.locations?.join("|") === "ghent, belgium"), "the place is asked of the service");
+    assert.ok(asks[0].body.exclude_person_ids.includes(seed) && held.every((x) => asks[0].body.exclude_person_ids.includes(x)), "the seed and the held people are left out");
+    assert.ok(asks.every((x) => x.body.max_results <= 8), "never more than the room left");
+    assert.equal(b.status, "done");
+    assert.deepEqual([b.people.length, b.dropped.place ?? 0, b.dropped.known], [8, 0, 0], "nobody dropped after being paid for");
+    assert.deepEqual([...new Set(S.charged)].sort(), b.people.map((p) => p.id).sort(), "every person paid for is kept");
+  } finally { S.pool = pool; S.byPlace = false; }
 });
 
 /* a scheduled search, run by the job at 12:03 on 9 December 2026 plus d days, each time with a new connector (a restart between) */

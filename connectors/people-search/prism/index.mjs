@@ -19,9 +19,11 @@
                  requirements and preferences, with notSearched naming what the service has no field for and what is only asked
                  near (approximate). filtered and leftOutBy are what the service's checks left out of the page (its `removed`,
                  lib/query.mjs leftOutOf). Every person the service returns is answered: none is paid for and then hidden.
-   similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call.
-   cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
-                 not know (a search holds credits_reserved and gives back all but credits_charged).
+   similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call. The run's
+                 exclude (the service's own ids, the last EXCLUDE_MAX) goes as exclude_person_ids and its place as
+                 requirements.locations, so nobody the run would drop is paid for; never more people than the run's size.
+   cost()        the service's credits: 1 a person a fast search returns (a search or a similar call: at most a page, the page
+                 size), 1 a profile refreshed; the similar run's credit ceiling counts them.
    Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
    (connectors/_lib/prism-client/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
 
@@ -51,7 +53,7 @@ import { keyFor } from "../../../server/connectors/keys.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
 import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { toPerson } from "./lib/person.mjs";
-import { bodyOf, criteriaBody, leftOutOf } from "./lib/query.mjs";
+import { bodyOf, criteriaBody, leftOutOf, FIELD_MAX } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
 export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
@@ -76,6 +78,10 @@ export const POLL_MAX_MS = 90000;
 export const PERSON_ID = /^per_[0-9a-f]{24}$/;
 /** The most people one search may leave out by id (the service's exclude_person_ids takes at most 1000). */
 export const EXCLUDE_MAX = 1000;
+/** The longest place the service's requirements.locations takes (its most places is the 25 of every list: FIELD_MAX). */
+const PLACE_MAX = 200;
+/** The service's credits (its prices): a person a fast search returns, and a profile refreshed. */
+export const CREDITS = Object.freeze({ person: 1, refresh: 1 });
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
 const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
 
@@ -166,6 +172,12 @@ export default async function create({ settings = null, env = process.env, db = 
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size })).out;
     },
+    /* the service's prices: a person a fast search returns, and a profile refreshed, 1 credit each; a search or a similar call
+       answers one page, so it costs at most the page size (the run's credit ceiling counts that) */
+    async cost({ action } = {}) {
+      if (!["search", "profile", "similar"].includes(action)) throw new ConnectorError("invalid", "action is search, profile or similar");
+      return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
+    },
     async searchCriteria({ criteria, page = 1, exclude, size } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const { body, notSearched } = criteriaBody(criteria);
@@ -181,12 +193,18 @@ export default async function create({ settings = null, env = process.env, db = 
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
       return toPerson(r.person, base);
     },
-    async similar({ id }) {
+    async similar({ id, exclude, size, place } = {}) {
       const pid = typeof id === "string" ? id.trim() : "";
       if (!PERSON_ID.test(pid)) throw new ConnectorError("invalid", "this people search finds people like one it found itself: its ids are per_ and 24 hex characters");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+      const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
+      /* the places as written; more than the service takes (or one too long) goes as none: the run checks each person anyway */
+      const places = (Array.isArray(place) ? place : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+      const where = places.length && places.length <= FIELD_MAX && places.every((x) => x.length <= PLACE_MAX) ? { requirements: { locations: places } } : {};
       const r = await call("POST", "/searches", {
-        query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast", max_results: pageSize(), include_email: false,
+        query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast",
+        max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX), include_email: false,
+        ...(skip.length ? { exclude_person_ids: skip } : {}), ...where,
       }, { timeoutMs: SEARCH_TIMEOUT_MS });
       return { people: peopleOf(await finished(r)) };
     },

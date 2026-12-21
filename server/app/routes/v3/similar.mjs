@@ -5,7 +5,9 @@
         200 { likely, ceiling, unit, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call. likely and ceiling are
         the connector's credits (found/people-connector.mjs similarCostOf: the ceiling grows with max); all null for a connector with no cost.
    POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), depth? (DEPTH_MIN to DEPTH_MAX, default 1),
-        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id] }
+        max (1 to MAX_PROFILES), filter?: { countries?, towns?, languages? } (texts), exclude?: [id] }. Each call of similar() is given
+        the people the run has seen (its seeds, its exclude and everyone answered so far) as exclude, the room left as size and the
+        filter's places as place (placesOf), so a connector that uses them is never paid for a person the run would drop.
         200 { available: false, reason } when the connector has no similar(): no call, nothing kept.
         200 { runId, need, status: "running", available: true, progress: { calls, answered, credits, kept }, people: [], from: 0 }: the run goes on in this
         server process; the screen reads it with GET.
@@ -109,6 +111,9 @@ export function failsFilter(person, filter) {
   if (filter.languages.length && langs.length && !filter.languages.some((l) => langs.some((x) => holds(x, l)))) return "language";
   return null;
 }
+/** The filter's places as a connector's similar() is given them (place): each town with each country ("town, country"), else
+    the towns, else the countries; none when there is no place. The run still checks each person (failsFilter). */
+export const placesOf = (f) => (f.towns.length && f.countries.length ? f.towns.flatMap((t) => f.countries.map((c) => `${t}, ${c}`)) : [...f.towns, ...f.countries]);
 function maxOf(ctx, b) {
   if (!Number.isInteger(b.max) || b.max < 1 || b.max > MAX_PROFILES) ctx.fail("invalid", `max must be a whole number from 1 to ${MAX_PROFILES}`, "max");
   return b.max;
@@ -202,7 +207,7 @@ async function work(db, id, run, pc) {
     const seen = new Set([...run.seeds, ...run.exclude]), kept = [];
     const price = await costOf(pc, "similar").catch(() => ({ amount: null }));
     const cost = await similarCostOf(pc, { seeds: run.seeds.map((s) => ({ id: s })), depth: run.depth, max: run.max }).catch(() => ({ ceiling: null }));
-    const filter = run.filter || { countries: [], towns: [], languages: [] };
+    const filter = run.filter || { countries: [], towns: [], languages: [] }, place = placesOf(filter);
     run.levels = [];
     let frontier = run.seeds.map((s) => ({ id: s, seed: s })), stop = false;
     for (let level = 1; level <= run.depth && frontier.length && !stop; level++) {
@@ -214,7 +219,7 @@ async function work(db, id, run, pc) {
         if (Number.isFinite(cost.ceiling) && Number.isFinite(price.amount) && run.progress.credits + price.amount > cost.ceiling) { stop = true; break; }
         await beat();
         let r;
-        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id }); } catch (err) {
+        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id, exclude: [...seen], size: run.max - kept.length, ...(place.length ? { place } : {}) }); } catch (err) {
           if (level === 1) run.seedsFailed++;
           console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
           /* not connected: no later call can be answered, so none is asked */
