@@ -51,9 +51,15 @@ At each tick of the timer:
 
 - **Sequences.** Each sequence's campaign is put right from what the service holds: first paused or stopped where it should be, then the people no longer wanted are taken out. Only with `APP_LIVE_SENDS=on`, and only while nothing holds the sequence: its client, role and campaign are made once, the people wanted join, and a paused campaign resumes. The team's daily limits are set on the owner's account. The service then sends each step itself, from 09:00 to 17:00 Brussels time (weekdays only while that rule of the sequence is on).
 - **What happened.** The service's events are read: replies land in the Inbox, an account signed out shows on Connections and the Team screen, and each person's line on the Sequences screen shows the steps that went.
-- **Said no.** Each person who said no here goes on your team's own do-not-contact list at the service: a conversation closed as said no, a rule of contact on the person for the whole firm, and the CRM's "Do not contact" mark with a real CRM. The list is your agency's alone, never another company's. A person who asks in a reply not to be contacted is put on it by the service, and their sequence stops. Nothing ever takes anyone off it.
+- **Said no.** Each person who said no here goes on your team's own do-not-contact list at the service: a conversation closed as said no, a rule of contact on the person for the whole firm, and the CRM's "Do not contact" mark with a real CRM. The list is your agency's alone, never another company's. A "no" is kept from the moment it is set until the service has it, even if the conversation is reopened or the rule taken off before then. If the service refuses one address, the others still go; that one is asked again an hour later, then two, and set aside with its reason after three refusals. A person who asks in a reply not to be contacted is put on it by the service, and their sequence stops. Nothing ever takes anyone off it.
 
 In the Inbox, Send answers a conversation for real when it is on your own LinkedIn account and a reply of the person came in through the service: that reply links the conversation to its thread. It is refused, in words, for a colleague's conversation and for anyone a send would refuse (a rule of contact, said no, the CRM's mark). Writing to someone yourself takes them out of their sequence.
+
+Known limits of the managed people search (`people-search: prism`):
+
+- "Find similar" checks one spoken language before anything is paid. With two or more languages, it checks them after: a person who speaks none of them is paid for, then left out.
+- "Find similar" takes at most 25 places, each town counting once with each country. More is refused, with words saying to narrow them.
+- At most 1,000 people can be left out of a search by name. A search that already holds more leaves out the last 1,000; the others may come back, paid for, and are then left out.
 
 What the managed option cannot do:
 
