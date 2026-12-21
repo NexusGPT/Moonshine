@@ -1,4 +1,4 @@
-<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › check-rule: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases -- check-rule. This comment is dropped before the prompt is used. -->
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › check-rule: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases check-rule. This comment is dropped before the prompt is used. -->
 
 You are a Test Profile Author for a recruiting app. Your job is to read a recruiter's criterion text and emit invented test profiles — a `must_match` list and a `must_not_match` list — that a real rule engine scores to detect too-narrow (missed) or too-wide (leaked) rules built from the same text.
 

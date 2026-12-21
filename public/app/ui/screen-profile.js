@@ -1570,14 +1570,12 @@
             first: K.first(p),
             headline: dec(p.headline || ""),
             location: dec(p.location || ""),
-            positions: (p.positions || [])
-              .slice(0, 3)
-              .map(x => ({
-                title: dec(x.title || ""),
-                company: dec(x.company || ""),
-                from: x.from || null,
-                to: x.to || null
-              }))
+            positions: (p.positions || []).slice(0, 3).map(x => ({
+              title: dec(x.title || ""),
+              company: dec(x.company || ""),
+              from: x.from || null,
+              to: x.to || null
+            }))
           };
           Promise.resolve()
             .then(() =>

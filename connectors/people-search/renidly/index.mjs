@@ -9,7 +9,7 @@
    header only: never in an answer, an error text or a log. A redirect is refused (lib/connector/call.mjs).
    APP_RENIDLY_BASE: the provider's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
-   Loaded without settings (the kind's contract tests: pnpm run test:connector -- people-search renidly), it answers from
+   Loaded without settings (the kind's contract tests: pnpm run test:connector people-search renidly), it answers from
    its recorded replies (recorded/: invented data written by hand in the provider's shape) and never calls out. The server
    always loads it with its settings, so it calls the provider.
 

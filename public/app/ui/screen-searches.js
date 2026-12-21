@@ -5397,7 +5397,7 @@
             R.sel = j;
             R.person = st === "person" ? R.person : null;
           } else if (j > -1 && st === "loaded" && /^(one|confirm)$/.test((K.arg && K.arg("state")) || "")) {
-          /* part D: a link that names a search (the Criteria screen's "Back to the search": state=one&s=N) opens on the list state of the kit; it opens that search */
+            /* part D: a link that names a search (the Criteria screen's "Back to the search": state=one&s=N) opens on the list state of the kit; it opens that search */
             R.sel = j;
             R.person = null;
             R.conf = K.arg("state") === "confirm";

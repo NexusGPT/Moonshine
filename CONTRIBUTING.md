@@ -8,13 +8,13 @@ From the root of your copy:
 
 ```bash
 pnpm test
-pnpm run test:connector -- <kind> <name>
-pnpm run cases -- <step>
+pnpm run test:connector <kind> <name>
+pnpm run cases <step>
 node scripts/check-readme.mjs
 ```
 
 - `pnpm test` runs the repository's rules (`node scripts/check-policies.mjs`, one PASS or FAIL line per rule of [docs/CONTRACT.md](docs/CONTRACT.md)) and the short tests, with no database. Green: `fail 0`.
-- Changed a connector: run its contract tests, for example `pnpm run test:connector -- crm sample`.
+- Changed a connector: run its contract tests, for example `pnpm run test:connector crm sample`.
 - Changed an AI step: check its folder with `node scripts/cases.mjs --check-folder <step>` and run its cases.
 - `pnpm run test:all` runs every test file. It needs a Postgres on this machine named by `DATABASE_URL`; the tests make and drop their own scratch databases there.
 - `pnpm run journeys` runs the click tests in a headless browser.

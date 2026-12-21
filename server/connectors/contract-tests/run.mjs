@@ -1,4 +1,4 @@
-/* The contract tests of a connector kind, run on one connector. Used by `pnpm run test:connector -- <kind> <name>`
+/* The contract tests of a connector kind, run on one connector. Used by `pnpm run test:connector <kind> <name>`
    (scripts/test-connector.mjs) and by server/connectors/contract-tests/<kind>.test.mjs.
 
    runContract(kind, name) -> [{ test, ok, detail }] in this order:

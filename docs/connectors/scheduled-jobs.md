@@ -39,4 +39,4 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 
 ## Prove it
 
-`pnpm run test:connector -- scheduled-jobs <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/scheduled-jobs/` is the smallest connector that passes: copy it to start.
+`pnpm run test:connector scheduled-jobs <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/scheduled-jobs/` is the smallest connector that passes: copy it to start.

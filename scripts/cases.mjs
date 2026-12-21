@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* pnpm run cases -- <step> [--runner <name>]
+/* pnpm run cases <step> [--runner <name>]
    Runs the cases of an AI step (ai-steps/<step>/cases/*.json, or a fixture step of server/ai/fixtures/) through the
    runner the settings name for that step (--runner overrides). The input format is linted first: a protected
    field stops it (exit 1).
@@ -83,7 +83,7 @@ const name = args.find(a => !a.startsWith("--") && args[args.indexOf(a) - 1] !==
 const ri = args.indexOf("--runner");
 const override = ri >= 0 ? args[ri + 1] : undefined;
 if (!name) {
-  console.log("usage: pnpm run cases -- <step> [--runner <name>]");
+  console.log("usage: pnpm run cases <step> [--runner <name>]");
   process.exit(2);
 }
 

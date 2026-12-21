@@ -42,16 +42,14 @@ test("CAL-13 unsure answers are left out of the fit", () => {
   const pairs = choosePairs(people).pairs;
   const answers = answersFrom(pairs, people, KNOWN[0]);
   const withUnsure = answers.concat(
-    pairs
-      .slice(0, 3)
-      .map((p, i) => ({
-        id: `u-${i}`,
-        ...p,
-        personAId: p.personBId,
-        personBId: p.personAId,
-        pick: "unsure",
-        at: "2026-12-03T07:00:00Z"
-      }))
+    pairs.slice(0, 3).map((p, i) => ({
+      id: `u-${i}`,
+      ...p,
+      personAId: p.personBId,
+      personBId: p.personAId,
+      pick: "unsure",
+      at: "2026-12-03T07:00:00Z"
+    }))
   );
   // The unsure rows are older answers on 3 pairs; they lose to the later a/b answers on those pairs.
   const freshUnsure = [

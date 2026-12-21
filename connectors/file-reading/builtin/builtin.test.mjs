@@ -132,7 +132,7 @@ test("the README names each library and its licence, as installed", () => {
   }
 });
 
-test("the kind's contract tests all pass (pnpm run test:connector -- file-reading builtin)", async () => {
+test("the kind's contract tests all pass (pnpm run test:connector file-reading builtin)", async () => {
   const results = await runContract("file-reading", "builtin");
   assert.deepEqual(
     results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),

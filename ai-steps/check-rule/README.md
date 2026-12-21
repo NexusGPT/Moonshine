@@ -10,5 +10,5 @@ The step reads a recruiter's criterion text and invents test profiles: `must_mat
 | `cases/*.json` | 7 invented cases: years boundary, another language with an exclusion, degree and city (nice), two requirements with kind null, nothing showable, a judgement only, an instruction hidden in the text |
 | `cases/folder.test.mjs` | `node --test ai-steps/check-rule/cases/folder.test.mjs`: formats valid, every case fits them, labels unique, no year after today |
 
-Checks: `node scripts/cases.mjs --check-folder check-rule`; `pnpm run cases -- check-rule --runner <name>`.
+Checks: `node scripts/cases.mjs --check-folder check-rule`; `pnpm run cases check-rule --runner <name>`.
 The expected outputs are the reference answers; a real model's answer is compared in the live-cases todo, the stub only proves the plumbing.

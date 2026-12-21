@@ -52,7 +52,7 @@ export function readDifferently({ people, answers, weights }) {
       const z = weights.reduce(
         (s, w, i) =>
           s +
-          (ma[i] === null || mb[i] === null ? 0 : w * /** @type {number} */ ((ma[i]) - /** @type {number} */ (mb[i]))),
+          (ma[i] === null || mb[i] === null ? 0 : w * /** @type {number} */ (ma[i] - /** @type {number} */ (mb[i]))),
         0
       );
       return !((a.pick === "a" && z > 0) || (a.pick === "b" && z < 0));

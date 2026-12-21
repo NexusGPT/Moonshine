@@ -127,7 +127,7 @@ function addressOf(env) {
   return { address: raw };
 }
 
-/** Loaded with no settings (the kind's contract tests: pnpm run test:connector -- ai-steps <name>), the runner answers
+/** Loaded with no settings (the kind's contract tests: pnpm run test:connector ai-steps <name>), the runner answers
     from the request's own cases, the first one when none has this input, and no call leaves the machine. */
 function recordedAnswer({ input, cases }) {
   const hit = cases.find(c => isDeepStrictEqual(c.input, input)) ?? cases[0];

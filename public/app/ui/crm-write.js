@@ -139,23 +139,21 @@
     const [first, last] = firstLast(p),
       pos = list(p.positions),
       [town, country] = placeOf(p.location);
-    const roles = pos
-      .slice(0, 3)
-      .map((r, i) =>
-        fld(
-          "role" + (i + 1),
-          "Role",
-          "building-2",
-          {
-            title: str(r.title),
-            company: str(r.company),
-            town: placeOf(r.location)[0],
-            from: str(r.from),
-            to: r.to == null || /^(now|today|present)$/i.test(str(r.to)) ? "today" : str(r.to)
-          },
-          { role: true }
-        )
-      );
+    const roles = pos.slice(0, 3).map((r, i) =>
+      fld(
+        "role" + (i + 1),
+        "Role",
+        "building-2",
+        {
+          title: str(r.title),
+          company: str(r.company),
+          town: placeOf(r.location)[0],
+          from: str(r.from),
+          to: r.to == null || /^(now|today|present)$/i.test(str(r.to)) ? "today" : str(r.to)
+        },
+        { role: true }
+      )
+    );
     return [
       fld("first", "First name", "user", first, { who: true }),
       fld("last", "Last name", "user", last, { who: true }),

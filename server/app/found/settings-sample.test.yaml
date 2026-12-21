@@ -1,7 +1,7 @@
 # Test settings of the core guards (invented data): the fixture connectors, but the sample people search.
 # The app starts on it with MOONSHINE_SETTINGS=server/connectors/fixtures/settings.yaml, and so does the
 # journey runner, so every lane proves itself before the sample connectors exist.
-# Restart to apply. Run the cases: pnpm run cases -- <step>
+# Restart to apply. Run the cases: pnpm run cases <step>
 
 product:
   name: Test Agency

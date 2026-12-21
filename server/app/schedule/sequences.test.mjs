@@ -1102,17 +1102,15 @@ const service = (live = true) => {
         .map(c => ({ id: c.id, status: c.status, metadata: c.metadata ?? {} }))
     })),
     listPeople: ask("listPeople", ({ campaignId }) => ({
-      people: campaigns
-        .get(campaignId)
-        .people.map(x => ({
-          id: x.id,
-          person: x.person,
-          active: x.status === "active",
-          done: 0,
-          state: x.status === "active" ? "going" : "ended",
-          reason: x.status === "active" ? null : "taken out of the campaign",
-          joinedAt: "2026-12-08T10:00:00.000Z"
-        }))
+      people: campaigns.get(campaignId).people.map(x => ({
+        id: x.id,
+        person: x.person,
+        active: x.status === "active",
+        done: 0,
+        state: x.status === "active" ? "going" : "ended",
+        reason: x.status === "active" ? null : "taken out of the campaign",
+        joinedAt: "2026-12-08T10:00:00.000Z"
+      }))
     })),
     addPeople: ask("addPeople", ({ campaignId, people }) => {
       const c = campaigns.get(campaignId);

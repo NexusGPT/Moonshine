@@ -69,13 +69,17 @@ jobs:
           node-version: 22
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
+      # each rule reports even when one before it failed, so a pull request sees all of them at once
       - name: every file is formatted (biome.json)
         run: pnpm exec biome format .
       - name: the lint finds nothing past its baseline (scripts/lint-baseline.json)
+        if: ${{ !cancelled() }}
         run: node scripts/check-lint.mjs
       - name: the type check finds nothing past its baseline (scripts/types-baseline.json)
+        if: ${{ !cancelled() }}
         run: node scripts/check-types.mjs
       - name: the code rules of AGENTS.md find nothing past their baseline (scripts/code-rules-baseline.json)
+        if: ${{ !cancelled() }}
         run: node scripts/check-code-rules.mjs
 
   server-tests:
@@ -131,7 +135,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
       # The journeys that pass whole (journeys/passing.json); a run of all of them is pnpm run journeys.
-      - run: pnpm run journeys -- --passing
+      - run: pnpm run journeys --passing
 
   contracts:
     name: contract tests (${{ matrix.kind }})
@@ -185,7 +189,7 @@ jobs:
       - name: the step's folder, its input format and its cases (canned runner, no key)
         env:
           STEP: ${{ matrix.step }}
-        run: pnpm run cases -- "$STEP"
+        run: pnpm run cases "$STEP"
 
   markers:
     name: private-marker scan

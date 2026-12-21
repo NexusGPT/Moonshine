@@ -442,13 +442,11 @@ for (const size of SIZES) {
       orders = [];
     /* F9: while the records load, a short line shows the search's words of its headline and About text, and its languages */
     const cells = await ev(P, () =>
-      [...document.querySelectorAll("#view .o01tb.ppl [data-sr-person]")]
-        .slice(0, 20)
-        .map(r => ({
-          id: (r.innerText.match(/Invented Renidly (\d+)/) || [])[1],
-          role: (r.querySelector(".g0") || {}).innerText || "",
-          words: [...r.children].map(c => c.innerText.replace(/\s+/g, " ").trim())
-        }))
+      [...document.querySelectorAll("#view .o01tb.ppl [data-sr-person]")].slice(0, 20).map(r => ({
+        id: (r.innerText.match(/Invented Renidly (\d+)/) || [])[1],
+        role: (r.querySelector(".g0") || {}).innerText || "",
+        words: [...r.children].map(c => c.innerText.replace(/\s+/g, " ").trim())
+      }))
     );
     await shot(P, `reads-progress-${Z}`);
     /* the panel opened during the reads stays open on the same person */

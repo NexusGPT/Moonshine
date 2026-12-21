@@ -258,7 +258,7 @@ test("the registry loads it with its environment; every contract test of the kin
   }
 });
 
-test("pnpm run cases -- fixture-echo --runner direct, over the stand-in, prints a line per case and 3 of 3 pass", async () => {
+test("pnpm run cases fixture-echo --runner direct, over the stand-in, prints a line per case and 3 of 3 pass", async () => {
   const child = spawn(process.execPath, [path.join(ROOT, "scripts/cases.mjs"), "fixture-echo", "--runner", "direct"], {
     cwd: ROOT,
     env: { ...process.env, ...envOf() }

@@ -12,7 +12,7 @@
    401). Run as a script it listens and prints its address:
      node server/ai/fixtures/chat-stub.mjs --port 6800
      MOONSHINE_AI_DIRECT_ADDRESS=http://127.0.0.1:6800 MOONSHINE_AI_DIRECT_KEY=invented MOONSHINE_AI_DIRECT_MODEL=stub \
-       pnpm run cases -- <step> --runner direct */
+       pnpm run cases <step> --runner direct */
 
 import { createServer } from "node:http";
 import path from "node:path";

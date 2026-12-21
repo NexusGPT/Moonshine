@@ -12,7 +12,7 @@
                                                         #7; did not run #8, #9") and "steps that hold N of M", also
                                                         written to survey.json in the run's folder; exit 0 unless the
                                                         runner itself breaks (exit 2)
-     (pnpm run journeys -- <the same arguments>)
+     (pnpm run journeys <the same arguments>)
 
    journeys/passing.json lists the journeys that pass whole. A run of other journeys prints, at its end, each journey
    outside that list that passed whole: "journeys: J7 passed whole and is not in journeys/passing.json: add it".

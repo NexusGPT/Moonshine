@@ -50,14 +50,14 @@ An answer with `sample: true` is shown with the sample-answer line of `public/ap
 
 ## Run the cases
 
-`pnpm run cases -- <step>` uses the runner the settings name for that step (`--runner <name>` to choose another):
+`pnpm run cases <step>` uses the runner the settings name for that step (`--runner <name>` to choose another):
 
 - with the canned runner it runs nothing: one line per case, then "the canned runner replays the cases' own answers; set the Nexus or the direct runner to test a prompt";
 - with another runner: one line per case (pass, or FAIL with the expected and the answered output), then "<n> of <m> pass"; exit 1 when one fails.
 
 ## A run on a real model
 
-Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm run setup:nexus-ai -- --model-name claude-fable-5-1 --model-provider ANTHROPIC`. Each case ran once with `pnpm run cases -- <step> --runner nexus`.
+Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm run setup:nexus-ai --model-name claude-fable-5-1 --model-provider ANTHROPIC`. Each case ran once with `pnpm run cases <step> --runner nexus`.
 
 | Step | Cases | Holds in the format | Same choices | Equal in every field |
 |---|---|---|---|---|
@@ -87,4 +87,4 @@ Measured on 10 December 2026 through the Nexus runner, on tasks made by `pnpm ru
 - `server/ai/fixtures/fixture-echo/`: a step folder (three cases).
 - `server/ai/fixtures/chat-stub.mjs`: the common chat interface, `complete({ model, messages })` -> `{ content }`, with invented answers.
 - `server/ai/fixtures/task-api-stub.mjs`: the Nexus task API on 127.0.0.1 (`/api/public/v1/skills/tasks`, header `api-key`), with invented answers; any other address answers 404.
-- `server/connectors/fixtures/ai-steps/`: a runner of the direct kind over the chat stub: `pnpm run cases -- fixture-echo --runner fixture` prints "3 of 3 pass".
+- `server/connectors/fixtures/ai-steps/`: a runner of the direct kind over the chat stub: `pnpm run cases fixture-echo --runner fixture` prints "3 of 3 pass".

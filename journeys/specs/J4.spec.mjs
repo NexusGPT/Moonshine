@@ -199,7 +199,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   await step("J4#5", async () => {
     const msg = 'J4: expected: pass or fail per case, then a total such as "18 of 18 pass"';
     expect(typeof app.standIn?.ai, `J4#5: needs the runner part L4: ${L4}`).toBe("function");
-    // moonshine.settings.yaml line 5 today: "Run the cases of an AI step after you change its runner or model: pnpm run cases -- <step>". Real output (scripts/cases.mjs:34-54): "pass  case <name>" or
+    // moonshine.settings.yaml line 5 today: "Run the cases of an AI step after you change its runner or model: pnpm run cases <step>". Real output (scripts/cases.mjs:34-54): "pass  case <name>" or
     // "FAIL  case <name>: ..." per case, then "<n> of <m> pass"; the canned runner prints "case <name>: replayed, not run" and the sentence of server/ai/step.test.mjs:33.
     const headLine =
       readFileSync(settingsFile, "utf8")

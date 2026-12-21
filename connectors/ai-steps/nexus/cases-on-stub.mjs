@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* node connectors/ai-steps/nexus/cases-on-stub.mjs <step>
-   Runs `pnpm run cases -- <step> --runner nexus` (scripts/cases.mjs) with the Nexus runner against the task API
+   Runs `pnpm run cases <step> --runner nexus` (scripts/cases.mjs) with the Nexus runner against the task API
    stand-in server/ai/fixtures/task-api-stub.mjs on 127.0.0.1 (port 0), so the runner is proved with no outside call.
    The stand-in answers one invented output per task: the expected output of the step's first case. So the first
    case passes and a case that expects another output fails: the lines show the runner's pass and FAIL paths.

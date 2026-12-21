@@ -344,7 +344,7 @@ async function main(argv) {
     say(`app: its first page answers ${first || "nothing"}, not 200`);
     process.exit(1);
   }
-  say(`To stop it: pnpm run up -- --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
+  say(`To stop it: pnpm run up --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
   say(openLine(o.port));
 }
 

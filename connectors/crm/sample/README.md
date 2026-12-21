@@ -32,7 +32,7 @@ Every name, company, e-mail and text is invented (`node scripts/check-invented.m
 ## Test it
 
 ```sh
-pnpm run test:connector -- crm sample          # the kind's contract tests: ends with "all pass"
+pnpm run test:connector crm sample          # the kind's contract tests: ends with "all pass"
 node --test connectors/crm/sample/sample.test.mjs
 node scripts/check-invented.mjs connectors/crm/sample
 ```

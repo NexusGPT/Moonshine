@@ -26,4 +26,4 @@ The window's code runs in the page of the person who installs the connector, wit
 
 ## Proof
 
-The contract tests of every kind check the window: `connect-window: missing` when the file is not there; `window-calls` when the window names another route. `pnpm run test:connector -- crm fixture` passes on the fixture's window, which is under 30 lines and uses the kit only.
+The contract tests of every kind check the window: `connect-window: missing` when the file is not there; `window-calls` when the window names another route. `pnpm run test:connector crm fixture` passes on the fixture's window, which is under 30 lines and uses the kit only.

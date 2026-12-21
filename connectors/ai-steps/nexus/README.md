@@ -46,7 +46,7 @@ words. A step whose `NEXUS_TASK_<STEP>` is set is kept. Each creation body:
 - `generation: { jsonInputSchema, jsonOutputSchema }`: the `properties` of the step's `input.schema.json` and
   `output.schema.json`, as a flat map of fields with every nested level kept.
 
-`pnpm run setup:nexus-ai -- --dry-run` sends nothing and prints each body's field names and sizes (never the key).
+`pnpm run setup:nexus-ai --dry-run` sends nothing and prints each body's field names and sizes (never the key).
 
 ## Test it
 

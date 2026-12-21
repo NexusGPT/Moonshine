@@ -139,6 +139,21 @@
       "file": "AGENTS.md",
       "classes": ["build records"],
       "reason": "The repository's own rules of how the code is written, for people and coding agents, written for the public. Not a record of how the app was built; an AGENTS.md anywhere else is still refused."
+    },
+    {
+      "file": "scripts/code-rules-baseline.json",
+      "classes": ["CRM product word outside connectors/crm/<crm>"],
+      "reason": "A baseline of the code rules: it lists files by their path, so a connector folder's name appears in it only as part of that folder's own path."
+    },
+    {
+      "file": "scripts/lint-baseline.json",
+      "classes": ["CRM product word outside connectors/crm/<crm>"],
+      "reason": "A baseline of the code rules: it lists files by their path, so a connector folder's name appears in it only as part of that folder's own path."
+    },
+    {
+      "file": "scripts/types-baseline.json",
+      "classes": ["CRM product word outside connectors/crm/<crm>"],
+      "reason": "A baseline of the code rules: it lists files by their path, so a connector folder's name appears in it only as part of that folder's own path."
     }
   ]
 }

@@ -22,13 +22,11 @@ export function matchNeed(index, M, need, { withCv = false, kind = null, exceptI
   const D = APP.length;
   return {
     total: keep.length,
-    people: keep
-      .slice(0, limit)
-      .map((i, k) => ({
-        id: I.ids[i],
-        rank: k + 1,
-        hasCv: index.withCv.has(i),
-        reasons: reasonsOf(M, X.subarray(i * D, (i + 1) * D))
-      }))
+    people: keep.slice(0, limit).map((i, k) => ({
+      id: I.ids[i],
+      rank: k + 1,
+      hasCv: index.withCv.has(i),
+      reasons: reasonsOf(M, X.subarray(i * D, (i + 1) * D))
+    }))
   };
 }

@@ -1964,17 +1964,15 @@ window.O01 = function (K) {
   /* the contract's Person (or PersonLine) to the people shape the screens and decide.js read; a missing value stays null or [] */
   const toPerson = b => {
     b = b || {};
-    const pos = (b.positions || [])
-      .filter(Boolean)
-      .map(x => ({
-        title: x.title || null,
-        company: x.company || null,
-        industry: null,
-        from: yr(x.from),
-        to: x.to == null || x.to === "" ? "now" : yr(x.to),
-        location: x.location || null,
-        description: x.description || ""
-      }));
+    const pos = (b.positions || []).filter(Boolean).map(x => ({
+      title: x.title || null,
+      company: x.company || null,
+      industry: null,
+      from: yr(x.from),
+      to: x.to == null || x.to === "" ? "now" : yr(x.to),
+      location: x.location || null,
+      description: x.description || ""
+    }));
     const name = b.name || null,
       parts = String(name || "")
         .trim()

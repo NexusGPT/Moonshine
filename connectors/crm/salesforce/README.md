@@ -108,6 +108,6 @@ A name that differs at one agency can be set in the settings without a code chan
 
 ## Tests
 
-- `pnpm run test:connector -- crm salesforce`: the contract tests, on the recorded replies.
+- `pnpm run test:connector crm salesforce`: the contract tests, on the recorded replies.
 - `node --test connectors/crm/salesforce/salesforce.test.mjs`: the mapping, the paging, each error, the token, the key never leaving, the settings.
 - `node scripts/check-invented.mjs connectors/crm/salesforce`: the names of the recorded replies.

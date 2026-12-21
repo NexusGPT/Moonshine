@@ -235,7 +235,7 @@ describe("connect.test", () => {
 });
 
 describe("the kind's contract tests", () => {
-  it("pnpm run test:connector -- scheduled-jobs caller: every test passes, connect-window and window-calls included", async () => {
+  it("pnpm run test:connector scheduled-jobs caller: every test passes, connect-window and window-calls included", async () => {
     const results = await runContract("scheduled-jobs", "caller");
     assert.deepEqual(
       results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),

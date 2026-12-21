@@ -29,4 +29,4 @@ wrong, then refused. An input outside the step's input format, or with a protect
 
     node connectors/ai-steps/direct/tests/chat-stand-in.mjs 6440
     MOONSHINE_AI_DIRECT_ADDRESS=http://127.0.0.1:6440/v1 MOONSHINE_AI_DIRECT_KEY=invented-key-4821 \
-      MOONSHINE_AI_DIRECT_MODEL=invented-model pnpm run cases -- fixture-echo --runner direct
+      MOONSHINE_AI_DIRECT_MODEL=invented-model pnpm run cases fixture-echo --runner direct

@@ -4170,7 +4170,7 @@
           });
           loadWeights(X);
         } else if (!XR && pk.id && pk.t && pk.c) {
-        /* 6 Dec (client page, "Create the need"): a request of the CRM copy that is not one of the sample requests. Its client, title and CRM
+          /* 6 Dec (client page, "Create the need"): a request of the CRM copy that is not one of the sample requests. Its client, title and CRM
            number are carried; it has no text here, so the person pastes the job description. S.carry draws it as the picked request of step 1. */
           const tm = pk.team ? String(pk.team) : null;
           if (tm && !teamsOf(X, String(pk.c)).includes(tm)) {
@@ -4198,7 +4198,7 @@
           });
           loadWeights(X);
         } else if (pk.from === "jd") {
-        /* empty-states r2 (popup "From a job description" of the empty Needs screen): a client and a pasted text (or a file's name) handed over; the
+          /* empty-states r2 (popup "From a job description" of the empty Needs screen): a client and a pasted text (or a file's name) handed over; the
            popup then opens step 2. A text file's text arrives as the text; a PDF, Word or PowerPoint file arrives by its name on the Upload tab. */
           const fl =
               pk.file && typeof pk.file === "object"
@@ -4230,7 +4230,7 @@
           if (tx && !S.titled) S.title = guessTitle(X, tx) || "";
           loadWeights(X);
         } else if (pk.pool) {
-        /* 6 Dec (side bar, "New need for this client"): the flow opens with that client picked and nothing else decided */
+          /* 6 Dec (side bar, "New need for this client"): the flow opens with that client picked and nothing else decided */
           Object.assign(S, { pool: true, client: null, team: null, req: null, tab: "paste", wby: null });
           loadWeights(X);
         } else if (pk.client) {

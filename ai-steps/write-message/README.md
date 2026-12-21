@@ -12,4 +12,4 @@ Rewrites one base text (a starter template or a follow-up step) for one person: 
 
 No age, gender, origin, religion, health or family situation, and no picture, is an input (`node server/connectors/lint-inputs.mjs ai-steps`).
 
-Run the cases: `pnpm run cases -- write-message --runner <name>`. The expected answers were written by hand from the prompt's rules; a real model is run on them in the live-cases todo.
+Run the cases: `pnpm run cases write-message --runner <name>`. The expected answers were written by hand from the prompt's rules; a real model is run on them in the live-cases todo.

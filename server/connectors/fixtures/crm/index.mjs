@@ -1,5 +1,5 @@
 /* The fixture CRM connector: invented data only, held in memory. Every core lane tests against it; it is the
-   smallest connector that passes the CRM contract (pnpm run test:connector -- crm fixture). */
+   smallest connector that passes the CRM contract (pnpm run test:connector crm fixture). */
 
 import { ConnectorError } from "../../errors.mjs";
 
