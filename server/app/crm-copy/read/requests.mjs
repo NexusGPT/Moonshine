@@ -50,6 +50,7 @@ const textItem = (field, max) => {
 const intItem = field => z.int({ error: `each item of ${field} is a whole number` });
 const oneOf = (field, values) => z.enum(values, { error: `each item of ${field} is one of ${values.join(", ")}` });
 /** A body: none is {}; anything else but an object is refused. Its fields keep the order they are checked in. */
+/** @template {import("zod").ZodRawShape} T @param {T} shape */
 const bodyWith = shape => z.preprocess(b => b ?? {}, z.object(shape, { error: "the body is an object" }));
 
 export const PEOPLE_SORTS = ["relevance", "updated", "name", "state", "experience", "town", "owner", "availability"];
