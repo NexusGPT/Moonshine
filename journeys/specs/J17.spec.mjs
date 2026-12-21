@@ -18,6 +18,12 @@ const LOC = {
     screen: "o01-connections",
     pre: []
   },
+  connectorsLine: {
+    sel: ".o01cx-head:has(h3) p",
+    src: "public/app/ui/screen-connections.js:1171 (the head: N connectors, as named in the settings file)",
+    screen: "o01-connections",
+    pre: []
+  },
   tileOf: {
     sel: kind => `[data-cx-tile^="${kind}/"]`,
     src: 'public/app/ui/screen-connections.js:179 (aria-label "<kind>: <state>")',
@@ -229,6 +235,10 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     const ACCOUNTS = ["messaging", "people-search"]; // the accounts a recruiter connects
     const saysConnected = kind => at(page, "tileOf", kind).and(page.locator('[aria-label$=": Connected"]'));
     await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
+    // the head counts the connectors of the settings file, and the strip has one tile for each
+    const line = (await at(page, "connectorsLine").textContent()) ?? "";
+    expect(line, `${MSG} (the head counts the connectors)`).toMatch(/^\d+ connectors?, as named in the settings file/);
+    await expect(at(page, "tiles"), `${MSG} (one tile per connector)`).toHaveCount(Number.parseInt(line, 10));
     for (const kind of ACCOUNTS)
       await expect(
         saysConnected(kind),
@@ -245,6 +255,13 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
       await expect(at(page, "cardTest", kind), SAYS_CONNECTED).toBeVisible();
       await go(at(page, "cardConnect", kind));
       await expect(at(page, "windowFrame"), SAYS_CONNECTED).toBeVisible();
+      if (i === 0) {
+        // Escape closes the connector's own window; Connect opens it again
+        await page.keyboard.press("Escape");
+        await expect(at(page, "windowFrame"), `${SAYS_CONNECTED} (Escape closes the window)`).toHaveCount(0);
+        await go(at(page, "cardConnect", kind));
+        await expect(at(page, "windowFrame"), SAYS_CONNECTED).toBeVisible();
+      }
       const windowKey = at(page, "windowFrame").locator("input[type=password]");
       if (await windowKey.count()) await put(windowKey, `invented-key-000${i}`);
       await go(at(page, "windowTest"));

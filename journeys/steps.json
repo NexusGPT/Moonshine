@@ -29,7 +29,8 @@
     "J26",
     "J28",
     "J29",
-    "J30"
+    "J30",
+    "J31"
   ],
   "steps": {
     "J1#1": "copies the repository to the machine",
@@ -245,6 +246,17 @@
     "J30#2": "removes a value",
     "J30#3": "sets the depth",
     "J30#4": "sets the cap",
-    "J30#5": "reads it"
+    "J30#5": "reads it",
+    "J31#1": "opens the app with no account yet; presses \"Create the first account\" with nothing typed",
+    "J31#2": "is refused: a sign-up that is not open, a wrong password, too many tries, a server that does not answer, a second press",
+    "J31#3": "opens a Welcome that asks for a setup code, then one whose sign-in starts elsewhere",
+    "J31#4": "creates the first account and names the team, by keyboard alone",
+    "J31#5": "opens the account menu of the person chip; closes it with Escape and with a click outside",
+    "J31#6": "signs out while the sign-out fails, then while a change is not saved yet; presses Stay",
+    "J31#7": "invites a second person; signs out by keyboard; presses Back",
+    "J31#8": "signs in again by keyboard; opens Welcome",
+    "J31#9": "the invited person creates an account with the code",
+    "J31#10": "meets a fault, a refusal and another state; asks for less motion",
+    "J31#11": "looks for anything that left the machine"
   }
 }
