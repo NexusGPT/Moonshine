@@ -63,6 +63,15 @@ When the connector offers it and events(), the Inbox's Send answers a conversati
 - input: `{ account: text, threadId: text, text: text, key: text }`: account, the provider's id of the member's own account; threadId, the service's thread; key, the caller's own (8 to 255 printable characters)
 - answer: `{ id: text, state: "sent" or "dry-run" }`
 
+### optOut() (optional)
+
+optional: a person, by their profile address, on the team's own do-not-contact list at the service; asked again, the entry already there. It sends nothing, so it goes with real sending off; `not-connected` with no key.
+
+The list is the agency's own: the service keeps one per customer team, by the key, and an entry applies to that team's sends and campaigns only, never to another company's and never to the service's own use. When the connector offers it, the opt-outs job (`server/app/schedule/opt-outs.mjs`) puts each person this app holds as said no on it: a conversation closed as refused, a firm rule of contact on the person, and the CRM's "Do not contact" mark (with a real CRM). Never a sample person. The job keeps what it sent and asks each person once; an outage or a rate limit leaves the rest for the next tick. Nothing takes anyone off the list: removing a "no" in this app leaves the entry at the service.
+
+- input: `{ person: text }`: a LinkedIn profile address
+- answer: `{ id: text }`
+
 ### signInLink() (optional)
 
 optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.

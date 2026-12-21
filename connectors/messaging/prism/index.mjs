@@ -21,6 +21,9 @@
      live()                        -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request).
      reply({ account, threadId, text, key }) -> { id, state }: one message into a thread of the member's own account
                                      (POST /messages with thread_id), key as its Idempotency-Key; gated and checked as send() is.
+     optOut({ person })            -> { id }: the person on the team's own do-not-contact list at the service (POST /opt-outs): the
+                                     list of this key's team only; an entry already there answers as it is. It sends nothing, so it
+                                     goes with real sending off. Nothing here takes anyone off the list.
      connectedWith() and repliedSince() are not offered: the service runs a campaign's acceptance waits and its reply
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
@@ -258,6 +261,15 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
       if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
       return { id: r.id, state: "sent" };
+    },
+
+    /* the person on the team's own do-not-contact list (POST /opt-outs, kept per customer team): an entry already there answers as it
+       is, so asking again is safe; it sends nothing, so it is not behind the live switch. Only a LinkedIn profile address is asked. */
+    async optOut({ person } = {}) {
+      if (!filled(person) || !PROFILE.test(person.trim())) throw new ConnectorError("invalid", "a do-not-contact entry names a LinkedIn profile address (linkedin.com/in/...)");
+      const r = await call("POST", "/opt-outs", { person: person.trim() });
+      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the do-not-contact entry without an id");
+      return { id: r.id };
     },
 
     async listThreads({ since } = {}) {

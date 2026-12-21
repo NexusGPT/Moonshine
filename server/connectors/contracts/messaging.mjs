@@ -1,4 +1,4 @@
-/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith() and reply(); for
+/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith(), reply() and optOut(); for
    a service that signs each member in on its own page and keeps what happened: signInLink(), readSignInLink() and events();
    for one that runs campaigns of steps itself: ensureClient(), ensureRole(), startCampaign(), addPeople(),
    setCampaignStatus(), removePerson(). A connector sends nothing for real unless the person turned real sending on: by
@@ -99,6 +99,13 @@ export default {
       output: z.object({ id, state: z.enum(["sent", "dry-run"]) }).strict(),
       example: { account: "account-invented", threadId: "thread-invented", text: "Invented answer for a contract test.", key: "reply-invented-key-0001" },
       words: `optional: one message into a thread of the member's own account (threadId: the service's thread a reply event named), sent from that account only; asked again with the same key, the same message, never a second${GATED}${KEYLESS}`,
+    },
+    optOut: {
+      required: false,
+      input: z.object({ person: z.string().min(1).max(300) }).strict(),
+      output: z.object({ id }).strict(),
+      example: { person: "https://www.linkedin.com/in/invented-person" },
+      words: `optional: a person, by their profile address, on the team's own do-not-contact list at the service: this team's list only, never another company's; asked again, the entry already there; it sends nothing, so it goes with real sending off; the core never takes anyone off it${KEYLESS}`,
     },
     signInLink: {
       required: false,

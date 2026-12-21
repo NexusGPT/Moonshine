@@ -1,5 +1,6 @@
 /* The messaging connector "prism", its Inbox functions, on a stand-in fetch: reply() answers a conversation from the member's own
-   account. Every request is recorded and answered here; nothing leaves this machine. Invented data only.
+   account; optOut() puts a person on the team's own do-not-contact list. Every request is recorded and answered here; nothing leaves
+   this machine. Invented data only.
    Run: node --test connectors/messaging/prism/prism-inbox.test.mjs */
 
 import { test, beforeEach } from "node:test";
@@ -63,4 +64,30 @@ test("reply: a thread not on the account, a refused send and a missing key are t
   await assert.rejects(live().reply({ ...ASK, text: " " }), (e) => e.code === "invalid");
   const keyless = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE, [LIVE_VAR]: "on" } });
   await assert.rejects(keyless.reply(ASK), (e) => e.code === "not-connected");
+});
+
+const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
+
+test("optOut: the person on the team's own do-not-contact list by their profile address; it sends nothing, so it goes with real sending off", async () => {
+  routes({ "POST /opt-outs": (c) => [201, { id: "opt_1", person: c.body.person, source: "manual", created_at: "2026-12-21T10:00:00.000Z" }] });
+  const off = create({ settings: {}, env: env() });
+  const out = await off.optOut({ person: TO });
+  assert.deepEqual(out, { id: "opt_1" });
+  assert.ok(contract.functions.optOut.output.safeParse(out).success);
+  assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [["POST", "/opt-outs", { person: TO }]]);
+  routes({ "POST /opt-outs": () => [200, { id: "opt_1", person: TO, source: "manual", created_at: "2026-12-21T10:00:00.000Z" }] });
+  assert.deepEqual(await off.optOut({ person: TO }), { id: "opt_1" }, "already there: the same entry");
+});
+
+test("optOut: an address that is not a LinkedIn profile is refused with no request; the service's errors are the contract's words", async () => {
+  for (const person of ["ines-vandaal-invented", "ines.vandaal@example.com", "https://example.com/in/ines", " "]) {
+    await assert.rejects(live().optOut({ person }), (e) => e.code === "invalid");
+  }
+  assert.equal(calls.length, 0);
+  routes({ "POST /opt-outs": () => [429, { error: { code: "rate_limited", message: "slow down" } }] });
+  await assert.rejects(live().optOut({ person: TO }), (e) => e.code === "rate-limited");
+  routes({ "POST /opt-outs": () => [503, { error: { code: "internal_error", message: "down" } }] });
+  await assert.rejects(live().optOut({ person: TO }), (e) => e.code === "unavailable");
+  const keyless = create({ settings: {}, env: { APP_PRISM_KEY_FILE: NO_FILE } });
+  await assert.rejects(keyless.optOut({ person: TO }), (e) => e.code === "not-connected");
 });
