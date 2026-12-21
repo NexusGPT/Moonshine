@@ -61,6 +61,77 @@ import { APPBRAND } from "./words.js";
 import { O01MODE } from "./data.js";
 import { readAhead } from "./read-ahead.js";
 
+/* For the click tests and a developer's console: every module's exports by name, read live, and the shared values
+   (window.moonshine.AppStore.flush()). The app itself reads none of it. */
+const modules = [
+  dataData,
+  store,
+  words,
+  kitBrand,
+  aiBadge,
+  aiSampleLine,
+  kitAlts,
+  kitRoutes,
+  kitTip,
+  logosIndex,
+  decide,
+  data,
+  copy,
+  flow,
+  linker,
+  writerWait,
+  screen,
+  screenTable,
+  needDoc,
+  reason,
+  screenNeed,
+  calibCore,
+  calibEngine,
+  calibProfile,
+  calibDock,
+  screenCriteria,
+  screenSearchesCols,
+  liPlaces,
+  placePick,
+  screenSearchesCrit,
+  screenSearchesScore,
+  screenSearchesProf,
+  screenSearchOwn,
+  screenSearches,
+  screenSearchRead,
+  screenNeedSearch,
+  screenProfile,
+  screenPerson,
+  screenSequences,
+  screenInbox,
+  screenConnections,
+  screenTeam,
+  teamList,
+  screenDash,
+  clarify,
+  screenNewneed,
+  screenPeople,
+  screenClient,
+  clientTabs,
+  clientTabsRecords,
+  screenClients,
+  kitApp,
+  shell,
+  crmWrite,
+  emptyPopups
+];
+window.moonshine = new Proxy(
+  {},
+  {
+    get: (_, name) => (name in shared ? shared[name] : modules.find(m => name in m)?.[name]),
+    // a test may set a shared value (a hand-off one screen leaves another); every other export belongs to its module
+    set: (_, name, value) => {
+      shared[name] = value;
+      return true;
+    }
+  }
+);
+
 /* the start read of store.js: v3/boot, else v3/state (read-ahead.js) */
 const [bootRead, stateRead] = store.startAddresses();
 if (bootRead && (await readAhead(bootRead)).status !== 200) await readAhead(stateRead);
@@ -149,74 +220,3 @@ kitApp.start();
 shell.start();
 crmWrite.start();
 emptyPopups.start();
-
-/* For the click tests and a developer's console: every module's exports by name, read live, and the shared values
-   (window.moonshine.AppStore.flush()). The app itself reads none of it. */
-const modules = [
-  dataData,
-  store,
-  words,
-  kitBrand,
-  aiBadge,
-  aiSampleLine,
-  kitAlts,
-  kitRoutes,
-  kitTip,
-  logosIndex,
-  decide,
-  data,
-  copy,
-  flow,
-  linker,
-  writerWait,
-  screen,
-  screenTable,
-  needDoc,
-  reason,
-  screenNeed,
-  calibCore,
-  calibEngine,
-  calibProfile,
-  calibDock,
-  screenCriteria,
-  screenSearchesCols,
-  liPlaces,
-  placePick,
-  screenSearchesCrit,
-  screenSearchesScore,
-  screenSearchesProf,
-  screenSearchOwn,
-  screenSearches,
-  screenSearchRead,
-  screenNeedSearch,
-  screenProfile,
-  screenPerson,
-  screenSequences,
-  screenInbox,
-  screenConnections,
-  screenTeam,
-  teamList,
-  screenDash,
-  clarify,
-  screenNewneed,
-  screenPeople,
-  screenClient,
-  clientTabs,
-  clientTabsRecords,
-  screenClients,
-  kitApp,
-  shell,
-  crmWrite,
-  emptyPopups
-];
-window.moonshine = new Proxy(
-  {},
-  {
-    get: (_, name) => (name in shared ? shared[name] : modules.find(m => name in m)?.[name]),
-    // a test may set a shared value (a hand-off one screen leaves another); every other export belongs to its module
-    set: (_, name, value) => {
-      shared[name] = value;
-      return true;
-    }
-  }
-);
