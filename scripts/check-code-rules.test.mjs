@@ -25,6 +25,23 @@ test("route-body-parsed counts the bodies a route reads without a schema", () =>
   assert.equal(rule("route-body-parsed").applies(route), true);
   assert.equal(one("route-body-parsed", "const b = (await ctx.readJson()) || {};", route), 1);
   assert.equal(one("route-body-parsed", "const b = Body.parse(await ctx.readJson());", route), 0);
+  assert.equal(
+    one("route-body-parsed", "const b = await bodyOf(ctx, Body);", route),
+    0,
+    "bodyOf reads the body itself"
+  );
+  assert.equal(
+    one(
+      "route-body-parsed",
+      "let b;\ntry {\n  b = await ctx.readJson();\n} catch (e) {}\nconst p = parseActionInput(action, b);",
+      route
+    ),
+    0
+  );
+  assert.equal(
+    one("route-body-parsed", 'const b = await ctx.readJson();\nif (!b.x) ctx.fail("invalid", "x");', route),
+    1
+  );
 });
 
 test("the screen rules count globals, synchronous requests and raw HTML", () => {
