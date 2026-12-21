@@ -3,7 +3,10 @@
    account must be the caller's connection, never a colleague's, even for a conversation the caller holds. It goes into the
    service's own thread of the conversation, kept by the messaging events job when the person's reply landed
    (keepServiceThread below, schedule/messaging-events.mjs); a conversation with none kept is refused, never guessed.
-   Refused before any request: a sample conversation, and a person who said no (the thread closed as refused).
+   Refused before any request: a sample conversation, and a person a send-message would not write to either, read in the same
+   statement as the conversation: a rule of contact on them or their client (outreach/block-sql.mjs ruleSql, the firm's or the
+   caller's team's), a "no" of theirs in the last SAID_NO_MONTHS (saidNoSql), both in blockOf's words; or the CRM's "Do not
+   contact" mark on the CRM person of the same LinkedIn handle.
    With real sending off the connector answers a dry run: nothing is written, and the screen keeps its own dry-run line.
    Sent: the message is written to the conversation (out, live, the service's id), keyed by account and the service's id, so
    the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
@@ -12,14 +15,21 @@
 import { InboxError } from "./receive-message.mjs";
 import { messageIdFor } from "./ids.mjs";
 import messaging from "../../../connectors/contracts/messaging.mjs";
+import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.mjs";
+import { SAY, SAID_NO_MONTHS } from "../outreach/constants.mjs";
+import { monthsBefore } from "../outreach/language.mjs";
 
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.mjs). */
 export const SERVICE_THREAD = "@server/messaging-thread.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
-const THREAD_SQL = `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept
-  from thread t join connection c on c.id = t.connection_id left join app_state s on s.key = $2 where t.id = $1`;
+const HANDLE = (col) => `lower(substring(${col} from 'linkedin\\.com/in/([^/?#]+)'))`;
+/* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
+const threadSql = (crm) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
+    ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
+    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${HANDLE("b.linkedin_url")} = ${HANDLE("p.profile_url")})` : "false"} as crm_do_not_contact
+  from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
 const LOG = "[app:inbox]";
 
 export const SAY_REPLY = {
@@ -27,7 +37,7 @@ export const SAY_REPLY = {
   colleague: "Not sent: this conversation is on a colleague's account. Only they can answer it from here.",
   noReply: "Not sent: this messaging connection does not answer conversations from the Inbox.",
   sample: "Not sent: a sample conversation sends nothing.",
-  saidNo: "Not sent: this person said no. Their conversation is closed.",
+  crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
   noThread: "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
   notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
   refused: "Not sent: the messaging service refused the message.",
@@ -46,16 +56,19 @@ export async function keepServiceThread(db, threadId, { threadId: serviceThread,
 
 /**
  * @param {{ db: { query: Function }, publish: Function, messaging: object }} ports
- * @param {{ memberId: string, threadId: string, text: string, key: string, now?: Date }} input
+ * @param {{ memberId: string, teamId?: string | null, threadId: string, text: string, key: string, now?: Date }} input
  * @returns {Promise<{ changes: object[], sendMode: "live" | "dry run" }>}
  */
-export async function replyMessage({ db, publish, messaging: connector }, { memberId, threadId, text, key, now = new Date() }) {
-  const t = (await db.query(THREAD_SQL, [threadId, SERVICE_THREAD + threadId])).rows[0];
+export async function replyMessage({ db, publish, messaging: connector }, { memberId, teamId = null, threadId, text, key, now = new Date() }) {
+  const crm = (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
+  const t = (await db.query(threadSql(crm), [threadId, SERVICE_THREAD + threadId, teamId, monthsBefore(now, SAID_NO_MONTHS)])).rows[0];
   if (!t) throw new InboxError("not-found", SAY_REPLY.notHere, "threadId");
   if (t.memberId !== memberId) throw new InboxError("forbidden", SAY_REPLY.colleague, "threadId");
   if (typeof connector?.reply !== "function") throw new InboxError("refused", SAY_REPLY.noReply, null);
   if (t.sample) throw new InboxError("refused", SAY_REPLY.sample, "threadId");
-  if (t.status === "refused") throw new InboxError("refused", SAY_REPLY.saidNo, "threadId");
+  const block = blockOf(t.rule, t.saidNo, SAY);
+  if (block) throw new InboxError("refused", `Not sent: ${block.label}.`, "threadId");
+  if (t.crmDoNotContact === true) throw new InboxError("refused", SAY_REPLY.crmDoNotContact, "threadId");
   /* the kept thread must be of this very account: a conversation never goes out through a thread another account holds */
   const kept = t.kept && typeof t.kept === "object" ? t.kept : {};
   if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId) throw new InboxError("refused", SAY_REPLY.noThread, "threadId");

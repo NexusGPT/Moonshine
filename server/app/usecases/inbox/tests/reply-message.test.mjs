@@ -9,8 +9,9 @@ import { replyMessage, keepServiceThread, SERVICE_THREAD } from "../reply-messag
 const NOW = new Date("2026-12-21T10:00:00Z");
 const ASK = { memberId: "member-lena", threadId: "thr-1", text: "Invented answer.", key: "reply-invented-key-0001", now: NOW };
 
-/** thread, connection, app_state and message rows: only the statements the use case makes. */
-function rows({ thread = {}, connection = {}, kept = { threadId: "thr_svc_1", accountId: "acc_lena" } } = {}) {
+/** thread, connection, app_state and message rows: only the statements the use case makes. block: what the statement's checks
+    answer for the person (rule, saidNo, crmDoNotContact); the SQL itself is run on a database by reply-message-db.test.mjs. */
+function rows({ thread = {}, connection = {}, kept = { threadId: "thr_svc_1", accountId: "acc_lena" }, block = {} } = {}) {
   const t = {
     threads: new Map([["thr-1", { id: "thr-1", status: "open", sample: false, connectionId: "conn-lena", ...thread }]]),
     connections: new Map([["conn-lena", { memberId: "member-lena", providerAccountId: "acc_lena", ...connection }]]),
@@ -18,10 +19,12 @@ function rows({ thread = {}, connection = {}, kept = { threadId: "thr_svc_1", ac
   };
   const query = async (sql, p = []) => {
     const s = sql.replace(/\s+/g, " ").trim();
+    if (s.startsWith("select to_regclass")) return { rows: [{ crm: true }] };
     if (s.startsWith("select t.id, t.status, t.sample, t.connection_id")) {
       const th = t.threads.get(p[0]); if (!th) return { rows: [] };
       const c = t.connections.get(th.connectionId);
-      return { rows: [{ id: th.id, status: th.status, sample: th.sample, connectionId: th.connectionId, memberId: c.memberId, accountId: c.providerAccountId, kept: t.state.get(p[1]) ?? null }] };
+      return { rows: [{ id: th.id, status: th.status, sample: th.sample, connectionId: th.connectionId, memberId: c.memberId, accountId: c.providerAccountId, kept: t.state.get(p[1]) ?? null,
+        rule: null, saidNo: null, crmDoNotContact: false, ...block }] };
     }
     if (s.startsWith("insert into message")) { if (t.messages.has(p[0])) return { rows: [] }; t.messages.set(p[0], { connection: p[1], thread: p[2], text: p[3], at: p[4], mode: "live", ref: p[5] }); return { rows: [{ id: p[0] }] }; }
     if (s.startsWith("insert into app_state")) { t.state.set(p[0], JSON.parse(p[1])); return { rowCount: 1 }; }
@@ -63,11 +66,10 @@ test("real sending off: the connector's dry run writes nothing and says so", asy
   assert.equal(db.messages.size, 0);
 });
 
-test("refused before any request: no such conversation, a sample, a person who said no, no thread of the service kept, a connector that cannot answer", async () => {
+test("refused before any request: no such conversation, a sample, no thread of the service kept, a connector that cannot answer", async () => {
   const cases = [
     [rows(), { ...ASK, threadId: "thr-none" }, "not-found"],
     [rows({ thread: { sample: true } }), ASK, "refused"],
-    [rows({ thread: { status: "refused" } }), ASK, "refused"],
     [rows({ kept: null }), ASK, "refused"],
     [rows({ kept: { threadId: "thr_svc_1", accountId: "acc_other" } }), ASK, "refused"],
   ];
@@ -93,4 +95,18 @@ test("keepServiceThread: the service's thread of a conversation is kept by the c
   const db = rows({ kept: null });
   await keepServiceThread(db, "thr-1", { threadId: "thr_svc_9", accountId: "acc_lena" });
   assert.deepEqual(db.state.get(`${SERVICE_THREAD}thr-1`), { threadId: "thr_svc_9", accountId: "acc_lena" });
+});
+
+test("the checks of a send-message: a person the CRM marks Do not contact, under a rule of contact, or who said no is refused in those words, nothing asked", async () => {
+  const cases = [
+    [{ crmDoNotContact: true }, /the CRM marks this person Do not contact/],
+    [{ rule: { reason: "Invented: works for a client", scope: "firm" } }, /^Not sent: Do not contact: Invented: works for a client\.$/],
+    [{ saidNo: "2026-11-02T09:00:00Z" }, /^Not sent: Said no on 2026-11-02: no message for 6 months\.$/],
+  ];
+  for (const [block, words] of cases) {
+    const db = rows({ block }), m = messaging();
+    await assert.rejects(replyMessage({ db, publish: () => {}, messaging: m }, ASK), (e) => e.name === "InboxError" && e.code === "refused" && words.test(e.message), JSON.stringify(block));
+    assert.equal(m.asked.length, 0, "0 connector calls");
+    assert.equal(db.messages.size, 0);
+  }
 });

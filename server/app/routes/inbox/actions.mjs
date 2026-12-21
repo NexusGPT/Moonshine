@@ -20,7 +20,7 @@ const run = (action, exec) => async (ctx) => {
   if (!me) return undefined;
   const at = nowIso();
   try {
-    const { changes } = await exec({ db: ctx.db, publish }, me.member.id, parsed.data, at);
+    const { changes } = await exec({ db: ctx.db, publish }, me.member.id, parsed.data, at, me.team?.id ?? null);
     return { ok: true, action, at, changes, undoId: null, screens: [...ACTIONS[action].screens] };
   } catch (e) {
     answerError(ctx, action, e);
@@ -36,6 +36,6 @@ export const routes = [
   { method: "POST", path: "/api/actions/close-thread",
     handler: run("close-thread", (ports, memberId, input) => closeThread(ports, { memberId, threadId: input.threadId, refused: input.refused })) },
   { method: "POST", path: "/api/actions/reply-message",
-    handler: run("reply-message", async (ports, memberId, input) => replyMessage({ ...ports, messaging: (await currentConnectors(loadSettings())).messaging.connector },
-      { memberId, threadId: input.threadId, text: input.text, key: input.key })) },
+    handler: run("reply-message", async (ports, memberId, input, now, teamId) => replyMessage({ ...ports, messaging: (await currentConnectors(loadSettings())).messaging.connector },
+      { memberId, teamId, threadId: input.threadId, text: input.text, key: input.key })) },
 ];
