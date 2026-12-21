@@ -80,8 +80,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: the database tests of the sequences job, the schedule route and the people search run
-        run: node --test server/app/schedule/tests/jobs.test.mjs server/app/routes/schedule/schedule.test.mjs connectors/people-search/prism/run.test.mjs
+      - name: the database tests of the sequences job, the schedule route, the people search run and the rules of contact
+        run: node --test server/app/schedule/tests/jobs.test.mjs server/app/routes/schedule/schedule.test.mjs connectors/people-search/prism/run.test.mjs server/app/routes/v3/contact-rules-db.test.mjs
 
   journeys:
     name: click tests (journeys)

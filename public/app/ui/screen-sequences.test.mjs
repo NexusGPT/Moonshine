@@ -138,3 +138,12 @@ test("\"step 1 goes today/tomorrow from HH:MM\" reads Brussels time, whatever th
   vm.runInContext(fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"), vm.createContext({ window: win, document: { addEventListener() {} }, Date: Fake, Intl }));
   assert.match(win.O01SEQ.firstStep(), /today from 16:40\.$/);
 });
+
+test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {
+  const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.mjs");
+  const s = { id: "s1", real: true, steps: [{ ch: "inv" }, { ch: "msg" }] }, r = { steps: {} };
+  applyMove(s, r, { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
+  assert.equal(r.stopped, "replied", "replied, not taken out");
+  assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
+  assert.equal(sequences(true, true).line({ esc: (x) => x }, r)?.st, "Stopped: they replied");
+});

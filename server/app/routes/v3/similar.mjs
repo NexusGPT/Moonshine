@@ -25,7 +25,7 @@
 
    The rules of contact come from the team-rules reader, contactRules({ db }) of server/app/rules/contact-rules.mjs (the team's rules,
    else the settings' first values). A person the connector answers is dropped when (1) the app holds a person with the same profile
-   address who had a message in the last daysBetweenContacts days, (2) contactOwnClientsPeople is false and their current employer is a
+   address this app sent a message to in the last daysBetweenContacts days (a message they sent us, or a dry run, is no contact of ours), (2) contactOwnClientsPeople is false and their current employer is a
    client of the app, (3) a rule of contact (firm or team) names an app person with that address or a client of that name, (4) an app
    person with that address closed a conversation as refused in the last SAID_NO_MONTHS months, (5) a CRM person with that address is
    marked do not contact (CRM's own link, else the link kept from their files: crm-copy/person-linkedin.mjs).
@@ -138,7 +138,8 @@ const HANDLE_SQL = (col) => `lower(substring(${col} from 'linkedin\\.com/in/([^/
    said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted,
    $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.mjs matches one). */
 export const ALLOWED_SQL = (crm, state = false) => `select exists (select 1 from person p join thread t on t.person_id = p.id join message m on m.thread_id = t.id
-           where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and m.at >= $4::timestamptz) as recent,
+           where $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text and m.at >= $4::timestamptz
+             and m.direction = 'out' and m.send_mode = 'live') as recent,
   (not $5::boolean and exists (select 1 from client c where lower(btrim(c.name)) = any($2::text[]))) as ownclient,
   exists (select 1 from rule_of_contact r join person p on p.id = r.target->>'personId'
            where r.target->>'kind' = 'person' and $1::text is not null and ${HANDLE_SQL("p.profile_url")} = $1::text) as personrule,
