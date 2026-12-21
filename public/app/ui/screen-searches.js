@@ -378,11 +378,15 @@
   const noPDL = () => !!(window.AppStore && window.AppStore.off) || new URLSearchParams(location.search).get("nopdl") === "1";
   const str = v => v == null ? "" : String(v).trim();
   const yr = v => { const m = str(v).match(/\d{4}/); return m ? +m[0] : null; };
-  /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a value
-     the list does not hold is left out of the search (listOut names it). With no list loaded the value goes as it is. */
+  /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a place
+     the picker offers ("Leuven, Flemish Region", place-pick.js nameOf) goes as the picker writes it, whatever the list holds; a value
+     neither holds is left out of the search (listOut names it). With no list loaded the value goes as it is. New need's count reads
+     this rule too (window.O01LISTVAL). */
   const LISTED = ["loc", "lang"];
   const listVal = (id, v) => { const L = window.O01LISTS && window.O01LISTS[id], l = str(v).toLowerCase(); if (!L || !Array.isArray(L.values)) return str(v);
+    const pk = id === "loc" && window.O01PK && window.O01PK.nameOf ? window.O01PK.nameOf(v) : null; if (pk) return pk;
     const x = L.values.find(o => str(o.v).toLowerCase() === l) || L.values.find(o => str(o.v).toLowerCase().startsWith(l + " area,")); return x ? x.v : null; };
+  window.O01LISTVAL = listVal;
   const listIn = (id, inc) => LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
   const listOut = crit => (Array.isArray(crit) ? crit : []).filter(c => c && LISTED.includes(c.id)).flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
   window.O01LISTOUT = listOut;

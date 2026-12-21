@@ -14,13 +14,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const run = (ctx, f) => vm.runInContext(fs.readFileSync(path.join(HERE, f), "utf8"), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
    people search's lists (lists.js), when a test names them */
-function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [] } = {}) {
+function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [], picker = false } = {}) {
   const X = { needs, searches, groups: [] };
   const win = { APPBOOT: { app: { words: {}, brand: {}, ...(defaultPlace != null ? { search: { defaultPlace } } : {}) } }, O01: () => X, APP: { P: [] }, O01SRC: { groups: () => [] }, ...(lists ? { O01LISTS: lists } : {}) };
   const ctx = vm.createContext({ window: win, document: { addEventListener() {}, querySelector: () => null }, location: { search: "" }, URLSearchParams,
-    sessionStorage: { getItem: () => "", setItem() {} }, localStorage: { getItem: () => null, setItem() {} }, console, setTimeout, clearTimeout,
+    sessionStorage: { getItem: () => "", setItem() {} }, localStorage: { getItem: () => null, setItem() {} }, console, setTimeout, clearTimeout, addEventListener() {},
     fetch: async (u, init) => { asked.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ total: null, unknown: true }) }; } });
-  for (const f of ["words.js", "screen-searches-crit.js", "screen-searches.js", ...(wizard ? ["screen-newneed.js"] : [])]) run(ctx, f);
+  /* picker: the page's own place list (lists.js) and the place picker with its names (li-places.js, place-pick.js), as the app loads them */
+  for (const f of [...(picker ? ["lists.js", "li-places.js", "place-pick.js"] : []), "words.js", "screen-searches-crit.js", "screen-searches.js", ...(wizard ? ["screen-newneed.js"] : [])]) run(ctx, f);
   return win;
 }
 const cr = (id, inc, exc = []) => ({ id, inc, exc, range: null });
@@ -162,4 +163,20 @@ test("the default place goes to the people search as a typed place does, a value
   assert.deepEqual(placesOf(w, S(1)), { locations: [], loc: null }, "not on the list: no place is sent");
   assert.equal(chipOf(w, S(1)), null);
   assert.match(w.O01RUNWHY.used(K, S(1)), /Not used by this search: Invented Town \(the need's place\)\./);
+});
+
+test("a place the picker offered is used as written, whatever the page's own place list holds: never named as not used", async () => {
+  const asked = [], w = page({ picker: true, wizard: true, asked }), at = "Leuven, Flemish Region", S = { crit: crit({ titles: ["Planner"], loc: [at] }) };
+  assert.ok(w.O01PK.suggest("Leuven").some((s) => s.name === at), "the picker offers it");
+  assert.ok(!w.O01LISTS.loc.values.some((o) => o.v === at), "the page's own place list does not hold it");
+  assert.deepEqual(placesOf(w, S), { locations: [at], loc: { inc: [at], exc: [], range: null } }, "the Searches screen sends it, in both forms");
+  assert.doesNotMatch(w.O01RUNWHY.used(K, S), /Not used by this search/);
+  assert.deepEqual(JSON.parse(JSON.stringify(w.O01LISTOUT(S.crit))), [], "New search's confirm view names nothing as not searched");
+  const f = w.O01NNASK.fields({ location: [{ value: at }], languages: [], keywords: [], pastCompanies: [], currentCompanies: [], schools: [], fieldsOfStudy: [] });
+  assert.deepEqual(JSON.parse(JSON.stringify(f)), { f: { loc: { inc: [at] } }, out: [] }, "New need's count and first run keep it");
+  await w.O01NNASK.count(f.f, "");
+  assert.deepEqual(asked[0].criteria.locations, [at]);
+  const T = { crit: crit({ titles: ["Planner"], loc: ["Invented Town"] }) };
+  assert.deepEqual(placesOf(w, T), { locations: [], loc: null }, "a typed place neither the list nor the picker holds is still left out");
+  assert.match(w.O01RUNWHY.used(K, T), /Not used by this search: Invented Town\./);
 });
