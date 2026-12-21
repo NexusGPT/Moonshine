@@ -59,7 +59,8 @@ Known limits of the managed people search (`people-search: prism`):
 
 - "Find similar" checks one spoken language before anything is paid. With two or more languages, it checks them after: a person who speaks none of them is paid for, then left out. A script ("Chinese - Simplified") is checked as the language only: profiles list the language, not its script.
 - "Find similar" takes at most 25 places, each town counting once with each country. More is refused, with words saying to narrow them.
-- At most 1,000 people can be left out of a search by name. A search that already holds more leaves out the last 1,000; the others may come back, paid for, and are then left out.
+- "Find similar" leaves out everyone its need already holds: the need's own list and every search under it.
+- At most 1,000 people can be left out of a search by name. When there are more, the 1,000 found most recently are; the others may come back, paid for, and are then left out.
 
 What the managed option cannot do:
 
