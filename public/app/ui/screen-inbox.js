@@ -149,7 +149,7 @@
       if (drawn.has(it.threadId)) return;
       const p = K.P.findIndex(x => x && x.id != null && String(x.id) === String(it.person.id)); if (p < 0) return;
       const lm = it.lastMessage, w = lm ? Date.parse(lm.at) : NaN, them = !!lm && lm.direction === "in", wait = !!it.waiting;
-      out.push({ id: it.threadId, p, ch: SRV_CH[String(it.product || "").toLowerCase()] || "li", real: true, ans: them ? "Reply" : "Sent", need: null, own: null, wait, unread: wait,
+      out.push({ id: it.threadId, p, ch: SRV_CH[String(it.product || "").toLowerCase()] || "li", real: true, ans: them ? "Reply" : "Sent", need: null, own: it.ownedByMe ? ME : null, wait, unread: wait,
         time: lm ? (dayLabel(w) === "Today" ? hhmm(w) : dayLabel(w)) : "", age: wait ? ageOf(w) : "", since: them ? w : NaN,
         msgs: lm ? [{ day: dayLabel(w) }, { by: them ? "them" : 0, at: hhmm(w), t: lm.text }] : [],
         why: [["Answers the last reply", them ? "the last message of the person" : "the thread so far"], ["Asks for the CV", "to read it against a need"]],

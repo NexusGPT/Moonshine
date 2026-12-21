@@ -34,7 +34,7 @@ test("a conversation with only a stored place names nobody", () => {
 
 test("in real mode a conversation of the app's database (a reply the messaging connection brought in) shows under its person, with its last message", async () => {
   const items = [
-    { kind: "thread", threadId: "thr-1", person: { id: "sample-2" }, product: "LinkedIn", waiting: true, sample: false,
+    { kind: "thread", threadId: "thr-1", person: { id: "sample-2" }, product: "LinkedIn", waiting: true, sample: false, ownedByMe: true,
       lastMessage: { text: "Yes, I am interested (invented)", at: "2026-01-02T10:00:00Z", direction: "in", sendMode: null } },
     { kind: "thread", threadId: "thr-2", person: { id: "not-on-the-page" }, product: "LinkedIn", waiting: true, sample: false, lastMessage: null },
     { kind: "thread", threadId: "thr-3", person: { id: "sample-1" }, product: "LinkedIn", waiting: true, sample: true, lastMessage: null },
@@ -46,4 +46,5 @@ test("in real mode a conversation of the app's database (a reply the messaging c
   assert.deepEqual(asked, ["/api/screens/inbox"], "asked once a page");
   assert.deepEqual(T.map((t) => [t.id, t.name]), [["thr-1", "Orla Vennick"]], "only a person on the page, never a sample");
   assert.equal(I.waiting(K), 1, "the person waits on an answer");
+  assert.equal(T[0].mine, true, "the member's own conversation is theirs, as the server says");
 });
