@@ -120,3 +120,21 @@ test("Add people only adds: those ticked join the people already in the sequence
   assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
 });
 
+test("the Replied count of a sequence that runs for real is the people its runs stopped as replied, not the sample's figure", () => {
+  const Q = sequences(true, true);
+  assert.equal(typeof Q.replied, "function");
+  const runs = { s1: { "p-1": { steps: {}, stopped: "replied" }, "p-2": { steps: {}, stopped: true }, "p-3": { steps: { 0: { dry: false } } }, "@campaign": { campaign: "cmp_1" } } };
+  assert.equal(Q.replied({ id: "s1", real: true, replied: 0 }, runs), 1);
+  assert.equal(Q.replied({ id: "s9", real: false, replied: 4 }, runs), 4, "a sample sequence keeps its sample figure");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8");
+  assert.ok(!/\$\{s\.replied\}/.test(src), "no list or panel draws the stored figure directly");
+});
+
+test("\"step 1 goes today/tomorrow from HH:MM\" reads Brussels time, whatever the browser's clock", () => {
+  const FIXED = Date.parse("2026-12-21T15:30:00Z"); /* 16:30 in Brussels: step 1 can still go today, from 16:40 */
+  class Fake extends Date { constructor(...a) { super(...(a.length ? a : [FIXED])); } static now() { return FIXED; } }
+  const win = { APPSERVICE: { networkHead: "The network", network: "the network", networkCap: "The network", networkName: "network", email: "e-mail", emailHead: "E-mail", emailCap: "E-mail", emailName: "e-mail", live: true, campaigns: false },
+    APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } }, APPBRAND: { name: "Moonshine" }, addEventListener() {} };
+  vm.runInContext(fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"), vm.createContext({ window: win, document: { addEventListener() {} }, Date: Fake, Intl }));
+  assert.match(win.O01SEQ.firstStep(), /today from 16:40\.$/);
+});

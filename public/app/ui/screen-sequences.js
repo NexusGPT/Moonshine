@@ -50,7 +50,9 @@
   /* A planned step agrees with it:
      inside the window now plus 10 minutes plus its gap; before the window "Today" from its start; past its end "Tomorrow" from its start. */
   const WIN = ["09:00", "17:00"], mOf = v => +v.slice(0, 2) * 60 + +v.slice(3, 5), hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const plan = (gap = 0) => { const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), s0 = mOf(WIN[0]), e0 = mOf(WIN[1]); let m = Math.max(now + 10, s0) + gap, day = "Today"; if (m > e0) { m = s0 + gap; day = "Tomorrow"; } const t = hhmm(m); return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" }; };
+  /* the sending hours are Brussels time (server/app/schedule/when.mjs WINDOW): "today" and "from HH:MM" are read on Brussels' clock, not the browser's */
+  const brusselsNow = () => { const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()), g = t => +((p.find(x => x.type === t) || {}).value || 0); return g("hour") * 60 + g("minute"); };
+  const plan = (gap = 0) => { const now = brusselsNow(), s0 = mOf(WIN[0]), e0 = mOf(WIN[1]); let m = Math.max(now + 10, s0) + gap, day = "Today"; if (m > e0) { m = s0 + gap; day = "Tomorrow"; } const t = hhmm(m); return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" }; };
   const isPlan = v => /^(Today|Tomorrow) \d/.test(v || ""), whenOf = v => String(v || "").replace(/^Today (.*)$/, "$1").replace(/^Tomorrow (.*)$/, "$1 tomorrow");
   const TIMES = [0, 15, 17, 20, 24, 31, 36, 43, 47, 54].map(m => plan(m).l); /* the planned first steps, in the order of the old 15:42 to 16:30 */
 
@@ -138,7 +140,7 @@
      teammate's add never removes anyone; in a campaign a person taken out never joins again). Taking a person out is its own action. */
   const added = (now, ids) => [...new Set([...(Array.isArray(now) ? now : []), ...ids])];
   /* for the other screens (People, the need page) */
-  window.O01SEQ = { added,
+  window.O01SEQ = { added, replied: (s, runs) => repliedOf(s, runs),
     all() { const D = doc(); return D ? [...vw(D.list)].map(s => ({ id: s.id, name: s.name, need: s.need, state: s.state, steps: s.steps.length, people: (D.enrolled[s.id] || []).length || s.people || 0 })) : []; },
     enroll(sequenceId, personIds) {
       const D = doc(); if (!D) return 0; const s = vw(D.list).find(x => x.id === sequenceId); if (!s) return 0;
@@ -176,7 +178,10 @@
   const pos = p => (p.positions || [])[0] || {};
   const day = s => s.steps.reduce((a, x) => a + (x.d || 0), 0);
   const dayAt = (s, i) => s.steps.slice(0, i + 1).reduce((a, x) => a + (x.d || 0), 0);
-  const rate = s => s.people ? Math.round(s.replied / Math.max(1, Math.min(s.people, s.sent)) * 100) : 0;
+  /* the people a sequence's runs stopped as replied (the sequences job and the campaign's moves write it); a sample sequence keeps its own figure */
+  const repliedOf = (s, runs) => s && s.real ? Object.values((runs && runs[s.id]) || {}).filter(r => r && r.stopped === "replied").length : (s && s.replied) || 0;
+  const repl = s => repliedOf(s, Q.D && Q.D.runs);
+  const rate = s => s.people ? Math.round(repl(s) / Math.max(1, Math.min(s.people, s.sent)) * 100) : 0;
 
   /* the values of the variables for one real person */
   const sector = n => !n ? "infrastructure" : /grid|northvale|energy/i.test(n.client + n.clientTeam) ? "energy grid" : /fresco|market|retail|loyal/i.test(n.client + n.clientTeam) ? "retail" : /helix|pharma|valid|quality/i.test(n.client + n.clientTeam + n.need) ? "pharma" : "infrastructure";
@@ -252,7 +257,7 @@
 
   /* ---------- the list ---------- */
   function overview(K) {
-    const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)), sum = k => S.reduce((a, s) => a + s[k], 0), ppl = sum("people"), sent = sum("sent"), rep = sum("replied");
+    const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)), sum = k => S.reduce((a, s) => a + s[k], 0), ppl = sum("people"), sent = sum("sent"), rep = S.reduce((a, s) => a + repl(s), 0);
     const past = [6, 9, 4, 0, 0, 11, 8], next = [9, 7, 12, 5, 0, 0, 10], lab = ["27", "28", "29", "30", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], v = [...past, ...next], mx = Math.max(...v), W = 22, G = 10, H = 74;
     const bars = v.map((x, i) => { const h = x ? Math.max(4, x / mx * H) : 2, X = i * (W + G); return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${lab[i]} ${i < 4 ? "Nov" : "Dec"}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : lab[i]}</text></g>`; }).join("");
     const k = (ic, l, n, x, t = "") => `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
@@ -273,13 +278,13 @@
         <span class="o01sq-nm">${mark(K, s, "sm")}<span class="t"><b>${K.esc(s.name)}</b><small>${sub(K, s)}</small></span>${clPill(K, s)}</span>
         <span class="cS">${chain(K, s)}<small class="o01sq-dd num">${s.steps.length} steps · ${day(s)} days</small></span>
         <span class="r num">${s.people || `<span class="muted">0</span>`}</span><span class="r num cX">${s.sent}</span>
-        <span class="o01sq-rp">${s.people ? `<b class="num">${s.replied}</b><i><u style="width:${Math.min(100, r * 2.5)}%"></u></i><em class="num">${r}%</em>` : `<span class="muted">Not started</span>`}</span>
+        <span class="o01sq-rp">${s.people ? `<b class="num">${repl(s)}</b><i><u style="width:${Math.min(100, r * 2.5)}%"></u></i><em class="num">${r}%</em>` : `<span class="muted">Not started</span>`}</span>
         <span class="cX">${K.bfaces(s.own.map(i => member(K, i)), 22)}</span><span>${stPill(K, s)}</span></div>`; }).join("")}</div></div>`;
   }
   function panel(K, s) {
     const P = inSeq(K, s), nx = P.map(p => ({ p, w: where(K, s, p) })).filter(x => isPlan(x.w.next)).slice(0, 3);
     return `<aside class="o01pn o01sq-pn"><header class="o01sq-ph">${mark(K, s, "")}<div class="tt"><b>${K.esc(s.name)}</b><small>${sub(K, s)}</small></div>${clPill(K, s)}<button class="btn icon sm" data-sq-open data-tip="Expand to the full page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-sq-close data-tip="Close  Esc">${K.ic("x")}</button></header>
-      <div class="o01pb"><div class="o01sq-pk">${[["People", s.people], ["Sent", s.sent], [K.esc(AW.stage(3)), s.replied], ["Reply rate", rate(s) + "%"]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join("")}</div>
+      <div class="o01pb"><div class="o01sq-pk">${[["People", s.people], ["Sent", s.sent], [K.esc(AW.stage(3)), repl(s)], ["Reply rate", rate(s) + "%"]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join("")}</div>
         <div class="o01lab">${K.ic("workflow")}Steps<span class="cntb">${s.steps.length}</span><span class="sp"></span>${stPill(K, s)}</div>
         <ol class="o01sq-mini">${s.steps.map((x, i) => `<li>${chIc(K, x.ch)}<div class="t"><b>Day ${dayAt(s, i)} · ${CH[x.ch].l}</b><small>${rich(K, line1(x.b))}</small></div></li>`).join("")}
           <li class="end"><span class="o01sq-ch c-end">${K.ic("octagon-x")}</span><div class="t"><b>Stops on a reply</b><small>Or on a refusal, or when the person is selected</small></div></li></ol>
