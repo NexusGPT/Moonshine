@@ -1,0 +1,32 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "server/server.mjs",
+    "server/app/routes/**/*.mjs",
+    "server/app/proofs/**/*.mjs",
+    "server/connectors/contracts/*.mjs",
+    "server/connectors/fixtures/*/index.mjs",
+    "server/app/migrations/fixtures/*.mjs",
+    "connectors/*/*/index.mjs",
+    "connectors/*/*/connect-window.js",
+    "public/app/ui/main.js",
+    "public/app/ui/lists.js",
+    "public/app/_kit/connect-kit.js",
+    "public/app/welcome/welcome.js",
+    "scripts/*.mjs",
+    ".github/scripts/*.mjs",
+    "journeys/run.mjs",
+    "journeys/specs/*.spec.mjs",
+    "journeys/seams/**/*.spec.mjs",
+    "journeys/seed-drives/*.mjs",
+    "journeys/seed-drives/_vendor-live/*.mjs",
+    "**/*.test.{mjs,ts}"
+  ],
+  "project": [
+    "**/*.{mjs,js,ts,mts}",
+    "!public/app/_vendor/**",
+    "!scan/fixtures/**",
+    "!**/testfiles/**",
+    "!src/contracts/**/*.d.mts"
+  ]
+}
