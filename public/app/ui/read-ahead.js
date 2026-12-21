@@ -3,7 +3,8 @@
    later, finds the answer at once. An answer has the shape the files read: { status, responseText }. */
 const answers = new Map();
 
-/** Reads an address once, with the session. A request that fails answers status 0, as the old request's error did. */
+/** Reads an address once, with the session. A request that fails answers status 0, as the old request's error did.
+    @param {string} url */
 export async function readAhead(url) {
   if (!answers.has(url))
     answers.set(
@@ -16,5 +17,6 @@ export async function readAhead(url) {
   return answers.get(url);
 }
 
-/** The answer main.js read for an address; status 0 when nothing read it. */
+/** The answer main.js read for an address; status 0 when nothing read it.
+    @param {string} url */
 export const answerOf = url => answers.get(url) ?? { status: 0, responseText: "" };
