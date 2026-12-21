@@ -34,7 +34,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readDoc, updateDoc, JOB_WRITER } from "./docs.mjs";
 import { WINDOW } from "./when.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
-import { safeKey } from "../routes/v3/state.mjs";
+import { safeKey, SENDS } from "../routes/v3/state.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { brusselsMinutes } from "../usecases/campaigns/clock.mjs";
 import { KEY, LIMITS, REMOVED, inner, str, ruleOn, needOf, peopleOf, ownersOf, sectorOf, addressOf, valuesOf, ruleOf, contactedElsewhere, ELSEWHERE } from "./sequences.mjs";
@@ -117,8 +117,9 @@ const rebound = (rec, s, h) => {
 };
 /** A key of one Moonshine object and what is asked of it: the same object asking the same thing again, the same key. */
 const keyOf = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
-/* what a campaign was planned from: a sequence changed since is read again at the next run */
-const madeFrom = (s) => JSON.stringify([s?.state, s?.rules, s?.owner, s?.need, s?.needId, s?.steps, s?.name]);
+/* what a campaign was planned from: who sends and what it sends (SENDS), and the name it is started with (its label at the
+   service, which no person written to reads); a sequence changed since is read again at the next run */
+const madeFrom = (s) => JSON.stringify([s?.owner, s?.name, ...SENDS.map((k) => s?.[k])]);
 /* a step of this sequence that reached the person for real through the own setup (a campaign's own steps are by "campaign") */
 const reachedBy = (r) => Object.values(own(r, "steps") ?? {}).some((x) => x && x.dry === false && !x.failed && x.by !== "campaign");
 

@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runSequences } from "./sequences.mjs";
-import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
+import { routes as stateRoutes, MIN_GEN, SENDS } from "../routes/v3/state.mjs";
+import { readFileSync } from "node:fs";
 import { ConnectorError } from "../../connectors/errors.mjs";
 import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
 import unipile from "../../../connectors/messaging/unipile/index.mjs";
@@ -1016,4 +1017,23 @@ test("this installation's id is made once on the server and kept", async () => {
   assert.match(id, /^[0-9a-f-]{36}$/);
   await run(db, S);
   assert.equal(db.doc("@server/install").id, id);
+});
+
+/* the fields of a sequence the job reads that do not decide what it sends, each with why: anything else it reads must be in SENDS */
+const NOT_SENDS = {
+  id: "the key of its people and records",
+  owner: "who sends: the server sets it from a change of SENDS (routes/v3/state.mjs keepSequences)",
+  name: "the campaign's label at the service and a role's title when the need has none, inside the team's own account: no person written to reads it",
+  sent: "the job's own count of real sends",
+};
+test("guard: every field of a sequence the job reads to send is in SENDS, the one list that decides its owner and its plans; the name is not", () => {
+  const read = new Set();
+  for (const f of ["sequences.mjs", "sequence-campaigns.mjs", "when.mjs"]) {
+    for (const m of readFileSync(new URL(`./${f}`, import.meta.url), "utf8").matchAll(/\b(?:s|sequence)\??\.([A-Za-z_]\w*)/g)) read.add(m[1]);
+  }
+  assert.ok(["steps", "rules", "state", "need", "needId", "owner", "name"].every((k) => read.has(k)), "the scan reads the job's own fields");
+  assert.deepEqual([...read].filter((k) => !SENDS.includes(k) && !Object.hasOwn(NOT_SENDS, k)), [], "a field the job reads: add it to SENDS (state.mjs), or to NOT_SENDS with why");
+  assert.equal(SENDS.includes("name"), false, "renaming a sequence never takes it over");
+  assert.equal(SENDS.some((k) => Object.hasOwn(NOT_SENDS, k)), false);
+  for (const f of ["sequences.mjs", "sequence-campaigns.mjs"]) assert.match(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"), /const madeFrom = [^\n]*\.\.\.SENDS\.map/, `${f} plans from the one list`);
 });

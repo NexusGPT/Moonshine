@@ -65,7 +65,7 @@ import { stepDue, awaitsAcceptance, WINDOW } from "./when.mjs";
 import { readDoc, updateDoc } from "./docs.mjs";
 import { brusselsDay, brusselsMinutes, isWeekday } from "../usecases/campaigns/clock.mjs";
 import { readPersonByIdentity } from "../identity/person-query.mjs";
-import { safeKey } from "../routes/v3/state.mjs";
+import { safeKey, SENDS } from "../routes/v3/state.mjs";
 import { contactRules } from "../routes/v3/similar.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
@@ -195,8 +195,9 @@ export async function sectorOf(db, need) {
   }
 }
 
-/* What a plan was made from: a claim on a sequence that changed since is refused */
-const madeFrom = (s, i) => JSON.stringify([s?.state, s?.rules, s?.owner, s?.need, s?.needId, s?.steps?.[i]]);
+/* What a plan was made from (who sends, and what it sends: SENDS, of the steps the one planned): a claim on a sequence that
+   changed since is refused */
+const madeFrom = (s, i) => JSON.stringify([s?.owner, ...SENDS.map((k) => (k === "steps" ? s?.steps?.[i] : s?.[k]))]);
 
 /** The sequence's need, by its uid only (a need's place moves): { need }, or { why }. */
 export function needOf(s, needs) {

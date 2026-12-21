@@ -62,7 +62,7 @@ test("member B adds or takes out people of A's sequence (the page's count of the
   assert.deepEqual(owners(db), { "s-p": "user-a", "s-q": "user-a" });
 });
 
-test("member B changes a rule (approval), the state or the need of A's sequence: B becomes its owner; its name or an older sent count is no change", async () => {
+test("member B changes a rule (approval), the state or the need of A's sequence: B becomes its owner; its name (no person written to reads it) or an older sent count is no change", async () => {
   const db = dbOf({ "x.sequences": doc([{ id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 }, { id: "s-s", owner: "user-a", state: "active", steps: STEPS }, { id: "s-d", owner: "user-a", needId: "n-1", steps: STEPS },
     { id: "s-n", owner: "user-a", name: "Planners", steps: STEPS }, { id: "s-c", owner: "user-a", steps: STEPS, sent: 4 }]) });
   await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-r", steps: STEPS, rules: [true, true, true, true], sent: 4 }, { id: "s-s", state: "paused", steps: STEPS }, { id: "s-d", needId: "n-2", steps: STEPS },

@@ -131,8 +131,12 @@ export const safeKey = (k) => typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,1
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null);
 /* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
 const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((j) => [j, x[j]])) : x));
-/** What a sequence sends, as the sequences job reads it (schedule/sequences.mjs and sequence-campaigns.mjs madeFrom): a change
-    of one of these makes the writer its owner. */
+/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner, and the
+    sequences job's plans are made from them (schedule/sequences.mjs and sequence-campaigns.mjs madeFrom, with the owner).
+    The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
+    owner's values; in campaign mode the campaign's name stays inside the team's own account at the service, which fills a
+    step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.mjs)
+    fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
 export function keepSequences(value, stored, writer) {
   const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
