@@ -1,150 +1,151 @@
-/* The requests of the read routes, checked: a wrong one throws Invalid(field, message) (the route answers 400 `invalid`, as routes/v3/crm.mjs `listRequest`). */
+/* The requests of the read routes, checked: a wrong one throws Invalid(field, message) (the route answers 400 `invalid`, as the list reads of routes/v3/crm.mjs). */
 
-import { Invalid, wordsOf } from "./common.mjs";
+import { z } from "zod";
+import { Invalid, parseWith, wordsOf } from "./common.mjs";
 
 // Same bounded identifiers as needKey and personKey in the CRM contract.
 const NEED = /^opportunity:([A-Za-z0-9_-]{1,40})$/;
 const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
-const isObject = b => b && typeof b === "object" && !Array.isArray(b);
-const none = v => v === undefined || v === null;
-
-function text(b, field, max) {
-  if (none(b[field])) return null;
-  if (typeof b[field] !== "string") throw new Invalid(field, `${field} is a text`);
-  if (b[field].length > max) throw new Invalid(field, `${field} is at most ${max} characters`);
-  return b[field].trim() || null;
-}
-function whole(b, field, min, max, dflt) {
-  if (none(b[field])) return dflt;
-  if (!Number.isInteger(b[field]) || b[field] < min || b[field] > max)
-    throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
-  return b[field];
-}
-function choice(b, field, values, dflt) {
-  if (none(b[field])) return dflt;
-  if (!values.includes(b[field])) throw new Invalid(field, `${field} is ${values.map(v => `"${v}"`).join(", ")}`);
-  return b[field];
-}
-function list(b, field, max, item) {
-  if (none(b[field])) return [];
-  if (!Array.isArray(b[field])) throw new Invalid(field, `${field} is a list`);
-  if (b[field].length > max) throw new Invalid(field, `${field} holds at most ${max} items`);
-  return b[field].map(v => item(v, field));
-}
-const textItem = max => (v, field) => {
-  if (typeof v !== "string" || v.trim() === "" || v.length > max)
-    throw new Invalid(field, `each item of ${field} is a text of 1 to ${max} characters`);
-  return v.trim();
+/* The fields of a request, as zod schemas: none (undefined or null) is the field's default. */
+const text = (field, max) =>
+  z
+    .string({ error: `${field} is a text` })
+    .max(max, { error: `${field} is at most ${max} characters` })
+    .transform(t => t.trim() || null)
+    .nullish()
+    .transform(t => t ?? null);
+const whole = (field, min, max, dflt) => {
+  const error = `${field} is a whole number from ${min} to ${max}`;
+  return z
+    .int({ error })
+    .min(min, { error })
+    .max(max, { error })
+    .nullish()
+    .transform(v => v ?? dflt);
 };
-const intItem = (v, field) => {
-  if (!Number.isInteger(v)) throw new Invalid(field, `each item of ${field} is a whole number`);
-  return v;
+const choice = (field, values) =>
+  z
+    .enum(values, { error: `${field} is ${values.map(v => `"${v}"`).join(", ")}` })
+    .nullish()
+    .transform(v => v ?? null);
+const flag = (field, dflt = false) =>
+  z
+    .boolean({ error: `${field} is true or false` })
+    .nullish()
+    .transform(v => v ?? dflt);
+const list = (field, max, item) =>
+  z
+    .array(item, { error: `${field} is a list` })
+    .max(max, { error: `${field} holds at most ${max} items` })
+    .nullish()
+    .transform(v => v ?? []);
+const textItem = (field, max) => {
+  const error = `each item of ${field} is a text of 1 to ${max} characters`;
+  return z
+    .string({ error })
+    .refine(v => v.trim() !== "", { error })
+    .max(max, { error })
+    .transform(v => v.trim());
 };
-const flag = (b, field) => {
-  if (none(b[field])) return false;
-  if (typeof b[field] !== "boolean") throw new Invalid(field, `${field} is true or false`);
-  return b[field];
-};
+const intItem = field => z.int({ error: `each item of ${field} is a whole number` });
+const oneOf = (field, values) => z.enum(values, { error: `each item of ${field} is one of ${values.join(", ")}` });
+/** A body: none is {}; anything else but an object is refused. Its fields keep the order they are checked in. */
+const bodyWith = shape => z.preprocess(b => b ?? {}, z.object(shape, { error: "the body is an object" }));
 
 export const PEOPLE_SORTS = ["relevance", "updated", "name", "state", "experience", "town", "owner", "availability"];
 export const PEOPLE_VIEWS = ["all", "consultants", "bench", "free60", "notcontacted"];
 const FACETS = ["state", "skill", "town", "owner"];
 const DESC_FIRST = new Set(["updated", "experience", "relevance"]);
 
-/** The body of POST /people, checked and completed. */
-export function parsePeople(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  const q = text(b, "q", 200);
-  const words = wordsOf(q);
-  const sortAsked = choice(b, "sort", PEOPLE_SORTS, null);
+/** The body of POST /people: the search, its filters, its order and its page. */
+export const peopleBodySchema = bodyWith({
+  q: text("q", 200),
+  sort: choice("sort", PEOPLE_SORTS),
+  view: choice("view", PEOPLE_VIEWS).transform(v => v ?? "all"),
+  withinDays: whole("withinDays", 1, 365, 60),
+  kind: choice("kind", ["candidate", "consultant"]),
+  states: list("states", 20, intItem("states")),
+  skills: list("skills", 10, textItem("skills", 60)),
+  towns: list("towns", 10, textItem("towns", 100)),
+  owners: list("owners", 10, textItem("owners", 40)),
+  clients: list("clients", 10, textItem("clients", 40)),
+  ids: list("ids", 200, textItem("ids", 60)),
+  exceptIds: list("exceptIds", 500, textItem("exceptIds", 60)),
+  minYears: whole("minYears", 0, 100, null),
+  maxYears: whole("maxYears", 0, 100, null),
+  removed: choice("removed", ["with", "without", "only"]).transform(v => v ?? "with"),
+  dir: choice("dir", ["asc", "desc"]),
+  offset: whole("offset", 0, 1000000, 0),
+  limit: whole("limit", 0, 200, 50),
+  facets: list("facets", 4, oneOf("facets", FACETS)),
+  facetQ: text("facetQ", 60),
+  counts: flag("counts")
+}).transform(b => {
+  const words = wordsOf(b.q);
   const sort =
-    sortAsked === "relevance" && !words.length ? "updated" : (sortAsked ?? (words.length ? "relevance" : "updated"));
+    b.sort === "relevance" && !words.length ? "updated" : (b.sort ?? (words.length ? "relevance" : "updated"));
   return {
-    q,
+    ...b,
     words,
-    view: choice(b, "view", PEOPLE_VIEWS, "all"),
-    withinDays: whole(b, "withinDays", 1, 365, 60),
-    kind: choice(b, "kind", ["candidate", "consultant"], null),
-    states: list(b, "states", 20, intItem),
-    skills: list(b, "skills", 10, textItem(60)),
-    towns: list(b, "towns", 10, textItem(100)),
-    owners: list(b, "owners", 10, textItem(40)),
-    clients: list(b, "clients", 10, textItem(40)).map(c => c.replace(/^company:/, "")),
-    ids: list(b, "ids", 200, textItem(60)),
-    exceptIds: list(b, "exceptIds", 500, textItem(60)),
-    minYears: whole(b, "minYears", 0, 100, null),
-    maxYears: whole(b, "maxYears", 0, 100, null),
-    removed: choice(b, "removed", ["with", "without", "only"], "with"),
+    clients: b.clients.map(c => c.replace(/^company:/, "")),
     sort,
-    dir: choice(b, "dir", ["asc", "desc"], DESC_FIRST.has(sort) ? "desc" : "asc"),
-    offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 0, 200, 50),
-    facets: list(b, "facets", 4, (v, f) => {
-      if (!FACETS.includes(v)) throw new Invalid(f, `each item of facets is one of ${FACETS.join(", ")}`);
-      return v;
-    }),
-    facetQ: text(b, "facetQ", 60),
-    counts: flag(b, "counts")
+    dir: b.dir ?? (DESC_FIRST.has(sort) ? "desc" : "asc")
   };
-}
+});
+/** @typedef {z.infer<typeof peopleBodySchema>} PeopleBody */
+/** The body of POST /people, checked and completed (Invalid on a fault). */
+export const parsePeople = body => parseWith(peopleBodySchema, body);
 
 export const CLIENT_SORTS = ["name", "lastContact", "openNeeds", "proposals", "relationship"];
 const LEVELS = ["top", "strong", "average", "low", "none"];
 /** The body of POST /clients. */
-export function parseClients(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  const q = text(b, "q", 200);
-  const sort = choice(b, "sort", CLIENT_SORTS, "name");
-  return {
-    q,
-    words: wordsOf(q),
-    sort,
-    dir: choice(b, "dir", ["asc", "desc"], sort === "name" || sort === "relationship" ? "asc" : "desc"),
-    levels: list(b, "levels", 5, (v, f) => {
-      if (!LEVELS.includes(v)) throw new Invalid(f, `each item of levels is one of ${LEVELS.join(", ")}`);
-      return v;
-    }),
-    states: list(b, "states", 20, intItem),
-    owners: list(b, "owners", 10, textItem(40)),
-    withOpenNeeds: flag(b, "withOpenNeeds"),
-    offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 1, 200, 50)
-  };
-}
+export const clientsBodySchema = bodyWith({
+  q: text("q", 200),
+  sort: choice("sort", CLIENT_SORTS).transform(v => v ?? "name"),
+  dir: choice("dir", ["asc", "desc"]),
+  levels: list("levels", 5, oneOf("levels", LEVELS)),
+  states: list("states", 20, intItem("states")),
+  owners: list("owners", 10, textItem("owners", 40)),
+  withOpenNeeds: flag("withOpenNeeds"),
+  offset: whole("offset", 0, 1000000, 0),
+  limit: whole("limit", 1, 200, 50)
+}).transform(b => ({
+  ...b,
+  words: wordsOf(b.q),
+  dir: b.dir ?? (b.sort === "name" || b.sort === "relationship" ? "asc" : "desc")
+}));
+/** @typedef {z.infer<typeof clientsBodySchema>} ClientsBody */
+/** The body of POST /clients (Invalid on a fault). */
+export const parseClients = body => parseWith(clientsBodySchema, body);
 
 export const REQUEST_SORTS = ["received", "title", "client", "answerDue"];
-/** The body of POST /requests (the open requests of every client): { q, words, open, client, exclude, sort, dir, offset, limit }; `client` and each item of
-    `exclude` (at most 500 "opportunity:<id>") are CRM ids without their prefix. */
-export function parseOpenRequests(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  const q = text(b, "q", 200);
-  let client = null;
-  if (!none(b.client)) {
-    const m = typeof b.client === "string" ? /^company:([0-9]{1,18})$/.exec(b.client) : null;
-    if (!m) throw new Invalid("client", "client is company:<number>");
-    client = m[1];
-  }
-  const sort = choice(b, "sort", REQUEST_SORTS, "received");
-  const exclude = list(b, "exclude", 500, (v, f) => {
-    const m = typeof v === "string" ? NEED.exec(v) : null;
-    if (!m) throw new Invalid(f, "each item of exclude is opportunity:<CRM id>");
-    return m[1];
-  });
-  return {
-    q,
-    words: wordsOf(q),
-    client,
-    sort,
-    exclude,
-    open: none(b.open) ? true : flag(b, "open"),
-    dir: choice(b, "dir", ["asc", "desc"], sort === "received" ? "desc" : "asc"),
-    offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 1, 200, 50)
-  };
-}
+/** The body of POST /requests (the open requests of every client): `client` and each item of `exclude` (at most 500
+    "opportunity:<id>") are CRM ids without their prefix. */
+export const openRequestsBodySchema = bodyWith({
+  q: text("q", 200),
+  client: z
+    .string({ error: "client is company:<number>" })
+    .regex(/^company:[0-9]{1,18}$/, { error: "client is company:<number>" })
+    .transform(c => c.slice("company:".length))
+    .nullish()
+    .transform(c => c ?? null),
+  sort: choice("sort", REQUEST_SORTS).transform(v => v ?? "received"),
+  exclude: list(
+    "exclude",
+    500,
+    z
+      .string({ error: "each item of exclude is opportunity:<CRM id>" })
+      .regex(NEED, { error: "each item of exclude is opportunity:<CRM id>" })
+      .transform(v => NEED.exec(v)[1])
+  ),
+  open: flag("open", true),
+  dir: choice("dir", ["asc", "desc"]),
+  offset: whole("offset", 0, 1000000, 0),
+  limit: whole("limit", 1, 200, 50)
+}).transform(b => ({ ...b, words: wordsOf(b.q), dir: b.dir ?? (b.sort === "received" ? "desc" : "asc") }));
+/** @typedef {z.infer<typeof openRequestsBodySchema>} OpenRequestsBody */
+/** The body of POST /requests (Invalid on a fault). */
+export const parseOpenRequests = body => parseWith(openRequestsBodySchema, body);
 
 /** ?id=opportunity:<id> of GET /request -> the CRM id; else Invalid("id"). */
 export function parseRequestId(query) {

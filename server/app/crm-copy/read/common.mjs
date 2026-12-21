@@ -19,6 +19,19 @@ export class Invalid extends Error {
   }
 }
 
+/** A body read through its zod schema: the parsed body, or Invalid naming the field of the first fault (the last name
+    on its path: "ref" for the ref of a person of a list, "states" for an item of states). */
+export function parseWith(schema, body) {
+  const r = schema.safeParse(body);
+  if (r.success) return r.data;
+  const issue = r.error.issues[0];
+  const field =
+    issue.code === "unrecognized_keys"
+      ? issue.keys[0]
+      : ([...issue.path].reverse().find(p => typeof p === "string") ?? null);
+  throw new Invalid(field, issue.message);
+}
+
 const ready = new WeakSet();
 /** True when the eight tables of the copy exist. A read route never makes them. A yes is remembered for the database object; a no never is. */
 export async function copyReady(db) {

@@ -22,7 +22,7 @@ const WHY = {
   DELETED: "the account was removed at Unipile"
 };
 const text = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
-const textField = z.unknown().transform(text);
+const textField = z.unknown().optional().transform(text);
 
 /** The sign-in report the messaging service sends when a member's account is connected. */
 export const signInReportSchema = z.preprocess(

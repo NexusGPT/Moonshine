@@ -34,14 +34,16 @@
 
 import { resolveCaller } from "../../identity/caller.mjs";
 import { wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
-import { copyReady, Invalid, NOT_HELD, EMPTY_COPY } from "../../crm-copy/read/common.mjs";
+import { z } from "zod";
+import { objectOf } from "../_body.mjs";
+import { copyReady, Invalid, NOT_HELD, EMPTY_COPY, parseWith } from "../../crm-copy/read/common.mjs";
 import {
-  parsePeople,
-  parseClients,
+  peopleBodySchema,
+  clientsBodySchema,
   parsePersonId,
   parseClientKey,
   parsePart,
-  parseOpenRequests,
+  openRequestsBodySchema,
   parseRequestId
 } from "../../crm-copy/read/requests.mjs";
 import { readLog } from "../../crm-copy/read/log.mjs";
@@ -54,9 +56,9 @@ import { readProposals, readActivity } from "../../crm-copy/read/client-parts.mj
 import { readOpenRequests } from "../../crm-copy/read/open-requests.mjs";
 import { readOneRequest } from "../../crm-copy/read/one-request.mjs";
 import {
-  parseCheck,
-  parseList,
-  parseDecide,
+  checkBodySchema,
+  listBodySchema,
+  decideBodySchema,
   checkPeople,
   listPairs,
   decidePair,
@@ -104,6 +106,18 @@ import {
   textLog
 } from "../../files/person-file-text.mjs"; /* a stored file's text, read by the file parser service: GET /person/file/text (lane parser-connect) */
 import { parseFile, parserReady } from "../../../../connectors/file-reading/address/lib/index.mjs";
+
+/** The body of POST /logos: stop: true ends a running load. */
+export const logosBodySchema = z
+  .object({ stop: z.boolean({ error: "stop is true or false" }).nullish() }, { error: "the body is an object" })
+  .transform(b => ({ stop: b.stop === true }));
+/** The body of POST /person/file/text: the id of a kept file. */
+export const fileTextBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    id: z.unknown().optional().transform(parseFileId).refine(Boolean, { error: "id is the 16 hex characters of a kept file" })
+  })
+);
 
 const BASE = "/api/v3/copy";
 const MODE = "real";
@@ -175,7 +189,7 @@ const doublesRoutes = [
     method: "POST",
     path: `${BASE}/doubles/check`,
     handler: async ctx => {
-      const g = await doublesGate(ctx, "check", async () => parseCheck(await ctx.readJson()));
+      const g = await doublesGate(ctx, "check", async () => parseWith(checkBodySchema, await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await checkPeople(ctx.db, g.value.people, g.by)) };
     }
   },
@@ -183,7 +197,7 @@ const doublesRoutes = [
     method: "POST",
     path: `${BASE}/doubles`,
     handler: async ctx => {
-      const g = await doublesGate(ctx, "list", async () => parseList(await ctx.readJson()));
+      const g = await doublesGate(ctx, "list", async () => parseWith(listBodySchema, await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await listPairs(ctx.db, g.value)) };
     }
   },
@@ -191,7 +205,7 @@ const doublesRoutes = [
     method: "POST",
     path: `${BASE}/doubles/decide`,
     handler: async ctx => {
-      const g = await doublesGate(ctx, "decide", async () => parseDecide(await ctx.readJson()));
+      const g = await doublesGate(ctx, "decide", async () => parseWith(decideBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       try {
         return { mode: MODE, available: true, ...(await decidePair(ctx.db, g.value.pair, g.value.decision, g.by)) };
@@ -221,7 +235,7 @@ export const routes = [
     method: "POST",
     path: `${BASE}/people`,
     handler: async ctx => {
-      const g = await gate(ctx, "people", async () => parsePeople(await ctx.readJson()));
+      const g = await gate(ctx, "people", async () => parseWith(peopleBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readPeople(ctx.db, g.value));
       readLog("people", "ok", { ms, total: r.total, returned: r.people.length, words: g.value.words.length });
@@ -250,7 +264,7 @@ export const routes = [
     handler: async ctx => {
       const g = await gate(ctx, "clients", async () => {
         const b = await ctx.readJson();
-        return clientsRest(b, parseClients(b));
+        return clientsRest(b, parseWith(clientsBodySchema, b));
       }); /* rest: true = every line after the first page, one request */
       if (g.stop) return g.stop;
       const [r, ms] = await timed(async () => {
@@ -265,7 +279,7 @@ export const routes = [
     method: "POST",
     path: `${BASE}/requests`,
     handler: async ctx => {
-      const g = await gate(ctx, "requests", async () => parseOpenRequests(await ctx.readJson()));
+      const g = await gate(ctx, "requests", async () => parseWith(openRequestsBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readOpenRequests(ctx.db, g.value));
       readLog("requests", "ok", { ms, total: r.total, returned: r.requests.length, words: g.value.words.length });
@@ -292,11 +306,7 @@ export const routes = [
     path: `${BASE}/logos`,
     handler: async ctx => {
       const g = await gate(ctx, "logos", async () => {
-        const b = await ctx.readJson();
-        if (b === null || typeof b !== "object" || Array.isArray(b)) throw new Invalid(null, "the body is an object");
-        if (b.stop !== undefined && b.stop !== null && typeof b.stop !== "boolean")
-          throw new Invalid("stop", "stop is true or false");
-        return { stop: b.stop === true };
+        return parseWith(logosBodySchema, await ctx.readJson());
       });
       if (g.stop) return g.stop;
       if (g.value.stop) {
@@ -378,11 +388,12 @@ export const routes = [
     path: `${BASE}/person/file/text` /* a kept file's text: the kept one (ONE statement), else read by the file parser service and kept (person-file-text.mjs) */,
     handler: async ctx => {
       await caller(ctx);
-      const id = parseFileId((await ctx.readJson())?.id);
-      if (!id) {
+      const asked = fileTextBodySchema.safeParse(await ctx.readJson());
+      if (!asked.success) {
         textLog("invalid");
-        ctx.fail("invalid", "id is the 16 hex characters of a kept file", "id");
+        ctx.fail("invalid", asked.error.issues[0].message, "id");
       }
+      const { id } = asked.data;
       const [r, ms] = await timed(() => fileText(ctx.db, id, { parse: file => parseFile(file), ready: parserReady() }));
       if (r.refused === "broken") {
         textLog("broken");

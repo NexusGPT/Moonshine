@@ -54,12 +54,12 @@ export const RULES = [
     says: "a route parses its request body with a zod schema where it reads it: await bodyOf(ctx, Body) (server/app/routes/_body.mjs)",
     applies: isRoute,
     // a read counts as parsed when a zod parse takes it in the same statement or the few lines after (a contract
-    // action's parseActionInput, a schema's parse or safeParse, bodyOf)
+    // action's parseActionInput, a schema's parse or safeParse, bodyOf, the CRM copy's parseWith)
     count: t => {
       const lines = t.split("\n");
       return lines.reduce((n, l, i) => {
         const reads = count(l, /\breadJson\(\)/g);
-        const parsed = /\bbodyOf\(|\bparseActionInput\(|\.safeParse\(|\.parse\(/.test(lines.slice(i, i + 8).join("\n"));
+        const parsed = /\bbodyOf\(|\bparseActionInput\(|\bparseWith\(|\.safeParse\(|\.parse\(/.test(lines.slice(i, i + 8).join("\n"));
         return n + (parsed ? 0 : reads);
       }, 0);
     }

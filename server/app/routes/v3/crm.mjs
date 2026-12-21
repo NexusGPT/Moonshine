@@ -28,7 +28,9 @@
    "bench-soon", `withinDays` a whole number from 1 to 365, default 60).
    Log lines name the route and the error code only: never a body, an email, a phone or a record text (rule 3). */
 
+import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf } from "../_body.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/errors.mjs";
 import { MAX_PAGE, SOON_DAYS } from "../../../../src/contracts/crm-connector.mjs";
@@ -63,35 +65,54 @@ async function caller(ctx) {
   return c;
 }
 
-/** The request checked: { state|kind, q, page } or ctx.fail("invalid"). */
-function listRequest(ctx, b, choice) {
-  if (!b || typeof b !== "object" || Array.isArray(b)) ctx.fail("invalid", "the body is an object", null);
-  const out = {};
-  if (choice) {
-    const [field, values] = choice;
-    if (!values.includes(b[field])) ctx.fail("invalid", `${field} is ${values.map(v => `"${v}"`).join(" or ")}`, field);
-    out[field] = b[field];
-  }
-  if (b.q !== undefined && b.q !== null && typeof b.q !== "string") ctx.fail("invalid", "q is a text", "q");
-  if (typeof b.q === "string" && b.q.length > CRM_LIMITS.qChars)
-    ctx.fail("invalid", `q is at most ${CRM_LIMITS.qChars} characters`, "q");
-  const page = b.page === undefined || b.page === null ? 1 : b.page;
-  if (!Number.isInteger(page) || page < 1 || page > CRM_LIMITS.maxPage)
-    ctx.fail("invalid", `page is a whole number from 1 to ${CRM_LIMITS.maxPage}`, "page");
-  out.q = typeof b.q === "string" && b.q.trim() ? b.q.trim() : null;
-  out.page = page;
-  return out;
-}
+const PAGE = `page is a whole number from 1 to ${CRM_LIMITS.maxPage}`;
+const listFields = {
+  q: z
+    .string({ error: "q is a text" })
+    .max(CRM_LIMITS.qChars, { error: `q is at most ${CRM_LIMITS.qChars} characters` })
+    .nullish()
+    .transform(q => q?.trim() || null),
+  page: z
+    .int({ error: PAGE })
+    .min(1, { error: PAGE })
+    .max(CRM_LIMITS.maxPage, { error: PAGE })
+    .nullish()
+    .transform(p => p ?? 1)
+};
+const choiceOf = (field, values) => ({
+  [field]: z.enum(values, { error: `${field} is ${values.map(v => `"${v}"`).join(" or ")}` })
+});
+/** The body of a list read: { state|kind, q, page }, a choice first when the read has one. */
+const listBody = (...choice) =>
+  z.object({ ...(choice.length ? choiceOf(...choice) : {}), ...listFields }, { error: "the body is an object" });
 
-/** The people request: kind "candidates" and "bench" as before; "soon" and "bench-soon" add `withinDays`. */
-function peopleRequest(ctx, b) {
-  const out = listRequest(ctx, b, ["kind", ["candidates", "bench", "soon", "bench-soon"]]);
-  if (out.kind !== "soon" && out.kind !== "bench-soon") return out;
-  const w = b.withinDays === undefined || b.withinDays === null ? SOON_DAYS.default : b.withinDays;
-  if (!Number.isInteger(w) || w < SOON_DAYS.min || w > SOON_DAYS.max)
-    ctx.fail("invalid", `withinDays is a whole number from ${SOON_DAYS.min} to ${SOON_DAYS.max}`, "withinDays");
-  return { ...out, withinDays: w };
-}
+const SOON = new Set(["soon", "bench-soon"]);
+const WITHIN = `withinDays is a whole number from ${SOON_DAYS.min} to ${SOON_DAYS.max}`;
+const withinOf = b => b.withinDays ?? SOON_DAYS.default;
+/** The body of the people read: kind "candidates" and "bench" as before; "soon" and "bench-soon" add `withinDays`. */
+export const peopleReadBodySchema = z
+  .object(
+    {
+      ...choiceOf("kind", ["candidates", "bench", "soon", "bench-soon"]),
+      ...listFields,
+      withinDays: z.unknown().optional()
+    },
+    { error: "the body is an object" }
+  )
+  // withinDays counts only for the "soon" kinds
+  .refine(
+    b =>
+      !SOON.has(b.kind) ||
+      (Number.isInteger(withinOf(b)) && withinOf(b) >= SOON_DAYS.min && withinOf(b) <= SOON_DAYS.max),
+    {
+      error: WITHIN,
+      path: ["withinDays"]
+    }
+  )
+  .transform(({ withinDays, ...b }) => (SOON.has(b.kind) ? { ...b, withinDays: withinDays ?? SOON_DAYS.default } : b));
+/** @typedef {z.infer<typeof peopleReadBodySchema>} PeopleReadBody */
+export const needsReadBodySchema = listBody("state", ["open", "all"]);
+export const clientsReadBodySchema = listBody();
 
 /** The mode (always "real") and the CRM tool call, or the not-available answer. A CRM call is wired only in the firm's real-CRM
     start (CRM_MODE="real", src/contracts/crm-connector.mjs); any other start has none: available false, "no CRM is connected". */
@@ -130,7 +151,7 @@ function dataRoute(method, sub, name, read) {
     path: `${BASE}/${sub}`,
     handler: async ctx => {
       const who = await caller(ctx);
-      const req = method === "POST" ? await read.request(ctx, await ctx.readJson()) : read.request(ctx);
+      const req = method === "POST" ? await bodyOf(ctx, read.body) : read.request(ctx);
       const s = source();
       if (s.stop) return s.stop;
       return guarded(ctx, name, s.mode, () => read.run(s.deps, req, who));
@@ -161,7 +182,7 @@ export const routes = [
     }
   },
   dataRoute("POST", "needs", "needs", {
-    request: (ctx, b) => listRequest(ctx, b, ["state", ["open", "all"]]),
+    body: needsReadBodySchema,
     run: async (deps, req) => readNeeds(deps, req)
   }),
   dataRoute("GET", "need", "need", {
@@ -169,7 +190,7 @@ export const routes = [
     run: async (deps, id) => ({ need: await readNeed(deps, id) })
   }),
   dataRoute("POST", "people", "people", {
-    request: (ctx, b) => peopleRequest(ctx, b),
+    body: peopleReadBodySchema,
     run: async (deps, req) => readPeople(deps, req)
   }),
   dataRoute("GET", "person", "person", {
@@ -181,7 +202,7 @@ export const routes = [
     run: async (deps, id) => ({ history: await readHistory(deps, id) })
   }),
   dataRoute("POST", "clients", "clients", {
-    request: (ctx, b) => listRequest(ctx, b, null),
+    body: clientsReadBodySchema,
     run: async (deps, req) => readClients(deps, req)
   }),
   dataRoute("GET", "team", "team", {

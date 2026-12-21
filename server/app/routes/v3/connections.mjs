@@ -85,6 +85,7 @@ export const keyBodySchema = z.preprocess(
       z.object({
         key: z
           .unknown()
+          .optional()
           .transform(k => (typeof k === "string" ? k.trim() : ""))
           .pipe(
             z
@@ -108,6 +109,7 @@ export const defaultBodySchema = z.preprocess(
     kind: z.literal("people search", { error: "only the people search has a default to choose" }).optional(),
     provider: z
       .unknown()
+      .optional()
       .transform(p => (typeof p === "string" ? p.trim() : ""))
       .pipe(z.enum(PEOPLE, { error: "the default of the people search is renidly or pdl" }))
   })
