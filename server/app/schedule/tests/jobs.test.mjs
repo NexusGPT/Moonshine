@@ -31,7 +31,7 @@ const SEQUENCES = () => ({
   ],
   enrolled: { s1: ["roster-1", "roster-2", "roster-3"], s2: ["roster-4"] },
   runs: { s1: {
-    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false } } }, /* sent for real; step 2 due since 09:00 today */
+    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false, channel: "email", to: "ysolde.vantreck@example.test", account: "acc-invented-1" } } }, /* sent for real (to and account, as the job writes a real send); step 2 due since 09:00 today */
     "roster-2": { steps: { 0: { ch: "out", at: "15:57", on: DAYS(0), dry: true } } }, /* step 2 due in 4 days */
     "roster-3": { steps: { 0: { ch: "out", at: "16:00", on: DAYS(6), dry: true } }, stopped: true },
   } },

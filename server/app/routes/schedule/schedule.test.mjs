@@ -21,7 +21,7 @@ const DAYS = (n) => new Date(NOW.getTime() - n * 864e5).toISOString();
 const SEQUENCES = () => ({
   list: [{ id: "s1", name: "Planners, first touch", need: null, owner: "user-1", state: "active", sent: 1, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "" }] }],
   enrolled: { s1: ["roster-1"] },
-  runs: { s1: { "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false } } } } },
+  runs: { s1: { "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false, channel: "email", to: "ysolde.vantreck@example.test", account: "acc-invented-1" } } } } },
   tests: [],
 });
 
