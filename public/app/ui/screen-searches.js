@@ -1767,7 +1767,7 @@
       });
       root.addEventListener("keydown", e => { const t = e.target; if (!t.matches || !t.matches("[data-cl-in],[data-kw-in]")) return; e.stopPropagation(); const S = SN(); if (!S) return;
         if (e.key === "Escape") { e.preventDefault(); R.clAdd = null; R.kwAdd = null; return again(K); }
-        if (e.key !== "Enter") return; e.preventDefault(); const vs = (t.hasAttribute("data-o01pk-exact") ? [t.value] : t.value.split(/[,;]/)).map(str).filter(Boolean); /* place-pick seam: a picked place (place-pick.js) is one value */ if (!vs.length) { R.clAdd = null; R.kwAdd = null; return again(K); }
+        if (e.key !== "Enter") return; e.preventDefault(); const vs = window.O01PK.valuesOf(t); /* place-pick seam: a picked place (place-pick.js) is one value */ if (!vs.length) { R.clAdd = null; R.kwAdd = null; return again(K); }
         if (t.dataset.kwIn != null) { const kg = window.O01SRC.groups(S).map(g => g.slice()), i = +t.dataset.kwIn; kg[i] = [...(kg[i] || []), ...vs]; setKg(S, kg); R.kwAdd = i; again(K); return focusIn("[data-kw-in]"); }
         const c = slot(S, t.dataset.clIn); vs.forEach(v => { if (!c.inc.some(x => x.toLowerCase() === v.toLowerCase())) c.inc.push(v); }); saveCrit(S); R.clAdd = t.dataset.clIn; again(K); return focusIn("[data-cl-in]"); });
       root.addEventListener("change", e => { const t = e.target; if (!t.matches || !t.matches("[data-sr-colt]")) return; const m = MY(), h = new Set(m.hide || []); if (t.checked) h.delete(t.dataset.srColt); else h.add(t.dataset.srColt); m.hide = [...h]; ST().save("ui.searches"); R.colsOpen = true; again(K); });
