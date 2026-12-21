@@ -1201,7 +1201,7 @@ export function start() {
       ${data(K).real ? `<a class="btn sm o01ib-sa" href="?view=o01-inbox&nostore=1&samples=1">${K.ic("eye")}See it with sample conversations</a>` : ""}</div></section></div>`;
     /* no conversation is open: the reading zone says how many people wait on the reader. A count of the list, no other figure. */
     const rest = (K, T) => {
-      const w = T.filter(t => grpOf(t) === "me").length;
+      const w = T.filter(t => turnOf(t) === "me").length; /* as the list's "Your turn" pills */
       return `<section class="card o01ib-rs"><div class="o01ib-emh"><span class="o01ib-ok">${K.ic(w ? "inbox" : "check-check")}</span><h2>${w ? `${w} ${w === 1 ? "person waits" : "people wait"} on you` : "Nobody waits on you"}</h2>
       <p class="muted">${w ? "Pick a conversation in the list." : "The next replies land here."}</p>${w ? "" : `<button class="btn sm" data-s-turn="all">${K.ic("inbox")}See every thread</button>`}</div></section>`;
     };

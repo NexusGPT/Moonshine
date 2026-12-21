@@ -142,6 +142,52 @@ async function forbidCheck(id) {
   );
 }
 
+/* What the browser did, for the report of a failed step: each page's console lines, page errors, failed requests and
+   answers of 400 and over, the last 40 kept. A step that fails prints them with each open page's address and the start
+   of its visible text, so a failure seen only on the public checks' machines says what the page was doing. */
+/** @type {{ context: import("@playwright/test").BrowserContext | null, lines: string[] }} */
+const seen = { context: null, lines: [] };
+/** @param {string} line */
+const note = line => {
+  seen.lines.push(line.slice(0, 300));
+  if (seen.lines.length > 40) seen.lines.shift();
+};
+/** the console levels a report keeps (the browser's verbose rendering notes are left out) */
+const REPORTED = new Set(["error", "warning", "log", "info"]);
+/** @param {import("@playwright/test").Page} page */
+function watchPage(page) {
+  page.on("console", m => {
+    if (REPORTED.has(m.type())) note(`console ${m.type()}: ${m.text()}`);
+  });
+  page.on("pageerror", e => note(`page error: ${e.message}`));
+  page.on("requestfailed", r => note(`request failed: ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
+  page.on("response", r => {
+    if (r.status() >= 400) note(`answer ${r.status()}: ${r.request().method()} ${r.url()}`);
+  });
+}
+/** @param {import("@playwright/test").BrowserContext} context */
+function watchContext(context) {
+  seen.context = context;
+  seen.lines = [];
+  for (const page of context.pages()) watchPage(page);
+  context.on("page", watchPage);
+}
+/** @param {string} id */
+async function reportFailure(id) {
+  const out = [`  | ${id} failed; what the browser did:`];
+  for (const page of seen.context ? seen.context.pages() : []) {
+    if (page.isClosed()) continue;
+    const text = await page
+      .evaluate(
+        () => (document.getElementById("view") ?? document.body)?.innerText.replace(/\s+/g, " ").slice(0, 400) ?? ""
+      )
+      .catch(() => "(the page did not answer)");
+    out.push(`  | page ${page.url()}: ${text}`);
+  }
+  for (const line of seen.lines) out.push(`  | ${line}`);
+  console.log(out.join("\n"));
+}
+
 export function step(id, wordsOrBody, maybeBody) {
   const given = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
@@ -153,7 +199,15 @@ export function step(id, wordsOrBody, maybeBody) {
         return r;
       }
     : given;
-  if (!process.env.JOURNEYS_SURVEY_FILE) return test.step(stepTitle(id, words), body);
+  const reported = async () => {
+    try {
+      return await body();
+    } catch (e) {
+      await reportFailure(id);
+      throw e;
+    }
+  };
+  if (!process.env.JOURNEYS_SURVEY_FILE) return test.step(stepTitle(id, words), reported);
   return test.step(stepTitle(id, words), async () => {
     try {
       await body();
@@ -169,6 +223,7 @@ export const test = base.extend({
   app: async ({ context, browser }, use, testInfo) => {
     // a survey runs every step, failed ones too: the journey gets four times its usual time
     if (process.env.JOURNEYS_SURVEY_FILE) testInfo.setTimeout(testInfo.timeout * 4);
+    watchContext(context);
     const { app, teardown } = await buildApp({ env: process.env, context, browser, testInfo });
     // rule T3: a test starts with none of the page documents (app_state keys the page reads) another test planted
     if (app.databaseUrl) {

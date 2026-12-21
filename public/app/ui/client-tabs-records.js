@@ -5,7 +5,7 @@
    Files: kept in Moonshine, up to 5 MB each, the bytes cut into pieces under "clientdoc-f.<client>.<file>.<n>" (as need-doc.js does for a need); a click on a file opens the viewer of need-doc.js (O01NEEDDOC.openFiles, ONE viewer) beside the tab: the right column gives way, previous and next walk the files, Escape steps back.
    A tab switch makes no call: everything is read from the one answer of the client. Listeners sit on the tab's root, never on the document. */
 import { AppStore } from "./store.js";
-import { APPBRAND } from "./words.js";
+import { APPBRAND, plural } from "./words.js";
 import { O01NEEDDOC } from "./need-doc.js";
 import { O01REASON } from "./reason.js";
 import { O01NEED } from "./screen-need.js";
@@ -50,7 +50,6 @@ export function start() {
         .toLowerCase()
         .trim();
     const uid = () => Math.random().toString(36).slice(2, 9);
-    const plural = (k, w, ws) => `${k} ${k === 1 ? w : ws || w + "s"}`;
     const ic = (c, n) => c.K.ic(n);
     const dayOf = v => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));

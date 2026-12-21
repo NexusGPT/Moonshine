@@ -19,6 +19,12 @@ import { answerOf } from "./read-ahead.js";
 
 export let APPBRAND, APPSEARCH, APPSERVICE, APPWORDS;
 
+/** A count with its word: "1 need", "3 needs"; `words` for a plural that is not the word and an s.
+    @param {number} n @param {string} word @param {string} [words] */
+export function plural(n, word, words) {
+  return `${n} ${n === 1 ? word : words || `${word}s`}`;
+}
+
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
