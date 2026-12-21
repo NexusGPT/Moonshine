@@ -270,6 +270,20 @@ test("two people of the data with the id a step goes to: the step waits, never p
   assert.equal(runOf(db).held, "two people share this id");
 });
 
+test("a person added on the People screen (ui.people) is one of the people: their step goes; the same id in data is that line, and an id added twice waits", async () => {
+  const added = (...people) => ({ "ui.people": { v: 1, d: { person: null, removed: {}, added: people } }, data: { v: 1, d: { people: [] } } });
+  const db = world({}, added(YSOLDE)), m = messaging();
+  await run(db, m);
+  assert.deepEqual(m.sends.map((x) => x.to), [YSOLDE.email]);
+  const both = world({}, { "ui.people": { v: 1, d: { added: [{ ...YSOLDE, email: "an.older.copy@example.test" }] } } }), m2 = messaging();
+  await run(both, m2);
+  assert.deepEqual(m2.sends.map((x) => x.to), [YSOLDE.email], "the line of data is the person, as the page shows them");
+  const twice = world({}, added(YSOLDE, { ...YSOLDE, email: "another.person@example.test" })), m3 = messaging();
+  await run(twice, m3);
+  assert.equal(m3.sends.length, 0);
+  assert.equal(runOf(twice).held, "two people share this id");
+});
+
 test("a person taken out of the sequence after the claim gets nothing: the claim is taken back", async () => {
   const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test` }));
   const db = world({}, {}, people), m = messaging(() => { db.doc("x.sequences").d.enrolled.s1 = ["roster-1"]; return { id: "m-1", state: "dry-run" }; });
@@ -627,6 +641,13 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
   S.asked.length = 0;
   await run(db, S);
   assert.deepEqual(fns(S).filter((fn) => !["findCampaigns", "readCampaign", "listPeople"].includes(fn)), [], "made once: a second run only reads");
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
+});
+
+test("a person added on the People screen joins the sequence's campaign by their profile link", async () => {
+  const db = campaignWorld({}, {}, [YSOLDE], { "ui.people": { v: 1, d: { added: [YSOLDE] } }, data: { v: 1, d: { people: [] } } }), S = service();
+  const out = await run(db, S);
+  assert.equal(out.ok, true, out.note);
   assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
 });
 

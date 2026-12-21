@@ -21,7 +21,8 @@
        connection row): a step goes only from its owner's own account, passed to the connector as account;
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
-     - the person is not one person of the documents "data", "x.found" and "x.found.<k>" by their own id;
+     - the person is not one person of the documents "data", "x.found" and "x.found.<k>", or added on the People screen
+       ("ui.people"), by their own id (peopleOf);
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
      - an invitation about to go for real is first checked (connectedWith): a person already connected gets none (the step is
        recorded done, already: "connected", and the run accepted), one already invited gets none again (recorded as sent,
@@ -132,8 +133,9 @@ export function dueSteps(D, now, live = false, which = stepDue) {
   return out;
 }
 
-/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound).
-    An id held twice is { twice: true }. */
+/** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound);
+    each person added on the People screen ("ui.people" added, screen-people.js addPerson and ensureP) whose id no line of "data"
+    holds, as the page puts them among its people (screen-people.js inject). An id held twice is { twice: true }. */
 export async function peopleOf(db) {
   const found = new Map(), seen = new Map(), saw = (id) => seen.set(id, (seen.get(id) ?? 0) + 1);
   for (let k = -1; ; k++) {
@@ -141,14 +143,20 @@ export async function peopleOf(db) {
     if (m && typeof m === "object" && !Array.isArray(m)) { for (const [id, r] of Object.entries(m)) if (r?.person) { found.set(id, { ...r.person, id }); saw(id); } }
     else if (k >= 0) break;
   }
-  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people;
+  const people = new Map(found), lines = inner((await readDoc(db, "data"))?.value)?.people, inData = new Set();
   for (const p of Array.isArray(lines) ? lines : []) {
     if (!p || p.id == null) continue;
     const id = String(p.id);
+    inData.add(id);
     if (!p.xf) { people.set(id, p); saw(id); } else if (found.has(id)) people.set(id, { ...p, ...found.get(id) });
   }
-  /* one id twice among the people of "data" and the found records of every document: never pick one (a found person's own
-     short line in "data", xf, is their marks, not a second person) */
+  const page = inner((await readDoc(db, "ui.people"))?.value), added = page && typeof page === "object" && Object.hasOwn(page, "added") ? page.added : null;
+  for (const p of Array.isArray(added) ? added : []) {
+    if (!p || typeof p !== "object" || p.id == null || inData.has(String(p.id))) continue;
+    people.set(String(p.id), p); saw(String(p.id));
+  }
+  /* one id twice among the people of "data", the found records of every document and the people added on the People screen:
+     never pick one (a found person's own short line in "data", xf, is their marks, not a second person) */
   for (const [id, n] of seen) if (n > 1) people.set(id, { id, twice: true });
   return people;
 }
