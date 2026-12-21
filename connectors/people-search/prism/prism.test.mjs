@@ -177,6 +177,21 @@ test("similar(): one language goes to the service as a requirement, so it filter
   ]);
 });
 
+test("a run's page key: the paid ask carries it as its Idempotency-Key; a poll that does not answer is busy, so the run asks the same page again with the same key and the service answers the same search", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner", key: "page-invented-key-0001" }, page = S.recorded("search-page1.json");
+  const running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  await assert.rejects(c.search(q), (e) => e.code === "busy", "the search goes on at the service: a wait, not a failure");
+  S.script.push({ status: 200, body: page });
+  assert.equal((await c.search(q)).people.length, 3);
+  const asks = S.calls.filter((x) => x.method === "POST");
+  assert.deepEqual(asks.map((x) => x.idem), [q.key, q.key], "the same key both times: the service answers the same search and charges once");
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: { ...running, status: "failed", failure: { code: "search_failed", message: "invented" } } });
+  await assert.rejects(c.search(q), (e) => e.code === "unavailable", "a search that failed is not a wait");
+});
+
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {
   const c = await live(), said = {};
   const details = { credits_needed: 25, credits_used: 990, credits_limit: 1000 };

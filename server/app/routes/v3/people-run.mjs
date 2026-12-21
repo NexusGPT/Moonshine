@@ -17,7 +17,9 @@
 
    The run document: app_state key RUN_PREFIX + runId (a key starting "@" never reaches the screens' state, state.mjs), value
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
-   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. by "criteria": the run started on a connector with
+   pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. Each page is asked
+   with the key "page-<runId>-<pages read>" (RUN_PARTS key): the same until that page is read, so a page whose answer was lost, or
+   whose search was still running when its reading failed, is asked again with the same key and paid once. by "criteria": the run started on a connector with
    searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
    next is what the connector named: a page number or its own cursor text, kept here, so a run goes on after a restart and each run
    on its own chain. Each page is asked with exclude, the ids the run holds or was given to leave out, and size, the room left (the
@@ -208,8 +210,12 @@ async function advance(ctx, pc, run, pages, id) {
   if (waitsUntil(run) > Date.now()) return got; /* the connector asked to wait: no page before retryAt */
   for (let i = 0; i < pages && run.status === "running"; i++) {
     const t0 = Date.now();
+    /* the page's own key, made of what the run's document already keeps (its id and the pages read): the same each time this page is
+       asked, until it is read. An answer that was lost, or a search still running when its reading failed, is answered by the same key
+       with the same search, so the page is paid once. A run never written is never asked again (its press is answered by the click key). */
+    const key = `page-${id}-${run.pages || 0}`;
     let r;
-    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size: run.max - run.taken }); } catch (err) {
+    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size: run.max - run.taken, key }); } catch (err) {
       const f = failOf(err), busy = err?.name === "ConnectorError" && err.code === "busy";
       console.error(`${LOG} run=${id} page ${run.next} answered ${busy ? "busy" : f.code}`);
       if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) { run.retryAt = new Date(Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)).toISOString(); break; }

@@ -104,14 +104,24 @@ export default async function create({ settings = null, env = process.env, db = 
   /* the recorded replies cost nothing: the switch guards the service only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
-  const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
-    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
-  /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call */
+  /* idem: the caller's own Idempotency-Key of a paid ask (a run's page key), else a new one */
+  const call = async (method, route, body, { key, timeoutMs, paid = true, idem } = {}) =>
+    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? idem ?? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
+  /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
+     that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
+     again with the same key (a run's page key) is answered with that very search, never a second one */
+  const STILL = "the search is still running at the people search: its page is read again in a moment, and paid once";
   const finished = async (r) => {
-    for (const until = Date.now() + POLL_MAX_MS; r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;) {
-      await new Promise((ok) => setTimeout(ok, POLL_MS));
-      r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
+    try {
+      for (const until = Date.now() + POLL_MAX_MS; r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;) {
+        await new Promise((ok) => setTimeout(ok, POLL_MS));
+        r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
+      }
+    } catch (e) {
+      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure) throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId });
+      throw e;
     }
+    if (r?.status === "running") throw new ConnectorError("busy", STILL);
     return r;
   };
   /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */
@@ -130,20 +140,20 @@ export default async function create({ settings = null, env = process.env, db = 
   /* one page of a search of this body (r: the service's answer). Page 1 starts it and leaves out the run's exclude: the service's
      own ids only (any other id would refuse the whole search), the last EXCLUDE_MAX. A cursor (CURSOR) goes on from the search it
      names; a page number past 1 is refused. Never more people than the run's size. */
-  async function pageOf(body, { page = 1, exclude, size } = {}) {
+  async function pageOf(body, { page = 1, exclude, size, key } = {}) {
     const max = Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX);
     let r, empty = 0;
     if (typeof page === "string") {
       const c = CURSOR.exec(page);
       if (!c) throw new ConnectorError("invalid", "this page is not one this people search named");
       empty = Number(c[2] || 0);
-      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
     } else if (page > 1) {
       throw new ConnectorError("invalid", `page ${page}: this people search goes on from the page the page before named, never from a number`);
     } else {
       const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
       r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false, ...(skip.length ? { exclude_person_ids: skip } : {}) },
-        { timeoutMs: SEARCH_TIMEOUT_MS });
+        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
     }
     r = await finished(r);
     const people = peopleOf(r);
@@ -168,9 +178,9 @@ export default async function create({ settings = null, env = process.env, db = 
         }
       },
     },
-    async search({ sections = {}, keywords, page = 1, exclude, size } = {}) {
+    async search({ sections = {}, keywords, page = 1, exclude, size, key } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size })).out;
+      return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size, key })).out;
     },
     /* the service's prices: a person a fast search returns, and a profile refreshed, 1 credit each; a search or a similar call
        answers one page, so it costs at most the page size (the run's credit ceiling counts that) */
@@ -178,10 +188,10 @@ export default async function create({ settings = null, env = process.env, db = 
       if (!["search", "profile", "similar"].includes(action)) throw new ConnectorError("invalid", "action is search, profile or similar");
       return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
     },
-    async searchCriteria({ criteria, page = 1, exclude, size } = {}) {
+    async searchCriteria({ criteria, page = 1, exclude, size, key } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const { body, notSearched } = criteriaBody(criteria);
-      const { r, out } = await pageOf(body, { page, exclude, size });
+      const { r, out } = await pageOf(body, { page, exclude, size, key });
       return { ...out, notSearched, ...leftOutOf(r) };
     },
     async getProfile({ id }) {

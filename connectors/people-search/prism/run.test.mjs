@@ -185,3 +185,20 @@ test("a similar run with more places than a search takes (each town with each co
     (e) => e instanceof ApiError && e.code === "invalid" && /25 or fewer/.test(e.message));
   assert.equal(posts().length, 0);
 });
+
+test("a page whose search is still running when its reading fails stays the run's page: the next ask carries the same key, the service answers the same search, and it is paid once", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.deepEqual([a.status, a.error], ["running", undefined], "a wait, not a failure");
+    assert.equal(posts()[0].idem, `page-${a.runId}-0`, "the page's key is made of what the run's document keeps");
+    S.script.push({ status: 200, body: page });
+    const b = await goOn(a.runId);
+    assert.deepEqual([b.status, b.progress.taken], ["done", 3]);
+    const asks = posts();
+    assert.equal(asks.length, 2);
+    assert.equal(asks[0].idem, asks[1].idem, "the same key: the service answers the search it started, never a second one");
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
