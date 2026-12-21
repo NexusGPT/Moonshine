@@ -9,6 +9,10 @@
    place and area (sample/crm/requests.json), columns the copy does not write. The copy's reads (People, the clients list, the client
    cards and the open requests of New need) find them; a database without those tables gets none.
 
+   Dates: the sample is written as it stands on its own day, SAMPLE_DAY, and every date in it (a time "2026-12-07T08:00:00Z",
+   a day "2026-12-07", a day in words "18 December") is moved by the days from SAMPLE_DAY to the day it is written: a new
+   installation finds replies of today and a need that closes in ten days, never a sample frozen in December 2026.
+
    Once: the documents are written only when app_state holds no page document (no key that does not start with "@") and no mark
    "@server/sample-seeded"; then every document and that mark are written in one transaction. Any later run writes nothing, so a
    database a person has used is never changed, and a sample a person has emptied comes not back.
@@ -46,6 +50,42 @@ const named = v =>
       ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k === "nameText" ? "name" : k, named(x)]))
       : v;
 
+/** The sample's own day: its dates are written as they stand on this day, then moved to the day of the write (movedBy). */
+export const SAMPLE_DAY = "2026-12-08";
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{3})?)?Z)?$/;
+const IN_WORDS = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join("|")})\\b`, "g");
+
+/** The whole days from SAMPLE_DAY to the day of `now` on Brussels' clock, the clock of the sample's times (sends at 09:00). */
+const BRUSSELS_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Brussels" });
+/** @param {Date} now */
+export const daysFrom = now => Math.round((Date.parse(BRUSSELS_DAY.format(now)) - Date.parse(SAMPLE_DAY)) / 864e5);
+
+/** @typedef {{ [key: string]: Json }} JsonObject */
+/** @typedef {Array<Json>} JsonArray */
+/** @typedef {string | number | boolean | null | JsonObject | JsonArray} Json */
+/** `v` with every date in it moved by `days`, each written as it was (a time keeps its form, a day in words its words). A day
+    in words names no year: the one within six months of SAMPLE_DAY.
+    @param {Json} v @param {number} days @returns {Json} */
+export function movedBy(v, days) {
+  if (!days) return v;
+  if (Array.isArray(v)) return v.map(x => movedBy(x, days));
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, movedBy(x, days)]));
+  if (typeof v !== "string") return v;
+  const by = (/** @type {Date} */ d) => new Date(d.getTime() + days * 864e5);
+  if (ISO.test(v)) {
+    const iso = by(new Date(v.length === 10 ? `${v}T00:00:00Z` : v)).toISOString();
+    return v.length === 10 ? iso.slice(0, 10) : iso.slice(0, v.length - 1) + "Z";
+  }
+  const [year, month] = SAMPLE_DAY.split("-").map(Number);
+  return v.replace(IN_WORDS, (_, day, name) => {
+    const m = MONTHS.indexOf(name),
+      y = m + 1 - month > 6 ? year - 1 : month - (m + 1) > 6 ? year + 1 : year,
+      d = by(new Date(Date.UTC(y, m, Number(day))));
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  });
+}
+
 /** Whether a start writes the sample agency (its people, its need, its clients): only when the settings name the sample CRM
     connector. Settings that name another CRM start with that CRM's own people and no sample. */
 export const seedsFor = settings => settings?.connectors?.crm === SAMPLE_CRM;
@@ -65,12 +105,15 @@ export function sampleRows(dir = STATE_DIR) {
 }
 
 /** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }. */
-export async function seedSample(pool, { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE } = {}) {
+export async function seedSample(
+  pool,
+  { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE, now = new Date() } = {}
+) {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
   const lent = typeof pool.totalCount === "number" ? await pool.connect() : null,
     db = lent ?? pool;
   try {
-    return await seedOn(db, dir, crmFile, requestsFile);
+    return await seedOn(db, dir, crmFile, requestsFile, daysFrom(now));
   } finally {
     lent?.release();
   }
@@ -152,13 +195,16 @@ async function seedCrm(db, file, requestsFile) {
   return { people: n.people, companies: n.clients, contacts: x.contacts.length, requests: n.needs };
 }
 
-async function seedOn(db, dir, crmFile, requestsFile) {
+/** @param {number} days the days the sample's dates move (daysFrom) */
+async function seedOn(db, dir, crmFile, requestsFile, days) {
   /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.js) */
-  const rows = sampleRows(dir).map(r =>
-    r.key === "x.needs" && Array.isArray(r.value?.d)
-      ? { ...r, value: { ...r.value, d: r.value.d.map(n => ({ ...n, seed: SAMPLE_CRM })) } }
-      : r
-  );
+  const rows = sampleRows(dir)
+    .map(r =>
+      r.key === "x.needs" && Array.isArray(r.value?.d)
+        ? { ...r, value: { ...r.value, d: r.value.d.map(n => ({ ...n, seed: SAMPLE_CRM })) } }
+        : r
+    )
+    .map(r => ({ ...r, value: movedBy(r.value, days) }));
   await db.query(STATE_SQL);
   await db.query("begin");
   try {
