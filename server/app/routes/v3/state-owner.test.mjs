@@ -1,5 +1,5 @@
 /* PUT /api/v3/state/x.sequences keeps the sequences on the server (state.mjs keepSequences, putSequences): each sequence's owner is
-   the person who last changed anything in it, never the owner the page sent, and the runs are the sequences job's: a page can
+   the person who last changed what it sends (its steps, rules, state or need; never its people), never the owner the page sent, and the runs are the sequences job's: a page can
    only stop a person. The stored version is read under a row lock, in the transaction of the write.
    The handler runs against a stand-in database that keeps app_state in memory, with its version check. Invented data only.
    Run: node --test server/app/routes/v3/state-owner.test.mjs */
@@ -49,17 +49,25 @@ test("member B writes another owner on A's sequence and on one with no owner, ch
   assert.deepEqual(owners(db), { "s-a": "user-a", "s-old": null, "s-b": "user-b" });
 });
 
-test("member B changes what A's sequence sends (a text, its people): B becomes its owner; a sequence with no owner gets one only when it is changed", async () => {
-  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }, { id: "s-p", owner: "user-a", steps: STEPS }, { id: "s-old", steps: STEPS }]) });
+test("member B changes what A's sequence sends (a text): B becomes its owner; a sequence with no owner gets one only when it is changed", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-a", owner: "user-a", steps: STEPS }, { id: "s-old", steps: STEPS }]) });
   const text = [{ ...STEPS[0], b: "Hello {first}, from B." }];
-  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", steps: text }, { id: "s-p", steps: STEPS }, { id: "s-old", steps: text }], {}, { "s-p": ["p-1"] }), base: "v0", gen: M.MIN_GEN }));
-  assert.deepEqual(owners(db), { "s-a": "user-b", "s-p": "user-b", "s-old": "user-b" });
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-a", steps: text }, { id: "s-old", steps: text }]), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-a": "user-b", "s-old": "user-b" });
 });
 
-test("member B changes anything in A's sequence (its approval rule, its name): B becomes its owner; an older sent count is no change", async () => {
-  const db = dbOf({ "x.sequences": doc([{ id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 }, { id: "s-n", owner: "user-a", name: "Planners", steps: STEPS }, { id: "s-c", owner: "user-a", steps: STEPS, sent: 4 }]) });
-  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-r", steps: STEPS, rules: [true, true, true, true], sent: 4 }, { id: "s-n", name: "Planners B", steps: STEPS }, { sent: 1, steps: STEPS, id: "s-c" }]), base: "v0", gen: M.MIN_GEN }));
-  assert.deepEqual(owners(db), { "s-r": "user-b", "s-n": "user-b", "s-c": "user-a" });
+test("member B adds or takes out people of A's sequence (the page's count of them with it): A stays its owner, so its steps keep going from A's accounts", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-p", owner: "user-a", state: "active", steps: STEPS, people: 1 }, { id: "s-q", owner: "user-a", state: "active", steps: STEPS, people: 2 }], {}, { "s-p": ["p-1"], "s-q": ["p-1", "p-2"] }) });
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-p", state: "active", steps: STEPS, people: 3 }, { id: "s-q", state: "active", steps: STEPS, people: 1 }], {}, { "s-p": ["p-1", "p-2", "p-3"], "s-q": ["p-2"] }), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-p": "user-a", "s-q": "user-a" });
+});
+
+test("member B changes a rule (approval), the state or the need of A's sequence: B becomes its owner; its name (no person written to reads it) or an older sent count is no change", async () => {
+  const db = dbOf({ "x.sequences": doc([{ id: "s-r", owner: "user-a", steps: STEPS, rules: [true, true, true, false], sent: 4 }, { id: "s-s", owner: "user-a", state: "active", steps: STEPS }, { id: "s-d", owner: "user-a", needId: "n-1", steps: STEPS },
+    { id: "s-n", owner: "user-a", name: "Planners", steps: STEPS }, { id: "s-c", owner: "user-a", steps: STEPS, sent: 4 }]) });
+  await PUT.handler(ctxOf(db, "user-b", { value: doc([{ id: "s-r", steps: STEPS, rules: [true, true, true, true], sent: 4 }, { id: "s-s", state: "paused", steps: STEPS }, { id: "s-d", needId: "n-2", steps: STEPS },
+    { id: "s-n", name: "Planners B", steps: STEPS }, { sent: 1, steps: STEPS, id: "s-c" }]), base: "v0", gen: M.MIN_GEN }));
+  assert.deepEqual(owners(db), { "s-r": "user-b", "s-s": "user-b", "s-d": "user-b", "s-n": "user-a", "s-c": "user-a" });
 });
 
 test("the runs are the job's: a page's runs are dropped, even an older copy saved without base; a page can only stop a person", async () => {

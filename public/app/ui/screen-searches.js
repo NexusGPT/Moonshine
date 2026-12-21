@@ -378,11 +378,15 @@
   const noPDL = () => !!(window.AppStore && window.AppStore.off) || new URLSearchParams(location.search).get("nopdl") === "1";
   const str = v => v == null ? "" : String(v).trim();
   const yr = v => { const m = str(v).match(/\d{4}/); return m ? +m[0] : null; };
-  /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a value
-     the list does not hold is left out of the search (listOut names it). With no list loaded the value goes as it is. */
+  /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a place
+     the picker offers ("Leuven, Flemish Region", place-pick.js nameOf) goes as the picker writes it, whatever the list holds; a value
+     neither holds is left out of the search (listOut names it). With no list loaded the value goes as it is. New need's count reads
+     this rule too (window.O01LISTVAL). */
   const LISTED = ["loc", "lang"];
   const listVal = (id, v) => { const L = window.O01LISTS && window.O01LISTS[id], l = str(v).toLowerCase(); if (!L || !Array.isArray(L.values)) return str(v);
+    const pk = id === "loc" && window.O01PK && window.O01PK.nameOf ? window.O01PK.nameOf(v) : null; if (pk) return pk;
     const x = L.values.find(o => str(o.v).toLowerCase() === l) || L.values.find(o => str(o.v).toLowerCase().startsWith(l + " area,")); return x ? x.v : null; };
+  window.O01LISTVAL = listVal;
   const listIn = (id, inc) => LISTED.includes(id) ? [...new Set(inc.map(v => listVal(id, v)).filter(Boolean))] : inc;
   const listOut = crit => (Array.isArray(crit) ? crit : []).filter(c => c && LISTED.includes(c.id)).flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
   window.O01LISTOUT = listOut;
@@ -527,8 +531,24 @@
   const SIM_MAX = 500, SIM_POLL = 1500, SIM_COUNTRIES = new Set(["belgium", "france", "netherlands", "luxembourg", "germany", "united kingdom", "spain", "italy", "switzerland", "ireland", "portugal", "poland"]);
   const simHandle = u => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
   /* the seeds the route takes: a person as { id } (with the person's own profile address when there is one), as the window sends them
-     (screen.js spOut); a pasted address as { address }; a resume cannot start it */
-  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: String(p.id), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
+     (screen.js spOut); a pasted address as { address }; a resume cannot start it. The id is the people search's own (svcId: the page's
+     "pdl-" mark taken off), as a person read asks it: each connector knows only its own ids */
+  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: svcId(p), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
+  /* the people the need already holds, by the people search's own ids: its own list, every search under it and this one. The run leaves
+     them out, so it pays for none of them again. The route takes SIM_HELD ids; the service takes 1,000, and the connector sends the end
+     of the run's list, so the most recently found go last: they are the ones the service leaves out, and the run's own check of who it
+     has seen drops any older one that comes back */
+  const SIM_HELD = 10000;
+  const simExclude = (S, others, kept) => { const at = p => Date.parse(p.foundAt || "") || 0;
+    const ps = [kept, ...(others || []).map(T => T && T.people), S && S.people].flatMap(l => Array.isArray(l) ? l : []).filter(p => p && p.pdl);
+    const ids = ps.map((p, j) => [at(p), j, svcId(p)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).filter(Boolean);
+    return [...new Set(ids)].slice(-SIM_HELD); };
+  /* the searches of S's need besides S, each with every line it stored (the page shows its first 60), and the need's own list (the found
+     people it shows) */
+  const simHeld = (K, S) => { const X = data(K), n = needOfS(K, S), L = n ? model(K).L.filter(T => T && T !== S && needOfS(K, T) === n) : [];
+    const lines = T => { const it = T && T.at != null ? X.searches[T.at] : null; return { people: it && Array.isArray(it.pdlPeople) ? it.pdlPeople : [] }; };
+    return simExclude(S, [...L.flatMap(T => [lines(T), T]), lines(S)], n && window.O01NEEDPPL ? window.O01NEEDPPL.of(n).all : []); };
+  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: (S, others, kept) => simExclude(S, others, kept), held: (K, S) => simHeld(K, S), filter: sim => simFilter(sim), id: p => svcId(p) };
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
     const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()), t = loc.filter(v => !SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.split(",")[0].trim()).filter(Boolean);
@@ -540,7 +560,8 @@
     const S = model(K).L[i], sim = simOf(K, S), seeds = simSeeds(K, sim);
     if (!seeds.length) return simEnd(K, i, `No profile of this search can start the similar search: it needs a ${window.APPSERVICE.searchName} address`);
     S.o01skGo = true; S.o01skStop = false; S.runP = { taken: 0, total: null, done: false, status: "running", src: "similar" }; const flt = simFilter(sim);
-    const body = { need: simNeed(K, S), seeds, depth: Math.max(1, Math.min(10, +sim.depth || 4)), max: Math.max(1, Math.min(SIM_MAX, +sim.max || +S.max || 100)), ...(flt ? { filter: flt } : {}) };
+    const held = simHeld(K, S);
+    const body = { need: simNeed(K, S), seeds, depth: Math.max(1, Math.min(10, +sim.depth || 4)), max: Math.max(1, Math.min(SIM_MAX, +sim.max || +S.max || 100)), ...(flt ? { filter: flt } : {}), ...(held.length ? { exclude: held } : {}) };
     fetch("/api/v3/similar/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(async r => { let j = null; try { j = await r.json(); } catch (e) { j = null; } return { ok: r.ok, st: r.status, j }; })
       .then(({ ok, st, j }) => { if (!ok || !j) return simEnd(K, i, `The similar search did not run: ${String((j && j.error && j.error.message) || `the server answered ${st}`).replace(/[.\s]+$/, "")}`);
@@ -1767,7 +1788,7 @@
       });
       root.addEventListener("keydown", e => { const t = e.target; if (!t.matches || !t.matches("[data-cl-in],[data-kw-in]")) return; e.stopPropagation(); const S = SN(); if (!S) return;
         if (e.key === "Escape") { e.preventDefault(); R.clAdd = null; R.kwAdd = null; return again(K); }
-        if (e.key !== "Enter") return; e.preventDefault(); const vs = (t.hasAttribute("data-o01pk-exact") ? [t.value] : t.value.split(/[,;]/)).map(str).filter(Boolean); /* place-pick seam: a picked place (place-pick.js) is one value */ if (!vs.length) { R.clAdd = null; R.kwAdd = null; return again(K); }
+        if (e.key !== "Enter") return; e.preventDefault(); const vs = window.O01PK.valuesOf(t); /* place-pick seam: a picked place (place-pick.js) is one value */ if (!vs.length) { R.clAdd = null; R.kwAdd = null; return again(K); }
         if (t.dataset.kwIn != null) { const kg = window.O01SRC.groups(S).map(g => g.slice()), i = +t.dataset.kwIn; kg[i] = [...(kg[i] || []), ...vs]; setKg(S, kg); R.kwAdd = i; again(K); return focusIn("[data-kw-in]"); }
         const c = slot(S, t.dataset.clIn); vs.forEach(v => { if (!c.inc.some(x => x.toLowerCase() === v.toLowerCase())) c.inc.push(v); }); saveCrit(S); R.clAdd = t.dataset.clIn; again(K); return focusIn("[data-cl-in]"); });
       root.addEventListener("change", e => { const t = e.target; if (!t.matches || !t.matches("[data-sr-colt]")) return; const m = MY(), h = new Set(m.hide || []); if (t.checked) h.delete(t.dataset.srColt); else h.add(t.dataset.srColt); m.hide = [...h]; ST().save("ui.searches"); R.colsOpen = true; again(K); });

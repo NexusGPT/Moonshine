@@ -119,26 +119,25 @@ test("the people the service returns for a past title or a past company are thos
   assert.deepEqual(names(await x.searchCriteria({ criteria: criteria({ comp: f(["Brivane"], { when: "past" }) }) })), ["Invented Person 1", "Invented Person 3"]);
 });
 
-test("places: Town, Region goes whole; Town, Country goes as the town, said loosely; every person the service returns is answered, none hidden", async () => {
-  assert.deepEqual(placesOf(["Portland, Maine", "Portland, Oregon", "Guangzhou, Guangdong, China", "Ghent"]).map((x) => x.send),
-    ["Portland, Maine", "Portland, Oregon", "Guangzhou, Guangdong, China", "Ghent"], "the qualifier stays: the service's check uses it");
+test("places go whole, Town, Country too: the service matches each part in order, a region between allowed; every person the service returns is answered, none hidden", async () => {
+  assert.deepEqual(placesOf(["Portland, Maine", "Portland, Oregon", "Guangzhou, Guangdong, China", "Ghent", "Ghent, Belgium", "Antwerp Area, Belgium"]).map((x) => [x.send, x.approx.length]),
+    [["Portland, Maine", 0], ["Portland, Oregon", 0], ["Guangzhou, Guangdong, China", 0], ["Ghent", 0], ["Ghent, Belgium", 0], ["Antwerp, Belgium", 1]], "the qualifier stays: the service's check uses it");
   const x = await live();
   const people = [person(1, "Birmingham, England, United Kingdom", [["Planner", "Brivane", true]]), person(2, "Birmingham, Alabama, United States", [["Planner", "Brivane", true]])];
   S.calls.length = 0;
   S.script.push({ status: 200, body: { ...PAGE1, results: people } });
   const r = await x.searchCriteria({ criteria: criteria({ loc: f(["Birmingham, United Kingdom", "Portland, Maine"]) }) });
-  assert.deepEqual(S.calls[0].body.requirements.locations, ["Birmingham", "Portland, Maine"]);
+  assert.deepEqual(S.calls[0].body.requirements.locations, ["Birmingham, United Kingdom", "Portland, Maine"]);
   assert.deepEqual(names(r), ["Invented Person 1", "Invented Person 2"], "nothing paid for is hidden");
-  assert.deepEqual(r.notSearched, [{ id: "loc", label: "Locations", values: ["Birmingham, United Kingdom"], reason: "other places named Birmingham may appear", approximate: true }]);
+  assert.deepEqual(r.notSearched.filter((x) => x.id === "loc"), [], "a place sent whole is not asked loosely");
   assert.match(S.calls[0].body.query, /located in Birmingham, United Kingdom or Portland, Maine/);
 });
 
 test("places: Area and Greater go only with a word saying so; a place past the limit is in neither the request nor the sentence", () => {
   const area = criteriaBody(criteria({ loc: f(["Greater Boston Area", "Antwerp Area, Belgium"]) }));
-  assert.deepEqual(area.body.requirements.locations, ["Boston", "Antwerp"]);
+  assert.deepEqual(area.body.requirements.locations, ["Boston", "Antwerp, Belgium"]);
   assert.deepEqual(area.notSearched.map((x) => [x.values, x.reason, x.approximate]), [
-    [["Greater Boston Area", "Antwerp Area, Belgium"], "asked as the town's own name: a town of the area under another name is not found", true],
-    [["Antwerp Area, Belgium"], "other places named Antwerp may appear", true]]);
+    [["Greater Boston Area", "Antwerp Area, Belgium"], "asked as the town's own name: a town of the area under another name is not found", true]]);
   const many = Array.from({ length: FIELD_MAX + 1 }, (_, i) => `Invented town ${i}`), out = criteriaBody(criteria({ loc: f(many) }));
   assert.equal(out.body.requirements.locations.length, FIELD_MAX);
   assert.doesNotMatch(out.body.query, new RegExp(`${many.at(-1)}\\b`));
@@ -227,12 +226,12 @@ test("the pages are search()'s: a short page is not the end, the next goes on fr
   assert.equal(S.calls.length, 0);
 });
 
-test("search() too: a town and its country as the town, and every person the service returns", async () => {
+test("search() too: a town and its country whole, and every person the service returns", async () => {
   const x = await live();
   S.calls.length = 0;
   S.script.push({ status: 200, body: { ...PAGE1, results: [person(1, "Birmingham, England, United Kingdom", [["Planner", "Brivane", true]]), person(2, "Birmingham, Alabama, United States", [["Planner", "Brivane", true]])] } });
   const r = await x.search({ sections: { loc: ["Birmingham, United Kingdom"] }, keywords: "planner" });
-  assert.deepEqual([S.calls[0].body.requirements.locations, names(r)], [["Birmingham"], ["Invented Person 1", "Invented Person 2"]]);
+  assert.deepEqual([S.calls[0].body.requirements.locations, names(r)], [["Birmingham, United Kingdom"], ["Invented Person 1", "Invented Person 2"]]);
 });
 
 test("years: whole years of 0 to 60, the first no more than the second, sent as they are; anything else is refused, never changed", () => {

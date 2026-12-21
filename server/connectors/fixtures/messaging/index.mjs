@@ -5,7 +5,8 @@
    a stand-in messaging service on this machine (journeys/lib/stand-ins.mjs serviceStandIn("messaging"), an address
    http://127.0.0.1:<port>), connect.test() asks its GET /status at each call: connected while the stand-in answers
    { state: "connected" }, failed with a reason while it is stopped. An address off this machine is never called.
-   Unset: connect.test() answers connected. It needs no key (connect.needsKey false): its Connect window has no key box. */
+   Unset: connect.test() answers connected. It needs no key (connect.needsKey false): its Connect window has no key box.
+   repliedSince() answers that nobody wrote back: the invented people never reply. */
 
 const STATUS_VAR = "MOONSHINE_FIXTURE_MESSAGING_STATUS";
 const LOCAL = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d+\/?$/;
@@ -33,4 +34,5 @@ export default {
     threads: [{ id: "thread-1", with: "Neliah Brustor", channel: "email", last: { at: "2026-11-04T10:00", from: "them", text: "Invented reply." } }],
   }),
   channels: async () => [{ id: "email", label: "E-mail" }, { id: "network", label: "Network messages" }],
+  repliedSince: async () => ({ replied: false }),
 };

@@ -53,13 +53,26 @@ test("a person's steps done say dry run only when every one of them was a dry ru
 
 test("when the messaging connection runs each sequence as a campaign: an invitation first and messages only, no note, and a started sequence keeps its steps", () => {
   const C = sequences(true, true), plain = sequences(true, false), js = (v) => JSON.parse(JSON.stringify(v)); /* the page's arrays are of its own context */
-  assert.deepEqual(js([C.kinds(0), C.kinds(1)]), [["inv", "msg"], ["msg"]]);
+  assert.deepEqual(js([C.kinds(0), C.kinds(1)]), [["inv"], ["msg"]], "step 1 is an invitation: a message reaches only people already connected");
   assert.deepEqual(js(plain.kinds(1)), ["inv", "msg", "inm", "out"], "the own setup keeps every kind");
   assert.deepEqual([C.locked({ state: "draft" }), C.locked({ state: "active" }), C.locked({ state: "paused" }), plain.locked({ state: "active" })], [false, true, true, false]);
   const ready = [{ ch: "inv", d: 0, b: "A note." }, { ch: "msg", d: 3, b: "Hello {first}.", cond: "Once the invitation is accepted" }, { ch: "out", d: 4, b: "An e-mail." }, { ch: "inm", d: 5, b: "Paid." }, { ch: "msg", d: 7, b: "Again." }];
   assert.deepEqual(js(C.fit(ready)).map((x) => [x.ch, x.b]), [["inv", ""], ["msg", "Hello {first}."], ["msg", "Again."]]);
-  assert.deepEqual(js(C.fit([{ ch: "out", d: 0, b: "Mail." }])).map((x) => x.ch), ["msg"], "never an empty sequence");
+  assert.deepEqual(js(C.fit([{ ch: "out", d: 0, b: "Mail." }])).map((x) => x.ch), ["inv", "msg"], "never an empty sequence, nor one without a message");
   assert.equal(plain.fit(ready), ready, "the own setup keeps the steps as they are");
+});
+
+test("a ready sequence turned into a campaign says each step it left out, moved or changed, and why: never message-only, never silently", () => {
+  const C = sequences(true, true), js = (v) => JSON.parse(JSON.stringify(v)), fit = (steps) => { const notes = []; return [js(C.fit(steps, notes)).map((x) => x.ch), js(notes)]; };
+  assert.deepEqual(fit([{ ch: "out", d: 0, b: "Mail." }, { ch: "inv", d: 2, b: "" }, { ch: "msg", d: 3, b: "Hello {first}." }]),
+    [["inv", "msg"], ["step 2 (invitation) was moved first: a campaign starts with an invitation: a message reaches only people already connected", "step 1 (email) was left out: a campaign sends an invitation and messages only"]]);
+  assert.deepEqual(fit([{ ch: "msg", d: 0, b: "Hello." }, { ch: "msg", d: 3, b: "Again." }]),
+    [["inv", "msg", "msg"], ["an invitation was put first: a message reaches only people already connected"]], "a message-first template gets an invitation first");
+  assert.deepEqual(fit([{ ch: "inv", d: 0, b: "A note." }, { ch: "msg", d: 3, b: "Hi." }, { ch: "inv", d: 5, b: "" }])[1],
+    ["the invitation's note was taken out: a campaign's invitation has none", "step 3 (invitation) was left out: an invitation goes only first"]);
+  assert.deepEqual(fit([{ ch: "inv", d: 0, b: "" }, { ch: "msg", d: 3, b: "Hi." }]), [["inv", "msg"], []], "nothing to change: nothing said");
+  const Kg = { ...K, ic: () => "" }, draft = { fresh: true, ready: "Specific mission", people: 0, steps: [{ ch: "inv", ok: false }, { ch: "msg", ok: false }], fitted: ["step 3 (email) was left out: a campaign sends an invitation and messages only"] };
+  assert.match(C.guide(Kg, draft), /Changed to run as a campaign: step 3 \(email\) was left out: a campaign sends an invitation and messages only\./, "the draft's guide says what changed");
 });
 
 test("with no sequence open (the New sequence sheet) nothing is locked: a click there never throws when each sequence runs as a campaign", () => {
@@ -82,4 +95,55 @@ test("the sending hours say Weekdays only while the rule Weekdays only is on", (
   assert.equal(Q.hours({}), "Weekdays, 09:00 to 17:00, Brussels time", "the rule's own default is on");
   assert.equal(Q.hours({ rules: [true, true, true, false] }), "Weekdays, 09:00 to 17:00, Brussels time");
   assert.equal(Q.hours({ rules: [true, false, true, false] }), "Every day, 09:00 to 17:00, Brussels time");
+});
+
+test("a running sequence whose campaign does not send says Waiting with the campaign's own why, never Running; the own setup and a campaign that sends say Running", () => {
+  const C = sequences(true, true), plain = sequences(true, false), s = { id: "s1", state: "active" };
+  const k = { ...K, ic: (n) => `[${n}]`, pill: (t) => t };
+  const runs = (c) => ({ s1: { "@campaign": c } });
+  const off = C.pill(k, s, runs({ campaign: "cmp_1", status: "paused", held: "real sending is off: the campaign starts once it is on" }));
+  assert.match(off, /Waiting<\/span>$/); assert.match(off, /data-tip="Waiting: real sending is off: the campaign starts once it is on"/);
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })), /data-tip="Waiting: its campaign is paused"/);
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "active", held: "a <b>held</b> why" })), /data-tip="Waiting: a &lt;b&gt;held&lt;\/b&gt; why"/, "written as text");
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "active" })), /Running/);
+  assert.match(plain.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })), /Running/, "the own setup has no campaign");
+  assert.equal(C.pill(k, { id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })), "Paused", "a sequence paused on the page says Paused");
+});
+
+test("Add people only adds: those ticked join the people already in the sequence; leaving someone unticked never takes them out", () => {
+  const Q = sequences(true, true), js = (v) => JSON.parse(JSON.stringify(v));
+  assert.equal(typeof Q.added, "function", "the sheet's add, as the screen runs it");
+  assert.deepEqual(js(Q.added(["p-1", "p-2", "p-3"], ["p-2"])), ["p-1", "p-2", "p-3"], "a teammate who ticks one person removes nobody");
+  assert.deepEqual(js(Q.added(["p-1"], ["p-4", "p-1"])), ["p-1", "p-4"]);
+  assert.deepEqual(js(Q.added(undefined, ["p-1"])), ["p-1"], "a sequence's first add");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"), ok = src.split("\n").find((l) => l.includes('t.hasAttribute("data-sq-addok")) { const ids ='));
+  assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
+});
+
+test("the Replied count of a sequence that runs for real is the people its runs stopped as replied, not the sample's figure", () => {
+  const Q = sequences(true, true);
+  assert.equal(typeof Q.replied, "function");
+  const runs = { s1: { "p-1": { steps: {}, stopped: "replied" }, "p-2": { steps: {}, stopped: true }, "p-3": { steps: { 0: { dry: false } } }, "@campaign": { campaign: "cmp_1" } } };
+  assert.equal(Q.replied({ id: "s1", real: true, replied: 0 }, runs), 1);
+  assert.equal(Q.replied({ id: "s9", real: false, replied: 4 }, runs), 4, "a sample sequence keeps its sample figure");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8");
+  assert.ok(!/\$\{s\.replied\}/.test(src), "no list or panel draws the stored figure directly");
+});
+
+test("\"step 1 goes today/tomorrow from HH:MM\" reads Brussels time, whatever the browser's clock", () => {
+  const FIXED = Date.parse("2026-12-21T15:30:00Z"); /* 16:30 in Brussels: step 1 can still go today, from 16:40 */
+  class Fake extends Date { constructor(...a) { super(...(a.length ? a : [FIXED])); } static now() { return FIXED; } }
+  const win = { APPSERVICE: { networkHead: "The network", network: "the network", networkCap: "The network", networkName: "network", email: "e-mail", emailHead: "E-mail", emailCap: "E-mail", emailName: "e-mail", live: true, campaigns: false },
+    APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } }, APPBRAND: { name: "Moonshine" }, addEventListener() {} };
+  vm.runInContext(fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"), vm.createContext({ window: win, document: { addEventListener() {} }, Date: Fake, Intl }));
+  assert.match(win.O01SEQ.firstStep(), /today from 16:40\.$/);
+});
+
+test("a person who replies in a campaign ends as replied, and the sequence's Replied count goes up", async () => {
+  const { applyMove } = await import("../../../server/app/schedule/sequence-campaigns.mjs");
+  const s = { id: "s1", real: true, steps: [{ ch: "inv" }, { ch: "msg" }] }, r = { steps: {} };
+  applyMove(s, r, { at: "2026-12-21T11:00:00.000Z", done: 2, state: "replied", reason: null });
+  assert.equal(r.stopped, "replied", "replied, not taken out");
+  assert.equal(sequences(true, true).replied(s, { s1: { "olga-invented": r } }), 1);
+  assert.equal(sequences(true, true).line({ esc: (x) => x }, r)?.st, "Stopped: they replied");
 });

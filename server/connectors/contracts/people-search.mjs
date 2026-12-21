@@ -52,7 +52,9 @@ const sectionValues = z.object(Object.fromEntries(SECTIONS.map((s) => [s, z.arra
 const pageIn = z.union([z.number().int().min(1), z.string().min(1).max(200)]);
 /** What a run or a scheduled search tells each page. exclude: the ids it holds or was given to leave out (a connector may leave
     them out before it pays for them; a run also leaves them out after). size: the most people the run still takes. */
-const RUN_PARTS = { exclude: z.array(id).max(20000).optional(), size: z.number().int().min(1).optional() };
+/* key: the run's own key of this page, made of what its document keeps: the same each time the page is asked until it is read, so a
+   connector that pays a page pays it once even when its answer was lost (the same key answers the same paid search) */
+const RUN_PARTS = { exclude: z.array(id).max(20000).optional(), size: z.number().int().min(1).optional(), key: z.string().min(8).max(255).regex(/^[\x21-\x7e]+$/).optional() };
 
 const words = z.array(z.string());
 /** One field of the criteria's fields: included and left-out values, a range, and the field's own parts. */
@@ -96,11 +98,11 @@ export default {
     },
     similar: {
       required: false,
-      input: z.object({ id }).strict(),
+      input: z.object({ id, ...RUN_PARTS, place: z.array(z.string().min(1)).optional(), languages: z.array(z.string().min(1)).optional() }).strict(),
       output: z.object({ people: z.array(rawPerson) }).strict(),
       from: "search",
       example: async (c) => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
-      words: "optional: people similar to one profile",
+      words: "optional: people similar to one profile. A similar run gives each call three optional parts a connector may use or ignore (the run leaves the same people out after the call in any case): exclude, the ids the run has seen or was given to leave out; size, the most people the run still takes; place, the places a person must live in, any one of them, each as written (\"Town, Country\", a town or a country); languages, the languages a person must speak, any one of them. A connector refuses (invalid) more places than it can ask, never drops them",
     },
     searchCriteria: {
       required: false,

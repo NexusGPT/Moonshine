@@ -4,7 +4,10 @@
    when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
    own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no
    suggestion chosen adds what was typed, as before. The list is drawn under the field in a fixed layer on the body (nothing of the page moves).
-   window.O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name) }. */
+   window.O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value) }. valuesOf: the values a field's Enter
+   adds: a picked place whole ("Ghent, Belgium" is one place), else what was typed, cut at each comma or semicolon; every screen's Enter
+   reads it. nameOf: the picker's own name for a value, or null: a place the picker offers is a place of the people search, and every
+   screen sends it as it is written, whatever the page's own place list holds (screen-searches.js listVal). */
 (function () {
   const MAX = 8;
   const fold = s => String(s == null ? "" : s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -46,5 +49,7 @@
     if (e.key === "Enter") { if (st.at >= 0) pick(st.at, false); else close(); /* the field's own Enter then adds the value */ } }, true);
   document.addEventListener("focusout", e => { if (isPk(e.target)) setTimeout(() => { if (st.inp && document.activeElement !== st.inp) close(); }, 0); }, true);
   addEventListener("resize", () => place()); addEventListener("scroll", () => place(), true);
-  window.O01PK = { suggest, kindOf, MAX };
+  const valuesOf = t => (t && t.hasAttribute && t.hasAttribute("data-o01pk-exact") ? [String(t.value)] : String(t && t.value != null ? t.value : "").split(/[,;]/)).map(x => x.trim()).filter(Boolean);
+  const nameOf = v => { const f = fold(v), c = data().country; if (!f) return null; if (c && fold(c.name) === f) return c.name; const p = index().find(x => x.f === f); return p ? p.name : null; };
+  window.O01PK = { suggest, kindOf, valuesOf, nameOf, MAX };
 })();

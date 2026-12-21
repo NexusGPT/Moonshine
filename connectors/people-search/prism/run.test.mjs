@@ -18,6 +18,8 @@ import { ApiError } from "../../../server/app/router.mjs";
 import { forgetSettings } from "../../../server/settings/load.mjs";
 import * as DOOR from "../../../server/app/found/people-connector.mjs";
 import * as RUN from "../../../server/app/routes/v3/people-run.mjs";
+import * as SIM from "../../../server/app/routes/v3/similar.mjs";
+import { ceilingOf } from "../../../server/app/similar/levels.mjs";
 import { runSearches, searchInput } from "../../../server/app/schedule/searches.mjs";
 
 { const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
@@ -46,9 +48,9 @@ beforeEach(async () => {
   await plant();
 });
 
-async function call(method, p, body) {
-  const r = RUN.routes.find((x) => x.method === method && x.path === p);
-  return r.handler({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } }, res: {}, requestId: "prism-run", twin: false, params: {},
+async function call(method, p, body, params = {}) {
+  const r = [...RUN.routes, ...SIM.routes].find((x) => x.method === method && x.path === p);
+  return r.handler({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-prism-run" } }, res: {}, requestId: "prism-run", twin: false, params,
     query: new URLSearchParams(), db: DB.db, readJson: async () => body, json: () => {}, fail: (c, m, f = null) => { throw new ApiError(c, m, f); } });
 }
 const startRun = (extra) => call("POST", "/api/v3/people-search/run", { criteria: { fields: { loc: { inc: ["Antwerp"] } } }, ...extra });
@@ -97,6 +99,27 @@ test("two runs of the same criteria each go on with their own chain: the first o
   assert.deepEqual([b2.status, new Set([...b.people, ...b2.people].map((p) => p.id)).size], ["done", 14]);
 });
 
+test("a similar run pays for nobody it drops: the people it has seen and its place go to the service, never more than the room left, and the credit ceiling applies", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  S.pool = pool.map((p, n) => ({ ...p, location: n % 2 ? "Ghent, Flemish Region, Belgium" : "Ghent, Kentucky, United States" })); S.byPlace = true;
+  try {
+    const [seed, ...held] = ids(0, 6), filter = { countries: ["Belgium"], towns: ["Ghent"] };
+    const est = await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 2, max: 8 });
+    assert.deepEqual([est.ceiling, est.unit], [ceilingOf(8) * 25, "credits"], "the connector's cost: a call is at most a page of 25 people at 1 credit");
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 2, max: 8, filter, exclude: held });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length >= 1 && asks.every((x) => x.body.requirements?.locations?.join("|") === "ghent, belgium"), "the place is asked of the service");
+    assert.ok(asks[0].body.exclude_person_ids.includes(seed) && held.every((x) => asks[0].body.exclude_person_ids.includes(x)), "the seed and the held people are left out");
+    assert.ok(asks.every((x) => x.body.max_results <= 8), "never more than the room left");
+    assert.equal(b.status, "done");
+    assert.deepEqual([b.people.length, b.dropped.place ?? 0, b.dropped.known], [8, 0, 0], "nobody dropped after being paid for");
+    assert.deepEqual([...new Set(S.charged)].sort(), b.people.map((p) => p.id).sort(), "every person paid for is kept");
+  } finally { S.pool = pool; S.byPlace = false; }
+});
+
 /* a scheduled search, run by the job at 12:03 on 9 December 2026 plus d days, each time with a new connector (a restart between) */
 const ITEM = { name: "Invented planners, every day at noon", src: "People search", f: { rep: "day", n: 1, at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0,
   at: new Date(2026, 11, 8, 9, 0).toISOString(), fields: { key: { inc: ["planner"], exc: [] } } };
@@ -137,4 +160,142 @@ test("a cursor the service refuses for good (a search it does not know): that ti
   assert.deepEqual(posts().map((c) => c.path), ["/api/v1/searches", `/api/v1/searches/${UNISSUED}/more`, "/api/v1/searches"], "the refused cursor is asked once, never again");
   assert.deepEqual(posts().at(-1).body.exclude_person_ids, ids(0, 25));
   assert.deepEqual([again.state, new Set(S.charged).size, S.charged.length], ["Scheduled", 50, 50]);
+});
+
+test("a similar run with one language: the service filters by it before it charges, so nobody is paid for and then dropped as a language", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  S.pool = pool.map((p, n) => ({ ...p, languages: n % 2 ? ["Dutch"] : ["English"] })); S.byLanguage = true;
+  try {
+    const [seed] = ids(0, 1);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter: { languages: ["Dutch"] } });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length >= 1 && asks.every((x) => JSON.stringify(x.body.requirements?.languages) === JSON.stringify([{ language: "dutch" }])), "the language is asked of the service");
+    assert.deepEqual([b.people.length, b.dropped.language ?? 0], [6, 0], "nobody dropped as a language after being paid for");
+    assert.deepEqual([...new Set(S.charged)].sort(), b.people.map((p) => p.id).sort(), "every person paid for is kept");
+  } finally { S.pool = pool; S.byLanguage = false; }
+});
+
+test("a similar run with more places than a search takes (each town with each country) is refused in words before anything is asked", async () => {
+  const [seed] = ids(0, 1);
+  const filter = { countries: ["Belgium", "France", "Spain", "Italy", "Germany", "Austria"], towns: ["Ghent", "Lyon", "Bilbao", "Turin", "Bonn"] };
+  await assert.rejects(call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter }),
+    (e) => e instanceof ApiError && e.code === "invalid" && /25 or fewer/.test(e.message));
+  assert.equal(posts().length, 0);
+});
+
+test("a page whose search is still running when its reading fails stays the run's page: the next ask carries the same key, the service answers the same search, and it is paid once", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.deepEqual([a.status, a.error], ["running", undefined], "a wait, not a failure");
+    assert.equal(posts()[0].idem, `page-${a.runId}-0`, "the page's key is made of what the run's document keeps");
+    S.script.push({ status: 200, body: page });
+    const b = await goOn(a.runId);
+    assert.deepEqual([b.status, b.progress.taken], ["done", 3]);
+    const asks = posts();
+    assert.equal(asks.length, 2);
+    assert.equal(asks[0].idem, asks[1].idem, "the same key: the service answers the search it started, never a second one");
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
+
+test("a page whose reading failed keeps its body for its retries: with max raised meanwhile, the retry asks the same size with the same key, so the service answers the same search", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.equal(a.status, "running");
+    S.script.push({ status: 200, body: page });
+    await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 });
+    const [p1, p2] = posts();
+    assert.deepEqual([p2.idem, p2.body], [p1.idem, p1.body], "the same key with the same body: never a key the service refuses as reused");
+    assert.equal((await kept(a.runId)).pageSize, undefined, "the page's size is let go once the page is read");
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
+
+test("a similar call whose search reading fails is asked again with the same key and body, its people kept and its credit counted once", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const sim = S.recorded("search-similar.json"), running = { ...sim, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true }, { status: 200, body: sim });
+  const retry = { ...SIM.SIMILAR_RETRY }; if (SIM.SIMILAR_RETRY) SIM.SIMILAR_RETRY.waitMs = 0;
+  try {
+    const [seed] = ids(0, 1);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6 });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.equal(asks.length, 2, "asked again once");
+    assert.deepEqual([asks[1].idem, asks[1].body], [asks[0].idem, asks[0].body], "the same key and body: the service answers the search it started");
+    assert.equal(asks[0].idem, `similar-${a.runId}-1-${seed}`);
+    assert.deepEqual([b.people.length, b.seedsFailed, b.progress.answered, b.progress.credits], [sim.results.length, 0, 1, 25], "its people kept, one credit of a call counted");
+  } finally { if (SIM.SIMILAR_RETRY) Object.assign(SIM.SIMILAR_RETRY, retry); S.script.length = 0; }
+});
+
+test("a similar run's language with its script (\"Chinese - Simplified\") keeps a person whose profile lists the language: the script cannot be checked, and is named", async () => {
+  const filter = { countries: [], towns: [], languages: ["chinese - simplified"] };
+  assert.equal(SIM.failsFilter({ languages: ["Chinese"] }, filter), null, "the language the service checked keeps them");
+  assert.equal(SIM.failsFilter({ languages: ["Dutch"] }, filter), "language");
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const [seed] = ids(0, 1);
+  const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 3, filter: { languages: ["Chinese - Simplified"] } });
+  await SIM.whenDone(a.runId);
+  const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+  assert.ok((b.notApplied || []).some((x) => x.rule === "languageScript" && /not its script/.test(x.line)), "the script is named as not checked");
+});
+
+test("two requests advancing the same run at once (a continue and the tick): one holds the run's lease and asks the page, the other answers the run as it stands and asks nothing", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.equal(a.status, "running");
+    S.calls.length = 0;
+    /* the service answers slowly, so the two requests overlap; the one refused with its key reused (as the service refuses a key whose
+       body differs) would end the run failed */
+    S.script.push({ status: 200, body: page, delayMs: 400 }, { status: 409, body: { error: { code: "idempotency_key_reused", message: "invented" } } });
+    const [x, y] = await Promise.all([call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 }), call("POST", "/api/v3/people-search/tick")]);
+    assert.equal(posts().filter((c) => c.path === "/api/v1/searches").length, 1, "one request asked the page");
+    const end = await kept(a.runId);
+    assert.notEqual(end.status, "failed", "no failed run written over the other's progress");
+    assert.equal(end.lease, undefined, "the lease is let go with the save");
+    assert.ok([x.status, ...y.runs.map((r) => r.status)].every((st) => st !== "failed"));
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
+
+test("a similar call Prism took but whose readings all failed is counted toward the credit ceiling, said as paid but unread, and the next call that would pass the ceiling is not asked", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar);
+  /* the price of a call (asked first) is 200 credits; the ceiling's basis (asked second) 25 a call: ceilingOf(1) = 12 calls, 300 credits,
+     so one call of 200 fits and a second would pass it */
+  let n = 0; DOOR.plantForTests("fixture", "cost", async () => ({ amount: n++ ? 25 : 200, unit: "credits" }));
+  const sim = S.recorded("search-similar.json"), running = { ...sim, status: "running", completed_at: null, credits_charged: null, results: null };
+  for (let i = 0; i < 3; i++) S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const retry = { ...SIM.SIMILAR_RETRY }; SIM.SIMILAR_RETRY.waitMs = 0;
+  try {
+    const [s1, s2] = ids(0, 2);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: s1 }, { id: s2 }], depth: 1, max: 1 });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length === 3 && asks.every((x) => x.body.like_person_ids[0] === s1), "three asks of the first seed, none of the second");
+    assert.deepEqual([b.progress.credits, b.progress.paidUnread], [200, 1]);
+    assert.match(b.note || "", /1 call was paid but its people could not be read/);
+  } finally { Object.assign(SIM.SIMILAR_RETRY, retry); S.script.length = 0; }
+});
+
+test("the similar cost estimate refuses more places than a run takes, with the run's own words", async () => {
+  const [seed] = ids(0, 1);
+  const filter = { countries: ["Belgium", "France", "Spain", "Italy", "Germany", "Austria"], towns: ["Ghent", "Lyon", "Bilbao", "Turin", "Bonn"] };
+  let runWords = null, estimateWords = null;
+  try { await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter }); } catch (e) { runWords = e.message; }
+  try { await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 1, max: 6, filter }); } catch (e) { estimateWords = e instanceof ApiError && e.code === "invalid" ? e.message : `not refused: ${e.message}`; }
+  assert.match(String(estimateWords), /25 or fewer/);
+  assert.equal(estimateWords, runWords, "the same words as the run");
+  const ok = await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 1, max: 6, filter: { countries: ["Belgium"], towns: [] } });
+  assert.ok(Number.isFinite(ok.ceiling), "25 places or fewer: the cost as before");
 });

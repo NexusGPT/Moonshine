@@ -182,7 +182,7 @@
   /* 6 Dec (need page, "Use" on a sample request): the text of a sample request of CRM, by its place in X.crm; "" when there is none */
   window.O01NNREQTEXT = (K, i) => reqText(K, i);
   /* the headless checks: the request of the count (it is asked, with fetch) and of the first run, for fields f and the need's place */
-  window.O01NNASK = { count: (f, place) => psCount(f, place), run: (f, at, place) => reqOf(f, at, place) };
+  window.O01NNASK = { count: (f, place) => psCount(f, place), run: (f, at, place) => reqOf(f, at, place), fields: s => lcFields(s) };
   /* A pair
      client and team counts only when a need of the invented data holds it, never a need made in Moonshine (its CRM id, or made on this page: O01NEEDMADE). */
   const sampleNeed = n => n && !n.boId && !(window.O01NEEDMADE && window.O01NEEDMADE.has(n));
@@ -376,10 +376,10 @@
      again 400 ms after the search changes; the answer of an older search is dropped. */
   const LC = { sig: null, ps: null, crm: null, busy: false, why: "", timer: null };
   const lcWords = s => reqGroups(s).map(g => (kwOf(g)[0] || {}).w).filter(Boolean).slice(0, 3).join(" ");
-  /* A place or a language goes to the count as a value of the people search's own list (lists.js): "Antwerp" is "Antwerp Area, Belgium";
-     a value the list does not hold is left out of the count and named in the count's tip. */
-  const lcList = (sec, v) => { const L = window.O01LISTS && window.O01LISTS[sec], l = lw(v); if (!L || !Array.isArray(L.values)) return v;
-    const x = L.values.find(o => lw(o.v) === l) || L.values.find(o => lw(o.v).startsWith(l + " area,")); return x ? x.v : null; };
+  /* A place or a language goes to the count as the Searches screen sends it (screen-searches.js listVal): a value of the people search's
+     own list ("Antwerp" is "Antwerp Area, Belgium") or a place the picker offers, as written; any other value is left out of the count
+     and named in the count's tip. */
+  const lcList = (sec, v) => window.O01LISTVAL(sec, v);
   const lcFields = s => { const f = sFields(s), out = [];
     ["loc", "lang"].forEach(id => { if (!f[id]) return; const inc = []; f[id].inc.forEach(v => { const m = lcList(id, v); if (m) inc.push(m); else out.push(v); }); if (inc.length) f[id] = { inc }; else delete f[id]; });
     return { f, out }; };

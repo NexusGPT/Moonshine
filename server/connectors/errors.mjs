@@ -3,7 +3,8 @@
    busy is a wait, not a failure: a people-search run keeps running and asks the same page again later
    (server/app/routes/v3/people-run.mjs RUN_WAITS). not-yet is a wait too: the sequences job holds the step and asks again
    the next day (server/app/schedule/sequences.mjs). A connector may set retryAfter on the error: the seconds the
-   outside service asks to wait. */
+   outside service asks to wait; and accepted: true when the service took a paid ask but its answer could not be read, so the caller
+   counts its price (a similar run's credit ceiling). */
 
 export const ERROR_CODES = Object.freeze({
   "not-connected": "the connector has no key or no sign-in yet: open Connections",

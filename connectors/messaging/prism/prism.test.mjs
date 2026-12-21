@@ -97,6 +97,29 @@ test("live: an address that is not a LinkedIn profile, or another channel, is re
   assert.equal(calls.length, 0);
 });
 
+test("one Prism client for both connectors, in connectors/_lib: neither imports the other's folder, and the client names the service it is told", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["./index.mjs", "../../people-search/prism/index.mjs"]) {
+    const imports = [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bfrom\s+"([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(imports.includes("../../_lib/prism-client/call.mjs"), `${f} calls through the shared client`);
+    assert.deepEqual(imports.filter((x) => /\/(people-search|messaging)\//.test(x)), [], `${f} imports nothing of another connector's folder`);
+  }
+  const { prismCall } = await import("../../_lib/prism-client/call.mjs");
+  const refuse = async () => new Response(JSON.stringify({ error: { code: "unauthorized", message: "bad key" } }), { status: 401 });
+  await assert.rejects(prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/accounts", fetch: refuse, who: "the messaging service" }),
+    (e) => e.code === "refused" && e.message === "the messaging service refused the key: it is wrong or revoked");
+  await assert.rejects(prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/balance", fetch: refuse }),
+    (e) => e.message === "the people search refused the key: it is wrong or revoked");
+});
+
+test("addPeople: the service's reasons for not adding someone become the contract's words; a reason it adds later goes as it is", async () => {
+  const reasons = ["recipient_opted_out", "in_another_campaign", "missing_variables", "text_refused", "invalid_person", "brand_new_reason"];
+  const people = reasons.map((r) => `https://www.linkedin.com/in/inv-${r.replaceAll("_", "-")}`);
+  routes({ "POST /campaigns/cmp_1/people": () => [201, { added: [], skipped: people.map((person, i) => ({ person, reason: reasons[i] })) }] });
+  const out = await live().addPeople({ campaignId: "cmp_1", people: people.map((person) => ({ person })) });
+  assert.deepEqual(out.skipped.map((x) => x.reason), ["said-no", "in-another-campaign", "missing-values", "text-refused", "not-a-profile", "brand_new_reason"]);
+});
+
 test("errors: the service's refusals become the contract's words, naming the messaging service", async () => {
   const hello = { channel: "network", to: TO, text: "Invented hello.", account: "acc_1" };
   routes({ "GET /accounts/acc_1": () => [401, { error: { code: "unauthorized", message: "bad key", request_id: "req_1" } }] });
@@ -140,6 +163,19 @@ test("signInLink and readSignInLink: the member's name, the account to sign in a
   await c.signInLink({ member: "member-lena", accountId: "acc_7" });
   assert.deepEqual(calls.map((x) => x.body), [{ name: "member-lena" }, { name: "member-lena", account_id: "acc_7" }]);
   assert.deepEqual(await c.readSignInLink({ id: "cnl_1" }), { state: "used", accountId: "acc_7" });
+});
+
+test("events: an account signed in through a sign-in link names that link (its connect_link_id), so the core finds the member's row after a restart", async () => {
+  routes({
+    "GET /events": () => [200, { data: [
+      { id: "evt_5", type: "account.connected", created_at: "2026-12-18T10:05:00.000Z", data: { id: "acc_9", connect_link_id: "cnl_4", name: "member-lena" } },
+      { id: "evt_6", type: "account.connected", created_at: "2026-12-18T10:06:00.000Z", data: { id: "acc_8" } },
+    ], has_more: false }],
+    "GET /accounts/acc_9": () => [200, ACC("acc_9")], "GET /accounts/acc_8": () => [200, ACC("acc_8")],
+  });
+  const out = await live().events({});
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  assert.deepEqual(out.events.map((e) => [e.type, e.accountId, e.state, e.linkId ?? null]), [["account", "acc_9", "connected", "cnl_4"], ["account", "acc_8", "connected", null]]);
 });
 
 test("events: a reply with its sender's address, an account's state now, anything else as other; the cursor goes on", async () => {

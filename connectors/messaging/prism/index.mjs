@@ -24,7 +24,8 @@
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
                                      (a cursor the service no longer keeps: from the oldest event it keeps).
                                      A reply is read from its thread (GET /threads/{id}, else its messages); an account event
-                                     reads the account's status now (GET /accounts/{id}); a person of a campaign moved reads
+                                     reads the account's status now (GET /accounts/{id}), with the sign-in link it came
+                                     through as linkId (its connect_link_id); a person of a campaign moved reads
                                      them (GET /campaigns/{id}/people/{id}): the steps done (the step they are on, and it too
                                      once its send went) and where they stand; any other event is { type: "other" }.
      ensureClient, ensureRole, startCampaign, addPeople, setCampaignStatus, removePerson: one request each (POST /clients,
@@ -49,15 +50,16 @@
                                      for a key the server's setting already gives.
 
    The key: one typed on this connector's card (the registry's `key`), else the one typed on the people search "prism", else
-   the server's setting the people search reads (connectors/people-search/prism/index.mjs settingKey): one key serves both.
-   Every request goes through the people search's own call (lib/call.mjs there: the key in the Authorization header only,
-   no redirect, a brief outage sent once more with the same Idempotency-Key). Loaded without settings (the kind's contract
+   the server's setting the people search reads (connectors/_lib/prism-client/config.mjs settingKey): one key serves both.
+   Every request goes through the call both connectors share (connectors/_lib/prism-client/call.mjs: the key in the
+   Authorization header only, no redirect, a brief outage sent once more with the same Idempotency-Key), its sentences
+   naming the messaging service. Loaded without settings (the kind's contract
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
 
 import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../people-search/prism/index.mjs";
-import { prismCall } from "../../people-search/prism/lib/call.mjs";
+import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
+import { prismCall } from "../../_lib/prism-client/call.mjs";
 
 export const LIVE_VAR = "APP_LIVE_SENDS";
 /** Items asked a page (the service's most), and the pages read of one list to find one item. */
@@ -82,6 +84,10 @@ const STATE_OF = {
   disconnected: ["not connected", "the account was removed at the messaging service"],
 };
 const NO_KEY = `no key: type the key on Connections, or set ${KEY_VAR} on the server`;
+/* the service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
+   a reason it adds later goes as it is */
+const SKIP_OF = { recipient_opted_out: "said-no", opted_out: "said-no", in_another_campaign: "in-another-campaign", missing_variables: "missing-values",
+  text_refused: "text-refused", invalid_person: "not-a-profile", already_in_campaign: "already-in" };
 /* a person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
    or ended for another reason */
 const PERSON_OF = {
@@ -114,17 +120,15 @@ export default function create({ settings = null, env = process.env, db = null, 
     }
     return settingKey(env) || null;
   }
-  /* one request; the people search's sentences name the messaging service here, and its busy is rate-limited (the
-     messaging contract has no busy) */
+  /* one request; its sentences name the messaging service, and its busy is rate-limited (the messaging contract has no busy) */
   async function call(method, route, body, { idem, key: k } = {}) {
     const use = k || (await keyNow());
     if (!use) throw new ConnectorError("not-connected", NO_KEY);
     try {
-      return await prismCall({ base, key: use, method, route, body, idem });
+      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service" });
     } catch (e) {
-      if (!(e instanceof ConnectorError)) throw e;
-      const code = e.code === "busy" ? "rate-limited" : e.code;
-      throw Object.assign(new ConnectorError(code, e.message.replaceAll("the people search", "the messaging service")), { ...e, code });
+      if (!(e instanceof ConnectorError) || e.code !== "busy") throw e;
+      throw Object.assign(new ConnectorError("rate-limited", e.message), { ...e, code: "rate-limited" });
     }
   }
 
@@ -188,7 +192,8 @@ export default function create({ settings = null, env = process.env, db = null, 
     }
     if (ACCOUNT_EVENTS.has(e.type) && filled(d.id)) {
       const [state, reason] = await accountState(d.id, e.type);
-      return { ...head, type: "account", accountId: d.id, state, reason };
+      /* signed in through a sign-in link: the link's id, so the core finds the member's row even after a restart */
+      return { ...head, type: "account", accountId: d.id, state, reason, ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {}) };
     }
     if (e.type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
       const one = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch((err) => { if (err?.code === "not-found") return null; throw err; });
@@ -331,11 +336,11 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!live()) return dryRun();
       const r = await call("POST", `/campaigns/${enc(campaignId)}/people`, { people: ok.map((p) => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) })) });
       const added = list({ data: r.added }).map((a) => ({ id: a.id, person: a.person }));
-      const skipped = list({ data: r.skipped }).map((x) => ({ person: x.person, reason: x.reason }));
+      const skipped = list({ data: r.skipped }).map((x) => ({ person: x.person, reason: SKIP_OF[x.reason] ?? x.reason }));
       /* asked again after an answer that was lost: the people it took then are read back, with their ids */
-      if (skipped.some((x) => x.reason === "already_in_campaign")) {
+      if (skipped.some((x) => x.reason === "already-in")) {
         for (const x of await every(`/campaigns/${enc(campaignId)}/people`)) {
-          const k = skipped.findIndex((y) => y.reason === "already_in_campaign" && y.person === x?.person);
+          const k = skipped.findIndex((y) => y.reason === "already-in" && y.person === x?.person);
           if (k >= 0 && filled(x.id)) { added.push({ id: x.id, person: x.person }); skipped.splice(k, 1); }
         }
       }

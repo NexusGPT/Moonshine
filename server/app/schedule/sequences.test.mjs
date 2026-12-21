@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runSequences } from "./sequences.mjs";
-import { routes as stateRoutes, MIN_GEN } from "../routes/v3/state.mjs";
+import { routes as stateRoutes, MIN_GEN, SENDS } from "../routes/v3/state.mjs";
+import { readFileSync } from "node:fs";
 import { ConnectorError } from "../../connectors/errors.mjs";
 import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
 import unipile from "../../../connectors/messaging/unipile/index.mjs";
@@ -450,6 +451,18 @@ test("the reply check asks of every address and account a send of the sequence w
   assert.equal(m.sends.length, 1);
 });
 
+test("a teammate takes over a running sequence: a person's later step goes only from the account their earlier steps went from, else it waits with why; never from the new owner's account", async () => {
+  const JORIS = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("Outlook", "acc-ol-2"), memberId: "member-2" }] } };
+  const moved = world({ owner: "user-2" }, { "@members": { ...OWNED["@members"], ...JORIS } }, [YSOLDE], structuredClone(SENT_STEP1)), m = asking(() => ({ replied: false }));
+  await run(moved, m);
+  assert.deepEqual(m.sends, [], "nothing from Joris's account to a person Ines wrote to");
+  assert.match(runOf(moved).held, /^their earlier steps went from another Outlook account than the owner's connected one/);
+  const both = { "user-2": { ...JORIS["user-2"], accounts: [...JORIS["user-2"].accounts, { ...LINE("Outlook", "acc-ol-1"), id: "conn-ol-1b", memberId: "member-2" }] } };
+  const kept = world({ owner: "user-2" }, { "@members": { ...OWNED["@members"], ...both } }, [YSOLDE], structuredClone(SENT_STEP1)), k = asking(() => ({ replied: false }));
+  await run(kept, k);
+  assert.deepEqual(k.sends.map((x) => x.account), ["acc-ol-1"], "the owner's own line with that account: the step goes from it");
+});
+
 test("right before each send the person's stage is read again: Replied after the claim, nothing more goes to them", async () => {
   const people = [1, 2].map((k) => ({ ...YSOLDE, id: `roster-${k}`, email: `inv${k}@example.test`, linkedin: `https://www.linkedin.com/in/inv-${k}` }));
   const db = world({}, {}, people), m = messaging(() => { db.doc("data").d.people[1].stage = "Replied"; return { id: "m-1", state: "dry-run" }; });
@@ -467,7 +480,8 @@ test("the day's limit counts claims not answered yet: one left, two runs at once
 });
 
 test("a person due in two sequences gets one step this run; the next run, Skip people contacted in 90 days holds the other", async () => {
-  const db = world({}, OWNED), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
+  /* the team's wait between contacts at 0 days: only the sequence's own rule can hold them (the wait would hold them first) */
+  const db = world({}, { ...OWNED, "x.team": { v: 1, d: { rules: { wait: 0 } } } }), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
   D.list.push({ ...structuredClone(D.list[0]), id: "s2", name: "Planners again" });
   D.enrolled.s2 = ["roster-1"];
   await run(db, m);
@@ -654,6 +668,24 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
   assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
 });
 
+test("a running sequence whose campaign does not send says why: on the campaign's record, and on the people already in it, never cleared while it waits", async () => {
+  const camp = (db) => db.doc("x.sequences").d.runs.s1["@campaign"];
+  const db = campaignWorld({}, { "@campaign": BOUND }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.equal(statusOf(S), "paused");
+  assert.deepEqual([camp(db).status, camp(db).held], ["paused", "real sending is off: the campaign starts once it is on"]);
+  assert.equal(runOf(db).held, "real sending is off: the campaign starts once it is on", "the person already in it is held too, not shown as going");
+  S.on = true;
+  await run(db, S);
+  assert.deepEqual([statusOf(S), camp(db).status, camp(db).held, runOf(db).held], ["active", "active", undefined, undefined], "resumed: nothing waits");
+  const ask = world({ needId: "n1", steps: CAMPAIGN_STEPS, rules: [true, true, true, true] }, { ...OWNED, ...NEEDS }, [YSOLDE], { "@campaign": BOUND }), T = service();
+  T.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(ask, T);
+  assert.equal(camp(ask).held, "a campaign sends without asking: turn off \"Ask me before each send\"");
+  assert.equal(runOf(ask).held, camp(ask).held);
+});
+
 test("a person added on the People screen joins the sequence's campaign by their profile link", async () => {
   const db = campaignWorld({}, {}, [YSOLDE], { "ui.people": { v: 1, d: { added: [YSOLDE] } }, data: { v: 1, d: { people: [] } } }), S = service();
   const out = await run(db, S);
@@ -680,6 +712,7 @@ test("a step a campaign cannot take, or a rule it cannot keep, holds the whole s
     [{ steps: [{ ch: "out", d: 0, b: "Hello {first}." }, ...CAMPAIGN_STEPS.slice(1)] }, "an e-mail cannot go in a campaign: remove step 1"],
     [{ steps: [{ ch: "inm", d: 0, b: "Hello." }] }, "a paid message cannot go in a campaign: remove step 1"],
     [{ steps: [{ ch: "inv", d: 0, b: "A note." }, CAMPAIGN_STEPS[1]] }, "an invitation with a note cannot go in a campaign: remove its note"],
+    [{ steps: [{ ch: "msg", d: 0, b: "Hello {first}." }, { ch: "msg", d: 3, b: "Again, {first}." }] }, "a campaign starts with an invitation, as a message reaches only people already connected: duplicate this sequence, and its copy starts with one"],
     [{ rules: [true, true, true, true] }, "a campaign sends without asking: turn off \"Ask me before each send\""],
     [{ needId: "n-gone" }, "its need is not found"],
   ]) {
@@ -716,12 +749,53 @@ test("a person the rules of contact refuse, or with a {variable} with no value, 
   assert.equal(runOf(db, "roster-3").held, "no value for {first}");
 });
 
+test("a person the campaign does not take is held with the campaign's own reason: said no stops them for good; another campaign is asked again a day later; any other refusal waits until the sequence or the person changes", async () => {
+  const p = (n, extra = {}) => ({ ...YSOLDE, id: `roster-${n}`, linkedin: `https://www.linkedin.com/in/inv-skip-${n}`, ...extra });
+  const people = [p(1), p(2), p(3), p(4)], why = { 1: "said-no", 2: "in-another-campaign", 3: "text-refused", 4: "some-new-reason" };
+  const db = campaignWorld({}, {}, people), S = service();
+  S.addPeople = async (x) => { S.asked.push(["addPeople", x]); return { added: [], skipped: x.people.map((y) => ({ person: y.person, reason: why[y.person.slice(-1)] })) }; };
+  const asked = () => S.asked.filter(([fn]) => fn === "addPeople").flatMap(([, x]) => x.people.map((y) => y.person.slice(-1)));
+  await run(db, S);
+  assert.deepEqual(asked(), ["1", "2", "3", "4"]);
+  assert.deepEqual([runOf(db, "roster-1").stopped, runOf(db, "roster-1").held], ["said no", undefined], "said no: stopped, as the screen draws it");
+  assert.equal(runOf(db, "roster-2").held, "in another campaign of the team: asked again once a day");
+  assert.equal(runOf(db, "roster-3").held, "the campaign refused the text filled in for them: change the sequence's words");
+  assert.equal(runOf(db, "roster-4").held, "the campaign did not take them (some-new-reason): asked again once a day");
+  S.asked.length = 0;
+  await run(db, S);
+  assert.deepEqual(asked(), [], "the same day, nobody is asked again");
+  S.asked.length = 0;
+  await run(db, S, new Date(WEDNESDAY.getTime() + 864e5));
+  assert.deepEqual(asked(), ["2", "4"], "a day later, only the refusals that can change by themselves; said no never");
+  S.asked.length = 0;
+  const d = db.doc("data").d; d.people.find((x) => x.id === "roster-3").firstName = "Ysoldé";
+  await run(db, S, new Date(WEDNESDAY.getTime() + 2 * 864e5));
+  assert.deepEqual(asked(), ["2", "3", "4"], "the person's values changed: asked again");
+});
+
+test("a teammate who adds people to a running campaign's sequence does not take it over: the campaign keeps running and they join", async () => {
+  const db = campaignWorld({}, { "@campaign": BOUND }), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
+  db.doc("data").d.people.push(second);
+  const saved = structuredClone(db.doc("x.sequences"));
+  saved.d.enrolled.s1.push("roster-2");
+  const PUT = stateRoutes.find((r) => r.method === "PUT");
+  await PUT.handler({ requestId: "t", twin: false, db, query: new URLSearchParams(), params: { key: "x.sequences" }, url: new URL("http://localhost/api/v3/state/x.sequences"),
+    req: { method: "PUT", headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "user-2", "x-vibe-user-email": "joris@example.test" } }, readJson: async () => ({ value: saved, base: "0", gen: MIN_GEN }),
+    json: (status, b) => { throw Object.assign(new Error(`json ${status}`), { sent: b }); }, fail: (code, message) => { throw Object.assign(new Error(message), { code }); } });
+  assert.equal(db.doc("x.sequences").d.list[0].owner, "user-1", "adding people changes no owner");
+  await run(db, S);
+  assert.equal(statusOf(S), "active");
+  assert.deepEqual(inIt(S), [YSOLDE.linkedin, second.linkedin]);
+});
+
 test("a campaign stays on the account it was started from: another owner, the owner's account signed in again as another, or disconnected, pauses it and adds nobody", async () => {
   const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
   const OTHER = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("LinkedIn", "acc-li-2"), memberId: "member-2" }] } };
   for (const [seq, members, why] of [
-    [{ owner: "user-2" }, { ...OWNED["@members"], ...OTHER }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
-    [{}, { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-9")] } }, "started from Ines's LinkedIn; only they can change it, or start a new sequence"],
+    [{ owner: "user-2" }, { ...OWNED["@members"], ...OTHER }, "Joris changed what this sequence sends, but its campaign can only send from Ines's LinkedIn, the account it started from: start a new sequence to send from Joris's"],
+    [{}, { "user-1": { ...MEMBERS["user-1"], accounts: [LINE("LinkedIn", "acc-li-9")] } }, "Ines's LinkedIn is signed in as another account than the one its campaign started from, and a campaign keeps its account: start a new sequence"],
     [{}, MEMBERS, "the owner's own LinkedIn account is not connected"],
   ]) {
     const db = world({ needId: "n1", steps: CAMPAIGN_STEPS, ...seq }, { "@members": members, ...NEEDS }, [YSOLDE, second], { "@campaign": BOUND }), S = service();
@@ -963,4 +1037,70 @@ test("this installation's id is made once on the server and kept", async () => {
   assert.match(id, /^[0-9a-f-]{36}$/);
   await run(db, S);
   assert.equal(db.doc("@server/install").id, id);
+});
+
+/* the fields of a sequence the job reads that do not decide what it sends, each with why: anything else it reads must be in SENDS */
+const NOT_SENDS = {
+  id: "the key of its people and records",
+  owner: "who sends: the server sets it from a change of SENDS (routes/v3/state.mjs keepSequences)",
+  name: "the campaign's label at the service and a role's title when the need has none, inside the team's own account: no person written to reads it",
+  sent: "the job's own count of real sends",
+};
+test("guard: every field of a sequence the job reads to send is in SENDS, the one list that decides its owner and its plans; the name is not", () => {
+  const read = new Set();
+  for (const f of ["sequences.mjs", "sequence-campaigns.mjs", "when.mjs"]) {
+    for (const m of readFileSync(new URL(`./${f}`, import.meta.url), "utf8").matchAll(/\b(?:s|sequence)\??\.([A-Za-z_]\w*)/g)) read.add(m[1]);
+  }
+  assert.ok(["steps", "rules", "state", "need", "needId", "owner", "name"].every((k) => read.has(k)), "the scan reads the job's own fields");
+  assert.deepEqual([...read].filter((k) => !SENDS.includes(k) && !Object.hasOwn(NOT_SENDS, k)), [], "a field the job reads: add it to SENDS (state.mjs), or to NOT_SENDS with why");
+  assert.equal(SENDS.includes("name"), false, "renaming a sequence never takes it over");
+  assert.equal(SENDS.some((k) => Object.hasOwn(NOT_SENDS, k)), false);
+  for (const f of ["sequences.mjs", "sequence-campaigns.mjs"]) assert.match(readFileSync(new URL(`./${f}`, import.meta.url), "utf8"), /const madeFrom = [^\n]*\.\.\.SENDS\.map/, `${f} plans from the one list`);
+});
+
+test("a step a campaign's people list shows done, before its event came, keeps a guessed time that the event's own send time then replaces", async () => {
+  const { applyMove } = await import("./sequence-campaigns.mjs");
+  const s = { steps: [{ ch: "inv" }, { ch: "msg" }] }, r = {};
+  applyMove(s, r, { at: "2026-12-20T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
+  assert.equal(r.steps[0].on, "2026-12-20T08:00:00.000Z");
+  applyMove(s, r, { at: "2026-12-20T10:15:00.000Z", done: 1, state: "going", reason: null });
+  assert.deepEqual([r.steps[0].on, r.steps[0].guessed], ["2026-12-20T10:15:00.000Z", undefined], "the send's own time, no longer a guess");
+  applyMove(s, r, { at: "2026-12-21T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
+  assert.equal(r.steps[0].on, "2026-12-20T10:15:00.000Z", "a guess never replaces a known time");
+});
+
+/* The team's wait between contacts (moonshine.settings.yaml: 30 days) counts the real sends of every other sequence, which only their
+   run records hold: member A's campaign wrote to Ysolde on day 1 and ended; on day 10 member B's sequence must not take her. "Skip
+   people contacted in 90 days" is turned off on B, so only the team's wait can hold her. A sequence's own steps never hold its next
+   one (the test "before a later step..." above). */
+const WAIT = "contacted within the team's wait between contacts";
+const CAMPAIGN_A = (dry) => ({ "roster-1": { to: YSOLDE.linkedin, enrolment: "enr_9", stopped: "ended in the campaign",
+  steps: { 0: { ch: "inv", at: "10:30", on: "2026-11-30T09:30:00.000Z", by: "campaign", dry }, 1: { ch: "msg", at: "10:30", on: "2026-11-30T09:30:00.000Z", by: "campaign", dry } } } });
+
+test("the team's wait counts what another sequence's campaign sent: the own setup holds the person with the wait, and a dry run holds no one", async () => {
+  for (const [dry, want] of [[false, WAIT], [true, undefined]]) {
+    const db = world({ rules: [true, true, false, false] }, OWNED), m = messaging(SENT, undefined, true);
+    db.doc("x.sequences").d.runs.s0 = CAMPAIGN_A(dry);
+    await run(db, m);
+    assert.equal(runOf(db).held, want, `a campaign step ${dry ? "dry run" : "sent"}`);
+    assert.equal(m.sends.length, want ? 0 : 1);
+  }
+});
+
+test("the team's wait counts what another sequence's campaign sent: a campaign of the managed service does not take the person, and says why", async () => {
+  for (const [dry, want] of [[false, WAIT], [true, undefined]]) {
+    const db = campaignWorld({ rules: [true, true, false, false] }), S = service();
+    db.doc("x.sequences").d.runs.s0 = CAMPAIGN_A(dry);
+    await run(db, S);
+    assert.equal(runOf(db).held, want, `a campaign step ${dry ? "dry run" : "sent"}`);
+    assert.deepEqual([...S.campaigns.values()].flatMap((c) => c.people.map((x) => x.person)), want ? [] : [YSOLDE.linkedin]);
+  }
+});
+
+test("a campaign's own steps never take its person out of it: the team's wait counts another sequence's sends only", async () => {
+  const sent = { "roster-1": { to: YSOLDE.linkedin, enrolment: "enr_0", steps: { 0: { ch: "inv", at: "10:30", on: "2026-12-08T09:30:00.000Z", by: "campaign", dry: false } } } };
+  const db = campaignWorld({}, { "@campaign": BOUND, ...sent }), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual([inIt(S), fns(S).includes("removePerson"), runOf(db).held], [[YSOLDE.linkedin], false, undefined]);
 });

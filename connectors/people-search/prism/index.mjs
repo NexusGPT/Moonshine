@@ -1,7 +1,8 @@
 /* The prism people-search connector (kind people-search: server/connectors/contracts/people-search.mjs, guide
    docs/connectors/people-search.md). create({ settings, env, typedKey, key }) answers the connector object.
 
-   search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request; the next page
+   search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request (one still
+                 running, as a retry with the same key can answer, is read again until done: POLL_MS, POLL_MAX_MS); the next page
                  is its "Get more results" (POST /searches/{id}/more) of the search of the page before. next is a cursor (the
                  contract's page text): that search's id, with ".<n>" after it when the n pages up to it were empty. The core
                  keeps it with its run, so nothing of a chain is kept here: a run goes on after a restart, and two runs of the
@@ -18,11 +19,13 @@
                  requirements and preferences, with notSearched naming what the service has no field for and what is only asked
                  near (approximate). filtered and leftOutBy are what the service's checks left out of the page (its `removed`,
                  lib/query.mjs leftOutOf). Every person the service returns is answered: none is paid for and then hidden.
-   similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call.
-   cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
-                 not know (a search holds credits_reserved and gives back all but credits_charged).
+   similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call. The run's
+                 exclude (the service's own ids, the last EXCLUDE_MAX) goes as exclude_person_ids and its place as
+                 requirements.locations, so nobody the run would drop is paid for; never more people than the run's size.
+   cost()        the service's credits: 1 a person a fast search returns (a search or a similar call: at most a page, the page
+                 size), 1 a profile refreshed; the similar run's credit ceiling counts them.
    Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
-   (lib/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
+   (connectors/_lib/prism-client/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
 
    The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), searchCriteria(), getProfile() and similar() call the service;
    any other value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
@@ -31,7 +34,8 @@
    one the registry hands as typedKey) wins over the
    server's setting: the file named by APP_PRISM_KEY_FILE (default ~/.app-secrets/prism.key, the key alone), else
    APP_PRISM_API_KEY, else MOONSHINE_KEY_PEOPLE_SEARCH_PRISM. It goes in the Authorization header only (Bearer): never in an
-   answer, an error text or a log. A redirect is refused (lib/call.mjs).
+   answer, an error text or a log. A redirect is refused (connectors/_lib/prism-client/call.mjs). The key's setting and the
+   service's address are shared with the messaging connector "prism" (connectors/_lib/prism-client/config.mjs).
    APP_PRISM_BASE: the service's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
    Loaded without settings (the kind's contract tests: npm run test:connector -- people-search prism), it answers from its
@@ -43,23 +47,18 @@
    descriptions and the search's own judgment (match score and reason, the requirements and preferences it checked) as the
    contract's fit; the e-mail, the intent band and the feedback are dropped before anything is answered or stored. */
 
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
-import path from "node:path";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
-import { prismCall } from "./lib/call.mjs";
+import { prismCall } from "../../_lib/prism-client/call.mjs";
+import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { toPerson } from "./lib/person.mjs";
-import { bodyOf, criteriaBody, leftOutOf } from "./lib/query.mjs";
+import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
-export const KEY_VAR = "APP_PRISM_API_KEY";
-export const KEY_FILE_VAR = "APP_PRISM_KEY_FILE";
+export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
 export const LIVE_VAR = "APP_PRISM_LIVE";
 export const SWITCH_OFF = `the paid switch of this people search is off on this server: set ${LIVE_VAR} to 1 to let a search spend credits; no request was sent`;
-export const BASE_VAR = "APP_PRISM_BASE";
-export const BASE = "https://tryprism.com/api/v1";
 export const PAGE_VAR = "APP_PRISM_PAGE_SIZE";
 /** People a page when APP_PRISM_PAGE_SIZE names none: the service's own default (each person returned is charged). */
 export const PAGE = 25;
@@ -67,24 +66,26 @@ export const PAGE = 25;
 export const PAGE_MAX = 100;
 /** Empty pages in a row that end a search: the service never says a search has no more people. */
 export const EMPTY_END = 2;
-/** A fast search answers in the same request, at most about 90 seconds. */
-export const SEARCH_TIMEOUT_MS = 100000;
+/** A fast search answers in the same request, at most about 90 seconds; the service lets the request run 120 seconds, so the
+    connector waits a little longer than that and never gives up on a search the service still finishes and charges. */
+export const SEARCH_TIMEOUT_MS = 125000;
+/** A search the service answers as still running (202, as a retry with the same Idempotency-Key answers while the first
+    request's search is not done) is read again (GET /searches/{id}, no credits) every POLL_MS, for at most POLL_MAX_MS:
+    a search it charged is shown. */
+export const POLL_MS = 1000;
+export const POLL_MAX_MS = 90000;
 /** The pattern of an id the service gives a person. */
 export const PERSON_ID = /^per_[0-9a-f]{24}$/;
 /** The most people one search may leave out by id (the service's exclude_person_ids takes at most 1000). */
 export const EXCLUDE_MAX = 1000;
+/** The longest place the service's requirements.locations takes (its most places is the 25 of every list: FIELD_MAX). */
+const PLACE_MAX = 200;
+/** An Idempotency-Key the service takes: printable ASCII, no space, 1 to 255 characters. */
+const IDEM = /^[\x21-\x7e]{1,255}$/;
+/** The service's credits (its prices): a person a fast search returns, and a profile refreshed. */
+export const CREDITS = Object.freeze({ person: 1, refresh: 1 });
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
 const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
-const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
-
-/** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */
-export function settingKey(env) {
-  const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/prism.key";
-  const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
-  let key = "";
-  try { key = readFileSync(file, "utf8").trim(); } catch { key = ""; }
-  return key || String(env[KEY_VAR] ?? "").trim() || String(env[ENV_KEY_VAR] ?? "").trim();
-}
 
 /** The key typed on the Connections screen: read again from the core's key store when a database is given (a key typed after
     the start is used from the next call on), else the one the registry handed at load; "" when none. */
@@ -105,9 +106,29 @@ export default async function create({ settings = null, env = process.env, db = 
   /* the recorded replies cost nothing: the switch guards the service only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
-  const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
-    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
-  /* a failed search is thrown by lib/call.mjs */
+  /* idem: the caller's own Idempotency-Key of a paid ask (a run's page key, a similar call's key) when the service takes it (printable
+     ASCII, 1 to 255 characters), else a new one */
+  const call = async (method, route, body, { key, timeoutMs, paid = true, idem } = {}) =>
+    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? (typeof idem === "string" && IDEM.test(idem) ? idem : randomUUID()) : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
+  /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
+     that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
+     again with the same key (a run's page key) is answered with that very search, never a second one. accepted: the service took the
+     paid ask (it answered with the search's id), so the caller counts its price even if it is never read */
+  const STILL = "the search is still running at the people search: its page is read again in a moment, and paid once";
+  const finished = async (r) => {
+    try {
+      for (const until = Date.now() + POLL_MAX_MS; r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;) {
+        await new Promise((ok) => setTimeout(ok, POLL_MS));
+        r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
+      }
+    } catch (e) {
+      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure) throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId, accepted: true });
+      throw e;
+    }
+    if (r?.status === "running") throw Object.assign(new ConnectorError("busy", STILL), { accepted: true });
+    return r;
+  };
+  /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */
   const peopleOf = (r) => {
     if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
     if (!Array.isArray(r.results)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
@@ -123,21 +144,22 @@ export default async function create({ settings = null, env = process.env, db = 
   /* one page of a search of this body (r: the service's answer). Page 1 starts it and leaves out the run's exclude: the service's
      own ids only (any other id would refuse the whole search), the last EXCLUDE_MAX. A cursor (CURSOR) goes on from the search it
      names; a page number past 1 is refused. Never more people than the run's size. */
-  async function pageOf(body, { page = 1, exclude, size } = {}) {
+  async function pageOf(body, { page = 1, exclude, size, key } = {}) {
     const max = Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX);
     let r, empty = 0;
     if (typeof page === "string") {
       const c = CURSOR.exec(page);
       if (!c) throw new ConnectorError("invalid", "this page is not one this people search named");
       empty = Number(c[2] || 0);
-      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS });
+      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
     } else if (page > 1) {
       throw new ConnectorError("invalid", `page ${page}: this people search goes on from the page the page before named, never from a number`);
     } else {
       const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
       r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false, ...(skip.length ? { exclude_person_ids: skip } : {}) },
-        { timeoutMs: SEARCH_TIMEOUT_MS });
+        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
     }
+    r = await finished(r);
     const people = peopleOf(r);
     empty = r.results.length ? 0 : empty + 1;
     const more = typeof r.id === "string" && CURSOR.test(r.id) && empty < EMPTY_END;
@@ -160,14 +182,20 @@ export default async function create({ settings = null, env = process.env, db = 
         }
       },
     },
-    async search({ sections = {}, keywords, page = 1, exclude, size } = {}) {
+    async search({ sections = {}, keywords, page = 1, exclude, size, key } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size })).out;
+      return (await pageOf(bodyOf({ sections, keywords }), { page, exclude, size, key })).out;
     },
-    async searchCriteria({ criteria, page = 1, exclude, size } = {}) {
+    /* the service's prices: a person a fast search returns, and a profile refreshed, 1 credit each; a search or a similar call
+       answers one page, so it costs at most the page size (the run's credit ceiling counts that) */
+    async cost({ action } = {}) {
+      if (!["search", "profile", "similar"].includes(action)) throw new ConnectorError("invalid", "action is search, profile or similar");
+      return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
+    },
+    async searchCriteria({ criteria, page = 1, exclude, size, key } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const { body, notSearched } = criteriaBody(criteria);
-      const { r, out } = await pageOf(body, { page, exclude, size });
+      const { r, out } = await pageOf(body, { page, exclude, size, key });
       return { ...out, notSearched, ...leftOutOf(r) };
     },
     async getProfile({ id }) {
@@ -179,14 +207,26 @@ export default async function create({ settings = null, env = process.env, db = 
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
       return toPerson(r.person, base);
     },
-    async similar({ id }) {
+    async similar({ id, exclude, size, place, languages, key } = {}) {
       const pid = typeof id === "string" ? id.trim() : "";
       if (!PERSON_ID.test(pid)) throw new ConnectorError("invalid", "this people search finds people like one it found itself: its ids are per_ and 24 hex characters");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+      const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
+      /* the places as written, any one of them; more than the service takes, or one too long, is refused, never dropped */
+      const places = (Array.isArray(place) ? place : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+      if (places.length > FIELD_MAX) throw new ConnectorError("invalid", `this people search takes at most ${FIELD_MAX} places a search: narrow the places to ${FIELD_MAX} or fewer`);
+      if (places.some((x) => x.length > PLACE_MAX)) throw new ConnectorError("invalid", `a place of this people search is at most ${PLACE_MAX} characters`);
+      /* one language is a requirement, so the service filters before it charges; several are any one of them, and the service asks
+         for every language it is given: they are not asked, and the run checks each person (as searchCriteria, lib/query.mjs) */
+      const langs = [...new Set((Array.isArray(languages) ? languages : []).filter((x) => typeof x === "string" && x.trim()).map((x) => langOf(x.trim())))];
+      const req = { ...(places.length ? { locations: places } : {}), ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {}) };
+      const where = Object.keys(req).length ? { requirements: req } : {};
       const r = await call("POST", "/searches", {
-        query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast", max_results: pageSize(), include_email: false,
-      }, { timeoutMs: SEARCH_TIMEOUT_MS });
-      return { people: peopleOf(r) };
+        query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast",
+        max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX), include_email: false,
+        ...(skip.length ? { exclude_person_ids: skip } : {}), ...where,
+      }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
+      return { people: peopleOf(await finished(r)) };
     },
   };
 }

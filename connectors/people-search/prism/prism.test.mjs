@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.mjs";
 import { failOf } from "../../../server/app/found/people-connector.mjs";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE } from "./index.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE, SEARCH_TIMEOUT_MS } from "./index.mjs";
 import { photoOf } from "./lib/person.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
@@ -131,6 +131,65 @@ test("a brief outage is sent once more with the same key: a 502, 503 or 504, a d
   S.script.push({ status: 402, truncate: true });
   await assert.rejects(c.search(q), (e) => e.code === "refused" && /answered 402/.test(e.message));
   assert.equal(S.calls.length, 1, "a 402 whose body is cut off is a 402: never sent again");
+});
+
+test("a search the service answers as still running (202 on a retry with the same key) is read again until done, so the people it charged are shown; the connector waits past the service's 120 seconds", async () => {
+  assert.ok(SEARCH_TIMEOUT_MS > 120000, "the service lets a fast search run 120 seconds");
+  const c = await live(), q = { sections: {}, keywords: "planner" }, page = S.recorded("search-page1.json");
+  const running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.calls.length = 0;
+  S.script.push({ status: 502, body: "" }, { status: 202, body: running }, { status: 200, body: running }, { status: 200, body: page });
+  const r = await c.search(q);
+  assert.equal(r.people.length, 3);
+  assert.deepEqual(S.calls.map((x) => `${x.method} ${x.path}`), ["POST /api/v1/searches", "POST /api/v1/searches", `GET /api/v1/searches/${page.id}`, `GET /api/v1/searches/${page.id}`]);
+  assert.equal(S.calls[0].idem, S.calls[1].idem); assert.equal(S.calls[2].idem, null, "reading a search again uses no credits");
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: running }, { status: 200, body: page });
+  assert.equal((await c.similar({ id: ID })).people.length, 3, "a search like one person too");
+  assert.equal(S.calls.at(-1).method, "GET");
+});
+
+test("similar(): the run's exclude (the service's own ids, the last 1000) and its place go to the service, never more people than its size; cost() is the service's credits", async () => {
+  const c = await live(), other = "per_0123456789abcdef01234567";
+  S.calls.length = 0;
+  await c.similar({ id: ID, exclude: [other, "crm-inv-1", ...Array.from({ length: EXCLUDE_MAX }, (_, n) => `per_${n.toString(16).padStart(24, "0")}`)], size: 4, place: ["ghent, belgium", "ghent"] });
+  const b = S.calls[0].body;
+  assert.deepEqual([b.like_person_ids, b.max_results, b.requirements, b.exclude_person_ids.length, b.exclude_person_ids.includes("crm-inv-1"), b.exclude_person_ids.includes(other)],
+    [[ID], 4, { locations: ["ghent, belgium", "ghent"] }, EXCLUDE_MAX, false, false]);
+  await assert.rejects(c.similar({ id: ID, place: Array.from({ length: 26 }, (_, n) => `Invented town ${n}`) }), (e) => e.code === "invalid" && /25 or fewer/.test(e.message),
+    "more places than the service takes are refused, never dropped");
+  await assert.rejects(c.similar({ id: ID, place: ["x".repeat(201)] }), (e) => e.code === "invalid", "a place longer than the service takes is refused");
+  assert.equal(S.calls.length, 1, "a refused call asks nothing");
+  assert.deepEqual([await c.cost({ action: "similar" }), await c.cost({ action: "search" }), await c.cost({ action: "profile" })],
+    [{ amount: PAGE, unit: "credits" }, { amount: PAGE, unit: "credits" }, { amount: 1, unit: "credits" }]);
+});
+
+test("similar(): one language goes to the service as a requirement, so it filters before it charges; several are any one of them, which the service cannot ask", async () => {
+  const c = await live();
+  S.calls.length = 0;
+  await c.similar({ id: ID, languages: ["dutch"], place: ["ghent, belgium"] });
+  await c.similar({ id: ID, languages: ["Chinese - Simplified"] });
+  await c.similar({ id: ID, languages: ["dutch", "french"] });
+  assert.deepEqual(S.calls.map((x) => x.body.requirements ?? null), [
+    { locations: ["ghent, belgium"], languages: [{ language: "dutch" }] },
+    { languages: [{ language: "Chinese" }] },
+    null,
+  ]);
+});
+
+test("a run's page key: the paid ask carries it as its Idempotency-Key; a poll that does not answer is busy, so the run asks the same page again with the same key and the service answers the same search", async () => {
+  const c = await live(), q = { sections: {}, keywords: "planner", key: "page-invented-key-0001" }, page = S.recorded("search-page1.json");
+  const running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  await assert.rejects(c.search(q), (e) => e.code === "busy", "the search goes on at the service: a wait, not a failure");
+  S.script.push({ status: 200, body: page });
+  assert.equal((await c.search(q)).people.length, 3);
+  const asks = S.calls.filter((x) => x.method === "POST");
+  assert.deepEqual(asks.map((x) => x.idem), [q.key, q.key], "the same key both times: the service answers the same search and charges once");
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: { ...running, status: "failed", failure: { code: "search_failed", message: "invented" } } });
+  await assert.rejects(c.search(q), (e) => e.code === "unavailable", "a search that failed is not a wait");
 });
 
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {

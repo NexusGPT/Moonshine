@@ -17,7 +17,10 @@
               cursor stays before it and it is read again at the next tick, never passed over; after READ_TRIES tries it
               lands in the Inbox as a reply to read (UNREAD), so a person looks at it, and the cursor goes on.
      account  the state of the connections of that account, as a status report of the service (usecases/connections/
-              apply-state-report.mjs): a changed state writes one event and tells its member.
+              apply-state-report.mjs): a changed state writes one event and tells its member. An account signed in with a
+              link this app keeps (linkId: usecases/connections/request-sign-in.mjs) first connects that link's row with it,
+              so a sign-in finished while the server restarted reaches its member.
+   Each tick, before the events, every sign-in link the app keeps is read once (resumeSignIns): a used one connects its row.
      campaign-person  a person of a sequence's campaign (sequence-campaigns.mjs: the campaign's id on runs[<sequence>]
               [CAMPAIGN], the person's on their run record, enrolment) moved: each step that went is recorded done on their
               run record, as a real send of the campaign (by "campaign", dry false), so the Sequences screen counts it and
@@ -31,6 +34,7 @@ import { readDoc, JOB_WRITER } from "./docs.mjs";
 import { receiveMessage } from "../usecases/inbox/receive-message.mjs";
 import { closeThread } from "../usecases/inbox/close-thread.mjs";
 import { applyStateReport } from "../usecases/connections/apply-state-report.mjs";
+import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
 import { publish as streamPublish } from "../stream/index.mjs";
 import { updateDoc } from "./docs.mjs";
@@ -156,6 +160,7 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
   let after = typeof kept?.value?.after === "string" ? kept.value.after : undefined;
   const tries = kept?.value?.tries && typeof kept.value.tries === "object" ? kept.value.tries : {};
   const n = { replies: 0, refused: 0, accounts: 0, people: 0, left: 0, other: 0, unread: 0 };
+  if (typeof messaging.readSignInLink === "function") n.accounts += await resumeSignIns(db, messaging, { publish, now });
   /* the sequences' people and run records, read once a run and only when a reply needs them */
   let read = null;
   const docs = () => (read ??= (async () => ({ people: await peopleOf(db), runs: own(inner((await readDoc(db, KEY))?.value), "runs") ?? {} }))());
@@ -180,6 +185,7 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
         continue;
       }
       if (e.type === "account") {
+        if (e.linkId && e.state === "connected") n.accounts += (await linkUsed(db, { linkId: e.linkId, accountId: e.accountId, at: e.at }, { publish }))?.changed.length ?? 0;
         n.accounts += (await applyStateReport(db, { messagingAccountId: e.accountId, state: e.state, reason: e.reason, at: e.at }, { publish })).changed.length;
       } else if (e.type === "reply") {
         if (e.optOut) await saidNo(db, messaging, handleOfValue(e.from?.profileUrl));

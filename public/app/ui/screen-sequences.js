@@ -22,19 +22,37 @@
     out: { l: (window.APPSERVICE.email === "e-mail" ? "Email" : `Email from ${window.APPSERVICE.email}`), s: "Email", ic: "mail", from: "Outlook", subj: true },
   };
   const CHK = ["inv", "msg", "inm", "out"];
-  /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation (first,
-     with no note) and messages only, no approval before each send, and the steps of a started sequence stay as they are. */
+  /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation first, with
+     no note (a message reaches only people already connected), then messages only, no approval before each send, and the steps
+     of a started sequence stay as they are. */
   const CMP = () => !!(window.APPSERVICE && window.APPSERVICE.campaigns);
-  const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv", "msg"]) : CHK;
+  const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv"]) : CHK;
   const locked = s => CMP() && !!s && s.state !== "draft"; /* no sequence open (the New sequence sheet): nothing is locked */
-  const fitSteps = steps => { if (!CMP()) return steps; const f = steps.filter((x, i) => kindsAt(i ? 1 : 0).includes(x.ch) || (x.ch === "inv" && !i)).filter((x, i) => x.ch === "msg" || !i).map(x => x.ch === "inv" ? { ...x, b: "" } : x); return f.length ? f : [{ ch: "msg", d: 0, b: "Hello {first}, ", subj: "" }]; };
+  const FIRST = "a campaign starts with an invitation: a message reaches only people already connected";
+  /* the steps as a campaign takes them: the first invitation goes first, with no note; messages keep their order; any other step
+     is left out; an invitation is put first when there is none, and a message after it when there is none. Each change is
+     said in notes (pushed there), never made silently. */
+  const fitSteps = (steps, notes = []) => {
+    if (!CMP()) return steps;
+    const at = (x, i) => `step ${i + 1} (${CH[x.ch] ? CH[x.ch].s.toLowerCase() : x.ch})`, k = steps.findIndex(x => x.ch === "inv"), out = [];
+    if (k < 0) notes.push(`an invitation was put first: ${FIRST.split(": ")[1]}`);
+    else { if (k) notes.push(`${at(steps[k], k)} was moved first: ${FIRST}`); if (String(steps[k].b || "").trim()) notes.push(`the invitation's note was taken out: a campaign's invitation has none`); }
+    out.push(k < 0 ? { ch: "inv", d: 0, b: "", subj: "" } : { ...steps[k], d: 0, b: "" });
+    steps.forEach((x, i) => { if (i === k) return; if (x.ch === "msg") out.push(x); else notes.push(`${at(x, i)} was left out: ${x.ch === "inv" ? "an invitation goes only first" : "a campaign sends an invitation and messages only"}`); });
+    if (out.length < 2) { out.push({ ch: "msg", d: 3, b: "Hello {first}, ", subj: "", cond: "Once the invitation is accepted" }); notes.push("a message was added after the invitation: a campaign sends at least one"); }
+    return out;
+  };
+  /* what fitSteps changed in a draft, shown on its guide until it is checked */
+  const fitNote = (K, s) => Array.isArray(s.fitted) && s.fitted.length ? `<p class="o01sq-note">${K.ic("info")}Changed to run as a campaign: ${s.fitted.map(x => K.esc(x)).join("; ")}.</p>` : "";
   const LOCKED = "A started sequence keeps its steps: duplicate it to change them";
   const VARS = [["first", "First name"], ["company", "Current company"], ["role", "Current role"], ["title", "Title of the need"], ["sector", "Sector of the client"], ["me", "Your first name"]];
   const VL = Object.fromEntries(VARS);
   /* A planned step agrees with it:
      inside the window now plus 10 minutes plus its gap; before the window "Today" from its start; past its end "Tomorrow" from its start. */
   const WIN = ["09:00", "17:00"], mOf = v => +v.slice(0, 2) * 60 + +v.slice(3, 5), hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
-  const plan = (gap = 0) => { const d = new Date(), now = d.getHours() * 60 + d.getMinutes(), s0 = mOf(WIN[0]), e0 = mOf(WIN[1]); let m = Math.max(now + 10, s0) + gap, day = "Today"; if (m > e0) { m = s0 + gap; day = "Tomorrow"; } const t = hhmm(m); return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" }; };
+  /* the sending hours are Brussels time (server/app/schedule/when.mjs WINDOW): "today" and "from HH:MM" are read on Brussels' clock, not the browser's */
+  const brusselsNow = () => { const p = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Brussels", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()), g = t => +((p.find(x => x.type === t) || {}).value || 0); return g("hour") * 60 + g("minute"); };
+  const plan = (gap = 0) => { const now = brusselsNow(), s0 = mOf(WIN[0]), e0 = mOf(WIN[1]); let m = Math.max(now + 10, s0) + gap, day = "Today"; if (m > e0) { m = s0 + gap; day = "Tomorrow"; } const t = hhmm(m); return { day, t, l: day + " " + t, at: day === "Today" ? t : t + " tomorrow" }; };
   const isPlan = v => /^(Today|Tomorrow) \d/.test(v || ""), whenOf = v => String(v || "").replace(/^Today (.*)$/, "$1").replace(/^Tomorrow (.*)$/, "$1 tomorrow");
   const TIMES = [0, 15, 17, 20, 24, 31, 36, 43, 47, 54].map(m => plan(m).l); /* the planned first steps, in the order of the old 15:42 to 16:30 */
 
@@ -118,8 +136,11 @@
   const runOf = (K, s, p) => ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
   /* empty-states r6: in real mode the sample's sequences a store kept are hidden by a view (data.js X.hideSequences); nothing is written */
   const vw = L => { const X = window.O01X || (window.O01 && window.APP ? data(window.APP) : null); return X && typeof X.hideSequences === "function" ? X.hideSequences(L) : L; };
+  /* Add people only adds: the people ticked join those already in the sequence, and nobody is taken out by being left unticked (a
+     teammate's add never removes anyone; in a campaign a person taken out never joins again). Taking a person out is its own action. */
+  const added = (now, ids) => [...new Set([...(Array.isArray(now) ? now : []), ...ids])];
   /* for the other screens (People, the need page) */
-  window.O01SEQ = {
+  window.O01SEQ = { added, replied: (s, runs) => repliedOf(s, runs),
     all() { const D = doc(); return D ? [...vw(D.list)].map(s => ({ id: s.id, name: s.name, need: s.need, state: s.state, steps: s.steps.length, people: (D.enrolled[s.id] || []).length || s.people || 0 })) : []; },
     enroll(sequenceId, personIds) {
       const D = doc(); if (!D) return 0; const s = vw(D.list).find(x => x.id === sequenceId); if (!s) return 0;
@@ -131,9 +152,10 @@
     of(personId) { const D = doc(); return D ? vw(D.list).filter(s => (D.enrolled[s.id] || []).includes(String(personId))).map(s => ({ id: s.id, name: s.name, state: s.state })) : []; },
     line: (K, run) => runLine(K, run), /* what a person's run says: { st, tone, ic } or null */
     firstStep: () => firstStep(), /* what the screen says of step 1 once people are added */
-    kinds: i => kindsAt(i), locked: s => locked(s), fit: steps => fitSteps(steps), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
+    kinds: i => kindsAt(i), locked: s => locked(s), fit: (steps, notes) => fitSteps(steps, notes), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
     done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
     guide: (K, s) => guide(K, s), hours: s => hoursOf(s), /* a new sequence's guide, its sending hours */
+    pill: (K, s, runs) => stPill(K, s, runs), /* a sequence's state, its campaign's wait first */
   };
 
   /* ---------- state of the screen ---------- */
@@ -156,7 +178,10 @@
   const pos = p => (p.positions || [])[0] || {};
   const day = s => s.steps.reduce((a, x) => a + (x.d || 0), 0);
   const dayAt = (s, i) => s.steps.slice(0, i + 1).reduce((a, x) => a + (x.d || 0), 0);
-  const rate = s => s.people ? Math.round(s.replied / Math.max(1, Math.min(s.people, s.sent)) * 100) : 0;
+  /* the people a sequence's runs stopped as replied (the sequences job and the campaign's moves write it); a sample sequence keeps its own figure */
+  const repliedOf = (s, runs) => s && s.real ? Object.values((runs && runs[s.id]) || {}).filter(r => r && r.stopped === "replied").length : (s && s.replied) || 0;
+  const repl = s => repliedOf(s, Q.D && Q.D.runs);
+  const rate = s => s.people ? Math.round(repl(s) / Math.max(1, Math.min(s.people, s.sent)) * 100) : 0;
 
   /* the values of the variables for one real person */
   const sector = n => !n ? "infrastructure" : /grid|northvale|energy/i.test(n.client + n.clientTeam) ? "energy grid" : /fresco|market|retail|loyal/i.test(n.client + n.clientTeam) ? "retail" : /helix|pharma|valid|quality/i.test(n.client + n.clientTeam + n.need) ? "pharma" : "infrastructure";
@@ -184,7 +209,13 @@
   /* ---------- small parts ---------- */
   const chIc = (K, c, cls = "") => `<span class="o01sq-ch ${cls} c-${c}" data-tip="${CH[c].l}">${K.ic(CH[c].ic)}</span>`;
   const chain = (K, s, big) => `<span class="o01sq-chain ${big ? "big" : ""}">${s.steps.map((x, i) => `${i ? `<em class="num">${x.d}d</em>` : ""}${chIc(K, x.ch)}`).join("")}</span>`;
-  const stPill = (K, s) => s.state === "active" ? `<span class="pill t-good"><i class="live"></i>Running</span>` : s.state === "archived" ? K.pill("Archived", "mute", "archive") : s.state === "paused" ? K.pill("Paused", "mute", "pause") : K.pill("Draft", "warn", "pencil");
+  /* a running sequence whose campaign does not send: why, from the campaign's own record (runs[<id>]["@campaign"], the server's,
+     server/app/schedule/sequence-campaigns.mjs), else null; such a sequence never shows as Running */
+  const campWhy = (s, R = (Q.D && Q.D.runs) || {}) => {
+    const c = CMP() && s && s.state === "active" ? (R[s.id] || {})["@campaign"] : null;
+    return !c ? null : typeof c.held === "string" && c.held.trim() ? c.held.trim() : c.status === "paused" ? "its campaign is paused" : c.status === "stopped" ? "its campaign was stopped: start a new sequence" : null;
+  };
+  const stPill = (K, s, R) => { const w = campWhy(s, R); return w ? `<span class="pill t-warn" data-tip="${K.esc("Waiting: " + w)}">${K.ic("hourglass")}Waiting</span>` : s.state === "active" ? `<span class="pill t-good"><i class="live"></i>Running</span>` : s.state === "archived" ? K.pill("Archived", "mute", "archive") : s.state === "paused" ? K.pill("Paused", "mute", "pause") : K.pill("Draft", "warn", "pencil"); };
   const mark = (K, s, sz) => { const n = needOf(K, s); return n ? LG(K, n, sz) : `<span class="tile ${sz} t-soft" data-tip="No client: a pool of consultants">${K.ic("users")}</span>`; };
   const sub = (K, s) => { const n = needOf(K, s); return n ? `${K.esc(n.need)} · ${K.esc(n.client)}` : "No client · pool of consultants"; };
   const line1 = b => { const L = String(b || "").split("\n").map(x => x.trim()).filter(Boolean); return L.find(x => x.replace(/\{\w+\}/g, "").length > 30) || L[0] || ""; };
@@ -226,7 +257,7 @@
 
   /* ---------- the list ---------- */
   function overview(K) {
-    const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)), sum = k => S.reduce((a, s) => a + s[k], 0), ppl = sum("people"), sent = sum("sent"), rep = sum("replied");
+    const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)), sum = k => S.reduce((a, s) => a + s[k], 0), ppl = sum("people"), sent = sum("sent"), rep = S.reduce((a, s) => a + repl(s), 0);
     const past = [6, 9, 4, 0, 0, 11, 8], next = [9, 7, 12, 5, 0, 0, 10], lab = ["27", "28", "29", "30", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], v = [...past, ...next], mx = Math.max(...v), W = 22, G = 10, H = 74;
     const bars = v.map((x, i) => { const h = x ? Math.max(4, x / mx * H) : 2, X = i * (W + G); return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${lab[i]} ${i < 4 ? "Nov" : "Dec"}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : lab[i]}</text></g>`; }).join("");
     const k = (ic, l, n, x, t = "") => `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
@@ -247,19 +278,19 @@
         <span class="o01sq-nm">${mark(K, s, "sm")}<span class="t"><b>${K.esc(s.name)}</b><small>${sub(K, s)}</small></span>${clPill(K, s)}</span>
         <span class="cS">${chain(K, s)}<small class="o01sq-dd num">${s.steps.length} steps · ${day(s)} days</small></span>
         <span class="r num">${s.people || `<span class="muted">0</span>`}</span><span class="r num cX">${s.sent}</span>
-        <span class="o01sq-rp">${s.people ? `<b class="num">${s.replied}</b><i><u style="width:${Math.min(100, r * 2.5)}%"></u></i><em class="num">${r}%</em>` : `<span class="muted">Not started</span>`}</span>
+        <span class="o01sq-rp">${s.people ? `<b class="num">${repl(s)}</b><i><u style="width:${Math.min(100, r * 2.5)}%"></u></i><em class="num">${r}%</em>` : `<span class="muted">Not started</span>`}</span>
         <span class="cX">${K.bfaces(s.own.map(i => member(K, i)), 22)}</span><span>${stPill(K, s)}</span></div>`; }).join("")}</div></div>`;
   }
   function panel(K, s) {
     const P = inSeq(K, s), nx = P.map(p => ({ p, w: where(K, s, p) })).filter(x => isPlan(x.w.next)).slice(0, 3);
     return `<aside class="o01pn o01sq-pn"><header class="o01sq-ph">${mark(K, s, "")}<div class="tt"><b>${K.esc(s.name)}</b><small>${sub(K, s)}</small></div>${clPill(K, s)}<button class="btn icon sm" data-sq-open data-tip="Expand to the full page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-sq-close data-tip="Close  Esc">${K.ic("x")}</button></header>
-      <div class="o01pb"><div class="o01sq-pk">${[["People", s.people], ["Sent", s.sent], [K.esc(AW.stage(3)), s.replied], ["Reply rate", rate(s) + "%"]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join("")}</div>
+      <div class="o01pb"><div class="o01sq-pk">${[["People", s.people], ["Sent", s.sent], [K.esc(AW.stage(3)), repl(s)], ["Reply rate", rate(s) + "%"]].map(([l, v]) => `<span><b class="num">${v}</b><small>${l}</small></span>`).join("")}</div>
         <div class="o01lab">${K.ic("workflow")}Steps<span class="cntb">${s.steps.length}</span><span class="sp"></span>${stPill(K, s)}</div>
         <ol class="o01sq-mini">${s.steps.map((x, i) => `<li>${chIc(K, x.ch)}<div class="t"><b>Day ${dayAt(s, i)} · ${CH[x.ch].l}</b><small>${rich(K, line1(x.b))}</small></div></li>`).join("")}
           <li class="end"><span class="o01sq-ch c-end">${K.ic("octagon-x")}</span><div class="t"><b>Stops on a reply</b><small>Or on a refusal, or when the person is selected</small></div></li></ol>
         <div class="o01lab">${K.ic("clock")}Next sends</div>
         ${nx.length ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}<small>dry run</small></span></div>`).join("")}</div>`
-          : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : `Next: tomorrow ${WIN[0]}, ${Math.max(1, Math.round(s.people / 6))} people.`}</p>`}</div>
+          : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : campWhy(s) ? K.esc(`Waiting: ${campWhy(s)}`) : `Next: tomorrow ${WIN[0]}, ${Math.max(1, Math.round(s.people / 6))} people.`}</p>`}</div>
       <footer><button class="btn" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button><span class="sp"></span><button class="btn pri" data-sq-open>Open the sequence${K.ic("arrow-right")}</button></footer></aside>`;
   }
 
@@ -269,7 +300,7 @@
     const n = s.steps.length, c = s.steps.filter(x => x.ok).length, added = s.people > 0;
     const part = (i, t, d, done, now) => `<div class="o01sq-gp ${done ? "done" : ""} ${now ? "now" : ""}"><i>${K.ic(done ? "check" : i)}</i><div><b>${t}</b><small>${d}</small></div></div>`;
     const next = c < n ? `<button class="btn pri sm" data-sq-step="${s.steps.findIndex(x => !x.ok)}">Check step ${s.steps.findIndex(x => !x.ok) + 1}${K.ic("arrow-right")}</button>` : added ? "" : `<button class="btn pri sm" data-sq-addp>${K.ic("user-plus")}Add people</button>`;
-    return `<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
+    return `${fitNote(K, s)}<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
   }
   function head(K, s) {
     const n = needOf(K, s);
@@ -401,7 +432,7 @@
     const detail = Q.way === "blank"
       ? `<div class="o01sq-dt"><b class="o01sq-dtt">A blank sequence</b><p class="o01sq-note">One first step. You add the next ones in the editor.</p>
           <label class="o01sq-fld"><small>Name</small><input data-sq-bname placeholder="For example: Planners, first touch"></label>${needSel}
-          <div class="o01sq-fld"><small>First step</small><div class="o01sq-chs v">${CHK.map(k => `<button class="${Q.bch === k ? "on" : ""}" data-sq-bch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div></div></div>`
+          <div class="o01sq-fld"><small>First step</small><div class="o01sq-chs v">${kindsAt(0).map(k => `<button class="${Q.bch === k ? "on" : ""}" data-sq-bch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div></div></div>`
       : pk ? `<div class="o01sq-dt"><div class="o01sq-dth">${Q.way === "ready" ? `<span class="tile t-soft">${K.ic(pk.ic)}</span>` : mark(K, pk, "")}<div><b class="o01sq-dtt">${K.esc(pk.name)}</b><small class="num">${pk.steps.length} steps over ${day(pk)} days · stops on a reply</small></div></div>
           <ol class="o01sq-mini dt">${pk.steps.map((x, i) => { const b = T[x.b] != null ? T[x.b] : x.b; return `<li>${chIc(K, x.ch)}<div class="t"><b>Day ${dayAt(pk, i)} · ${CH[x.ch].l}</b><small>${rich(K, line1(b))}</small></div></li>`; }).join("")}</ol>
           ${needSel}<div class="o01sq-fld"><small>Language of the texts</small><div class="o01seg">${["FR", "NL", "EN"].map(l => `<button class="${Q.lang === l ? "on" : ""}" data-sq-nlang="${l}">${l}</button>`).join("")}</div></div></div>`
@@ -422,8 +453,9 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
-    steps = fitSteps(steps);
-    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
+    const fitted = [];
+    steps = fitSteps(steps, fitted);
+    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false], ...(fitted.length ? { fitted } : {}) };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
 
@@ -517,7 +549,7 @@
         if (d.sqTg != null) { const k = +d.sqTg; s.rules = [0, 1, 2, 3].map(j => ruleAt(s, j)); s.rules[k] = !s.rules[k]; t.classList.toggle("on", s.rules[k]); sv(); return; }
         if (t.hasAttribute("data-sq-ai")) { aiWrite(K, s, Q.step); return; }
         if (d.sqWl) { ui().lang[s.id + ":" + Q.step] = d.sqWl; if (!Q.ro) window.AppStore.save("ui.sequences"); return again(K); }
-        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); c.steps = fitSteps(c.steps); c.steps.forEach(x => { x.ok = false; }); if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false]; Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
+        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); const fitted = []; c.steps = fitSteps(c.steps, fitted); delete c.fitted; if (fitted.length) c.fitted = fitted; c.steps.forEach(x => { x.ok = false; }); if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false]; Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
         if (t.hasAttribute("data-sq-arch")) { if (s.state === "archived") { s.state = s.prev || "paused"; K.toast("Restored from the archive"); } else { s.prev = s.state === "active" ? "paused" : s.state; s.state = "archived"; Q.mode = "list"; Q.sel = null; Q.tabF = "arch"; K.toast("Archived. Nothing goes out from it"); } sv(); return again(K); }
         if (d.sqScope) { Q.scope = d.sqScope; Q.sel = null; return again(K); }
         if (d.sqRow) { Q.sel = Q.sel === d.sqRow ? null : d.sqRow; }
@@ -534,7 +566,7 @@
         else if (locked(s) && (d.sqCh || d.sqD || d.sqVar || t.hasAttribute("data-sq-del") || t.hasAttribute("data-sq-addst") || t.hasAttribute("data-sq-ai"))) { K.toast(LOCKED); return; }
         else if (d.sqCh) { const x = s.steps[Q.step]; x.ch = d.sqCh; if (CMP() && d.sqCh === "inv") x.b = ""; if (CH[d.sqCh].subj && !x.subj) x.subj = "{title} on {sector} works"; if (d.sqCh === "inv" && x.b.length > 300) x.b = T.inv1; sv(); }
         else if (d.sqD) { const x = s.steps[Q.step]; x.d = Math.max(3, Math.min(28, x.d + +d.sqD)); sv(); }
-        else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
+        else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; if (CMP() && Q.step === 0) { K.toast(`Step 1 stays: ${FIRST}`); return; } s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
         else if (t.hasAttribute("data-sq-addst")) { s.steps.push({ ch: "msg", d: 7, b: "{first}, ", subj: "", ok: false }); Q.step = s.steps.length - 1; Q.mode = "step"; sv(); K.redraw(); return; }
         else if (t.hasAttribute("data-sq-pause")) { s.state = s.state === "paused" ? "active" : "paused"; sv(); K.toast(s.state === "paused" ? "Paused. Nothing goes out until you start it again" : dryRuns() ? "Running again, in dry run" : "Running again"); }
         else if (t.hasAttribute("data-sq-addp")) { if (!Q.sel) return; Q.mode = "add"; if (!Q.add.size) Q.add = new Set(K.P.filter(p => K.stage(p) !== AW.KEY.replied && K.stage(p) !== "Interview").map(K.idx)); }
@@ -543,7 +575,7 @@
           const RS = window.O01REASON, X = window.O01X, ps = [...Q.add].map(i => K.P[i]).filter(Boolean);
           RS.askNeed(K, X, ps, { sub: (k, n) => k ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}` : `Every person has a reason on the need ${n.need}` })
             .then(r => { if (!r) return K.redraw(); if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason)); Q.rsOk = true; try { t.isConnected ? t.click() : (document.querySelector("[data-sq-addok]") || { click() {} }).click(); } finally { Q.rsOk = false; } }); return; }
-        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || {};
+        else if (t.hasAttribute("data-sq-addok")) { const ids = added(Q.D.enrolled[s.id], [...Q.add].map(i => pid(K, K.P[i]))), RR = Q.D.runs[s.id] || {};
           Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true; /* step 1 is the sequences job's to send and record */
           s.sent = Object.values(RR).reduce((a, r) => a + Object.values(r.steps || {}).filter(x => x && x.dry === false).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. ${firstStep()}`); }
         else if (d.sqFlt) Q.flt = d.sqFlt;

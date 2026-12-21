@@ -2,7 +2,8 @@
    Test use only; nothing leaves this machine.
      S.base      the address to give the connector (…/api/v1)
      S.calls     every request { method, path, body, auth, idem }
-     S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers;
+     S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers and
+                 delayMs (the answer comes that much later);
                  { drop: true } closes the connection with no answer; truncate: true sends the status, then closes the
                  connection after a part of the body; { status, reply: (request body) => answer } answers from what was asked
      /moved/…    answers 302 to the same route under S.base (the redirect a key must never follow)
@@ -10,20 +11,28 @@
                  POST /searches answers the first max_results rows not in its exclude_person_ids; POST /searches/{id}/more
                  the next rows no search of its chain returned (whichever search of the chain is asked), at its own
                  max_results, else the chain's; each answer is a new search with a new id, an unknown id 404.
+     S.byPlace   when true, a search of S.pool with requirements.locations answers only the rows whose location holds every
+                 part of one of them, in any case (the service's place check, simply)
+     S.byLanguage  when true, a search of S.pool with requirements.languages answers only the rows whose languages hold every
+                 one of them, in any case (the service's language check, simply)
      S.charged   the id of every row S.pool answered: the service charges each person returned */
 
 import http from "node:http";
 import { reply, recorded } from "./replay.mjs";
 
 export async function startStandIn({ port = 0 } = {}) {
-  const S = { calls: [], script: [], recorded, pool: null, charged: [] };
+  const S = { calls: [], script: [], recorded, pool: null, charged: [], byPlace: false, byLanguage: false };
   const searches = new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
   /* one search of S.pool: the first page (from null) or the next of the chain of search `from` */
   const poolSearch = (from, body) => {
     const before = from ? searches.get(from) : null;
     if (from && !before) return { status: 404, body: recorded("error-404.json") };
     const chain = before || { held: new Set(body?.exclude_person_ids || []), max: body?.max_results ?? 25 };
-    const results = S.pool.filter((p) => !chain.held.has(p.id)).slice(0, body?.max_results ?? chain.max);
+    const places = S.byPlace && Array.isArray(body?.requirements?.locations) ? body.requirements.locations : null;
+    const at = (p) => !places || places.some((x) => String(x).split(",").every((part) => String(p.location ?? "").toLowerCase().includes(part.trim().toLowerCase())));
+    const langs = S.byLanguage && Array.isArray(body?.requirements?.languages) ? body.requirements.languages.map((l) => String(l.language).toLowerCase()) : null;
+    const speaks = (p) => !langs || langs.every((l) => (p.languages || []).some((x) => String(x).toLowerCase() === l));
+    const results = S.pool.filter((p) => !chain.held.has(p.id) && at(p) && speaks(p)).slice(0, body?.max_results ?? chain.max);
     for (const p of results) { chain.held.add(p.id); S.charged.push(p.id); }
     const id = `00000000-0000-4000-9000-${String(searches.size + 1).padStart(12, "0")}`;
     searches.set(id, chain);
@@ -42,7 +51,7 @@ export async function startStandIn({ port = 0 } = {}) {
       const s = S.script.shift();
       if (s?.drop) return req.socket.destroy();
       if (s?.truncate) { res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" }); return res.write('{"error":{"co', () => req.socket.destroy()); }
-      if (s) return send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
+      if (s) { const go = () => send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers); return s.delayMs ? void setTimeout(go, s.delayMs) : go(); }
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
       const m = S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));

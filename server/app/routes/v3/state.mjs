@@ -116,10 +116,11 @@ const answerMe = (me) => ({ userId: me.userId, email: me.email });
 
 /* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
-   - owner: the user id of the member who last changed anything in a sequence (its steps and texts, its rules, approval and
-     weekdays included, its state, its need, its name, its people; not owner, and not sent, the sequences job's count). A new
-     sequence, or one the save changes, gets the writer, whatever the page sent; any other keeps its stored owner (none for one
-     made before owners were kept, until someone changes it).
+   - owner: the user id of the member who last changed what a sequence sends (SENDS: its steps and texts, its rules, approval
+     and weekdays included, its state, its need). Adding or taking out people, renaming it or any count of the page changes no
+     owner: a teammate who adds people to a running sequence never takes it over (its steps go from its owner's accounts). A new
+     sequence, or one whose sends the save changes, gets the writer, whatever the page sent; any other keeps its stored owner
+     (none for one made before owners were kept, until someone changes it).
    - runs: the sequences job's alone. Whatever a page sends under runs is dropped and the stored runs stay as they are, with one
      page action: a person stopped on the page (stopped: true, "Stopped by you"), when they are not stopped yet.
    In place; the value is answered. */
@@ -130,16 +131,23 @@ export const safeKey = (k) => typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,1
 const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null);
 /* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
 const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((j) => [j, x[j]])) : x));
+/** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner, and the
+    sequences job's plans are made from them (schedule/sequences.mjs and sequence-campaigns.mjs madeFrom, with the owner).
+    The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
+    owner's values; in campaign mode the campaign's name stays inside the team's own account at the service, which fills a
+    step with the person's values only), so renaming a sequence never takes it over. A guard test (schedule/sequences.test.mjs)
+    fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
+export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
 export function keepSequences(value, stored, writer) {
   const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
   const D = inner(value), S = inner(stored);
   if (!D || typeof D !== "object") return value;
-  const what = (doc, s) => { const { owner, sent, ...rest } = s; return stable([rest, own(doc?.enrolled, s.id) ?? []]); };
+  const what = (s) => stable(SENDS.map((k) => s[k] ?? null));
   const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && safeKey(String(s.id))).map((s) => [String(s.id), s]));
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
-    s.owner = !old || what(D, s) !== what(S, old) ? writer ?? null : old.owner ?? null;
+    s.owner = !old || what(s) !== what(old) ? writer ?? null : old.owner ?? null;
   }
   const runs = structuredClone(own(S, "runs") ?? {});
   for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {
