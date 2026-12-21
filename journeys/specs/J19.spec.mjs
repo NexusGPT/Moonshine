@@ -1,7 +1,6 @@
 /* J19: Read the team dashboard (docs/JOURNEYS.md J19; rows: docs/test-plan/tests-outreach-team.md).
    Signed in as L1; the Dashboard reads the planted needs, their added people and the conversations of x.inbox.
    Every locator carries its source line. */
-import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 

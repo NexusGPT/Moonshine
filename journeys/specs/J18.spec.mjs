@@ -1,7 +1,6 @@
 /* J18: Run the team and its rules of contact (docs/JOURNEYS.md J18; rows: docs/test-plan/tests-outreach-team.md).
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the Team screen draws its own sample
    members, so the first assertion on the planted member is red (J18#1, the plan's changed red-first step). Every locator carries its source line. */
-import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
 import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
