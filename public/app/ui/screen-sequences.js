@@ -134,8 +134,11 @@
   const runOf = (K, s, p) => ((Q.D && Q.D.runs[s.id]) || {})[pid(K, p)];
   /* empty-states r6: in real mode the sample's sequences a store kept are hidden by a view (data.js X.hideSequences); nothing is written */
   const vw = L => { const X = window.O01X || (window.O01 && window.APP ? data(window.APP) : null); return X && typeof X.hideSequences === "function" ? X.hideSequences(L) : L; };
+  /* Add people only adds: the people ticked join those already in the sequence, and nobody is taken out by being left unticked (a
+     teammate's add never removes anyone; in a campaign a person taken out never joins again). Taking a person out is its own action. */
+  const added = (now, ids) => [...new Set([...(Array.isArray(now) ? now : []), ...ids])];
   /* for the other screens (People, the need page) */
-  window.O01SEQ = {
+  window.O01SEQ = { added,
     all() { const D = doc(); return D ? [...vw(D.list)].map(s => ({ id: s.id, name: s.name, need: s.need, state: s.state, steps: s.steps.length, people: (D.enrolled[s.id] || []).length || s.people || 0 })) : []; },
     enroll(sequenceId, personIds) {
       const D = doc(); if (!D) return 0; const s = vw(D.list).find(x => x.id === sequenceId); if (!s) return 0;
@@ -567,7 +570,7 @@
           const RS = window.O01REASON, X = window.O01X, ps = [...Q.add].map(i => K.P[i]).filter(Boolean);
           RS.askNeed(K, X, ps, { sub: (k, n) => k ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${s.name}, for the need ${n.need}` : `Every person has a reason on the need ${n.need}` })
             .then(r => { if (!r) return K.redraw(); if (r.need) r.res.forEach(x => RS.save(r.need, x.person, "yes", x.reason)); Q.rsOk = true; try { t.isConnected ? t.click() : (document.querySelector("[data-sq-addok]") || { click() {} }).click(); } finally { Q.rsOk = false; } }); return; }
-        else if (t.hasAttribute("data-sq-addok")) { const ids = [...Q.add].map(i => pid(K, K.P[i])), RR = Q.D.runs[s.id] || {};
+        else if (t.hasAttribute("data-sq-addok")) { const ids = added(Q.D.enrolled[s.id], [...Q.add].map(i => pid(K, K.P[i]))), RR = Q.D.runs[s.id] || {};
           Q.D.enrolled[s.id] = ids; s.people = ids.length; s.state = "active"; s.real = true; /* step 1 is the sequences job's to send and record */
           s.sent = Object.values(RR).reduce((a, r) => a + Object.values(r.steps || {}).filter(x => x && x.dry === false).length, 0); sv(); Q.mode = "open"; Q.tab = "people"; K.toast(`${s.people} people in the sequence. ${firstStep()}`); }
         else if (d.sqFlt) Q.flt = d.sqFlt;

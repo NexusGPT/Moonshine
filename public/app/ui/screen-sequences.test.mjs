@@ -109,3 +109,14 @@ test("a running sequence whose campaign does not send says Waiting with the camp
   assert.match(plain.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })), /Running/, "the own setup has no campaign");
   assert.equal(C.pill(k, { id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })), "Paused", "a sequence paused on the page says Paused");
 });
+
+test("Add people only adds: those ticked join the people already in the sequence; leaving someone unticked never takes them out", () => {
+  const Q = sequences(true, true), js = (v) => JSON.parse(JSON.stringify(v));
+  assert.equal(typeof Q.added, "function", "the sheet's add, as the screen runs it");
+  assert.deepEqual(js(Q.added(["p-1", "p-2", "p-3"], ["p-2"])), ["p-1", "p-2", "p-3"], "a teammate who ticks one person removes nobody");
+  assert.deepEqual(js(Q.added(["p-1"], ["p-4", "p-1"])), ["p-1", "p-4"]);
+  assert.deepEqual(js(Q.added(undefined, ["p-1"])), ["p-1"], "a sequence's first add");
+  const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"), ok = src.split("\n").find((l) => l.includes('t.hasAttribute("data-sq-addok")) { const ids ='));
+  assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
+});
+
