@@ -1,7 +1,7 @@
 /* A person's own accounts (x.connections) are that person's alone: two invented people on one scratch database.
    Ana connects her messaging account, the hourly check finds it stopped; Bo's page then reads no own document at all
    (nothing connected, no stop), an older shared row under the bare key is never answered, and the Team screen's route gives
-   each member two states and no e-mail. The handlers of routes/v3/state.mjs, routes/v3/connections.mjs and the job of
+   each member two states and no e-mail, from the member's connection rows. The handlers of routes/v3/state.mjs, routes/v3/connections.mjs and the job of
    schedule/connections-check.mjs run against a real Postgres database of the test's own (ms_scratch_ownacc_<pid>_<hex>),
    dropped at the end. Run: node --test server/app/routes/v3/state-own.test.mjs */
 import { test, before, after } from "node:test";
@@ -53,6 +53,8 @@ before(async () => {
   /* the app's own members, as far as the route reads them: each bound to the person's user id */
   await db.query("create table member (id text primary key, identity text)");
   await db.query("insert into member values ('member-ana', $1), ('member-bo', $2)", [ANA.id, BO.id]);
+  /* the members' own accounts, as far as the route reads them: their connection rows */
+  await db.query("create table connection (id text primary key, member_id text, product text, state text, sample boolean)");
 });
 after(async () => {
   await db?.close?.();
@@ -69,7 +71,7 @@ test("two people: the first connects an account and it stops; the second sees no
 
   const team1 = await TEAM(ctxOf(BO));
   assert.deepEqual(team1.people, { "resource:1": { network: true, email: false } }, "Ana's network account is connected; Bo has no own document");
-  assert.deepEqual(team1.members, { "member-ana": { network: true, email: false } }, "the members of the app: the same states by member");
+  assert.deepEqual(team1.members, {}, "the members of the app are read from their connection rows: none yet");
   assert.ok(!JSON.stringify(team1).includes("@"), "the Team route answers no e-mail");
 
   const out = await runConnectionsCheck({ db, connectors: STOPPED, now: new Date("2026-12-09T10:00:00Z") });
@@ -92,6 +94,14 @@ test("two people: the first connects an account and it stops; the second sees no
   assert.equal((await GET(ctxOf(ANA))).docs["x.connections"].d.accounts.li.state, "down", "Bo's save leaves Ana's document as it was");
 
   const team2 = await TEAM(ctxOf(ANA));
-  assert.deepEqual(team2.members, { "member-ana": { network: false, email: false }, "member-bo": { network: false, email: false } });
   assert.deepEqual(team2.people, { "resource:1": { network: false, email: false }, "resource:2": { network: false, email: false } });
+});
+
+test("a member signed in through the messaging connector (a connection row, no own document) is connected on the Team screen; a sample row never is", async () => {
+  await db.query("insert into member values ('member-cy', 'u-cy-invented')");
+  await db.query("insert into connection values ('conn-cy-li', 'member-cy', 'LinkedIn', 'connected', false), ('conn-cy-ol', 'member-cy', 'Outlook', 'stopped', false), ('conn-bo-ol', 'member-bo', 'Outlook', 'connected', true)");
+  const team = await TEAM(ctxOf(BO));
+  assert.deepEqual(team.members["member-cy"], { network: true, email: false }, "Cy has no own document: the row is the record");
+  assert.equal(team.members["member-bo"], undefined, "Bo's only row is a sample: Bo is not named, so not connected");
+  assert.ok(!JSON.stringify(team).includes("@"), "no e-mail");
 });

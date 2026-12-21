@@ -83,7 +83,8 @@
   const ownOf = c => OWN[c.kind] && doc().accounts[OWN[c.kind]] || null;
   /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
      line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
-  const view = c => { const a = ownOf(c); if (a && a.state === "down") return { ...c, state: "stopped", reason: a.reason || "the hourly check could not reach the account", downAt: a.downAt || null }; return a && a.state === "off" && c.state === "connected" ? { ...c, state: "not connected" } : c; };
+  /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
+  const view = c => { const a = ownOf(c); if (a && a.state === "down") return { ...c, state: "stopped", reason: a.reason || "the hourly check could not reach the account", downAt: a.downAt || null }; return a && a.state === "off" && c.state === "connected" && !(c.kind === "messaging" && meOn()) ? { ...c, state: "not connected" } : c; };
   /* what waits while an own account is stopped */
   const WAITS = { "messaging": ["Messages", "Replies"], "people-search": ["Searches"] };
   const cardsNow = () => (N.cards || []).map(view);

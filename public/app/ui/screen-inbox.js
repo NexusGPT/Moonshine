@@ -108,6 +108,20 @@
   const hhmm = (ms, a) => Number.isFinite(ms) ? new Date(ms).toTimeString().slice(0, 5) : String(a || "");
   const ageOf = ms => { if (!Number.isFinite(ms)) return ""; const m = Math.max(0, Math.round((Date.now() - ms) / 6e4)); return m < 60 ? m + " min" : m < 1440 ? Math.floor(m / 60) + " h" : Math.floor(m / 1440) + (m < 2880 ? " day" : " days"); };
   const chKey = c => CH[c] ? c : c === "mail" ? "ol" : "li";
+  /* the signed-in member's conversations in the app's database (GET /api/screens/inbox), not samples: asked once a page; when they come
+     the threads are made again and an open Inbox is drawn again. A read that fails leaves the saved conversations as they are. */
+  const SRV = { items: [], asked: false }, SRV_CH = { linkedin: "li", "linkedin recruiter": "rec", outlook: "ol" }; /* the account's product, as the server names it, in lower case */
+  const server = () => {
+    if (SRV.asked || typeof fetch !== "function") return SRV.items;
+    SRV.asked = true;
+    fetch("/api/screens/inbox").then(r => r.ok ? r.json() : null).then(j => {
+      const it = (j && j.data && Array.isArray(j.data.items) ? j.data.items : []).filter(x => x && x.kind === "thread" && !x.sample && x.person && x.threadId);
+      if (!it.length) return;
+      SRV.items = it; TH = null; DD = null;
+      if (document.body && document.body.dataset.cur === "o01-inbox" && window.APP && window.APP.redraw) window.APP.redraw();
+    }).catch(e => console.info("[app inbox] the conversations of the app: " + (e && e.message || e)));
+    return SRV.items;
+  };
   function stored(K, X) {
     const D = window.AppStore.get("x.inbox", () => ({ c: {} }), 1), E = D && D.c && typeof D.c === "object" ? D.c : {};
     const ids = new Map(); K.P.forEach((p, i) => { const w = whoOf(p); if (w != null && !ids.has(w)) ids.set(w, i); });
@@ -127,6 +141,19 @@
         time: lt ? (dayLabel(lt.w, lt.m.day) === "Today" ? hhmm(lt.w, lt.m.at) : dayLabel(lt.w, lt.m.day)) : "", age: wait ? ageOf(since) : "", since, msgs: ms,
         why: [["Answers the last reply", th ? "the last message of the person" : "the thread so far"], [n ? "Names the next step of the need" : "Asks for the CV", n ? n.need : "to read it against a need"]],
         next: wait ? [app ? "Add to a need" : "Answer the reply", app ? "Nobody took this application yet" : "The person waits on an answer", "Today"] : ["Nothing to answer", "Answered", "Done"] });
+    });
+    /* the conversations of the app's database (server below): a reply the messaging connection brought in lands there. Each one
+       x.inbox does not draw already shows under its person on the page, by the person's own id, with its last message */
+    const drawn = new Set(out.map(t => t.id));
+    server().forEach(it => {
+      if (drawn.has(it.threadId)) return;
+      const p = K.P.findIndex(x => x && x.id != null && String(x.id) === String(it.person.id)); if (p < 0) return;
+      const lm = it.lastMessage, w = lm ? Date.parse(lm.at) : NaN, them = !!lm && lm.direction === "in", wait = !!it.waiting;
+      out.push({ id: it.threadId, p, ch: SRV_CH[String(it.product || "").toLowerCase()] || "li", real: true, ans: them ? "Reply" : "Sent", need: null, own: it.ownedByMe ? ME : null, wait, unread: wait,
+        time: lm ? (dayLabel(w) === "Today" ? hhmm(w) : dayLabel(w)) : "", age: wait ? ageOf(w) : "", since: them ? w : NaN,
+        msgs: lm ? [{ day: dayLabel(w) }, { by: them ? "them" : 0, at: hhmm(w), t: lm.text }] : [],
+        why: [["Answers the last reply", them ? "the last message of the person" : "the thread so far"], ["Asks for the CV", "to read it against a need"]],
+        next: wait ? ["Answer the reply", "The person waits on an answer", "Today"] : ["Nothing to answer", "Answered", "Done"] });
     });
     /* the waiting threads first, the longest wait first; then the others, the latest first */
     const key = t => t.wait ? (Number.isFinite(t.since) ? t.since : Infinity) : Infinity;

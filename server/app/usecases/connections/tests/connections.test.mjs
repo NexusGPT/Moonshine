@@ -100,6 +100,24 @@ describe("api-connections", () => {
     });
   });
 
+  describe("Unipile not configured, a messaging connector that signs members in itself: their real rows show", () => {
+    const was = deps.messaging;
+    before(async () => {
+      await h.load("J7"); deps.env = {};
+      deps.messaging = async () => ({ signInLink: async () => ({}), readSignInLink: async () => ({ state: "pending", accountId: null }) });
+      await h.db.query("update connection set sample = false, state = 'connected', provider_account_id = 'acc_invented_li' where id = $1", [`conn-${LENA}-li`]);
+    });
+    after(() => { deps.messaging = was; });
+
+    it("connections and connections-team: the member's own LinkedIn row reads connected, as the member's own card does", async () => {
+      const mine = connectionsReadSchema.parse((await h.call("GET", "/api/screens/connections")).body).data.lines.find((l) => l.key === "linkedin");
+      assert.deepEqual([mine.state, mine.sample, mine.connectionId], ["connected", false, `conn-${LENA}-li`]);
+      const team = connectionsTeamReadSchema.parse((await h.call("GET", "/api/screens/connections-team")).body).data;
+      const line = team.lines.find((l) => l.memberId === LENA && l.product === "LinkedIn");
+      assert.deepEqual([line.state, line.sample], ["connected", false]);
+    });
+  });
+
   describe("sign-in: link, callback, the test that runs by itself", () => {
     before(async () => { await h.load("J6"); deps.env = { ...CONFIGURED }; });
 

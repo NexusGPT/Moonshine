@@ -99,6 +99,19 @@
       ind: (m.industries || []).map((x) => x.industry), me: m.memberId === d.viewer.memberId, email: m.email || "", access: m.access || "active", ends: m.inviteEndsAt || null, server: true }));
   }
   const serverTeam = () => { const d = TL() && TL().state().data; return d || null; };
+  /* each member's own accounts, from their connection rows (GET /api/v3/connections/team-accounts members: network and e-mail of each
+     member, the same record the member's own card reads): asked once; when it answers, an open Team screen draws again */
+  const ACCS = { asked: false, members: {} };
+  const accsOf = id => {
+    if (!ACCS.asked && window.AppStore && !window.AppStore.off && typeof fetch === "function") {
+      ACCS.asked = true;
+      fetch("/api/v3/connections/team-accounts").then(r => r.ok ? r.json() : null).then(j => { if (!j || !j.members || typeof j.members !== "object") return; ACCS.members = j.members; if (KK && document.querySelector("#view .scr.v-o01-team")) KK.redraw(); })
+        .catch(e => console.info("[app team] accounts: " + (e && e.message || e)));
+    }
+    return Object.hasOwn(ACCS.members, String(id)) ? ACCS.members[String(id)] : null;
+  };
+  /* the Accounts column of a member of the server: network, paid seat (none read yet), e-mail; null until the read answers */
+  const serverAcc = id => { const a = accsOf(id); return a ? [a.network ? ["ok", "Connected"] : ["warn", "Not connected yet"], ["none", "No seat"], a.email ? ["ok", "Connected"] : ["warn", "Not connected yet"]] : null; };
   const docMembers = () => (signedIn() ? serverMembers() : DOC.members);
   function members(K) {
     const X = data(K), T = K.T, kit = [{ ...T.partner, ind: [], rev: 0, rep: 0, int: 0, partner: true }, ...T.members];
@@ -109,7 +122,7 @@
       const me = d.server ? d.me : !!meName(K) && (d.n === meName(K) || (!!kb.me && KITN.has(d.n)));
       const b = { n: me && !d.server ? meName(K) : d.n, i: me && !d.server ? ini(meName(K)) : d.i, me, own: d.n, ind: d.ind || [], rev: kb.rev || 0, int: 0, partner, id: d.id, team: d.team, active: d.active !== false, target: d.target == null ? 5 : d.target, email: d.email || "" };
       const s = !X.real && d.kit != null && SAMPLE[d.kit] ? SAMPLE[d.kit] : { acc: [["warn", "Not connected yet"], ["none", "No seat"], ["warn", "Not connected yet"]], today: { inv: 0, msg: 0, inm: 0, mail: 0 }, week: [0, 0, 0, 0, 0], last: "Not signed in yet" };
-      const acc = s.acc || K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
+      const acc = (d.server && serverAcc(d.id)) || s.acc || K.H.accounts.map(a => [a.state === "connected" ? "ok" : "bad", a.detail]);
       const needs = partner ? ON : ON.filter(n => n.own.some(o => o.n === d.n));
       const sq = seq ? seq.byMember(d.n) : null;
       const c = sumCounts(K, needs), contacted = sq && sq.contacted != null ? sq.contacted : c[2];
@@ -123,6 +136,7 @@
   /* Read by other screens: the members, the rules, and whether a person is ruled out (works at a client of the agency and was not brought back). */
   window.O01TEAM = {
     members: () => DOC.members.map(m => ({ ...m })),
+    accounts: id => serverAcc(id), /* the Accounts column of a member of the server, from their connection rows */
     teams: () => DOC.teams.slice(),
     me() { const K = KK || window.APP; if (!K || !K.T) return null; const idx = K.T.members.findIndex(b => b.me); return idx < 0 ? null : { idx, n: meName(K) || K.T.members[idx].n }; },
     counts(n) { const K = KK || window.APP; return K ? counts(K, n) : STEPKEYS.map(k => (n && n[k]) || 0); },
