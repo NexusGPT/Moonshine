@@ -134,6 +134,7 @@
     kinds: i => kindsAt(i), locked: s => locked(s), fit: steps => fitSteps(steps), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
     done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
     guide: (K, s) => guide(K, s), hours: s => hoursOf(s), /* a new sequence's guide, its sending hours */
+    pill: (K, s, runs) => stPill(K, s, runs), /* a sequence's state, its campaign's wait first */
   };
 
   /* ---------- state of the screen ---------- */
@@ -184,7 +185,13 @@
   /* ---------- small parts ---------- */
   const chIc = (K, c, cls = "") => `<span class="o01sq-ch ${cls} c-${c}" data-tip="${CH[c].l}">${K.ic(CH[c].ic)}</span>`;
   const chain = (K, s, big) => `<span class="o01sq-chain ${big ? "big" : ""}">${s.steps.map((x, i) => `${i ? `<em class="num">${x.d}d</em>` : ""}${chIc(K, x.ch)}`).join("")}</span>`;
-  const stPill = (K, s) => s.state === "active" ? `<span class="pill t-good"><i class="live"></i>Running</span>` : s.state === "archived" ? K.pill("Archived", "mute", "archive") : s.state === "paused" ? K.pill("Paused", "mute", "pause") : K.pill("Draft", "warn", "pencil");
+  /* a running sequence whose campaign does not send: why, from the campaign's own record (runs[<id>]["@campaign"], the server's,
+     server/app/schedule/sequence-campaigns.mjs), else null; such a sequence never shows as Running */
+  const campWhy = (s, R = (Q.D && Q.D.runs) || {}) => {
+    const c = CMP() && s && s.state === "active" ? (R[s.id] || {})["@campaign"] : null;
+    return !c ? null : typeof c.held === "string" && c.held.trim() ? c.held.trim() : c.status === "paused" ? "its campaign is paused" : c.status === "stopped" ? "its campaign was stopped: start a new sequence" : null;
+  };
+  const stPill = (K, s, R) => { const w = campWhy(s, R); return w ? `<span class="pill t-warn" data-tip="${K.esc("Waiting: " + w)}">${K.ic("hourglass")}Waiting</span>` : s.state === "active" ? `<span class="pill t-good"><i class="live"></i>Running</span>` : s.state === "archived" ? K.pill("Archived", "mute", "archive") : s.state === "paused" ? K.pill("Paused", "mute", "pause") : K.pill("Draft", "warn", "pencil"); };
   const mark = (K, s, sz) => { const n = needOf(K, s); return n ? LG(K, n, sz) : `<span class="tile ${sz} t-soft" data-tip="No client: a pool of consultants">${K.ic("users")}</span>`; };
   const sub = (K, s) => { const n = needOf(K, s); return n ? `${K.esc(n.need)} · ${K.esc(n.client)}` : "No client · pool of consultants"; };
   const line1 = b => { const L = String(b || "").split("\n").map(x => x.trim()).filter(Boolean); return L.find(x => x.replace(/\{\w+\}/g, "").length > 30) || L[0] || ""; };
@@ -259,7 +266,7 @@
           <li class="end"><span class="o01sq-ch c-end">${K.ic("octagon-x")}</span><div class="t"><b>Stops on a reply</b><small>Or on a refusal, or when the person is selected</small></div></li></ol>
         <div class="o01lab">${K.ic("clock")}Next sends</div>
         ${nx.length ? `<div class="o01pl">${nx.map(x => `<div class="li">${K.av(x.p, 26)}<span class="t"><b>${K.esc(x.p.short)}</b><small>Step ${x.w.at + 1}, ${CH[s.steps[x.w.at].ch].l}</small></span><span class="o01sq-tm num">${K.esc(whenOf(x.w.next))}<small>dry run</small></span></div>`).join("")}</div>`
-          : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : `Next: tomorrow ${WIN[0]}, ${Math.max(1, Math.round(s.people / 6))} people.`}</p>`}</div>
+          : `<p class="o01sq-none">${s.state === "draft" ? "Nothing yet. Add people to start it." : s.state === "paused" ? "Paused. Nothing goes out until you start it again." : campWhy(s) ? K.esc(`Waiting: ${campWhy(s)}`) : `Next: tomorrow ${WIN[0]}, ${Math.max(1, Math.round(s.people / 6))} people.`}</p>`}</div>
       <footer><button class="btn" data-sq-addp ${nCl(K, s) ? `disabled data-tip="The need is closed"` : ""}>${K.ic("user-plus")}Add people</button><span class="sp"></span><button class="btn pri" data-sq-open>Open the sequence${K.ic("arrow-right")}</button></footer></aside>`;
   }
 

@@ -83,3 +83,16 @@ test("the sending hours say Weekdays only while the rule Weekdays only is on", (
   assert.equal(Q.hours({ rules: [true, true, true, false] }), "Weekdays, 09:00 to 17:00, Brussels time");
   assert.equal(Q.hours({ rules: [true, false, true, false] }), "Every day, 09:00 to 17:00, Brussels time");
 });
+
+test("a running sequence whose campaign does not send says Waiting with the campaign's own why, never Running; the own setup and a campaign that sends say Running", () => {
+  const C = sequences(true, true), plain = sequences(true, false), s = { id: "s1", state: "active" };
+  const k = { ...K, ic: (n) => `[${n}]`, pill: (t) => t };
+  const runs = (c) => ({ s1: { "@campaign": c } });
+  const off = C.pill(k, s, runs({ campaign: "cmp_1", status: "paused", held: "real sending is off: the campaign starts once it is on" }));
+  assert.match(off, /Waiting<\/span>$/); assert.match(off, /data-tip="Waiting: real sending is off: the campaign starts once it is on"/);
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })), /data-tip="Waiting: its campaign is paused"/);
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "active", held: "a <b>held</b> why" })), /data-tip="Waiting: a &lt;b&gt;held&lt;\/b&gt; why"/, "written as text");
+  assert.match(C.pill(k, s, runs({ campaign: "cmp_1", status: "active" })), /Running/);
+  assert.match(plain.pill(k, s, runs({ campaign: "cmp_1", status: "paused" })), /Running/, "the own setup has no campaign");
+  assert.equal(C.pill(k, { id: "s1", state: "paused" }, runs({ status: "paused", held: "x" })), "Paused", "a sequence paused on the page says Paused");
+});

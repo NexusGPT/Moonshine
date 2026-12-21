@@ -25,9 +25,11 @@
         other waits until the sequence or the person's values change.
    Right before a campaign starts, resumes or takes people, the sequence, its need and its owner's account are read again.
    The campaign's record, runs[<sequence>][CAMPAIGN] (the server's own: a page never writes runs, routes/v3/state.mjs, and
-   CAMPAIGN is no person id), keeps its id, the owner and account it was asked from, the connector that made it (by) and
-   any ask pending. A campaign keeps this installation's id (INSTALL_KEY) in its metadata, and only campaigns that keep it
-   are ever found, adopted, paused or stopped: another installation's, or another tool's, on the same key are left alone.
+   CAMPAIGN is no person id), keeps its id, its status at the service, the owner and account it was asked from, the
+   connector that made it (by), any ask pending, and held: why it does not send while its sequence runs (the Sequences
+   screen shows it on the sequence). The people already in a campaign that does not send are held with the same why.
+   A campaign keeps this installation's id (INSTALL_KEY) in its metadata, and only campaigns that keep it are ever found,
+   adopted, paused or stopped: another installation's, or another tool's, on the same key are left alone.
    Only ids the state route keeps (safeKey) are read or written. */
 
 import { createHash, randomUUID } from "node:crypto";
@@ -49,6 +51,7 @@ const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const NOT_TAKEN = { out: "an e-mail", inm: "a paid message" };
 const OFF = "real sending is off: the campaign starts once it is on";
 const DAY_MS = 864e5;
+const STOPPED = "its campaign was stopped: start a new sequence";
 /* why the campaign did not take a person (addPeople's skipped reason, the contract's words: docs/connectors/messaging.md):
    its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
    are asked again a day later. Any other reason waits until the sequence or the person changes (the run keeps it on their
@@ -259,7 +262,13 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
     if (!s || s.state === "archived") return;
     const enrolled = (Array.isArray(own(D0.enrolled, seq)) ? own(D0.enrolled, seq) : []).map(String).filter(safeKey), runOf = (id) => own(runs, id);
     const holds = new Map(), hold = (id, x) => { if (runOf(id)?.held !== x) holds.set(id, { held: x }); n.held++; };
-    const pause = async () => { if (rec.campaign && status !== "paused" && status !== "stopped") status = await setStatus(seq, rec.campaign, "paused"); };
+    /* a campaign paused for a failure keeps why on its record, so the screen never shows it running */
+    const pause = async (x) => {
+      if (rec.campaign && status !== "paused" && status !== "stopped") status = await setStatus(seq, rec.campaign, "paused");
+      if (rec.campaign && x) await save(db, seq, one(CAMPAIGN, { status, held: x }));
+    };
+    /* why the campaign of a running sequence does not send now, shown on the people already in it too: null while it may */
+    const waitWhy = s.state !== "active" ? null : want !== "active" ? h?.why ?? OFF : status === "stopped" ? STOPPED : null;
     const { wanted, refused } = await wantedOf(seq, D0, hold);
     let present = new Map();
     /* right before a resume or an add: the records read again, and an active member no longer wanted on them taken out first;
@@ -268,13 +277,13 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
       const w = await wantedOf(seq, f.D);
       for (const [k, m] of present) {
         if (!m.active || w.wanted.has(k)) continue;
-        try { await messaging.removePerson({ campaignId: rec.campaign, personId: m.id }); m.active = false; n.out++; } catch (e) { failed.push(`${seq}: ${m.id} not taken out: ${why(e)}`); await pause(); return null; }
+        try { await messaging.removePerson({ campaignId: rec.campaign, personId: m.id }); m.active = false; n.out++; } catch (e) { failed.push(`${seq}: ${m.id} not taken out: ${why(e)}`); await pause("a person could not be taken out of the campaign: tried again at the next run"); return null; }
       }
       return w;
     };
     if (rec.campaign && status !== "stopped") {
       let members;
-      try { members = (await messaging.listPeople({ campaignId: rec.campaign })).people; } catch (e) { await pause(); failed.push(`${seq}: its people could not be read: ${why(e)}`); return save(db, seq, holds); }
+      try { members = (await messaging.listPeople({ campaignId: rec.campaign })).people; } catch (e) { await pause("its people could not be read at the campaign: tried again at the next run"); failed.push(`${seq}: its people could not be read: ${why(e)}`); return save(db, seq, holds); }
       let unsure = false;
       for (const m of members) {
         const k = handleOfValue(m.person);
@@ -290,17 +299,18 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
         if (!m || show.has(id)) continue;
         const r = structuredClone(runOf(id) ?? { steps: {} });
         applyMove(s, r, { at: m.joinedAt ?? now.toISOString(), done: m.done, state: m.state, reason: m.reason });
-        show.set(id, { enrolment: m.id, to: m.person, joinedOn: m.joinedAt ?? r.joinedOn ?? now.toISOString(), steps: r.steps, held: null, ...(r.stopped ? { stopped: r.stopped } : {}) });
+        show.set(id, { enrolment: m.id, to: m.person, joinedOn: m.joinedAt ?? r.joinedOn ?? now.toISOString(), steps: r.steps, held: (m.active && waitWhy) || null, ...(r.stopped ? { stopped: r.stopped } : {}) });
       }
       for (const [id, v] of show) holds.set(id, v);
-      if (unsure) { await pause(); return save(db, seq, holds); }
+      if (unsure) { await pause("a person could not be taken out of the campaign: tried again at the next run"); return save(db, seq, holds); }
     }
     const going = [...wanted.values()].filter((w) => !present.has(handleOfValue(w.to)));
     if (s.state !== "active") return save(db, seq, holds);
     if (!h || h.why) { for (const w of going) hold(w.id, h?.why ?? OFF); if (rec.held !== h?.why && h?.why) holds.set(CAMPAIGN, { held: h.why }); return save(db, seq, holds); }
     /* the team's daily limits (Team screen) on the owner's account: it sends nothing, so it goes with the switch off too */
     if (typeof messaging.setDailyLimits === "function" && !limited.has(h.account)) { limited.add(h.account); await messaging.setDailyLimits({ accountId: h.account, invitations: lim("inv"), messages: lim("msg") }); }
-    if (want !== "active") { for (const w of going) hold(w.id, OFF); return save(db, seq, holds); }
+    if (want !== "active") { for (const w of going) hold(w.id, OFF); if (rec.held !== OFF) holds.set(CAMPAIGN, { held: OFF }); return save(db, seq, holds); }
+    if (rec.held && status === "active") holds.set(CAMPAIGN, { held: null });
     /* the people who join now: not reached by this sequence already through the own setup, not contacted by another sequence in
        90 days, with the values of the steps' {variables} */
     const used = [...new Set(h.steps.flatMap((x) => (x.text ?? "").match(/\{\w+\}/g) ?? []))].map((v) => v.slice(1, -1));
@@ -334,7 +344,7 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
     }
     const plan = { from: madeFrom(s), account: h.account };
     let f = await freshOf(db, seq, plan);
-    if (f.why) return pause();
+    if (f.why) return pause(f.why);
     if (!(await freshOut(f))) return save(db, seq, holds);
     if (!rec.campaign) {
       const input = { roleId: rec.role, accountId: h.account, name: String(s.name || s.id).slice(0, 200), steps: h.steps,
@@ -351,11 +361,11 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
     } else if (status === "paused" || status === "unknown") {
       status = await setStatus(seq, rec.campaign, "active");
       await save(db, seq, one(CAMPAIGN, { status, held: null }));
-    } else if (status === "stopped") { for (const w of joining) hold(w.id, "its campaign was stopped: start a new sequence"); return save(db, seq, holds); }
+    } else if (status === "stopped") { for (const w of joining) hold(w.id, STOPPED); return save(db, seq, holds); }
     if (!joining.length) return;
     /* right before adding them: the sequence, its need and the account again, and each still allowed, on fresh records */
     f = await freshOf(db, seq, plan);
-    if (f.why) return pause();
+    if (f.why) return pause(f.why);
     const w = await freshOut(f);
     if (!w) return save(db, seq, holds);
     const go = [];

@@ -667,6 +667,24 @@ test("a connector that runs campaigns: the timer sends no step; the sequence's c
   assert.deepEqual(inIt(S), [YSOLDE.linkedin]);
 });
 
+test("a running sequence whose campaign does not send says why: on the campaign's record, and on the people already in it, never cleared while it waits", async () => {
+  const camp = (db) => db.doc("x.sequences").d.runs.s1["@campaign"];
+  const db = campaignWorld({}, { "@campaign": BOUND }), S = service(false);
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.equal(statusOf(S), "paused");
+  assert.deepEqual([camp(db).status, camp(db).held], ["paused", "real sending is off: the campaign starts once it is on"]);
+  assert.equal(runOf(db).held, "real sending is off: the campaign starts once it is on", "the person already in it is held too, not shown as going");
+  S.on = true;
+  await run(db, S);
+  assert.deepEqual([statusOf(S), camp(db).status, camp(db).held, runOf(db).held], ["active", "active", undefined, undefined], "resumed: nothing waits");
+  const ask = world({ needId: "n1", steps: CAMPAIGN_STEPS, rules: [true, true, true, true] }, { ...OWNED, ...NEEDS }, [YSOLDE], { "@campaign": BOUND }), T = service();
+  T.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(ask, T);
+  assert.equal(camp(ask).held, "a campaign sends without asking: turn off \"Ask me before each send\"");
+  assert.equal(runOf(ask).held, camp(ask).held);
+});
+
 test("a person added on the People screen joins the sequence's campaign by their profile link", async () => {
   const db = campaignWorld({}, {}, [YSOLDE], { "ui.people": { v: 1, d: { added: [YSOLDE] } }, data: { v: 1, d: { people: [] } } }), S = service();
   const out = await run(db, S);
