@@ -198,3 +198,16 @@ test("an opt-out from someone of a found list, not in the person table, stops th
   assert.equal(runs["found-1"].stopped, "said no");
   assert.equal(runs["found-2"].stopped, "said no", "no id known: the sequences job takes them out, reading the campaign's list");
 });
+
+test("a run record's address and the documents must agree on who an id is: an id that joined as one person and is another now leaves the reply out, with why", async () => {
+  const db = tables(), at = (h) => `https://www.linkedin.com/in/${h}`;
+  db.state.set("ui.people", { v: 1, d: { added: [{ id: "app-1", name: "Bram Nowadays", linkedin: at("bram-nowadays-invented") }, { id: "app-2", name: "Cora Same", linkedin: at("cora-same-invented") }] } });
+  db.state.set("x.sequences", { v: 1, d: { list: [], enrolled: {}, runs: { s1: { "app-1": { steps: {}, to: at("alba-joined-invented") }, "app-2": { steps: {}, to: at("cora-same-invented") } } } } });
+  const c = connector({ "": { events: [said("evt_1", "Invented: from the one who joined.", { from: { name: "Alba Joined", profileUrl: at("alba-joined-invented") } }),
+    said("evt_2", "Invented: from one id the documents and a record agree on.", { from: { name: "Cora Same", profileUrl: at("cora-same-invented") } })], after: "evt_2", more: false } });
+  const out = await runMessagingEvents({ db, messaging: c, publish: () => {}, now: NOW });
+  assert.match(out.note, /^1 replies in the Inbox .* 1 replies of no one known/);
+  assert.deepEqual([...db.threads.values()].map((x) => x.person), ["app-2"], "the same id from the documents and a record is one person");
+  assert.ok(!db.people.some((x) => x.id === "app-1"), "no person row under the id of someone else");
+  assert.deepEqual(db.state.get(CURSOR_KEY).left.map((x) => [x.id, x.why]), [["evt_1", "the person who joined a campaign at its LinkedIn handle has another handle in the documents now"]]);
+});

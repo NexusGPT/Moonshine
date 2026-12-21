@@ -60,9 +60,16 @@ async function senderOf(db, handle, docs, e, now) {
   const rows = (await db.query(PEOPLE_SQL, [handle])).rows;
   if (rows.length === 1) return { id: rows[0].id, newPerson: null };
   if (rows.length > 1) return { why: "two people have its LinkedIn handle" };
+  /* the identities at this handle, one per id: each person of the documents with it now, and each id a run record joined a campaign
+     at it, only while the documents give that id no other handle now (an id that has another handle now is someone else) */
   const { people, runs } = await docs(), ids = new Set();
   for (const [id, p] of people) if (!p.twice && handleOf(p) === handle) ids.add(id);
-  for (const seq of Object.keys(runs).filter(safeKey)) for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) if (handleOfValue(own(own(own(runs, seq), id), "to")) === handle) ids.add(id);
+  for (const seq of Object.keys(runs).filter(safeKey)) for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) {
+    if (handleOfValue(own(own(own(runs, seq), id), "to")) !== handle) continue;
+    const p = people.get(id), current = p && !p.twice ? handleOf(p) : null;
+    if (current && current !== handle) return { why: "the person who joined a campaign at its LinkedIn handle has another handle in the documents now" };
+    ids.add(id);
+  }
   if (ids.size !== 1) return { why: ids.size ? "two people have its LinkedIn handle" : "no one known has its LinkedIn handle" };
   const [id] = ids;
   if (people.get(id)?.twice) return { why: "two people share the id of the person at its LinkedIn handle" };
