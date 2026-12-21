@@ -315,7 +315,7 @@ async function page(o) {
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
 const flush = async P => {
-  await ev(P, () => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+  await ev(P, () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush());
   await P.pg.waitForTimeout(400);
 };
 const tap = async (P, sel, log) => {
@@ -948,8 +948,8 @@ for (const size of SIZES) {
     await P.pg.waitForTimeout(700);
     const before = recCalls(P).length;
     await ev(P, () => {
-      const K = window.APP;
-      const p = window.O01PDL.people().find(q => q.id === "pdl-rn-8");
+      const K = window.moonshine.APP;
+      const p = window.moonshine.O01PDL.people().find(q => q.id === "pdl-rn-8");
       if (p) {
         p.lite = true;
       }
@@ -1070,7 +1070,7 @@ for (const size of SIZES) {
   if (PART.has("B6")) {
     /* the person page of a found renidly person of need 1 */
     const P0 = await page({ docs, size });
-    const pi = await ev(P0, () => window.APP.P.findIndex(p => p && p.id === "pdl-rn-9"));
+    const pi = await ev(P0, () => window.moonshine.APP.P.findIndex(p => p && p.id === "pdl-rn-9"));
     await P0.ctx.close();
     const P = await page({ docs, size, view: "o01-person", arg: "p=" + pi });
     const log = [];
@@ -1202,7 +1202,7 @@ for (const size of SIZES) {
     await P.pg.waitForTimeout(1800);
     await openRow(P, "Invented Renidly 6", log);
     await P.pg.waitForTimeout(400);
-    const pi = await ev(P, () => window.APP.P.findIndex(p => p && p.id === "pdl-rn-9"));
+    const pi = await ev(P, () => window.moonshine.APP.P.findIndex(p => p && p.id === "pdl-rn-9"));
     await P.pg.goto(REAL.replace(/\?.*$/, "") + `?view=o01-person&p=${pi}&nopdl=1`);
     await P.pg.waitForTimeout(1500);
     await P.pg.hover("#view [data-rn-ask]").catch(() => log.push("no hover person"));

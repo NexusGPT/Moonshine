@@ -163,7 +163,7 @@ async function world(o = {}) {
   await p.waitForTimeout(1200);
   if (!o.emptyStore)
     await p.evaluate(async () => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         base = {
           clientTeam: "",
           closes: "",
@@ -194,7 +194,7 @@ async function world(o = {}) {
       });
       X.needs.push({ ...base, need: "Moonshine welder", client: "Invented client D", i: X.needs.length });
       X.save("needs");
-      await window.AppStore.flush();
+      await window.moonshine.AppStore.flush();
     });
   await p.goto(BASE + "?view=" + (o.view || "o01-needs") + "&nopdl=1&chrome=0", { waitUntil: "load" });
   await p.waitForTimeout(1600);
@@ -376,7 +376,7 @@ const sweep = p =>
   });
 const needState = p =>
   p.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       n = X.open;
     return {
       keys: Object.keys(n),
@@ -387,14 +387,14 @@ const needState = p =>
 await blk(async () => {
   const W = await world({ emptyStore: true }),
     p = W.p;
-  const n0 = await p.evaluate(() => window.O01X.needs.length);
+  const n0 = await p.evaluate(() => window.moonshine.O01X.needs.length);
   await p.click('[data-e29-start="1"]'); /* request 1 of the copy names no team: its card must show no empty label */
   await p.waitForTimeout(1300);
   for (let i = 0; i < 6 && !(await p.evaluate(() => !!document.querySelector(".o01nn-hero"))); i++) {
     await p.click("[data-s-next]", { timeout: 3000 }).catch(() => {});
     await p.waitForTimeout(700);
   }
-  await p.evaluate(() => window.APP.go("o01-needs"));
+  await p.evaluate(() => window.moonshine.APP.go("o01-needs"));
   await p.waitForTimeout(900);
   const c = await p.evaluate(() => {
     const a = document.querySelector(".o01nc");
@@ -434,7 +434,7 @@ await blk(async () => {
     [1280, 800]
   ]) {
     await p.setViewportSize({ width: w, height: h });
-    await p.evaluate(() => window.APP.go("o01-need"));
+    await p.evaluate(() => window.moonshine.APP.go("o01-need"));
     await p.waitForTimeout(900);
     for (const [k, tab] of [
       ["1", "brief"],
@@ -457,7 +457,7 @@ await blk(async () => {
     }
   }
   await p.setViewportSize({ width: 1440, height: 900 });
-  await p.evaluate(() => window.APP.go("o01-need"));
+  await p.evaluate(() => window.moonshine.APP.go("o01-need"));
   await p.waitForTimeout(700);
   await p.keyboard.press("2");
   await p.waitForTimeout(300);
@@ -480,8 +480,8 @@ await blk(async () => {
     await p.click("[data-s-next]", { timeout: 3000 }).catch(() => {});
     await p.waitForTimeout(700);
   }
-  const made = await p.evaluate(() => window.O01X.needs.length);
-  await p.evaluate(() => window.APP.go("o01-needs"));
+  const made = await p.evaluate(() => window.moonshine.O01X.needs.length);
+  await p.evaluate(() => window.moonshine.APP.go("o01-needs"));
   await p.waitForTimeout(900);
   const c = await p.evaluate(() => {
       const a = document.querySelector(".o01nc");
@@ -506,7 +506,7 @@ await blk(async () => {
     t: [...document.querySelectorAll("[data-s-bgrow] b")].map(e => e.innerText),
     c: (document.querySelector("[data-s-bgcount]") || {}).innerText
   }));
-  await p.evaluate(() => window.APP.go("o01-newneed"));
+  await p.evaluate(() => window.moonshine.APP.go("o01-newneed"));
   await p.waitForTimeout(1500);
   const w = await p.evaluate(() => ({
     t: [...document.querySelectorAll(".o01nn-rq b")].map(e => e.innerText),
@@ -539,7 +539,7 @@ await blk(async () => {
     sub: (document.querySelector(".o01nh .tt small") || {}).innerText || "",
     job: (document.querySelector('[data-tp="brief"] .ned-job') || {}).innerText || "",
     client: ((document.querySelector("[data-s-client]") || {}).innerText || "").replace(/\s+/g, " "),
-    boId: window.O01X.open.boId
+    boId: window.moonshine.O01X.open.boId
   }));
   say(
     /v-o01-need(\s|$)/.test(r.view) &&
@@ -588,8 +588,8 @@ await blk(async () => {
   const W = await world({ view: "o01-need" }),
     p = W.p;
   await p.evaluate(() => {
-    const X = window.O01X,
-      K = window.APP,
+    const X = window.moonshine.O01X,
+      K = window.moonshine.APP,
       t = X.needs[0],
       z = {};
     Object.keys(t).forEach(k => {
@@ -741,11 +741,11 @@ await blk(async () => {
     j
   );
   await p.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       i = X.needs.findIndex(x => x.need === "Moonshine welder");
     X.open = X.needs[i];
     X.ui.open = i;
-    window.APP.go("o01-need");
+    window.moonshine.APP.go("o01-need");
   });
   await p.waitForTimeout(1300);
   const a = await job(p);
@@ -762,8 +762,8 @@ await blk(async () => {
   const W = await world({ view: "o01-need", det: { "opportunity:101": { text: null, textFrom: null } } }),
     p = W.p;
   await p.evaluate(() => {
-    const X = window.O01X,
-      K = window.APP,
+    const X = window.moonshine.O01X,
+      K = window.moonshine.APP,
       t = X.needs[0],
       z = {};
     Object.keys(t).forEach(k => {

@@ -144,10 +144,10 @@ async function world(mode, w, h, db) {
   if (!db)
     await p.evaluate(
       async ns => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
         X.save("needs");
-        if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+        if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
       },
       MINE.map(x => ({ ...BASEN, ...x }))
     );
@@ -192,7 +192,7 @@ const badge = p =>
   });
 const needOf = (p, nm) =>
   p.evaluate(nm => {
-    const x = window.O01X.needs.find(v => v.need === nm);
+    const x = window.moonshine.O01X.needs.find(v => v.need === nm);
     return x ? { state: x.state, closed: x.closed === undefined ? "(none)" : x.closed } : null;
   }, nm);
 const toastTxt = p =>
@@ -439,7 +439,7 @@ for (const mode of MODES)
         tt
       );
       if (mode === "real") {
-        await p.evaluate(() => window.AppStore.flush());
+        await p.evaluate(() => window.moonshine.AppStore.flush());
         const find = (v, d) => {
             if (!v || typeof v !== "object" || d > 4) return null;
             if (Array.isArray(v)) {
@@ -708,14 +708,16 @@ for (const mode of MODES)
     });
     await blk(`${Z} C5 the need's page`, async () => {
       await p.evaluate(() => {
-        const X = window.O01X,
+        const X = window.moonshine.O01X,
           i = X.needs.findIndex(x => x.need === "Invented Need Alpha");
         X.needs[i].state = "running";
         delete X.needs[i].closed;
         X.save("needs");
       });
       await p.evaluate(() =>
-        window.O01NEED.open(window.O01NEED.key(window.O01X.needs.find(x => x.need === "Invented Need Alpha")))
+        window.moonshine.O01NEED.open(
+          window.moonshine.O01NEED.key(window.moonshine.O01X.needs.find(x => x.need === "Invented Need Alpha"))
+        )
       );
       await p.waitForTimeout(1200);
       const H = await p.evaluate(() => {
@@ -777,8 +779,10 @@ for (const mode of MODES)
     });
     await blk(`${Z} C11 reload`, async () => {
       if (mode === "sample")
-        await p.evaluate(() => window.AppStore && window.AppStore.flush && window.AppStore.flush());
-      else await p.evaluate(() => window.AppStore.flush());
+        await p.evaluate(
+          () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush()
+        );
+      else await p.evaluate(() => window.moonshine.AppStore.flush());
       await go(W, "o01-needs");
       await p.click('[data-s-tab="closed"]').catch(() => {});
       await p.waitForTimeout(400);
@@ -848,7 +852,7 @@ for (const mode of MODES)
       await p.click('[data-s-view="cards"]').catch(() => {});
       await p.waitForTimeout(300);
       const nm = await p.evaluate(() => {
-        const X = window.O01X,
+        const X = window.moonshine.O01X,
           cards = [...document.querySelectorAll("#view article.o01nc .tt b")].map(b => b.innerText),
           n = X.needs.find(v => v && v.state !== "closed" && v.state !== "paused" && cards.includes(v.need));
         if (!n) return null;
@@ -872,7 +876,7 @@ for (const mode of MODES)
       });
       const srch = () =>
         p.evaluate(() => {
-          const s = window.O01X.searches.find(v => v && v.name === "Invented running search");
+          const s = window.moonshine.O01X.searches.find(v => v && v.name === "Invented running search");
           return s ? { state: s.state, running: !!(s.run && s.run.running), status: s.run && s.run.status } : null;
         });
       const s0 = W.stops.length,

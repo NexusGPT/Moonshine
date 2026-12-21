@@ -1,7 +1,7 @@
 // node journeys/v3/drive-small-texts.mjs      sample data (the page's own invented copy), at 1440x900 and 1280x800
 // APP_BASE sets the app address. CAPS=<dir> writes one picture per point and size. Every address carries nostore=1 and nopdl=1.
 // S1 Home, card "Outreach funnel": no text of the card's head is cut, clipped or out of the card; no text of it is hidden.
-// S2 Table heads (the shared head of window.O01TABLE): a group that shows ONE column has no group label (one label only);
+// S2 Table heads (the shared head of window.moonshine.O01TABLE): a group that shows ONE column has no group label (one label only);
 //    a group of two or more columns keeps its label; every shown column keeps its label, and each sortable column its sort button.
 //    Checked on the Clients list (which sets oneLabel) for several counts of shown columns (changed with the Columns menu); the People head is printed as INFO.
 // S3 Clients list foot: the count and the sort only (no "drawn as you scroll").

@@ -187,7 +187,9 @@ const shot = async (pg, name) => {
 };
 /* the people of the table, drawn or not: the table draws a window of rows past 150 people (Part C) */
 const rows = pg =>
-  pg.evaluate(() => (document.querySelector("#view .o01tb.ppl") && window.O01SRT ? window.O01SRT.all().length : 0));
+  pg.evaluate(() =>
+    document.querySelector("#view .o01tb.ppl") && window.moonshine.O01SRT ? window.moonshine.O01SRT.all().length : 0
+  );
 const runLineText = pg =>
   pg.evaluate(() => {
     const l = document.querySelector("[data-run-line]");
@@ -203,7 +205,7 @@ const idle = async pg => {
 };
 const lastItem = pg =>
   pg.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       it = X.searches[X.searches.length - 1];
     return it ? JSON.parse(JSON.stringify({ run: it.run || null, count: it.count || null })) : null;
   });
@@ -230,7 +232,7 @@ const lastItem = pg =>
     const n = await rows(pg),
       it2 = await lastItem(pg);
     /* a reload reads the people back from the server */
-    await pg.evaluate(() => window.AppStore.flush());
+    await pg.evaluate(() => window.moonshine.AppStore.flush());
     const g0 = seen.length;
     await pg.reload({ waitUntil: "load" });
     let n2 = 0;

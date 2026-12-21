@@ -65,8 +65,8 @@ const head = pg =>
         title: t ? t.textContent : "",
         titleCut: t ? window.__cut(t) : true,
         fitClass: h.classList.contains("o01ds-h2"),
-        needs: ((window.O01X && window.O01X.needs) || []).length,
-        real: !!(window.O01X && window.O01X.real)
+        needs: ((window.moonshine.O01X && window.moonshine.O01X.needs) || []).length,
+        real: !!(window.moonshine.O01X && window.moonshine.O01X.real)
       };
     const w8 = (e, txt) => {
       const x = document.createElement(e.tagName);
@@ -234,8 +234,8 @@ for (const [W, H] of [
   /* the names of the test, each in its row */
   const set = names =>
     pg.evaluate(([m, c]) => {
-      const K = window.APP,
-        X = window.O01X;
+      const K = window.moonshine.APP,
+        X = window.moonshine.O01X;
       let j = 0;
       K.T.members.forEach(x => {
         if (!x.me && j < m.length) x.n = m[j++];
@@ -375,8 +375,8 @@ for (const [W, H] of [
   );
   if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, `dash-names-${W}.png`) });
   const five = await pg.evaluate(names => {
-    const K = window.APP,
-      X = window.O01X;
+    const K = window.moonshine.APP,
+      X = window.moonshine.O01X;
     if (X.needs.length < 5) return { needs: X.needs.length };
     X.needs.forEach((n, i) => {
       n.client = names[i % names.length];

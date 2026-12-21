@@ -9,9 +9,10 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const run = (ctx, f) => vm.runInContext(fs.readFileSync(path.join(HERE, f), "utf8"), ctx);
+const run = (ctx, f) => vm.runInContext(scriptOf(path.join(HERE, f)), ctx);
 /* the three page files in a context whose window holds the few parts they read at a load; X: the store's needs and searches; lists: the
    people search's lists (lists.js), when a test names them */
 function page({ defaultPlace, needs = [], searches = [], lists, wizard = false, asked = [], picker = false } = {}) {

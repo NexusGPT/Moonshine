@@ -125,7 +125,7 @@ const panel = pg =>
       : null;
   });
 const openP = (pg, person, opts) =>
-  pg.evaluate(([p, o]) => !!(window.AppCrmWrite && window.AppCrmWrite.open(p, o)), [person, opts]);
+  pg.evaluate(([p, o]) => !!(window.moonshine.AppCrmWrite && window.moonshine.AppCrmWrite.open(p, o)), [person, opts]);
 const settle = pg => pg.waitForTimeout(350);
 const pz = async pg => (await panel(pg)) || { kind: null, phase: null, text: "" };
 /* a click, hover or fill that, when its target is missing, is recorded as missing (the step that needs it then reads BAD) */
@@ -158,9 +158,9 @@ async function tap(pg, a, b, c) {
   await pg.waitForTimeout(1200);
   const at = await pg.evaluate(() => ({
     panel: !!document.querySelector("[data-bw-panel]"),
-    api: typeof (window.AppCrmWrite && window.AppCrmWrite.open)
+    api: typeof (window.moonshine.AppCrmWrite && window.moonshine.AppCrmWrite.open)
   }));
-  say(at.api === "function", "W1 window.AppCrmWrite.open is a function", at);
+  say(at.api === "function", "W1 window.moonshine.AppCrmWrite.open is a function", at);
   say(
     !at.panel && seen.get === 0 && seen.post.length === 0,
     "W1 never opens by itself: no panel, 0 GET, 0 POST after load",
@@ -190,7 +190,9 @@ async function tap(pg, a, b, c) {
   await tap(pg, "#chk-trigger");
   await settle(pg);
   const p2 = await pz(pg);
-  const nm = await pg.evaluate(() => window.APP && window.APP.P[0] && window.APP.P[0].name);
+  const nm = await pg.evaluate(
+    () => window.moonshine.APP && window.moonshine.APP.P[0] && window.moonshine.APP.P[0].name
+  );
   say(
     closed === null && p2 && p2.kind === "candidate" && p2.text.includes(String(nm).split(" ")[0]),
     "W1 a click on an element with data-crm-write opens the panel for that person",
@@ -215,7 +217,7 @@ async function tap(pg, a, b, c) {
     "W3 new candidate: the review, 22 fields will be written",
     p && p.text.slice(0, 120)
   );
-  const own = await pg.evaluate(() => window.APP && window.APP.H && window.APP.H.member);
+  const own = await pg.evaluate(() => window.moonshine.APP && window.moonshine.APP.H && window.moonshine.APP.H.member);
   say(
     p && p.text.includes(`Owner in the CRM: you (${own})`),
     "W4 the owner line reads 'Owner in the CRM: you' with the signed-in person (sample: the kit's member)",
@@ -430,7 +432,8 @@ async function tap(pg, a, b, c) {
     get: { mode: "real", enabled: false, reason: "Writing to the CRM is switched off on this server" }
   });
   await o.pg.evaluate(() => {
-    if (window.AppStore) window.AppStore.me = () => ({ userId: "u-1", email: "invented.recruiter@example.com" });
+    if (window.moonshine.AppStore)
+      window.moonshine.AppStore.me = () => ({ userId: "u-1", email: "invented.recruiter@example.com" });
   });
   await openP(o.pg, NEWP, { need: NEED });
   await settle(o.pg);

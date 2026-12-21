@@ -7,6 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { JSDOM } from "jsdom";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = new URL("../../../", import.meta.url);
 const read = f => readFileSync(new URL(f, ROOT), "utf8");
@@ -99,8 +100,9 @@ function load({
     searches: [{ name: "First search" }]
   };
   w.O01 = () => X;
-  w.eval(read("public/app/ui/words.js"));
-  w.eval(read("public/app/ui/screen-team.js"));
+  w.eval(scriptOf(new URL("public/app/ui/words.js", ROOT)));
+  w.eval(scriptOf(new URL("public/app/ui/screen-team.js", ROOT)));
+  w.eval(scriptOf(new URL("public/app/ui/team-list.js", ROOT)));
   const K = {
     esc,
     ic: () => "",

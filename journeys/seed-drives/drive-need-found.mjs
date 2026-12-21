@@ -197,7 +197,7 @@ async function page(o) {
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
 const flush = async P => {
-  await ev(P, () => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+  await ev(P, () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush());
   await P.pg.waitForTimeout(400);
 };
 const tap = async (P, sel, log) => {
@@ -443,7 +443,7 @@ const srch = (docs, at, size, extra) =>
 const needTab = async (docs, i, size, tab) => {
   const P = await page({ docs, size });
   const log = [];
-  await ev(P, i => window.O01NEED.open(i), i);
+  await ev(P, i => window.moonshine.O01NEED.open(i), i);
   await P.pg.waitForTimeout(1200);
   await tap(P, `#view [data-s-tab="${tab || "people"}"]`, log);
   await P.pg.waitForTimeout(500);
@@ -459,8 +459,8 @@ const needTab = async (docs, i, size, tab) => {
   const r = await ev(
     P,
     i => {
-      const K = window.APP,
-        X = window.O01X,
+      const K = window.moonshine.APP,
+        X = window.moonshine.O01X,
         n = X.needs[i],
         idOf = x => {
           const p = K.P[+x];
@@ -490,8 +490,8 @@ const needTab = async (docs, i, size, tab) => {
         ticked,
         tab: tn ? tn.textContent.trim() : null,
         side: sb ? sb.textContent.trim() : null,
-        count: window.O01NEED.count(n),
-        fig: window.O01FIG ? window.O01FIG.needCounts(K, n) : null,
+        count: window.moonshine.O01NEED.count(n),
+        fig: window.moonshine.O01FIG ? window.moonshine.O01FIG.needCounts(K, n) : null,
         lines,
         sourced: src ? { text: src.innerText.replace(/\s+/g, " ").trim(), tip: src.getAttribute("data-tip") } : null,
         legend: ((document.querySelector("#view .o01fleg") || {}).innerText || "").replace(/\s+/g, " ").trim(),
@@ -734,7 +734,9 @@ for (const size of SIZES) {
       for (const v of ["o01-dash", "o01-home", "o01-team"]) {
         const Q = await page({ docs: D, size, view: v });
         figs[v] = await ev(Q, () => {
-          const c = window.O01FIG && window.O01FIG.needCounts(window.APP, window.O01X.needs[1]);
+          const c =
+            window.moonshine.O01FIG &&
+            window.moonshine.O01FIG.needCounts(window.moonshine.APP, window.moonshine.O01X.needs[1]);
           return c ? c[0] : null;
         });
         if (Q.errs.length) figs[v + ":errs"] = Q.errs;
@@ -755,7 +757,7 @@ for (const size of SIZES) {
     /* acts on the person: remove found person 2 (tick, Remove), tick found person 3; a reload in the first order keeps both on the same people */
     {
       const { P, log } = await needTab(D, 1, size);
-      const idx = id => ev(P, id => window.APP.P.findIndex(p => p && p.id === id), id);
+      const idx = id => ev(P, id => window.moonshine.APP.P.findIndex(p => p && p.id === id), id);
       const i2 = await idx("pdl-inv-f2");
       await tap(P, `#view input[data-t-tick="${i2}"]`, log);
       await tap(P, '#view [data-t-menu="rm"]', log);
@@ -764,7 +766,7 @@ for (const size of SIZES) {
       const D2 = merge(D, P);
       await P.ctx.close();
       const { P: P2, log: l2 } = await needTab(D2, 1, size);
-      const i3 = await ev(P2, () => window.APP.P.findIndex(p => p && p.id === "pdl-inv-f3"));
+      const i3 = await ev(P2, () => window.moonshine.APP.P.findIndex(p => p && p.id === "pdl-inv-f3"));
       await tap(P2, `#view input[data-t-tick="${i3}"]`, l2);
       await tap(P2, '#view [data-s-tab="brief"]', l2);
       await flush(P2);
@@ -784,7 +786,7 @@ for (const size of SIZES) {
       await P3.ctx.close();
       /* add to a sequence (ticked, the bar's sequence button): the mark is kept on the person's line of "data", which holds no found field (stored once, in x.found) */
       const { P: P4, log: l4 } = await needTab(reorder(D3, ORDER), 1, size);
-      const i4 = await ev(P4, () => window.APP.P.findIndex(p => p && p.id === "pdl-inv-f4"));
+      const i4 = await ev(P4, () => window.moonshine.APP.P.findIndex(p => p && p.id === "pdl-inv-f4"));
       for (const t of await ev(P4, () =>
         [...document.querySelectorAll("#view input[data-t-tick]")].filter(i => i.checked).map(i => i.dataset.tTick)
       ))
@@ -798,7 +800,7 @@ for (const size of SIZES) {
       await P4.ctx.close();
       const { P: P5, r: r5 } = await needTab(reorder(D5, OTHER), 1, size);
       const seq = await ev(P5, () => {
-        const p = window.APP.P.find(q => q && q.id === "pdl-inv-f4");
+        const p = window.moonshine.APP.P.find(q => q && q.id === "pdl-inv-f4");
         return p ? { o01seq: p.o01seq || null, name: p.name } : null;
       });
       say(
@@ -858,7 +860,7 @@ for (const size of SIZES) {
     {
       const P = await page({ docs: D, size, ask: true });
       const log = [];
-      await ev(P, () => window.O01NEED.open(1));
+      await ev(P, () => window.moonshine.O01NEED.open(1));
       await P.pg.waitForTimeout(1000);
       await tap(P, '#view [data-s-tab="searches"]', log);
       await tap(P, "#view [data-s-runnow]", log);
@@ -1001,7 +1003,7 @@ for (const size of SIZES) {
         const row = [...document.querySelectorAll("#view [data-t-row], #view .o01tr")].find(x =>
           /Invented F1\b/.test(x.innerText)
         );
-        const p = window.APP.P.find(q => q && q.id === "pdl-inv-f1");
+        const p = window.moonshine.APP.P.find(q => q && q.id === "pdl-inv-f1");
         return {
           row: row ? row.innerText.replace(/\s+/g, " ").trim().slice(0, 300) : null,
           seen: row
@@ -1038,7 +1040,7 @@ for (const size of SIZES) {
     }
     {
       const P0 = await page({ docs: D, size });
-      const pi = await ev(P0, () => window.APP.P.findIndex(p => p && p.id === "pdl-inv-f1"));
+      const pi = await ev(P0, () => window.moonshine.APP.P.findIndex(p => p && p.id === "pdl-inv-f1"));
       await P0.ctx.close();
       const P = await page({ docs: D, size, view: "o01-person", arg: "p=" + pi, wait: 2000 });
       await shot(P, `w4-person-${Z}`);
@@ -1088,7 +1090,7 @@ for (const size of SIZES) {
       D.data.d.people.push(zz);
       D["x.needs"].d[1].added = [{ who: "bo:bo-inv-1", id: "inv-m1", mode: "real", status: "Kept", s: 1 }];
       const { P, r, log } = await needTab(D, 1, size);
-      const i1 = await ev(P, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
+      const i1 = await ev(P, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
       await tap(P, `#view input[data-t-tick="${i1}"]`, log);
       await tap(P, "#view [data-s-bseq]", log);
       await reason(P);
@@ -1192,7 +1194,7 @@ for (const size of SIZES) {
       const t = await toast(P);
       await P.pg.waitForTimeout(800); /* no flush: the refused document stays waiting in the store */
       const mem = await ev(P, () =>
-        (window.O01X.needs[1].added || []).map(a => (a && typeof a === "object" ? a.who || "id:" + a.id : a))
+        (window.moonshine.O01X.needs[1].added || []).map(a => (a && typeof a === "object" ? a.who || "id:" + a.id : a))
       );
       const ad = [...(P.puts["x.needs"] ? addedOf(P.puts, 1).map(who) : []), ...(Array.isArray(mem) ? mem : [])],
         btn = await ev(P, () => !!document.querySelector("aside.o01sr-pp footer [data-sr-add]"));
@@ -1273,7 +1275,7 @@ for (const size of SIZES) {
       D["x.needs"].d[1].added = [{ who: "bo:bo-inv-2", id: "inv-m2", mode: "real", status: "Kept", s: 1 }];
       D["x.needs"].d[1].gone = ["bo:bo-inv-2"];
       const P0 = await page({ docs: D, size });
-      const pi = await ev(P0, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-2"));
+      const pi = await ev(P0, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-2"));
       await P0.ctx.close();
       const P = await page({ docs: D, size, view: "o01-person", arg: "p=" + pi });
       const log = [];
@@ -1310,7 +1312,7 @@ for (const size of SIZES) {
       }));
       D["ui.table"] = { v: 1, d: { need: { gone: [1] } } };
       const { P, r, log } = await needTab(D, 1, size);
-      const i1 = await ev(P, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
+      const i1 = await ev(P, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
       await tap(P, `#view input[data-t-tick="${i1}"]`, log);
       await tap(P, '#view [data-s-tab="brief"]', log);
       await flush(P);
@@ -1376,7 +1378,7 @@ for (const size of SIZES) {
         e1 = P.errs.slice();
       await P.ctx.close();
       const { P: P2, log: l2 } = await needTab(D2, 1, size);
-      const i1 = await ev(P2, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
+      const i1 = await ev(P2, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
       await tap(P2, `#view input[data-t-tick="${i1}"]`, l2);
       await tap(P2, "#view [data-s-bseq]", l2);
       await reason(P2);
@@ -1387,7 +1389,10 @@ for (const size of SIZES) {
       const { P: P3, r } = await needTab(D3, 1, size);
       const n1 = (r.rows || []).filter(x => x === "pdl-inv-f1").length,
         pers = await ev(P3, () =>
-          window.APP.P.filter(p => p && p.id === "pdl-inv-f1").map(p => ({ name: p.name, o01st: p.o01st || null }))
+          window.moonshine.APP.P.filter(p => p && p.id === "pdl-inv-f1").map(p => ({
+            name: p.name,
+            o01st: p.o01st || null
+          }))
         );
       say(
         lines.length === 1 &&
@@ -1434,13 +1439,13 @@ for (const size of SIZES) {
       await flush(P);
       const loadPuts = P.putLog.filter(k => k === "data" || /^x\.found/.test(k));
       const pers = await ev(P, () =>
-        window.APP.P.filter(p => p && p.id === "pdl-inv-f1").map(p => ({
+        window.moonshine.APP.P.filter(p => p && p.id === "pdl-inv-f1").map(p => ({
           name: p.name,
           o01st: p.o01st || null,
           o01seq: p.o01seq || null
         }))
       );
-      const i1 = await ev(P, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
+      const i1 = await ev(P, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-1"));
       await tap(P, `#view input[data-t-tick="${i1}"]`, log);
       await tap(P, "#view [data-s-bseq]", log);
       await reason(P);
@@ -1534,18 +1539,18 @@ for (const size of SIZES) {
     /* sample mode as today: need 0 lists the sample's ten people; an add on the sample search screen stores no found person */
     const P = await page({ sample: true, docs: {}, size });
     const log = [];
-    await ev(P, () => window.O01NEED.open(0));
+    await ev(P, () => window.moonshine.O01NEED.open(0));
     await P.pg.waitForTimeout(1000);
     await tap(P, '#view [data-s-tab="people"]', log);
     const r = await ev(P, () => {
-      const K = window.APP,
-        n = window.O01X.needs[0];
+      const K = window.moonshine.APP,
+        n = window.moonshine.O01X.needs[0];
       const tn = document.querySelector('#view [data-s-tn="people"]');
       return {
-        real: window.O01X.real,
+        real: window.moonshine.O01X.real,
         rows: document.querySelectorAll("#view .o01tb.ppl [data-t-row]").length,
         tab: tn ? tn.textContent.trim() : null,
-        count: window.O01NEED.count(n)
+        count: window.moonshine.O01NEED.count(n)
       };
     });
     say(

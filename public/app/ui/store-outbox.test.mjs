@@ -9,9 +9,10 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SRC = fs.readFileSync(process.env.STORE_FILE || path.join(HERE, "store.js"), "utf8");
+const SRC = scriptOf(process.env.STORE_FILE || path.join(HERE, "store.js"));
 const SHELL = fs.readFileSync(path.join(HERE, "shell.js"), "utf8");
 const KEY = "ui.invented",
   MIN = 60000;

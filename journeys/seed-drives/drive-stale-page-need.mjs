@@ -180,7 +180,10 @@ const go = async (p, view, extra) => {
   await p.goto(REALB + `?view=${view}&nopdl=1&chrome=0${extra || ""}`, { waitUntil: "load" });
   await p.waitForTimeout(1200);
 };
-const flush = p => p.evaluate(() => (window.AppStore && window.AppStore.flush ? window.AppStore.flush() : null));
+const flush = p =>
+  p.evaluate(() =>
+    window.moonshine.AppStore && window.moonshine.AppStore.flush ? window.moonshine.AppStore.flush() : null
+  );
 const dbNeeds = DB => ((DB.docs["x.needs"] || {}).d || []).map(x => (x ? x.need : null));
 const dbSearches = DB =>
   ((DB.docs["x.searches"] || {}).d || []).filter(Boolean).map(s => ({ name: s.name, need: s.need, way: s.way }));
@@ -204,7 +207,7 @@ const T = '#view [data-tp="searches"]';
   const p = await page(ctx, DB, bag);
   await go(p, "o01-home");
   const r = await p.evaluate(() => {
-    const M = window.AppStore.merge,
+    const M = window.moonshine.AppStore.merge,
       N = k => ({ need: "Invented " + k, client: "Invented Client" }),
       L = (a, z) => Array.from({ length: z - a }, (_, i) => N(a + i));
     const nine = L(0, 9),
@@ -273,7 +276,7 @@ for (const [w, h] of SIZES) {
   await blk(`${Z} setup`, async () => {
     await go(A, "o01-home");
     await A.evaluate(async ns => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
       X.save("needs");
       X.ui.open = 8;
@@ -303,14 +306,18 @@ for (const [w, h] of SIZES) {
         }
       );
       X.save("searches");
-      const P = window.AppStore.get("ui.needpage", { fold: false, cal: {} }, 1);
+      const P = window.moonshine.AppStore.get("ui.needpage", { fold: false, cal: {} }, 1);
       P.cal = { "0": { at: "2026-12-08", by: "invented" }, "8": { at: "2026-12-08", by: "invented" } };
-      window.AppStore.save("ui.needpage");
+      window.moonshine.AppStore.save("ui.needpage");
       /* job 3: pointers inside the object-shaped documents: a conversation of x.inbox and a sequence of x.sequences on need 1 (place 0), one on need 9 (place 8) */
-      const I = window.AppStore.get("x.inbox", () => ({ c: {} }), 1);
+      const I = window.moonshine.AppStore.get("x.inbox", () => ({ c: {} }), 1);
       I.c = { ...(I.c || {}), "inv-t1": { status: "waiting", need: 0 }, "inv-t9": { status: "waiting", need: 8 } };
-      window.AppStore.save("x.inbox");
-      const S = window.AppStore.get("x.sequences", () => ({ list: [], enrolled: {}, runs: {}, tests: [] }), 1);
+      window.moonshine.AppStore.save("x.inbox");
+      const S = window.moonshine.AppStore.get(
+        "x.sequences",
+        () => ({ list: [], enrolled: {}, runs: {}, tests: [] }),
+        1
+      );
       S.list = [
         ...(S.list || []),
         {
@@ -323,13 +330,13 @@ for (const [w, h] of SIZES) {
           people: 0
         }
       ];
-      window.AppStore.save("x.sequences");
-      await window.AppStore.flush();
+      window.moonshine.AppStore.save("x.sequences");
+      await window.moonshine.AppStore.flush();
     }, NINE);
     await go(A, "o01-needs"); /* A now holds the 9 needs, read from the store */
     await A.evaluate(() => {
-      window.AppStore.get("x.inbox", () => ({ c: {} }), 1);
-      window.AppStore.get("x.sequences", () => ({ list: [] }), 1);
+      window.moonshine.AppStore.get("x.inbox", () => ({ c: {} }), 1);
+      window.moonshine.AppStore.get("x.sequences", () => ({ list: [] }), 1);
     }); /* read as the inbox and sequences screens read them */
     const B = await page(ctx, DB, bag);
     await go(B, "o01-needs");
@@ -339,7 +346,7 @@ for (const [w, h] of SIZES) {
       const r = await fetch("/api/v3/state/x.needs", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.AppStore.gen })
+        body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.moonshine.AppStore.gen })
       });
       return r.status;
     });
@@ -347,7 +354,7 @@ for (const [w, h] of SIZES) {
     say(
       st === 200 &&
         dbNeeds(DB).length === 0 &&
-        (await A.evaluate(() => window.O01X.needs.filter(Boolean).length)) === 9,
+        (await A.evaluate(() => window.moonshine.O01X.needs.filter(Boolean).length)) === 9,
       `${Z} setup: A read 9 needs, then the store lost them (B wrote an empty list)`,
       { st, db: dbNeeds(DB).length }
     );
@@ -355,14 +362,14 @@ for (const [w, h] of SIZES) {
   let made = null;
   await blk(`${Z} wizard`, async () => {
     await A.evaluate(() => {
-      window.O01NNPICK = {
+      window.moonshine.O01NNPICK = {
         id: "opportunity:9301",
         t: "Invented junior contract engineer",
         c: "Invented Client Nine",
         d: "Received 8 December",
         place: "Brussels"
       };
-      window.APP.go("o01-newneed");
+      window.moonshine.APP.go("o01-newneed");
     });
     await A.waitForTimeout(1200);
     const stp = () => A.evaluate(() => (document.querySelector("#view .scr .o01nn") || {}).dataset?.step || "none");
@@ -384,7 +391,7 @@ for (const [w, h] of SIZES) {
     await flush(A);
     await A.waitForTimeout(600);
     made = await A.evaluate(() => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         n = X.open;
       return { need: n && n.need, inList: X.needs.indexOf(n), place: X.ui.open, cur: document.body.dataset.cur };
     });
@@ -475,14 +482,14 @@ for (const [w, h] of SIZES) {
   });
   await blk(`${Z} screens with no need`, async () => {
     for (const v of ["o01-searches", "o01-home", "o01-inbox", "o01-sequences", "o01-needs"]) {
-      await A.evaluate(v => window.APP.go(v), v);
+      await A.evaluate(v => window.moonshine.APP.go(v), v);
       await A.waitForTimeout(900);
     }
     const r = await A.evaluate(() => ({
       cur: document.body.dataset.cur,
       view: ((document.querySelector("#view .scr") || {}).innerText || "").length
     }));
-    await A.evaluate(() => window.APP.go("o01-searches"));
+    await A.evaluate(() => window.moonshine.APP.go("o01-searches"));
     await A.waitForTimeout(900);
     const sr = await A.evaluate(() => ({
       cur: document.body.dataset.cur,
@@ -519,7 +526,7 @@ const geo = p =>
       br = R(bx),
       hr = R(hd),
       lr = R(ln),
-      X = window.O01X;
+      X = window.moonshine.O01X;
     return {
       cur: document.body.dataset.cur,
       scr: s ? s.className.replace(/\s+/g, " ").trim() : null,
@@ -544,12 +551,12 @@ for (const [w, h] of SIZES) {
   await blk(`${Z} setup`, async () => {
     await go(A, "o01-home");
     await A.evaluate(async ns => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
       X.save("needs");
       X.ui.open = 8;
       X.save("ui");
-      await window.AppStore.flush();
+      await window.moonshine.AppStore.flush();
     }, NINE);
     await go(A, "o01-need");
     const B = await page(ctx, DB, bag);
@@ -560,15 +567,15 @@ for (const [w, h] of SIZES) {
       await fetch("/api/v3/state/x.needs", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.AppStore.gen })
+        body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.moonshine.AppStore.gen })
       });
     });
     await B.close();
     await A.evaluate(async () => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       X.open.state = "paused";
       X.save("needs");
-      await window.AppStore.flush();
+      await window.moonshine.AppStore.flush();
     });
     await A.waitForTimeout(900);
     say(
@@ -605,7 +612,7 @@ for (const [w, h] of SIZES) {
       c
     );
     say(a.openStored !== false, `${Z} A shows no need that is not stored (its open need is stored, or none)`, a);
-    await A.evaluate(() => window.APP.go("o01-need"));
+    await A.evaluate(() => window.moonshine.APP.go("o01-need"));
     await A.waitForTimeout(1500);
     const a2 = await geo(A);
     await shot(A, `stale-need-address-${z}`);

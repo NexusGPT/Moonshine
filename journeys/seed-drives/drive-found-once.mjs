@@ -96,9 +96,9 @@ async function run(label, seedData) {
 const lines = (p, id) =>
   p.evaluate(
     id =>
-      !window.APP
+      !window.moonshine.APP
         ? "no app"
-        : window.APP.P.filter(x => x && String(x.id) === id).map(x => ({ xf: !!x.xf, pdl: !!x.pdl })),
+        : window.moonshine.APP.P.filter(x => x && String(x.id) === id).map(x => ({ xf: !!x.xf, pdl: !!x.pdl })),
     id
   );
 /* path 1: two adds of one id that overlap */
@@ -106,7 +106,7 @@ const lines = (p, id) =>
   const { p, ctx } = await run("overlap");
   const P1 = PERSON(1);
   const r = await p.evaluate(async P1 => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     if (!X.real) return { real: false };
     const a = X.keepFound(P1, { search: "Invented search A" }),
       b2 = X.keepFound(P1, { search: "Invented search B" });
@@ -126,11 +126,11 @@ const lines = (p, id) =>
   const P2 = PERSON(2);
   const { p, ctx } = await run("pdl-line");
   await p.evaluate(P2 => {
-    window.APP.P.push({ ...P2 });
+    window.moonshine.APP.P.push({ ...P2 });
   }, P2); /* the older line of the id as a store written before the found records holds it: pdl true, no xf */
   const before = await lines(p, P2.id);
   const r = await p.evaluate(async P2 => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     const x = await X.keepFound(P2, { search: "Invented search C" });
     return { got: !!x };
   }, P2);

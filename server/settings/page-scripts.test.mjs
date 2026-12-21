@@ -10,7 +10,15 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
-const scriptsOf = file => [...readFileSync(file, "utf8").matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map(m => m[1]);
+/* a page's scripts in order; main.js stands for the app's modules, which it starts in the order of its imports */
+const modulesOf = file =>
+  [...readFileSync(file, "utf8").matchAll(/^import \{ start as \w+ \} from "([^"]+)";$/gm)].map(m =>
+    m[1].replace(/^\.\//, "")
+  );
+const scriptsOf = file =>
+  [...readFileSync(file, "utf8").matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].flatMap(m =>
+    m[1] === "main.js" ? modulesOf(path.join(path.dirname(file), "main.js")) : [m[1]]
+  );
 const pages = (dir, out = []) => {
   for (const name of readdirSync(dir)) {
     const p = path.join(dir, name);

@@ -18,8 +18,8 @@ try {
     say(errs.length === 0, `${view}: loads with no page error`, errs.slice(0, 2));
     if (view === "o01-need") {
       const r = await p.evaluate(() => {
-        const K = window.APP,
-          X = window.O01X || window.O01(K),
+        const K = window.moonshine.APP,
+          X = window.moonshine.O01X || window.moonshine.O01(K),
           M = X.model;
         const seed = K.P.map(q => q.score);
         const fake = {
@@ -62,7 +62,7 @@ try {
         });
         M.decide(fake);
         return {
-          has: !!window.AppDecide,
+          has: !!window.moonshine.AppDecide,
           seed,
           lines,
           nd,

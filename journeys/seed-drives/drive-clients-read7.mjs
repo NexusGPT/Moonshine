@@ -119,14 +119,14 @@ for (const mode of ["sample", "real"])
       await pg.goto(url, { waitUntil: "load" });
       await settle(pg);
       await pg.waitForTimeout(1500);
-      const mm = await pg.evaluate(() => window.O01COPY.mode);
+      const mm = await pg.evaluate(() => window.moonshine.O01COPY.mode);
       say(mm === mode, "the address is in " + mode + " mode", mm);
 
       /* ---------- the keys of one action as the page receives it ---------- */
       const keys = await pg.evaluate(async () => {
-        const a = await window.O01COPY.clients({ limit: 60, sort: "lastContact", dir: "desc" });
+        const a = await window.moonshine.O01COPY.clients({ limit: 60, sort: "lastContact", dir: "desc" });
         for (const c of a.clients || []) {
-          const r = await window.O01COPY.client({ id: c.id });
+          const r = await window.moonshine.O01COPY.client({ id: c.id });
           const x = r && r.activity && r.activity.rows && r.activity.rows[0];
           if (x)
             return {
@@ -145,7 +145,7 @@ for (const mode of ["sample", "real"])
 
       /* ---------- point 1: the CRM tile and the strip ---------- */
       const st = await pg.evaluate(async () => {
-        const s = await window.O01COPY.status();
+        const s = await window.moonshine.O01COPY.status();
         return s && s.logos ? s.logos : null;
       });
       await pg
@@ -261,14 +261,19 @@ for (const mode of ["sample", "real"])
           let off = 0,
             t = 0;
           do {
-            const r = await window.O01COPY.clients({ limit: 200, offset: off, sort: "lastContact", dir: "desc" });
+            const r = await window.moonshine.O01COPY.clients({
+              limit: 200,
+              offset: off,
+              sort: "lastContact",
+              dir: "desc"
+            });
             if (!r || r.available === false) break;
             t = r.total;
             all.push(...r.clients);
             off += 200;
           } while (off < t && !real);
           for (const c of all.slice(0, real ? 120 : 600)) {
-            const rec = await window.O01COPY.client({ id: c.id });
+            const rec = await window.moonshine.O01COPY.client({ id: c.id });
             out.scanned++;
             if (!rec || !rec.client) continue;
             const e = exp(rec),
@@ -322,7 +327,7 @@ for (const mode of ["sample", "real"])
           { timeout: 30000 }
         );
         await pg.waitForTimeout(400);
-        const exp = await pg.evaluate(async ({ E, id }) => eval(E)(await window.O01COPY.client({ id })), {
+        const exp = await pg.evaluate(async ({ E, id }) => eval(E)(await window.moonshine.O01COPY.client({ id })), {
           E: EXPECT,
           id: c.id
         });

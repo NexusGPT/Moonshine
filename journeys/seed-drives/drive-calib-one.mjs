@@ -115,11 +115,11 @@ say(
 await p.goto(`${BASE}?view=o01-newneed&chrome=0&nostore=1&nopdl=1`, { waitUntil: "load" });
 await p.waitForTimeout(1500);
 const cal = await p.evaluate(() => {
-  const X = window.O01X;
+  const X = window.moonshine.O01X;
   return ((X && X.needs) || [])
     .filter(Boolean)
     .map(nd => {
-      const c = window.O01NNCAL ? window.O01NNCAL(nd.client, nd.clientTeam) : null;
+      const c = window.moonshine.O01NNCAL ? window.moonshine.O01NNCAL(nd.client, nd.clientTeam) : null;
       return c ? { k: c.k, s: c.s } : null;
     })
     .filter(Boolean);

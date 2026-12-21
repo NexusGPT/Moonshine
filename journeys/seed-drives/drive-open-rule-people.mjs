@@ -163,8 +163,8 @@ async function world(mode, w, h) {
   await go(W, "o01-home");
   await p.evaluate(
     async ({ ns, ps, bn }) => {
-      const X = window.O01X,
-        ST = window.AppStore;
+      const X = window.moonshine.O01X,
+        ST = window.moonshine.AppStore;
       ns.forEach(x => X.needs.push({ ...bn, ...x, i: X.needs.length }));
       X.save("needs");
       const my = ST.get("ui.people", { person: null, w: null, removed: {}, crm: [], seq: [], dups: {} }, 1);
@@ -192,10 +192,10 @@ async function figures(W) {
   const p = W.p;
   await go(W, "o01-people");
   await p.evaluate(() => {
-    const T = window.O01PEOPLE && window.O01PEOPLE.T;
+    const T = window.moonshine.O01PEOPLE && window.moonshine.O01PEOPLE.T;
     if (T && T.state && T.state.hide && T.state.hide.delete) {
       ["count", "best", "status"].forEach(c => T.state.hide.delete(c));
-      window.APP.redraw();
+      window.moonshine.APP.redraw();
     }
   });
   await p.waitForTimeout(700);
@@ -226,7 +226,7 @@ async function figures(W) {
         };
       });
       return {
-        kp: window.APP.P.filter(x => x && /^inv-op-/.test(x.id)).length,
+        kp: window.moonshine.APP.P.filter(x => x && /^inv-op-/.test(x.id)).length,
         rows: document.querySelectorAll(".o01pp-page [data-t-row]").length,
         page: !!document.querySelector(".o01pp-page"),
         tile: tile ? (tile.querySelector("small") || {}).innerText : null,
@@ -287,7 +287,7 @@ const today = p =>
   });
 async function closeData(W) {
   await W.p.evaluate(async nm => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       x = X.needs.find(v => v.need === nm),
       d = new Date(),
       iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -302,7 +302,7 @@ async function closeData(W) {
     };
     x.state = "closed";
     X.save("needs");
-    if (window.AppStore.flush) await window.AppStore.flush();
+    if (window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
   }, A);
 }
 async function closePopup(W) {
@@ -320,17 +320,17 @@ async function closePopup(W) {
   await p.click(".o01nx-ov footer .btn.pri");
   await p.waitForTimeout(600);
   await p.evaluate(async () => {
-    if (window.AppStore.flush) await window.AppStore.flush();
+    if (window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
   });
 }
 async function reopen(W) {
   await W.p.evaluate(async nm => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       x = X.needs.find(v => v.need === nm);
     x.state = (x.closed && x.closed.was) || "running";
     delete x.closed;
     X.save("needs");
-    if (window.AppStore.flush) await window.AppStore.flush();
+    if (window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
   }, A);
 }
 async function blk(name, f) {
@@ -368,7 +368,7 @@ for (const mode of MODES)
       if (mode === "sample" && w === 1440) await closePopup(W);
       else await closeData(W);
       const st = await p.evaluate(nm => {
-        const x = window.O01X.needs.find(v => v.need === nm);
+        const x = window.moonshine.O01X.needs.find(v => v.need === nm);
         return x && x.state;
       }, A);
       say(

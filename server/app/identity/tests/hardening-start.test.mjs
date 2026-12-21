@@ -317,11 +317,15 @@ test("round 3: the root address opens the app: GET / sends to the app's first pa
   assert.equal(first.status, 200);
   assert.match(String(first.headers.get("content-type")), /text\/html/);
   assert.equal(/UI bundle not built/.test(page), false, "the placeholder page instead of the app");
-  /* old value: /<script src="screen-welcome\.js"><\/script>/ (that file is removed: nothing reached it once the gate sends a session
-     with no team to Welcome's "Name your team"); the page's own shell.js line marks the app's first page in its place */
+  /* the app's first page loads its modules through main.js, versioned, after the import map that versions each module */
   assert.match(
     page,
-    /<script src="shell\.js(\?v=[0-9a-f]+)?"><\/script>/,
+    /<script type="module" src="main\.js(\?v=[0-9a-f]+)?"><\/script>/,
     "the app's own first page (public/app/ui/index.html)"
-  ); /* the server versions the address: shell.js?v=<hash> */
+  );
+  assert.match(
+    page,
+    /<script type="importmap">\{"imports":\{"\/app\/ui\/[^"]+\.js":"\/app\/ui\/[^"]+\.js\?v=[0-9a-f]{10}"/,
+    "the page's import map versions its modules"
+  );
 });

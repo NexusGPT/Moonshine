@@ -1,5 +1,5 @@
 // node drive-pdl-store.mjs   People Data Labs records in the store (T1, T2) and the judge request (T3). Invented people only.
-// T1 (nostore=1): one real search answer of 5 records the size of the vendor's example is applied with window.O01PDL.apply, then the stored
+// T1 (nostore=1): one real search answer of 5 records the size of the vendor's example is applied with window.moonshine.O01PDL.apply, then the stored
 //    search is copied 40 times inside the shared document of searches, as 40 searches would store it. Measured: the shared document under
 //    200 KB, and no document over 1 MB.
 // T2 and T3 need the store on: the page is opened with nopdl=1 and the state routes are answered by this test from its own memory
@@ -197,7 +197,7 @@ const runAndApply = async pg => {
   await pg.click("[data-c-run]");
   await pg.waitForTimeout(500);
   const ok = await pg.evaluate(
-    f => window.O01PDL.apply({ source: "people-data-labs", live: true, total: 5, cap: 5, people: f }),
+    f => window.moonshine.O01PDL.apply({ source: "people-data-labs", live: true, total: 5, cap: 5, people: f }),
     people
   );
   await pg.waitForTimeout(700);
@@ -246,8 +246,8 @@ const shows = r =>
   const o = await open("nostore=1&state=confirm");
   say((await runAndApply(o.pg)) === true, "T1 the answer of 5 records is applied");
   const m = await o.pg.evaluate(() => {
-    const ST = window.AppStore,
-      X = window.O01X,
+    const ST = window.moonshine.AppStore,
+      X = window.moonshine.O01X,
       all = X.searches,
       it = all.find(s => s && Array.isArray(s.pdlPeople) && s.pdlPeople.length);
     if (!it) return { found: false };
@@ -295,7 +295,7 @@ let firstPuts = [],
 {
   const o = await open("nopdl=1&state=confirm", DB);
   await runAndApply(o.pg);
-  await o.pg.evaluate(() => window.AppStore.flush());
+  await o.pg.evaluate(() => window.moonshine.AppStore.flush());
   await o.pg.waitForTimeout(600);
   firstPuts = o.puts.map(p => p.key);
   again = new URL(o.pg.url()).search; /* the page keeps the open search in its address: a reload opens it */
@@ -354,7 +354,7 @@ say(
     r
   );
   say(o.errs.length === 0, "T2 old search: no page error", o.errs.slice(0, 2));
-  await o.pg.evaluate(() => window.AppStore.flush());
+  await o.pg.evaluate(() => window.moonshine.AppStore.flush());
   await o.pg.waitForTimeout(400);
   const moved = ((OLD["x.searches"] || {}).d || []).find(s => s && s.pdlPeople);
   say(
@@ -370,7 +370,7 @@ say(
   const o = await open("nopdl=1&state=confirm", {});
   await runAndApply(o.pg);
   const setup = await o.pg.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       c = X.model.crit[0];
     X.model.rules[c.id] = {
       parts: [
@@ -387,9 +387,9 @@ say(
         }
       ]
     };
-    return { crit: c.id, critOK: !!X.critOK(), people: window.O01PDL.people().length };
+    return { crit: c.id, critOK: !!X.critOK(), people: window.moonshine.O01PDL.people().length };
   });
-  await o.pg.evaluate(() => window.O01X.judge(window.O01PDL.people(), window.O01X.open));
+  await o.pg.evaluate(() => window.moonshine.O01X.judge(window.moonshine.O01PDL.people(), window.moonshine.O01X.open));
   await o.pg.waitForTimeout(1500);
   const bodies = o.judge;
   say(bodies.length > 0, "T3 the page sent the judge route at least one request for the people found", {
@@ -485,7 +485,8 @@ say(
   const vers = Object.fromEntries(want.map(k => [k, D2[k] && D2[k].v])),
     stored = Object.fromEntries(want.map(k => [k, JSON.stringify(D2[k] && D2[k].d)]));
   const diff = await o.pg.evaluate(
-    ([keys, vers, stored]) => keys.filter(k => JSON.stringify(window.AppStore.get(k, null, vers[k])) !== stored[k]),
+    ([keys, vers, stored]) =>
+      keys.filter(k => JSON.stringify(window.moonshine.AppStore.get(k, null, vers[k])) !== stored[k]),
     [want, vers, stored]
   );
   say(diff.length === 0, "U3 every other document is held by the page with its stored value", {
@@ -524,8 +525,8 @@ say(
   );
   say(asked2 === 1 && shows(r2), "U2 a second open makes no request", { asked2 });
   await o.pg.evaluate(() => {
-    window.O01X.save("searches");
-    return window.AppStore.flush();
+    window.moonshine.O01X.save("searches");
+    return window.moonshine.AppStore.flush();
   });
   await o.pg.waitForTimeout(400);
   const pb = o.putBodies.filter(x => x.key === "x.searches");
@@ -607,7 +608,7 @@ say(
     { id: "spot", inc: ["Open to work"], exc: [] },
     { id: "rules", inc: [], exc: ["Works at the client"] }
   ];
-  const body = await o.pg.evaluate(c => window.O01PDL.body(c), crit);
+  const body = await o.pg.evaluate(c => window.moonshine.O01PDL.body(c), crit);
   const f = (body && body.criteria && body.criteria.fields) || null;
   say(
     !!f && ["titles", "loc", "years", "yrsco", "pastco", "school", "level", "csize", "spot"].every(id => f[id]),
@@ -651,7 +652,7 @@ say(
   await o.pg.waitForTimeout(500);
   await o.pg.evaluate(
     f2 =>
-      window.O01PDL.apply({
+      window.moonshine.O01PDL.apply({
         source: "people-data-labs",
         live: true,
         total: 5,
@@ -679,7 +680,14 @@ say(
   await o.pg.waitForTimeout(500);
   await o.pg.evaluate(
     f2 =>
-      window.O01PDL.apply({ source: "people-data-labs", live: true, total: 5, cap: 5, people: f2, notSearched: [] }),
+      window.moonshine.O01PDL.apply({
+        source: "people-data-labs",
+        live: true,
+        total: 5,
+        cap: 5,
+        people: f2,
+        notSearched: []
+      }),
     people
   );
   await o.pg.waitForTimeout(700);
@@ -695,7 +703,7 @@ say(
   await o.pg.waitForTimeout(500);
   await o.pg.evaluate(
     f2 =>
-      window.O01PDL.apply({
+      window.moonshine.O01PDL.apply({
         source: "people-data-labs",
         live: true,
         total: 5,

@@ -89,7 +89,7 @@ async function runSearch(pg) {
   await pg.click("[data-c-run]");
   await pg.waitForTimeout(500);
   const ok = await pg.evaluate(
-    f => window.O01PDL.apply({ source: "people-data-labs", live: true, total: 4, cap: 5, people: f }),
+    f => window.moonshine.O01PDL.apply({ source: "people-data-labs", live: true, total: 4, cap: 5, people: f }),
     FAKE
   );
   await pg.waitForTimeout(800);
@@ -148,7 +148,9 @@ const tiles = pg =>
 }
 {
   const { pg, seen, errs } = await page("nopdl=1");
-  const gate = await pg.evaluate(() => (window.O01ICON ? window.O01ICON.src("good-icon.com") : "no O01ICON"));
+  const gate = await pg.evaluate(() =>
+    window.moonshine.O01ICON ? window.moonshine.O01ICON.src("good-icon.com") : "no O01ICON"
+  );
   await pg.waitForTimeout(400);
   say(
     seen.icon.length === 0 && gate === "",
@@ -204,11 +206,11 @@ const tiles = pg =>
   const { pg, seen, errs } = await page("nostore=1&state=loaded", { icons: true });
   const before = seen.icon.length;
   await pg.evaluate(() => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     X.needs.forEach(n => {
       n.domain = "good-icon.com";
     });
-    window.APP.go("o01-searches");
+    window.moonshine.APP.go("o01-searches");
   });
   await pg.waitForTimeout(800);
   say(

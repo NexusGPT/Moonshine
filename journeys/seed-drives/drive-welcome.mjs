@@ -574,7 +574,9 @@ try {
   await p.keyboard.press("Enter");
   await p.waitForURL(u => /\/app\/ui\/index\.html/.test(String(u)), { timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1500);
-  const me1 = await p.evaluate(() => window.AppStore && window.AppStore.me && window.AppStore.me());
+  const me1 = await p.evaluate(
+    () => window.moonshine.AppStore && window.moonshine.AppStore.me && window.moonshine.AppStore.me()
+  );
   say(
     /\/app\/ui\/index\.html/.test(p.url()) && me1 && me1.email === A.email,
     "the team named, the app opens with the person signed in",
@@ -636,7 +638,9 @@ try {
   await p.keyboard.press("Enter");
   await p.waitForURL(u => /\/app\/ui\/index\.html/.test(String(u)), { timeout: 10000 }).catch(() => {});
   await p.waitForTimeout(1500);
-  const me2 = await p.evaluate(() => window.AppStore && window.AppStore.me && window.AppStore.me());
+  const me2 = await p.evaluate(
+    () => window.moonshine.AppStore && window.moonshine.AppStore.me && window.moonshine.AppStore.me()
+  );
   say(me2 && me2.email === A.email, "signed in again by keyboard: the app opens with the person", me2);
   /* a signed-in person who opens Welcome is sent to the app */
   await p.goto(WEL, { waitUntil: "load" });
@@ -697,7 +701,9 @@ try {
     await p.keyboard.press("Enter");
     await p.waitForURL(u => /\/app\/ui\/index\.html/.test(String(u)), { timeout: 10000 }).catch(() => {});
     await p.waitForTimeout(1500);
-    const me3 = await p.evaluate(() => window.AppStore && window.AppStore.me && window.AppStore.me());
+    const me3 = await p.evaluate(
+      () => window.moonshine.AppStore && window.moonshine.AppStore.me && window.moonshine.AppStore.me()
+    );
     say(me3 && me3.email === B.email, "the invited person signs up with the code and lands in the app signed in", {
       url: p.url(),
       me: me3

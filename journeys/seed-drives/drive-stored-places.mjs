@@ -151,7 +151,7 @@ async function page(o) {
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
 const close = P => P.ctx.close();
 const flush = async P => {
-  await ev(P, () => window.AppStore.flush());
+  await ev(P, () => window.moonshine.AppStore.flush());
   await P.pg.waitForTimeout(400);
 };
 const tap = async (P, sel) => {
@@ -250,7 +250,7 @@ const conv = async P => {
   });
   await P.pg.waitForTimeout(700);
   return ev(P, () => {
-    const K = window.APP,
+    const K = window.moonshine.APP,
       idOf = p => (p ? (p.bo && p.bo.id) || p.id || null : null),
       tab = !!document.querySelector('.o01cl2-menu [data-cl2-tab="conversations"]');
     const rows = [...document.querySelectorAll("#view [data-o01cl2t-thread]")].map(r => {
@@ -425,10 +425,10 @@ for (const size of SIZES) {
   {
     const P = await person(size, {}, 0, true);
     await ev(P, () => {
-      const d = window.AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
+      const d = window.moonshine.AppStore.get("ui.person", { add: {}, out: {}, sc: {}, notes: {}, ch: "all" }, 1);
       d.notes = d.notes || {};
       d.notes["0"] = [{ t: "Invented sample note", at: "1 December" }];
-      window.APP.redraw();
+      window.moonshine.APP.redraw();
     });
     await P.pg.waitForTimeout(400);
     const r = await notesOf(P);

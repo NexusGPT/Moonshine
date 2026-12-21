@@ -202,7 +202,7 @@ const card = P =>
   });
 const needOf = (P, real) =>
   ev(P, () => {
-    const n = window.O01X.open;
+    const n = window.moonshine.O01X.open;
     return { need: n.need, client: n.client, boId: n.boId || null, jobText: n.jobText || null };
   });
 async function openNeed(P, real) {
@@ -212,7 +212,7 @@ async function openNeed(P, real) {
     await P.pg.goto(SAMPLE + "?view=o01-home&nostore=1&nopdl=1", { waitUntil: "load" });
     await P.pg.waitForTimeout(800);
     await ev(P, () => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       const n0 = X.needs[0],
         n = Object.assign(JSON.parse(JSON.stringify(n0)), {
           need: "Untitled need",
@@ -241,7 +241,7 @@ async function openNeed(P, real) {
         need: X.needs.length - 1,
         at: "2026-12-08T07:00:00.000Z"
       });
-      window.APP.go("o01-need");
+      window.moonshine.APP.go("o01-need");
     });
   }
   await P.pg.waitForTimeout(1800);

@@ -474,9 +474,9 @@ async function tableBar(N, where, cardSel) {
 if (PART !== "H" && (!PART || PART === "I")) {
   await bigPage(200, "o01-need", "&tab=brief");
   const r = await pg.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       M = X.model,
-      P = window.APP.P,
+      P = window.moonshine.APP.P,
       C = M.crit;
     const snap = () =>
       JSON.stringify(
@@ -528,7 +528,7 @@ if (PART !== "H" && PART !== "I")
   for (const N of SIZES) {
     if (PAGES.includes("people")) {
       await bigPage(N, "o01-people");
-      await pg.evaluate(() => window.__act(() => window.APP.go("o01-people")));
+      await pg.evaluate(() => window.__act(() => window.moonshine.APP.go("o01-people")));
       await tableBar(N, "People page", "#view [data-t-card]");
       await pg.close();
     }
@@ -548,7 +548,7 @@ if (PART !== "H" && PART !== "I")
       );
       await pg.evaluate(() =>
         window.__act(() =>
-          window.O01PDL.apply({
+          window.moonshine.O01PDL.apply({
             source: "people-data-labs",
             live: true,
             total: window.__ppl.length,
@@ -571,7 +571,7 @@ if (PART !== "H" && PART !== "I")
         }
         document.querySelector("[data-sr-tickall]").click();
         await window.__paint();
-        return { shown: window.O01SRT.shown().length, all: window.O01SRT.all().length };
+        return { shown: window.moonshine.O01SRT.shown().length, all: window.moonshine.O01SRT.all().length };
       });
       const drawnOn = await pg.evaluate(
         s => [...document.querySelectorAll(s + " [data-sr-tick]")].every(x => x.checked),

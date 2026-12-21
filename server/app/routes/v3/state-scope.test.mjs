@@ -14,6 +14,7 @@ import path from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 import fs from "node:fs";
 import vm from "node:vm";
+import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 
 const arg = process.argv.slice(2).find(a => a.endsWith(".mjs") && !a.endsWith(".test.mjs"));
 const file = arg ? path.resolve(arg) : path.join(path.dirname(fileURLToPath(import.meta.url)), "state.mjs");
@@ -335,7 +336,7 @@ async function openPage(db, scope) {
   ctx.window = ctx;
   ctx.addEventListener = () => {};
   vm.createContext(ctx);
-  vm.runInContext(fs.readFileSync(storeFile, "utf8"), ctx);
+  vm.runInContext(scriptOf(storeFile), ctx);
   return ctx.AppStore;
 }
 
@@ -582,7 +583,7 @@ async function openPage4(db, { failOne = false } = {}) {
   vm.createContext(ctx);
   /* the start GET is synchronous in store.js: answer it before the script runs */
   /* the page asks with its OWN list of prefixes (LAZY in store.js); the stand-in answers that exact list, so a prefix added to the page cannot leave this test answering the full state */
-  const storeText = fs.readFileSync(storeFile, "utf8");
+  const storeText = scriptOf(storeFile);
   const lazy = JSON.parse(/const LAZY = (\[[^\]]*\])/.exec(storeText)[1]).join(",");
   const g = await call(GET, ctxQ(db, "skip=" + lazy));
   const gAll = await call(GET, ctxOf(db));

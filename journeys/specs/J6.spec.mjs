@@ -500,7 +500,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(page.locator(sel("row")).first(), m).toBeVisible();
     expect(await firstFive("row"), m + " (the first five equal the five of J6#7)").toEqual(seven);
 
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
     const [first, second] = ids.take(2);
     const twins = [first, second].map(id => mk(id, "Pool analyst", "No client", ""));
     const stored = await needsStored();
@@ -515,7 +515,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(group).toHaveAttribute("data-exp", "false");
     await label.press("Enter");
     const rows = page.locator(".side .o01cl-n").filter({ hasText: "Pool analyst" });
-    const selected = () => page.evaluate(() => window.O01X?.open?.uid);
+    const selected = () => page.evaluate(() => window.moonshine.O01X?.open?.uid);
     const notes = page.getByRole("tab", { name: /^Notes/ });
     const firstNote = page.locator("[data-s-note]").filter({ hasText: "First pool only" });
     await rows.first().click();
@@ -523,7 +523,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await page.locator("[data-s-notein]").fill("First pool only");
     await page.locator("[data-s-noteadd]").click();
     await expect(firstNote.first()).toBeVisible();
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
 
     // Restore a legacy selection after a second role with the same title appears.
     await plant.doc("x.needs", [...(stored.d ?? stored), ...twins]);
@@ -547,7 +547,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await page.locator("[data-s-notein]").fill("Second pool only");
     await page.locator("[data-s-noteadd]").click();
     await expect(note.first()).toBeVisible();
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
     await rows.first().click();
     await expect.poll(selected).toBe(twins[0].uid);
     await expect(rows.last()).not.toHaveClass(/\bon\b/);
@@ -556,7 +556,7 @@ test("J6: Create a need", async ({ page, app, ids, plant }) => {
     await expect(firstNote.first()).toBeVisible();
     await rows.last().click();
     await notes.click();
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
     await plant.doc("x.needs", [...(stored.d ?? stored), twins[1], twins[0]]);
     await page.reload();
     await expect.poll(selected).toBe(twins[1].uid);

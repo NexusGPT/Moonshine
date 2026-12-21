@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 /* the page's scripts in their order of index.html (app.js last); `contact`: the boot answer's app.search.contact */
@@ -36,7 +37,7 @@ function page(contact) {
     "public/app/ui/screen-searches.js",
     "public/app/_kit/app.js"
   ])
-    w.eval(fs.readFileSync(path.join(ROOT, f), "utf8"));
+    w.eval(scriptOf(path.join(ROOT, f)));
   return w;
 }
 const person = () => ({

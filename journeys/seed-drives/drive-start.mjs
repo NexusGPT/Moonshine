@@ -110,8 +110,8 @@ async function open(view) {
   const st = await pg.evaluate(() => ({
     sync: window.__sync.slice(),
     shown: window.__shown == null ? null : Math.round(window.__shown),
-    mode: (window.O01MODE || {}).mode,
-    copy: (window.O01COPY || {}).mode
+    mode: (window.moonshine.O01MODE || {}).mode,
+    copy: (window.moonshine.O01COPY || {}).mode
   }));
   return { ctx, pg, R, st };
 }

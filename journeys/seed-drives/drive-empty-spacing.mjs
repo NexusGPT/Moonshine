@@ -409,8 +409,8 @@ const placeOk = p =>
 /* ---- setup: one sample need read from the sample page, to make the invented needs of E3 ---- */
 const S0 = await page({ view: "o01-home" });
 const SAMPLE = await S0.pg.evaluate(() => ({
-  need: JSON.parse(JSON.stringify(window.O01X.needs.find(Boolean))),
-  v: "1." + (window.DATA_VERSION || 1)
+  need: JSON.parse(JSON.stringify(window.moonshine.O01X.needs.find(Boolean))),
+  v: "1." + (window.moonshine.DATA_VERSION || 1)
 }));
 await close(S0);
 const NEEDS = ["Invented role Alpha", "Invented role Beta"].map((t, i) => ({

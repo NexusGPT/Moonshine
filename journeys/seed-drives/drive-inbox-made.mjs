@@ -143,7 +143,7 @@ async function page(o) {
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
 const close = P => P.ctx.close();
 const flush = async P => {
-  await ev(P, () => window.AppStore.flush());
+  await ev(P, () => window.moonshine.AppStore.flush());
   await P.pg.waitForTimeout(400);
 };
 const tap = async (P, sel) => {
@@ -181,8 +181,8 @@ const cEntry = need => ({
 /* what the page shows: each thread row (its id, and the CRM id or sample id of the person it is drawn under), the Inbox's counts */
 const shown = P =>
   ev(P, () => {
-    const K = window.APP,
-      I = window.O01INBOX,
+    const K = window.moonshine.APP,
+      I = window.moonshine.O01INBOX,
       idOf = p => (p ? (p.bo && p.bo.id) || p.id || null : null);
     const th = I && I.threads ? I.threads(K) : [],
       rows = [...document.querySelectorAll("#view .o01ib-r[data-s-th]")].map(r => r.dataset.sTh);
@@ -220,7 +220,7 @@ for (const size of SIZES) {
     await close(P);
     const Q = await page({ size, docs: a1, view: "o01-home" });
     const w2 = Object.keys(Q.puts);
-    const r2 = await ev(Q, () => window.O01INBOX.waiting(window.APP));
+    const r2 = await ev(Q, () => window.moonshine.O01INBOX.waiting(window.moonshine.APP));
     errs.push(...Q.errs);
     await close(Q);
     say(
@@ -323,7 +323,7 @@ for (const size of SIZES) {
     await tap(P, '#view .o01ov [data-s-ntch="li"]').catch(e => P.errs.push("no channel: " + e.message.slice(0, 80)));
     await tap(P, "#view .o01ov [data-s-ntok]").catch(e => P.errs.push("no ok: " + e.message.slice(0, 80)));
     await flush(P);
-    const inbox = await ev(P, () => JSON.parse(JSON.stringify(window.AppStore.get("x.inbox") || null)));
+    const inbox = await ev(P, () => JSON.parse(JSON.stringify(window.moonshine.AppStore.get("x.inbox") || null)));
     sampleMade = inbox && inbox.made ? inbox.made[inbox.made.length - 1] : null;
     const r1 = await shown(P);
     say(
@@ -370,7 +370,7 @@ for (const size of SIZES) {
       { r, errs: P.errs.slice(0, 2) }
     );
     const hm = await page({ size, docs, view: "o01-home" });
-    const hw = await ev(hm, () => window.O01INBOX.waiting(window.APP));
+    const hw = await ev(hm, () => window.moonshine.O01INBOX.waiting(window.moonshine.APP));
     const hp = Object.keys(hm.puts);
     await close(hm);
     const lwi = loadWrites(docs, P.puts),
@@ -427,8 +427,8 @@ for (const size of SIZES) {
     const P = await page({ size, docs });
     const r = await shown(P);
     const hid = await ev(P, () => [
-      window.O01X.isHidden(window.O01X.needs, 1),
-      window.O01X.isHidden(window.O01X.needs, 2)
+      window.moonshine.O01X.isHidden(window.moonshine.O01X.needs, 1),
+      window.moonshine.O01X.isHidden(window.moonshine.O01X.needs, 2)
     ]);
     const nd = await ev(P, () =>
       Object.fromEntries(

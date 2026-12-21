@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] || path.join(here, "../../public/app/ui/store.js");
 const win = { addEventListener() {} },
@@ -24,7 +25,7 @@ const win = { addEventListener() {} },
     }
   };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(file, "utf8"), ctx);
+vm.runInContext(scriptOf(file), ctx);
 const M = win.AppStore.merge;
 let n = 0,
   bad = 0;
@@ -107,7 +108,7 @@ const nine = L(0, 9);
   say(r.length === 2, "no base: by place, the longer list (unchanged)", nm(r));
 }
 /* Both sides add after the base's end: each added item once, and no growth on more saves. */
-const SRC = fs.readFileSync(file, "utf8");
+const SRC = scriptOf(file);
 function pg(srv) {
   const w = { addEventListener() {}, location: { search: "" } };
   const c = {

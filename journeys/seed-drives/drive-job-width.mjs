@@ -153,7 +153,7 @@ for (const [mode, base] of [
   await pg.waitForTimeout(1500);
   try {
     await pg.evaluate(() => {
-      window.O01X.open.bq = { place: "worldeuropebelgium", expertise: "-1" };
+      window.moonshine.O01X.open.bq = { place: "worldeuropebelgium", expertise: "-1" };
     });
     await pg.click('[data-s-ced="team"]');
     await pg.waitForTimeout(300);

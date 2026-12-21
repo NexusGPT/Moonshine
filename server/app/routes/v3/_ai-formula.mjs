@@ -15,6 +15,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { productName } from "../../../settings/load.mjs";
+import { moduleAsScript } from "../../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
@@ -295,8 +296,9 @@ export function loadDecide(files = DECIDE_FILES) {
   const file = files.find(f => existsSync(f));
   if (!file) return null;
   const box = { console: { log() {}, error() {}, warn() {} } };
+  box.window = box;
   vm.createContext(box);
-  vm.runInContext(readFileSync(file, "utf8"), box, { filename: file, timeout: 1000 });
+  vm.runInContext(moduleAsScript(readFileSync(file, "utf8")), box, { filename: file, timeout: 1000 });
   return box.AppDecide || null;
 }
 const SAMPLES = [

@@ -524,9 +524,9 @@ async function measure(P, where) {
 /* ---- the scenarios ---- */
 const S0 = await page({ view: "o01-home" });
 const SAMPLE = await S0.pg.evaluate(() => ({
-  need: JSON.parse(JSON.stringify(window.O01X.needs.find(Boolean))),
-  v: "1." + (window.DATA_VERSION || 1),
-  client: (window.O01X.needs.find(Boolean) || {}).client,
+  need: JSON.parse(JSON.stringify(window.moonshine.O01X.needs.find(Boolean))),
+  v: "1." + (window.moonshine.DATA_VERSION || 1),
+  client: (window.moonshine.O01X.needs.find(Boolean) || {}).client,
   ink: getComputedStyle(document.querySelector("h1, h2, h3") || document.body).color
 }));
 await close(S0);

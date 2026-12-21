@@ -227,7 +227,7 @@ async function page(o) {
     window.__lt = [];
     window.__rd = [];
     const hk = () => {
-      const K = window.APP;
+      const K = window.moonshine.APP;
       if (!K || !K.redraw) return setTimeout(hk, 30);
       if (K.__rdw) return;
       const f = K.redraw;
@@ -389,7 +389,9 @@ const look = P =>
     const rd = document.querySelector("#view [data-o01sk-reading]");
     if (rd) window.__rdSeen = true;
     const endEl = document.querySelector("#view [data-rd-end]"),
-      lite = ((window.O01PDL && window.O01PDL.people()) || []).some(p => p && p.lite && p.vendor === "renidly");
+      lite = ((window.moonshine.O01PDL && window.moonshine.O01PDL.people()) || []).some(
+        p => p && p.lite && p.vendor === "renidly"
+      );
     const end = endEl
       ? endEl.hasAttribute("data-rd-out")
         ? endEl.getAttribute("data-tip")

@@ -369,7 +369,12 @@ async function handler(req, res) {
     // A screen page: its local script and stylesheet addresses get ?v=<version of the file>; the
     // request path (the query is never part of the lookup above) is what the browser resolves against.
     if (staticVersion.isScreenPage(fp, DIST)) {
-      data = staticVersion.versionPageBytes(data, { pagePath: url.pathname, root: DIST, versionOf: versionOfFile });
+      data = staticVersion.versionPageBytes(data, {
+        pagePath: url.pathname,
+        root: DIST,
+        versionOf: versionOfFile,
+        readText: file => readFileSync(file, "latin1")
+      });
     }
     // the RESOLVED path decides the cache policy, never the request URL: a missing
     // hashed asset falls back to index.html above and must not inherit `immutable`

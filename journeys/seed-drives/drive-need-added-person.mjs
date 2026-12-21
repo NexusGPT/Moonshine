@@ -1,6 +1,6 @@
 // the person page) is listed on that need's People tab after a reload. Runs on the REAL front over the invented database (no store answered inside
 // the page): every document is read and written in a store scope of its own (?store=<scope>, store.js), never in the normal documents.
-// It makes, through the app's own code, one invented real need (the template of New need, window.O01NEEDTPL.blank) and one invented person from
+// It makes, through the app's own code, one invented real need (the template of New need, window.moonshine.O01NEEDTPL.blank) and one invented person from
 // CRM (X.crm.add, as the People page's CRM list does), reloads, adds the person to the need with the person page's buttons, reloads, and opens
 // the need's People tab. It reads what is stored (GET /api/v3/state?scope=<scope>) and what the tab shows.
 // APP_REAL (default http://localhost:5248/app/ui/index.html). EMPTY_PUB=<folder>: serve that copy of public/ (the red run), /api to APP_REAL.
@@ -131,10 +131,10 @@ const PID = "candidate:990061",
 await go("o01-home");
 const made = await ev(
   async ([pid, title]) => {
-    const X = window.O01X,
-      ST = window.AppStore;
+    const X = window.moonshine.O01X,
+      ST = window.moonshine.AppStore;
     if (!X || !ST || ST.off || !ST.scope) return { no: true, off: ST && ST.off, scope: ST && ST.scope };
-    const nd = window.O01NEEDTPL.blank(X);
+    const nd = window.moonshine.O01NEEDTPL.blank(X);
     Object.assign(nd, {
       need: title,
       client: "Invented Client Wren",
@@ -184,7 +184,7 @@ say(
 
 /* 2. reload; the person page: "Add to a need", the need, "Add" */
 await go("o01-home");
-const pi = await ev(pid => window.APP.P.findIndex(p => p && p.bo && p.bo.id === pid), PID);
+const pi = await ev(pid => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === pid), PID);
 await go("o01-person", "p=" + pi);
 const log = [];
 await pg
@@ -207,7 +207,7 @@ if (await pg.$("[data-rs-pop]")) {
   await pg.click("[data-rs-pop] [data-rs-ok]");
   await pg.waitForTimeout(600);
 }
-await ev(() => window.AppStore.flush());
+await ev(() => window.moonshine.AppStore.flush());
 await pg.waitForTimeout(500);
 const s2 = await stored(),
   rec = s2.needs && s2.needs.d ? s2.needs.d[place] : null;
@@ -221,8 +221,8 @@ say(
 await go("o01-need", "tab=people");
 const r3 = await ev(
   ([pid, place]) => {
-    const X = window.O01X,
-      K = window.APP,
+    const X = window.moonshine.O01X,
+      K = window.moonshine.APP,
       t = (document.querySelector("#view") || {}).innerText || "";
     const n = X.needs[place] || {};
     return {

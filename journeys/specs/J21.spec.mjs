@@ -500,7 +500,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       await hit(page.locator('[data-review="save"]'), m, "click");
     }
     await hit(page.locator('[data-review="summary"]'), m, "click");
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
     const reviewed = await needsDoc();
     expect(
       reviewed.reviews.map(r => r.verdict),
@@ -509,7 +509,7 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     expect(weights(reviewed), m).toEqual(before);
     await hit(page.locator('[data-review="apply"]'), m, "click");
     await expect(page.getByText("Weights applied.", { exact: true }), m).toBeVisible();
-    await page.evaluate(() => window.AppStore.flush());
+    await page.evaluate(() => window.moonshine.AppStore.flush());
     await expect
       .poll(async () => JSON.stringify(weights(await needsDoc())), { message: m + " (the stored weights moved)" })
       .not.toBe(JSON.stringify(before));
@@ -667,7 +667,9 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
       "The client wants a first lead before summer."
     ); // a field: its value, not its text
     await expect(block.locator(".ned-td"), m + " (two to-dos)").toHaveCount(2);
-    await page.evaluate(() => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+    await page.evaluate(
+      () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush()
+    );
     await page.reload();
     await expect(page.locator(sel("recBlock")).first(), m + " (the reload check)").toBeVisible();
     await expect(

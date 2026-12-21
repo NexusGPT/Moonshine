@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsUnder, flat } from "../../../scripts/lib/source-text.mjs";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -30,7 +31,7 @@ function sequences(live = null, campaigns = false) {
     addEventListener() {}
   };
   vm.runInContext(
-    fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"),
+    scriptOf(path.join(HERE, "screen-sequences.js")),
     vm.createContext({ window: win, document: { addEventListener() {} } })
   );
   return win.O01SEQ;
@@ -323,7 +324,7 @@ test('"step 1 goes today/tomorrow from HH:MM" reads Brussels time, whatever the 
     addEventListener() {}
   };
   vm.runInContext(
-    fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"),
+    scriptOf(path.join(HERE, "screen-sequences.js")),
     vm.createContext({ window: win, document: { addEventListener() {} }, Date: Fake, Intl })
   );
   assert.match(win.O01SEQ.firstStep(), /today from 16:40\.$/);

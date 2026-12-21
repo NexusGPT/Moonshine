@@ -448,8 +448,8 @@ for (const mode of MODES)
       await pg.evaluate(() => (window.__reqs.length = 0));
       const sq = (v.url.match(/[?&]s=(\d+)/) || [])[1];
       await pg.evaluate(s => {
-        window.APP.go("o01-searches", null, "state=one&s=" + s);
-        window.APP.setState("one");
+        window.moonshine.APP.go("o01-searches", null, "state=one&s=" + s);
+        window.moonshine.APP.setState("one");
       }, sq);
       await pg.waitForTimeout(900);
       const today = await pg.evaluate(() => window.__reqs.slice());

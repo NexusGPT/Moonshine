@@ -100,7 +100,7 @@ const n = (pg, sel) => pg.locator(sel).count(),
       (await n(pg, ".o01ib-cv textarea")) === 1 &&
       (await pg.locator(".o01ib-cv .o01ib-rc").innerText())
         .toLowerCase()
-        .includes(String(await pg.evaluate(() => window.APPSERVICE.emailName)).toLowerCase()),
+        .includes(String(await pg.evaluate(() => window.moonshine.APPSERVICE.emailName)).toLowerCase()),
     "it opens empty, with a reply box fixed to its channel (the e-mail, by the name the page gives it)"
   );
   await pg.locator('.o01ib-fb [data-s-menu="who"]').click();

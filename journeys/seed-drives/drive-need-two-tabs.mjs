@@ -153,10 +153,13 @@ const go = async (p, base, view) => {
   await p.goto(base + `?view=${view}&nopdl=1&chrome=0`, { waitUntil: "load" });
   await p.waitForTimeout(1300);
 };
-const flush = p => p.evaluate(() => (window.AppStore && window.AppStore.flush ? window.AppStore.flush() : null));
+const flush = p =>
+  p.evaluate(() =>
+    window.moonshine.AppStore && window.moonshine.AppStore.flush ? window.moonshine.AppStore.flush() : null
+  );
 const needOf = (p, nm) =>
   p.evaluate(nm => {
-    const x = window.O01X.needs.find(v => v && v.need === nm);
+    const x = window.moonshine.O01X.needs.find(v => v && v.need === nm);
     return x ? { state: x.state, closed: x.closed === undefined ? "(none)" : x.closed, closes: x.closes } : null;
   }, nm);
 const dbNeed = (DB, nm) => {
@@ -240,10 +243,10 @@ for (const mode of MODES)
     await go(A, base, "o01-home");
     await A.evaluate(
       async ns => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
         X.save("needs");
-        await window.AppStore.flush();
+        await window.moonshine.AppStore.flush();
       },
       MINE.map(x => ({ ...BASEN, ...x }))
     );
@@ -318,7 +321,9 @@ for (const mode of MODES)
 
     await blk(`${Z} T1 T2 A closes, B pauses (the need's own page)`, async () => {
       await B.evaluate(() =>
-        window.O01NEED.open(window.O01NEED.key(window.O01X.needs.find(x => x && x.need === "Invented Need Beta")))
+        window.moonshine.O01NEED.open(
+          window.moonshine.O01NEED.key(window.moonshine.O01X.needs.find(x => x && x.need === "Invented Need Beta"))
+        )
       );
       await B.waitForTimeout(1200);
       await closeA(A, "Invented Need Beta", "Filled by someone else");
@@ -363,7 +368,9 @@ for (const mode of MODES)
     await blk(`${Z} T4 A closes, B writes a note and changes other fields`, async () => {
       await toNeeds(B);
       await B.evaluate(() =>
-        window.O01NEED.open(window.O01NEED.key(window.O01X.needs.find(x => x && x.need === "Invented Need Gamma")))
+        window.moonshine.O01NEED.open(
+          window.moonshine.O01NEED.key(window.moonshine.O01X.needs.find(x => x && x.need === "Invented Need Gamma"))
+        )
       );
       await B.waitForTimeout(1200);
       await closeA(A, "Invented Need Gamma", "Cancelled by the client");
@@ -385,7 +392,7 @@ for (const mode of MODES)
       await toNeeds(B);
       /* a field of the same need in the needs document (no button writes it from this page: set through the page's data, then saved by the click below) */
       await B.evaluate(() => {
-        const n = window.O01X.needs.find(x => x && x.need === "Invented Need Gamma");
+        const n = window.moonshine.O01X.needs.find(x => x && x.need === "Invented Need Gamma");
         n.closes = "Invented 20 December";
       });
       const tt0 = await toastTxt(B);

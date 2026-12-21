@@ -681,7 +681,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       Number(await at(page, "charCount").first().innerText()),
       "J15: expected: the step with its new wait (the character count grows)"
     ).toBeGreaterThan(before);
-    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence is opened again (row, expand) and its timeline read
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -747,7 +747,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "personRow"),
       'J15: expected: the person shows "Stopped by you" (the filter Stopped lists P04 and P06)'
     ).toHaveCount(2);
-    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence and its tab People are opened again
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -832,7 +832,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       (await app.journal.calls("messaging")).length,
       "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)"
     ).toBe(0);
-    await page.evaluate(() => window.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     const mine = rows[0].value.d.list.find(s => s.id !== seqId);
     expect(

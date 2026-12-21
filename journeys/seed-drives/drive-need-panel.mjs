@@ -83,13 +83,13 @@ async function openNeed(pg, mode) {
     await pg.goto(REALB + "?view=o01-need&real=1&chrome=0&nopdl=1&store=needpanel1", { waitUntil: "load" });
     await pg.waitForTimeout(1500);
     await pg.evaluate(() => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         i = X.needs.findIndex(q => (q.people || []).length >= 2);
       X.ui.open = i;
       X.open = X.needs[i];
       X.critReload && X.critReload();
-      window.APP.go("o01-needs");
-      window.APP.go("o01-need");
+      window.moonshine.APP.go("o01-needs");
+      window.moonshine.APP.go("o01-need");
     });
     await pg.waitForTimeout(800);
     await pg.click('#view [data-s-tab="people"]', { timeout: 4000 }).catch(() => {});
@@ -461,8 +461,8 @@ for (const mode of ["sample", "real"])
   try {
     await openNeed(pg, "sample");
     await pg.evaluate(() => {
-      const X = window.O01X,
-        K = window.APP,
+      const X = window.moonshine.O01X,
+        K = window.moonshine.APP,
         base = K.P.length;
       for (let i = 0; K.P.length < 200; i++) {
         const src = K.P[i % base],
@@ -499,7 +499,7 @@ for (const mode of ["sample", "real"])
     await pg.click('#view [data-s-tab="people"]', { timeout: 4000 }).catch(() => {});
     await pg.waitForTimeout(800);
     const rowsN = await pg.evaluate(() => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       return (X.open.people || []).length;
     });
     await pg.evaluate(() => {

@@ -1,4 +1,4 @@
-// The readers, cut by their text from the app files and run in a node vm (stand-ins named: window.O01X with the list, window.O01NEED.key, data(K)):
+// The readers, cut by their text from the app files and run in a node vm (stand-ins named: window.moonshine.O01X with the list, window.moonshine.O01NEED.key, data(K)):
 //   NKEY (screen-need.js, also x.ui.openKey and the page's stored open need), needKey (need-doc.js, the key of the need's document),
 //   nkey (reason.js), nkey(K) and keyN (screen-need.js, the calibration keys), keyOf (screen-dash.js).
 // The migration is the one data.js runs at load (store.js uid() on each need with no uid), on a list WITH `id` on some needs and one WITHOUT any.
@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsOf } from "../../scripts/lib/source-text.mjs";
+import { moduleAsScript, withImports } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = process.argv[2] || path.join(here, "../../public/app/ui");
 const rd = f => fs.readFileSync(path.join(UI, f), "utf8"),
@@ -55,7 +56,7 @@ const w0 = { addEventListener() {} },
     clearTimeout
   };
 vm.createContext(s0);
-vm.runInContext(rd("store.js"), s0);
+vm.runInContext(moduleAsScript(rd("store.js")), s0);
 const ST = w0.AppStore;
 say(ST.NID === "uid" && typeof ST.uid === "function", "store.js names the field uid (NID) and makes one (uid())", {
   NID: ST.NID
@@ -64,7 +65,10 @@ function keys(list) {
   const X = { needs: list, open: null },
     c = { window: { O01X: X, O01NEED: null }, String, data: () => X, X };
   vm.createContext(c);
-  vm.runInContext(cuts.join("\n") + "\nthis.R = { NKEY, needKey, nkeyR, nkeyCal, keyN, keyOf };", c);
+  vm.runInContext(
+    withImports([SN, ND, RS, SD], cuts.join("\n") + "\nthis.R = { NKEY, needKey, nkeyR, nkeyCal, keyN, keyOf };"),
+    c
+  );
   c.window.O01NEED = { key: c.R.NKEY };
   return list.map(nd => {
     X.open = nd;

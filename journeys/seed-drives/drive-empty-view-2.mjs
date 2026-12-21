@@ -8,7 +8,7 @@
 // those parts (default L8 L9 L11). L12STORES=<only|old|only+settings,...> runs L12 on those stores only (default all three).
 // L12 runs in drive-empty-view-l12-only.mjs, drive-empty-view-l12-old.mjs and drive-empty-view-l12-settings.mjs, L13 L14 L15 in
 // drive-empty-view-l13-l15.mjs, so each file runs in under 4 minutes. SIZES=1440x900 (default), as drive-empty.mjs.
-// Sample mode is the page opened with nostore=1 (data.js window.O01MODE): the CRM answer no longer makes a page sample.
+// Sample mode is the page opened with nostore=1 (data.js window.moonshine.O01MODE): the CRM answer no longer makes a page sample.
 import "./lib/env.mjs";
 import { uBreak, UNID, canon } from "./uid-load.mjs";
 /* a load writes no document: a need gains its uid at the next save */
@@ -242,12 +242,12 @@ const pool = async (items, n, f) => {
 /* OLD and ONLY: the documents a sample page holds after its screens were opened (as the second reviewer's probe-oldstore.mjs builds them) */
 const S0 = await page({ real: false, view: "o01-home", wait: 1200 });
 for (const v of ["o01-sequences", "o01-inbox", "o01-people", "o01-dash", "o01-need"]) {
-  await ev(S0, v => window.APP.go(v), v);
+  await ev(S0, v => window.moonshine.APP.go(v), v);
   await S0.pg.waitForTimeout(400);
 }
 const SAMPLE = await ev(S0, () => {
-  const ST = window.AppStore,
-    out = { v: "1." + (window.DATA_VERSION || 1), docs: {} };
+  const ST = window.moonshine.AppStore,
+    out = { v: "1." + (window.moonshine.DATA_VERSION || 1), docs: {} };
   for (const k of ST.keys()) {
     try {
       out.docs[k] = JSON.parse(JSON.stringify(ST.get(k)));
@@ -361,7 +361,7 @@ if (PART.has("L8")) {
     await P.pg.waitForTimeout(300);
     await P.pg.click("[data-s-ask] [data-s-gook]", { timeout: 1500 }).catch(() => {});
     await P.pg.waitForTimeout(1500);
-    await ev(P, () => window.AppStore.flush());
+    await ev(P, () => window.moonshine.AppStore.flush());
     await P.pg.waitForTimeout(400);
     const W = P.puts["x.searches"],
       it = W && Array.isArray(W.d) ? W.d[S0] : null,
@@ -369,7 +369,7 @@ if (PART.has("L8")) {
     const shows = await ev(
       P,
       pl => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         return pl != null && !!X.needs[pl] && !X.isHidden(X.needs, pl) ? X.needs[pl].need : null;
       },
       place
@@ -386,12 +386,12 @@ if (PART.has("L8")) {
     await ev(
       Q,
       pl => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         if (X.needs[pl]) {
           X.ui.open = pl;
           X.open = X.needs[pl];
           X.critReload();
-          window.APP.go("o01-need");
+          window.moonshine.APP.go("o01-need");
         }
       },
       place
@@ -527,7 +527,7 @@ if (PART.has("L11"))
       const r = await ev(
         P,
         ([col, list]) => {
-          const X = window.O01X,
+          const X = window.moonshine.O01X,
             it = [...document.querySelectorAll(".o01nt-menu [data-t-grp]")].find(
               b => b.dataset.tGrp && ((b.querySelector("span") || {}).textContent || "").trim() === col
             );
@@ -639,7 +639,7 @@ if (PART.has("L12")) {
       const A = await page({ docs, view, arg, wait: 1600 }),
         ta = norm(await vtext(A)),
         ea = A.errs.slice(0, 2),
-        seqA = await ev(A, () => (window.O01SEQ ? window.O01SEQ.all().length : null)),
+        seqA = await ev(A, () => (window.moonshine.O01SEQ ? window.moonshine.O01SEQ.all().length : null)),
         pa = Object.keys(A.puts);
       await close(A);
       const B = await page({ docs: clean, view, arg, wait: 1600 }),
@@ -734,7 +734,7 @@ if (PART.has("L12")) {
           .catch(e => B.errs.push("no Drafts tab: " + String(e.message).slice(0, 80)));
         await B.pg.waitForTimeout(500);
         const t = norm(await vtext(B)); /* a new sequence is a draft: listed on the Drafts tab */
-        const r = await ev(B, () => ({ all: window.O01SEQ.all().map(q => q.name) }));
+        const r = await ev(B, () => ({ all: window.moonshine.O01SEQ.all().map(q => q.name) }));
         const listed = t.some(l => l.includes("Invented sequence Six")),
           sampleSeen = SNAMES.filter(x => t.some(l => l.includes(x))).length,
           p2 = Object.keys(B.puts),
@@ -753,12 +753,12 @@ if (PART.has("L12")) {
     {
       const A = await page({ docs, view: "o01-sequences", sampleMode: true, wait: 1800 }),
         ta = norm(await vtext(A)),
-        ra = await ev(A, () => ({ real: window.O01X.real, all: window.O01SEQ.all().length })),
+        ra = await ev(A, () => ({ real: window.moonshine.O01X.real, all: window.moonshine.O01SEQ.all().length })),
         ea = A.errs.slice(0, 2);
       await close(A);
       const S = await page({ real: false, view: "o01-sequences", wait: 1800 }),
         t = norm(await vtext(S)),
-        r = await ev(S, () => ({ real: window.O01X.real, all: window.O01SEQ.all().length }));
+        r = await ev(S, () => ({ real: window.moonshine.O01X.real, all: window.moonshine.O01SEQ.all().length }));
       const seen = SNAMES.filter(x => t.some(l => l.includes(x))).length,
         seenA = SNAMES.filter(x => ta.some(l => l.includes(x))).length,
         e = S.errs.slice(0, 2);
@@ -803,7 +803,7 @@ if (PART.has("L13"))
         }
         await P.pg.waitForTimeout(350);
       };
-    await ev(P, () => window.O01NEED.open(1));
+    await ev(P, () => window.moonshine.O01NEED.open(1));
     await P.pg.waitForTimeout(1200);
     await tapL('#view [data-s-tab="people"]');
     await tapL('#view [data-t-menu="group"]');
@@ -868,7 +868,10 @@ if (PART.has("L14"))
         const r = await ev(P, () => {
           const v = document.querySelector("#view"),
             t = (v && v.innerText) || "";
-          return { len: t.trim().length, shown: window.O01SEQ ? window.O01SEQ.all().map(s => s.id) : null };
+          return {
+            len: t.trim().length,
+            shown: window.moonshine.O01SEQ ? window.moonshine.O01SEQ.all().map(s => s.id) : null
+          };
         });
         const g = [st, P.errs.slice(0, 2), r, Object.keys(P.puts), noWrite(docs, P.puts).ok];
         await close(P);
@@ -926,7 +929,7 @@ if (PART.has("L15")) {
       const SZ = size.join("x"),
         docs = id ? variant(f) : ONLY;
       const P = await page({ size, docs, view: "o01-sequences", wait: 1500 });
-      const shown = await ev(P, () => (window.O01SEQ ? window.O01SEQ.all().map(s => s.id) : null));
+      const shown = await ev(P, () => (window.moonshine.O01SEQ ? window.moonshine.O01SEQ.all().map(s => s.id) : null));
       const ok = Array.isArray(shown) && (id ? shown.length === 1 && shown[0] === id : shown.length === 0);
       say(
         ids0.length === 6 && ok && P.errs.length === 0 && noWrite(docs, P.puts).ok,

@@ -412,14 +412,17 @@ const firstRun = async (pg, real) => {
   await pg.click("[data-s-go]");
   if (await pg.locator("[data-s-gook]").count()) await pg.click("[data-s-gook]");
 };
-/* held: the people of the search's table under the tab All, drawn or not (window.O01SRT.all(): the list in the list and the group
+/* held: the people of the search's table under the tab All, drawn or not (window.moonshine.O01SRT.all(): the list in the list and the group
    "Out of the list" folded under it). The foot "Lines a to b of N" counts, once scrolled, only the lines in the list: the sample need's
    must-haves fold the people read in full into "Out of the list", so the foot is no count of the people a search holds. */
 const state = pg =>
   pg.evaluate(() => {
     const t = s => ((document.querySelector("#view " + s) || {}).innerText || "").replace(/\s+/g, " ").trim();
     return {
-      held: document.querySelector("#view .o01tb.ppl") && window.O01SRT ? window.O01SRT.all().length : 0,
+      held:
+        document.querySelector("#view .o01tb.ppl") && window.moonshine.O01SRT
+          ? window.moonshine.O01SRT.all().length
+          : 0,
       out: t("[data-out-group]"),
       lines: t("[data-sr-lines]"),
       done: t("[data-run-done]"),
@@ -565,7 +568,7 @@ for (const mode of MODES)
          can only come from the server's GET people-search/runs/:id of the latest run */
           if (await pg.locator("#view [data-o01sk-nm].on").count()) await pg.click("#view [data-o01sk-nm]");
           const prevKept = await pg.evaluate(async () => {
-            const X = window.O01X;
+            const X = window.moonshine.O01X;
             let n = 0;
             (X.searches || []).forEach(it => {
               if (it && it.run && Array.isArray(it.run.prev)) {
@@ -574,7 +577,7 @@ for (const mode of MODES)
               }
             });
             X.save("searches");
-            if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+            if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
             return n;
           });
           const nP = persons.length,

@@ -275,7 +275,9 @@ try {
     }));
     await p.goto(APP, { waitUntil: "load" });
     await p.waitForTimeout(1500);
-    const still = await p.evaluate(() => window.AppStore && window.AppStore.me() && window.AppStore.me().email);
+    const still = await p.evaluate(
+      () => window.moonshine.AppStore && window.moonshine.AppStore.me() && window.moonshine.AppStore.me().email
+    );
     say(
       /Sign-out did not work\. Try again\./.test(t.toast || "") &&
         !t.open &&
@@ -320,7 +322,7 @@ try {
         r.continue();
       }
     );
-    await p.evaluate(() => window.AppStore.set("ui.signout-hold", { kept: "a change typed just before" }));
+    await p.evaluate(() => window.moonshine.AppStore.set("ui.signout-hold", { kept: "a change typed just before" }));
     await p.click(".side .sfoot .me");
     await p.waitForTimeout(300);
     await p.click("[data-me-out]");
@@ -350,10 +352,14 @@ try {
     release();
     await p.waitForTimeout(300);
     const kept = await p.evaluate(async () => {
-      await window.AppStore.flush();
+      await window.moonshine.AppStore.flush();
       const r = await fetch("/api/v3/state/ui.signout-hold");
       const j = r.ok ? await r.json() : null;
-      return { status: r.status, value: j && j.value, me: window.AppStore.me() && window.AppStore.me().email };
+      return {
+        status: r.status,
+        value: j && j.value,
+        me: window.moonshine.AppStore.me() && window.moonshine.AppStore.me().email
+      };
     });
     say(
       kept.status === 200 &&
@@ -404,7 +410,7 @@ try {
         r.continue();
       }
     );
-    await p.evaluate(() => window.AppStore.set("ui.signout-place", { kept: "a held change" }));
+    await p.evaluate(() => window.moonshine.AppStore.set("ui.signout-place", { kept: "a held change" }));
     await p.click(".side .sfoot .me");
     await p.waitForTimeout(300);
     await p.click("[data-me-out]");

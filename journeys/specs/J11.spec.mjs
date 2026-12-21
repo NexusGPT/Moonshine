@@ -335,7 +335,9 @@ test("J11: the searches of a need, with a schedule", async ({ page, app, ids, pl
       const v = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
       return (Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []).find(n => n?.id === n1)?.added ?? [];
     };
-    await page.evaluate(() => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+    await page.evaluate(
+      () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush()
+    );
     const addedBefore = await needAdded();
     await page.keyboard.press("s"); // Add to the need (S)
     // the add asks why, as every choice of a person does (the reason popup of J22.1, reason.js): one written reason, then save

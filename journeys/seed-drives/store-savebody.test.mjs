@@ -4,9 +4,10 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
-  SRC = fs.readFileSync(STF, "utf8");
+  SRC = scriptOf(STF);
 let n = 0,
   bad = 0;
 const say = (ok, l, x) => {

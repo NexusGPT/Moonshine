@@ -477,7 +477,7 @@ async function main() {
       .click();
     await pg.waitForSelector("aside.o01pp-pn .o01pp-hi, aside.o01pp-pn .o01pp-dnote", { timeout: 6000 });
     await pg.waitForTimeout(400);
-    await pg.evaluate(() => window.O01COPY.forget());
+    await pg.evaluate(() => window.moonshine.O01COPY.forget());
     pg.__req.length = 0;
     await pg.click("aside.o01pp-pn footer [data-pp-full]");
     await pg.waitForFunction(

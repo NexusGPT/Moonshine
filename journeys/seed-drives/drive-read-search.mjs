@@ -214,7 +214,7 @@ const cur = pg =>
   }));
 const last = pg =>
   pg.evaluate(() => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     return X ? JSON.parse(JSON.stringify(X.searches[X.searches.length - 1] || null)) : null;
   });
 /*
@@ -281,7 +281,7 @@ const bar = async pg => {
 const body = (pg, it) =>
   pg.evaluate(
     it =>
-      window.O01PDL.body(
+      window.moonshine.O01PDL.body(
         Object.entries(it.fields || {}).map(([id, f]) => ({ id, inc: f.inc, exc: f.exc, range: f.range }))
       ),
     it
@@ -493,7 +493,7 @@ if (PART === 1) {
         R4.push("kept value not sent " + JSON.stringify(bd2.criteria.languages));
       if (calls.length !== 1) R4.push("a run started by itself: calls " + calls.length);
       /* R7: a reload shows the same */
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       await pg.waitForTimeout(300);
       const href = (await cur(pg)).href;
       await pg.goto(BASE + href, { waitUntil: "load" });
@@ -531,7 +531,7 @@ if (PART === 1) {
     await pg.click(".o01bx [data-s-run]");
     if ((await waitOpen(pg)) < 0) R7.push("2: did not open");
     await pg.waitForTimeout(700);
-    await pg.evaluate(() => window.AppStore.flush());
+    await pg.evaluate(() => window.moonshine.AppStore.flush());
     const href = (await cur(pg)).href;
     await pg.goto(BASE + href, { waitUntil: "load" });
     await pg.waitForTimeout(1300);
@@ -697,10 +697,10 @@ if (PART === 1) {
       const { pg, ac } = P;
       await openSearch(pg, scope("r10b"));
       await pg.evaluate(t => {
-        const r = window.AppStore.get("ui.search", {}, 1);
+        const r = window.moonshine.AppStore.get("ui.search", {}, 1);
         r.q = t;
-        window.AppStore.save("ui.search");
-        return window.AppStore.flush();
+        window.moonshine.AppStore.save("ui.search");
+        return window.moonshine.AppStore.flush();
       }, S1);
       pg.__acDelay = 1500;
       await pg.goto(`${BASE}?view=o01-search&store=${scope("r10b")}&nopdl=1&chrome=0`, { waitUntil: "load" });
@@ -949,7 +949,7 @@ if (PART === 2) {
       if (hd.h1 !== OWN.sentence || hd.t !== OWN.sentence || !hd.from) F[5].push("header " + JSON.stringify(hd));
       if (hd.crumb !== OWN.sentence) F[5].push("crumb " + JSON.stringify(hd.crumb));
       await pg.evaluate(() => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         X.searches.push({
           name: "From a sentence, LinkedIn",
           src: "LinkedIn",
@@ -965,7 +965,7 @@ if (PART === 2) {
           fields: { titles: { inc: ["Planner"], exc: [], range: null } }
         });
         X.save("searches");
-        return window.AppStore.flush();
+        return window.moonshine.AppStore.flush();
       });
       await pg.goto(`${BASE}?view=o01-searches&store=${sc}&nopdl=1&chrome=0`, { waitUntil: "load" });
       await pg.waitForTimeout(1300);
@@ -1002,7 +1002,7 @@ if (PART === 2) {
       if (errs.length) F[1].push("page errors " + errs.join(" ; "));
       await pg.setViewportSize({ width: 1280, height: 720 });
       await pg.goto(
-        `${BASE}?view=o01-searches&store=${sc}&nopdl=1&chrome=0&state=confirm&s=${it ? (await pg.evaluate(() => window.O01X.searches.length)) - 2 : 0}`,
+        `${BASE}?view=o01-searches&store=${sc}&nopdl=1&chrome=0&state=confirm&s=${it ? (await pg.evaluate(() => window.moonshine.O01X.searches.length)) - 2 : 0}`,
         { waitUntil: "load" }
       );
       await pg.waitForTimeout(1300);
@@ -1067,7 +1067,7 @@ if (PART === 2) {
     }, id);
   };
   const tw = async pg => {
-    const bd = await pg.evaluate(() => window.O01PDL.selBody());
+    const bd = await pg.evaluate(() => window.moonshine.O01PDL.selBody());
     return bd && bd.criteria.fields.titles ? bd.criteria.fields.titles.when : "NOTITLES";
   };
   const pick = async (pg, id, v) => {
@@ -1099,7 +1099,7 @@ if (PART === 2) {
       const w2 = await tw(pg);
       if (w2 !== undefined) F6.b.push("Current sends " + JSON.stringify(w2));
       await pick(pg, "titles", "past");
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       const href = (await cur(pg)).href;
       await pg.goto(BASE + href, { waitUntil: "load" });
       await pg.waitForTimeout(1300);
@@ -1209,7 +1209,7 @@ if (PART === 2) {
       await pg.waitForTimeout(600);
       await pg.evaluate(
         f =>
-          window.O01PDL.apply({
+          window.moonshine.O01PDL.apply({
             source: "people-data-labs",
             live: true,
             total: 12,
@@ -1487,7 +1487,7 @@ if (PART === 2) {
         F7.a.push(
           "line look " + JSON.stringify(ly)
         ); /* the line itself: no box, no edge (the people table below has its own column rules) */
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       const href = (await cur(pg)).href;
       await pg.goto(BASE + href, { waitUntil: "load" });
       await pg.waitForTimeout(1500);
@@ -1897,8 +1897,8 @@ if (PART === 2) {
       await pg.goto(BASE + "?view=o01-search&chrome=0&nostore=1&state=jd", { waitUntil: "load" });
       await pg.waitForTimeout(900);
       const n0 = await pg.evaluate(() => {
-        window.DATA.need = null;
-        return window.O01X.searches.length;
+        window.moonshine.DATA.need = null;
+        return window.moonshine.O01X.searches.length;
       });
       await pg.click('[data-s-jd="paste"]');
       await pg.waitForTimeout(500);
@@ -1917,7 +1917,7 @@ if (PART === 2) {
         .click({ timeout: 1500, force: true })
         .catch(() => {});
       await pg.waitForTimeout(500);
-      const n1 = await pg.evaluate(() => window.O01X.searches.length);
+      const n1 = await pg.evaluate(() => window.moonshine.O01X.searches.length);
       await pg.fill("[data-s-jdq]", "Invented job text: a planner for rail works in Ghent");
       await pg.locator("[data-s-jdq]").dispatchEvent("input");
       await pg.waitForTimeout(300);
@@ -1942,7 +1942,7 @@ if (PART === 2) {
       await pg.click("[data-s-read] [data-s-go]");
       await pg.waitForTimeout(900);
       const r = await pg.evaluate(() => {
-        const X = window.O01X,
+        const X = window.moonshine.O01X,
           it = X.searches[X.searches.length - 1];
         return { n: X.searches.length, way: it && it.way, text: it && it.text };
       });
@@ -2054,7 +2054,7 @@ if (PART === 2) {
       )
         PL[2].push(JSON.stringify(v.shares));
       if (JSON.stringify(v.ev) !== '["Studied engineering","Top of his class"]') PL[4].push(JSON.stringify(v.ev));
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       const href = (await cur(pg)).href;
       await pg.goto(BASE + href, { waitUntil: "load" });
       await pg.waitForTimeout(1300);
@@ -2098,7 +2098,7 @@ if (PART === 2) {
             }
           : null;
       }); /* the Job titles row of the opened criteria */
-      const bd = await pg.evaluate(() => window.O01PDL.selBody());
+      const bd = await pg.evaluate(() => window.moonshine.O01PDL.selBody());
       if (
         !r ||
         r.t !== "FDE" ||
@@ -2165,7 +2165,7 @@ if (PART === 2) {
         return pg.evaluate(() => {
           const c = document.querySelector("[data-ai-employer]"),
             g = c && c.closest('[data-cl-row="titles"]'); /* the Job titles row */
-          const bd = window.O01PDL.selBody();
+          const bd = window.moonshine.O01PDL.selBody();
           return {
             chip: c ? c.childNodes[0].textContent.trim() : null,
             added: !!(c && c.querySelector("[data-ai-added]")),
@@ -2187,7 +2187,7 @@ if (PART === 2) {
       )
         E5.a.push(JSON.stringify(v));
       await shot(pg, "r5-employer-1440");
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       const href = (await cur(pg)).href;
       await pg.goto(BASE + href, { waitUntil: "load" });
       await pg.waitForTimeout(1300);
@@ -2203,7 +2203,7 @@ if (PART === 2) {
         st = await last(pg);
       if (v3.chip || v3.sent || v3.reason.includes(why) || st.employer)
         E5.b.push("after remove " + JSON.stringify({ v3, st: st.employer }));
-      await pg.evaluate(() => window.AppStore.flush());
+      await pg.evaluate(() => window.moonshine.AppStore.flush());
       await pg.goto(BASE + href, { waitUntil: "load" });
       await pg.waitForTimeout(1300);
       const v4 = await look();

@@ -244,7 +244,7 @@ test("plant.doc's versions are read from the page's own source, and follow when 
   const { cpSync } = await import("node:fs");
   cpSync(pub, path.join(root, "public"), { recursive: true });
   const f = path.join(root, "public", "app", "_data", "data.js");
-  writeFileSync(f, readFileSync(f, "utf8").replace(/window\.DATA_VERSION\s*=\s*\d+/, "window.DATA_VERSION = 7"));
+  writeFileSync(f, readFileSync(f, "utf8").replace(/\bDATA_VERSION\s*=\s*\d+/, "DATA_VERSION = 7"));
   const moved = pageVersions(root);
   assert.equal(moved.dataVersion, 7);
   assert.equal(moved.get("x.needs"), "1.7");

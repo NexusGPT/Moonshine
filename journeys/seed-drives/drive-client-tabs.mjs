@@ -66,7 +66,7 @@ const settle = () =>
     null,
     { timeout: 4000 }
   );
-const rec = name => pg.evaluate(async nm => window.O01COPY.client({ name: nm }), name);
+const rec = name => pg.evaluate(async nm => window.moonshine.O01COPY.client({ name: nm }), name);
 const goTab = async t => {
   await pg.evaluate(t => document.querySelector(`.o01cl2-menu [data-cl2-tab="${t}"]`).click(), t);
   await pg.waitForTimeout(220);
@@ -419,7 +419,7 @@ for (const [W, H] of [
   /* ============ Conversations ============ */
   await goTab("conversations");
   const TH = await pg.evaluate(() => {
-    const c = window.O01CLIENT.ctx();
+    const c = window.moonshine.O01CLIENT.ctx();
     return {
       threads: c
         .threads({ closed: true })
@@ -552,10 +552,10 @@ for (const [W, H] of [
     `${W}: Conversations: a closed conversation shows only under Closed and under All, with a "Closed" pill, never under Your turn or Waiting`,
     async () => {
       await pg.evaluate(() => {
-        const c = window.O01CLIENT.ctx(),
+        const c = window.moonshine.O01CLIENT.ctx(),
           t = c.threads()[0];
         window.__closedId = t.id;
-        const D = window.AppStore.get("x.inbox", () => ({ c: {} }), 1);
+        const D = window.moonshine.AppStore.get("x.inbox", () => ({ c: {} }), 1);
         D.c[t.id].archived = true;
         c.redraw();
       });
@@ -583,8 +583,8 @@ for (const [W, H] of [
         find("all").click();
         await new Promise(r => setTimeout(r, 50));
         const pill = (p.querySelector(`[data-o01cl2t-thread="${id}"] .pill`) || {}).textContent;
-        const c = window.O01CLIENT.ctx(),
-          D = window.AppStore.get("x.inbox", () => ({ c: {} }), 1);
+        const c = window.moonshine.O01CLIENT.ctx(),
+          D = window.moonshine.AppStore.get("x.inbox", () => ({ c: {} }), 1);
         D.c[id].archived = false;
         return {
           o,
@@ -614,7 +614,7 @@ for (const [W, H] of [
   await step(
     `${W}: Conversations: the Find box narrows the lines with the count found; Escape empties it`,
     async () => {
-      await pg.evaluate(() => window.O01CLIENT.ctx().redraw());
+      await pg.evaluate(() => window.moonshine.O01CLIENT.ctx().redraw());
       await pg.waitForTimeout(500);
       await goTab("conversations");
       await pg.waitForTimeout(250);
@@ -642,7 +642,7 @@ for (const [W, H] of [
     async () => {
       await pg.evaluate(() => {
         window.__inb = [];
-        let v = window.O01INBOXNEED;
+        let v = window.moonshine.O01INBOXNEED;
         Object.defineProperty(window, "O01INBOXNEED", {
           configurable: true,
           get() {
@@ -827,8 +827,8 @@ for (const [W, H] of [
     async () => {},
     async () =>
       pg.evaluate(R => {
-        const T = window.O01CLIENTTABS,
-          base = window.O01CLIENT.ctx(),
+        const T = window.moonshine.O01CLIENTTABS,
+          base = window.moonshine.O01CLIENT.ctx(),
           fab = JSON.parse(JSON.stringify(R)),
           go = fab.proposals.rows.filter(r => r.outcome.class === "go");
         if (go.length < 3) return "fewer than 3 GO lines";
@@ -934,8 +934,8 @@ for (const [W, H] of [
     async () => {},
     async () => {
       const r = await pg.evaluate(async R => {
-        const T = window.O01CLIENTTABS,
-          base = window.O01CLIENT.ctx(),
+        const T = window.moonshine.O01CLIENTTABS,
+          base = window.moonshine.O01CLIENT.ctx(),
           fab = JSON.parse(JSON.stringify(R));
         fab.client.id = "company:fab130";
         const rows = [];
@@ -969,9 +969,9 @@ for (const [W, H] of [
     async () => {},
     async () =>
       pg.evaluate(R => {
-        const T = window.O01CLIENTTABS;
+        const T = window.moonshine.O01CLIENTTABS;
         if (!T) return "no test entry";
-        const base = window.O01CLIENT.ctx(),
+        const base = window.moonshine.O01CLIENT.ctx(),
           unk = JSON.parse(JSON.stringify(R));
         unk.proposals.rows.forEach(r => {
           r.outcome = { code: 99, label: null, class: "unknown" };
@@ -1090,7 +1090,7 @@ for (const [W, H] of [
     async () =>
       pg.evaluate(R => {
         const p = document.querySelector('.o01cl2-panel[data-cl2-panel="needs"]'),
-          c = window.O01CLIENT.ctx();
+          c = window.moonshine.O01CLIENT.ctx();
         const mine = R.needs.filter(
           n =>
             n.open &&
@@ -1117,7 +1117,7 @@ for (const [W, H] of [
     async () => {
       await pg.evaluate(() => {
         window.__nn = [];
-        let v = window.O01NNPICK;
+        let v = window.moonshine.O01NNPICK;
         Object.defineProperty(window, "O01NNPICK", {
           configurable: true,
           get() {
