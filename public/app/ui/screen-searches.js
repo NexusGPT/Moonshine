@@ -527,8 +527,12 @@
   const SIM_MAX = 500, SIM_POLL = 1500, SIM_COUNTRIES = new Set(["belgium", "france", "netherlands", "luxembourg", "germany", "united kingdom", "spain", "italy", "switzerland", "ireland", "portugal", "poland"]);
   const simHandle = u => (String(u || "").match(/linkedin\.com\/in\/([^/?#\s]+)/i) || [])[1] || null;
   /* the seeds the route takes: a person as { id } (with the person's own profile address when there is one), as the window sends them
-     (screen.js spOut); a pasted address as { address }; a resume cannot start it */
-  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: String(p.id), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
+     (screen.js spOut); a pasted address as { address }; a resume cannot start it. The id is the people search's own (svcId: the page's
+     "pdl-" mark taken off), as a person read asks it: each connector knows only its own ids */
+  const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: svcId(p), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
+  /* the people this search already holds, by the people search's own ids: the run leaves them out, so it pays for none of them again */
+  const simExclude = S => [...new Set((S && Array.isArray(S.people) ? S.people : []).filter(p => p && p.pdl).map(svcId).filter(Boolean))].slice(-10000);
+  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: S => simExclude(S) };
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
     const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()), t = loc.filter(v => !SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.split(",")[0].trim()).filter(Boolean);
@@ -540,7 +544,8 @@
     const S = model(K).L[i], sim = simOf(K, S), seeds = simSeeds(K, sim);
     if (!seeds.length) return simEnd(K, i, `No profile of this search can start the similar search: it needs a ${window.APPSERVICE.searchName} address`);
     S.o01skGo = true; S.o01skStop = false; S.runP = { taken: 0, total: null, done: false, status: "running", src: "similar" }; const flt = simFilter(sim);
-    const body = { need: simNeed(K, S), seeds, depth: Math.max(1, Math.min(10, +sim.depth || 4)), max: Math.max(1, Math.min(SIM_MAX, +sim.max || +S.max || 100)), ...(flt ? { filter: flt } : {}) };
+    const held = simExclude(S);
+    const body = { need: simNeed(K, S), seeds, depth: Math.max(1, Math.min(10, +sim.depth || 4)), max: Math.max(1, Math.min(SIM_MAX, +sim.max || +S.max || 100)), ...(flt ? { filter: flt } : {}), ...(held.length ? { exclude: held } : {}) };
     fetch("/api/v3/similar/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(async r => { let j = null; try { j = await r.json(); } catch (e) { j = null; } return { ok: r.ok, st: r.status, j }; })
       .then(({ ok, st, j }) => { if (!ok || !j) return simEnd(K, i, `The similar search did not run: ${String((j && j.error && j.error.message) || `the server answered ${st}`).replace(/[.\s]+$/, "")}`);
