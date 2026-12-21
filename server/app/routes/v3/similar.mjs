@@ -15,7 +15,7 @@
         200 { runId, need, status: running|done|failed, available: true, progress, people (from place N, at most M, default and most 1,000),
         from, total, dropped: { rule, known }, rules: { daysBetweenContacts, contactOwnClientsPeople, from }, notApplied: [{ rule, value, line }],
         error? }. A read makes no call. calls: the similar() calls asked; answered: those the connector answered; credits: answered x the
-        connector's cost({ action: "similar" }). The run goes level by level: level 1 asks similar() of each seed, level N+1 asks it of
+        connector's cost({ action: "similar" }), plus each call the connector took but could not read (paidUnread, said in note). The run goes level by level: level 1 asks similar() of each seed, level N+1 asks it of
         the people kept at level N, up to depth levels. Each level keeps only the people who pass the filter (place: a country is the
         last part of the person's location, a town its first part; a person with no location is dropped when a place is asked;
         languages: one of the asked languages is spoken, none stated is kept) and the rules of contact (below). The run keeps at most
@@ -243,6 +243,8 @@ async function work(db, id, run, pc) {
             }
           }
         } catch (err) {
+          /* the service took the call (it answered with its search) but it could not be read: its price counts toward the ceiling */
+          if (err && err.accepted === true && Number.isFinite(price.amount)) { run.progress.credits += price.amount; run.progress.paidUnread = (run.progress.paidUnread || 0) + 1; }
           if (level === 1) run.seedsFailed++;
           console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
           /* not connected: no later call can be answered, so none is asked */
@@ -281,7 +283,10 @@ const answerOf = (id, run, people, from) => ({
   runId: id, need: run.need, status: run.status, available: true, progress: { ...run.progress }, people, from,
   total: (run.docs || []).reduce((n, d) => n + d.n, 0), dropped: { ...run.dropped }, seedsFailed: run.seedsFailed,
   ...(run.rules ? { rules: run.rules } : {}), ...(run.notApplied ? { notApplied: run.notApplied } : {}), ...(run.error ? { error: run.error } : {}),
+  ...(run.progress.paidUnread ? { note: paidUnreadNote(run.progress.paidUnread) } : {}),
 });
+/** The run's note when calls were paid but their people never read. */
+export const paidUnreadNote = (n) => `${n} ${n === 1 ? "call was" : "calls were"} paid but ${n === 1 ? "its" : "their"} people could not be read: ${n === 1 ? "it counts" : "they count"} toward the credit ceiling.`;
 
 export const routes = [
   {

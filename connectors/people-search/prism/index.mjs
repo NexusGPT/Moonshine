@@ -112,7 +112,8 @@ export default async function create({ settings = null, env = process.env, db = 
     prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? (typeof idem === "string" && IDEM.test(idem) ? idem : randomUUID()) : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
   /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
      that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
-     again with the same key (a run's page key) is answered with that very search, never a second one */
+     again with the same key (a run's page key) is answered with that very search, never a second one. accepted: the service took the
+     paid ask (it answered with the search's id), so the caller counts its price even if it is never read */
   const STILL = "the search is still running at the people search: its page is read again in a moment, and paid once";
   const finished = async (r) => {
     try {
@@ -121,10 +122,10 @@ export default async function create({ settings = null, env = process.env, db = 
         r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
       }
     } catch (e) {
-      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure) throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId });
+      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure) throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId, accepted: true });
       throw e;
     }
-    if (r?.status === "running") throw new ConnectorError("busy", STILL);
+    if (r?.status === "running") throw Object.assign(new ConnectorError("busy", STILL), { accepted: true });
     return r;
   };
   /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */

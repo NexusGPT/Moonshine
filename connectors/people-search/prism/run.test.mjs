@@ -268,3 +268,22 @@ test("two requests advancing the same run at once (a continue and the tick): one
   } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
 });
 
+test("a similar call Prism took but whose readings all failed is counted toward the credit ceiling, said as paid but unread, and the next call that would pass the ceiling is not asked", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar);
+  /* the price of a call (asked first) is 200 credits; the ceiling's basis (asked second) 25 a call: ceilingOf(1) = 12 calls, 300 credits,
+     so one call of 200 fits and a second would pass it */
+  let n = 0; DOOR.plantForTests("fixture", "cost", async () => ({ amount: n++ ? 25 : 200, unit: "credits" }));
+  const sim = S.recorded("search-similar.json"), running = { ...sim, status: "running", completed_at: null, credits_charged: null, results: null };
+  for (let i = 0; i < 3; i++) S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const retry = { ...SIM.SIMILAR_RETRY }; SIM.SIMILAR_RETRY.waitMs = 0;
+  try {
+    const [s1, s2] = ids(0, 2);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: s1 }, { id: s2 }], depth: 1, max: 1 });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length === 3 && asks.every((x) => x.body.like_person_ids[0] === s1), "three asks of the first seed, none of the second");
+    assert.deepEqual([b.progress.credits, b.progress.paidUnread], [200, 1]);
+    assert.match(b.note || "", /1 call was paid but its people could not be read/);
+  } finally { Object.assign(SIM.SIMILAR_RETRY, retry); S.script.length = 0; }
+});
