@@ -81,6 +81,9 @@ jobs:
       - name: the code rules of AGENTS.md find nothing past their baseline (scripts/code-rules-baseline.json)
         if: ${{ !cancelled() }}
         run: node scripts/check-code-rules.mjs
+      - name: no unused file or package, no import of a package package.json does not name (knip.json)
+        if: ${{ !cancelled() }}
+        run: pnpm run lint:dead
 
   server-tests:
     name: server tests
