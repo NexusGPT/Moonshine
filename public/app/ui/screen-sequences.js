@@ -5,7 +5,7 @@
    knowing what to do here)". Here a ready sequence explains itself by its steps, a click shows its messages, and "Use this sequence"
    leads to a draft with a three-part guide: pick a start, check each step, add people.
    REAL: the need of the data and its client, the ten people (names, photos, companies, stages), the members.
-   SAMPLE: every other sequence, every count, rate, date, time, limit, message text and ready sequence. */
+   SAMPLE: every other sequence, message text and ready sequence. The overview's figures are x.sequences' own (sequence-figures.js). */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -13,6 +13,7 @@ import { O01CLOCK, O01LOGO, O01X } from "./data.js";
 import { O01REASON } from "./reason.js";
 import { O01CONN } from "./screen-connections.js";
 import { O01TEAM } from "./screen-team.js";
+import { figuresOf, LIMITS } from "./sequence-figures.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
@@ -756,13 +757,11 @@ export function start() {
       const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)),
         sum = k => S.reduce((a, s) => a + s[k], 0),
         ppl = sum("people"),
-        sent = sum("sent"),
         rep = S.reduce((a, s) => a + repl(s), 0);
-      const past = [6, 9, 4, 0, 0, 11, 8],
-        next = [9, 7, 12, 5, 0, 0, 10],
-        lab = ["27", "28", "29", "30", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
-        v = [...past, ...next],
-        mx = Math.max(...v),
+      const F = figuresOf({ list: S, enrolled: Q.D?.enrolled ?? {}, runs: Q.D?.runs ?? {} }),
+        v = [...F.sent.slice(0, 7), ...F.due.slice(7)],
+        mx = Math.max(1, ...v),
+        lim = { ...LIMITS, ...(O01TEAM?.rules().lim ?? {}) },
         W = 22,
         G = 10,
         H = 74;
@@ -770,27 +769,28 @@ export function start() {
         .map((x, i) => {
           const h = x ? Math.max(4, (x / mx) * H) : 2,
             X = i * (W + G);
-          return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${lab[i]} ${i < 4 ? "Nov" : "Dec"}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : lab[i]}</text></g>`;
+          return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${F.labels[i]}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : F.labels[i].split(" ")[0]}</text></g>`;
         })
         .join("");
       const k = (ic, l, n, x, t = "") =>
         `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
       return `<section class="card o01sq-ov"><div class="o01sq-ks">
         ${k("users", "People", ppl, `in ${plural(S.length, "sequence")}`)}
-        ${k("send", "Steps sent", sent, `in 30 days${dryNote()}`)}
+        ${k("send", "Steps sent", F.sent30, `in 30 days${dryNote()}`)}
         ${k("reply", K.esc(AW.stage(3)), rep, `${Math.round((rep / Math.max(1, ppl)) * 100)}% of the people`, "up")}
-        ${k("clock", "Due " + plan(0).day.toLowerCase(), 9, "next at " + plan(0).at)}</div>
+        ${k("clock", "Due " + plan(0).day.toLowerCase(), F.due[7] + (plan(0).day === "Today" ? 0 : F.due[8]), "next at " + plan(0).at)}</div>
       <div class="o01sq-chart"><div class="o01sq-ch-h"><b>Steps per day</b><span class="sp"></span><span class="o01sq-lg"><i class="p"></i>Sent${dryNote()}</span><span class="o01sq-lg"><i class="f"></i>Planned</span></div>
         <svg viewBox="0 0 ${v.length * (W + G) - G} ${H + 20}" preserveAspectRatio="none" class="o01sq-svg">${bars}</svg></div>
-      <div class="o01sq-lim"><b>Your limits this week</b>
+      <div class="o01sq-lim"><b>Team limits today</b>
         ${[
-          ["user-plus", "Invitations", 38, 100],
-          ["mail-plus", "Paid message credits", 112, 150],
-          ["mail", `${APPSERVICE.emailHead}, per day`, 12, 150]
+          ["user-plus", "Invitations", "inv"],
+          ["send", `${APPSERVICE.networkHead} messages`, "msg"],
+          ["mail-plus", "Paid messages", "inm"],
+          ["mail", APPSERVICE.emailHead, "mail"]
         ]
           .map(
-            ([ic, l, a, b]) =>
-              `<div class="o01sq-lr"><span>${K.ic(ic)}${l}</span><b class="num">${a}<small> of ${b}</small></b><i><u style="width:${(a / b) * 100}%"></u></i></div>`
+            ([ic, l, n]) =>
+              `<div class="o01sq-lr"><span>${K.ic(ic)}${l}</span><b class="num">${F.used[n]}<small> of ${lim[n]}</small></b><i><u style="width:${lim[n] ? Math.min(100, (F.used[n] / lim[n]) * 100) : 0}%"></u></i></div>`
           )
           .join("")}</div></section>`;
     }
