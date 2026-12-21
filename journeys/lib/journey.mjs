@@ -145,11 +145,14 @@ async function forbidCheck(id) {
 /* What the browser did, for the report of a failed step: each page's console lines, page errors, failed requests and
    answers of 400 and over, the last 40 kept. A step that fails prints them with each open page's address and the start
    of its visible text, so a failure seen only on the public checks' machines says what the page was doing. */
+/** @type {{ context: import("@playwright/test").BrowserContext | null, lines: string[] }} */
 const seen = { context: null, lines: [] };
+/** @param {string} line */
 const note = line => {
   seen.lines.push(line.slice(0, 300));
   if (seen.lines.length > 40) seen.lines.shift();
 };
+/** @param {import("@playwright/test").Page} page */
 function watchPage(page) {
   page.on("console", m => {
     if (m.type() !== "verbose" && m.type() !== "debug") note(`console ${m.type()}: ${m.text()}`);
@@ -160,12 +163,14 @@ function watchPage(page) {
     if (r.status() >= 400) note(`answer ${r.status()}: ${r.request().method()} ${r.url()}`);
   });
 }
+/** @param {import("@playwright/test").BrowserContext} context */
 function watchContext(context) {
   seen.context = context;
   seen.lines = [];
   for (const page of context.pages()) watchPage(page);
   context.on("page", watchPage);
 }
+/** @param {string} id */
 async function reportFailure(id) {
   const out = [`  | ${id} failed; what the browser did:`];
   for (const page of seen.context ? seen.context.pages() : []) {
