@@ -22,7 +22,7 @@
      - the sequence is for a need that is not the one need of x.needs with its uid (needId, written by the screen),
        or that need is closed;
      - the person is not one person of the documents "data", "x.found" and "x.found.<k>", or added on the People screen
-       ("ui.people"), by their own id (peopleOf);
+       ("ui.people"), by their own id (peopleOf), or was removed on the People screen;
      - the connector offers none of the step's channel ids (CHANNEL_OF): never another channel instead;
      - an invitation about to go for real is first checked (connectedWith): a person already connected gets none (the step is
        recorded done, already: "connected", and the run accepted), one already invited gets none again (recorded as sent,
@@ -71,6 +71,8 @@ import { PER_SEND_MAX } from "../usecases/outreach/constants.mjs";
 import { runCampaigns, CAMPAIGN } from "./sequence-campaigns.mjs";
 
 export const KEY = "x.sequences";
+/** Why a person removed on the People screen gets nothing more: held, and taken out of a campaign. */
+export const REMOVED = "removed on the People screen";
 const LOG = "[app:schedule] sequences:";
 /* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
 const CHANNEL_OF = { out: ["email"], inv: ["invitation"], msg: ["network", "linkedin"], inm: ["paid"] }; /* linkedin: the same messages, as the connector of the own accounts names them */
@@ -135,7 +137,8 @@ export function dueSteps(D, now, live = false, which = stepDue) {
 
 /** The people by their own id: each line of "data"; for a found person, their record with the marks of their line (data.js mkFound);
     each person added on the People screen ("ui.people" added, screen-people.js addPerson and ensureP) whose id no line of "data"
-    holds, as the page puts them among its people (screen-people.js inject). An id held twice is { twice: true }. */
+    holds, as the page puts them among its people (screen-people.js inject). An id held twice is { twice: true }. A person removed
+    on the People screen ("ui.people" removed, by id: screen-people.js keep) is marked removed: true, whatever else holds them. */
 export async function peopleOf(db) {
   const found = new Map(), seen = new Map(), saw = (id) => seen.set(id, (seen.get(id) ?? 0) + 1);
   for (let k = -1; ; k++) {
@@ -158,6 +161,8 @@ export async function peopleOf(db) {
   /* one id twice among the people of "data", the found records of every document and the people added on the People screen:
      never pick one (a found person's own short line in "data", xf, is their marks, not a second person) */
   for (const [id, n] of seen) if (n > 1) people.set(id, { id, twice: true });
+  const removed = page && typeof page === "object" && Object.hasOwn(page, "removed") && page.removed && typeof page.removed === "object" ? Object.keys(page.removed) : [];
+  for (const id of removed) if (people.has(id)) people.set(id, { ...people.get(id), removed: true });
   return people;
 }
 
@@ -216,6 +221,7 @@ export function valuesOf(p, need, sector, owner) {
 
 /** What one due step does: { ch, channel, to, text }, or { why } it is held. */
 function planOf(s, run, d, { needs, people, offered, owners, sectors, live, now }) {
+  if (people.get(d.person)?.removed) return { why: REMOVED };
   if (people.get(d.person)?.twice) return { why: "two people share this id" };
   const p = people.get(d.person);
   if (p && REPLIED.test(str(p.stage))) return { why: "the person replied", stop: true };
