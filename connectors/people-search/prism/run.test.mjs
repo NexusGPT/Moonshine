@@ -218,3 +218,32 @@ test("a page whose reading failed keeps its body for its retries: with max raise
   } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
 });
 
+test("a similar call whose search reading fails is asked again with the same key and body, its people kept and its credit counted once", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const sim = S.recorded("search-similar.json"), running = { ...sim, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true }, { status: 200, body: sim });
+  const retry = { ...SIM.SIMILAR_RETRY }; if (SIM.SIMILAR_RETRY) SIM.SIMILAR_RETRY.waitMs = 0;
+  try {
+    const [seed] = ids(0, 1);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6 });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.equal(asks.length, 2, "asked again once");
+    assert.deepEqual([asks[1].idem, asks[1].body], [asks[0].idem, asks[0].body], "the same key and body: the service answers the search it started");
+    assert.equal(asks[0].idem, `similar-${a.runId}-1-${seed}`);
+    assert.deepEqual([b.people.length, b.seedsFailed, b.progress.answered, b.progress.credits], [sim.results.length, 0, 1, 25], "its people kept, one credit of a call counted");
+  } finally { if (SIM.SIMILAR_RETRY) Object.assign(SIM.SIMILAR_RETRY, retry); S.script.length = 0; }
+});
+
+test("a similar run's language with its script (\"Chinese - Simplified\") keeps a person whose profile lists the language: the script cannot be checked, and is named", async () => {
+  const filter = { countries: [], towns: [], languages: ["chinese - simplified"] };
+  assert.equal(SIM.failsFilter({ languages: ["Chinese"] }, filter), null, "the language the service checked keeps them");
+  assert.equal(SIM.failsFilter({ languages: ["Dutch"] }, filter), "language");
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const [seed] = ids(0, 1);
+  const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 3, filter: { languages: ["Chinese - Simplified"] } });
+  await SIM.whenDone(a.runId);
+  const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+  assert.ok((b.notApplied || []).some((x) => x.rule === "languageScript" && /not its script/.test(x.line)), "the script is named as not checked");
+});

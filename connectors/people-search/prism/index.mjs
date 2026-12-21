@@ -80,6 +80,8 @@ export const PERSON_ID = /^per_[0-9a-f]{24}$/;
 export const EXCLUDE_MAX = 1000;
 /** The longest place the service's requirements.locations takes (its most places is the 25 of every list: FIELD_MAX). */
 const PLACE_MAX = 200;
+/** An Idempotency-Key the service takes: printable ASCII, no space, 1 to 255 characters. */
+const IDEM = /^[\x21-\x7e]{1,255}$/;
 /** The service's credits (its prices): a person a fast search returns, and a profile refreshed. */
 export const CREDITS = Object.freeze({ person: 1, refresh: 1 });
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
@@ -104,9 +106,10 @@ export default async function create({ settings = null, env = process.env, db = 
   /* the recorded replies cost nothing: the switch guards the service only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
-  /* idem: the caller's own Idempotency-Key of a paid ask (a run's page key), else a new one */
+  /* idem: the caller's own Idempotency-Key of a paid ask (a run's page key, a similar call's key) when the service takes it (printable
+     ASCII, 1 to 255 characters), else a new one */
   const call = async (method, route, body, { key, timeoutMs, paid = true, idem } = {}) =>
-    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? idem ?? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
+    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? (typeof idem === "string" && IDEM.test(idem) ? idem : randomUUID()) : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
   /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
      that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
      again with the same key (a run's page key) is answered with that very search, never a second one */
@@ -203,7 +206,7 @@ export default async function create({ settings = null, env = process.env, db = 
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
       return toPerson(r.person, base);
     },
-    async similar({ id, exclude, size, place, languages } = {}) {
+    async similar({ id, exclude, size, place, languages, key } = {}) {
       const pid = typeof id === "string" ? id.trim() : "";
       if (!PERSON_ID.test(pid)) throw new ConnectorError("invalid", "this people search finds people like one it found itself: its ids are per_ and 24 hex characters");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
@@ -221,7 +224,7 @@ export default async function create({ settings = null, env = process.env, db = 
         query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast",
         max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX), include_email: false,
         ...(skip.length ? { exclude_person_ids: skip } : {}), ...where,
-      }, { timeoutMs: SEARCH_TIMEOUT_MS });
+      }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
       return { people: peopleOf(await finished(r)) };
     },
   };

@@ -99,6 +99,10 @@ function filterOf(ctx, b) {
   return out;
 }
 const holds = (text, word) => new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(text);
+/** A language without its script ("Chinese - Simplified" is Chinese): a profile lists the language, never its script, so the script cannot
+    be checked (the run names it in notApplied, as the main search names it in notSearched). */
+const baseLang = (v) => String(v).replace(/\s+-\s+.*$/, "");
+export const SCRIPT_NOT_CHECKED = "Asked as the language, not its script";
 /** The filter's verdict on one person: null when kept, else "place" or "language". */
 export function failsFilter(person, filter) {
   if (filter.countries.length || filter.towns.length) {
@@ -108,11 +112,15 @@ export function failsFilter(person, filter) {
     if (filter.towns.length && !filter.towns.some((t) => holds(parts[0], t))) return "place";
   }
   const langs = Array.isArray(person.languages) ? person.languages.filter((x) => typeof x === "string") : [];
-  if (filter.languages.length && langs.length && !filter.languages.some((l) => langs.some((x) => holds(x, l)))) return "language";
+  if (filter.languages.length && langs.length && !filter.languages.some((l) => langs.some((x) => holds(baseLang(x), baseLang(l))))) return "language";
   return null;
 }
 /** The filter's places as a connector's similar() is given them (place): each town with each country ("town, country"), else
     the towns, else the countries; none when there is no place. The run still checks each person (failsFilter). */
+/** A call whose search could not be read yet (busy) or did not answer is asked again with the same key and body, so the service answers
+    the search it started and charges once: at most `tries` asks, `waitMs` apart. Tests shorten the wait. */
+export const SIMILAR_RETRY = { tries: 3, waitMs: 3000 };
+const AGAIN = new Set(["busy", "unavailable"]);
 /** The most places one call asks (a people search's list of places): a run that needs more is refused before anything is asked. */
 export const PLACES_MAX = 25;
 export const placesOf = (f) => (f.towns.length && f.countries.length ? f.towns.flatMap((t) => f.countries.map((c) => `${t}, ${c}`)) : [...f.towns, ...f.countries]);
@@ -205,7 +213,8 @@ async function work(db, id, run, pc) {
   const beat = async () => { const t = Date.now(); if (t - last < PROGRESS_MS) return; last = t; run.at = new Date(t).toISOString(); await saveRun(db, id, run); };
   try {
     const { allowed, rules, notApplied } = await contactRules(db, new Date());
-    run.rules = rules; run.notApplied = notApplied;
+    const scripts = (run.filter?.languages || []).filter((l) => baseLang(l) !== l);
+    run.rules = rules; run.notApplied = [...notApplied, ...(scripts.length ? [{ rule: "languageScript", value: scripts, line: `${SCRIPT_NOT_CHECKED}: ${scripts.map(baseLang).join(", ")}` }] : [])];
     const seen = new Set([...run.seeds, ...run.exclude]), kept = [];
     const price = await costOf(pc, "similar").catch(() => ({ amount: null }));
     const cost = await similarCostOf(pc, { seeds: run.seeds.map((s) => ({ id: s })), depth: run.depth, max: run.max }).catch(() => ({ ceiling: null }));
@@ -221,7 +230,19 @@ async function work(db, id, run, pc) {
         if (Number.isFinite(cost.ceiling) && Number.isFinite(price.amount) && run.progress.credits + price.amount > cost.ceiling) { stop = true; break; }
         await beat();
         let r;
-        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id, exclude: [...seen], size: run.max - kept.length, ...(place.length ? { place } : {}), ...(filter.languages.length ? { languages: filter.languages } : {}) }); } catch (err) {
+        /* one key and one body a call, kept for its retries: the service answers the same search, paid once */
+        const ask = { id: parent.id, exclude: [...seen], size: run.max - kept.length, ...(place.length ? { place } : {}), ...(filter.languages.length ? { languages: filter.languages } : {}),
+          key: `similar-${id}-${level}-${parent.id}` };
+        try {
+          run.progress.calls++; L.asked++;
+          for (let n = 1; ; n++) {
+            try { r = await pc.connector.similar(ask); break; } catch (err) {
+              if (!(err && err.name === "ConnectorError" && AGAIN.has(err.code)) || n >= SIMILAR_RETRY.tries) throw err;
+              console.error(`${LOG} run=${id} level=${level} a call answered ${err.code}: asked again with its key`);
+              await new Promise((ok) => setTimeout(ok, SIMILAR_RETRY.waitMs));
+            }
+          }
+        } catch (err) {
           if (level === 1) run.seedsFailed++;
           console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
           /* not connected: no later call can be answered, so none is asked */
