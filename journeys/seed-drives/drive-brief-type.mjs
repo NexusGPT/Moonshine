@@ -1,6 +1,6 @@
 // colon line (an address and a signature stay text), the title as a title (13.5 px, 600, the text colour, sentence case), the column up to 96 characters,
 // the fold on drawn lines, a paste that keeps its lines, and the owner's SHAPE (invented words: OWNER below) measured in the fixture and in the app.
-// U  unit checks of the pure function window.O01NEEDDOC.shape on 10 invented texts (French, Dutch, English; with and without titles and lists; texts that
+// U  unit checks of the pure function window.moonshine.O01NEEDDOC.shape on 10 invented texts (French, Dutch, English; with and without titles and lists; texts that
 //    must stay plain), each also read back from the drawn page (fixtures/need-doc.html with jobtext=...): the kinds the page shows must be the expected ones.
 // M  the page MEASURED at 1440x900 and 1280x800: a title has the page's label style, list items have the bullet and hang, the widest line is 80 characters
 //    or less, the gaps of B2 (20 above a title, 8 under it, 12 between paragraphs, 6 under an intro and between items), the column at the block's left inset.
@@ -328,7 +328,10 @@ for (const [name, text, want] of CASES) {
     await pu.waitForFunction(() => window.__ready);
     await wait(80);
     const sh = await pu.evaluate(
-      t => (window.O01NEEDDOC && typeof window.O01NEEDDOC.shape === "function" ? window.O01NEEDDOC.shape(t) : null),
+      t =>
+        window.moonshine.O01NEEDDOC && typeof window.moonshine.O01NEEDDOC.shape === "function"
+          ? window.moonshine.O01NEEDDOC.shape(t)
+          : null,
       text
     );
     const got = sh ? kindsOf(sh) : null,
@@ -1061,12 +1064,16 @@ async function appRun(mode, base) {
         await pa.goto(addr, { waitUntil: "load" });
         {
           /* the same in both modes (a paste into the Job loses its line breaks at 3ee8f5ce already, see the lane's HANDOFF): the invented database holds no need for this person: an invented need with a job text, as a CRM request brings it (need.jobText), is put in the page's memory only (no write: the store's writes stop at this test) */
-          await pa.waitForFunction(() => window.O01X && window.APP && typeof window.APP.go === "function", null, {
-            timeout: 12000
-          });
+          await pa.waitForFunction(
+            () => window.moonshine.O01X && window.moonshine.APP && typeof window.moonshine.APP.go === "function",
+            null,
+            {
+              timeout: 12000
+            }
+          );
           await wait(800);
           await pa.evaluate(t => {
-            const X = window.O01X,
+            const X = window.moonshine.O01X,
               n = {
                 id: "bt-need-" + Date.now(),
                 need: "Responsable des contrats",
@@ -1078,7 +1085,7 @@ async function appRun(mode, base) {
             X.needs.push(n);
             X.ui.open = X.needs.length - 1;
             X.open = n;
-            window.APP.go("o01-need");
+            window.moonshine.APP.go("o01-need");
           }, OWNER);
           await pa.waitForSelector('.ned-b[data-t="job"] .ned-t', {
             timeout: 12000,
@@ -1123,7 +1130,7 @@ async function appRun(mode, base) {
       `V4 A ${mode} ${w}x${h}: an invented need with the 17-block shape draws its kinds, bullets 8, 5, 9, 4, 5, 3 and four titles of V5; a click in the second paragraph opens only that block`,
       async () => {
         await pa.evaluate(t => {
-          const X = window.O01X,
+          const X = window.moonshine.O01X,
             n = {
               id: "bt17-" + Date.now(),
               need: "Responsable des contrats 17",
@@ -1135,7 +1142,7 @@ async function appRun(mode, base) {
           X.needs.push(n);
           X.ui.open = X.needs.length - 1;
           X.open = n;
-          window.APP.go("o01-need");
+          window.moonshine.APP.go("o01-need");
         }, SHAPE17);
         await pa.waitForSelector('.ned-b[data-t="job"] .ned-t', { timeout: 12000, state: "attached" });
         await wait(700);

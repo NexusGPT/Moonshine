@@ -66,7 +66,7 @@ for (const [w, h] of [
   const at = () =>
     pg.evaluate(() => ({
       cur: document.body.dataset.cur,
-      st: window.APP.state(),
+      st: window.moonshine.APP.state(),
       sheet: !!document.querySelector("#view .o01sheet"),
       tab: (document.querySelector(".o01nt-tabs [data-s-tab].on") || { dataset: {} }).dataset.sTab || "",
       need: (document.querySelector(".o01nt-h h1, .o01nt-top h1, #view h1") || {}).textContent || "",
@@ -79,7 +79,7 @@ for (const [w, h] of [
     for (const [cn, close] of CLOSES) {
       try {
         await pg.evaluate(() => {
-          if (document.body.dataset.cur !== "o01-need") window.APP.go("o01-need", null, "tab=searches");
+          if (document.body.dataset.cur !== "o01-need") window.moonshine.APP.go("o01-need", null, "tab=searches");
         });
         await pg.waitForSelector(`[data-tp="searches"] [data-s-way="${way}"]`);
         await pg.click(`[data-tp="searches"] [data-s-way="${way}"]`);
@@ -107,7 +107,7 @@ for (const [w, h] of [
   /* the text typed in the need's box is still there after a window was opened and closed */
   try {
     await pg.evaluate(() => {
-      if (document.body.dataset.cur !== "o01-need") window.APP.go("o01-need", null, "tab=searches");
+      if (document.body.dataset.cur !== "o01-need") window.moonshine.APP.go("o01-need", null, "tab=searches");
     });
     await pg.waitForSelector('[data-tp="searches"] [data-s-sq]');
     await pg.fill('[data-tp="searches"] [data-s-sq]', "Planner in Ghent");
@@ -129,9 +129,9 @@ for (const [w, h] of [
   /* control: opened on the New search screen itself, a window closes to New search */
   for (const [way, label] of WAYS) {
     try {
-      await pg.evaluate(() => window.APP.go("o01-search"));
+      await pg.evaluate(() => window.moonshine.APP.go("o01-search"));
       await pg.waitForTimeout(300);
-      await pg.evaluate(() => window.APP.setState("loaded"));
+      await pg.evaluate(() => window.moonshine.APP.setState("loaded"));
       await pg.waitForSelector(`#view [data-s-way="${way}"]`);
       await pg.click(`#view [data-s-way="${way}"]`);
       await pg.waitForSelector("#view .o01sheet");

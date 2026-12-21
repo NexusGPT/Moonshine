@@ -209,3 +209,42 @@ test("a request with ?v= serves the same bytes as without", { skip: !built && "d
     assert.equal(q.headers.get("content-type"), a.headers.get("content-type"));
   }
 });
+
+test("a page with a module script gets an import map that versions every module it reaches, and only those", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "static-version-modules-"));
+  fs.mkdirSync(path.join(dir, "app/ui"), { recursive: true });
+  fs.mkdirSync(path.join(dir, "app/_kit"), { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, "app/ui/main.js"),
+    'import { start as a } from "./a.js";\nimport { start as k } from "../_kit/k.js";\nawait import("./lazy.js");\n'
+  );
+  fs.writeFileSync(
+    path.join(dir, "app/ui/a.js"),
+    'import { shared } from "./shared.js";\nexport function start() {}\n'
+  );
+  fs.writeFileSync(path.join(dir, "app/ui/shared.js"), "export const shared = {};\n");
+  fs.writeFileSync(path.join(dir, "app/ui/lazy.js"), "export function start() {}\n");
+  fs.writeFileSync(path.join(dir, "app/ui/unused.js"), "export const x = 1;\n");
+  fs.writeFileSync(path.join(dir, "app/_kit/k.js"), "export function start() {}\n");
+  const versionOf = M.createVersioner(fs);
+  const html = '<body><script src="../_vendor/lib.js"></script><script type="module" src="main.js"></script></body>';
+  const out = M.versionHtml(html, {
+    pagePath: "/app/ui/index.html",
+    root: dir,
+    versionOf,
+    readText: f => fs.readFileSync(f, "utf8")
+  });
+  const map = JSON.parse(/<script type="importmap">(.*?)<\/script>/.exec(out)[1]).imports;
+  const v = f => versionOf(path.join(dir, f));
+  assert.deepEqual(map, {
+    "/app/ui/a.js": `/app/ui/a.js?v=${v("app/ui/a.js")}`,
+    "/app/_kit/k.js": `/app/_kit/k.js?v=${v("app/_kit/k.js")}`,
+    "/app/ui/lazy.js": `/app/ui/lazy.js?v=${v("app/ui/lazy.js")}`,
+    "/app/ui/shared.js": `/app/ui/shared.js?v=${v("app/ui/shared.js")}`
+  });
+  assert.ok(out.indexOf('type="importmap"') < out.indexOf('type="module"'), "the map comes before the module script");
+  assert.match(out, /<script type="module" src="main\.js\?v=[0-9a-f]{10}"><\/script>/);
+  const plain = M.versionHtml(html, { pagePath: "/app/ui/index.html", root: dir, versionOf });
+  assert.equal(plain.includes("importmap"), false, "with no reader, the page is versioned as before");
+  fs.rmSync(dir, { recursive: true, force: true });
+});

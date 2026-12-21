@@ -161,10 +161,10 @@ async function world(mode, w, h) {
   ];
   await p.evaluate(
     async ns => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
       X.save("needs");
-      if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+      if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
     },
     mine.map(x => ({ ...BASEN, ...x }))
   );
@@ -216,7 +216,7 @@ for (const mode of MODES)
       );
       T.open = tabs.open;
       T.closed = tabs.closed;
-      T.paused = await p.evaluate(() => window.O01X.needs.filter(n => n.state === "paused").length);
+      T.paused = await p.evaluate(() => window.moonshine.O01X.needs.filter(n => n.state === "paused").length);
       await p.click('[data-s-tab="closed"]');
       await p.waitForTimeout(500);
       T.pill = {};

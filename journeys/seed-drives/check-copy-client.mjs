@@ -1,4 +1,4 @@
-// node journeys/seed-drives/check-copy-client.mjs   (the copy client, window.O01COPY of public/app/ui/copy.js, in REAL mode)
+// node journeys/seed-drives/check-copy-client.mjs   (the copy client, window.moonshine.O01COPY of public/app/ui/copy.js, in REAL mode)
 // Rewritten 9 Dec 2026 (lane page-store): the invented provider (copy-sample.js) never came into this repository, so the old check
 // stopped at its first line. The page's copy client follows the page's mode; in real mode every call asks the server's copy at
 // /api/v3/copy. Here that server is FAKED in the browser (page.route): answers built from fixtures/copy-shapes.json, invented values only.
@@ -152,15 +152,15 @@ const J = async fn =>
 
 if (BREAK === "nomake")
   await pg.evaluate(() => {
-    delete window.O01COPYMAKE;
+    delete window.moonshine.O01COPYMAKE;
   });
 if (BREAK === "name")
   await pg.evaluate(() => {
-    delete window.O01COPY.peek;
+    delete window.moonshine.O01COPY.peek;
   });
 if (BREAK === "eager")
   await pg.evaluate(() => {
-    window.O01COPY.status();
+    window.moonshine.O01COPY.status();
   });
 if (BREAK === "pageerror")
   await pg.evaluate(() => {
@@ -171,14 +171,17 @@ if (BREAK === "pageerror")
 await pg.waitForTimeout(200);
 
 /* 1 */
-const has = await pg.evaluate(() => !!(window.O01COPY && typeof window.O01COPYMAKE === "function"));
-if (!say("the page holds window.O01COPY and window.O01COPYMAKE", has, { has })) {
+const has = await pg.evaluate(() => !!(window.moonshine.O01COPY && typeof window.moonshine.O01COPYMAKE === "function"));
+if (!say("the page holds window.moonshine.O01COPY and window.moonshine.O01COPYMAKE", has, { has })) {
   console.log("RESULT: BAD, nothing to test");
   await b.close();
   process.exit(1);
 }
 /* 2 */
-const lazy = await pg.evaluate(() => ({ mode: window.O01COPY.mode, page: window.O01MODE && window.O01MODE.mode }));
+const lazy = await pg.evaluate(() => ({
+  mode: window.moonshine.O01COPY.mode,
+  page: window.moonshine.O01MODE && window.moonshine.O01MODE.mode
+}));
 /* (the old "nothing is made before the first call" was about the invented provider; in real mode Home asks the copy's counts at load) */
 say(
   "a signed-in page is real and its copy client is real (the client follows the page's mode)",
@@ -186,7 +189,7 @@ say(
   { ...lazy, hits }
 );
 /* 3 */
-const keys = await pg.evaluate(() => Object.keys(window.O01COPY).sort());
+const keys = await pg.evaluate(() => Object.keys(window.moonshine.O01COPY).sort());
 say(
   "the contract holds every name",
   ["activity", "client", "clients", "forget", "mode", "peek", "people", "person", "proposals", "status", "sync"].every(
@@ -197,7 +200,7 @@ say(
 
 /* 4, 5: a server answer of 500 (the faked server fails every route) */
 const real = await J(async () => {
-  const mk = window.O01COPYMAKE({ mode: "real" }),
+  const mk = window.moonshine.O01COPYMAKE({ mode: "real" }),
     out = {};
   const names = ["status", "people", "person", "clients", "client", "proposals", "activity"];
   const args = {
@@ -239,13 +242,13 @@ say(
 const before = hits;
 if (BREAK !== "nonet")
   await J(async () => {
-    const mk = window.O01COPYMAKE({ mode: "real" });
+    const mk = window.moonshine.O01COPYMAKE({ mode: "real" });
     await mk.status();
     return 1;
   });
 else
   await J(async () => {
-    const mk = window.O01COPYMAKE({
+    const mk = window.moonshine.O01COPYMAKE({
       mode: "real",
       fetch: () => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({}) })
     });
@@ -260,13 +263,13 @@ say("real mode: a call reaches the server's route (the page asked, nothing was i
 /* 6, 7, 8: the faked server answers */
 mode500 = false;
 const st = await J(async () => {
-  const mk = window.O01COPYMAKE({ mode: "real" });
+  const mk = window.moonshine.O01COPYMAKE({ mode: "real" });
   return await mk.status();
 });
 const stErr = [keysOk(st, "status"), keysOk(st.counts, "status.counts")].filter(Boolean);
 say("status: the answer has the keys of the shapes file (status, status.counts)", stErr.length === 0, stErr);
 const pp = await J(async () => {
-  const mk = window.O01COPYMAKE({ mode: "real" });
+  const mk = window.moonshine.O01COPYMAKE({ mode: "real" });
   return await mk.people({ q: "orla" });
 });
 const ppErr = [keysOk(pp, "peoplePage"), ...(pp.people || []).map(l => keysOk(l, "personLine"))].filter(Boolean);
@@ -276,7 +279,7 @@ say(
   ppErr
 );
 const pe = await J(async () => {
-  const mk = window.O01COPYMAKE({ mode: "real" });
+  const mk = window.moonshine.O01COPYMAKE({ mode: "real" });
   return await mk.person("candidate:999");
 });
 say(
@@ -288,7 +291,7 @@ say(
 /* 9: the cache */
 calls = 0;
 const cacheSrc = (async () => {
-  const mk = window.O01COPYMAKE({ mode: "real" });
+  const mk = window.moonshine.O01COPYMAKE({ mode: "real" });
   await mk.people({ q: "same" });
   FORGET;
   await mk.people({ q: "same" });
@@ -305,7 +308,7 @@ say("real mode: an answer is kept per exact query (3 identical calls make 1 netw
 
 /* 10: a newer call in the same slot */
 const staleSrc = (async () => {
-  const O = window.O01COPYMAKE({ mode: "real" });
+  const O = window.moonshine.O01COPYMAKE({ mode: "real" });
   const a = O.people({ q: "alpha" }, "s1"),
     c = O.people({ q: "beta" }, SLOT2),
     d = O.people({ q: "gamma" }, "other");
@@ -322,7 +325,7 @@ say(
 
 /* 11: peek and forget */
 const peekSrc = (async () => {
-  const O = window.O01COPYMAKE({ mode: "real" });
+  const O = window.moonshine.O01COPYMAKE({ mode: "real" });
   const q = { q: "kept text" };
   const before = O.peek("people", q);
   await O.people(q);
@@ -364,8 +367,8 @@ await pg2.route(
 await pg2.goto(APP_BASE, { waitUntil: "load" });
 await pg2.waitForTimeout(600);
 const sm = await pg2.evaluate(() => ({
-  page: window.O01MODE && window.O01MODE.mode,
-  copy: window.O01COPY && window.O01COPY.mode
+  page: window.moonshine.O01MODE && window.moonshine.O01MODE.mode,
+  copy: window.moonshine.O01COPY && window.moonshine.O01COPY.mode
 }));
 say('a mode answer of "sample" leaves the page and its copy client real', sm.page === "real" && sm.copy === "real", sm);
 await pg2.close();

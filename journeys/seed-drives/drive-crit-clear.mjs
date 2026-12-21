@@ -243,7 +243,7 @@ const headNN = p =>
   });
 const modelOf = p =>
   p.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       m = X && X.model;
     return m && m.crit
       ? m.crit.map(c => ({
@@ -260,7 +260,7 @@ const modelOf = p =>
       : null;
   });
 const toBrief = async p => {
-  await p.evaluate(() => window.APP.go("o01-need"));
+  await p.evaluate(() => window.moonshine.APP.go("o01-need"));
   await p.waitForSelector('.ned-b[data-t="crit"] [data-crit]', { timeout: 12000, state: "attached" });
   await p.waitForTimeout(700);
   await p.evaluate(() => {
@@ -497,7 +497,7 @@ for (const sz of [
     );
     /* Replace */
     await p.evaluate(() => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       if (X.confirmCrit) X.confirmCrit(X.open);
     });
     const ed2 = p.locator('.ned-b[data-t="crit"] [data-ned-edit]');
@@ -511,7 +511,7 @@ for (const sz of [
     await p.waitForTimeout(700);
     const mr = await modelOf(p),
       ok = await p.evaluate(() => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         return {
           critOK: X.critOK ? X.critOK(X.open) : "none",
           head: (document.querySelector('.ned-b[data-t="crit"] [data-ned-chead]') || {}).textContent || ""
@@ -553,19 +553,23 @@ for (const sz of [
     /* closed need */
     /* the need is closed and stored so; the page is opened again (a fresh Brief: the page keeps the Brief of the open need across its own redraws) */
     await p.evaluate(() => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       X.open.state = "closed";
       X.save("needs");
       X.save("ui");
     });
     await p.waitForTimeout(1500);
     await p.goto(REAL + "?view=o01-home&nopdl=1&chrome=0", { waitUntil: "load" });
-    await p.waitForFunction(() => window.O01X && window.APP && Array.isArray(window.O01X.needs), null, {
-      timeout: 12000
-    });
+    await p.waitForFunction(
+      () => window.moonshine.O01X && window.moonshine.APP && Array.isArray(window.moonshine.O01X.needs),
+      null,
+      {
+        timeout: 12000
+      }
+    );
     await p.waitForTimeout(1200);
     const reopened = await p.evaluate(() => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         i = X.needs.findIndex(x => x && x.need === "Invented tunnel works planner");
       if (i < 0) return null;
       X.ui.open = i;
@@ -642,7 +646,7 @@ try {
     "Invented hand scored two"
   ); /* was: the three chips, each click with .catch, so their absence went unseen */
   await createNeed(p);
-  const jt = await p.evaluate(() => (window.O01X.open && window.O01X.open.jobText) || "");
+  const jt = await p.evaluate(() => (window.moonshine.O01X.open && window.moonshine.O01X.open.jobText) || "");
   await toBrief(p);
   const e = p.locator('.ned-b[data-t="crit"] [data-ned-edit]');
   if (await e.count()) {

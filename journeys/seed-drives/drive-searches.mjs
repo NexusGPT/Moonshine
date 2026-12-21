@@ -23,7 +23,7 @@ const pg = await b.newPage({ viewport: { width: 1440, height: 800 } });
         "ADDRESS " +
           x.toString() +
           " store-off=" +
-          (await pg.evaluate(() => !!(window.AppStore && window.AppStore.off)))
+          (await pg.evaluate(() => !!(window.moonshine.AppStore && window.moonshine.AppStore.off)))
       );
     }
     return r;

@@ -306,7 +306,7 @@ for (const vp of R2ONLY
         await pg.mouse.move(t.x, t.y);
         await pg.waitForTimeout(560);
         const a = await seen(pg);
-        await pg.evaluate(() => window.APP.go("o01-people"));
+        await pg.evaluate(() => window.moonshine.APP.go("o01-people"));
         await pg.waitForTimeout(300);
         const z = await seen(pg),
           under = await pg.evaluate(

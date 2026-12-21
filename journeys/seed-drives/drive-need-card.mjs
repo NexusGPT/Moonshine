@@ -218,10 +218,10 @@ async function world(base, o = {}) {
   if (o.needs)
     await p.evaluate(
       async ns => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
         X.save("needs");
-        await window.AppStore.flush();
+        await window.moonshine.AppStore.flush();
       },
       o.needs.map(x => ({ ...BASEN, ...x }))
     );
@@ -229,7 +229,7 @@ async function world(base, o = {}) {
 }
 const openNeed = async (W, need) => {
   await W.p.evaluate(nm => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       i = X.needs.findIndex(x => x.need === nm);
     X.open = X.needs[i];
     X.ui.open = i;
@@ -239,7 +239,7 @@ const openNeed = async (W, need) => {
     } catch (e) {
       /* none */
     }
-    window.APP.go("o01-need");
+    window.moonshine.APP.go("o01-need");
   }, need);
   await W.p.waitForTimeout(1300);
   await brief(W.p);
@@ -253,7 +253,7 @@ const brief = async p => {
   }
 };
 const reload = async W => {
-  await W.p.evaluate(() => window.AppStore.flush());
+  await W.p.evaluate(() => window.moonshine.AppStore.flush());
   await W.p.goto(W.base + "?view=o01-need&nopdl=1&chrome=0" + (W.sample ? "&nostore=1" : ""), { waitUntil: "load" });
   await W.p.waitForTimeout(1600);
   await brief(W.p);
@@ -516,7 +516,7 @@ await blk("step 3", async () => {
   await p.waitForTimeout(300);
   await p.keyboard.press("1");
   await p.waitForTimeout(300);
-  await p.evaluate(() => window.APP.redraw());
+  await p.evaluate(() => window.moonshine.APP.redraw());
   await p.waitForTimeout(500);
   const c = await card(p),
     calls = W.one.filter(x => x === "opportunity:9001").length;
@@ -677,7 +677,7 @@ await blk("step 4", async () => {
 await blk("step 6", async () => {
   const W = await world(SAMPLE, { sample: true }),
     p = W.p;
-  await openNeed(W, await p.evaluate(() => window.O01X.needs[0].need));
+  await openNeed(W, await p.evaluate(() => window.moonshine.O01X.needs[0].need));
   let c = await card(p);
   say(
     !!c && V(c, "Contact") === "Project director" && V(c, "Place") === "Antwerp · 4 days on site",
@@ -781,8 +781,8 @@ for (const [w, h] of [
     }
     c = await card(p);
     const st = await p.evaluate(() => ({
-      closes: window.O01X.open.closes,
-      edits: window.O01X.open.edits || null,
+      closes: window.moonshine.O01X.open.closes,
+      edits: window.moonshine.O01X.open.edits || null,
       head: (document.querySelector(".o01nh .tt small") || {}).innerText || ""
     }));
     say(
@@ -808,13 +808,13 @@ for (const [w, h] of [
       await p.waitForTimeout(300);
     }
     c = await card(p);
-    const st2 = await p.evaluate(() => window.O01X.open.closes);
+    const st2 = await p.evaluate(() => window.moonshine.O01X.open.closes);
     say(
       !!c && V(c, "Closes") === "15 January 2027" && !c.by.Closes.field && st2 === "15 January",
       `(9) at ${w}: Escape cancels`,
       { closes: c && c.by.Closes, st2 }
     );
-    await p.evaluate(() => window.APP.go("o01-needs"));
+    await p.evaluate(() => window.moonshine.APP.go("o01-needs"));
     await p.waitForTimeout(900);
     const l = await p.evaluate(() => {
       const a = [...document.querySelectorAll(".o01nc")].find(x => /Invented signalling lead/.test(x.innerText));

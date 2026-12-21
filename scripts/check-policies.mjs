@@ -13,6 +13,7 @@ import vm from "node:vm";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { moduleAsScript } from "./lib/module-as-script.mjs";
 
 const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const args = process.argv.slice(2);
@@ -63,7 +64,7 @@ function renderKit({ alt = "06", app = null, home = null } = {}) {
     "public/app/_kit/app.js"
   ]) {
     if (f.endsWith("app.js") && home) Object.assign(w.DATA.home || (w.DATA.home = {}), home);
-    w.eval(read(f));
+    w.eval(moduleAsScript(read(f)));
   }
   return { w, doc: w.document, errors };
 }
@@ -187,7 +188,7 @@ const SERVICE_KEPT = [
   { file: "public/app/ui/screen.js", part: "by = { LinkedIn: tot - bo, CRM: bo }", why: SRC_KEY },
   { file: "public/app/ui/screen.js", part: '[["LinkedIn", "linkedin"], ["CRM", "database"]]', why: SRC_KEY },
   { file: "public/app/ui/screen.js", part: 'x === "LinkedIn" || x === "CRM"', why: SRC_KEY },
-  { file: "public/app/ui/screen.js", part: 's === "LinkedIn" ? window.APPSERVICE.search', why: SRC_KEY },
+  { file: "public/app/ui/screen.js", part: 's === "LinkedIn" ? APPSERVICE.search', why: SRC_KEY },
   { file: "public/app/ui/data.js", part: 'src: "LinkedIn", ic: "linkedin"', why: SRC_KEY },
   { file: "public/app/ui/screen-dash.js", part: '[["LinkedIn", "linkedin", li, "#0078d7"]', why: SRC_KEY },
   { file: "public/app/ui/screen-newneed.js", part: 'src: new Set(["LinkedIn", "CRM"])', why: SRC_KEY },
@@ -203,7 +204,7 @@ const SERVICE_KEPT = [
   { file: "public/app/ui/screen-people.js", part: "const COLS = { LinkedIn:", why: SRC_KEY },
   { file: "public/app/ui/screen-searches.js", part: 'src: "LinkedIn", ic: "search"', why: SRC_KEY },
   { file: "public/app/ui/screen-searches.js", part: 'src: it.src || "LinkedIn"', why: SRC_KEY },
-  { file: "public/app/ui/screen-searches.js", part: '[["LinkedIn", window.APPSERVICE.searchHead]', why: SRC_KEY },
+  { file: "public/app/ui/screen-searches.js", part: '[["LinkedIn", APPSERVICE.searchHead]', why: SRC_KEY },
   {
     file: "public/app/ui/screen-searches.js",
     part: "https(x.companyLinkedin)",
@@ -216,7 +217,7 @@ const SERVICE_KEPT = [
   },
   {
     file: "public/app/ui/crm-write.js",
-    part: 'v === "LinkedIn" && window.APPSERVICE',
+    part: 'v === "LinkedIn" && APPSERVICE',
     why: "the same source value, compared before its label is drawn"
   },
   { file: "public/app/ui/screen-sequences.js", part: 'from: "LinkedIn", max: 300', why: ACC_KEY },
@@ -230,7 +231,7 @@ const SERVICE_KEPT = [
   },
   {
     file: "public/app/ui/screen-sequences.js",
-    part: 'const SQL = f => f === "Outlook" ? window.APPSERVICE.emailName : f === "LinkedIn"',
+    part: 'const SQL = f => f === "Outlook" ? APPSERVICE.emailName : f === "LinkedIn"',
     why: ACC_KEY
   },
   {
@@ -241,7 +242,7 @@ const SERVICE_KEPT = [
   { file: "public/app/ui/screen-sequences.js", part: '${f === "Outlook" ?', why: ACC_KEY },
   {
     file: "public/app/_kit/app.js",
-    part: 'const SVN = n => n === "LinkedIn" ? window.APPSERVICE.networkHead : n === "Outlook"',
+    part: 'const SVN = n => (n === "LinkedIn" ? APPSERVICE.networkHead : n === "Outlook"',
     why: ACC_KEY
   },
   {

@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf, withImports } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = path.join(here, "../../public/app/ui");
 const STF = process.argv[2] || path.join(UI, "store.js"),
@@ -44,10 +45,10 @@ if (STATE_ROUTE) {
   }
 }
 const REFUSED = { n: 0 };
-const SSRC = fs.readFileSync(STF, "utf8"),
+const SSRC = scriptOf(STF),
   src = fs.readFileSync(NDF, "utf8"),
   a = src.indexOf("  function placesRule("),
-  z = src.indexOf('window.AppStore.rule("x.needs", placesRule);');
+  z = src.indexOf('AppStore.rule("x.needs", placesRule);');
 if (a < 0 || z < 0) {
   console.log("BAD the rule was not found in " + NDF);
   process.exit(2);
@@ -90,7 +91,10 @@ function ruleCtx(ST, X) {
   };
   vm.createContext(c);
   vm.runInContext(
-    cut + "\nthis.placesRule = placesRule; this.pointerRule = typeof pointerRule === 'function' ? pointerRule : null;",
+    withImports(
+      src,
+      cut + "\nthis.placesRule = placesRule; this.pointerRule = typeof pointerRule === 'function' ? pointerRule : null;"
+    ),
     c
   );
   return c;
@@ -541,7 +545,7 @@ if (!OLDF)
     "SKIP old-code tabs: OLD_STORE (the store.js of an older build) is not in this copy; the cases that need it are not run"
   );
 else {
-  const OSRC = fs.readFileSync(OLDF, "utf8");
+  const OSRC = scriptOf(OLDF);
   function oldPage(srv) {
     const w = { addEventListener() {}, location: { search: "" } };
     const c = {

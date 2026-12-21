@@ -780,7 +780,9 @@ for (const mode of process.env.R3ONLY ? [] : MODES)
       if (x) await pg.click("[data-crit-line] [data-o01sk-noplace]");
       await pg.waitForTimeout(400);
       const kept = await pg.evaluate(
-        () => (window.O01X && (window.O01X.searches || []).some(it => it && it.noPlace === true)) || false
+        () =>
+          (window.moonshine.O01X && (window.moonshine.O01X.searches || []).some(it => it && it.noPlace === true)) ||
+          false
       );
       await pg.click("#view [data-sr-runnow]").catch(() => {});
       await settle(pg);
@@ -830,7 +832,7 @@ for (const vp of MODES.includes("real") ? SIZES : []) {
     await open(PREV);
     await pg.waitForTimeout(800);
     const prev = await pg.evaluate(n => {
-        const it = (window.O01X.searches || []).find(x => x && x.name === n);
+        const it = (window.moonshine.O01X.searches || []).find(x => x && x.name === n);
         return it && it.run && it.run.prev ? it.run.prev : null;
       }, PREV),
       got = gets.slice(g0);

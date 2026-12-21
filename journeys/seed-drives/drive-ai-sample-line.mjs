@@ -225,8 +225,8 @@ try {
     await p.waitForTimeout(500);
   }
   more.choices = await p.evaluate(async () => {
-    const X = window.O01X,
-      R = window.O01REASON;
+    const X = window.moonshine.O01X,
+      R = window.moonshine.O01REASON;
     if (!X || !X.open || !R) return "no open need";
     const ppl = [1, 2, 3, 4, 5].map(i => ({ id: "inv-" + i, name: "Invented person " + i, short: "Invented " + i }));
     try {
@@ -246,9 +246,9 @@ try {
   await p.waitForTimeout(4000);
   more.reasons = await lineIn(".ned-sug");
   more.reasonState = await p.evaluate(() => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     try {
-      const r = window.O01REASON.proposals(X.open);
+      const r = window.moonshine.O01REASON.proposals(X.open);
       return { state: r.state, sample: r.sample, n: r.n, aiLines: r.texts.length + r.added.length };
     } catch (e) {
       return String(e).slice(0, 200);

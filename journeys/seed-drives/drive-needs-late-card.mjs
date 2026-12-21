@@ -165,8 +165,8 @@ const geo = p =>
       }
     }
     return {
-      real: !!(window.O01X && window.O01X.real),
-      needs: window.O01X ? window.O01X.needs.filter(Boolean).length : -1,
+      real: !!(window.moonshine.O01X && window.moonshine.O01X.real),
+      needs: window.moonshine.O01X ? window.moonshine.O01X.needs.filter(Boolean).length : -1,
       empty: !!bx,
       card: !!card,
       cardClass: card ? card.className : null,

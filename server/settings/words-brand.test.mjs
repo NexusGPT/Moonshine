@@ -3,10 +3,10 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
@@ -43,7 +43,7 @@ function render(alt, app = APP) {
     "_kit/tip.js",
     "_kit/app.js"
   ])
-    w.eval(readFileSync(path.join(PUB, f), "utf8"));
+    w.eval(scriptOf(path.join(PUB, f)));
   return { w, doc: w.document, errors };
 }
 

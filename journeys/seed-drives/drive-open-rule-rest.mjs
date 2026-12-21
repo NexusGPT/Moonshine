@@ -163,10 +163,10 @@ async function world(mode, w, h) {
   if (mode === "real")
     await p.evaluate(
       async ns => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
         X.save("needs");
-        if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+        if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
       },
       MINE.map((x, j) => ({ ...BASEN, ...x, own: j ? [] : [{ n: "Invented Owner" }] }))
     );
@@ -184,7 +184,7 @@ const shot = async (W, f) => {
 };
 const flush = p =>
   p.evaluate(async () => {
-    if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+    if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
   });
 const today = p =>
   p.evaluate(() => {
@@ -199,7 +199,7 @@ const today = p =>
 const closeIt = (p, at, iso) =>
   p.evaluate(
     ([at, iso]) => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         n = X.needs[at];
       n.closed = {
         outcome: "us",
@@ -217,7 +217,7 @@ const closeIt = (p, at, iso) =>
   );
 const reopenIt = (p, at) =>
   p.evaluate(at => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       n = X.needs[at];
     n.state = (n.closed && n.closed.was) || "running";
     delete n.closed;
@@ -419,7 +419,7 @@ for (const mode of MODES)
       p = W.p,
       D = await today(p);
     const T = await p.evaluate(m => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         at = m === "real" ? X.needs.findIndex(x => x.need === "Invented Need Alpha") : 0,
         n = X.needs[at];
       return {
@@ -427,7 +427,7 @@ for (const mode of MODES)
         need: n.need,
         client: n.client,
         isOpen: X.open === n,
-        counts: window.O01TEAM && window.O01TEAM.counts ? window.O01TEAM.counts(n) : null
+        counts: window.moonshine.O01TEAM && window.moonshine.O01TEAM.counts ? window.moonshine.O01TEAM.counts(n) : null
       };
     }, mode);
     const TXT = `Filled by us · ${D.short}`;
@@ -460,7 +460,7 @@ for (const mode of MODES)
     await shot(W, "clients");
     B.rec = mode === "sample" ? await readRecords(W, T.client) : null;
     if (B.rec) await shot(W, "client-teams");
-    const stored = await p.evaluate(at => window.O01X.needs[at].state, T.at);
+    const stored = await p.evaluate(at => window.moonshine.O01X.needs[at].state, T.at);
     say(stored === "closed", `${Z} the need is stored closed and stays closed after the reloads`, stored);
     /* R1 Team */
     await blk(`${Z} R1`, async () => {
@@ -578,7 +578,7 @@ for (const mode of MODES)
         { before: r0, after: r1 }
       );
       const s1p = await p.evaluate(() => {
-        const s = (window.O01SEQ.all() || []).find(x => x.id === "s1");
+        const s = (window.moonshine.O01SEQ.all() || []).find(x => x.id === "s1");
         return s ? { people: s.people, state: s.state } : null;
       });
       say(

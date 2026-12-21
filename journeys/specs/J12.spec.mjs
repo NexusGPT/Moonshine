@@ -365,7 +365,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("win"), msg).toBeVisible();
   };
   /** Waits until the page's store has written every change it holds (store.js groups the writes 0.4 s after the last change). */
-  const written = () => page.evaluate(() => window.AppStore.flush());
+  const written = () => page.evaluate(() => window.moonshine.AppStore.flush());
   const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   /** The documents that hold the criteria of the needs (docs/DATA-MAP.md): the needs, the criteria's texts and their rules. */
   const criteriaDocs = async () => ({

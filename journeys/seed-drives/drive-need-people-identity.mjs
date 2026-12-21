@@ -146,7 +146,7 @@ async function page(o) {
 }
 const ev = (P, f, a) => P.pg.evaluate(f, a).catch(e => ({ evalErr: String(e.message).slice(0, 200) }));
 const flush = async P => {
-  await ev(P, () => window.AppStore && window.AppStore.flush && window.AppStore.flush());
+  await ev(P, () => window.moonshine.AppStore && window.moonshine.AppStore.flush && window.moonshine.AppStore.flush());
   await P.pg.waitForTimeout(400);
 };
 const tap = async (P, sel, log) => {
@@ -218,15 +218,15 @@ const ORDER = ["bo-inv-1", "bo-inv-2", "bo-inv-3", "bo-inv-4", "bo-inv-5"],
 const rowsOf = async (docs, i, size) => {
   const P = await page({ docs, size });
   const log = [];
-  await ev(P, i => window.O01NEED.open(i), i);
+  await ev(P, i => window.moonshine.O01NEED.open(i), i);
   await P.pg.waitForTimeout(1200);
   await tap(P, '#view [data-s-tab="people"]', log);
   await P.pg.waitForTimeout(400);
   const r = await ev(
     P,
     i => {
-      const K = window.APP,
-        X = window.O01X,
+      const K = window.moonshine.APP,
+        X = window.moonshine.O01X,
         n = X.needs[i],
         bo = x => {
           const p = K.P[+x];
@@ -246,15 +246,15 @@ const rowsOf = async (docs, i, size) => {
         tab: tn ? tn.textContent.trim() : null,
         side: sb ? sb.textContent.trim() : null,
         sideReview: sr ? sr.textContent.trim() : null,
-        count: window.O01NEED.count(n),
-        review: window.O01NEED.review(n),
+        count: window.moonshine.O01NEED.count(n),
+        review: window.moonshine.O01NEED.review(n),
         status: Object.fromEntries(
           [...document.querySelectorAll("#view .o01tb.ppl [data-t-row]")].map(x => [
             bo(x.dataset.tRow),
             ((x.querySelector(".o01stt") || {}).textContent || "").trim()
           ])
         ),
-        fig: window.O01FIG ? window.O01FIG.needCounts(K, n) : null
+        fig: window.moonshine.O01FIG ? window.moonshine.O01FIG.needCounts(K, n) : null
       };
     },
     i
@@ -271,7 +271,7 @@ for (const size of SIZES) {
   const addLog = [];
   for (const bid of ["bo-inv-2", "bo-inv-4"]) {
     const P0 = await page({ docs, size });
-    const pi = await ev(P0, b => window.APP.P.findIndex(p => p && p.bo && p.bo.id === b), bid);
+    const pi = await ev(P0, b => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === b), bid);
     await P0.ctx.close();
     const P = await page({ docs, size, view: "o01-person", arg: "p=" + pi });
     await tap(P, "#view [data-pn-add]", addLog);
@@ -308,7 +308,7 @@ for (const size of SIZES) {
     ))
       await tap(P, `#view input[data-t-tick="${t}"]`, log);
     const t4 = await ev(P, () => {
-      const K = window.APP;
+      const K = window.moonshine.APP;
       return K.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-4");
     });
     await tap(P, `#view input[data-t-tick="${t4}"]`, log);
@@ -374,7 +374,7 @@ for (const size of SIZES) {
   {
     const docsD = clone(docs);
     const { P, log } = await rowsOf(withData(docsD, ORDER), 1, size);
-    const t2 = await ev(P, () => window.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-2"));
+    const t2 = await ev(P, () => window.moonshine.APP.P.findIndex(p => p && p.bo && p.bo.id === "bo-inv-2"));
     await tap(P, `#view input[data-t-tick="${t2}"]`, log);
     await tap(P, '#view [data-s-tab="brief"]', log);
     await flush(P);
@@ -392,31 +392,33 @@ for (const size of SIZES) {
     say(sameSet(r3.ticked, ["bo-inv-2"]), `(d) ${Z} the same after an import at the front`, { ticked: r3.ticked });
     await P3.ctx.close();
   }
-  /* (e) the counts: need page tab, side bar, O01NEED.count, the Dashboard, Home and Team (window.O01FIG.needCounts), the Needs list card, the per-search line */
+  /* (e) the counts: need page tab, side bar, O01NEED.count, the Dashboard, Home and Team (window.moonshine.O01FIG.needCounts), the Needs list card, the per-search line */
   {
     const D = withData(docs, OTHER);
     const { P, r } = await rowsOf(D, 1, size);
     const want = r.rows.length;
     const sr = await ev(P, () => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         n = X.needs[1];
-      return window.O01NEEDSRCH.of(n).map(s => [s.name, window.O01NEEDSRCH.people(n, s)]);
+      return window.moonshine.O01NEEDSRCH.of(n).map(s => [s.name, window.moonshine.O01NEEDSRCH.people(n, s)]);
     });
     await P.ctx.close();
     const P0 = await page({ docs: D, size });
-    await ev(P0, () => window.O01NEED.open(0));
+    await ev(P0, () => window.moonshine.O01NEED.open(0));
     await P0.pg.waitForTimeout(1000);
     const sr0 = await ev(P0, () => {
-      const X = window.O01X,
+      const X = window.moonshine.O01X,
         n = X.needs[1];
-      return window.O01NEEDSRCH.of(n).map(s => [s.name, window.O01NEEDSRCH.people(n, s)]);
+      return window.moonshine.O01NEEDSRCH.of(n).map(s => [s.name, window.moonshine.O01NEEDSRCH.people(n, s)]);
     });
     await P0.ctx.close();
     const figs = {};
     for (const v of ["o01-dash", "o01-home", "o01-team"]) {
       const Q = await page({ docs: D, size, view: v });
       figs[v] = await ev(Q, () => {
-        const c = window.O01FIG && window.O01FIG.needCounts(window.APP, window.O01X.needs[1]);
+        const c =
+          window.moonshine.O01FIG &&
+          window.moonshine.O01FIG.needCounts(window.moonshine.APP, window.moonshine.O01X.needs[1]);
         return c ? c[0] : null;
       });
       if (Q.errs.length) figs[v + ":errs"] = Q.errs;
@@ -506,22 +508,22 @@ for (const size of SIZES) {
   {
     const P = await page({ sample: true, docs: {}, size });
     const log = [];
-    await ev(P, () => window.O01NEED.open(0));
+    await ev(P, () => window.moonshine.O01NEED.open(0));
     await P.pg.waitForTimeout(1000);
     await tap(P, '#view [data-s-tab="people"]', log);
     const r = await ev(P, () => {
-      const K = window.APP,
-        n = window.O01X.needs[0];
+      const K = window.moonshine.APP,
+        n = window.moonshine.O01X.needs[0];
       const rows = [...document.querySelectorAll("#view .o01tb.ppl [data-t-row]")].map(
         x => (K.P[+x.dataset.tRow] || {}).id
       );
       const tn = document.querySelector('#view [data-s-tn="people"]');
       return {
-        real: window.O01X.real,
+        real: window.moonshine.O01X.real,
         rows,
         tab: tn ? tn.textContent.trim() : null,
-        count: window.O01NEED.count(n),
-        fig: window.O01FIG ? window.O01FIG.needCounts(K, n)[0] : null
+        count: window.moonshine.O01NEED.count(n),
+        fig: window.moonshine.O01FIG ? window.moonshine.O01FIG.needCounts(K, n)[0] : null
       };
     });
     say(

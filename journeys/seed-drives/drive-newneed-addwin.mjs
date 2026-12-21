@@ -588,10 +588,10 @@ for (const mode of MODES)
         await p.waitForTimeout(1200);
       }
       const madeStep = await step(p);
-      await p.evaluate(() => window.APP.go("o01-criteria"));
+      await p.evaluate(() => window.moonshine.APP.go("o01-criteria"));
       await p.waitForTimeout(1200);
       const need = await p.evaluate(nm => {
-        const X = window.O01(window.APP),
+        const X = window.moonshine.O01(window.moonshine.APP),
           m = X.model,
           c = m.crit.find(x => x.name === nm);
         const rows = [...document.querySelectorAll("#view [data-cr-row]")].map(

@@ -19,23 +19,23 @@ let ok = false,
   cleaned = false;
 try {
   await pg.goto(url, { waitUntil: "load" });
-  const off = await pg.evaluate(() => window.AppStore.off);
+  const off = await pg.evaluate(() => window.moonshine.AppStore.off);
   if (off) throw new Error("the store is off on this address");
   await pg.evaluate(async v => {
-    window.AppStore.set("zz.check", { value: v });
-    await window.AppStore.flush();
+    window.moonshine.AppStore.set("zz.check", { value: v });
+    await window.moonshine.AppStore.flush();
   }, value);
   await pg.reload({ waitUntil: "load" });
   back = await pg.evaluate(() => {
-    const d = window.AppStore.get("zz.check", null);
+    const d = window.moonshine.AppStore.get("zz.check", null);
     return d && d.value;
   });
   ok = back === value;
   console.log(`saved ${value}, read back after reload: ${back}`);
   cleaned = await pg.evaluate(async () => {
-    window.AppStore.set("zz.check", null);
-    await window.AppStore.flush();
-    return window.AppStore.online();
+    window.moonshine.AppStore.set("zz.check", null);
+    await window.moonshine.AppStore.flush();
+    return window.moonshine.AppStore.online();
   });
   console.log("set back to null: " + (cleaned ? "saved" : "NOT saved"));
 } catch (e) {

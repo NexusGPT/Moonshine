@@ -8,6 +8,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsAfter } from "../../../scripts/lib/source-text.mjs";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function picker() {
@@ -22,7 +23,7 @@ function picker() {
     addEventListener() {},
     setTimeout
   });
-  vm.runInContext(fs.readFileSync(path.join(HERE, "place-pick.js"), "utf8"), ctx);
+  vm.runInContext(scriptOf(path.join(HERE, "place-pick.js")), ctx);
   return win.O01PK;
 }
 const field = (value, exact) => ({ value, hasAttribute: n => exact && n === "data-o01pk-exact" });
@@ -44,7 +45,7 @@ test("every screen's Enter on a criteria field reads the picker's values, so New
     const enter = declarationsAfter(src, "vs", ['if (e.key !== "Enter") return;', "e.preventDefault();"]);
     assert.ok(enter.length >= 1, `${f}: the criteria field's Enter`);
     assert.ok(
-      enter.every(l => l.includes("window.O01PK.valuesOf(t)")),
+      enter.every(l => l.includes("O01PK.valuesOf(t)")),
       `${f}: a picked place is kept whole`
     );
   }

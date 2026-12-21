@@ -1,8 +1,8 @@
 /* J18: Run the team and its rules of contact (docs/JOURNEYS.md J18; rows: docs/test-plan/tests-outreach-team.md).
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the Team screen draws its own sample
    members, so the first assertion on the planted member is red (J18#1, the plan's changed red-first step). Every locator carries its source line. */
-import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 // LOC-BEGIN
 const LOC = {
@@ -206,7 +206,7 @@ const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 /* The people document in the shape of the page's own sample file; the last two people work at the client of the need (the client rule rules them out). */
 function plantedData(roster, ruledOutNames) {
   const win = {};
-  new Function("window", readFileSync(new URL("../../public/app/_data/data.js", import.meta.url), "utf8"))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: "Data engineer", client: "Brivane Group", unit: "Data platform" };
   D.people = roster.slice(0, 10).map((r, i) => {

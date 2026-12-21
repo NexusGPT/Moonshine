@@ -581,7 +581,7 @@ for (const sz of SIZES) {
     await A(p, "click", "[data-s-next]");
     await p.waitForTimeout(700);
     const sv = await p.evaluate(() => {
-      const s = (window.O01X.searches || []).slice(-1)[0];
+      const s = (window.moonshine.O01X.searches || []).slice(-1)[0];
       return s && s.search ? s.search.keywords.map(g => ({ c: g.concept, off: g.offered === true })) : null;
     });
     say(

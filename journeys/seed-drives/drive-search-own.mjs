@@ -604,7 +604,7 @@ for (const size of SIZES) {
     await open(P, 4);
     const o0 = await view(P);
     const kept = await ev(P, () => {
-      const S = window.O01X.searches[4];
+      const S = window.moonshine.O01X.searches[4];
       return (S.blines || []).length;
     });
     say(

@@ -5,10 +5,10 @@
    Run: node --test public/app/ui/found-fit.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PIC = "https://pics.example.com/invented-person.jpg";
@@ -36,7 +36,7 @@ function page(label) {
     "public/app/ui/screen-searches.js",
     "public/app/_kit/app.js"
   ])
-    w.eval(fs.readFileSync(path.join(ROOT, f), "utf8"));
+    w.eval(scriptOf(path.join(ROOT, f)));
   return w;
 }
 const fitOf = (over = {}) => ({

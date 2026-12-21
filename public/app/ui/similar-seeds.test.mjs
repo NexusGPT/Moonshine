@@ -9,6 +9,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { declarationsOf } from "../../../scripts/lib/source-text.mjs";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.SIMILAR_SEEDS_FILE || path.join(HERE, "screen-searches.js");
@@ -33,7 +34,7 @@ function page(X, more) {
     fetch: async () => ({ ok: false })
   });
   for (const f of [path.join(HERE, "words.js"), path.join(HERE, "screen-searches-crit.js"), FILE])
-    vm.runInContext(fs.readFileSync(f, "utf8"), ctx);
+    vm.runInContext(scriptOf(f), ctx);
   return win;
 }
 const found = (id, handle) => ({
@@ -77,7 +78,7 @@ test("the cost estimate is asked with the run's own filter, so it refuses what t
   );
   const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
     cost = declarationsOf(src, "spCost")[0];
-  assert.ok(cost && cost.includes("window.O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
+  assert.ok(cost && cost.includes("O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
 });
 
 test("Find similar leaves out everyone the need already holds: every search under it and the need's own list, by their own ids, the newest last so the service's 1,000 are the newest", () => {
@@ -122,7 +123,7 @@ test("the cost estimate's seeds carry the people search's own ids, as the run's 
   const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
     out = declarationsOf(src, "spOut")[0];
   assert.ok(
-    out && out.includes("window.O01SIM.id(p)") && !out.includes("id: String(p.id)"),
+    out && out.includes("O01SIM.id(p)") && !out.includes("id: String(p.id)"),
     "the estimate's seed is the people search's own id"
   );
 });

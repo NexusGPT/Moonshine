@@ -14,6 +14,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { pgModule } from "./scratch-db.mjs";
 import { REPO } from "./repo-copy.mjs";
+import { moduleAsScript } from "../../scripts/lib/module-as-script.mjs";
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
 const ident = n => {
@@ -26,9 +27,9 @@ export const ROSTER_FILE = path.join(REPO, "sample", "roster.json");
 /* The envelope the page reads. A page document of app_state is used by the page ONLY as { v: <version>, d: <value> }
    with v strictly equal to the version the page asks (public/app/ui/store.js, get: s.v === v); any other shape is
    silently replaced by the page's built-in sample. The versions are read here, at run time, from the page's own source:
-     - window.DATA_VERSION of public/app/_data/data.js;
+     - DATA_VERSION of public/app/_data/data.js;
      - the kit's lists, keep("<name>") of public/app/ui/data.js, read as "x.<name>" at XV = "<prefix>" + DATA_VERSION
-       (data.js: `XV = "1." + (window.DATA_VERSION || 1)`);
+       (data.js: `XV = "1." + (DATA_VERSION || 1)`);
      - every <store>.get("<key>", seed, <version>) of public/app/**, the store's own get("data", ..., DATA_VERSION) of
        store.js included; a version written as a number is that number, as DATA_VERSION is DATA_VERSION, as XV is XV,
        and an absent one is 1 (store.js get: version == null -> 1).
@@ -78,11 +79,11 @@ function callArgs(text, open) {
 export function pageVersions(root = REPO) {
   const pub = path.join(root, "public", "app");
   const dataFile = path.join(pub, "_data", "data.js");
-  const dv = /window\.DATA_VERSION\s*=\s*(\d+)/.exec(existsSync(dataFile) ? readFileSync(dataFile, "utf8") : "");
-  if (!dv) throw new Error(`plant: no window.DATA_VERSION in ${path.relative(root, dataFile)}`);
+  const dv = /\bDATA_VERSION\s*=\s*(\d+)/.exec(existsSync(dataFile) ? readFileSync(dataFile, "utf8") : "");
+  if (!dv) throw new Error(`plant: no DATA_VERSION in ${path.relative(root, dataFile)}`);
   const dataVersion = Number(dv[1]);
   const kit = readFileSync(path.join(pub, "ui", "data.js"), "utf8");
-  const xv = /\bXV\s*=\s*"([^"]*)"\s*\+\s*\(window\.DATA_VERSION\s*\|\|\s*\d+\)/.exec(kit);
+  const xv = /\bXV\s*=\s*"([^"]*)"\s*\+\s*\((?:window\.)?DATA_VERSION\s*\|\|\s*\d+\)/.exec(kit);
   const keepDef =
     /\bkeep\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*\)\s*=>\s*\w+\.get\(\s*"([^"]*)"\s*\+\s*\1\s*,\s*\w+\s*,\s*XV\s*\)/.exec(kit);
   const XV = xv ? `${xv[1]}${dataVersion}` : null;
@@ -101,7 +102,7 @@ export function pageVersions(root = REPO) {
     if (expr === undefined || expr === "") return NONE;
     if (/^\d+$/.test(expr)) return Number(expr);
     if (expr === "XV" && XV) return XV;
-    if (/^window\.DATA_VERSION(\s*\|\|\s*\d+)?$/.test(expr)) return dataVersion;
+    if (/^(?:window\.)?DATA_VERSION(\s*\|\|\s*\d+)?$/.test(expr)) return dataVersion;
     return { unknown: expr };
   };
   /* The seed the page uses when the store holds nothing: the shape of the document. Evaluated in an empty sandbox only
@@ -184,7 +185,7 @@ export function pageVersions(root = REPO) {
   };
 }
 
-/* The people document "data": the page reads it whole (window.DATA of public/app/_data/data.js: note, need, criteria,
+/* The people document "data": the page reads it whole (DATA of public/app/_data/data.js: note, need, criteria,
    people, factors, home); a part missing makes the page throw and draw nothing. Its shape is read here at run time by
    evaluating that file in a sandbox, never copied: emptyLike keeps every part and empties it (a list [], a text "",
    a number 0, a yes/no false, null stays, an object part by part). A planted person gets every field of the page's
@@ -192,9 +193,9 @@ export function pageVersions(root = REPO) {
 export function pageDataShape(root = REPO) {
   const file = path.join(root, "public", "app", "_data", "data.js");
   const sandbox = { window: {} };
-  vm.runInNewContext(readFileSync(file, "utf8"), sandbox, { filename: file, timeout: 2000 });
+  vm.runInNewContext(moduleAsScript(readFileSync(file, "utf8")), sandbox, { filename: file, timeout: 2000 });
   const D = sandbox.window.DATA;
-  if (!D || typeof D !== "object") throw new Error(`plant: ${path.relative(root, file)} defines no window.DATA`);
+  if (!D || typeof D !== "object") throw new Error(`plant: ${path.relative(root, file)} defines no DATA`);
   return JSON.parse(JSON.stringify(D));
 }
 export const emptyLike = v =>
@@ -287,7 +288,7 @@ export function plantFor(databaseUrl) {
       const r = await c.query("delete from app_state where key = any($1::text[])", [versionsNow().keys()]);
       return r.rowCount;
     },
-    /** The people document "data", whole: the parts given (each a part of the page's window.DATA, or the marker
+    /** The people document "data", whole: the parts given (each a part of the page's DATA, or the marker
         "invented"), every other part present and empty; each planted person with every field of the page's person. */
     async data(parts, updatedBy = "journey-plant") {
       const shape = shapeNow();

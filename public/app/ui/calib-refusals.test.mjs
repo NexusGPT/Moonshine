@@ -4,16 +4,16 @@
    Run: node --test public/app/ui/calib-refusals.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page files are plain browser scripts: each runs in a context whose window receives what it defines */
 const load = (win, file) => {
   const ctx = vm.createContext({ window: win, document: { addEventListener() {} }, setTimeout, clearTimeout, console });
-  vm.runInContext(fs.readFileSync(path.join(HERE, file), "utf8"), ctx);
+  vm.runInContext(scriptOf(path.join(HERE, file)), ctx);
   return win;
 };
 const quiet = () => ({ addEventListener() {}, removeEventListener() {} });

@@ -3,10 +3,10 @@
    Run: node --test public/app/ui/inbox-who.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -25,7 +25,7 @@ function inbox(saved, fetch = undefined) {
     AppStore: { get: (k, make) => (k === "x.inbox" ? saved : make()), save() {} }
   };
   vm.runInContext(
-    fs.readFileSync(path.join(HERE, "screen-inbox.js"), "utf8"),
+    scriptOf(path.join(HERE, "screen-inbox.js")),
     vm.createContext({
       window: win,
       document: { addEventListener() {} },

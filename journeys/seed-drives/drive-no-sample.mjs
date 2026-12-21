@@ -131,9 +131,9 @@ const S0 = await page(false);
 await S0.pg.goto(BASE + "?view=o01-home&nostore=1&nopdl=1&chrome=0", { waitUntil: "load", timeout: 20000 });
 await S0.pg.waitForTimeout(800);
 const NAMES = await S0.pg.evaluate(() => {
-  const K = window.APP,
-    D = window.DATA || {},
-    T = window.TEAM || {},
+  const K = window.moonshine.APP,
+    D = window.moonshine.DATA || {},
+    T = window.moonshine.TEAM || {},
     out = new Map(),
     add = (v, kind) => {
       const s = String(v || "").trim();
@@ -201,8 +201,8 @@ for (const [label, view] of SCREENS) {
       .filter(([n]) => new RegExp("(^|[^\\p{L}\\p{N}])" + esc(n) + "($|[^\\p{L}\\p{N}])", "iu").test(txt))
       .map(([n, k]) => `${k}: ${n}`);
     const h = document.querySelector("#view h1, main h1, h1"),
-      real = !!(window.O01X && window.O01X.real),
-      bo = window.O01X && window.O01X.crm;
+      real = !!(window.moonshine.O01X && window.moonshine.O01X.real),
+      bo = window.moonshine.O01X && window.moonshine.O01X.crm;
     const me = document.querySelector(".side .me, .me"),
       mb = me && me.querySelector("b"),
       ms = me && me.querySelector("small");
@@ -277,7 +277,7 @@ for (const [label, view] of SCREENS) {
   const o = await open("view=o01-search&state=jd", 1200);
   /* one invented need, made in the page as New need would keep it (the store of this test is empty) */
   await o.pg.evaluate(() => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     X.needs.push({
       need: "Invented role",
       client: "Invented client",
@@ -296,12 +296,12 @@ for (const [label, view] of SCREENS) {
       critOK: { at: new Date().toISOString(), by: "test" }
     });
     X.open = X.needs[0];
-    window.APP.setState("jd");
+    window.moonshine.APP.setState("jd");
   });
   await o.pg.waitForTimeout(500);
   await o.pg.click('[data-s-jd="paste"]', { timeout: 2000 }).catch(() => {});
   await o.pg.waitForTimeout(400);
-  const before = await o.pg.evaluate(() => (window.O01X.searches || []).length),
+  const before = await o.pg.evaluate(() => (window.moonshine.O01X.searches || []).length),
     ta = await o.pg.evaluate(() => {
       const t = document.querySelector("[data-s-jdq]");
       return t ? t.value : null;
@@ -331,7 +331,7 @@ for (const [label, view] of SCREENS) {
     await o.pg.waitForTimeout(400);
   }
   await o.pg.waitForTimeout(800);
-  const after = await o.pg.evaluate(() => (window.O01X.searches || []).length);
+  const after = await o.pg.evaluate(() => (window.moonshine.O01X.searches || []).length);
   say(
     ta === "" && !can && can2 && after === before + 1 && o.errs.length === 0,
     "A New search, pasted job description: nothing typed keeps Save search off; with a text it saves, with no page error",

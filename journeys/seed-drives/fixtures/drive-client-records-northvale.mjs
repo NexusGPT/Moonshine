@@ -2,7 +2,7 @@
 // teams, contacts (one removed), CRM needs (three open, one won, one lost), proposals of every outcome with the clients' reasons, and CRM actions
 // (notes, calls, mails, meetings; two dated after today). Dates are counted from the day the script runs. Every person is one of
 // sample/invented-names.json; the proposed people carry the ids of the page's sample people so their panel opens.
-// record(mode): the whole answer. inSample(rec): a page init script that makes the page's sample copy (window.O01COPYSAMPLE) answer this
+// record(mode): the whole answer. inSample(rec): a page init script that makes the page's sample copy (window.moonshine.O01COPYSAMPLE) answer this
 // record, its proposals and its actions for this one client, and every other client as before.
 // route(page, rec): answers GET /api/v3/copy/client, /client/proposals and /client/activity with this record (the page in real mode).
 const DAY = 864e5,

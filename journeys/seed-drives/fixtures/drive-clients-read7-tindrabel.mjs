@@ -2,7 +2,7 @@
 // proposals of people to them and CRM actions with an author, so that the first three rows of the panel's "Latest activity" hold an action
 // with an author and a proposal. Dates are counted from the day the script runs. Every person is one of sample/invented-names.json.
 // record(): the whole answer. line(rec): its line of the clients list (POST /api/v3/copy/clients).
-// inSample(rec): a page init script that makes the page's sample copy (window.O01COPYSAMPLE) list this client first and answer its record,
+// inSample(rec): a page init script that makes the page's sample copy (window.moonshine.O01COPYSAMPLE) list this client first and answer its record,
 // its proposals and its actions; every other client as before.
 // route(page, rec): the page in real mode: the clients list of the server with this client's line first, and GET /api/v3/copy/client,
 // /client/proposals and /client/activity answered from this record for this client (any other client goes to the server).

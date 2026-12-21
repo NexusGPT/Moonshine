@@ -140,7 +140,7 @@ for (const [w, h] of [
     await p.keyboard.press("Escape");
     await p.waitForTimeout(400);
     const after = await p.evaluate(() => {
-      const o = window.O01X.open;
+      const o = window.moonshine.O01X.open;
       return {
         input: !!document.querySelector('[data-tp="brief"] [data-s-client] input'),
         edits: o.edits || null,
@@ -170,12 +170,12 @@ for (const [w, h] of [
     { ed, writes }
   );
   const own = await p.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       i = X.needs.findIndex(x => x.i !== 0 && !x.boId);
     if (i < 0) return null;
     X.open = X.needs[i];
     X.ui.open = i;
-    window.APP.go("o01-need");
+    window.moonshine.APP.go("o01-need");
     return { need: X.needs[i].need };
   });
   await p.waitForTimeout(1200);

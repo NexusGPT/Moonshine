@@ -1,12 +1,10 @@
-// save sends the list AS READ plus uids, never the page's live list. The real store.js in a node vm; the server is a stand-in (named) that records every
-// PUT body and answers, per case, 200, 409 with { current }, 503 or 426. Last line "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
-  SRC = fs.readFileSync(STF, "utf8");
+  SRC = scriptOf(STF);
 let n = 0,
   bad = 0;
 const say = (ok, l, x) => {

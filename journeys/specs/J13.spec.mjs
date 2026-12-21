@@ -262,7 +262,7 @@ test("J13: Calibrate the weights with ten choices", async ({ page, app, ids, pla
     await expect(L("apply"), m).toHaveText(/Use these weights/); // the dock's Apply
     await L("apply").click();
     await expect(page.getByText("Saved with the need").first(), m).toBeVisible();
-    await page.evaluate(() => window.AppStore.flush()); // the page's writes are out (store.js groups them 0.4 s after the last change)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's writes are out (store.js groups them 0.4 s after the last change)
     await page.reload();
     const after = needOf(await stored("x.needs")); // data home: the need's own weights equal the after values; its calib.picks hold the choices
     expect(weightsOf(after), m).toEqual(Object.fromEntries(Object.keys(WEIGHTS).map(n => [n, pairs[n][1]])));

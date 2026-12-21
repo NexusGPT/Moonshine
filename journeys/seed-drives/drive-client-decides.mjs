@@ -137,7 +137,7 @@ for (const [W, H] of [
         let best = null;
         for (let i = 0; i < rows.length; i++) {
           const nm = (rows[i].querySelector(".who b") || rows[i]).innerText.trim();
-          const a = await window.O01COPY.client({ name: nm }).catch(() => null);
+          const a = await window.moonshine.O01COPY.client({ name: nm }).catch(() => null);
           const cs = a && a.contacts ? a.contacts.filter(c => !c.removedAt) : [];
           const L = cs.length ? Math.max(...cs.map(c => c.name.length)) : 0;
           if (cs.length >= 2 && (a.teams || []).length && (!best || L > best.L)) best = { i, L, contacts: cs.length };

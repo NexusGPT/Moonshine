@@ -1,7 +1,7 @@
-// In real mode window.O01X hides the sample records a
+// In real mode window.moonshine.O01X hides the sample records a
 // store kept (data.js, hideList): X.needs, X.tasks, X.searches and X.crm keep each record at its place and read a hidden place as an empty slot,
 // so their .length is the number of PLACES, not of records that show. A count or a yes/no must read X.count(list).
-// This check lists every `.length` on those four lists (on X, X0, XX, data(K), window.O01X, and on a name a file sets to one of them) in
+// This check lists every `.length` on those four lists (on X, X0, XX, data(K), window.moonshine.O01X, and on a name a file sets to one of them) in
 // public/app/ui, and fails on each one that is not in the allowed list below (one line per allowed use, with its reason).
 // It reads EVERY .js file of public/app/ui (the new search screen's files included), not a fixed list.
 // UI=<folder> checks another copy of public/app/ui (used to see it red on an older copy).

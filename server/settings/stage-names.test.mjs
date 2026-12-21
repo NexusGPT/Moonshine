@@ -10,13 +10,14 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { readSettings } from "./load.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 function wordsBase() {
   const ctx = { window: {} };
   vm.runInNewContext(
-    readFileSync(path.join(ROOT, "public/app/ui/words.js"), "utf8"),
+    scriptOf(path.join(ROOT, "public/app/ui/words.js")),
     ctx
   ); /* no boot answer, no server: the base list */
   return [...ctx.window.APPWORDS.stages];
@@ -50,5 +51,9 @@ test("screen-need.js holds no list of stage names of its own: its steps come fro
   );
   assert.deepEqual(quoted, [], "no quoted stage name in screen-need.js");
   assert.match(text, /STEPS = [A-Za-z.]*\bstages\b/, "screen-need.js reads its steps from APPWORDS.stages");
-  assert.match(text, /window\.APPWORDS/, "screen-need.js reads window.APPWORDS");
+  assert.match(
+    text,
+    /^import \{[^}]*\bAPPWORDS\b[^}]*\} from "\.\/words\.js";$/m,
+    "screen-need.js imports APPWORDS from words.js"
+  );
 });

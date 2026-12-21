@@ -84,7 +84,7 @@ await step(
   "a need with confirmed criteria: no line, the strip gives their count",
   async () => {},
   async () => {
-    const n = await pg.evaluate(() => window.O01X.model.crit.length),
+    const n = await pg.evaluate(() => window.moonshine.O01X.model.crit.length),
       chips = await pg.locator(".o01ddh .chip").allInnerTexts();
     return ((await cnt("[data-s-nocrit]")) === 0 && chips.some(c => c.trim() === `${n} assessment criteria`)) || chips;
   }
@@ -93,8 +93,8 @@ await step(
   "no confirmed criteria: the line above the people, and the strip says it",
   () =>
     pg.evaluate(() => {
-      window.O01X.open.critOK = null;
-      window.APP.redraw();
+      window.moonshine.O01X.open.critOK = null;
+      window.moonshine.APP.redraw();
     }),
   async () => {
     const t = await pg
@@ -119,7 +119,7 @@ await step(
   },
   async () => {
     const rows = await pg.locator("[data-s-ncpop] .o01sl-cr-pr").count(),
-      sc = await pg.evaluate(() => window.APP.P.filter(p => window.O01X.scoreOf(p) != null).length);
+      sc = await pg.evaluate(() => window.moonshine.APP.P.filter(p => window.moonshine.O01X.scoreOf(p) != null).length);
     return (asked.join() === "write-formula" && rows === 2 && sc === 0) || { asked, rows, sc };
   }
 );
@@ -128,7 +128,7 @@ await step(
   () => pg.click("[data-s-cwok]"),
   async () => {
     const r = {
-      ok: await pg.evaluate(() => !!window.O01X.critOK()),
+      ok: await pg.evaluate(() => !!window.moonshine.O01X.critOK()),
       line: await cnt("[data-s-nocrit]"),
       empty: await cnt("[data-noscore]"),
       url: await pg.evaluate(() => location.search)
@@ -138,7 +138,7 @@ await step(
 );
 await step(
   "New search reads the same criteria: a pill for each new one",
-  () => pg.evaluate(() => window.APP.go("o01-search")),
+  () => pg.evaluate(() => window.moonshine.APP.go("o01-search")),
   async () => {
     const p = (await pg.locator("[data-s-crit] .o01sl-cr-p").allTextContents()).map(x => x.trim());
     return (p.includes("Holds a site safety pass") && p.some(x => /^Tunnel projects\d+%$/.test(x))) || p;
@@ -146,7 +146,7 @@ await step(
 );
 await step(
   "the Criteria screen reads them too",
-  () => pg.evaluate(() => window.APP.go("o01-criteria")),
+  () => pg.evaluate(() => window.moonshine.APP.go("o01-criteria")),
   async () => {
     const t = await pg.evaluate(() => document.querySelector("#view").innerText);
     return (/Holds a site safety pass/.test(t) && /Tunnel projects/.test(t)) || "not listed";
@@ -194,10 +194,10 @@ await step(
   {
     const p = await np("view=o01-need");
     await p.evaluate(() => {
-      const n = window.O01X.open;
+      const n = window.moonshine.O01X.open;
       n.clientTeam = "";
       n.client = "Invented Rail Operator";
-      window.APP.go("o01-criteria");
+      window.moonshine.APP.go("o01-criteria");
     });
     await p.waitForTimeout(900);
     const r = await p.evaluate(() => {

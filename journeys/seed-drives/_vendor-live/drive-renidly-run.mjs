@@ -133,7 +133,7 @@ async function page(vp, { vendor = "renidly", credits = false, query = "", ask =
       })
     ).observe(document, { subtree: true, childList: true });
     const hook = () => {
-      const K = window.APP;
+      const K = window.moonshine.APP;
       if (!K || K.__tw) return setTimeout(hook, 50);
       const t = K.toast;
       K.toast = function (m) {
@@ -553,7 +553,7 @@ const toConfirm = async pg => {
   if (await pg.locator("[data-s-gook]").count()) await pg.click("[data-s-gook]");
   for (let t = 0; t < 60 && (await pg.locator("[data-run-line]").count()); t++) await pg.waitForTimeout(200);
   await pg.waitForTimeout(500);
-  await pg.evaluate(() => window.APP.setState("confirm"));
+  await pg.evaluate(() => window.moonshine.APP.setState("confirm"));
   await pg.waitForTimeout(1200);
 };
 if (PART.has("confirm"))
@@ -635,7 +635,7 @@ if (PART.has("widen"))
       await pg.waitForTimeout(500);
       await pg.evaluate(
         ps =>
-          window.O01PDL.apply({
+          window.moonshine.O01PDL.apply({
             source: "renidly",
             live: true,
             total: null,
@@ -732,7 +732,7 @@ if (PART.has("newneed"))
         await pg.click("[data-s-next]");
         await pg.waitForTimeout(450);
       };
-      const rq = await pg.evaluate(() => window.O01X.crm.findIndex(x => !x.on));
+      const rq = await pg.evaluate(() => window.moonshine.O01X.crm.findIndex(x => !x.on));
       await pg.click(`.o01nn-rq[data-s-req="${rq}"]`);
       await pg.waitForTimeout(300);
       await nx();
@@ -745,7 +745,7 @@ if (PART.has("newneed"))
       await pg.waitForTimeout(500);
       await shot(pg, `newneed-done-${W(vp)}`);
       const it = await pg.evaluate(() => {
-        const X = window.O01X,
+        const X = window.moonshine.O01X,
           s = X.searches[X.searches.length - 1];
         return s ? { name: s.name, state: s.state, need: s.need } : null;
       });

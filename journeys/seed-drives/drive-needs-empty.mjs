@@ -132,10 +132,10 @@ async function world(mode, w, h) {
   await p.waitForTimeout(1200);
   await p.evaluate(
     async ns => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
       X.save("needs");
-      if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+      if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
     },
     MINE.map(x => ({ ...BASEN, ...x }))
   );
@@ -154,11 +154,11 @@ const shot = async (W, f) => {
 /* the data: f(state of each need) in the page, saved and flushed; then a redraw by a click on the tab that is on */
 const setNeeds = (p, fn) =>
   p.evaluate(async src => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       f = eval(src);
     X.needs.forEach((x, i) => x && f(x, i));
     X.save("needs");
-    if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+    if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
   }, String(fn));
 const redraw = async p => {
   const on = await p.evaluate(() => {
@@ -192,7 +192,7 @@ const tabs = p =>
 /* the counts the page holds at this moment, by the page's own data (not by the card) */
 const counts = p =>
   p.evaluate(() => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       ns = X.needs.filter(Boolean);
     return {
       closedMine: ns.filter(n => n.state === "closed" && n.mine).length,
@@ -418,7 +418,7 @@ for (const mode of MODES)
       await tab(p, "open");
       const k0 = await counts(p);
       await p.evaluate(async b => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         X.needs.push({
           ...b,
           need: "Invented Need Delta",
@@ -479,8 +479,8 @@ for (const mode of MODES)
         await scope(p, 0);
       } else {
         await p.evaluate(() => {
-          window.__keepCrm = JSON.stringify((window.O01X.crm || []).map(x => !!x.on));
-          (window.O01X.crm || []).forEach(x => {
+          window.__keepCrm = JSON.stringify((window.moonshine.O01X.crm || []).map(x => !!x.on));
+          (window.moonshine.O01X.crm || []).forEach(x => {
             x.on = true;
           });
         });
@@ -498,7 +498,7 @@ for (const mode of MODES)
       } else {
         await p.evaluate(() => {
           const k = JSON.parse(window.__keepCrm);
-          (window.O01X.crm || []).forEach((x, i) => {
+          (window.moonshine.O01X.crm || []).forEach((x, i) => {
             x.on = k[i];
           });
         });
@@ -602,10 +602,10 @@ for (const mode of MODES)
       await view(p, "cards");
       say(nt > 0 && !(await card(p)), `E6 ${Z}: the table stays`, { rows: nt });
       await p.evaluate(async () => {
-        const X = window.O01X;
+        const X = window.moonshine.O01X;
         X.needs.splice(0, X.needs.length);
         X.save("needs");
-        if (window.AppStore && window.AppStore.flush) await window.AppStore.flush();
+        if (window.moonshine.AppStore && window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
       });
       await redraw(
         p

@@ -6,6 +6,7 @@ import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { assignmentsOf } from "../../scripts/lib/source-text.mjs";
+import { withImports } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   F = process.argv[2] || path.join(here, "../../public/app/ui/data.js");
 const cut = assignmentsOf(fs.readFileSync(F, "utf8"), "X.keepFound")[0];
@@ -60,7 +61,7 @@ async function keep(people, aside, found, adds) {
     setTimeout
   };
   vm.createContext(c);
-  vm.runInContext(cut, c);
+  vm.runInContext(withImports(fs.readFileSync(F, "utf8"), cut), c);
   await Promise.all(adds.map(p => c.X.keepFound(p, { search: "Invented search" })));
   const stored = JSON.parse(JSON.stringify(P)),
     lines = stored.filter(x => String(x.id) === "7");

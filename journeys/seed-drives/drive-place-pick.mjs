@@ -514,7 +514,7 @@ const sugg = pg =>
   });
 const fold = s => String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const counts = pg =>
-  pg.evaluate(() => Object.fromEntries(((window.O01PLACES || {}).places || []).map(p => [p[0], p[1]])));
+  pg.evaluate(() => Object.fromEntries(((window.moonshine.O01PLACES || {}).places || []).map(p => [p[0], p[1]])));
 const anchorTop = (pg, sel) =>
   pg.evaluate(s => {
     const e = document.querySelector(s);
@@ -671,7 +671,7 @@ for (const mode of MODES)
         /* a place goes to the people search as a value of its own list (window.O01LISTS.loc): a chip the list holds is sent as the list writes it,
          a chip it does not hold (a free text, a name of the picker the list does not carry) is left out of the run and named on the search's page */
         const L3 = await pg.evaluate(cs => {
-          const out = window.O01LISTOUT ? window.O01LISTOUT([{ id: "loc", inc: cs }]) : null,
+          const out = window.moonshine.O01LISTOUT ? window.moonshine.O01LISTOUT([{ id: "loc", inc: cs }]) : null,
             vs = ((window.O01LISTS || {}).loc || {}).values || [];
           const as = c => {
             const l = c.toLowerCase(),

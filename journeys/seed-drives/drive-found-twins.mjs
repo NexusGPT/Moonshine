@@ -122,11 +122,11 @@ const ev = (pg, f, a) => pg.evaluate(f, a).catch(e => ({ evalErr: String(e.messa
 /* a save of "data" (with a note on the first person of the list when the list has one), then the store's flush */
 const saveData = pg =>
   ev(pg, async () => {
-    const K = window.APP,
+    const K = window.moonshine.APP,
       p = K && K.P && K.P.find(q => q && !q.xf);
     if (p) p.o01note = "invented note";
-    window.O01X.save("data");
-    if (window.AppStore.flush) await window.AppStore.flush();
+    window.moonshine.O01X.save("data");
+    if (window.moonshine.AppStore.flush) await window.moonshine.AppStore.flush();
     return { saved: !!p };
   });
 const docsOf = people => {
@@ -148,9 +148,9 @@ const docsOf = people => {
     "x.found.0": { v: XV, d: { "invented-f1": record("invented-f1") } }
   };
   const { pg, ctx, P } = await open(docs);
-  const mode = await ev(pg, () => (window.O01MODE || {}).mode);
+  const mode = await ev(pg, () => (window.moonshine.O01MODE || {}).mode);
   const pers = await ev(pg, () =>
-    window.APP.P.filter(p => p && p.id === "invented-f1").map(p => ({
+    window.moonshine.APP.P.filter(p => p && p.id === "invented-f1").map(p => ({
       name: p.name,
       o01st: p.o01st || null,
       o01seq: p.o01seq || null
@@ -204,7 +204,7 @@ const docsOf = people => {
   const { pg, ctx, P } = await open(docs);
   const s = await saveData(pg);
   await pg.waitForTimeout(800);
-  const shown = await ev(pg, () => window.APP.P.filter(p => p && p.id === "invented-zz").length);
+  const shown = await ev(pg, () => window.moonshine.APP.P.filter(p => p && p.id === "invented-zz").length);
   const lines =
     P.puts.data && P.puts.data.value && P.puts.data.value.d
       ? P.puts.data.value.d.people.filter(p => p && p.id === "invented-zz")

@@ -1,12 +1,7 @@
-// node journeys/v3/store-merge.test.mjs [<a store.js>]   The three-way merge of store.js (AppStore.merge) on lists merged by place (lane run-chips,
-// Owner's fault: a page that read 9 needs made a tenth while the store lost the 9; merge(base 9, mine 10, theirs 0) let the side
-// that removed win and dropped the new need. Rule: when one side lost items by place and the other side ADDED items after the base's end, the added
-// items are kept, in both directions; with nobody adding, the side that removed still wins (today's behaviour). store.js runs in a vm with ?nostore=1
-// (it asks nothing). Last line: "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const file = process.argv[2] || path.join(here, "../../public/app/ui/store.js");
 const win = { addEventListener() {} },
@@ -24,7 +19,7 @@ const win = { addEventListener() {} },
     }
   };
 vm.createContext(ctx);
-vm.runInContext(fs.readFileSync(file, "utf8"), ctx);
+vm.runInContext(scriptOf(file), ctx);
 const M = win.AppStore.merge;
 let n = 0,
   bad = 0;
@@ -107,7 +102,7 @@ const nine = L(0, 9);
   say(r.length === 2, "no base: by place, the longer list (unchanged)", nm(r));
 }
 /* Both sides add after the base's end: each added item once, and no growth on more saves. */
-const SRC = fs.readFileSync(file, "utf8");
+const SRC = scriptOf(file);
 function pg(srv) {
   const w = { addEventListener() {}, location: { search: "" } };
   const c = {

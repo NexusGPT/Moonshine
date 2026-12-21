@@ -85,11 +85,12 @@ export const languageName = v => LANGUAGE_OF.get(fold(v)) ?? String(v).trim();
 /* Keyed by the folded name. */
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
+import { moduleAsScript } from "../../../../scripts/lib/module-as-script.mjs";
 export const LI_PLACES_FILE = new URL("../../../../public/app/ui/li-places.js", import.meta.url);
 function readPlaces() {
   try {
     const box = { window: {} };
-    runInNewContext(readFileSync(LI_PLACES_FILE, "utf8"), box, { timeout: 1000 });
+    runInNewContext(moduleAsScript(readFileSync(LI_PLACES_FILE, "utf8")), box, { timeout: 1000 });
     const L = box.window.O01PLACES;
     return {
       cc: (L && L.country && L.country.code) || "BE",

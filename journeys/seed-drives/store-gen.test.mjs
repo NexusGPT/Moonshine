@@ -1,11 +1,7 @@
-// A page of the NEW code starts a save while the server is the one of before or is restarting (the PUT fails: 503); the
-// retry reaches the new server. store.js builds the body again at each PUT, so the retry carries gen too and the new route (its own refuseOld)
-// accepts it. The real store.js runs in a vm; the server is a stand-in that answers 503 first, then applies the route's refuseOld. Last line
-// "<ok>/<n> OK, <bad> BAD".
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const STF = process.argv[2] || path.join(here, "../../public/app/ui/store.js"),
   RTF = process.argv[3] || path.join(here, "../../server/app/routes/v3/state.mjs");
@@ -75,7 +71,7 @@ const c = {
   }
 };
 vm.createContext(c);
-vm.runInContext(fs.readFileSync(STF, "utf8"), c);
+vm.runInContext(scriptOf(STF), c);
 const ST = w.AppStore;
 const L = ST.get("x.needs", [], "1.1");
 L[0].kept = 3;
@@ -155,7 +151,7 @@ say(
     }
   };
   vm.createContext(c2);
-  vm.runInContext(fs.readFileSync(STF, "utf8"), c2);
+  vm.runInContext(scriptOf(STF), c2);
   const S2 = w2.AppStore;
   const L2 = S2.get("x.needs", [], "1.1");
   L2[0].kept = 5;

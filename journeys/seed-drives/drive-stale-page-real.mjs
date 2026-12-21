@@ -85,7 +85,7 @@ const go = async (p, view) => {
   await p.goto(REALB + `?view=${view}&nopdl=1&chrome=0&store=${SCOPE}`, { waitUntil: "load" });
   await p.waitForTimeout(1500);
 };
-const flush = p => p.evaluate(() => window.AppStore.flush());
+const flush = p => p.evaluate(() => window.moonshine.AppStore.flush());
 const read = (p, key) =>
   p.evaluate(
     async ([k, s]) => {
@@ -99,11 +99,11 @@ try {
   const A = await page();
   await go(A, "o01-home");
   const st0 = await A.evaluate(() => ({
-    off: window.AppStore.off,
-    scope: window.AppStore.scope,
-    online: window.AppStore.online(),
-    real: !!(window.O01X && window.O01X.real),
-    n: window.O01X.needs.filter(Boolean).length
+    off: window.moonshine.AppStore.off,
+    scope: window.moonshine.AppStore.scope,
+    online: window.moonshine.AppStore.online(),
+    real: !!(window.moonshine.O01X && window.moonshine.O01X.real),
+    n: window.moonshine.O01X.needs.filter(Boolean).length
   }));
   say(
     !st0.off && st0.scope && st0.online && st0.n === 0,
@@ -112,7 +112,7 @@ try {
   );
   await A.evaluate(
     async ns => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       ns.forEach(x => X.needs.push({ ...x, i: X.needs.length }));
       X.save("needs");
       X.searches.push({
@@ -129,7 +129,7 @@ try {
       X.save("searches");
       X.ui.open = 2;
       X.save("ui");
-      await window.AppStore.flush();
+      await window.moonshine.AppStore.flush();
     },
     [1, 2, 3].map(k => ({ ...BASEN, need: "Invented Real Need " + k, client: "Invented Client R" }))
   );
@@ -137,7 +137,7 @@ try {
   say(
     JSON.stringify(names(await read(A, "x.needs"))) ===
       JSON.stringify(["Invented Real Need 1", "Invented Real Need 2", "Invented Real Need 3"]) &&
-      (await A.evaluate(() => window.O01X.needs.filter(Boolean).length)) === 3,
+      (await A.evaluate(() => window.moonshine.O01X.needs.filter(Boolean).length)) === 3,
     "page A read 3 needs from the real server"
   );
   const B = await page();
@@ -148,7 +148,7 @@ try {
     const r = await fetch(`/api/v3/state/x.needs?scope=${s}`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.AppStore.gen })
+      body: JSON.stringify({ value: { v: j.value.v, d: [] }, base: j.at, gen: window.moonshine.AppStore.gen })
     });
     return r.status;
   }, SCOPE);
@@ -159,11 +159,11 @@ try {
   );
   const c0 = bag.c409;
   await A.evaluate(async () => {
-    const X = window.O01X,
+    const X = window.moonshine.O01X,
       i = X.needs.length;
     X.needs.push({
       ...JSON.parse(JSON.stringify(X.needs.find(Boolean))),
-      ...(window.AppStore.NID ? { [window.AppStore.NID]: window.AppStore.uid() } : {}),
+      ...(window.moonshine.AppStore.NID ? { [window.moonshine.AppStore.NID]: window.moonshine.AppStore.uid() } : {}),
       /* a new need gets its own uid, as O01NEEDTPL.blank gives it */ need: "Invented Real New Need",
       client: "Invented Client R",
       i
@@ -171,14 +171,14 @@ try {
     X.ui.open = i;
     X.save("needs");
     X.save("ui");
-    await window.AppStore.flush();
+    await window.moonshine.AppStore.flush();
   });
   await A.waitForTimeout(1200);
   await flush(A);
   const s1 = names(await read(A, "x.needs")),
     sr = ((await read(A, "x.searches")).value || {}).d || [],
     open = await A.evaluate(() => {
-      const X = window.O01X;
+      const X = window.moonshine.O01X;
       return { open: X.open && X.open.need, stored: X.needs.indexOf(X.open) > -1, place: X.ui.open };
     });
   say(bag.c409 > c0, "page A's save met the real server's 409", { c409: bag.c409 - c0, puts: bag.puts });
@@ -197,27 +197,27 @@ try {
   /* both sides add after the base's end: B reads the current list and adds z; A (whose copy is older) adds y */
   await go(B, "o01-needs");
   await B.evaluate(async () => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     X.needs.push({
       ...JSON.parse(JSON.stringify(X.needs.find(Boolean))),
-      ...(window.AppStore.NID ? { [window.AppStore.NID]: window.AppStore.uid() } : {}),
+      ...(window.moonshine.AppStore.NID ? { [window.moonshine.AppStore.NID]: window.moonshine.AppStore.uid() } : {}),
       /* a new need gets its own uid, as O01NEEDTPL.blank gives it */ need: "Invented Real Need z",
       i: X.needs.length
     });
     X.save("needs");
-    await window.AppStore.flush();
+    await window.moonshine.AppStore.flush();
   });
   const c1 = bag.c409;
   await A.evaluate(async () => {
-    const X = window.O01X;
+    const X = window.moonshine.O01X;
     X.needs.push({
       ...JSON.parse(JSON.stringify(X.needs.find(Boolean))),
-      ...(window.AppStore.NID ? { [window.AppStore.NID]: window.AppStore.uid() } : {}),
+      ...(window.moonshine.AppStore.NID ? { [window.moonshine.AppStore.NID]: window.moonshine.AppStore.uid() } : {}),
       /* a new need gets its own uid, as O01NEEDTPL.blank gives it */ need: "Invented Real Need y",
       i: X.needs.length
     });
     X.save("needs");
-    await window.AppStore.flush();
+    await window.moonshine.AppStore.flush();
   });
   await A.waitForTimeout(800);
   await flush(A);
@@ -229,12 +229,12 @@ try {
     { s2, c409: bag.c409 - c1 }
   );
   await A.evaluate(async () => {
-    window.O01X.save("needs");
-    await window.AppStore.flush();
+    window.moonshine.O01X.save("needs");
+    await window.moonshine.AppStore.flush();
   });
   await B.evaluate(async () => {
-    window.O01X.save("needs");
-    await window.AppStore.flush();
+    window.moonshine.O01X.save("needs");
+    await window.moonshine.AppStore.flush();
   });
   const s3 = names(await read(A, "x.needs"));
   say(JSON.stringify(s3) === JSON.stringify(s2), "both pages save again: no growth", s3);

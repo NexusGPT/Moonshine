@@ -1,6 +1,6 @@
 // node journeys/seed-drives/check-page-store.mjs   (lane page-store: the page half's own page test, agreement of the page and the server)
 // Two parts of the page, in a real browser, with the server FAKED in the page (page.route), invented data only:
-//   the mode block of public/app/ui/data.js (window.O01MODE) and the read of a stored document, public/app/ui/store.js readStored
+//   the mode block of public/app/ui/data.js (window.moonshine.O01MODE) and the read of a stored document, public/app/ui/store.js readStored
 //   (with listOf, the sound list a screen walks).
 // The page is served as a static app (APP_BASE); each case opens it once with its own faked start read GET /api/v3/boot.
 // Prints one line per check (OK / BAD) and exits 1 when one line is BAD. BREAK=<case> plants a breach in the faked answer
@@ -100,8 +100,8 @@ async function open(name, http, answer, query = "") {
   await pg.goto(addr.toString(), { waitUntil: "load" });
   await pg.waitForTimeout(700);
   const got = await pg.evaluate(() => {
-    const S = window.AppStore,
-      M = window.O01MODE || null;
+    const S = window.moonshine.AppStore,
+      M = window.moonshine.O01MODE || null;
     const needs = S && S.get ? S.get("x.needs", [], "1.2") : null,
       searches = S && S.get ? S.get("x.searches", [], "1.2") : null;
     return {

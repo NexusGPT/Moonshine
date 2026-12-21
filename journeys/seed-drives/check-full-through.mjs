@@ -80,7 +80,7 @@ for (const who of ["sample", "paid"]) {
     await pg.click("[data-c-run]");
     await pg.waitForTimeout(500);
     await pg.evaluate(
-      f => window.O01PDL.apply({ source: "people-data-labs", live: true, total: 12, cap: 5, people: f }),
+      f => window.moonshine.O01PDL.apply({ source: "people-data-labs", live: true, total: 12, cap: 5, people: f }),
       FAKE
     );
     await pg.waitForTimeout(500);

@@ -13,7 +13,6 @@ import http from "node:http";
 import net from "node:net";
 import tls from "node:tls";
 import path from "node:path";
-import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -28,6 +27,7 @@ import { currentConnectors, forgetConnectors } from "../../../connectors/registr
 import { loadSettings } from "../../../settings/load.mjs";
 import createLocal from "../../../../connectors/sign-in/local/index.mjs";
 import { startStandIn } from "../../../../connectors/email/smtp/stand-in.mjs";
+import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -147,10 +147,8 @@ after(async () => {
   await admin.end();
 });
 
-/* The Team screen's list part (the last block of screen-team.js) in jsdom; its fetch goes to this server as the team lead. */
+/* The Team screen's list (team-list.js) in jsdom; its fetch goes to this server as the team lead. */
 function teamScreen() {
-  const src = readFileSync(path.join(ROOT, "public/app/ui/screen-team.js"), "utf8");
-  const part = src.slice(src.indexOf("/* window.O01TLIST.html(K)"));
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: base });
   const w = dom.window;
   w.APPBRAND = { name: "Invented Product" };
@@ -159,7 +157,7 @@ function teamScreen() {
     const r = await call(init.method || "GET", p, { cookie: lead, body: init.body });
     return { ok: r.status < 300, status: r.status, json: async () => r.body };
   };
-  w.eval(part);
+  w.eval(scriptOf(path.join(ROOT, "public/app/ui/team-list.js")));
   const K = {
     esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
     ic: () => ""

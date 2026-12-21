@@ -146,7 +146,7 @@ const open = async (p, url, tab) => {
   if (tab) await goTab(p, tab);
   await p.waitForTimeout(250);
 };
-const rec = p => p.evaluate(async () => window.O01COPY.client({ name: "Northvale Grid" }));
+const rec = p => p.evaluate(async () => window.moonshine.O01COPY.client({ name: "Northvale Grid" }));
 const vis = (p, sel) =>
   p.locator(sel).evaluateAll(
     es =>
@@ -205,7 +205,7 @@ const LAYOUT = p =>
   });
 const docOf = p =>
   p.evaluate(() => {
-    const d = window.O01CLIENT.ctx().doc();
+    const d = window.moonshine.O01CLIENT.ctx().doc();
     return JSON.parse(JSON.stringify(d));
   });
 const fakeStore = async p => {
@@ -315,7 +315,7 @@ for (const [W, H] of [
     async () => {},
     async () => {
       const info = await pg.evaluate(() => {
-        const c = window.O01CLIENT.ctx();
+        const c = window.moonshine.O01CLIENT.ctx();
         return { app: c.needs.map(x => ({ need: x.need, team: x.clientTeam })), teams: c.rec.teams.map(t => t.name) };
       });
       const out = {};
@@ -1111,7 +1111,7 @@ console.log(`--- the file viewer (load average ${load()})`);
     .locator("[data-cl2r-input]")
     .setInputFiles([path.join(FD, "client-brief.txt"), path.join(FD, "site-photo.png")]);
   await p.waitForTimeout(900);
-  await p.evaluate(() => window.AppStore.flush());
+  await p.evaluate(() => window.moonshine.AppStore.flush());
   await p.waitForTimeout(400);
   await p.reload({ waitUntil: "load", timeout: 20000 });
   await settle(p).catch(() => {});
@@ -1171,7 +1171,7 @@ await step(
         return v && v.d;
       },
       flush = async () => {
-        await pg.evaluate(() => window.AppStore.flush());
+        await pg.evaluate(() => window.moonshine.AppStore.flush());
         await pg.waitForTimeout(300);
       };
     await pg.locator(`[data-cl2r-decide="${DEC}"]`).click();
@@ -1258,7 +1258,7 @@ await step(
     await goTab(pg, "contacts");
     await pg.locator(`[data-cl2r-decide="${DEC}"]`).click();
     await pg.waitForTimeout(300);
-    await pg.evaluate(() => window.AppStore.flush());
+    await pg.evaluate(() => window.moonshine.AppStore.flush());
     await pg.waitForTimeout(200);
     await pg.reload({ waitUntil: "load", timeout: 20000 });
     await settle(pg).catch(() => {});

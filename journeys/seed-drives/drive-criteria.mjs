@@ -25,7 +25,7 @@ const pg = await b.newPage({ viewport: { width: 1440, height: 800 } });
         "ADDRESS " +
           x.toString() +
           " store-off=" +
-          (await pg.evaluate(() => !!(window.AppStore && window.AppStore.off)))
+          (await pg.evaluate(() => !!(window.moonshine.AppStore && window.moonshine.AppStore.off)))
       );
     }
     return r;
@@ -254,7 +254,7 @@ await step(
         pop: await cnt(POP),
         w,
         rule: await pg.evaluate(() => {
-          const R = window.O01X.model.rules.c3.parts[0];
+          const R = window.moonshine.O01X.model.rules.c3.parts[0];
           return { s: R.steps.find(x => x.at === 2).s, has: R.groups[0].words.includes("infrastructure") };
         }),
         list: (await pg.locator('[data-cr-row="c3"] td.nr b').innerText()).trim()
@@ -284,10 +284,12 @@ await step(
         ro: ((pts && pts.querySelector("[data-cr-ro]")) || {}).textContent || ""
       };
     });
-    const min0 = await pg.evaluate(() => (window.O01X.model.rules.c2 ? window.O01X.model.rules.c2.parts[0].min : null));
+    const min0 = await pg.evaluate(() =>
+      window.moonshine.O01X.model.rules.c2 ? window.moonshine.O01X.model.rules.c2.parts[0].min : null
+    );
     await pg.click(`${POP} [data-cr-save]`);
     await pg.waitForTimeout(250);
-    const min = await pg.evaluate(() => window.O01X.model.rules.c2.parts[0].min);
+    const min = await pg.evaluate(() => window.moonshine.O01X.model.rules.c2.parts[0].min);
     return (
       (r.fields === 0 &&
         /Passes at \d+ years or more/.test(r.ro) &&
@@ -433,7 +435,7 @@ await step(
         nice: await cnt('.o01cr-g16 tr.r[data-type="nice"]'),
         smp: await cnt('[data-cr-row="n1"] .o01cr-smp'),
         w,
-        rule: await pg.evaluate(() => (window.O01X.model.rules.n1 || { parts: [] }).parts.length)
+        rule: await pg.evaluate(() => (window.moonshine.O01X.model.rules.n1 || { parts: [] }).parts.length)
       };
     return (r.pop === 0 && r.nice === 4 && r.smp === 1 && w.reduce((a, x) => a + x, 0) === 100 && r.rule === 2) || r;
   }
@@ -474,9 +476,9 @@ await step(
     await pg.goto(APP_BASE + "?view=o01-criteria&chrome=0", { waitUntil: "load" });
     await pg.waitForTimeout(800);
     await pg.evaluate(() => {
-      const X = window.O01(window.APP);
+      const X = window.moonshine.O01(window.moonshine.APP);
       X.open.critOK = null;
-      window.APP.redraw();
+      window.moonshine.APP.redraw();
     });
   },
   async () => (await cnt("[data-cr-confirm]")) === 1 || { confirm: await cnt("[data-cr-confirm]") }

@@ -1,8 +1,8 @@
 /* J15: Follow up with a sequence (docs/JOURNEYS.md J15; rows: docs/test-plan/tests-outreach-team.md).
    Written before sign-in exists: today no one is signed in, the state routes answer 401 and the page draws its own sample,
    so the first assertion on the planted sequence is red (J15#1). Every locator below carries its source line (rule: nothing is a guess). */
-import { readFileSync } from "node:fs";
 import { test, expect, step } from "../lib/journey.mjs";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 // LOC-BEGIN
 const LOC = {
@@ -485,7 +485,7 @@ const STAGES = [
 /* The people document: the shape of the page's own sample file (public/app/_data/data.js), with the people of sample/roster.json. */
 function plantedData(roster, needTitle) {
   const win = {};
-  new Function("window", readFileSync(new URL("../../public/app/_data/data.js", import.meta.url), "utf8"))(win);
+  new Function("window", scriptOf(new URL("../../public/app/_data/data.js", import.meta.url)))(win);
   const D = JSON.parse(JSON.stringify(win.DATA));
   D.need = { ...D.need, title: needTitle, client: "Brivane Group", unit: "Data platform" };
   D.people = roster.slice(0, 10).map((r, i) => {
@@ -681,7 +681,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       Number(await at(page, "charCount").first().innerText()),
       "J15: expected: the step with its new wait (the character count grows)"
     ).toBeGreaterThan(before);
-    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence is opened again (row, expand) and its timeline read
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -747,7 +747,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       at(page, "personRow"),
       'J15: expected: the person shows "Stopped by you" (the filter Stopped lists P04 and P06)'
     ).toHaveCount(2);
-    await page.evaluate(() => window.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the store writes its changes grouped, 0.4 s after the last one (store.js:128)
     await page.reload();
     // a reload draws the list of sequences: the sequence and its tab People are opened again
     await go(page.locator("[data-sq-row]", { hasText: S1_NAME }));
@@ -832,7 +832,7 @@ test("J15: Follow up with a sequence", async ({ page, app, ids, plant }) => {
       (await app.journal.calls("messaging")).length,
       "J15: expected: the people are in the sequence, every send a dry run (no send in the journal)"
     ).toBe(0);
-    await page.evaluate(() => window.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
+    await page.evaluate(() => window.moonshine.AppStore.flush()); // the page's grouped writes reach the database (store.js:128)
     const rows = await plant.sql("select value from app_state where key = $1", ["x.sequences"]);
     const mine = rows[0].value.d.list.find(s => s.id !== seqId);
     expect(

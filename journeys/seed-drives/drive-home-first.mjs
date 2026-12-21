@@ -201,7 +201,7 @@ const SENT = "Moonshine is ready. Your people and your clients are already here.
     "H1a real mode, no need: the first-day Home, no everyday tiles, no filters, no Create new",
     s
   );
-  await P.pg.evaluate(() => window.APP.go("o01-needs"));
+  await P.pg.evaluate(() => window.moonshine.APP.go("o01-needs"));
   await P.pg.waitForTimeout(700);
   const needs = await ev(P, () => !!document.querySelector("#view [data-e29-needs]"));
   say(

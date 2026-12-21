@@ -81,7 +81,7 @@ const READY3 = [
 ]
   .slice(0, 3)
   .map(m => m[1]);
-/* a name may be a template that reads the e-mail word of the services file (window.APPSERVICE.emailHead): the page's own value fills it in the check */
+/* a name may be a template that reads the e-mail word of the services file (window.moonshine.APPSERVICE.emailHead): the page's own value fills it in the check */
 const READY = [
   ...fs
     .readFileSync(
@@ -91,7 +91,11 @@ const READY = [
     .matchAll(/\{ id: "r\d", name: ["`]([^"`]+)["`]/g)
 ].map(m => m[1]);
 const readyOn = P =>
-  ev(P, R => R.map(n => n.replace("${window.APPSERVICE.emailHead}", window.APPSERVICE.emailHead)), READY);
+  ev(
+    P,
+    R => R.map(n => n.replace("${window.moonshine.APPSERVICE.emailHead}", window.moonshine.APPSERVICE.emailHead)),
+    READY
+  );
 const SWOFF = process.env.HIDE === "off";
 const SIZES = (process.env.SIZES || "1440x900").split(",").map(s => s.split("x").map(Number));
 const b = await chromium.launch({ headless: true });
@@ -301,9 +305,9 @@ const close = P => P.ctx.close();
 /* ---- the invented names of the sample data, read from the sample page (people, companies, needs, clients, members) ---- */
 const S0 = await page({ view: "o01-home" });
 const NAMES = await S0.pg.evaluate(() => {
-  const K = window.APP,
-    D = window.DATA || {},
-    T = window.TEAM || {},
+  const K = window.moonshine.APP,
+    D = window.moonshine.DATA || {},
+    T = window.moonshine.TEAM || {},
     out = new Map(),
     add = (v, k) => {
       const s = String(v || "").trim();
@@ -325,12 +329,12 @@ const NAMES = await S0.pg.evaluate(() => {
 });
 /* the needs a store saved while the app ran on the sample data: X.needs of the sample page, as "x.needs" holds them */
 const SAMPLE = await S0.pg.evaluate(() => ({
-  needs: JSON.parse(JSON.stringify(window.O01X.needs)),
-  tasks: JSON.parse(JSON.stringify(window.O01X.tasks)),
-  searches: JSON.parse(JSON.stringify(window.O01X.searches)),
-  weeks: JSON.parse(JSON.stringify(window.O01X.weeks)),
+  needs: JSON.parse(JSON.stringify(window.moonshine.O01X.needs)),
+  tasks: JSON.parse(JSON.stringify(window.moonshine.O01X.tasks)),
+  searches: JSON.parse(JSON.stringify(window.moonshine.O01X.searches)),
+  weeks: JSON.parse(JSON.stringify(window.moonshine.O01X.weeks)),
   ready: [],
-  v: "1." + (window.DATA_VERSION || 1)
+  v: "1." + (window.moonshine.DATA_VERSION || 1)
 }));
 await close(S0);
 say(
@@ -468,7 +472,7 @@ for (const size of SIZES) {
     }
     await tap(P, "[data-e29-blank]");
     await P.pg.waitForTimeout(700);
-    const e = await ev(P, () => ({ cur: document.body.dataset.cur, st: window.APP.state() }));
+    const e = await ev(P, () => ({ cur: document.body.dataset.cur, st: window.moonshine.APP.state() }));
     say(e.cur === "o01-newneed" && e.st === "start", `ES-E2 ${SZ} "Start empty" opens New need, nothing picked`, e);
     say(P.errs.length === 0, `ES-E2 ${SZ} no page error`, P.errs.slice(0, 2));
     await close(P);
@@ -507,7 +511,7 @@ for (const size of SIZES) {
       `ES-E3 ${SZ} Start opens New need with that request picked`,
       { cur: s.cur, picked: /Process engineer, laboratories/.test(s.t) }
     );
-    await ev(P, () => window.APP.go("o01-needs"));
+    await ev(P, () => window.moonshine.APP.go("o01-needs"));
     await P.pg.waitForTimeout(700);
     await tap(P, "[data-e29-all]");
     await P.pg.waitForTimeout(700);
@@ -805,7 +809,7 @@ for (const size of SIZES) {
       `ES-E11 ${SZ} one request is picked; "Start the need" opens New need with that request picked`,
       { picked: pk, cur: s2.cur }
     );
-    await ev(P, () => window.APP.go("o01-needs"));
+    await ev(P, () => window.moonshine.APP.go("o01-needs"));
     await P.pg.waitForTimeout(800);
     await tap(P, '[data-e29-start="0"]');
     await P.pg.waitForTimeout(800);
@@ -902,7 +906,7 @@ for (const size of SIZES) {
     await P.pg.waitForTimeout(1100);
     const g = await ev(P, () => ({
       cur: document.body.dataset.cur,
-      st: window.APP.state(),
+      st: window.moonshine.APP.state(),
       ta: (document.querySelector("#view [data-s-jd]") || {}).value || "",
       paste: !!document.querySelector('#view [data-s-tab="paste"].on'),
       t: (document.querySelector("#view") || {}).innerText || ""
@@ -1082,7 +1086,7 @@ for (const size of SIZES) {
   ]) {
     for (const still of [false, true]) {
       const P = await page({ real: true, size, view: "o01-home", rq: "three", still, wait: 900 });
-      await ev(P, v => window.APP.go(v), view);
+      await ev(P, v => window.moonshine.APP.go(v), view);
       await P.pg.waitForTimeout(
         250
       ); /* a late answer that draws the screen again marks a part o01-keep: its motion would be cut */

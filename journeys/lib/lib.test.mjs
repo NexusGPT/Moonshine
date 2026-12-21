@@ -244,7 +244,7 @@ test("plant.doc's versions are read from the page's own source, and follow when 
   const { cpSync } = await import("node:fs");
   cpSync(pub, path.join(root, "public"), { recursive: true });
   const f = path.join(root, "public", "app", "_data", "data.js");
-  writeFileSync(f, readFileSync(f, "utf8").replace(/window\.DATA_VERSION\s*=\s*\d+/, "window.DATA_VERSION = 7"));
+  writeFileSync(f, readFileSync(f, "utf8").replace(/\bDATA_VERSION\s*=\s*\d+/, "DATA_VERSION = 7"));
   const moved = pageVersions(root);
   assert.equal(moved.dataVersion, 7);
   assert.equal(moved.get("x.needs"), "1.7");
@@ -257,4 +257,11 @@ test("a scratch database name has the prefix, and only this machine is reached",
   assert.doesNotThrow(() => assertLocal("postgres://u@127.0.0.1:5432/x"));
   assert.throws(() => assertLocal("postgres://u@db.example.com:5432/x"), /not this machine/);
   assert.throws(() => assertLocal("not a url"), /not a valid URL/);
+});
+
+test("plant reads the people document's shape from the page's data file, a module that main.js starts", async () => {
+  const { pageDataShape } = await import("./plant.mjs");
+  const D = pageDataShape();
+  for (const part of ["note", "need", "criteria", "people"]) assert.ok(part in D, `the data file's ${part}`);
+  assert.ok(Array.isArray(D.people) && D.people.length > 0, "the page's people");
 });

@@ -4,10 +4,10 @@
    Run: node --test public/app/ui/connections-own.test.mjs */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -43,7 +43,7 @@ function screen(answers, saved = null) {
   };
   const document = { addEventListener() {}, querySelector: () => null };
   vm.runInContext(
-    fs.readFileSync(path.join(HERE, "screen-connections.js"), "utf8"),
+    scriptOf(path.join(HERE, "screen-connections.js")),
     vm.createContext({
       window: win,
       document,

@@ -335,7 +335,7 @@ const KEPT = [
 const seedNeeds = await (async () => {
   const s = await open(`${SBASE}?view=o01-needs&nostore=1&nopdl=1`);
   const ns = await s.pg.evaluate(() =>
-    JSON.parse(JSON.stringify((window.O01X || window.O01(window.APP)).needs.slice(0, 3)))
+    JSON.parse(JSON.stringify((window.moonshine.O01X || window.moonshine.O01(window.moonshine.APP)).needs.slice(0, 3)))
   );
   await s.ctx.close();
   return ns;
@@ -575,8 +575,8 @@ for (const [W, H] of [
     const s = await open(`${SBASE}?view=${v}&nostore=1&nopdl=1`, { vp });
     errs.push(...s.R.errs);
     const st = await s.pg.evaluate(() => ({
-      mode: (window.O01MODE || {}).mode,
-      kept: window.O01KEPT ? window.O01KEPT.state() : "none",
+      mode: (window.moonshine.O01MODE || {}).mode,
+      kept: window.moonshine.O01KEPT ? window.moonshine.O01KEPT.state() : "none",
       pics: document.querySelectorAll(".o01lg-i,[data-o01lg]").length,
       tiles: document.querySelectorAll("#view .tile.letter, #view .o01lgo").length
     }));
