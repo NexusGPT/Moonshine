@@ -152,10 +152,12 @@ const note = line => {
   seen.lines.push(line.slice(0, 300));
   if (seen.lines.length > 40) seen.lines.shift();
 };
+/** the console levels a report keeps (the browser's verbose rendering notes are left out) */
+const REPORTED = new Set(["error", "warning", "log", "info"]);
 /** @param {import("@playwright/test").Page} page */
 function watchPage(page) {
   page.on("console", m => {
-    if (m.type() !== "verbose" && m.type() !== "debug") note(`console ${m.type()}: ${m.text()}`);
+    if (REPORTED.has(m.type())) note(`console ${m.type()}: ${m.text()}`);
   });
   page.on("pageerror", e => note(`page error: ${e.message}`));
   page.on("requestfailed", r => note(`request failed: ${r.method()} ${r.url()} ${r.failure()?.errorText ?? ""}`));
@@ -177,7 +179,7 @@ async function reportFailure(id) {
     if (page.isClosed()) continue;
     const text = await page
       .evaluate(
-        () => (document.querySelector("#view") ?? document.body)?.innerText.replace(/\s+/g, " ").slice(0, 400) ?? ""
+        () => (document.getElementById("view") ?? document.body)?.innerText.replace(/\s+/g, " ").slice(0, 400) ?? ""
       )
       .catch(() => "(the page did not answer)");
     out.push(`  | page ${page.url()}: ${text}`);
