@@ -5,16 +5,14 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { assignmentsOf } from "../../scripts/lib/source-text.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   F = process.argv[2] || path.join(here, "../../public/app/ui/data.js");
-const src = fs.readFileSync(F, "utf8"),
-  a = src.indexOf("  X.keepFound = (p, o) =>"),
-  z = src.indexOf("return show(); }); };", a);
-if (a < 0 || z < 0) {
+const cut = assignmentsOf(fs.readFileSync(F, "utf8"), "X.keepFound")[0];
+if (!cut) {
   console.log("BAD keepFound not found in " + F);
   process.exit(2);
 }
-const cut = src.slice(a, z + "return show(); }); };".length);
 let n = 0,
   bad = 0;
 const say = (ok, l, x) => {

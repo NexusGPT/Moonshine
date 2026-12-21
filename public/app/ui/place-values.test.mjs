@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { declarationsAfter } from "../../../scripts/lib/source-text.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function picker() {
@@ -40,9 +41,7 @@ test("a picked place is one value; typed text is cut at each comma or semicolon"
 test("every screen's Enter on a criteria field reads the picker's values, so New search's confirm view keeps a picked place whole too", () => {
   for (const f of ["screen.js", "screen-searches.js"]) {
     const src = fs.readFileSync(path.join(HERE, f), "utf8");
-    const enter = src
-      .split("\n")
-      .filter(l => /if \(e\.key !== "Enter"\) return; e\.preventDefault\(\); const vs = /.test(l));
+    const enter = declarationsAfter(src, "vs", ['if (e.key !== "Enter") return;', "e.preventDefault();"]);
     assert.ok(enter.length >= 1, `${f}: the criteria field's Enter`);
     assert.ok(
       enter.every(l => l.includes("window.O01PK.valuesOf(t)")),

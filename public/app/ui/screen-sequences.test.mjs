@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { declarationsUnder, flat } from "../../../scripts/lib/source-text.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /* the page file is a plain browser script: it runs in a context whose window holds the few parts it reads at a load */
@@ -273,7 +274,7 @@ test("Add people only adds: those ticked join the people already in the sequence
   assert.deepEqual(js(Q.added(["p-1"], ["p-4", "p-1"])), ["p-1", "p-4"]);
   assert.deepEqual(js(Q.added(undefined, ["p-1"])), ["p-1"], "a sequence's first add");
   const src = fs.readFileSync(path.join(HERE, "screen-sequences.js"), "utf8"),
-    ok = src.split("\n").find(l => l.includes('t.hasAttribute("data-sq-addok")) { const ids ='));
+    ok = flat(declarationsUnder(src, "ids", 't.hasAttribute("data-sq-addok")')[0] ?? "");
   assert.ok(ok && ok.includes("added(Q.D.enrolled[s.id]"), "the sheet's Add keeps the people already in the sequence");
 });
 

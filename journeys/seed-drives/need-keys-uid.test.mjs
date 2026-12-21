@@ -7,13 +7,15 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { declarationsOf } from "../../scripts/lib/source-text.mjs";
 const here = path.dirname(fileURLToPath(import.meta.url)),
   UI = process.argv[2] || path.join(here, "../../public/app/ui");
 const rd = f => fs.readFileSync(path.join(UI, f), "utf8"),
   line = (txt, re) => {
-    const m = txt.split("\n").find(l => re.test(l.trim()));
+    const name = /^\^const (\w+)/.exec(re.source)[1];
+    const m = declarationsOf(txt, name).find(d => re.test(d.replace(/\s+/g, " ")));
     if (!m) throw new Error("reader not found: " + re);
-    return m.trim();
+    return m;
   };
 const SN = rd("screen-need.js"),
   ND = rd("need-doc.js"),

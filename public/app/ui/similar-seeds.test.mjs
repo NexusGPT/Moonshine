@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { declarationsOf } from "../../../scripts/lib/source-text.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.SIMILAR_SEEDS_FILE || path.join(HERE, "screen-searches.js");
@@ -75,7 +76,7 @@ test("the cost estimate is asked with the run's own filter, so it refuses what t
     { countries: ["belgium"], towns: ["Ghent"], languages: ["Dutch"] }
   );
   const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
-    cost = src.split("\n").find(l => l.includes("const spCost = "));
+    cost = declarationsOf(src, "spCost")[0];
   assert.ok(cost && cost.includes("window.O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
 });
 
@@ -119,7 +120,7 @@ test("the cost estimate's seeds carry the people search's own ids, as the run's 
   const w = page();
   assert.equal(w.O01SIM.id({ id: "pdl-per_0123456789abcdef01234567" }), "per_0123456789abcdef01234567");
   const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"),
-    out = src.split("\n").find(l => l.includes("const spOut = "));
+    out = declarationsOf(src, "spOut")[0];
   assert.ok(
     out && out.includes("window.O01SIM.id(p)") && !out.includes("id: String(p.id)"),
     "the estimate's seed is the people search's own id"
