@@ -451,7 +451,7 @@
     return `<div class="o01sp-pop" data-sp-pyr role="dialog" aria-label="What depth means"><div class="o01sp-ph"><b>Depth</b><span>closest</span></div><svg class="o01sp-py" viewBox="0 0 320 ${top + 10 * dy + 14}" width="320" height="${top + 10 * dy + 14}" role="img" aria-label="A pyramid of ten levels. Your profiles are at the top; each level is wider.">${o}</svg><div class="o01sp-pf"><small>Each level is wider, and less close to your profiles.</small><span>widest</span></div></div>`; };
   /* the seeds the server can start from: a profile address (pasted, or the person's own); a resume or a person with no address cannot */
   /* a seed as the server's similar routes take it (server/app/routes/v3/similar.mjs seedsOf: { id } of the person), its address beside it */
-  const spOut = (K, s) => s.seeds.map(z => z.t === "li" ? { address: z.url } : z.t === "p" ? (p => p && p.id != null ? { id: String(p.id), ...(spHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(spPerson(K, z.id)) : null);
+  const spOut = (K, s) => s.seeds.map(z => z.t === "li" ? { address: z.url } : z.t === "p" ? (p => p && p.id != null ? { id: window.O01SIM.id(p), ...(spHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(spPerson(K, z.id)) : null);
   const spCostText = (K, s) => { const c = SPU.cost.ans, out = spOut(K, s), miss = out.filter(x => !x).length, f = fmt;
     const tail = miss ? ` ${miss === 1 ? "One profile" : f(miss) + " profiles"} cannot start the search on the server (no ${window.APPSERVICE.searchName} address).` : "";
     if (!c) return "Asking the server for the cost of this search";

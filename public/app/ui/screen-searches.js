@@ -530,9 +530,21 @@
      (screen.js spOut); a pasted address as { address }; a resume cannot start it. The id is the people search's own (svcId: the page's
      "pdl-" mark taken off), as a person read asks it: each connector knows only its own ids */
   const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: svcId(p), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
-  /* the people this search already holds, by the people search's own ids: the run leaves them out, so it pays for none of them again */
-  const simExclude = S => [...new Set((S && Array.isArray(S.people) ? S.people : []).filter(p => p && p.pdl).map(svcId).filter(Boolean))].slice(-10000);
-  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: S => simExclude(S), filter: sim => simFilter(sim) };
+  /* the people the need already holds, by the people search's own ids: its own list, every search under it and this one. The run leaves
+     them out, so it pays for none of them again. The route takes SIM_HELD ids; the service takes 1,000, and the connector sends the end
+     of the run's list, so the most recently found go last: they are the ones the service leaves out, and the run's own check of who it
+     has seen drops any older one that comes back */
+  const SIM_HELD = 10000;
+  const simExclude = (S, others, kept) => { const at = p => Date.parse(p.foundAt || "") || 0;
+    const ps = [kept, ...(others || []).map(T => T && T.people), S && S.people].flatMap(l => Array.isArray(l) ? l : []).filter(p => p && p.pdl);
+    const ids = ps.map((p, j) => [at(p), j, svcId(p)]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x[2]).filter(Boolean);
+    return [...new Set(ids)].slice(-SIM_HELD); };
+  /* the searches of S's need besides S, each with every line it stored (the page shows its first 60), and the need's own list (the found
+     people it shows) */
+  const simHeld = (K, S) => { const X = data(K), n = needOfS(K, S), L = n ? model(K).L.filter(T => T && T !== S && needOfS(K, T) === n) : [];
+    const lines = T => { const it = T && T.at != null ? X.searches[T.at] : null; return { people: it && Array.isArray(it.pdlPeople) ? it.pdlPeople : [] }; };
+    return simExclude(S, [...L.flatMap(T => [lines(T), T]), lines(S)], n && window.O01NEEDPPL ? window.O01NEEDPPL.of(n).all : []); };
+  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: (S, others, kept) => simExclude(S, others, kept), held: (K, S) => simHeld(K, S), filter: sim => simFilter(sim), id: p => svcId(p) };
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
     const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()), t = loc.filter(v => !SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.split(",")[0].trim()).filter(Boolean);
@@ -544,7 +556,7 @@
     const S = model(K).L[i], sim = simOf(K, S), seeds = simSeeds(K, sim);
     if (!seeds.length) return simEnd(K, i, `No profile of this search can start the similar search: it needs a ${window.APPSERVICE.searchName} address`);
     S.o01skGo = true; S.o01skStop = false; S.runP = { taken: 0, total: null, done: false, status: "running", src: "similar" }; const flt = simFilter(sim);
-    const held = simExclude(S);
+    const held = simHeld(K, S);
     const body = { need: simNeed(K, S), seeds, depth: Math.max(1, Math.min(10, +sim.depth || 4)), max: Math.max(1, Math.min(SIM_MAX, +sim.max || +S.max || 100)), ...(flt ? { filter: flt } : {}), ...(held.length ? { exclude: held } : {}) };
     fetch("/api/v3/similar/run", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
       .then(async r => { let j = null; try { j = await r.json(); } catch (e) { j = null; } return { ok: r.ok, st: r.status, j }; })
