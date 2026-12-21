@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { existsSync, globSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import YAML from "yaml";
@@ -81,4 +81,14 @@ test("list-checks refuses an unknown kind", () => {
   const r = helper(["contracts", "no-such-kind"]);
   assert.equal(r.status, 2);
   assert.match(r.stdout + r.stderr, /unknown kind no-such-kind/);
+});
+
+test("every test file runs in a check: pnpm run test:all, pnpm test or the build job reach each one", () => {
+  const { scripts } = JSON.parse(readFileSync(path.join(REPO, "package.json"), "utf8"));
+  assert.ok(docs.some(({ y }) => steps(y).some((s) => /^pnpm run test:all\b/.test(s.run ?? ""))), "a job runs pnpm run test:all");
+  const lines = [scripts["test:all"], scripts.test];
+  const globs = lines.flatMap((l) => [...l.matchAll(/'([^']+)'|(\S+\.test\.m?[jt]s)/g)].map((m) => m[1] ?? m[2]));
+  const reached = new Set([...globs, ".github/tests/*.test.mjs"].flatMap((g) => globSync(g, { cwd: REPO })));
+  const all = globSync("**/*.test.{mjs,js,ts}", { cwd: REPO, exclude: (f) => f.includes("node_modules") });
+  assert.deepEqual(all.filter((f) => !reached.has(f)), [], "test files that no check runs");
 });

@@ -1,5 +1,5 @@
 /* A scratch database for the schedule tests: ms_scratch_core_schedule_<pid>_<hex> on the local Postgres of the lane
-   (SCHEDULE_TEST_PG, else the server of DATABASE_URL as the public checks set it, else postgres://atlas@127.0.0.1:54329), made with the app's tables (its migrations, as the server's start
+   (the server DATABASE_URL names, server/app/db/test-server.mjs), made with the app's tables (its migrations, as the server's start
    applies them: the sequences job reads members, their accounts and the rules of contact) and app_state, dropped at the end. It carries the
    mark of journeys/lib/scratch-db.mjs, so a stopped test process drops it and the next start drops what a killed one left. */
 
@@ -7,8 +7,9 @@ import { createDatabase } from "../../db/index.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { up } from "../../migrations/runner.mjs";
 import { testScratchDb } from "../../../../journeys/lib/scratch-db.mjs";
+import { TEST_SERVER } from "../../db/test-server.mjs";
 
-const SERVER = process.env.SCHEDULE_TEST_PG || (process.env.DATABASE_URL ? process.env.DATABASE_URL.replace(/\/[^/]*$/, "") : "postgres://atlas@127.0.0.1:54329");
+const SERVER = TEST_SERVER;
 
 export async function scratchDatabase() {
   const scratch = await testScratchDb({ adminUrl: `${SERVER}/postgres`, prefix: "ms_scratch_core_schedule_" });

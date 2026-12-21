@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
 import { createDatabase } from "../../db/index.mjs";
 import { ensureCrmCopy } from "../schema.mjs";
+import { TEST_HOST } from "../../db/test-server.mjs";
 
 const logos = await import(new URL("../../logos/logos.mjs", import.meta.url).href); /* part A moved logos.mjs to server/app/logos/ */
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -81,7 +82,7 @@ test("2 the answer (found, none, failed) and its day are kept in app_state; they
   });
 
   /* a restart: a new database object, so no memory of the first run; the answers come from the table */
-  const again = createDatabase({ connectionString: `postgres://${process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "")}/${scratch.name}`, applicationName: "logos-restart" });
+  const again = createDatabase({ connectionString: `postgres://${TEST_HOST}/${scratch.name}`, applicationName: "logos-restart" });
   try {
     const second = reader({ "failed-three.example": HIT });
     await runOnce(second.read, at(plusDays(D1, 1)), again);

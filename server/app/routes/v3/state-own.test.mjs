@@ -13,8 +13,9 @@ import { ensureState } from "../../crm-copy/schema.mjs";
 import { routes as stateRoutes } from "./state.mjs";
 import { routes as connRoutes } from "./connections.mjs";
 import { runConnectionsCheck } from "../../schedule/connections-check.mjs";
+import { TEST_SERVER } from "../../db/test-server.mjs";
 
-const SERVER = process.env.SCHEDULE_TEST_PG || "postgres://atlas@127.0.0.1:54329";
+const SERVER = TEST_SERVER;
 const NAME = `ms_scratch_ownacc_${process.pid}_${randomBytes(3).toString("hex")}`;
 let db;
 

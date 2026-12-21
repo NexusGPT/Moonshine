@@ -17,6 +17,7 @@ import { readPeople } from "./read/people.mjs";
 import { parsePeople } from "./read/requests.mjs";
 import { viewFilters } from "./read/people-sql.mjs";
 import { SHAPES, assertShape, checkSpeed, timed } from "./read/tests/_call.mjs";
+import { TEST_HOST } from "../db/test-server.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -238,10 +239,15 @@ test("L9 display only: the store is imported only by the copy's read modules and
   assert.equal(sim.split("matchLinkSql(").length - 1, 1, "matchLinkSql is used once in similar.mjs");
   const allowed = sim.slice(sim.indexOf("export const ALLOWED_SQL"), sim.indexOf("export async function contactRules"));
   assert.ok(allowed.includes("matchLinkSql("), "that one use is inside the rule of contact (ALLOWED_SQL)");
+  // The two jobs that send a sequence's steps ask contactRules before each send, so a person on the do-not-contact
+  // list is never written to. They get its yes or no only: never ALLOWED_SQL, never the module whole.
+  const SENDERS = new Set(["schedule/sequences.mjs", "schedule/sequence-campaigns.mjs"]);
   for (const [f, deps] of importsOf) {
     if (f === SIMILAR || !deps.includes(SIMILAR)) continue;
+    const rel = path.relative(APP, f);
     const names = [...fs.readFileSync(f, "utf8").matchAll(/import\s*\{([^}]*)\}\s*from\s*["'][^"']*similar\.mjs["']/g)].flatMap((m) => m[1].split(",").map((x) => x.trim().split(/\s+as\s+/)[0]));
-    assert.ok(!names.includes("ALLOWED_SQL") && !names.includes("contactRules") && !/import\s+\*\s+as\s+\w+\s+from\s*["'][^"']*similar\.mjs/.test(fs.readFileSync(f, "utf8")), `${path.relative(APP, f)} imports the rule of contact: ${names.join(", ")}`);
+    const contactOk = SENDERS.has(rel) || !names.includes("contactRules");
+    assert.ok(!names.includes("ALLOWED_SQL") && contactOk && !/import\s+\*\s+as\s+\w+\s+from\s*["'][^"']*similar\.mjs/.test(fs.readFileSync(f, "utf8")), `${rel} imports the rule of contact: ${names.join(", ")}`);
   }
 });
 
@@ -295,7 +301,7 @@ test("L11 speed: page 400 of 50 sorted by name, 25,000 invented people and 5,000
 });
 
 test("K1 a dry run on a database without app_state never throws: it answers the same shapes as a real save, and makes no table", async () => {
-  const other = createDatabase({ connectionString: `postgres://${process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "")}/${scratch.name}`, applicationName: "person-linkedin-k1" });
+  const other = createDatabase({ connectionString: `postgres://${TEST_HOST}/${scratch.name}`, applicationName: "person-linkedin-k1" });
   try {
     await db.query("drop table app_state");
     const dry = (person, extra = {}) => PL.savePersonLinkedin(other, { person, url: FILE_B, from: FILE, name: "cv_invented.pdf", at: DAY, ...extra }, { dry: true });

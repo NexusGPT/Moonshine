@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { startServer, stopServer, freePort } from "./start-server.mjs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { testDatabaseUrl } from "../../db/test-server.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
@@ -39,8 +40,8 @@ for (const [settings, words, why] of [
 }
 
 for (const [why, db] of [
-  ["a database that does not exist", "postgres://atlas@127.0.0.1:54329/ms_scratch_coreid_never_made"],
-  ["a database server that does not answer", "postgres://atlas@127.0.0.1:1/ms_scratch_coreid_nowhere"],
+  ["a database that does not exist", testDatabaseUrl("ms_scratch_coreid_never_made")],
+  ["a database server that does not answer", "postgres://app@127.0.0.1:1/ms_scratch_coreid_nowhere"],
 ]) {
   test(`${why}: the start does not listen and exits non-zero with a plain message`, () => {
     const env = { ...process.env, PORT: P, DATABASE_URL: db };

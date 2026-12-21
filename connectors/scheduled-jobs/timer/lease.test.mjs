@@ -1,6 +1,6 @@
 /* Tests of the timer's lease on a real Postgres: one run per due time across processes.
-   A scratch database ms_scratch_scheduled_jobs_timer_<pid>_<hex>, made on the admin address (MS_PG_ADMIN_URL, else the
-   local Postgres of the build, postgres://atlas@127.0.0.1:54329/postgres), dropped at the end. Invented job names only.
+   A scratch database ms_scratch_scheduled_jobs_timer_<pid>_<hex>, made on the server DATABASE_URL names
+   (server/app/db/test-server.mjs), dropped at the end. Invented job names only.
    Two OS processes (tests/timer-process.mjs) run the same job on the one database with a 300 ms test minute; every run
    writes one row; each due time has one row.
    Run: node --test connectors/scheduled-jobs/timer/lease.test.mjs */
@@ -13,11 +13,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { createTimer, LEASE_PREFIX } from "./lib/jobs.mjs";
+import { testDatabaseUrl } from "../../../server/app/db/test-server.mjs";
 
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PROC = path.join(HERE, "tests/timer-process.mjs");
-const ADMIN = process.env.MS_PG_ADMIN_URL || "postgres://atlas@127.0.0.1:54329/postgres";
+const ADMIN = testDatabaseUrl("postgres");
 const quiet = () => {};
 
 let scratchName, scratchUrl, pool;

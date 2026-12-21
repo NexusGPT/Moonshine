@@ -3,7 +3,7 @@
    database "postgres" is connected only to create and to drop it by its exact name. No other database is opened, read or changed, so
    migrations.test.mjs and seed.test.mjs never see these tables. The schema comes from the REAL statements: the app's start statement for
    app_state and the CRM copy (crm-copy/schema.mjs STATE_SQL, CRM_COPY_SQL) and this module's ensureFoundSchema.
-   Setting APP_SCRATCH_PG (optional): "<user>@<host>:<port>", default app@127.0.0.1:54329. Invented people only. */
+   The server: the one DATABASE_URL names (server/app/db/test-server.mjs). Invented people only. */
 
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,10 +11,11 @@ import { join, dirname } from "node:path";
 import pg from "pg";
 import { STATE_SQL, CRM_COPY_SQL } from "../crm-copy/schema.mjs";
 import { ensureFoundSchema } from "./schema.mjs";
+import { TEST_HOST } from "../db/test-server.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const BACKFILL = join(HERE, "backfill.mjs");
-export const HOST = process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "");
+export const HOST = TEST_HOST;
 let made = 0;
 
 export function runNode(file, args, url, extraEnv = {}) {

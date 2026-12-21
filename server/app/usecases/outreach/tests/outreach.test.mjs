@@ -1,6 +1,6 @@
 /* Contract tests of the outreach part, against the REAL router over HTTP (port 0, the port it got read back) on a scratch
    database `ms_scratch_core_messaging_outreach_<pid>_<hex>` (created, migrated, seeded with state J22, dropped).
-   Run: DATABASE_URL="postgres://atlas@127.0.0.1:54329/postgres" node --test server/app/usecases/outreach/tests/outreach.test.mjs
+   Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/outreach/tests/outreach.test.mjs
    AI: the step write-message runs through server/ai/step.mjs runStep with the invented runner of
    _write-message-double.mjs, or the fixture settings' runner; no model and no outside address.
    Unipile: never called; every send is a dry run and outboundSendCount() must stay 0. */

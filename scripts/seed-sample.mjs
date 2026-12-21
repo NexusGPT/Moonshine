@@ -16,7 +16,7 @@
    { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.mjs would read as one.
 
-   --database: a name (on postgres://atlas@127.0.0.1:54329) or a whole postgres address; without it, the environment's DATABASE_URL.
+   --database: a name (on the server of DATABASE_URL) or a whole postgres address; without it, the environment's DATABASE_URL.
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
    Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <p> people, <n> clients, <m> contacts and <k> open requests into the CRM copy", or
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
 import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.mjs";
 import { createSample } from "../connectors/crm/sample/index.mjs";
+import { testDatabaseUrl } from "../server/app/db/test-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
@@ -140,7 +141,7 @@ async function main(argv) {
   const given = at >= 0 ? argv[at + 1] : null;
   if (at >= 0 && (!given || given.startsWith("--"))) { console.log("usage: node scripts/seed-sample.mjs [--database <name or postgres address>] [--report]"); return 2; }
   if (given && !given.includes("://") && !/^[a-z_][a-z0-9_]{0,62}$/.test(given)) { console.log("seed-sample: a database name is a to z, 0 to 9 and _"); return 2; }
-  const url = given ? (given.includes("://") ? given : `postgres://atlas@127.0.0.1:54329/${given}`) : process.env.DATABASE_URL;
+  const url = given ? (given.includes("://") ? given : testDatabaseUrl(given)) : process.env.DATABASE_URL;
   if (!url) { console.log("seed-sample: no database: give --database <name> or set DATABASE_URL"); return 2; }
   const { default: pg } = await import("pg");
   const db = new pg.Client({ connectionString: url });

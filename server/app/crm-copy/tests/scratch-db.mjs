@@ -2,12 +2,13 @@
    end. It is the ONLY database the tests use. The app's own database is never opened, read or changed: the maintenance database
    "postgres" is connected only to create and to drop the scratch one, by its exact name.
 
-   Setting APP_SCRATCH_PG (optional): "<user>@<host>:<port>", default app@127.0.0.1:54329 (the local Postgres of this Mac). */
+   The server: the one DATABASE_URL names (server/app/db/test-server.mjs). */
 
 import pg from "pg";
 import { createDatabase } from "../../db/index.mjs";
+import { TEST_HOST } from "../../db/test-server.mjs";
 
-const HOST = process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "");
+const HOST = TEST_HOST;
 
 /** Console lines of a run, kept in memory. The statement lines of the database layer ("[sql] ...") are kept but not printed. */
 export function captureConsole() {

@@ -4,7 +4,7 @@
    seeded with state J22, dropped). Invented data only (the seed's invented people and drafts).
    The network guard is on for the whole file: every socket this process opens to a host other than this machine's
    loopback is counted and refused before any packet; the count must stay 0.
-   Run: DATABASE_URL="postgres://atlas@127.0.0.1:54329/postgres" node --test server/app/usecases/outreach/tests/send-connector.test.mjs */
+   Run: DATABASE_URL="postgres://app@127.0.0.1:54329/app_test" node --test server/app/usecases/outreach/tests/send-connector.test.mjs */
 
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";

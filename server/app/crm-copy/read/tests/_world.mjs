@@ -11,8 +11,9 @@ import { createFakeCrm } from "../../tests/fake-crm.mjs";
 import { engineOf, fullRun } from "../../tests/_helpers.mjs";
 import { ensureCrmCopy } from "../../schema.mjs";
 import { createSyncEngine } from "../../run.mjs";
+import { TEST_HOST } from "../../../db/test-server.mjs";
 
-const HOST = process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "");
+const HOST = TEST_HOST;
 const LOCK = 726650077;
 export const WORLD_SEED = 11;
 /** The planted lines the tests look for (every value invented). */

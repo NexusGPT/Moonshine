@@ -11,8 +11,9 @@ import { createFixtureCrm } from "../../connectors/fixtures/crm/index.mjs";
 import { createSample } from "../../../connectors/crm/sample/index.mjs";
 import { seedSample, SAMPLE_CRM } from "../../../scripts/seed-sample.mjs";
 import { up as applyDatabaseSteps } from "../migrations/runner.mjs";
+import { testDatabaseUrl } from "../db/test-server.mjs";
 
-const SERVER = new URL(process.env.DATABASE_URL || "postgres://atlas@127.0.0.1:54329/postgres");
+const SERVER = new URL(testDatabaseUrl("postgres"));
 const NAME = `${process.env.JOURNEYS_DB_PREFIX || "ms_scratch_"}crm_copy_engine_${process.pid}`;
 const at = (db) => { const u = new URL(SERVER); u.pathname = `/${db}`; return u.href; };
 const admin = async (sql) => { const c = new pg.Client({ connectionString: at("postgres") }); await c.connect(); try { await c.query(sql); } finally { await c.end(); } };

@@ -20,6 +20,7 @@
      pnpm exec playwright install   skipped: the packages and the browser are already on this machine;
      pnpm run journeys                 the journey runner's own tests (node --test journeys/lib/*.test.mjs): the
                                       browser run of the journeys is the run that opened this pull request;
+     pnpm run test:all                skipped: the same, for every test file (the stand-in's checks must end in two minutes);
      the gitleaks steps               a local scan of the lines the branch adds, with key-shaped patterns and the
                                       allow-list of the branch's .gitleaks.toml (paths and regexes).
    Answers { remoteUrl, url, pullRequest(branch), publicFile(path), stop() }:
@@ -93,6 +94,7 @@ export function standInCommand(command) {
   if (/^pnpm install\b/.test(command)) return { skip: "the packages are linked from this machine" };
   if (/^pnpm exec playwright install\b/.test(command)) return { skip: "the browser is on this machine" };
   if (/^pnpm run journeys\b/.test(command)) return { command: "node --test journeys/lib/*.test.mjs" };
+  if (/^pnpm run test:all\b/.test(command)) return { skip: "every test file runs in the server tests job of the run that opened this pull request" };
   if (/\bcurl\b/.test(command)) return { skip: "no web request from the stand-in" };
   if (/\bgitleaks\b/.test(command)) return { local: "secret-scan" };
   return { command };

@@ -1,6 +1,6 @@
 /* Invented data only: the tests of the sample documents (sample/state/*.json) and of scripts/seed-sample.mjs.
    node --test sample/state/seed-sample.test.mjs
-   The database part makes its own scratch database ms_scratch_sample_data_t<pid> on postgres://atlas@127.0.0.1:54329,
+   The database part makes its own scratch database ms_scratch_sample_data_t<pid> on the server DATABASE_URL names,
    runs the script twice and drops it; it is skipped, with the reason, when that server does not answer. */
 
 import { test } from "node:test";
@@ -11,6 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { pageVersions } from "../../journeys/lib/plant.mjs";
+import { testDatabaseUrl } from "../../server/app/db/test-server.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "..", "..");
@@ -73,7 +74,7 @@ test("no sample document holds a protected trait, a picture, an outside service'
   }
 });
 
-const ADMIN = "postgres://atlas@127.0.0.1:54329/postgres";
+const ADMIN = testDatabaseUrl("postgres");
 const reach = async () => { const c = new pg.Client({ connectionString: ADMIN }); try { await c.connect(); return c; } catch (e) { return String(e.code ?? e.message); } };
 const admin = await reach();
 const run = (...args) => execFileSync(process.execPath, [SCRIPT, ...args], { cwd: ROOT, encoding: "utf8" }).trim();
@@ -88,7 +89,7 @@ test("the seed writes the documents on an empty database, reports the figures, a
     assert.match(first, /^seed-sample report: open needs 1, people of the need 10, replies waiting [1-9]\d*, sequences 1, duplicate pairs 1$/m, first);
     const second = run("--database", name, "--report");
     assert.match(second, /^seed-sample: wrote nothing \(the database already holds the app's documents\)$/m, second);
-    const db = new pg.Client({ connectionString: `postgres://atlas@127.0.0.1:54329/${name}` });
+    const db = new pg.Client({ connectionString: testDatabaseUrl(name) });
     await db.connect();
     try {
       const rows = (await db.query("select key, value, updated_by from app_state order by key")).rows;
@@ -109,7 +110,7 @@ test("a database that already holds a page document is left as it is", { skip: t
   await admin.query(`drop database if exists ${name}`);
   await admin.query(`create database ${name}`);
   try {
-    const db = new pg.Client({ connectionString: `postgres://atlas@127.0.0.1:54329/${name}` });
+    const db = new pg.Client({ connectionString: testDatabaseUrl(name) });
     await db.connect();
     try {
       await db.query("create table app_state (key text primary key, value jsonb not null, updated_at timestamptz not null default now(), updated_by text)");

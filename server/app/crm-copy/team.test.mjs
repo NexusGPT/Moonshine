@@ -13,6 +13,7 @@ import { ensureCrmCopy } from "./schema.mjs";
 import { createAppRouter } from "../router.mjs";
 import { TEAM_TYPES, TEAM_MAX_STEPS } from "../../../src/contracts/crm-connector.mjs";
 import * as CT from "./team.mjs";
+import { TEST_HOST } from "../db/test-server.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.resolve(here, "..");
@@ -182,7 +183,7 @@ test("seed: the lead's seed script adds 3 directors, 7 senior members and 20 mem
   const other = async () => (await db.query("select id, first_name, type_of, synced_at::text as s from crm_person where id not like 'resource:9900%' order by id")).rows;
   const seeded = async () => (await db.query("select id, first_name, last_name, type_of, main_manager_id, emails::text as e, synced_at::text as s from crm_person where id like 'resource:9900%' order by id")).rows;
   const before = await other();
-  const url = `postgres://${process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "")}/${scratch.name}`;
+  const url = `postgres://${TEST_HOST}/${scratch.name}`;
   const one = spawnSync(process.execPath, [SEED, url], { encoding: "utf8" });
   assert.deepEqual([one.status, one.stdout, one.stderr], [0, "[seed-team-dev] people=30 added=30 changed=0 same=0\n", ""]);
   const first = await seeded();

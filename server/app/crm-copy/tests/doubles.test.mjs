@@ -8,6 +8,7 @@ import { makeScratch, captureConsole, loadEngine } from "./scratch-db.mjs";
 import { ensureCrmCopy } from "../schema.mjs";
 import { nameSearchOf } from "../map-person.mjs";
 import { savePersonLinkedin } from "../person-linkedin.mjs";
+import { TEST_HOST } from "../../db/test-server.mjs";
 
 const D = await loadEngine("doubles.mjs");
 const cap = captureConsole();
@@ -184,7 +185,7 @@ test("4 a decision twice: the same answer again changes nothing; another answer 
 
 test("4 the decision is in the database, not in memory: another database connection reads it", async () => {
   const { createDatabase } = await import("../../db/index.mjs");
-  const other = createDatabase({ connectionString: `postgres://${process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "")}/${scratch.name}`, applicationName: "doubles-test-other" });
+  const other = createDatabase({ connectionString: `postgres://${TEST_HOST}/${scratch.name}`, applicationName: "doubles-test-other" });
   try {
     const r = await D.checkPeople(other, [found("t-1", { name: "Ilvane Corsetti", employer: "Other Yard", linkedin: "https://www.linkedin.com/in/some-other-ilvane-2" })], BY);
     assert.deepEqual(r.results[0].doubtful, []);

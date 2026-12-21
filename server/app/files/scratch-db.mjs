@@ -1,13 +1,14 @@
 /* The scratch database of the file and logo tests: ms_scratch_core_files_logos_<process id> on the local Postgres
-   (postgres://atlas@127.0.0.1:54329 unless MS_SCRATCH_PG names another "<user>@<host>:<port>"), made at the start and dropped at
+   (the server DATABASE_URL names, server/app/db/test-server.mjs), made at the start and dropped at
    the end. The maintenance database "postgres" is connected only to create and to drop the scratch one, by its exact name.
    The same face as server/app/crm-copy/tests/scratch-db.mjs (name, db, drop, empty), plus `url`. */
 
 import pg from "pg";
 import { createDatabase } from "../db/index.mjs";
+import { TEST_HOST } from "../db/test-server.mjs";
 export { captureConsole } from "../crm-copy/tests/scratch-db.mjs";
 
-const HOST = process.env.MS_SCRATCH_PG || "atlas@127.0.0.1:54329";
+const HOST = TEST_HOST;
 
 export async function makeScratch() {
   const name = `ms_scratch_core_files_logos_${process.pid}`;

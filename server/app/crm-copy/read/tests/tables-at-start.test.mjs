@@ -13,6 +13,7 @@ import { makeScratch, captureConsole } from "../../tests/scratch-db.mjs";
 import { prepareTables, ensureCrmCopy, ensureState } from "../../schema.mjs";
 import { withRequestScope, createDatabase } from "../../../db/index.mjs";
 import { call, BASE, ApiError } from "./_call.mjs";
+import { TEST_HOST } from "../../../db/test-server.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(here, "../../../../..");
@@ -80,7 +81,7 @@ test("T-tables after the start's work, the first ask of the saved state route an
 
 test("T-tables a request that comes before the start's work ended waits for that same work: the statements are not run twice", async () => {
   /* a second database object on the same scratch database: its start has not run yet */
-  const other = createDatabase({ connectionString: `postgres://${process.env.APP_SCRATCH_PG || new URL(process.env.DATABASE_URL || "postgres://app@127.0.0.1:54329/app_test").href.replace(/^postgres:\/\/|\/[^/]*$/g, "")}/${scratch.name}`, applicationName: "tables-test" });
+  const other = createDatabase({ connectionString: `postgres://${TEST_HOST}/${scratch.name}`, applicationName: "tables-test" });
   try {
     const start = prepareTables(other, { copy: true }); /* not awaited: the start */
     const early = await scoped(() => Promise.all([ensureState(other), ensureCrmCopy(other)]));
