@@ -247,3 +247,24 @@ test("a similar run's language with its script (\"Chinese - Simplified\") keeps 
   const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
   assert.ok((b.notApplied || []).some((x) => x.rule === "languageScript" && /not its script/.test(x.line)), "the script is named as not checked");
 });
+
+test("two requests advancing the same run at once (a continue and the tick): one holds the run's lease and asks the page, the other answers the run as it stands and asks nothing", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.equal(a.status, "running");
+    S.calls.length = 0;
+    /* the service answers slowly, so the two requests overlap; the one refused with its key reused (as the service refuses a key whose
+       body differs) would end the run failed */
+    S.script.push({ status: 200, body: page, delayMs: 400 }, { status: 409, body: { error: { code: "idempotency_key_reused", message: "invented" } } });
+    const [x, y] = await Promise.all([call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 }), call("POST", "/api/v3/people-search/tick")]);
+    assert.equal(posts().filter((c) => c.path === "/api/v1/searches").length, 1, "one request asked the page");
+    const end = await kept(a.runId);
+    assert.notEqual(end.status, "failed", "no failed run written over the other's progress");
+    assert.equal(end.lease, undefined, "the lease is let go with the save");
+    assert.ok([x.status, ...y.runs.map((r) => r.status)].every((st) => st !== "failed"));
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
+

@@ -2,7 +2,8 @@
    Test use only; nothing leaves this machine.
      S.base      the address to give the connector (…/api/v1)
      S.calls     every request { method, path, body, auth, idem }
-     S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers;
+     S.script    answers to give instead, in order, one per request: { status, file } or { status, body }, optional headers and
+                 delayMs (the answer comes that much later);
                  { drop: true } closes the connection with no answer; truncate: true sends the status, then closes the
                  connection after a part of the body; { status, reply: (request body) => answer } answers from what was asked
      /moved/…    answers 302 to the same route under S.base (the redirect a key must never follow)
@@ -50,7 +51,7 @@ export async function startStandIn({ port = 0 } = {}) {
       const s = S.script.shift();
       if (s?.drop) return req.socket.destroy();
       if (s?.truncate) { res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" }); return res.write('{"error":{"co', () => req.socket.destroy()); }
-      if (s) return send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
+      if (s) { const go = () => send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers); return s.delayMs ? void setTimeout(go, s.delayMs) : go(); }
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
       const m = S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));

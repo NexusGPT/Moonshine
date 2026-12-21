@@ -11,6 +11,8 @@
    POST /api/v3/people-search/run/stop { runId }   the next page is dropped; the people that arrived stay
    POST /api/v3/people-search/count   { criteria } -> { total, ranked }: the connector's total of the first page
    POST /api/v3/people-search/tick    goes on with the caller's running runs, RUN_PAGES pages each, at most TICK_RUNS runs
+   One request advances a run at a time (its lease, LEASE_SECONDS): a continue or a tick that finds the run leased answers it as it
+   stands and asks nothing (a continue's higher max waits for its next ask).
    POST /api/v3/people-search/person  { runId, id | ids } -> { people, cost }: the connector's getProfile() of people of the run
    GET  /api/v3/people-search/person/cost -> { action: "profile", amount, unit, label }: the connector's cost() of one profile, in its own
         unit word (amount and unit null when the connector has no cost()). No call of search() or getProfile().
@@ -139,7 +141,18 @@ async function loadRun(db, id) {
   const { rows } = await db.query("select value from app_state where key = $1", [RUN_PREFIX + id]);
   return rows[0] ? rows[0].value : null;
 }
-const saveRun = (db, id, run) => put(db, RUN_PREFIX + id, run);
+/* the save lets the run's lease go: the run's document is written without it */
+const saveRun = (db, id, run) => { const { lease, ...kept } = run; return put(db, RUN_PREFIX + id, kept); };
+/* ---- one request advances a run at a time: a lease in the run's own document, claimed with one conditional update (only while there is
+   none or it is older than LEASE_SECONDS) and let go by the save. The claim answers the run as it is now, so the one that holds it goes on
+   from the last save; a request that does not get it answers the run as it stands and asks nothing (the continue, the tick). ---- */
+export const LEASE_SECONDS = 180;
+const LEASE_SQL = `update app_state set value = value || jsonb_build_object('lease', (now() + make_interval(secs => $2))::text), updated_at = now()
+  where key = $1 and (value->>'lease' is null or (value->>'lease')::timestamptz < now()) returning value`;
+async function leased(db, id) {
+  const { rows } = await db.query(LEASE_SQL, [RUN_PREFIX + id, LEASE_SECONDS]);
+  return rows[0] ? rows[0].value : null;
+}
 /** A caller with no person owns no run. An unknown run and a run of someone else get ONE answer, not-found, before any call or write. */
 export const ownsRun = (who, run) => !!(who && who.userId && run && run.userId === who.userId);
 async function ownRun(ctx, who, id) {
@@ -217,6 +230,8 @@ async function advance(ctx, pc, run, pages, id) {
     const key = `page-${id}-${run.pages || 0}`;
     /* the page's size as it was first asked, on its retries too: the same key with another body (max raised meanwhile) is refused */
     const size = Number.isInteger(run.pageSize) ? run.pageSize : run.max - run.taken;
+    /* shortcut: the size kept is the room left, and the connector caps it with its own page size (APP_PRISM_PAGE_SIZE) as it sends, so
+       changing that setting while a page waits sends another body and loses that one page; keep the size as sent if that setting moves */
     let r;
     try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size, key }); } catch (err) {
       const f = failOf(err), busy = err?.name === "ConnectorError" && err.code === "busy";
@@ -268,7 +283,10 @@ export const routes = [
       const mx = maxOf(b); if (mx.error) ctx.fail("invalid", mx.error, "max");
       const pc = await connectorOf(ctx);
       if (b.runId !== undefined) {
-        const run = await ownRun(ctx, who, b.runId);
+        const was = await ownRun(ctx, who, b.runId);
+        /* another request advances it now: the run as it stands, nothing asked (the screen asks again) */
+        const run = await leased(ctx.db, b.runId);
+        if (!run) return answerOf(b.runId, was, [], was.taken || 0);
         if (mx.max != null && mx.max > run.max) { run.max = mx.max; if (run.status === "done" && run.next != null) run.status = "running"; }
         const from = run.taken || 0;
         const got = run.status === "running" ? await advance(ctx, pc, run, RUN_PAGES, b.runId) : [];
@@ -415,8 +433,9 @@ export const routes = [
       if (!ids.length) return { runs: out };
       const pc = await connectorOf(ctx);
       for (const id of ids.slice(0, TICK_RUNS)) {
-        const run = await loadRun(ctx.db, id);
-        const got = await advance(ctx, pc, run, RUN_PAGES, id); await saveRun(ctx.db, id, run);
+        const run = await leased(ctx.db, id);
+        if (!run) { const now = await loadRun(ctx.db, id); out.push({ runId: id, status: now?.status ?? "running", progress: progressOf(now || {}), added: 0, busy: true }); continue; }
+        const got = run.status === "running" ? await advance(ctx, pc, run, RUN_PAGES, id) : []; await saveRun(ctx.db, id, run);
         out.push({ runId: id, status: run.status, progress: progressOf(run), added: got.length });
       }
       return { runs: out };
