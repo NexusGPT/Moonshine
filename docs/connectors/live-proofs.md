@@ -9,12 +9,16 @@ A connector that is not listed in the first table has not run against its live s
 | Connector | Date | The call | The result |
 |---|---|---|---|
 | `people-search/prism` | 9 and 10 December 2026 | one search for 1 person; the connection test | a person in the contract's shape in 22 s; connected |
+| `messaging/prism` | 21 December 2026 | on a test key of the service (invented people, simulated LinkedIn accounts; real sending off, so nothing was sent): the connection test; one page of events; one page of conversations | connected in 1.0 s; 41 events (replies, account states, campaign moves) in 7.8 s and 5 conversations in 0.3 s, each answer in the contract's shape |
 | `people-search/renidly` | 10 December 2026 | the connection test; searches on the criteria of two needs | connected; people in the contract's shape |
 | `ai-steps/nexus` | 10 December 2026 | one step, sent to the real service | an answer in the step's output format |
 | `ai-steps/direct` | 10 December 2026 | the fixture step `fixture-echo`, 3 cases, on a hosted small chat model | 3 answers in the step's output format in 5 s; see the note below |
 | `typing-suggestions/ai-autocomplete` | 10 December 2026 | the connection test; one suggestion for an invented sentence | connected in 1.8 s; 1 suggestion in 1.3 s |
 | `file-reading/address` | 10 December 2026 | the connection test, which sends a small invented text file | connected in 0.2 s; a wrong token is refused |
 | `company-logos/site` | 10 December 2026 | the icon named by one public web site | a PNG of 1,313 bytes in 0.3 s; no request is made for a company with no site |
+
+Note on `messaging/prism`: the proof read and sent nothing. A send, a campaign started and a do-not-contact entry have not run
+from this repository against a real LinkedIn account.
 
 Note on `ai-steps/direct`: the connector reached the model and took its answers. The three cases of `fixture-echo`
 did not pass on a real model: the model repeated the whole message it was sent, where the cases expect the text alone.

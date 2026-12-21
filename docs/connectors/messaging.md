@@ -2,7 +2,7 @@
 
 A Messaging connector is the folder `connectors/messaging/<name>/`, chosen in `moonshine.settings.yaml` under `connectors:` (`messaging: <name>`). Its contract is `server/connectors/contracts/messaging.mjs` (zod shapes); this guide is written from it.
 
-A messaging connector sends nothing for real until the person turns real sending on: by default send() answers state "dry-run". channels() lists the channels the connector sends on.
+A messaging connector sends nothing for real until real sending is turned on (the connectors of this repository read the server's `APP_LIVE_SENDS`, exactly `on`): by default send() answers state "dry-run". channels() lists the channels the connector sends on. Setting up the two that send: [docs/guides/set-up-messaging.md](../guides/set-up-messaging.md).
 
 ## The folder
 
