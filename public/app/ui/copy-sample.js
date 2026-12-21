@@ -242,7 +242,7 @@ export function start() {
             "oskarn.telbrisse@brivane.example.test"
           ]
         ],
-        [["need-brivane-1", "REQ-0001", "Data engineer", "sample-contact-1", "Ghent", "2026-11-02"]]
+        [["need-brivane-1", "REQ-0001", "Data engineer", "sample-contact-1", "Belgium", "2026-11-02"]]
       ],
       [
         "client-lumenhal",

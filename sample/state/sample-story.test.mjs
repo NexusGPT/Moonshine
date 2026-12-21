@@ -80,7 +80,11 @@ test("the CRM's copy of the need says the need's title and place", () => {
     .find((/** @type {{ id: string }} */ x) => x.id === "need-brivane-1");
   assert.equal(request.title, need.title);
   assert.equal(own.title, need.title);
-  assert.match(need.text, new RegExp(`\\b${request.place}\\b`), "the place of the request is the need's");
+  /* the people search's list of places knows Belgium, not its cities but Antwerp and Brussels (public/app/ui/lists.js): the
+     request's place is the one a first search can use, its text names the need's town */
+  assert.equal(request.place, "Belgium");
+  for (const d of [request.description, own.description]) assert.match(d, /\bGhent\b/);
+  assert.match(need.text, /\bGhent\b/);
   assert.equal(request.description, own.description);
   assert.match(request.description, /three years/);
   assert.match(request.description, /Dutch and English/);
