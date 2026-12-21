@@ -339,6 +339,15 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       row = page.locator('[data-cx-row="crm/talmerei"]');
     await expect(card, msg).toContainText(/waits for its key/i);
     await expect(card, msg).toContainText("CRM");
+    // a connector that waits for its key is under "Needs attention" (the card's class o01cx-attn)
+    await expect(card, msg).toHaveClass(/\bo01cx-attn\b/);
+    // a key the CRM refuses: Test says the connector's own reason, and nothing is connected
+    await card.locator("[data-cx-key]").fill("wrong-key-of-J2");
+    await card.locator("[data-cx-test]").click();
+    await expect(card, `${msg} (a refused key says why)`).toContainText(
+      "Not connected: the outside service refused the key or the request."
+    );
+    await expect(row, `${msg} (a refused key connects nothing)`).toHaveCount(0);
     const bodies = [];
     page.on("response", r => {
       bodies.push(r.text().catch(() => ""));

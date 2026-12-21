@@ -13,7 +13,7 @@ check-full-through.mjs | green
 check-gate-note.mjs | dropped: the gate note of the full profile is not in Moonshine (no data-sr-gate in public/app/ui; a person who fails a must-have shows the ring tip "Out of the list: fails a must-have" in the table), and the script feeds the answer of a named outside people search
 check-open-rule.mjs | green
 check-page-store.mjs | todo: check-page-store
-check-password-min.mjs | green
+check-password-min.mjs | dropped: checked by server/app/identity/tests/hardening-start.test.mjs (the password minimum is 10, enforced by the server at the first account, an invited sign-up and a password change), which the checks run
 check-view-uses.mjs | green
 drive-ai-sample-line.mjs | todo: drive-ai-sample-line
 drive-brief-type.mjs | green
@@ -27,7 +27,7 @@ drive-client.mjs | dropped: checked by J25 step 2, J25 step 3, J25 step 5 and J2
 drive-clients-read7.mjs | green
 drive-clients.mjs | dropped: its counts, sorts, find hits and speed lines rest on the seed sample of 1,624 client lines, which this repository does not hold (its sample holds 5 clients); the Clients list itself, its strip of tiles, find box, columns, the count equal to the rows and the panel beside the list are checked by J25 step 1 and J25 step 2 (journeys/specs/J25.spec.mjs)
 drive-closed-everywhere.mjs | green
-drive-connections-c.mjs | todo: drive-connections-c
+drive-connections-c.mjs | dropped: checked by J2 step 8 (journeys/specs/J2.spec.mjs: a new CRM card waits for its key under Needs attention, a refused key says the connector's reason and connects nothing, the right key connects and the box shows only its last 4 characters, no key in any answer) and J17 step 1 and J17 step 6 (journeys/specs/J17.spec.mjs: the head counts the connectors of the settings file with one tile each, Connect opens the connector's own window and Escape closes it, an event of History opens beside the list and Escape closes it); its 390-wide measure (no sideways scroll) is not carried over
 drive-connections-cards.mjs | dropped: it checks the Connections cards of named providers (a messaging broker's accounts, a mail provider's status, a named people search's key and credits), which Moonshine does not draw; the neutral Connections screen is checked by J17 step 1 to J17 step 6
 drive-connections.mjs | dropped: it checks the Connections cards of named providers (a network signed in through its broker, a mail provider's sign-in page, a people search's credits), which Moonshine does not draw; the neutral Connections screen is checked by J17 step 1 to J17 step 6 and its Team tab by J18 step 7
 drive-cost-line.mjs | dropped: it checks the credit lines of two named outside people searches (their prices and answer shapes), which the core does not name
@@ -118,7 +118,7 @@ drive-searches.mjs | green
 drive-sequences.mjs | dropped: checked by J15 step 1 to J15 step 9 (list and panel, timeline, step editor, wait of 4 days, dry-run preview, stop a person, ready sequences, checks, start)
 drive-service-names.mjs | green
 drive-sidebar.mjs | dropped: checked by J23 step 1 to J23 step 7 (journeys/specs/J23.spec.mjs, steps J23#1 to J23#7: client lines, the open need and its four lines, the "+" New need for this client, the top search, the collapsed bar)
-drive-signout.mjs | green
+drive-signout.mjs | dropped: checked by J31 step 5 to J31 step 7 and J31 step 11 (journeys/specs/J31.spec.mjs: the account menu of the person chip by mouse and keyboard, Escape and a click outside, the collapsed side bar, a failing sign-out, a change not saved yet with Stay, the sign-out by keyboard, Welcome after it and after Back, no request leaving the machine); the menu's measured place (6 px above the chip, its width, at three window sizes) is not carried over
 drive-similar-pop.mjs | dropped: checked by J30 step 1, J30 step 2, J30 step 3, J30 step 4 and J30 step 5 (journeys/specs/J30.spec.mjs: the three ways to give a seed and up to 5 profiles, the parts and their editor, the depth and its pyramid, the cap with the server estimate and the foot, Use this search kept after a reload)
 drive-similar-wire.mjs | green
 drive-small-texts.mjs | green
@@ -130,7 +130,7 @@ drive-stored-places.mjs | green
 drive-table-speed.mjs | green
 drive-team.mjs | dropped: checked by J18 step 1 (figures, member panel), J18 step 2 (keys), J18 step 3 (invite, dry run), J18 step 4 and J18 step 5 (rules of contact, the wait) and J18 step 6 (bring a person back)
 drive-tips.mjs | green
-drive-welcome.mjs | green
+drive-welcome.mjs | dropped: checked by J31 step 1 to J31 step 4 and J31 step 8 to J31 step 11 (journeys/specs/J31.spec.mjs: the five states of Welcome and their words, the faults of the fields, the refusals, the busy button, the first account and its team by keyboard, a session with no team, sign-in again, the invited account with its code, the entrance that runs once, less motion, no outside service named); the brand on Welcome is also J5 step 5; its measured phone layout (390x844) is not carried over
 drive-words.mjs | green
 drive-writer-wait.mjs | dropped: its steps W1 and W4 compare the waiting scene with a drawing folder (design/boards/32-writer-animation, outside this repository) at the same moments; that folder is not in the repository
 drive-years-line.mjs | green

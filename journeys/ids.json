@@ -151,6 +151,11 @@
       "from": 1300000,
       "to": 1309999,
       "owner": "journeys/specs/J30.spec.mjs"
+    },
+    "J31": {
+      "from": 1310000,
+      "to": 1319999,
+      "owner": "journeys/specs/J31.spec.mjs"
     }
   },
   "seams": {}

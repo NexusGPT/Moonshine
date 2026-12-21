@@ -20,7 +20,6 @@
     "journeys/seed-drives/drive-search-keep.mjs": 67,
     "journeys/seed-drives/drive-search-own.mjs": 76,
     "journeys/seed-drives/drive-search-top.mjs": 71,
-    "journeys/seed-drives/drive-welcome.mjs": 139,
     "journeys/seed-drives/drive-yes-reason.mjs": 726,
     "journeys/seed-drives/needs-pointer-property.test.mjs": 210,
     "journeys/specs/J15.spec.mjs": 48,
