@@ -54,6 +54,31 @@ optional: whether the person `to` is a connection of the account on the network 
 - input: `{ to: text, account: text (optional) }`
 - answer: `{ connected: true or false, invited: true or false (optional) }`
 
+### reply() (optional)
+
+optional: one message into a thread of the member's own account, sent from that account only; asked again with the same key, the same message, never a second. It sends, so with real sending off it asks nothing and answers a dry run; `not-connected` with no key.
+
+When the connector offers it and events(), the Inbox's Send answers a conversation for real: the conversation must be on the signed-in member's own account (never a colleague's, even one they hold), and its thread at the service is the one a `reply` event named (the events job keeps it with the conversation). A conversation with no thread kept, a sample one and one closed as said no are refused before any request. The message sent is written to the conversation at once. A service that runs campaigns may take the person out of them when the member writes to them directly; the Inbox says so.
+
+- input: `{ account: text, threadId: text, text: text, key: text }`: account, the provider's id of the member's own account; threadId, the service's thread; key, the caller's own (8 to 255 printable characters)
+- answer: `{ id: text, state: "sent" or "dry-run" }`
+
+### optOut() (optional)
+
+optional: a person, by their profile address, on the team's own do-not-contact list at the service; asked again, the entry already there. It sends nothing, so it goes with real sending off; `not-connected` with no key.
+
+The list is the agency's own: the service keeps one per customer team, by the key, and an entry applies to that team's sends and campaigns only, never to another company's and never to the service's own use. When the connector offers it, the opt-outs job (`server/app/schedule/opt-outs.mjs`) puts each person this app holds as said no on it: a conversation closed as said no, a firm rule of contact on the person, and the CRM's "Do not contact" mark (with a real CRM). Never a sample person. A "no" is recorded in an append-only outbox (`server/app/usecases/outreach/opt-out-outbox.mjs`) at the moment it is set, in the same transaction as the "no" itself, and the job also adds each "no" it reads at each tick; it is delivered from there even if the conversation is reopened or the rule taken off before the job runs. An outage, a rate limit or a key that is refused or missing stops the tick, and the rest go at the next one. A refusal of one person's address stops nobody else: it is asked again an hour later, then two, and parked with its reason after three refusals. Nothing takes anyone off the list: removing a "no" in this app leaves the entry at the service.
+
+- input: `{ person: text }`: a LinkedIn profile address
+- answer: `{ id: text, list: text (optional) }`: list, the list this very send went to, as listOf() names it (the key the send used), so the job records each entry's own list even when the key changes between two sends
+
+### listOf() (optional)
+
+optional: the do-not-contact list optOut() writes to now, as a short fingerprint of what chooses it (for `prism`, the first 12 hex characters of the key's sha256: never the key); no request; `not-connected` with no key. The opt-outs job keeps it on each entry it sends. When it changes (a test key replaced by a live one, or another team's key), each person sent is sent again to the new list, once; a parked one stays parked.
+
+- input: `{}`
+- answer: `{ id: text }`: 6 to 64 hex characters
+
 ### signInLink() (optional)
 
 optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.

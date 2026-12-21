@@ -454,9 +454,11 @@
   const https = v => { const u = str(v); return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ""; };
   function contactOf(x) {
     const pl = x.place && typeof x.place === "object" ? x.place : {};
+    /* the contact details kept for this person ("Get contact details", people-run.mjs readPeople): drawn at once, nothing asked again */
+    const kept = x.contactKept && typeof x.contactKept === "object" && str(x.contactKept.askedAt) ? x.contactKept : null;
     return { contact: { workEmail: str(x.workEmail) || null, personalEmails: strs(x.personalEmails), recommendedPersonalEmail: str(x.recommendedPersonalEmail) || null,
-        emails: (Array.isArray(x.emails) ? x.emails : []).filter(e => e && str(e.address)).map(e => ({ address: str(e.address), type: str(e.type) || null })),
-        phones: strs(x.phoneNumbers), mobilePhone: str(x.mobilePhone) || null,
+        emails: [...(Array.isArray(x.emails) ? x.emails : []).filter(e => e && str(e.address)).map(e => ({ address: str(e.address), type: str(e.type) || null })), ...(kept && str(kept.email) ? [{ address: str(kept.email), type: null }] : [])],
+        phones: [...strs(x.phoneNumbers), ...(kept && str(kept.phone) ? [str(kept.phone)] : [])], mobilePhone: str(x.mobilePhone) || null, ...(kept ? { askedAt: str(kept.askedAt) } : {}),
         profiles: (Array.isArray(x.profiles) ? x.profiles : []).filter(q => q && https(q.url)).map(q => ({ network: str(q.network) || null, url: https(q.url) })) },
       firstName: str(x.firstName) || null, lastName: str(x.lastName) || null, interests: strs(x.interests), jobLastVerified: str(x.jobLastVerified) || null,
       place: { name: str(pl.name) || null, locality: str(pl.locality) || null, region: str(pl.region) || null, country: str(pl.country) || null, continent: str(pl.continent) || null, geo: str(pl.geo) || null, names: strs(pl.names) },
@@ -1410,6 +1412,7 @@
       sk.length ? sec("skills", "Skills", "wrench", `<div class="o01sr-fc">${sk.slice(0, 12).map(x => `<span class="chip sm">${E(x)}</span>`).join("")}${sk.length > 12 ? `<span class="chip sm o01sr-pmr" data-tip="${E(sk.slice(12).join(", "))}">+${sk.length - 12}</span>` : ""}</div>`) : "",
       lg.length ? sec("lang", "Languages", "languages", `<div class="o01sr-fc">${lg.map(l => langChip(K, l)).join("")}</div>`) : "",
       p.vendor === "renidly" ? sec("contact", "Contact", "contact", window.O01SRP.block(K, p) + contactRows(K, { linkedin: p.linkedin, contact: { profiles: [] } }, true).join("")) /* renidly-info B3 */
+      : p.pdl && window.O01SRP && window.O01SRP.canAsk(p, S.runId) ? sec("contact", "Contact", "contact", window.O01SRP.ctBox(K, p, S.runId)) /* "Get contact details" (screen-searches-prof.js ctBox) */
       : p.pdl ? (r => r.length ? sec("contact", "Contact", "contact", r.join("")) : "")(contactRows(K, p, true)) : "",
     ].filter(Boolean);
     const fst = p && p.vendor === "renidly" ? RNF.get(p.id) || "wait" : S.fullState; /* renidly-info B1: the person's own read */

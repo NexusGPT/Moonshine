@@ -80,11 +80,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - name: the database tests of the sequences job, the schedule route, the people search run and the rules of contact
+      - name: the database tests of the sequences job, the schedule route, the people search run, the rules of contact, the Inbox reply, the opt-outs job and the found store through the app's database
         # named on the step too: the journeys' copy of the checks (journeys/lib/github.mjs) passes a step's own env, not the workflow's
         env:
           DATABASE_URL: postgres://app@127.0.0.1:54329/app_test
-        run: node --test server/app/schedule/tests/jobs.test.mjs server/app/routes/schedule/schedule.test.mjs connectors/people-search/prism/run.test.mjs server/app/routes/v3/contact-rules-db.test.mjs
+        run: node --test server/app/schedule/tests/jobs.test.mjs server/app/routes/schedule/schedule.test.mjs connectors/people-search/prism/run.test.mjs server/app/routes/v3/contact-rules-db.test.mjs server/app/usecases/inbox/tests/reply-message-db.test.mjs server/app/schedule/tests/opt-outs-db.test.mjs server/app/found/store-app-db.test.mjs
 
   journeys:
     name: click tests (journeys)

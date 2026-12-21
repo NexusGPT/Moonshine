@@ -19,6 +19,14 @@
                                      accountId signs that account in again. No address of this app is called back.
      readSignInLink({ id })        -> { state, accountId }: GET /accounts/connect-links/{id}
      live()                        -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request).
+     reply({ account, threadId, text, key }) -> { id, state }: one message into a thread of the member's own account
+                                     (POST /messages with thread_id), key as its Idempotency-Key; gated and checked as send() is.
+     optOut({ person })            -> { id, list }: the person on the team's own do-not-contact list at the service (POST /opt-outs):
+                                     the list of this key's team only (list: the fingerprint of the key this send used, as listOf()
+                                     names it); an entry already there answers as it is. It sends nothing, so it
+                                     goes with real sending off. Nothing here takes anyone off the list.
+     listOf()                      -> { id }: the list optOut() writes to now: the first 12 hex characters of the key's sha256, never
+                                     the key; no request. Another key (test to live, another team) is another list.
      connectedWith() and repliedSince() are not offered: the service runs a campaign's acceptance waits and its reply
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
@@ -56,7 +64,7 @@
    naming the messaging service. Loaded without settings (the kind's contract
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
@@ -96,6 +104,8 @@ const PERSON_OF = {
 };
 
 const filled = (v) => typeof v === "string" && v.trim() !== "";
+/** The do-not-contact list a key writes to: the first 12 hex characters of its sha256, never the key. */
+const listId = (k) => createHash("sha256").update(k).digest("hex").slice(0, 12);
 /** A send that did not go: real sending is off. */
 const dryRun = () => ({ id: `dry-run-${randomUUID()}`, state: "dry-run" });
 const enc = encodeURIComponent;
@@ -241,6 +251,40 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
       if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
       return { id: r.id, state: "sent" };
+    },
+
+    /* one message into a thread of the member's own account (POST /messages { account_id, thread_id, text }), the caller's key as
+       its Idempotency-Key: asked again with it, the service answers the same send. Gated and checked as send() is: the account is
+       read first, never another in its place, and the service refuses a thread that is not on that account. */
+    async reply({ account, threadId, text, key } = {}) {
+      if (!filled(threadId)) throw new ConnectorError("invalid", "Not sent: name the conversation to answer");
+      if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
+      if (!filled(key)) throw new ConnectorError("invalid", "a reply is asked with the caller's own key, so asking again answers the same message");
+      if (!live()) return dryRun();
+      const account_id = await ownAccount(account);
+      const r = await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key });
+      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
+      return { id: r.id, state: "sent" };
+    },
+
+    /* the person on the team's own do-not-contact list (POST /opt-outs, kept per customer team): an entry already there answers as it
+       is, so asking again is safe; it sends nothing, so it is not behind the live switch. Only a LinkedIn profile address is asked. */
+    async optOut({ person } = {}) {
+      if (!filled(person) || !PROFILE.test(person.trim())) throw new ConnectorError("invalid", "a do-not-contact entry names a LinkedIn profile address (linkedin.com/in/...)");
+      /* the key is read once for this send, so the list it names is the one the entry went to, even if the key changes meanwhile */
+      const k = await keyNow();
+      if (!k) throw new ConnectorError("not-connected", NO_KEY);
+      const r = await call("POST", "/opt-outs", { person: person.trim() }, { key: k });
+      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the do-not-contact entry without an id");
+      return { id: r.id, list: listId(k) };
+    },
+
+    /* the list optOut() writes to: the key's team's, named by a fingerprint of the key (never the key); no request */
+    async listOf() {
+      const k = await keyNow();
+      if (!k) throw new ConnectorError("not-connected", NO_KEY);
+      return { id: listId(k) };
     },
 
     async listThreads({ since } = {}) {

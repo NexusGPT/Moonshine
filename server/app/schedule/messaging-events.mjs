@@ -8,6 +8,8 @@
               sequences' documents (sequences.mjs peopleOf) or of a run record that joined a campaign at that address, written
               as a person row with the reply. No connection, no handle, no person or more than one: left out, never guessed,
               and kept with why on the cursor's row (left, the last LEFT_MAX) and in the log, by its event and thread ids.
+              The service's thread is kept with the conversation (usecases/inbox/reply-message.mjs keepServiceThread), so
+              the Inbox answers into that thread, from that account only.
               A reply that asks not to be contacted again also closes its thread as refused
               (usecases/inbox/close-thread.mjs): the "said no" every send checks (usecases/outreach/block-sql.mjs). It also
               stops, as said no, each sequence's run record whose person joined its campaign at that
@@ -33,9 +35,10 @@
 import { readDoc, JOB_WRITER } from "./docs.mjs";
 import { receiveMessage } from "../usecases/inbox/receive-message.mjs";
 import { closeThread } from "../usecases/inbox/close-thread.mjs";
+import { keepServiceThread } from "../usecases/inbox/reply-message.mjs";
 import { applyStateReport } from "../usecases/connections/apply-state-report.mjs";
 import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in.mjs";
-import { handleOf, handleOfValue } from "../found/identity.mjs";
+import { handleOf, handleOfValue, handleSql } from "../found/identity.mjs";
 import { publish as streamPublish } from "../stream/index.mjs";
 import { updateDoc } from "./docs.mjs";
 import { KEY, inner, sentOf, peopleOf, str } from "./sequences.mjs";
@@ -52,8 +55,7 @@ export const UNREAD = "A reply came that could not be read here: open the conver
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 const CONNECTION_SQL = "select id, member_id from connection where provider_account_id = $1 order by (product = 'LinkedIn') desc, id limit 1";
-/* shortcut: the handle is compared as stored, lower case; an address stored percent-encoded is not decoded here */
-const PEOPLE_SQL = "select id from person where lower(substring(profile_url from 'linkedin\\.com/in/([^/?#]+)')) = $1 order by id limit 2";
+const PEOPLE_SQL = `select id from person where ${handleSql("profile_url")} = $1 order by id limit 2`;
 const PERSON_ID_SQL = "select 1 from person where id = $1";
 
 /** Who a reply at this handle comes from: the one person row at it; with none, the one person of the sequences' documents at it, or
@@ -96,6 +98,7 @@ async function reply(db, publish, e, docs, now) {
       connectionId: conn.id, providerMessageId: e.messageId, channel: "LinkedIn", text: e.text, at: e.at,
       personId: who.id, newPerson: who.newPerson, sourceKind: null, sample: false,
     });
+    await keepServiceThread(db, r.threadId, { threadId: e.threadId, accountId: e.accountId });
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
   } catch (err) {

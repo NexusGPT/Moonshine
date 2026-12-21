@@ -4,7 +4,9 @@
    No row of figures: the only numbers are counts of the list and scores of the model.
    REAL: the ten people (photo, role, company, place, score, stage, criteria readings), the needs and their clients, the members of the team.
    SAMPLE: every message text, time, channel, next step, earlier contact and application. Real mode shows none of them: the screen is then its
-   calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your network account at 15:42"). */
+   calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your network account at 15:42"),
+   except one case: a conversation of the app's database on the reader's own account, while the messaging connection answers
+   conversations itself and real sending is on (window.APPSERVICE.replies and .live): Send posts it (POST /api/actions/reply-message). */
 (function () {
   const reg = (id, def) => { (window.SCREENS = window.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def }; };
   let XX; const data = K => XX || (XX = window.O01(K));
@@ -19,6 +21,10 @@
   const dry = ch => linked().includes(from(ch)) ? `Not sent: dry run. Would go from your ${SVL(from(ch))} at ${AT}` : `Not sent: dry run. No ${SVL(from(ch))} account is connected.`;
   /* the account key of a channel ("network", "email") drawn as the label of the messaging channel */
   const SVL = k => k === "email" ? window.APPSERVICE.emailName : window.APPSERVICE.networkName; /* after "your" and "No" */
+  /* a conversation Send answers for real: from the app's database (srv), on the reader's own account (mine), while the messaging connection
+     answers conversations itself and real sending is on (boot.mjs app.messaging.replies and .live) */
+  const liveReply = t => !!(t && t.srv && t.mine && window.APPSERVICE.replies === true && window.APPSERVICE.live === true);
+  const LIVE_LINE = () => `Send writes from your ${SVL("network")} now. Answering them yourself takes them out of any sequence they are in.`;
 
   /* ---------------- the conversations (SAMPLE texts, written for the real people of the data) ---------------- */
   let TH = null;
@@ -117,6 +123,9 @@
     fetch("/api/screens/inbox").then(r => r.ok ? r.json() : null).then(j => {
       const it = (j && j.data && Array.isArray(j.data.items) ? j.data.items : []).filter(x => x && x.kind === "thread" && !x.sample && x.person && x.threadId);
       if (!it.length) return;
+      /* a conversation on one of the reader's own accounts (data.accounts: the reader's connections): only these can be answered from here */
+      const own = new Set((Array.isArray(j.data.accounts) ? j.data.accounts : []).map(a => a && a.connectionId));
+      it.forEach(x => { x.mine = own.has(x.connectionId); });
       SRV.items = it; TH = null; DD = null;
       if (document.body && document.body.dataset.cur === "o01-inbox" && window.APP && window.APP.redraw) window.APP.redraw();
     }).catch(e => console.info("[app inbox] the conversations of the app: " + (e && e.message || e)));
@@ -148,10 +157,12 @@
     server().forEach(it => {
       if (drawn.has(it.threadId)) return;
       const p = K.P.findIndex(x => x && x.id != null && String(x.id) === String(it.person.id)); if (p < 0) return;
-      const lm = it.lastMessage, w = lm ? Date.parse(lm.at) : NaN, them = !!lm && lm.direction === "in", wait = !!it.waiting;
-      out.push({ id: it.threadId, p, ch: SRV_CH[String(it.product || "").toLowerCase()] || "li", real: true, ans: them ? "Reply" : "Sent", need: null, own: it.ownedByMe ? ME : null, wait, unread: wait,
+      const lm = it.lastMessage, w = lm ? Date.parse(lm.at) : NaN, them = !!lm && lm.direction === "in", sent = Array.isArray(it.sent) ? it.sent : [], wait = !!it.waiting && !sent.length;
+      /* the messages sent from here since the read (sendLive): drawn at once, as the next read draws them */
+      const more = sent.map(x => ({ by: 0, at: hhmm(Date.parse(x.at)), t: x.text }));
+      out.push({ id: it.threadId, p, ch: SRV_CH[String(it.product || "").toLowerCase()] || "li", real: true, srv: true, mine: !!it.mine, ans: them && !sent.length ? "Reply" : "Sent", need: null, own: it.ownedByMe ? ME : null, wait, unread: wait,
         time: lm ? (dayLabel(w) === "Today" ? hhmm(w) : dayLabel(w)) : "", age: wait ? ageOf(w) : "", since: them ? w : NaN,
-        msgs: lm ? [{ day: dayLabel(w) }, { by: them ? "them" : 0, at: hhmm(w), t: lm.text }] : [],
+        msgs: lm ? [{ day: dayLabel(w) }, { by: them ? "them" : 0, at: hhmm(w), t: lm.text }, ...(more.length && dayLabel(w) !== "Today" ? [{ day: "Today" }] : []), ...more] : more.length ? [{ day: "Today" }, ...more] : [],
         why: [["Answers the last reply", them ? "the last message of the person" : "the thread so far"], ["Asks for the CV", "to read it against a need"]],
         next: wait ? ["Answer the reply", "The person waits on an answer", "Today"] : ["Nothing to answer", "Answered", "Done"] });
     });
@@ -360,7 +371,7 @@
     const ai = Q.ai === "wait" ? "Writing…" : Q.ai === "fail" ? (t.real ? "AI not reached: write the reply yourself" : "AI not reached: sample shown") : Q.ai === "ok" ? (Q.smp && Q.smp[Q.sel] ? "" : `Written by ${K.esc(window.APPBRAND.name)} AI`) : ""; /* a sample answer is not the AI's own: its line says so below */
     return `<div class="o01ib-cp ${Q.draft ? "on" : ""}">${Q.draft ? `<div class="o01ib-dh"><b>${K.ic("sparkles")}Draft from ${K.esc(window.APPBRAND.name)}</b>${(d || t).why ? (d || t).why.map(([a, b]) => `<span class="o01ib-wy" data-tip="${K.esc(b)}">${K.ic("check")}${K.esc(a)}</span>`).join("") : ""}${ai ? `<em class="o01ib-ain" role="status">${ai}</em>` : ""}</div>${Q.ai === "ok" && Q.smp && Q.smp[Q.sel] && window.AiSampleLine ? window.AiSampleLine.html(true) : ""}` : ""}
       <textarea data-s-text rows="${Q.draft ? 4 : 2}" placeholder="Write to ${K.esc(K.first(p))}" aria-label="Reply to ${K.esc(p.short)}">${K.esc(txt)}</textarea>
-      ${Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
+      ${liveReply(t) ? `<div class="o01ib-dry" data-s-live>${K.ic("send")}<span>${LIVE_LINE()}</span></div>` : Q.draft ? `<div class="o01ib-dry">${K.ic("shield-check")}<span>${dry(t.ch)}</span></div>` : ""}
       <div class="o01ib-cf"><span class="o01ib-rc" data-tip="${to}">${K.ic(CH[t.ch][1])}<span>${to}</span></span>${langSw(K, t)}<span class="o01ib-gap"></span>
         <button class="btn icon sm" data-s-smp="A file goes with a connected account: none is connected (sample)" data-tip="Attach a file" aria-label="Attach a file">${K.ic("paperclip")}</button>
         ${Q.draft ? `<button class="btn sm" data-s-suggest="shorter" data-tip="Suggest a shorter reply">${K.ic("scissors")}Shorter</button><button class="btn sm" data-s-suggest="friendly" data-tip="Suggest another reply">${K.ic("refresh-cw")}Another</button><button class="btn sm" data-s-undraft>Discard</button>`
@@ -626,9 +637,33 @@
   function send(K) {
     const t = tOf(Q.sel); if (!t) return;
     const ta = document.querySelector("#view [data-s-text]"), v = (ta ? ta.value : Q.text[t.id] || "").trim(); if (!v) { K.toast("Write a message first"); return; }
+    if (liveReply(t)) return sendLive(K, t, v);
+    keepDry(K, t, v);
+  }
+  function keepDry(K, t, v) {
     /* a dry run: the text is kept in the conversation with the signed line; nothing leaves Moonshine */
     (C(t).replies = C(t).replies || []).push({ t: v, ch: t.ch, day: "Today", note: dry(t.ch) }); keepNow();
     Q.draft = false; Q.ai = null; delete Q.text[t.id]; Q.jump = true; Q.fx = { kind: "sent" }; again(K);
+  }
+  /* a real answer (POST /api/actions/reply-message): one key per text, so a press again after an answer that was lost asks the same send and
+     the server writes it once. Sent: the message joins the conversation at once. The server's dry run (real sending turned off meanwhile)
+     is kept as a dry run here. A refusal is said in the server's words and the text stays in the box. */
+  const SENT = new Map(); /* conversation id -> { v, key } */
+  function sendLive(K, t, v) {
+    if (Q.sending) return; Q.sending = true;
+    const was = SENT.get(t.id), key = was && was.v === v ? was.key : "rp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12); SENT.set(t.id, { v, key });
+    fetch("/api/actions/reply-message", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ threadId: t.id, text: v, key }) })
+      .then(r => r.json().catch(() => null).then(j => ({ ok: r.ok, j })))
+      .then(({ ok, j }) => {
+        if (!ok || !j || j.ok !== true) { K.toast((j && j.error && j.error.message) || "Not sent: the server could not answer. Try again."); return; }
+        SENT.delete(t.id);
+        if (!(j.changes || []).some(c => c && c.after === "live")) return keepDry(K, t, v);
+        const it = SRV.items.find(x => x.threadId === t.id); if (it) (it.sent = it.sent || []).push({ text: v, at: new Date().toISOString() });
+        TH = null; DD = null; Q.draft = false; Q.ai = null; delete Q.text[t.id]; Q.jump = true; again(K);
+        K.toast(`Sent from your ${SVL("network")}. They leave any sequence they were in: you answer them yourself now.`);
+      })
+      .catch(() => K.toast("Not sent: the server could not be reached. Try again."))
+      .then(() => { Q.sending = false; });
   }
   /* the person of an application joins the people when new: same keys as the people already there, saved with X.save("data") */
   function ensurePerson(K, t) {

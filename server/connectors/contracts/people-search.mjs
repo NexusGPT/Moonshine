@@ -1,4 +1,4 @@
-/* The people-search contract: search() and getProfile(); optional cost(), similar() and searchCriteria().
+/* The people-search contract: search() and getProfile(); optional cost(), similar(), searchCriteria() and contact().
    What a connector may keep of a raw record is the rawPerson shape below and nothing else: never a gender,
    a birth date or an age (the contract test "private-part" fails when an answer carries one). Its picture, summary, total
    years, position descriptions and fit are optional: a connector gives them when its service does.
@@ -95,6 +95,15 @@ export default {
       output: z.object({ amount: z.number().min(0), unit: z.string().min(1) }).strict(),
       example: { action: "profile" },
       words: "optional: what one action costs, in the connector's own unit word (credits, calls)",
+    },
+    contact: {
+      required: false,
+      input: z.object({ id }).strict(),
+      output: z.object({ email: z.string().min(3).max(320).nullable(), phone: z.string().min(3).max(50).nullable() }).strict(),
+      from: "search",
+      example: async (c) => ({ id: (await c.search({ sections: {}, keywords: "planner" })).people[0].id }),
+      missing: { id: "no-such-profile" },
+      words: "optional: the e-mail and the phone of one person found by search(), each null when none was found; it is paid, so the core asks it only on a person's own click and keeps the answer, never asking twice; an unknown id throws ConnectorError not-found",
     },
     similar: {
       required: false,

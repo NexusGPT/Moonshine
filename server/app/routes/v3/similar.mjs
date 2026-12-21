@@ -43,7 +43,7 @@ import { contactRules as teamRules } from "../../rules/contact-rules.mjs";
 import { chunks } from "./people-run.mjs";
 import { connectorOf } from "./people-search.mjs";
 import { personOf, failOf, costOf, similarCostOf } from "../../found/people-connector.mjs";
-import { handleOfValue } from "../../found/identity.mjs";
+import { handleOfValue, handleSql } from "../../found/identity.mjs";
 import { DEPTH_MIN, DEPTH_MAX } from "../../similar/levels.mjs";
 /* The similar run writes the store in its own background work, after its POST answered: its misses are in the server log only. */
 import { afterPage, storeBudget } from "../../found/hooks.mjs";
@@ -137,7 +137,7 @@ function maxOf(ctx, b) {
 
 /* ---- the rules of contact ---- */
 /* The one comparison of a person and an address: their LinkedIn handles, lower case (found/link.mjs cuts the CRM's out of ALLOWED_SQL). */
-const HANDLE_SQL = (col) => `lower(substring(${col} from 'linkedin\\.com/in/([^/?#]+)'))`;
+const HANDLE_SQL = handleSql;
 /* $1 the person's LinkedIn handle (lower case) or null, $2 their current employers (lower case), $3 the start of the
    said-no window, $4 the start of the days-between-contacts window, $5 true when the people of the app's clients may be contacted,
    $6 an e-mail address of the person or null (a CRM person holding it, trimmed, case ignored, as crm-copy/team.mjs matches one). */

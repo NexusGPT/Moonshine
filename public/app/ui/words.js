@@ -91,4 +91,8 @@
   root.APPSERVICE.live = live;
   /* whether the messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns) */
   root.APPSERVICE.campaigns = !!(app.messaging && app.messaging.campaigns === true);
+  /* whether the messaging connection answers a conversation of the Inbox itself (boot.mjs app.messaging.replies) */
+  root.APPSERVICE.replies = !!(app.messaging && app.messaging.replies === true);
+  /* whether the people search gives a found person's e-mail and phone on a click (boot.mjs app.search.contact) */
+  root.APPSERVICE.searchContact = !!(app.search && app.search.contact === true);
 })(typeof window !== "undefined" ? window : globalThis);

@@ -22,6 +22,8 @@
    similar()     a fast search with like_person_ids: the one id given; any other shape of id is refused, with no call. The run's
                  exclude (the service's own ids, the last EXCLUDE_MAX) goes as exclude_person_ids and its place as
                  requirements.locations, so nobody the run would drop is paid for; never more people than the run's size.
+   contact()     the service's contact lookup (POST /people/{person_id}/contact, fields email and phone): paid, behind the paid switch
+                 as getProfile() is; what it did not find is null. The core asks it once a person, on a click, and keeps the answer.
    cost()        the service's credits: 1 a person a fast search returns (a search or a similar call: at most a page, the page
                  size), 1 a profile refreshed; the similar run's credit ceiling counts them.
    Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
@@ -227,6 +229,16 @@ export default async function create({ settings = null, env = process.env, db = 
         ...(skip.length ? { exclude_person_ids: skip } : {}), ...where,
       }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
       return { people: peopleOf(await finished(r)) };
+    },
+    /* a found person's e-mail and phone: the service's contact lookup (POST /people/{person_id}/contact), paid, behind the paid switch;
+       an id the service could not have given is not-found, with no call. What it did not find is null. */
+    async contact({ id }) {
+      const pid = typeof id === "string" ? id.trim() : "";
+      if (!PERSON_ID.test(pid)) throw new ConnectorError("not-found", "no person with this id at the people search: its ids are per_ and 24 hex characters");
+      if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
+      const r = await call("POST", `/people/${pid}/contact`, { fields: ["email", "phone"] });
+      const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+      return { email: text(r?.email), phone: text(r?.phone) };
     },
   };
 }
