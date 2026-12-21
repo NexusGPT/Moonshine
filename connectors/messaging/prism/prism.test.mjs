@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import contract from "../../../server/connectors/contracts/messaging.mjs";
 import create, { LIVE_VAR } from "./index.mjs";
+import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
 
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "prism", "msg", "k3y", "0042"].join("-");
@@ -357,4 +358,12 @@ test("readCampaign reads a campaign's status now; listPeople lists every person,
   assert.deepEqual(out.people.map((x) => [x.id, x.active, x.done, x.state]), [["enr_1", true, 0, "going"], ["enr_7", false, 2, "replied"]]);
   routes({ "GET /campaigns/cmp_1/people": (x) => [200, { data: [], next_cursor: `p${(Number(String(x.query.cursor ?? "p1").slice(1)) || 1) + 1}` }] });
   await assert.rejects(live().listPeople({ campaignId: "cmp_1" }), (e) => e.code === "unavailable", "a list longer than it reads is never answered in part");
+});
+
+test("the Connections card does not wait for a key the server's setting gives the connector; with none, it waits", async () => {
+  const cardWith = (e) => cardOf({ kind: "messaging", name: "prism", label: "Prism", dir: new URL(".", import.meta.url).pathname, connector: create({ settings: {}, env: e }) }, {}, { env: {} });
+  assert.equal((await cardWith(env())).state, STATE_WORDS.connected, "APP_PRISM_API_KEY set: the key the connector uses");
+  const none = env(); delete none.APP_PRISM_API_KEY;
+  assert.equal((await cardWith(none)).state, STATE_WORDS.waits);
+  assert.equal(calls.length, 0, "reading the card asks nothing of the service");
 });
