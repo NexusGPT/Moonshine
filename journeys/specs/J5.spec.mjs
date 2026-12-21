@@ -229,7 +229,9 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     expect(typeof app.startCopy, `J5#8: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.standIn?.service, `J5#8: needs the runner part L5: ${L5}`).toBe("function");
     const connectors = parseDocument(readFileSync(settingsFile, "utf8")).toJS().connectors ?? {};
-    const kinds = Object.keys(connectors).filter(k => k !== "ai-steps");
+    // a connector named "off" in the settings (e-mail, typing suggestions) does nothing: its tile says Off, never Connected
+    const offKinds = Object.keys(connectors).filter(k => connectors[k] === "off");
+    const kinds = Object.keys(connectors).filter(k => k !== "ai-steps" && !offKinds.includes(k));
     // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.js:14). The Connections screen (public/app/ui/screen-connections.js):
     // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
     // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
@@ -257,6 +259,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
     }
     for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
+    for (const kind of offKinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Off$/);
     // a saved key shows only its last 4 characters: the opened card of each connector whose key was typed
     for (const { kind, key } of st.typedKeys) {
       await page.locator(`[data-cx-row^="${kind}/"]`).click();

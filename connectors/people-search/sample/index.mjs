@@ -144,6 +144,8 @@ const one = id => {
 
 export default {
   label: "Sample people search (invented people)",
+  /* invented people, no outside account: nothing for a person to connect (the Connections card says connected) */
+  noAccount: true,
   connect: {
     test: async () =>
       PEOPLE.length ? { state: "connected" } : { state: "failed", reason: "the invented roster has no people" }

@@ -1,9 +1,9 @@
 /* Moonshine: Connections (docs/surfaces/connections.md: layout "2 What needs you first", style "C With a map strip";
    the picked page is design/connections/index.html, style C).
    One card per connector of the settings file, from GET /api/v3/connections (cards: kind, kindWords, name, label, state, reason,
-   source, last4, testedAt, can). A strip of tiles on top, one per kind with its state; "Needs attention" (a connector that waits
+   source, last4, testedAt, can, noAccount). A strip of tiles on top, one per kind with its state; "Needs attention" (a connector that waits
    for its key or failed: a full card with its key box, Test and its own Connect window); "Connected", one line per connector, a
-   click opens its card in place; on the right "What works now", "Today" and "History" (from the cards' own last test and key).
+   click opens its card in place; "Switched off" (a connector named off); on the right "What works now", "Today" and "History" (from the cards' own last test and key).
    A key typed here is read from its field at the click, sent once to POST /api/v3/connections/<kind>/<name>/test and dropped: it
    is never kept in this page, never logged; a kept key shows only its last 4 characters. "Connect" opens the connector's own
    window (/connectors/<kind>/<name>/connect-window.js) in the kit's pop-up frame (public/app/_kit/connect-kit.js).
@@ -269,7 +269,8 @@ export function start() {
     const keyOf = c => c.kind + "/" + c.name;
     /* A person's own accounts in x.connections, the signed-in person's own document (the state route keeps one per person and
      answers only the caller's: routes/v3/state.mjs PERSONAL): messaging (li) and the people search (pd). Their card says the account's own state
-     over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes. */
+     over the connector's: "off" is not connected until the person connects it in the connector's window or a test passes.
+     A card with noAccount (the sample people search, the dry run: no outside account) has no own account: the server's state stands. */
     const OWN = { "messaging": "li", "people-search": "pd" };
     /* the live document of x.connections, read at each use: the store may hand a newer copy after this file loaded */
     const doc = () => {
@@ -277,7 +278,7 @@ export function start() {
       if (!d.accounts) d.accounts = SEED().accounts;
       return d;
     };
-    const ownOf = c => (OWN[c.kind] && doc().accounts[OWN[c.kind]]) || null;
+    const ownOf = c => (!c.noAccount && OWN[c.kind] && doc().accounts[OWN[c.kind]]) || null;
     /* The hourly check writes into x.connections: accounts.<id>.state "down" with .reason and .downAt when an account stops, and one
      line per check in log: { at, id, ev: "check", ok } (ev "stop" when it stops). An own account that stopped is "stopped". */
     /* the messaging connector's own account is the member's network account: its connection row connected (meOn), it is not "off" */
@@ -348,108 +349,31 @@ export function start() {
       asked: false,
       tab: "connectors"
     };
-    /* the sample of ?nostore=1: invented, as the picked page draws it */
+    /** the sample of ?nostore=1, as the picked page draws it @param {string} kind @param {string} kindWords @param {string} name @param {string} label @param {string} state @param {string[]} can @param {{ noAccount?: boolean }} [more] */
+    const card0 = (kind, kindWords, name, label, state, can, more = {}) => ({
+      kind,
+      kindWords,
+      name,
+      label,
+      state,
+      source: null,
+      last4: null,
+      can,
+      ...more
+    });
     const SAMPLE = () => [
-      {
-        kind: "crm",
-        kindWords: "CRM",
-        name: "sample",
-        label: "Invented CRM of the sample agency",
-        state: "waits for its key",
-        source: null,
-        last4: null,
-        can: ["test"]
-      },
-      {
-        kind: "people-search",
-        kindWords: "people search",
-        name: "sample",
-        label: "Invented people",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: ["test"]
-      },
-      {
-        kind: "messaging",
-        kindWords: "messaging",
-        name: "dry-run",
-        label: "Sends nothing: every message is a dry run",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: ["test"]
-      },
-      {
-        kind: "file-reading",
-        kindWords: "file reading",
-        name: "builtin",
-        label: "Reads PDF and Word files",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: ["test"]
-      },
-      {
-        kind: "typing-suggestions",
-        kindWords: "typing suggestions",
-        name: "off",
-        label: "Switched off",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: []
-      },
-      {
-        kind: "company-logos",
-        kindWords: "company logos",
-        name: "site",
-        label: "Reads a company's own site",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: ["test"]
-      },
-      {
-        kind: "sign-in",
-        kindWords: "sign-in",
-        name: "local",
-        label: "Accounts of this app",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: []
-      },
-      {
-        kind: "scheduled-jobs",
-        kindWords: "scheduled jobs",
-        name: "timer",
-        label: "Runs the nightly jobs",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: []
-      },
-      {
-        kind: "ai-steps",
-        kindWords: "AI steps",
-        name: "canned",
-        label: "Sample answers: no AI is connected",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: []
-      },
-      {
-        kind: "email",
-        kindWords: "e-mail",
-        name: "off",
-        label: "No e-mail: the app sends none",
-        state: "connected",
-        source: null,
-        last4: null,
-        can: ["test"]
-      }
+      card0("crm", "CRM", "sample", "Invented CRM of the sample agency", "waits for its key", ["test"]),
+      card0("people-search", "people search", "sample", "Invented people", "connected", ["test"], { noAccount: true }),
+      card0("messaging", "messaging", "dry-run", "Sends nothing: every message is a dry run", "connected", ["test"], {
+        noAccount: true
+      }),
+      card0("file-reading", "file reading", "builtin", "Reads PDF and Word files", "connected", ["test"]),
+      card0("typing-suggestions", "typing suggestions", "off", "No typing suggestions", "switched off", []),
+      card0("company-logos", "company logos", "site", "Reads a company's own site", "connected", ["test"]),
+      card0("sign-in", "sign-in", "local", "Accounts of this app", "connected", []),
+      card0("scheduled-jobs", "scheduled jobs", "timer", "Runs the nightly jobs", "connected", []),
+      card0("ai-steps", "AI steps", "canned", "Sample answers: no AI is connected", "connected", []),
+      card0("email", "e-mail", "off", "No e-mail: the app sends none", "switched off", [])
     ];
     const redraw = () => {
       const K = APP;
@@ -899,14 +823,16 @@ export function start() {
       "waits for its key": ["warn", "Waits for its key"],
       "not connected": ["warn", "Not connected"],
       "failed": ["bad", "Failed"],
-      "stopped": ["bad", "Stopped"]
+      "stopped": ["bad", "Stopped"],
+      "switched off": ["plain", "Switched off"]
     };
     const TILE = {
       "connected": ["", "Connected"],
       "waits for its key": ["warn", "Waits"],
       "not connected": ["warn", "Not connected"],
       "failed": ["bad", "Failed"],
-      "stopped": ["bad", "Stopped"]
+      "stopped": ["bad", "Stopped"],
+      "switched off": ["plain", "Off"]
     };
     const chip = (K, c) => {
       const s = STATE[c.state] || ["plain", cap1(c.state)];
@@ -939,19 +865,23 @@ export function start() {
               ? "This connector waits for its key. Paste it below and press Test."
               : c.state === "not connected"
                 ? "Your own account is not connected yet. Press Connect: its window tests it and connects it."
-                : c.last4
-                  ? `Connected with the key that ends in ${c.last4}.`
-                  : "Connected.";
+                : c.state === "switched off"
+                  ? "Switched off in the settings file: it does nothing. Name another connector of this kind there to use one."
+                  : c.last4
+                    ? `Connected with the key that ends in ${c.last4}.`
+                    : "Connected.";
       return `<div class="o01cx-card ${attn ? "o01cx-attn" : "o01cx-in"}${c.state === "stopped" ? " o01cx-down" : ""}" data-cx-card="${K.esc(k)}">
       <div class="o01cx-top"><span class="o01cx-tile">${K.ic(icOf(c.kind))}</span><div class="o01cx-tt"><b>${K.esc(cap1(c.kindWords || c.kind))} · ${K.esc(c.name)}</b><small>${K.esc(c.label || "")}</small></div><span class="o01cx-sp"></span>${chip(K, c)}</div>
       <p class="o01cx-why">${K.esc(reason)}</p>
       ${c.state === "stopped" ? `<div class="o01cx-stops"><b>What stops working</b>${(WAITS[c.kind] || []).map(w => `<span>${K.esc(w)}<i>Waits</i></span>`).join("")}<button class="o01cx-btn pri" data-cx-repair="${K.esc(k)}">${K.ic("wrench")}Repair</button></div>` : ""}
       ${
-        can
-          ? `<div class="o01cx-key"><label class="o01cx-in-k">${K.ic("key-round")}<input type="password" autocomplete="off" spellcheck="false" data-cx-key="${K.esc(k)}" aria-label="Key of ${K.esc(c.kindWords || c.kind)}" placeholder="${c.last4 ? "•••• " + K.esc(String(c.last4).slice(-4)) : typer ? "Paste the key" : "The administrator types the key"}" ${shut ? "disabled" : ""}></label>
+        c.state === "switched off"
+          ? ""
+          : can
+            ? `<div class="o01cx-key"><label class="o01cx-in-k">${K.ic("key-round")}<input type="password" autocomplete="off" spellcheck="false" data-cx-key="${K.esc(k)}" aria-label="Key of ${K.esc(c.kindWords || c.kind)}" placeholder="${c.last4 ? "•••• " + K.esc(String(c.last4).slice(-4)) : typer ? "Paste the key" : "The administrator types the key"}" ${shut ? "disabled" : ""}></label>
         <button class="o01cx-btn" data-cx-test="${K.esc(k)}" ${busy ? "disabled" : ""}>${busy === "test" ? `<i class="o01cx-spin"></i>Testing` : "Test"}</button><button class="o01cx-btn pri" data-cx-connect="${K.esc(k)}" ${busy ? "disabled" : ""}>Connect</button></div>
         <p class="o01cx-note">${typer ? "The key stays on the server. This page shows only its last 4 characters." : "Only the administrator types a key. Test and Connect use the key the server keeps."}</p>`
-          : `<p class="o01cx-note">${K.esc(safeMsg(N.me && N.me.reason, "Only an admin of the firm can change a key here."))}</p>`
+            : `<p class="o01cx-note">${K.esc(safeMsg(N.me && N.me.reason, "Only an admin of the firm can change a key here."))}</p>`
       }
       ${m ? `<p class="o01cx-msg ${m.ok ? "ok" : "no"}" role="status">${K.esc(m.t)}</p>` : ""}
       ${c.kind === "crm" && c.state === "connected" && can ? copyBlock(K) : ""}</div>`;
@@ -1152,8 +1082,9 @@ export function start() {
       if (!N.cards)
         return `<div class="o01cx"><p class="o01cx-wait" role="status">Reading the connectors of the settings…</p></div>`;
       const cards = cardsNow(),
-        attn = cards.filter(c => c.state !== "connected"),
-        ok = cards.filter(c => c.state === "connected");
+        attn = cards.filter(c => c.state !== "connected" && c.state !== "switched off"),
+        ok = cards.filter(c => c.state === "connected"),
+        off = cards.filter(c => c.state === "switched off");
       const tabs = `<div class="o01cx-head" role="tablist" aria-label="Connections">${[
         ["connectors", "Connectors", "plug"],
         ["team", "Team", "users-round"]
@@ -1177,6 +1108,7 @@ export function start() {
         ${meBlock(K)}
         ${attn.length ? `<section class="o01cx-card o01cx-attn-g"><div class="o01cx-lab">Needs attention <span class="o01cx-n">${attn.length}</span></div>${attn.map(c => card(K, c, true)).join("")}</section>` : ""}
         <section class="o01cx-card"><div class="o01cx-lab">Connected <span class="o01cx-n">${ok.length}</span></div>${ok.length ? ok.map(c => row(K, c)).join("") : `<p class="o01cx-none">No connector is connected yet.</p>`}</section>
+        ${off.length ? `<section class="o01cx-card"><div class="o01cx-lab">Switched off <span class="o01cx-n">${off.length}</span></div>${off.map(c => row(K, c)).join("")}</section>` : ""}
       </div>${right(K, cards)}</div>${repairBox(K)}</div>`;
     }
 

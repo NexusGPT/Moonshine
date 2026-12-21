@@ -3042,6 +3042,11 @@
 .o01cx-dot.bad {
   background: var(--bad);
 }
+/* switched off: a hollow dot, the tile's words in the quiet colour */
+.o01cx-dot.plain {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px var(--sub);
+}
 .o01cx-why {
   color: var(--sub);
   margin: 12px 0;

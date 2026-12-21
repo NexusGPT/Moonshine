@@ -35,7 +35,7 @@
     "public/app/ui/reason.js": 141,
     "public/app/ui/screen-client.js": 572,
     "public/app/ui/screen-clients.js": 763,
-    "public/app/ui/screen-connections.js": 569,
+    "public/app/ui/screen-connections.js": 501,
     "public/app/ui/screen-criteria.js": 2863,
     "public/app/ui/screen-dash.js": 660,
     "public/app/ui/screen-inbox.js": 1651,
