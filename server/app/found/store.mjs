@@ -14,6 +14,7 @@
 import { withoutPictures } from "../../../connectors/people-search/renidly/lib/map.mjs";
 import { identityOf, handleOfValue, VENDOR } from "./identity.mjs";
 import { ensureFoundSchema } from "./schema.mjs";
+import { camelKey } from "../db/names.mjs";
 
 export const TABLES = ["found_person", "found_person_source"];
 /** G3: whether a found person may be contacted, by the CRM's mark. EVERY reader uses this, never the column alone: false when a CRM person
@@ -107,9 +108,14 @@ export const RUN_ID = /^[a-z0-9][a-z0-9._-]{0,99}$/;
 const COLS = ["key", "handle", "linkedin_url", "vendor_ids", "short", "short_at", "full", "full_at", "full_vendor", "contact", "first_seen_at", "last_seen_at",
   "seen_count", "crm_person_id", "crm_link_basis", "crm_do_not_contact"];
 const stable = (v) => (Array.isArray(v) ? `[${v.map(stable).join(",")}]` : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(",")}}` : JSON.stringify(v ?? null));
-const fromDb = (r) => ({ key: r.key, handle: r.handle, linkedin_url: r.linkedin_url, vendor_ids: r.vendor_ids || {}, short: r.short, short_at: isoOrNull(r.short_at), full: r.full,
-  full_at: isoOrNull(r.full_at), full_vendor: r.full_vendor, contact: r.contact, first_seen_at: isoOrNull(r.first_seen_at), last_seen_at: isoOrNull(r.last_seen_at),
-  seen_count: r.seen_count, crm_person_id: r.crm_person_id, crm_link_basis: r.crm_link_basis, crm_do_not_contact: r.crm_do_not_contact ?? null });
+/* A column of a row read back, by its own name: a plain client keeps it (first_seen_at), the app's database gives it in camelCase
+   (firstSeenAt, server/app/db/names.mjs). Read by the snake name alone, a row the store already held came back with no first_seen_at, and
+   saving that person again (any vendor, the second time they were found) broke on the column's not-null rule. */
+const col = (r, k) => (r[k] !== undefined ? r[k] : r[camelKey(k)]);
+const fromDb = (r) => ({ key: col(r, "key"), handle: col(r, "handle"), linkedin_url: col(r, "linkedin_url"), vendor_ids: col(r, "vendor_ids") || {}, short: col(r, "short"),
+  short_at: isoOrNull(col(r, "short_at")), full: col(r, "full"), full_at: isoOrNull(col(r, "full_at")), full_vendor: col(r, "full_vendor"), contact: col(r, "contact"),
+  first_seen_at: isoOrNull(col(r, "first_seen_at")), last_seen_at: isoOrNull(col(r, "last_seen_at")), seen_count: col(r, "seen_count"), crm_person_id: col(r, "crm_person_id"),
+  crm_link_basis: col(r, "crm_link_basis"), crm_do_not_contact: col(r, "crm_do_not_contact") ?? null });
 const sig = (r) => stable(COLS.map((c) => r[c]));
 const idsOf = (r, v) => list(r.vendor_ids && r.vendor_ids[v]);
 const addId = (r, v, id) => { if (!v || !id) return; const cur = idsOf(r, v); if (!cur.includes(id)) r.vendor_ids = { ...r.vendor_ids, [v]: [...cur, id] }; };
@@ -184,7 +190,7 @@ async function writeFinds(db, finds, opts) {
     /* a run that already brought the person: its own time stands (the same run twice is the same sighting, not a newer one) */
     const runs = [...new Set(finds.filter((f) => f.source).map((f) => f.source.runId))];
     const seenRun = new Map(runs.length && rows.size ? (await tx.query("select person_key, run_id, found_at from found_person_source where person_key = any($1::text[]) and run_id = any($2::text[])",
-      [[...rows.keys()], runs])).rows.map((x) => [`${x.person_key} ${x.run_id}`, isoOrNull(x.found_at)]) : []);
+      [[...rows.keys()], runs])).rows.map((x) => [`${col(x, "person_key")} ${col(x, "run_id")}`, isoOrNull(col(x, "found_at"))]) : []);
     for (const f0 of finds) {
       let f = f0;
       const byId = f.vendor && f.vendorId ? alive().filter((r) => idsOf(r, f.vendor).includes(f.vendorId)).sort((a, b) => (a.key < b.key ? -1 : 1)) : [];
@@ -228,7 +234,7 @@ async function writeFinds(db, finds, opts) {
       const src = pending.map((p) => ({ person_key: resolve(p.row).key, run_id: p.runId, vendor: p.vendor, search_key: p.searchKey ?? null, need_id: p.needId ?? null,
         by_user: p.byUser ?? null, found_at: p.at, place_in_run: Number.isInteger(p.place) ? p.place : null, if_none: p.ifNone === true }));
       const r = await tx.query(SOURCE_SQL, [JSON.stringify(src)]);
-      sources = r.rows.length; for (const x of r.rows) touched.add(x.person_key);
+      sources = r.rows.length; for (const x of r.rows) touched.add(col(x, "person_key"));
     }
     const recounted = touched.size ? (await tx.query(RECOUNT_SQL, [[...touched]])).rows.map((x) => x.key) : [];
     const inserted = out.filter((r) => r.fresh).map((r) => r.key);
