@@ -1,4 +1,4 @@
-/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince() and connectedWith(); for
+/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith() and reply(); for
    a service that signs each member in on its own page and keeps what happened: signInLink(), readSignInLink() and events();
    for one that runs campaigns of steps itself: ensureClient(), ensureRole(), startCampaign(), addPeople(),
    setCampaignStatus(), removePerson(). A connector sends nothing for real unless the person turned real sending on: by
@@ -92,6 +92,13 @@ export default {
       output: z.object({ connected: z.boolean(), invited: z.boolean().optional() }).strict(),
       example: { to: "https://www.linkedin.com/in/inv-ines-vandaal" },
       words: "optional: whether the person `to` is a connection of the account on the network now (an invitation accepted), and whether an invitation of the account to them waits (invited); not-connected when the connector has no key or no sign-in yet",
+    },
+    reply: {
+      required: false,
+      input: z.object({ account: id, threadId: id, text: z.string().min(1), key: KEY }).strict(),
+      output: z.object({ id, state: z.enum(["sent", "dry-run"]) }).strict(),
+      example: { account: "account-invented", threadId: "thread-invented", text: "Invented answer for a contract test.", key: "reply-invented-key-0001" },
+      words: `optional: one message into a thread of the member's own account (threadId: the service's thread a reply event named), sent from that account only; asked again with the same key, the same message, never a second${GATED}${KEYLESS}`,
     },
     signInLink: {
       required: false,

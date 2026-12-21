@@ -462,6 +462,17 @@ export const ACTIONS: {
             refused: z.ZodBoolean;
         }, z.core.$strict>;
     };
+    'reply-message': {
+        record: string;
+        screens: readonly string[];
+        undoable: boolean;
+        permission: "lead-team-review" | "edit-team" | "manage-rules-of-contact" | "see-team-accounts" | null;
+        input: z.ZodObject<{
+            threadId: z.ZodString;
+            text: z.ZodString;
+            key: z.ZodString;
+        }, z.core.$strict>;
+    };
     'write-message-draft': {
         record: string;
         screens: readonly string[];
@@ -930,6 +941,7 @@ export const actionNameSchema: z.ZodEnum<{
     "take-application": "take-application";
     "take-thread": "take-thread";
     "close-thread": "close-thread";
+    "reply-message": "reply-message";
     "write-message-draft": "write-message-draft";
     "approve-message-draft": "approve-message-draft";
     "send-message": "send-message";
@@ -997,6 +1009,7 @@ export const actionResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         "take-application": "take-application";
         "take-thread": "take-thread";
         "close-thread": "close-thread";
+        "reply-message": "reply-message";
         "write-message-draft": "write-message-draft";
         "approve-message-draft": "approve-message-draft";
         "send-message": "send-message";
@@ -1125,6 +1138,7 @@ export const actionResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
         "take-application": "take-application";
         "take-thread": "take-thread";
         "close-thread": "close-thread";
+        "reply-message": "reply-message";
         "write-message-draft": "write-message-draft";
         "approve-message-draft": "approve-message-draft";
         "send-message": "send-message";

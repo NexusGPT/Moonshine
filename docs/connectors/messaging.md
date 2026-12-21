@@ -54,6 +54,15 @@ optional: whether the person `to` is a connection of the account on the network 
 - input: `{ to: text, account: text (optional) }`
 - answer: `{ connected: true or false, invited: true or false (optional) }`
 
+### reply() (optional)
+
+optional: one message into a thread of the member's own account, sent from that account only; asked again with the same key, the same message, never a second. It sends, so with real sending off it asks nothing and answers a dry run; `not-connected` with no key.
+
+When the connector offers it and events(), the Inbox's Send answers a conversation for real: the conversation must be on the signed-in member's own account (never a colleague's, even one they hold), and its thread at the service is the one a `reply` event named (the events job keeps it with the conversation). A conversation with no thread kept, a sample one and one closed as said no are refused before any request. The message sent is written to the conversation at once. A service that runs campaigns may take the person out of them when the member writes to them directly; the Inbox says so.
+
+- input: `{ account: text, threadId: text, text: text, key: text }`: account, the provider's id of the member's own account; threadId, the service's thread; key, the caller's own (8 to 255 printable characters)
+- answer: `{ id: text, state: "sent" or "dry-run" }`
+
 ### signInLink() (optional)
 
 optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.

@@ -19,6 +19,8 @@
                                      accountId signs that account in again. No address of this app is called back.
      readSignInLink({ id })        -> { state, accountId }: GET /accounts/connect-links/{id}
      live()                        -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request).
+     reply({ account, threadId, text, key }) -> { id, state }: one message into a thread of the member's own account
+                                     (POST /messages with thread_id), key as its Idempotency-Key; gated and checked as send() is.
      connectedWith() and repliedSince() are not offered: the service runs a campaign's acceptance waits and its reply
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
@@ -238,6 +240,21 @@ export default function create({ settings = null, env = process.env, db = null, 
       const account_id = await ownAccount(account);
       const body = route === "/messages" ? { account_id, person: to.trim(), text } : { account_id, person: to.trim() };
       const r = await call("POST", route, body, { idem: randomUUID() });
+      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
+      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
+      return { id: r.id, state: "sent" };
+    },
+
+    /* one message into a thread of the member's own account (POST /messages { account_id, thread_id, text }), the caller's key as
+       its Idempotency-Key: asked again with it, the service answers the same send. Gated and checked as send() is: the account is
+       read first, never another in its place, and the service refuses a thread that is not on that account. */
+    async reply({ account, threadId, text, key } = {}) {
+      if (!filled(threadId)) throw new ConnectorError("invalid", "Not sent: name the conversation to answer");
+      if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
+      if (!filled(key)) throw new ConnectorError("invalid", "a reply is asked with the caller's own key, so asking again answers the same message");
+      if (!live()) return dryRun();
+      const account_id = await ownAccount(account);
+      const r = await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key });
       if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
       if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
       return { id: r.id, state: "sent" };

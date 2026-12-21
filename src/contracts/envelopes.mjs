@@ -88,6 +88,7 @@ export const ACTIONS = {
   'take-application': act('application', ['inbox', 'inbox-mail'], true, null, o({ applicationId: idSchema })),
   'take-thread': act('thread', ['inbox', 'candidate-conversation'], true, null, o({ threadId: idSchema })),
   'close-thread': act('thread', ['inbox', 'candidate-conversation'], true, null, o({ threadId: idSchema, refused: z.boolean() })),
+  'reply-message': act('message', ['inbox', 'candidate-conversation'], false, null, o({ threadId: idSchema, text: filledTextSchema, key: z.string().min(8).max(255).regex(/^[\x21-\x7e]+$/) })),
   'write-message-draft': act('message-draft', ['outreach'], true, null, o({ personIds: ids, needId: idSchema.nullable(), templateId: idSchema.nullable(), channel: z.enum(CHANNELS) })),
   'approve-message-draft': act('message-draft', ['outreach', 'outreach-send'], true, null, o({ draftIds: ids })),
   'send-message': act('message', ['outreach-send', 'outreach', 'pipeline', 'inbox', 'candidate-conversation'], false, null, o({ draftIds: ids, confirm: sendConfirmSchema, sendMode: sendModeSchema })),

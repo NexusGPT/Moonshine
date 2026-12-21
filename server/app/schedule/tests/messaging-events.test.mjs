@@ -211,3 +211,11 @@ test("a run record's address and the documents must agree on who an id is: an id
   assert.ok(!db.people.some((x) => x.id === "app-1"), "no person row under the id of someone else");
   assert.deepEqual(db.state.get(CURSOR_KEY).left.map((x) => [x.id, x.why]), [["evt_1", "the person who joined a campaign at its LinkedIn handle has another handle in the documents now"]]);
 });
+
+test("a reply keeps the service's thread with its conversation, so the Inbox can answer into that thread from the same account", async () => {
+  const db = tables();
+  const c = connector({ "": { events: [said("evt_1", "Invented: happy to talk.", { threadId: "thr_svc_7" })], after: "evt_1", more: false } });
+  await runMessagingEvents({ db, messaging: c, publish: () => {}, now: NOW });
+  const [id] = [...db.threads.keys()];
+  assert.deepEqual(db.state.get(`@server/messaging-thread.${id}`), { threadId: "thr_svc_7", accountId: "acc_1" });
+});

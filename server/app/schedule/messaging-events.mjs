@@ -8,6 +8,8 @@
               sequences' documents (sequences.mjs peopleOf) or of a run record that joined a campaign at that address, written
               as a person row with the reply. No connection, no handle, no person or more than one: left out, never guessed,
               and kept with why on the cursor's row (left, the last LEFT_MAX) and in the log, by its event and thread ids.
+              The service's thread is kept with the conversation (usecases/inbox/reply-message.mjs keepServiceThread), so
+              the Inbox answers into that thread, from that account only.
               A reply that asks not to be contacted again also closes its thread as refused
               (usecases/inbox/close-thread.mjs): the "said no" every send checks (usecases/outreach/block-sql.mjs). It also
               stops, as said no, each sequence's run record whose person joined its campaign at that
@@ -33,6 +35,7 @@
 import { readDoc, JOB_WRITER } from "./docs.mjs";
 import { receiveMessage } from "../usecases/inbox/receive-message.mjs";
 import { closeThread } from "../usecases/inbox/close-thread.mjs";
+import { keepServiceThread } from "../usecases/inbox/reply-message.mjs";
 import { applyStateReport } from "../usecases/connections/apply-state-report.mjs";
 import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in.mjs";
 import { handleOf, handleOfValue } from "../found/identity.mjs";
@@ -96,6 +99,7 @@ async function reply(db, publish, e, docs, now) {
       connectionId: conn.id, providerMessageId: e.messageId, channel: "LinkedIn", text: e.text, at: e.at,
       personId: who.id, newPerson: who.newPerson, sourceKind: null, sample: false,
     });
+    await keepServiceThread(db, r.threadId, { threadId: e.threadId, accountId: e.accountId });
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
   } catch (err) {

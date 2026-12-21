@@ -1,0 +1,84 @@
+/* Use case: answer a conversation from the Inbox (reply-message), for a messaging connector that offers reply()
+   (server/connectors/contracts/messaging.mjs). The message goes from the caller's OWN account only: the conversation's
+   account must be the caller's connection, never a colleague's, even for a conversation the caller holds. It goes into the
+   service's own thread of the conversation, kept by the messaging events job when the person's reply landed
+   (keepServiceThread below, schedule/messaging-events.mjs); a conversation with none kept is refused, never guessed.
+   Refused before any request: a sample conversation, and a person who said no (the thread closed as refused).
+   With real sending off the connector answers a dry run: nothing is written, and the screen keeps its own dry-run line.
+   Sent: the message is written to the conversation (out, live, the service's id), keyed by account and the service's id, so
+   the same key asked again (the service answers the same send) writes it once. After the write: `message.sent` to the caller.
+   A connector's error is said in this file's words (SAY_REPLY); its own message goes to the log only. */
+
+import { InboxError } from "./receive-message.mjs";
+import { messageIdFor } from "./ids.mjs";
+import messaging from "../../../connectors/contracts/messaging.mjs";
+
+/** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
+    starting "@" never reaches the screens' state (routes/v3/state.mjs). */
+export const SERVICE_THREAD = "@server/messaging-thread.";
+const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
+const THREAD_SQL = `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept
+  from thread t join connection c on c.id = t.connection_id left join app_state s on s.key = $2 where t.id = $1`;
+const LOG = "[app:inbox]";
+
+export const SAY_REPLY = {
+  notHere: "This conversation is not in your Inbox.",
+  colleague: "Not sent: this conversation is on a colleague's account. Only they can answer it from here.",
+  noReply: "Not sent: this messaging connection does not answer conversations from the Inbox.",
+  sample: "Not sent: a sample conversation sends nothing.",
+  saidNo: "Not sent: this person said no. Their conversation is closed.",
+  noThread: "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
+  notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
+  refused: "Not sent: the messaging service refused the message.",
+  unavailable: "Not sent: the messaging service did not answer. Try again in a few minutes.",
+  gone: "Not sent: this conversation is no longer on your LinkedIn account.",
+  outsideContract: "Not sent: the messaging connector answered outside its contract.",
+};
+const ERROR_OF = { "not-connected": ["refused", SAY_REPLY.notConnected], refused: ["refused", SAY_REPLY.refused], invalid: ["refused", SAY_REPLY.refused],
+  unavailable: ["unavailable", SAY_REPLY.unavailable], "rate-limited": ["unavailable", SAY_REPLY.unavailable], busy: ["unavailable", SAY_REPLY.unavailable],
+  "not-found": ["not-found", SAY_REPLY.gone] };
+
+/** Keep the service's thread of a conversation (and the account it is on): the messaging events job, when a reply lands. */
+export async function keepServiceThread(db, threadId, { threadId: serviceThread, accountId }) {
+  await db.query(PUT, [SERVICE_THREAD + threadId, JSON.stringify({ threadId: serviceThread, accountId }), "schedule"]);
+}
+
+/**
+ * @param {{ db: { query: Function }, publish: Function, messaging: object }} ports
+ * @param {{ memberId: string, threadId: string, text: string, key: string, now?: Date }} input
+ * @returns {Promise<{ changes: object[], sendMode: "live" | "dry run" }>}
+ */
+export async function replyMessage({ db, publish, messaging: connector }, { memberId, threadId, text, key, now = new Date() }) {
+  const t = (await db.query(THREAD_SQL, [threadId, SERVICE_THREAD + threadId])).rows[0];
+  if (!t) throw new InboxError("not-found", SAY_REPLY.notHere, "threadId");
+  if (t.memberId !== memberId) throw new InboxError("forbidden", SAY_REPLY.colleague, "threadId");
+  if (typeof connector?.reply !== "function") throw new InboxError("refused", SAY_REPLY.noReply, null);
+  if (t.sample) throw new InboxError("refused", SAY_REPLY.sample, "threadId");
+  if (t.status === "refused") throw new InboxError("refused", SAY_REPLY.saidNo, "threadId");
+  /* the kept thread must be of this very account: a conversation never goes out through a thread another account holds */
+  const kept = t.kept && typeof t.kept === "object" ? t.kept : {};
+  if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId) throw new InboxError("refused", SAY_REPLY.noThread, "threadId");
+
+  let answer;
+  try {
+    answer = await connector.reply({ account: t.accountId, threadId: kept.threadId, text, key });
+  } catch (err) {
+    const w = err?.name === "ConnectorError" ? ERROR_OF[err.code] : null;
+    if (!w) throw err;
+    console.error(`${LOG} reply-message ${threadId}: the messaging connector answered ${err.code}`);
+    throw new InboxError(w[0], w[1], null);
+  }
+  const got = messaging.functions.reply.output.safeParse(answer);
+  if (!got.success) throw new InboxError("internal", SAY_REPLY.outsideContract, null);
+  if (got.data.state === "dry-run") return { changes: [], sendMode: "dry run" };
+
+  const messageId = messageIdFor(t.connectionId, got.data.id);
+  const ins = await db.query(
+    `insert into message (id, connection_id, thread_id, text, at, sample, direction, send_mode, provider_message_id)
+     values ($1, $2, $3, $4, $5, false, 'out', 'live', $6) on conflict do nothing returning id`,
+    [messageId, t.connectionId, threadId, text, now.toISOString(), got.data.id],
+  );
+  if (ins.rows.length) publish(memberId, { event: "message.sent", payload: { threadId, messageId, sendMode: "live" } });
+  return { changes: [{ record: "message", id: messageId, field: "sendMode", before: null, after: "live" }], sendMode: "live" };
+}

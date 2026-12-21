@@ -91,4 +91,6 @@
   root.APPSERVICE.live = live;
   /* whether the messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns) */
   root.APPSERVICE.campaigns = !!(app.messaging && app.messaging.campaigns === true);
+  /* whether the messaging connection answers a conversation of the Inbox itself (boot.mjs app.messaging.replies) */
+  root.APPSERVICE.replies = !!(app.messaging && app.messaging.replies === true);
 })(typeof window !== "undefined" ? window : globalThis);

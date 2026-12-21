@@ -1,8 +1,12 @@
-/* Actions of the Inbox part: take-application, take-thread, close-thread. Thin: parse with the
-   contract, who calls, one use case, then the ActionResult. Each use case publishes after its write. */
+/* Actions of the Inbox part: take-application, take-thread, close-thread, reply-message. Thin: parse with the
+   contract, who calls, one use case, then the ActionResult. Each use case publishes after its write.
+   reply-message reads the messaging connector the settings name, as the server's start loaded it. */
 import { parseActionInput, ACTIONS } from "../../../../src/contracts/index.mjs";
 import { publish } from "../../stream/index.mjs";
 import { takeApplication, takeThread, closeThread } from "../../usecases/inbox/index.mjs";
+import { replyMessage } from "../../usecases/inbox/reply-message.mjs";
+import { loadSettings } from "../../../settings/load.mjs";
+import { currentConnectors } from "../../../connectors/registry.mjs";
 import { caller, nowIso, actionError, answerError } from "./_http.mjs";
 
 const run = (action, exec) => async (ctx) => {
@@ -31,4 +35,7 @@ export const routes = [
     handler: run("take-thread", (ports, memberId, input) => takeThread(ports, { memberId, threadId: input.threadId })) },
   { method: "POST", path: "/api/actions/close-thread",
     handler: run("close-thread", (ports, memberId, input) => closeThread(ports, { memberId, threadId: input.threadId, refused: input.refused })) },
+  { method: "POST", path: "/api/actions/reply-message",
+    handler: run("reply-message", async (ports, memberId, input) => replyMessage({ ...ports, messaging: (await currentConnectors(loadSettings())).messaging.connector },
+      { memberId, threadId: input.threadId, text: input.text, key: input.key })) },
 ];
