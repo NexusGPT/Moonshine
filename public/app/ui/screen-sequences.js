@@ -22,12 +22,28 @@
     out: { l: (window.APPSERVICE.email === "e-mail" ? "Email" : `Email from ${window.APPSERVICE.email}`), s: "Email", ic: "mail", from: "Outlook", subj: true },
   };
   const CHK = ["inv", "msg", "inm", "out"];
-  /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation (first,
-     with no note) and messages only, no approval before each send, and the steps of a started sequence stay as they are. */
+  /* The messaging connection runs each sequence as its own campaign (boot.mjs app.messaging.campaigns): an invitation first, with
+     no note (a message reaches only people already connected), then messages only, no approval before each send, and the steps
+     of a started sequence stay as they are. */
   const CMP = () => !!(window.APPSERVICE && window.APPSERVICE.campaigns);
-  const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv", "msg"]) : CHK;
+  const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv"]) : CHK;
   const locked = s => CMP() && !!s && s.state !== "draft"; /* no sequence open (the New sequence sheet): nothing is locked */
-  const fitSteps = steps => { if (!CMP()) return steps; const f = steps.filter((x, i) => kindsAt(i ? 1 : 0).includes(x.ch) || (x.ch === "inv" && !i)).filter((x, i) => x.ch === "msg" || !i).map(x => x.ch === "inv" ? { ...x, b: "" } : x); return f.length ? f : [{ ch: "msg", d: 0, b: "Hello {first}, ", subj: "" }]; };
+  const FIRST = "a campaign starts with an invitation: a message reaches only people already connected";
+  /* the steps as a campaign takes them: the first invitation goes first, with no note; messages keep their order; any other step
+     is left out; an invitation is put first when there is none, and a message after it when there is none. Each change is
+     said in notes (pushed there), never made silently. */
+  const fitSteps = (steps, notes = []) => {
+    if (!CMP()) return steps;
+    const at = (x, i) => `step ${i + 1} (${CH[x.ch] ? CH[x.ch].s.toLowerCase() : x.ch})`, k = steps.findIndex(x => x.ch === "inv"), out = [];
+    if (k < 0) notes.push(`an invitation was put first: ${FIRST.split(": ")[1]}`);
+    else { if (k) notes.push(`${at(steps[k], k)} was moved first: ${FIRST}`); if (String(steps[k].b || "").trim()) notes.push(`the invitation's note was taken out: a campaign's invitation has none`); }
+    out.push(k < 0 ? { ch: "inv", d: 0, b: "", subj: "" } : { ...steps[k], d: 0, b: "" });
+    steps.forEach((x, i) => { if (i === k) return; if (x.ch === "msg") out.push(x); else notes.push(`${at(x, i)} was left out: ${x.ch === "inv" ? "an invitation goes only first" : "a campaign sends an invitation and messages only"}`); });
+    if (out.length < 2) { out.push({ ch: "msg", d: 3, b: "Hello {first}, ", subj: "", cond: "Once the invitation is accepted" }); notes.push("a message was added after the invitation: a campaign sends at least one"); }
+    return out;
+  };
+  /* what fitSteps changed in a draft, shown on its guide until it is checked */
+  const fitNote = (K, s) => Array.isArray(s.fitted) && s.fitted.length ? `<p class="o01sq-note">${K.ic("info")}Changed to run as a campaign: ${s.fitted.map(x => K.esc(x)).join("; ")}.</p>` : "";
   const LOCKED = "A started sequence keeps its steps: duplicate it to change them";
   const VARS = [["first", "First name"], ["company", "Current company"], ["role", "Current role"], ["title", "Title of the need"], ["sector", "Sector of the client"], ["me", "Your first name"]];
   const VL = Object.fromEntries(VARS);
@@ -131,7 +147,7 @@
     of(personId) { const D = doc(); return D ? vw(D.list).filter(s => (D.enrolled[s.id] || []).includes(String(personId))).map(s => ({ id: s.id, name: s.name, state: s.state })) : []; },
     line: (K, run) => runLine(K, run), /* what a person's run says: { st, tone, ic } or null */
     firstStep: () => firstStep(), /* what the screen says of step 1 once people are added */
-    kinds: i => kindsAt(i), locked: s => locked(s), fit: steps => fitSteps(steps), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
+    kinds: i => kindsAt(i), locked: s => locked(s), fit: (steps, notes) => fitSteps(steps, notes), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
     done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
     guide: (K, s) => guide(K, s), hours: s => hoursOf(s), /* a new sequence's guide, its sending hours */
     pill: (K, s, runs) => stPill(K, s, runs), /* a sequence's state, its campaign's wait first */
@@ -276,7 +292,7 @@
     const n = s.steps.length, c = s.steps.filter(x => x.ok).length, added = s.people > 0;
     const part = (i, t, d, done, now) => `<div class="o01sq-gp ${done ? "done" : ""} ${now ? "now" : ""}"><i>${K.ic(done ? "check" : i)}</i><div><b>${t}</b><small>${d}</small></div></div>`;
     const next = c < n ? `<button class="btn pri sm" data-sq-step="${s.steps.findIndex(x => !x.ok)}">Check step ${s.steps.findIndex(x => !x.ok) + 1}${K.ic("arrow-right")}</button>` : added ? "" : `<button class="btn pri sm" data-sq-addp>${K.ic("user-plus")}Add people</button>`;
-    return `<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
+    return `${fitNote(K, s)}<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
   }
   function head(K, s) {
     const n = needOf(K, s);
@@ -408,7 +424,7 @@
     const detail = Q.way === "blank"
       ? `<div class="o01sq-dt"><b class="o01sq-dtt">A blank sequence</b><p class="o01sq-note">One first step. You add the next ones in the editor.</p>
           <label class="o01sq-fld"><small>Name</small><input data-sq-bname placeholder="For example: Planners, first touch"></label>${needSel}
-          <div class="o01sq-fld"><small>First step</small><div class="o01sq-chs v">${CHK.map(k => `<button class="${Q.bch === k ? "on" : ""}" data-sq-bch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div></div></div>`
+          <div class="o01sq-fld"><small>First step</small><div class="o01sq-chs v">${kindsAt(0).map(k => `<button class="${Q.bch === k ? "on" : ""}" data-sq-bch="${k}">${K.ic(CH[k].ic)}<span>${CH[k].l}</span></button>`).join("")}</div></div></div>`
       : pk ? `<div class="o01sq-dt"><div class="o01sq-dth">${Q.way === "ready" ? `<span class="tile t-soft">${K.ic(pk.ic)}</span>` : mark(K, pk, "")}<div><b class="o01sq-dtt">${K.esc(pk.name)}</b><small class="num">${pk.steps.length} steps over ${day(pk)} days · stops on a reply</small></div></div>
           <ol class="o01sq-mini dt">${pk.steps.map((x, i) => { const b = T[x.b] != null ? T[x.b] : x.b; return `<li>${chIc(K, x.ch)}<div class="t"><b>Day ${dayAt(pk, i)} · ${CH[x.ch].l}</b><small>${rich(K, line1(b))}</small></div></li>`; }).join("")}</ol>
           ${needSel}<div class="o01sq-fld"><small>Language of the texts</small><div class="o01seg">${["FR", "NL", "EN"].map(l => `<button class="${Q.lang === l ? "on" : ""}" data-sq-nlang="${l}">${l}</button>`).join("")}</div></div></div>`
@@ -429,8 +445,9 @@
     if (Q.way === "blank") { steps = [{ ch: Q.bch || "inv", d: 0, b: "Hello {first}, ", subj: "" }]; name = (Q.bname || "").trim() || (n ? n.need + ", new sequence" : "New sequence"); ready = "blank"; }
     else if (Q.way === "copy") { const c = Q.seqs.find(s => s.id === Q.pick); steps = c.steps.map(x => ({ ...x, ok: false })); name = c.name + " (copy)"; ready = c.name; }
     else { const r = READY.find(x => x.id === Q.pick); steps = clone(r.steps); name = (n ? n.need : "Pool") + ", " + r.name.toLowerCase(); ready = r.name; }
-    steps = fitSteps(steps);
-    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false] };
+    const fitted = [];
+    steps = fitSteps(steps, fitted);
+    const s = { id: "d" + Date.now() % 1e6, name, need: n ? n.i : null, needId: (n && n.uid) || null, steps, own: [0], state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready, lang: Q.lang, real: false, rules: [true, true, true, false], ...(fitted.length ? { fitted } : {}) };
     Q.D.list.unshift(s); return s; /* r6: the stored list (Q.seqs may be a view) */
   }
 
@@ -524,7 +541,7 @@
         if (d.sqTg != null) { const k = +d.sqTg; s.rules = [0, 1, 2, 3].map(j => ruleAt(s, j)); s.rules[k] = !s.rules[k]; t.classList.toggle("on", s.rules[k]); sv(); return; }
         if (t.hasAttribute("data-sq-ai")) { aiWrite(K, s, Q.step); return; }
         if (d.sqWl) { ui().lang[s.id + ":" + Q.step] = d.sqWl; if (!Q.ro) window.AppStore.save("ui.sequences"); return again(K); }
-        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); c.steps = fitSteps(c.steps); c.steps.forEach(x => { x.ok = false; }); if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false]; Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
+        if (t.hasAttribute("data-sq-dup")) { const c = JSON.parse(JSON.stringify(s)); Object.assign(c, { id: "d" + Date.now() % 1e6, name: s.name + " (copy)", state: "draft", people: 0, sent: 0, replied: 0, fresh: true, ready: s.name, real: false }); const fitted = []; c.steps = fitSteps(c.steps, fitted); delete c.fitted; if (fitted.length) c.fitted = fitted; c.steps.forEach(x => { x.ok = false; }); if (CMP()) c.rules = [...(c.rules || [true, true, true]).slice(0, 3), false]; Q.D.list.unshift(c); Q.sel = c.id; Q.mode = "open"; Q.tab = "steps"; Q.top = 0; sv(); K.toast("Duplicated as a draft. Check each step, then add people"); K.redraw(); return; }
         if (t.hasAttribute("data-sq-arch")) { if (s.state === "archived") { s.state = s.prev || "paused"; K.toast("Restored from the archive"); } else { s.prev = s.state === "active" ? "paused" : s.state; s.state = "archived"; Q.mode = "list"; Q.sel = null; Q.tabF = "arch"; K.toast("Archived. Nothing goes out from it"); } sv(); return again(K); }
         if (d.sqScope) { Q.scope = d.sqScope; Q.sel = null; return again(K); }
         if (d.sqRow) { Q.sel = Q.sel === d.sqRow ? null : d.sqRow; }
@@ -541,7 +558,7 @@
         else if (locked(s) && (d.sqCh || d.sqD || d.sqVar || t.hasAttribute("data-sq-del") || t.hasAttribute("data-sq-addst") || t.hasAttribute("data-sq-ai"))) { K.toast(LOCKED); return; }
         else if (d.sqCh) { const x = s.steps[Q.step]; x.ch = d.sqCh; if (CMP() && d.sqCh === "inv") x.b = ""; if (CH[d.sqCh].subj && !x.subj) x.subj = "{title} on {sector} works"; if (d.sqCh === "inv" && x.b.length > 300) x.b = T.inv1; sv(); }
         else if (d.sqD) { const x = s.steps[Q.step]; x.d = Math.max(3, Math.min(28, x.d + +d.sqD)); sv(); }
-        else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
+        else if (t.hasAttribute("data-sq-del")) { if (s.steps.length < 2) return; if (CMP() && Q.step === 0) { K.toast(`Step 1 stays: ${FIRST}`); return; } s.steps.splice(Q.step, 1); if (s.steps[0]) s.steps[0].d = 0; Q.step = Math.max(0, Q.step - 1); sv(); K.toast("Step removed"); }
         else if (t.hasAttribute("data-sq-addst")) { s.steps.push({ ch: "msg", d: 7, b: "{first}, ", subj: "", ok: false }); Q.step = s.steps.length - 1; Q.mode = "step"; sv(); K.redraw(); return; }
         else if (t.hasAttribute("data-sq-pause")) { s.state = s.state === "paused" ? "active" : "paused"; sv(); K.toast(s.state === "paused" ? "Paused. Nothing goes out until you start it again" : dryRuns() ? "Running again, in dry run" : "Running again"); }
         else if (t.hasAttribute("data-sq-addp")) { if (!Q.sel) return; Q.mode = "add"; if (!Q.add.size) Q.add = new Set(K.P.filter(p => K.stage(p) !== AW.KEY.replied && K.stage(p) !== "Interview").map(K.idx)); }

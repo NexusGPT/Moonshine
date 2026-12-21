@@ -53,13 +53,26 @@ test("a person's steps done say dry run only when every one of them was a dry ru
 
 test("when the messaging connection runs each sequence as a campaign: an invitation first and messages only, no note, and a started sequence keeps its steps", () => {
   const C = sequences(true, true), plain = sequences(true, false), js = (v) => JSON.parse(JSON.stringify(v)); /* the page's arrays are of its own context */
-  assert.deepEqual(js([C.kinds(0), C.kinds(1)]), [["inv", "msg"], ["msg"]]);
+  assert.deepEqual(js([C.kinds(0), C.kinds(1)]), [["inv"], ["msg"]], "step 1 is an invitation: a message reaches only people already connected");
   assert.deepEqual(js(plain.kinds(1)), ["inv", "msg", "inm", "out"], "the own setup keeps every kind");
   assert.deepEqual([C.locked({ state: "draft" }), C.locked({ state: "active" }), C.locked({ state: "paused" }), plain.locked({ state: "active" })], [false, true, true, false]);
   const ready = [{ ch: "inv", d: 0, b: "A note." }, { ch: "msg", d: 3, b: "Hello {first}.", cond: "Once the invitation is accepted" }, { ch: "out", d: 4, b: "An e-mail." }, { ch: "inm", d: 5, b: "Paid." }, { ch: "msg", d: 7, b: "Again." }];
   assert.deepEqual(js(C.fit(ready)).map((x) => [x.ch, x.b]), [["inv", ""], ["msg", "Hello {first}."], ["msg", "Again."]]);
-  assert.deepEqual(js(C.fit([{ ch: "out", d: 0, b: "Mail." }])).map((x) => x.ch), ["msg"], "never an empty sequence");
+  assert.deepEqual(js(C.fit([{ ch: "out", d: 0, b: "Mail." }])).map((x) => x.ch), ["inv", "msg"], "never an empty sequence, nor one without a message");
   assert.equal(plain.fit(ready), ready, "the own setup keeps the steps as they are");
+});
+
+test("a ready sequence turned into a campaign says each step it left out, moved or changed, and why: never message-only, never silently", () => {
+  const C = sequences(true, true), js = (v) => JSON.parse(JSON.stringify(v)), fit = (steps) => { const notes = []; return [js(C.fit(steps, notes)).map((x) => x.ch), js(notes)]; };
+  assert.deepEqual(fit([{ ch: "out", d: 0, b: "Mail." }, { ch: "inv", d: 2, b: "" }, { ch: "msg", d: 3, b: "Hello {first}." }]),
+    [["inv", "msg"], ["step 2 (invitation) was moved first: a campaign starts with an invitation: a message reaches only people already connected", "step 1 (email) was left out: a campaign sends an invitation and messages only"]]);
+  assert.deepEqual(fit([{ ch: "msg", d: 0, b: "Hello." }, { ch: "msg", d: 3, b: "Again." }]),
+    [["inv", "msg", "msg"], ["an invitation was put first: a message reaches only people already connected"]], "a message-first template gets an invitation first");
+  assert.deepEqual(fit([{ ch: "inv", d: 0, b: "A note." }, { ch: "msg", d: 3, b: "Hi." }, { ch: "inv", d: 5, b: "" }])[1],
+    ["the invitation's note was taken out: a campaign's invitation has none", "step 3 (invitation) was left out: an invitation goes only first"]);
+  assert.deepEqual(fit([{ ch: "inv", d: 0, b: "" }, { ch: "msg", d: 3, b: "Hi." }]), [["inv", "msg"], []], "nothing to change: nothing said");
+  const Kg = { ...K, ic: () => "" }, draft = { fresh: true, ready: "Specific mission", people: 0, steps: [{ ch: "inv", ok: false }, { ch: "msg", ok: false }], fitted: ["step 3 (email) was left out: a campaign sends an invitation and messages only"] };
+  assert.match(C.guide(Kg, draft), /Changed to run as a campaign: step 3 \(email\) was left out: a campaign sends an invitation and messages only\./, "the draft's guide says what changed");
 });
 
 test("with no sequence open (the New sequence sheet) nothing is locked: a click there never throws when each sequence runs as a campaign", () => {

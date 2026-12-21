@@ -81,6 +81,8 @@ export function stepsOf(s) {
     else return { why: x?.ch === "msg" ? `step ${i + 1} has no text` : `${NOT_TAKEN[x?.ch] ?? "this kind of step"} cannot go in a campaign: remove step ${i + 1}` };
   }
   const n = steps.filter((x) => x.type === "message").length;
+  /* a message reaches only people already connected: the rest would fail at the service */
+  if (steps.length && steps[0].type !== "invitation") return { why: "a campaign starts with an invitation, as a message reaches only people already connected: duplicate this sequence, and its copy starts with one" };
   return !n ? { why: "a campaign needs at least one message" } : n > MESSAGES_MAX ? { why: `a campaign takes at most ${MESSAGES_MAX} messages` } : { steps };
 }
 

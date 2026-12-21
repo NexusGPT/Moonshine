@@ -711,6 +711,7 @@ test("a step a campaign cannot take, or a rule it cannot keep, holds the whole s
     [{ steps: [{ ch: "out", d: 0, b: "Hello {first}." }, ...CAMPAIGN_STEPS.slice(1)] }, "an e-mail cannot go in a campaign: remove step 1"],
     [{ steps: [{ ch: "inm", d: 0, b: "Hello." }] }, "a paid message cannot go in a campaign: remove step 1"],
     [{ steps: [{ ch: "inv", d: 0, b: "A note." }, CAMPAIGN_STEPS[1]] }, "an invitation with a note cannot go in a campaign: remove its note"],
+    [{ steps: [{ ch: "msg", d: 0, b: "Hello {first}." }, { ch: "msg", d: 3, b: "Again, {first}." }] }, "a campaign starts with an invitation, as a message reaches only people already connected: duplicate this sequence, and its copy starts with one"],
     [{ rules: [true, true, true, true] }, "a campaign sends without asking: turn off \"Ask me before each send\""],
     [{ needId: "n-gone" }, "its need is not found"],
   ]) {
