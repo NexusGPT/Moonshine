@@ -28,11 +28,19 @@ export function moduleAsScript(source) {
     return "";
   });
   s = s.replace(/^export function start\(\)/m, "function start()");
+  s = s.replace(/^export function (\w+)\(/gm, (_match, name) => {
+    renamed.push([name, name]);
+    return `function ${name}(`;
+  });
   const own = [...imported, ...exported]
     .map(n => `if (!(${JSON.stringify(n)} in window)) window.${n} = undefined;`)
     .join("\n");
+  // main.js reads ahead what a module reads with answerOf (read-ahead.js); here the test's own fake XMLHttpRequest answers it
+  const readAhead = imported.includes("answerOf")
+    ? 'if (window.answerOf === undefined) window.answerOf = url => { const x = new XMLHttpRequest(); x.open("GET", url, false); x.send(); return x; };\n'
+    : "";
   const back = renamed.map(([local, name]) => `window.${name} = ${local};`).join("\n");
-  return `if (!("shared" in window)) window.shared = window;\n${own}\nwith (window) {\n${s}\nstart();\n${back}\n}\n`;
+  return `if (!("shared" in window)) window.shared = window;\n${own}\nwith (window) {\n${readAhead}${s}\nstart();\n${back}\n}\n`;
 }
 
 /** The script of an app file at a path. */

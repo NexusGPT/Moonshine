@@ -59,7 +59,11 @@ import * as emptyPopups from "./empty-popups.js";
 import { APPBOOT, AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
 import { O01MODE } from "./data.js";
+import { readAhead } from "./read-ahead.js";
 
+/* the start read of store.js: v3/boot, else v3/state (read-ahead.js) */
+const [bootRead, stateRead] = store.startAddresses();
+if (bootRead && (await readAhead(bootRead)).status !== 200) await readAhead(stateRead);
 dataData.start();
 store.start();
 /* Welcome: a visitor with no session (the start read of store.js answered 401) goes to the Welcome page, public/app/welcome/; the one
@@ -81,6 +85,13 @@ if (AppStore && !AppStore.off && AppStore.error() === "the state answered 401") 
 window.addEventListener("pageshow", e => {
   if (e.persisted && AppStore && !AppStore.off) location.reload();
 });
+/* what the start read did not carry, each read where a file used to ask it (the same conditions), all at once */
+await Promise.all([
+  AppStore && !AppStore.off && AppStore.startStatus() === 200 && !APPBOOT?.crm && readAhead("/api/v3/crm"),
+  !APPBOOT?.app && readAhead("/api/v3/boot/app"),
+  !Array.isArray(APPBOOT?.app?.crm?.views) && readAhead("/api/v3/crm/views"),
+  readAhead("/api/v3/rules/contact")
+]);
 words.start();
 /* the page title is the product name of the settings */
 if (APPBRAND?.name) document.title = APPBRAND.name;
