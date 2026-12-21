@@ -1,36 +1,43 @@
-/* The opt-outs job: each person this app holds as said no reaches the team's own do-not-contact list at the messaging service, for
-   a messaging connector that offers optOut() (server/connectors/contracts/messaging.mjs); with any other connector it has nothing to do.
-   The list is the agency's own: the service keeps one per customer team, by the key, never another company's and never shared.
-   Said no, read from the rows at each tick, so no place that writes a "no" can be missed:
-     - a thread of the person closed as refused (usecases/inbox/close-thread.mjs: a recruiter's "said no", and an opt-out reply);
-     - a rule of contact on the person for the whole firm (rule_of_contact, target person, scope firm); a team's own rule stays the
-       team's, since the list is the whole agency's;
-     - the CRM's "Do not contact" mark (crm_person.do_not_contact), only with a real CRM (crm-copy.mjs reads the same mode).
-   Never a sample row, never a person with no LinkedIn profile address; one person once, by their LinkedIn handle (found/identity.mjs).
-   The outbox: the app_state row LEDGER_KEY { sent: { <handle>: at }, refused: { <handle>: at }, failed: { <handle>: at } }. Each tick asks
-   the handles neither sent nor refused, at most PER_TICK, those that failed before last, and writes the row after each answer. An
-   outage, a rate limit, a missing key or a refusal of the service stops the tick with nothing written for that person: the rest go
-   at the next tick. An address the connector itself refuses (invalid) is kept as refused and not asked again. Nothing is ever taken
-   off the list, neither here nor at the service, whatever happens to the "no" in this app. */
+/* The opt-outs job: each "said no" of the do-not-contact outbox (usecases/outreach/opt-out-outbox.mjs) reaches the team's own
+   do-not-contact list at the messaging service, for a messaging connector that offers optOut() (server/connectors/contracts/messaging.mjs);
+   with any other connector it has nothing to do. The list is the agency's own: the service keeps one per customer team, by the key,
+   never another company's and never shared.
+   1. Capture. A "no" is recorded in the outbox where it is set (a conversation closed as said no, a firm rule of contact on a person).
+      Each tick also adds every "no" it reads now, so none is missed: a thread closed as refused, a firm rule of contact on the person (a
+      team's own rule stays the team's), and the CRM's "Do not contact" mark with a real CRM (crm-copy.mjs reads the same mode; the copy
+      changes only at its sync, so a mark is read before it can change again). Never a sample row, never a person with no LinkedIn
+      profile address. Entries are only ever added.
+   2. Delivery, from the outbox alone, whatever happened to the record since: the entries waiting whose time has come, oldest first, at
+      most PER_TICK. The key is tested first (connect.test, no credits): a key refused or missing stops the tick before anyone is asked,
+      so no person's refusals are counted for it. Each answer is written on its entry at once. An outage, a rate limit or a missing key
+      stops the tick: the rest wait for the next one. A refusal of one person (the service refused their address) stops nobody else: that
+      entry is asked again after BACKOFF_MS, doubled each time, and parked with its reason after PARK_AFTER refusals.
+   Nothing is ever taken off the list, neither here nor at the service. */
 
-import { readDoc, JOB_WRITER } from "./docs.mjs";
 import { handleOfValue } from "../found/identity.mjs";
 import { crmMode } from "../../../src/contracts/crm-connector.mjs";
+import { JOB_WRITER } from "./docs.mjs";
+import { recordSaidNo, readOutbox, setEntry } from "../usecases/outreach/opt-out-outbox.mjs";
 
-export const LEDGER_KEY = "@server/opt-outs";
 /** The most people asked a tick. */
 export const PER_TICK = 25;
+/** The refusals of one address before it is parked, and the first wait after a refusal (doubled after each). */
+export const PARK_AFTER = 3;
+export const BACKOFF_MS = 3600e3;
 const LOG = "[app:schedule] opt-outs:";
-const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
-  on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
-const SAID_NO_SQL = (crm) => `select p.profile_url as url from person p
+const SAID_NO_SQL = (crm) => `select p.profile_url as url, case when exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
+      then 'said no in a conversation' else 'a rule of contact for the whole firm' end as why
+  from person p
   where not p.sample and p.profile_url is not null
     and (exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
       or exists (select 1 from rule_of_contact r where not r.sample and r.scope = 'firm' and r.target->>'kind' = 'person' and r.target->>'personId' = p.id))
-  ${crm ? "union select b.linkedin_url from crm_person b where b.do_not_contact and b.linkedin_url is not null" : ""}
+  ${crm ? "union select b.linkedin_url, 'marked Do not contact in the CRM' from crm_person b where b.do_not_contact and b.linkedin_url is not null" : ""}
   order by 1`;
-const STOPPED = { unavailable: "the messaging service did not answer", "rate-limited": "the messaging service asks to wait", busy: "the messaging service is busy",
-  "not-connected": "the messaging connection has no key", refused: "the messaging service refused one of them" };
+/* the errors that stop the tick: nothing about the person; the same entry is asked at the next tick */
+const STOPS = { unavailable: "the messaging service did not answer", "rate-limited": "the messaging service asks to wait", busy: "the messaging service is busy",
+  "not-connected": "the messaging connection has no key" };
+const KEY_REFUSED = "the messaging connection's key was refused or is missing";
+const REFUSED = (n) => `the messaging service refused their address ${n} times`;
 
 /**
  * @param {{ db: object, messaging: object, crm?: { mode?: string }, now?: Date }} o
@@ -38,27 +45,39 @@ const STOPPED = { unavailable: "the messaging service did not answer", "rate-lim
  */
 export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) {
   if (typeof messaging?.optOut !== "function") return { ok: true, note: "the messaging connector keeps no do-not-contact list" };
-  const kept = (await readDoc(db, LEDGER_KEY))?.value ?? {};
-  const book = (k) => ({ ...(kept[k] && typeof kept[k] === "object" ? kept[k] : {}) });
-  const ledger = { sent: book("sent"), refused: book("refused"), failed: book("failed") };
   const withCrm = (crm.mode ?? crmMode()) === "real" && (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
-  const handles = [...new Set((await db.query(SAID_NO_SQL(withCrm))).rows.map((r) => handleOfValue(r.url)).filter(Boolean))]
-    .filter((h) => !Object.hasOwn(ledger.sent, h) && !Object.hasOwn(ledger.refused, h))
-    .sort((a, b) => Number(Object.hasOwn(ledger.failed, a)) - Number(Object.hasOwn(ledger.failed, b)));
-  const at = now.toISOString();
-  let added = 0, refused = 0, stop = null;
-  for (const h of handles.slice(0, PER_TICK)) {
+  let entries = await readOutbox(db);
+  let captured = 0;
+  for (const r of (await db.query(SAID_NO_SQL(withCrm))).rows) {
+    const h = handleOfValue(r.url);
+    if (h && !Object.hasOwn(entries, h) && (await recordSaidNo(db, { url: r.url, why: r.why, at: now, by: JOB_WRITER }))) captured++;
+  }
+  if (captured) entries = await readOutbox(db);
+
+  const at = now.toISOString(), t = now.getTime();
+  const due = Object.entries(entries).filter(([, e]) => e && e.state === "waiting" && !(Date.parse(e.nextAt) > t))
+    .sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)));
+  const parkedAll = () => Object.values(entries).filter((e) => e?.state === "parked").length;
+  let added = 0, parked = 0, refused = 0, stop = null;
+  if (due.length && typeof messaging.connect?.test === "function" && (await messaging.connect.test({}))?.state !== "connected") stop = "key";
+  for (const [h, e] of stop ? [] : due.slice(0, PER_TICK)) {
     try {
       await messaging.optOut({ person: `https://www.linkedin.com/in/${h}` });
-      ledger.sent[h] = at; delete ledger.failed[h]; added++;
-    } catch (e) {
-      if (e?.name !== "ConnectorError") throw e;
-      if (e.code === "invalid") { ledger.refused[h] = at; delete ledger.failed[h]; refused++; console.log(`${LOG} the address of ${h} is not one the list takes`); }
-      else { ledger.failed[h] = at; stop = e.code; }
+      entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null };
+      added++;
+    } catch (err) {
+      if (err?.name !== "ConnectorError") throw err;
+      if (Object.hasOwn(STOPS, err.code)) { stop = err.code; break; }
+      const tries = (Number(e.tries) || 0) + 1;
+      entries[h] = tries >= PARK_AFTER ? { ...e, tries, state: "parked", parkedAt: at, nextAt: null, reason: REFUSED(tries) }
+        : { ...e, tries, nextAt: new Date(t + BACKOFF_MS * 2 ** (tries - 1)).toISOString(), reason: REFUSED(tries) };
+      if (tries >= PARK_AFTER) { parked++; console.log(`${LOG} ${h} parked: ${REFUSED(tries)}`); } else refused++;
     }
-    await db.query(PUT, [LEDGER_KEY, JSON.stringify(ledger), JOB_WRITER]);
-    if (stop) break;
+    await setEntry(db, h, entries[h], JOB_WRITER);
   }
-  const waiting = handles.length - added - refused;
-  return { ok: true, note: `${added} people added to your team's do-not-contact list at the messaging service${refused ? `; ${refused} addresses it does not take` : ""}${waiting ? `; ${waiting} wait for the next tick${stop ? ` (${STOPPED[stop] ?? "the messaging service could not take them now"})` : ""}` : ""}` };
+  const waiting = due.length - added - parked - refused, held = parkedAll();
+  return { ok: true, note: `${added} people added to your team's do-not-contact list at the messaging service`
+    + `${refused ? `; ${refused} refused, asked again later` : ""}`
+    + `${waiting ? `; ${waiting} wait for the next tick${stop ? ` (${stop === "key" ? KEY_REFUSED : STOPS[stop]})` : ""}` : ""}`
+    + `${held ? `; ${held} parked: ${REFUSED(PARK_AFTER)}` : ""}` };
 }

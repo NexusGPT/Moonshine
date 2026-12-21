@@ -1,22 +1,26 @@
 /* Use case: close a thread (close-thread). `refused: true` records the person's "no": status
    `refused`, which blocks a new message to that person for `noBlockMonths` after the no (contact-rule.mjs).
-   Only the thread's owner, or the holder of its account, may close it. After the write: record.changed. */
+   Only the thread's owner, or the holder of its account, may close it. After the write: record.changed. A "no" of a person who is
+   not a sample is also recorded at once in the do-not-contact outbox (usecases/outreach/opt-out-outbox.mjs), where it stays even if the
+   conversation is reopened. */
 import { InboxError } from "./receive-message.mjs";
 import { NOT_YOURS_THREAD } from "./constants.mjs";
+import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
 
 /** @param {{ db: { query: Function }, publish: Function }} ports @param {{ memberId: string, threadId: string, refused: boolean }} input */
 export async function closeThread({ db, publish }, { memberId, threadId, refused }) {
   const after = refused ? "refused" : "closed";
   const { rows } = await db.query(
-    `with prev as (select t.id, t.status, t.owner_member_id, c.member_id as account_member_id
-                     from thread t left join connection c on c.id = t.connection_id where t.id = $1),
+    `with prev as (select t.id, t.status, t.owner_member_id, c.member_id as account_member_id, p.profile_url, (t.sample or coalesce(p.sample, true)) as sample
+                     from thread t left join connection c on c.id = t.connection_id left join person p on p.id = t.person_id where t.id = $1),
           done as (update thread t set status = $3 from prev
                     where t.id = prev.id and (prev.owner_member_id = $2 or prev.account_member_id = $2) returning t.id)
-     select prev.status, (select count(*)::int from done) as done from prev`,
+     select prev.status, prev.profile_url, prev.sample, (select count(*)::int from done) as done from prev`,
     [threadId, memberId, after],
   );
   if (rows.length === 0) throw new InboxError("not-found", `no thread ${threadId}`, "threadId");
   if (rows[0].done !== 1) throw new InboxError("forbidden", NOT_YOURS_THREAD, "threadId");
+  if (refused && rows[0].sample === false) await recordSaidNo(db, { url: rows[0].profileUrl, why: "said no in a conversation" });
   publish(memberId, { event: "record.changed", payload: { record: "thread", id: threadId, screens: ["inbox", "candidate-conversation"] } });
   return { changes: [{ record: "thread", id: threadId, field: "status", before: rows[0].status, after }] };
 }

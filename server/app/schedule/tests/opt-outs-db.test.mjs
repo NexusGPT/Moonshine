@@ -5,6 +5,8 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch } from "../../usecases/inbox/tests/_harness.mjs";
 import { runOptOuts } from "../opt-outs.mjs";
+import { closeThread } from "../../usecases/inbox/close-thread.mjs";
+import { addRuleOfContact } from "../../usecases/team/add-rule-of-contact.mjs";
 
 const LENA = "member-lena";
 const NOW = new Date("2026-12-21T10:00:00Z");
@@ -42,4 +44,22 @@ describe("opt-outs on a database: who said no", () => {
     await runOptOuts({ db: s.db, messaging: { optOut: async ({ person }) => { again.push(person); return { id: "opt_x" }; } }, crm: { mode: "real" }, now: NOW });
     assert.deepEqual(again, [], "kept: never asked twice");
   });
+  it("a no recorded, then undone before the job ran (the conversation reopened, the rule taken off), still reaches the list", async () => {
+    const add = (id, handle) => s.db.query(
+      "insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample) values ($1, 'Invented', $1, null, null, $2, '[]', '[]', '[]', null, $3, false)",
+      [id, at(handle), NOW.toISOString()]);
+    await add("p-reopened", "reopened-invented");
+    await s.db.query("insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ('t-reopened', 'conn-zz', 'p-reopened', 'LinkedIn', null, $1, 'open', false)", [LENA]);
+    await closeThread({ db: s.db, publish: () => {} }, { memberId: LENA, threadId: "t-reopened", refused: true });
+    await s.db.query("update thread set status = 'open' where id = 't-reopened'");
+    await add("p-lifted", "rule-lifted-invented");
+    await s.db.transaction((tx) => addRuleOfContact({ tx, me: { member: { id: LENA }, team: { id: "team-zz" } },
+      input: { target: { kind: "person", personId: "p-lifted" }, reason: "Invented reason", scope: "firm", teamId: null }, at: NOW.toISOString() }));
+    await s.db.query("delete from rule_of_contact where target->>'personId' = 'p-lifted'");
+    const asked = [];
+    await runOptOuts({ db: s.db, messaging: { optOut: async ({ person }) => { asked.push(person); return { id: `opt_${asked.length}` }; } }, crm: { mode: "real" }, now: NOW });
+    assert.ok(asked.includes(at("reopened-invented")), "the conversation's no, though it was reopened");
+    assert.ok(asked.includes(at("rule-lifted-invented")), "the firm rule's no, though the rule was taken off");
+  });
+
 });
