@@ -43,6 +43,8 @@ export default function create() {
   const kept = [];
   return {
     label: "Dry run (nothing is sent)",
+    /* nothing is sent, no outside account: nothing for a person to connect (the Connections card says connected) */
+    noAccount: true,
     connect: { test: async () => ({ state: "connected" }) },
 
     async send(input) {

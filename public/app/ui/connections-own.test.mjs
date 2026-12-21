@@ -307,3 +307,58 @@ test("the messaging card follows the member's own network account: its row conne
   const on = await drawn(screen(answers("connected")));
   assert.doesNotMatch(on, /Your own account is not connected yet/);
 });
+
+/* issue 1.4: the state of each card on a fresh install (sample people search, dry run, e-mail and typing help off) */
+/**
+ * @param {string} kind
+ * @param {string} kindWords
+ * @param {string} name
+ * @param {string} state
+ * @param {{ noAccount?: boolean, can?: string[] }} [more]
+ */
+const cardOf = (kind, kindWords, name, state, more = {}) => ({
+  kind,
+  kindWords,
+  name,
+  label: `Invented ${name}`,
+  state,
+  source: null,
+  last4: null,
+  can: ["test"],
+  ...more
+});
+/** @param {object[]} cards */
+const withCards = cards =>
+  base("not connected", { "GET /api/v3/connections": () => [200, { cards, me: { admin: false } }] });
+
+test("a connector with no account of its own (sample people search, dry run) says the server's state: connected, not under Needs attention", async () => {
+  const html = await drawn(
+    screen(
+      withCards([
+        cardOf("people-search", "People search", "sample", "connected", { noAccount: true }),
+        cardOf("messaging", "Messaging", "dry-run", "connected", { noAccount: true })
+      ])
+    )
+  );
+  assert.match(html, /aria-label="People search: Connected"/);
+  assert.match(html, /aria-label="Messaging: Connected"/);
+  assert.doesNotMatch(html, /Needs attention/);
+  assert.doesNotMatch(html, /Your own account is not connected yet/);
+  assert.match(html, /Connected <span class="o01cx-n">2</);
+});
+
+test("a switched-off connector says Off, sits under Switched off, never under Needs attention or Connected, and offers no key box", async () => {
+  const t = screen(
+    withCards([
+      cardOf("email", "E-mail", "off", "switched off", { can: [] }),
+      cardOf("typing-suggestions", "Typing suggestions", "off", "switched off", { can: [] })
+    ])
+  );
+  const html = await drawn(t);
+  assert.match(html, /aria-label="E-mail: Off"/);
+  assert.match(html, /aria-label="Typing suggestions: Off"/);
+  assert.doesNotMatch(html, /Needs attention/);
+  assert.match(html, /Connected <span class="o01cx-n">0</);
+  assert.match(html, /Switched off <span class="o01cx-n">2</);
+  assert.doesNotMatch(html, /data-cx-key=/);
+});

@@ -6,6 +6,7 @@
 
 export default {
   label: "No typing suggestions",
+  off: true,
   connect: { test: async () => ({ state: "connected" }) },
   suggest: async () => ({ suggestions: [] })
 };

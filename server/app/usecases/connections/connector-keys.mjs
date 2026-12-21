@@ -10,7 +10,10 @@
    "environment" or null.
 
    The state of a card in words: "connected", "waits for its key" (a connector whose window has a key box and that has no key),
-   or "failed" with the reason of its last test. A GET makes no call to a connector: the state comes from the last test. */
+   "failed" with the reason of its last test, or "switched off" (a connector that declares off: true does nothing, so it
+   is never "connected"). A GET makes no call to a connector: the state comes from the last test.
+   noAccount: true on a card whose connector declares it (the sample people search, the dry run): it reaches no outside
+   account, so a person has none of their own to connect on the page. */
 
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -21,7 +24,12 @@ import { masterSecret, seal, open } from "../../adapters/providers/store.mjs";
 
 export const KEYS_DOC = "@server/connector-keys";
 export const ENV_PREFIX = "MOONSHINE_KEY_";
-export const STATE_WORDS = Object.freeze({ connected: "connected", waits: "waits for its key", failed: "failed" });
+export const STATE_WORDS = Object.freeze({
+  connected: "connected",
+  waits: "waits for its key",
+  failed: "failed",
+  off: "switched off"
+});
 /** Longest key accepted (a pasted page is refused). */
 export const KEY_MAX = 512;
 /** A window calls a path of its own connector: the kit's own rule (public/app/_kit/connect-kit.js). */
@@ -120,8 +128,11 @@ export async function cardOf(c, doc, { env = process.env, can = [] } = {}) {
     source: k.source,
     last4: k.source === "typed" ? (e.last4 ?? null) : null,
     typedBy: k.source === "typed" ? (e.by ?? null) : null,
-    typedAt: k.source === "typed" ? (e.at ?? null) : null
+    typedAt: k.source === "typed" ? (e.at ?? null) : null,
+    noAccount: c.connector?.noAccount === true
   };
+  /* nothing to test and no key to type: the connector does nothing */
+  if (c.connector?.off === true) return { ...base, state: STATE_WORDS.off, can: [] };
   if (k.error) return { ...base, state: STATE_WORDS.failed, reason: k.error, can };
   const test = e.test && typeof e.test === "object" ? e.test : null;
   if (test && test.state === "failed")
