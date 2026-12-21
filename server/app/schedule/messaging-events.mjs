@@ -53,7 +53,9 @@ const PEOPLE_SQL = "select id from person where lower(substring(profile_url from
 const PERSON_ID_SQL = "select 1 from person where id = $1";
 
 /** Who a reply at this handle comes from: the one person row at it; with none, the one person of the sequences' documents at it, or
-    of a run record that joined a campaign at it, with the person row to write ({ id, newPerson }); else { why }, never a guess. */
+    of a run record that joined a campaign at it, with the person row to write ({ id, newPerson }); else { why }, never a guess.
+    The documents only link the handle to an id: a page can write them, so no field of theirs is copied. The row holds the name the
+    messaging service gave the sender (the reply's thread participant), the sender's address and nothing else, never sample. */
 async function senderOf(db, handle, docs, e, now) {
   const rows = (await db.query(PEOPLE_SQL, [handle])).rows;
   if (rows.length === 1) return { id: rows[0].id, newPerson: null };
@@ -62,12 +64,12 @@ async function senderOf(db, handle, docs, e, now) {
   for (const [id, p] of people) if (!p.twice && handleOf(p) === handle) ids.add(id);
   for (const seq of Object.keys(runs).filter(safeKey)) for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) if (handleOfValue(own(own(own(runs, seq), id), "to")) === handle) ids.add(id);
   if (ids.size !== 1) return { why: ids.size ? "two people have its LinkedIn handle" : "no one known has its LinkedIn handle" };
-  const [id] = ids, p = people.get(id) ?? {};
-  if (p.twice) return { why: "two people share the id of the person at its LinkedIn handle" };
+  const [id] = ids;
+  if (people.get(id)?.twice) return { why: "two people share the id of the person at its LinkedIn handle" };
   if ((await db.query(PERSON_ID_SQL, [id])).rows.length) return { why: "a person of another LinkedIn handle has the id of the person at it" };
-  const name = (str(p.name) || str(p.short) || str(e.from?.name)).split(/\s+/);
-  return { id, newPerson: { id, firstName: str(p.firstName) || name[0] || "", lastName: str(p.lastName) || name.slice(1).join(" "), headline: str(p.headline) || null,
-    location: null, profileUrl: e.from.profileUrl, languages: [], experiences: [], education: [], notice: null, fetchedAt: now.toISOString(), sample: p.sample === true } };
+  const name = str(e.from?.name).split(/\s+/);
+  return { id, newPerson: { id, firstName: name[0] ?? "", lastName: name.slice(1).join(" "), headline: null,
+    location: null, profileUrl: e.from.profileUrl, languages: [], experiences: [], education: [], notice: null, fetchedAt: now.toISOString(), sample: false } };
 }
 
 /** One reply: { written, refused } or { left: why }. An error of the Inbox's own (a reply it refuses) leaves the reply out. */
