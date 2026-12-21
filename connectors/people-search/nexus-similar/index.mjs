@@ -20,7 +20,14 @@
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
 import { SECTIONS } from "../../../server/connectors/contracts/people-search.mjs";
-import { FIRM_KEY_VAR, FIRM_KEY_FILE_VAR, FIRM_BASE_URL_VAR, BASE_URL_VAR, firmKey, firmBaseUrl } from "../../_lib/nexus-client/config.mjs";
+import {
+  FIRM_KEY_VAR,
+  FIRM_KEY_FILE_VAR,
+  FIRM_BASE_URL_VAR,
+  BASE_URL_VAR,
+  firmKey,
+  firmBaseUrl
+} from "../../_lib/nexus-client/config.mjs";
 import { createLinkdapi } from "./lib/index.mjs";
 import { LinkdapiError } from "./lib/classify.mjs";
 import { recordedExecute } from "./lib/recorded.mjs";
@@ -35,7 +42,15 @@ const CONNECT_HANDLE = "moonshine-connect-test-invented";
 const LOG = "[people-search/nexus-similar]";
 
 /* the section of "Select manually" -> the field of the tool's search input */
-export const SECTION_FIELDS = Object.freeze({ ind: "industries", func: "functions", level: "seniorities", csize: "companySizes", ctype: "companyTypes", loc: "locations", lang: "languages" });
+export const SECTION_FIELDS = Object.freeze({
+  ind: "industries",
+  func: "functions",
+  level: "seniorities",
+  csize: "companySizes",
+  ctype: "companyTypes",
+  loc: "locations",
+  lang: "languages"
+});
 
 /** The tool's search input of the contract's search input; an unknown section is the error invalid. */
 export function inputOfSearch({ sections = {}, keywords, page } = {}) {
@@ -44,15 +59,16 @@ export function inputOfSearch({ sections = {}, keywords, page } = {}) {
   if (k) out.keyword = k;
   for (const [s, values] of Object.entries(sections || {})) {
     if (!SECTIONS.includes(s)) throw new ConnectorError("invalid", `no section ${s}`);
-    const v = (Array.isArray(values) ? values : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+    const v = (Array.isArray(values) ? values : []).filter(x => typeof x === "string" && x.trim()).map(x => x.trim());
     if (v.length) out[SECTION_FIELDS[s]] = v;
   }
-  if (page != null && !(Number.isInteger(page) && page >= 1)) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
+  if (page != null && !(Number.isInteger(page) && page >= 1))
+    throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
   out.start = page > 1 ? (page - 1) * PAGE_SIZE : 0;
   return out;
 }
 
-const filled = (v) => typeof v === "string" && v.trim() !== "";
+const filled = v => typeof v === "string" && v.trim() !== "";
 
 /** A LinkdapiError (classify.mjs) as a ConnectorError word. */
 function connectorErrorOf(e) {
@@ -75,28 +91,61 @@ export default function create({ env = process.env } = {}) {
     const missing = [];
     if (!filled(env[TOOL_VAR])) missing.push(TOOL_VAR);
     if (!filled(env[CREDENTIAL_VAR])) missing.push(CREDENTIAL_VAR);
-    let envKey = null, base = null;
-    try { envKey = firmKey(env); } catch { envKey = null; }
+    let envKey = null,
+      base = null;
+    try {
+      envKey = firmKey(env);
+    } catch {
+      envKey = null;
+    }
     const { key } = keyFor({ typed, env: envKey });
     if (!key) missing.push(`${FIRM_KEY_VAR} (or ${FIRM_KEY_FILE_VAR})`);
-    try { base = firmBaseUrl(env); } catch { missing.push(`${FIRM_BASE_URL_VAR} (or ${BASE_URL_VAR})`); }
+    try {
+      base = firmBaseUrl(env);
+    } catch {
+      missing.push(`${FIRM_BASE_URL_VAR} (or ${BASE_URL_VAR})`);
+    }
     if (missing.length) return { missing };
-    return { tool: createLinkdapi({ toolId: env[TOOL_VAR].trim(), credentialId: env[CREDENTIAL_VAR].trim(), execute: toolCall({ key, base, env }) }) };
+    return {
+      tool: createLinkdapi({
+        toolId: env[TOOL_VAR].trim(),
+        credentialId: env[CREDENTIAL_VAR].trim(),
+        execute: toolCall({ key, base, env })
+      })
+    };
   }
 
   let recordedTool = null;
   function tool() {
     const s = setup();
-    if (s.recorded) return (recordedTool ??= createLinkdapi({ toolId: "recorded", credentialId: "recorded", execute: recordedExecute }));
-    if (s.missing) throw new ConnectorError("not-connected", `the similar-people tool is not set up: set ${s.missing.join(", ")}`);
+    if (s.recorded)
+      return (recordedTool ??= createLinkdapi({
+        toolId: "recorded",
+        credentialId: "recorded",
+        execute: recordedExecute
+      }));
+    if (s.missing)
+      throw new ConnectorError("not-connected", `the similar-people tool is not set up: set ${s.missing.join(", ")}`);
     return s.tool;
   }
-  const quietly = async (fn) => { const e = console.error; console.error = () => {}; try { return await fn(); } finally { console.error = e; } };
-  const run = async (fn) => {
-    const t = tool();
-    try { return await (t === recordedTool ? quietly(() => fn(t)) : fn(t)); } catch (e) { throw connectorErrorOf(e); }
+  const quietly = async fn => {
+    const e = console.error;
+    console.error = () => {};
+    try {
+      return await fn();
+    } finally {
+      console.error = e;
+    }
   };
-  const idOf = (input) => {
+  const run = async fn => {
+    const t = tool();
+    try {
+      return await (t === recordedTool ? quietly(() => fn(t)) : fn(t));
+    } catch (e) {
+      throw connectorErrorOf(e);
+    }
+  };
+  const idOf = input => {
     const id = typeof input?.id === "string" ? input.id.trim() : "";
     if (!id) throw new ConnectorError("invalid", "id is required");
     return id;
@@ -107,42 +156,59 @@ export default function create({ env = process.env } = {}) {
     connect: {
       async test({ key } = {}) {
         const s = setup(filled(key) ? key.trim() : typedKey);
-        if (s.recorded) return { state: "failed", reason: `not connected: set ${TOOL_VAR} and ${CREDENTIAL_VAR} on the server; until then the search answers its recorded invented replies` };
+        if (s.recorded)
+          return {
+            state: "failed",
+            reason: `not connected: set ${TOOL_VAR} and ${CREDENTIAL_VAR} on the server; until then the search answers its recorded invented replies`
+          };
         if (s.missing) return { state: "failed", reason: `not connected: set ${s.missing.join(", ")} on the server` };
         try {
           await s.tool.resolve(`https://www.linkedin.com/in/${CONNECT_HANDLE}/`);
         } catch (e) {
           const c = connectorErrorOf(e);
-          if (c.code === "not-found") { /* the tool answered: the key and the ids work */ }
-          else if (c.code === "refused") return { state: "failed", reason: e.code === "payment" ? "the tool's account has no credit left" : "the key or the tool's sign-in was refused" };
-          else if (c.code === "rate-limited") return { state: "failed", reason: "the tool asks to wait: test again in a minute" };
+          if (c.code === "not-found") {
+            /* the tool answered: the key and the ids work */
+          } else if (c.code === "refused")
+            return {
+              state: "failed",
+              reason:
+                e.code === "payment"
+                  ? "the tool's account has no credit left"
+                  : "the key or the tool's sign-in was refused"
+            };
+          else if (c.code === "rate-limited")
+            return { state: "failed", reason: "the tool asks to wait: test again in a minute" };
           else return { state: "failed", reason: "the tool did not answer: check the Nexus address and test again" };
         }
         if (filled(key)) typedKey = key.trim();
         console.log(`${LOG} connect test: connected`);
         return { state: "connected" };
-      },
+      }
     },
     async search(input = {}) {
       const ask = inputOfSearch(input);
-      const r = await run((t) => t.search(ask));
+      const r = await run(t => t.search(ask));
       const people = r.people.map(personOfLight).filter(Boolean);
       const total = r.total;
-      const next = total !== null && ask.start + r.people.length < total && r.people.length > 0 ? Math.floor(ask.start / PAGE_SIZE) + 2 : null;
+      const next =
+        total !== null && ask.start + r.people.length < total && r.people.length > 0
+          ? Math.floor(ask.start / PAGE_SIZE) + 2
+          : null;
       return { people, total, next };
     },
     async getProfile(input) {
       const id = idOf(input);
-      return personOfFull(await run((t) => t.enrich(id)));
+      return personOfFull(await run(t => t.enrich(id)));
     },
     async similar(input) {
       const id = idOf(input);
-      const r = await run((t) => t.similar(id));
-      return { people: r.people.map(personOfLight).filter((p) => p && p.id !== id) };
+      const r = await run(t => t.similar(id));
+      return { people: r.people.map(personOfLight).filter(p => p && p.id !== id) };
     },
     async cost({ action } = {}) {
-      if (!["search", "profile", "similar"].includes(action)) throw new ConnectorError("invalid", "action is search, profile or similar");
+      if (!["search", "profile", "similar"].includes(action))
+        throw new ConnectorError("invalid", "action is search, profile or similar");
       return { amount: 1, unit: UNIT };
-    },
+    }
   };
 }

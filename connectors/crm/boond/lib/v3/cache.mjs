@@ -25,7 +25,7 @@ export function createCache({ ms = CACHE_MS, max = CACHE_MAX } = {}) {
     clear: () => map.clear(),
     get size() {
       return map.size;
-    },
+    }
   };
 }
 

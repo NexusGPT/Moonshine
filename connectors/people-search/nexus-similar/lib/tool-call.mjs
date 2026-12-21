@@ -13,28 +13,47 @@ import { callNexusWith, unwrap } from "../../../_lib/nexus-client/client.mjs";
 const LOG = "[people-search/nexus-similar]";
 const TOOL_FAILED = /Tool endpoint responded with HTTP (\d{3})\b/;
 
-const failure = (action, what, extra = {}) => Object.assign(new Error(`The firm's tool did not answer the action ${action} (${what})`), extra);
+const failure = (action, what, extra = {}) =>
+  Object.assign(new Error(`The firm's tool did not answer the action ${action} (${what})`), extra);
 
 export function toolCall({ key, base, env = process.env, timeoutMs = 60000 }) {
   return async function execute({ toolId, action, input = {}, credentialId }) {
     let body;
     try {
-      body = await callNexusWith({ key, base, env, tag: "similar" }, `/tools/${encodeURIComponent(toolId)}/execute`,
-        { method: "POST", body: { action, input, credentialId }, timeoutMs, label: `the tool action "${action}"`, quiet: true });
+      body = await callNexusWith({ key, base, env, tag: "similar" }, `/tools/${encodeURIComponent(toolId)}/execute`, {
+        method: "POST",
+        body: { action, input, credentialId },
+        timeoutMs,
+        label: `the tool action "${action}"`,
+        quiet: true
+      });
     } catch (e) {
       const err = e?.nexusBody && typeof e.nexusBody === "object" ? e.nexusBody.error : null;
-      const m = err && err.code === "EXTERNAL_TOOL_EXECUTION_FAILED" ? TOOL_FAILED.exec(String(err.message ?? "")) : null;
+      const m =
+        err && err.code === "EXTERNAL_TOOL_EXECUTION_FAILED" ? TOOL_FAILED.exec(String(err.message ?? "")) : null;
       if (m) {
         const toolStatus = Number(m[1]);
         console.error(`${LOG} ${action}: tool status ${toolStatus}`);
-        throw failure(action, `tool status ${toolStatus}`, { toolStatus, ...(toolStatus === 429 ? { rateLimited: true } : {}) });
+        throw failure(action, `tool status ${toolStatus}`, {
+          toolStatus,
+          ...(toolStatus === 429 ? { rateLimited: true } : {})
+        });
       }
-      if (e?.nexusStatus) { console.error(`${LOG} ${action}: http-error ${e.nexusStatus}`); throw failure(action, `http-error ${e.nexusStatus}`); }
+      if (e?.nexusStatus) {
+        console.error(`${LOG} ${action}: http-error ${e.nexusStatus}`);
+        throw failure(action, `http-error ${e.nexusStatus}`);
+      }
       console.error(`${LOG} ${action}: unreachable`);
       throw failure(action, "unreachable");
     }
     const data = unwrap(body);
-    if (!data || typeof data !== "object" || data.success !== true || data.result == null || typeof data.result !== "object") {
+    if (
+      !data ||
+      typeof data !== "object" ||
+      data.success !== true ||
+      data.result == null ||
+      typeof data.result !== "object"
+    ) {
       console.error(`${LOG} ${action}: envelope-not-success`);
       throw failure(action, "envelope-not-success");
     }

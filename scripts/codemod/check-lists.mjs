@@ -12,24 +12,42 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const arg = (n) => process.argv[process.argv.indexOf(n) + 1];
-const seed = arg("--seed"), ref = arg("--ref");
-if (!process.argv.includes("--seed") || !process.argv.includes("--ref")) { console.error("--seed <tree> --ref <commit>"); process.exit(2); }
+const arg = n => process.argv[process.argv.indexOf(n) + 1];
+const seed = arg("--seed"),
+  ref = arg("--ref");
+if (!process.argv.includes("--seed") || !process.argv.includes("--ref")) {
+  console.error("--seed <tree> --ref <commit>");
+  process.exit(2);
+}
 const MARK = "window.O01LISTS = {";
 const ours = readFileSync(join(REPO, "public/app/ui/lists.js"));
-const seedPath = execFileSync("git", ["-C", seed, "ls-tree", "-r", "--name-only", ref], { encoding: "utf8", maxBuffer: 1 << 28 })
-  .split("\n").find((f) => /^public\/[^/]+\/app\/ui\/lists\.js$/.test(f));
+const seedPath = execFileSync("git", ["-C", seed, "ls-tree", "-r", "--name-only", ref], {
+  encoding: "utf8",
+  maxBuffer: 1 << 28
+})
+  .split("\n")
+  .find(f => /^public\/[^/]+\/app\/ui\/lists\.js$/.test(f));
 const theirs = execFileSync("git", ["-C", seed, "show", `${ref}:${seedPath}`], { maxBuffer: 1 << 28 });
-const at = (b) => b.indexOf(Buffer.from("\n" + MARK)) + 1;
+const at = b => b.indexOf(Buffer.from("\n" + MARK)) + 1;
 const tailOk = at(ours) > 0 && at(theirs) > 0 && ours.subarray(at(ours)).equals(theirs.subarray(at(theirs)));
-console.log(`1 bytes from "${MARK}" to the end equal the seed's: ${tailOk ? "yes" : "NO"} (ours ${ours.length - at(ours)} bytes, seed ${theirs.length - at(theirs)} bytes)`);
+console.log(
+  `1 bytes from "${MARK}" to the end equal the seed's: ${tailOk ? "yes" : "NO"} (ours ${ours.length - at(ours)} bytes, seed ${theirs.length - at(theirs)} bytes)`
+);
 const head = ours.subarray(0, at(ours)).toString("utf8");
 const paths = head.match(/[A-Za-z0-9_-]+\/[A-Za-z0-9_./-]+\.(py|mjs|html)/g) || [];
 console.log(`2 paths in the head: ${paths.length}`);
-const keysOf = (buf) => { const box = { window: {} }; vm.createContext(box); vm.runInContext(buf.toString("utf8"), box, { timeout: 5000 }); return Object.keys(box.window.O01LISTS || {}); };
-const want = keysOf(theirs), have = new Set(keysOf(ours));
-const missing = want.filter((k) => !have.has(k));
-console.log(`3 sections of the seed present: ${want.length - missing.length} of ${want.length}${missing.length ? ` (missing: ${missing.join(", ")})` : ""}`);
+const keysOf = buf => {
+  const box = { window: {} };
+  vm.createContext(box);
+  vm.runInContext(buf.toString("utf8"), box, { timeout: 5000 });
+  return Object.keys(box.window.O01LISTS || {});
+};
+const want = keysOf(theirs),
+  have = new Set(keysOf(ours));
+const missing = want.filter(k => !have.has(k));
+console.log(
+  `3 sections of the seed present: ${want.length - missing.length} of ${want.length}${missing.length ? ` (missing: ${missing.join(", ")})` : ""}`
+);
 const pass = [tailOk, paths.length === 0, missing.length === 0 && want.length > 0].filter(Boolean).length;
 console.log(`lists: ${pass} of 3 checks pass`);
 process.exitCode = pass === 3 ? 0 : 1;

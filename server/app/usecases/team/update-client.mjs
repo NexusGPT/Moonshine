@@ -4,12 +4,20 @@
 import { change, refuse } from "./write.mjs";
 import { clientOfMyUnit } from "./scope.mjs";
 
-const FIELDS = [["name", "name"], ["decider", "decider"], ["ownClient", "own_client"]];
+const FIELDS = [
+  ["name", "name"],
+  ["decider", "decider"],
+  ["ownClient", "own_client"]
+];
 
 export async function updateClient({ tx, me, input }) {
   const c = await clientOfMyUnit(tx, me, input.clientId);
   if (input.name !== undefined && input.name.trim().toLowerCase() !== c.name.toLowerCase()) {
-    const dup = await tx.query("select id from client where unit = $1 and lower(name) = lower($2) and id <> $3", [c.unit, input.name.trim(), c.id]);
+    const dup = await tx.query("select id from client where unit = $1 and lower(name) = lower($2) and id <> $3", [
+      c.unit,
+      input.name.trim(),
+      c.id
+    ]);
     if (dup.rows.length) throw refuse("conflict", "This client is already on the list.", "name");
   }
   const changes = [];

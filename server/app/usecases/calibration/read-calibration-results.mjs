@@ -1,11 +1,11 @@
 // Use case: the payload of the screen `calibration-results` (what counts, who moves) for one need.
-import { FACTORS } from '../../../../src/contracts/index.mjs';
-import { orderPeople, markCounts } from '../../domain/ranking/order.mjs';
-import { readNeedData } from './read-need-data.mjs';
-import { fitLevels, readDifferently } from './fit-levels.mjs';
-import { levelsNow, agreementOf } from './levels-now.mjs';
-import { scoresFor } from './recompute-scores.mjs';
-import { withPractice } from './practice.mjs';
+import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { orderPeople, markCounts } from "../../domain/ranking/order.mjs";
+import { readNeedData } from "./read-need-data.mjs";
+import { fitLevels, readDifferently } from "./fit-levels.mjs";
+import { levelsNow, agreementOf } from "./levels-now.mjs";
+import { scoresFor } from "./recompute-scores.mjs";
+import { withPractice } from "./practice.mjs";
 
 /**
  * The rank of each person for a set of level rows: scorePerson, then the ranking's order
@@ -14,11 +14,13 @@ import { withPractice } from './practice.mjs';
  * @param {any[]} levels
  */
 function ranksWith(data, levels) {
-  const marks = new Map(data.realPeople.map((p) => [p.person.id, p.marks]));
-  const rows = scoresFor({ people: data.realPeople, levels }).map((s) => ({
-    personId: s.personId, score: s.value, ...markCounts({ criteria: data.criteria, marks: /** @type {any[]} */ (marks.get(s.personId)) }),
+  const marks = new Map(data.realPeople.map(p => [p.person.id, p.marks]));
+  const rows = scoresFor({ people: data.realPeople, levels }).map(s => ({
+    personId: s.personId,
+    score: s.value,
+    ...markCounts({ criteria: data.criteria, marks: /** @type {any[]} */ (marks.get(s.personId)) })
   }));
-  return new Map(orderPeople(rows).map((r) => [r.personId, { rank: r.rank, score: r.score }]));
+  return new Map(orderPeople(rows).map(r => [r.personId, { rank: r.rank, score: r.score }]));
 }
 
 /**
@@ -35,26 +37,37 @@ export async function readCalibrationResults(db, scope) {
   if (!raw) return null;
   const data = withPractice(raw, new Date());
   const { fit, mapped, answersSaid } = fitLevels(data);
-  const weights = fit.status === 'fitted' ? /** @type {number[]} */ (fit.weights) : null;
+  const weights = fit.status === "fitted" ? /** @type {number[]} */ (fit.weights) : null;
   const sum = weights ? weights.reduce((s, w) => s + w, 0) : 0;
   const now = levelsNow(data.levels);
   const factors = FACTORS.map((factor, i) => ({
     ...now[i],
     answersSaid: /** @type {any} */ (answersSaid[factor]),
     share: weights && sum > 0 ? Math.round((100 * weights[i]) / sum) : 0,
-    informed: fit.status === 'fitted' ? fit.informedFactors.includes(factor) : false,
-    criteria: data.criteria.filter((c) => c.factor === factor),
+    informed: fit.status === "fitted" ? fit.informedFactors.includes(factor) : false,
+    criteria: data.criteria.filter(c => c.factor === factor)
   }));
   const before = ranksWith(data, []);
   const after = ranksWith(data, data.levels);
   const moves = data.realPeople
-    .map((p) => {
+    .map(p => {
       const a = /** @type {{ rank: number, score: number | null }} */ (after.get(p.person.id));
       const { id, firstName, lastName, headline } = p.person;
-      return { person: { id, firstName, lastName, headline }, rank: a.rank, was: /** @type {any} */ (before.get(p.person.id)).rank, score: a.score, marks: p.marks };
+      return {
+        person: { id, firstName, lastName, headline },
+        rank: a.rank,
+        was: /** @type {any} */ (before.get(p.person.id)).rank,
+        score: a.score,
+        marks: p.marks
+      };
     })
     .sort((x, y) => x.rank - y.rank);
-  const calibratedAt = data.scores.map((s) => s.calibratedAt).filter(Boolean).sort().at(-1) ?? null;
+  const calibratedAt =
+    data.scores
+      .map(s => s.calibratedAt)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? null;
   return {
     need: { id: data.needId, ownerMemberId: data.ownerMemberId, clientName: data.clientName },
     fit: mapped.status,
@@ -62,8 +75,8 @@ export async function readCalibrationResults(db, scope) {
     readDifferently: /** @type {any[]} */ (readDifferently({ people: data.people, answers: data.answers, weights })),
     factors,
     moves,
-    movedCount: moves.filter((m) => m.rank !== m.was).length,
+    movedCount: moves.filter(m => m.rank !== m.was).length,
     peopleCount: data.realPeople.length,
-    calibratedAt,
+    calibratedAt
   };
 }

@@ -26,14 +26,17 @@ export function toNeedLine(raw, included) {
     id: `opportunity:${row.id}`,
     title: text(a.title),
     reference: text(a.reference),
-    client: companyRef && companyRef.id !== undefined && companyRef.id !== null ? { id: `company:${companyRef.id}`, name: nameOf(company) } : null,
+    client:
+      companyRef && companyRef.id !== undefined && companyRef.id !== null
+        ? { id: `company:${companyRef.id}`, name: nameOf(company) }
+        : null,
     place: text(a.place),
     start: isoDay(a.startDate),
     startText: isoDay(a.startDate) ? null : startWord(a.startDate),
     received: isoDay(a.creationDate),
     state,
     open: state !== null && OPEN_OPPORTUNITY_STATES.includes(state.code),
-    manager: nameOf(manager) ? { name: nameOf(manager) } : null,
+    manager: nameOf(manager) ? { name: nameOf(manager) } : null
   };
 }
 

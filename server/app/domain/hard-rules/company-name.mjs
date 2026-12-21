@@ -1,5 +1,5 @@
 // One company name compared with another: folded before the comparison.
-import { LEGAL_FORMS } from '../ranking/constants.mjs';
+import { LEGAL_FORMS } from "../ranking/constants.mjs";
 
 /**
  * Folds a company name so that two spellings of one company compare equal.
@@ -9,18 +9,19 @@ import { LEGAL_FORMS } from '../ranking/constants.mjs';
  * @param {string} name
  * @returns {string}
  */
-export const foldCompanyName = (name) => {
+export const foldCompanyName = name => {
   const words = String(name)
-    .normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/['‘’ʼ`´]/g, '')
-    .replace(/&/g, ' and ')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/['‘’ʼ`´]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .split(' ')
+    .split(" ")
     .filter(Boolean);
   while (words.length > 1 && LEGAL_FORMS.includes(words[words.length - 1])) words.pop();
-  return words.join(' ');
+  return words.join(" ");
 };
 
 /**

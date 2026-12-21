@@ -25,13 +25,22 @@ export const LIVE_VAR = "MS_LOGOS_LOOKUP_LIVE";
 export const SWITCH_OFF = `the paid switch of this logo lookup is off on this server: set ${LIVE_VAR} to 1 to let it spend credits; nothing was asked`;
 export const RECORDED_REASON = "no live tool is set on this server: logos come from the recorded invented replies";
 const TEST_QUERY = "Brivane";
-const REASON = { refused: "the tool refused the key or the request", "rate-limited": "the tool asks to wait before the next call", unavailable: "the tool did not answer in time" };
+const REASON = {
+  refused: "the tool refused the key or the request",
+  "rate-limited": "the tool asks to wait before the next call",
+  unavailable: "the tool did not answer in time"
+};
 
 export default function create({ settings = null, env = process.env, execute, fetchPicture } = {}) {
   const live = typeof execute === "function" || env?.[LIVE_VAR] === "1";
   /* the server loads every connector with its settings: there, a switch that is off answers not-connected, never the recorded replies */
   const off = !live && settings != null;
-  const toolOf = (e = env) => (typeof execute === "function" ? { execute, fetchPicture: fetchPicture ?? (async () => null) } : live ? liveTool(e) : recordedTool());
+  const toolOf = (e = env) =>
+    typeof execute === "function"
+      ? { execute, fetchPicture: fetchPicture ?? (async () => null) }
+      : live
+        ? liveTool(e)
+        : recordedTool();
   const tool = toolOf();
   return {
     label: LABEL,
@@ -39,14 +48,15 @@ export default function create({ settings = null, env = process.env, execute, fe
       async test({ key } = {}) {
         if (!live) return { state: "failed", reason: RECORDED_REASON };
         const k = keyFor({ typed: key, env: env?.NEXUS_API_KEY });
-        const t = k.source === "connections" && typeof execute !== "function" ? toolOf({ ...env, NEXUS_API_KEY: k.key }) : tool;
+        const t =
+          k.source === "connections" && typeof execute !== "function" ? toolOf({ ...env, NEXUS_API_KEY: k.key }) : tool;
         try {
           await callTool(t.execute, ACTIONS.lookup, { query: TEST_QUERY });
           return { state: "connected" };
         } catch (e) {
           return { state: "failed", reason: REASON[e?.code] ?? REASON.unavailable };
         }
-      },
+      }
     },
     async find(input) {
       const company = typeof input?.company === "string" ? input.company.trim() : "";
@@ -54,6 +64,6 @@ export default function create({ settings = null, env = process.env, execute, fe
       if (off) throw new ConnectorError("not-connected", SWITCH_OFF);
       const out = await findLogo({ company }, tool);
       return live ? out : { ...out, via: `${out.via} (recorded invented replies)` };
-    },
+    }
   };
 }

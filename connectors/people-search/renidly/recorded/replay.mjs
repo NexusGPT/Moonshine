@@ -16,19 +16,25 @@ export function recorded(file) {
 export function reply(route, query = {}) {
   if (route === "/people/search") {
     if (query.title === NOBODY) return { status: 200, body: recorded("people-search-nobody.json") };
-    return { status: 200, body: recorded(query.cursor === "c2" ? "people-search-page2.json" : "people-search-page1.json") };
+    return {
+      status: 200,
+      body: recorded(query.cursor === "c2" ? "people-search-page2.json" : "people-search-page1.json")
+    };
   }
   if (route === "/people/profile") {
     const rec = recorded("profile-ysolde-vantreck.json");
-    return query.id === rec.data.id || query.handle === rec.data.handle ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
+    return query.id === rec.data.id || query.handle === rec.data.handle
+      ? { status: 200, body: rec }
+      : { status: 404, body: recorded("error-404.json") };
   }
   return { status: 404, body: { success: false, statusCode: 404, message: "no route", errors: null } };
 }
 
 /** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests). */
 export function replayFetch(base) {
-  return async (url) => {
-    const u = new URL(url), route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
+  return async url => {
+    const u = new URL(url),
+      route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
     const { status, body } = reply(route, Object.fromEntries(u.searchParams));
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   };

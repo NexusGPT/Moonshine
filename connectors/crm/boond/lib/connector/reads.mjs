@@ -34,7 +34,8 @@ const MAX_HISTORY = 50;
 /** The page asked by `after`: 1 without it; a whole number 1 to MAX_PAGE as text, else invalid. */
 export function pageOf(after) {
   if (after === undefined || after === null) return 1;
-  if (!/^[1-9]\d{0,3}$/.test(String(after)) || Number(after) > MAX_PAGE) throw new ConnectorError("invalid", "after is the next of the page before");
+  if (!/^[1-9]\d{0,3}$/.test(String(after)) || Number(after) > MAX_PAGE)
+    throw new ConnectorError("invalid", "after is the next of the page before");
   return Number(after);
 }
 const nextOf = (page, total) => (page * MAX_ROWS < total && page < MAX_PAGE ? String(page + 1) : null);
@@ -49,7 +50,7 @@ export function connectorError(e, signal = {}) {
   return new ConnectorError("unavailable");
 }
 
-const day = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+const day = v => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
 /** "YYYY-MM-DDThh:mm" from a CRM time ("2026-11-20T10:30:00+0100" or "2026-10-03 14:00:00"), a day at 00:00, else null. */
 export function isoTimeOf(v) {
   const m = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}))?/.exec(typeof v === "string" ? v : "");
@@ -61,10 +62,11 @@ function toNeed(line, description = null) {
     id: line.id,
     title: line.title ?? line.reference ?? line.id,
     client: line.client ? { id: line.client.id, name: line.client.name ?? "" } : null,
-    state: line.state && Object.hasOwn(OPPORTUNITY_STATE, line.state.code) ? STATE[line.state.code] ?? "closed" : "closed",
+    state:
+      line.state && Object.hasOwn(OPPORTUNITY_STATE, line.state.code) ? (STATE[line.state.code] ?? "closed") : "closed",
     openedOn: day(line.received),
     owner: line.manager?.name ?? null,
-    description,
+    description
   };
 }
 
@@ -78,7 +80,7 @@ export function toPerson(line, { email = null, positions = [], history = [] } = 
     location: location || null,
     skills: line.skills,
     positions,
-    history,
+    history
   };
 }
 
@@ -86,8 +88,10 @@ export async function listNeeds(deps, { state = "open", after } = {}) {
   try {
     const page = pageOf(after);
     const { total, needs } = await readNeeds(deps, { state: state === "all" ? "all" : "open", q: null, page });
-    return { items: needs.map((n) => toNeed(n)), next: nextOf(page, total) };
-  } catch (e) { throw connectorError(e, deps.signal); }
+    return { items: needs.map(n => toNeed(n)), next: nextOf(page, total) };
+  } catch (e) {
+    throw connectorError(e, deps.signal);
+  }
 }
 
 export async function getNeed(deps, { id } = {}) {
@@ -95,29 +99,47 @@ export async function getNeed(deps, { id } = {}) {
   try {
     const need = await readNeed(deps, id);
     return toNeed(need, need.text ?? null);
-  } catch (e) { throw connectorError(e, deps.signal); }
+  } catch (e) {
+    throw connectorError(e, deps.signal);
+  }
 }
 
 export async function listPeople(deps, { query, after } = {}) {
   try {
     const page = pageOf(after);
     const q = text(query);
-    const a = await callCrm(deps, "searchCandidates", { sort: "updateDate", order: "desc", page, maxResults: MAX_ROWS, ...(q ? { keywords: q, keywordsType: "fullName" } : {}) });
+    const a = await callCrm(deps, "searchCandidates", {
+      sort: "updateDate",
+      order: "desc",
+      page,
+      maxResults: MAX_ROWS,
+      ...(q ? { keywords: q, keywordsType: "fullName" } : {})
+    });
     const rows = listOf(a.data, "people");
-    const items = rows.slice(0, MAX_ROWS).map((r) => toPersonLine(r, "candidate", a.included)).filter((l) => l.name).map((l) => toPerson(l));
+    const items = rows
+      .slice(0, MAX_ROWS)
+      .map(r => toPersonLine(r, "candidate", a.included))
+      .filter(l => l.name)
+      .map(l => toPerson(l));
     return { items, next: nextOf(page, totalOf(a.meta, rows)) };
-  } catch (e) { throw connectorError(e, deps.signal); }
+  } catch (e) {
+    throw connectorError(e, deps.signal);
+  }
 }
 
 /** The history of one person, newest first, at most 50 lines. */
 export async function historyOf(deps, kind, crmId) {
   const a = await callCrm(deps, ACTIONS_OF[kind], { id: crmId });
   return listOf(a.data, "history")
-    .map((raw) => {
+    .map(raw => {
       const r = checked(raw, "action").attributes;
-      return { at: isoTimeOf(r.startDate) ?? isoTimeOf(r.creationDate), kind: ACTION_TYPE[kind][Number(r.typeOf)] ?? "Other", text: text(r.text) ?? "" };
+      return {
+        at: isoTimeOf(r.startDate) ?? isoTimeOf(r.creationDate),
+        kind: ACTION_TYPE[kind][Number(r.typeOf)] ?? "Other",
+        text: text(r.text) ?? ""
+      };
     })
-    .filter((h) => h.at)
+    .filter(h => h.at)
     .sort((x, y) => y.at.localeCompare(x.at))
     .slice(0, MAX_HISTORY);
 }
@@ -128,21 +150,43 @@ export async function getPerson(deps, { id } = {}) {
   try {
     const p = await readPerson(deps, id);
     if (!p.name) throw new ConnectorError("not-found");
-    const positions = p.positions.map((x) => ({ title: x.title ?? "", company: x.company ?? null, from: day(x.from), to: day(x.to) }));
+    const positions = p.positions.map(x => ({
+      title: x.title ?? "",
+      company: x.company ?? null,
+      from: day(x.from),
+      to: day(x.to)
+    }));
     return toPerson(p, { email: p.email ?? null, positions, history: await historyOf(deps, m[1], m[2]) });
-  } catch (e) { throw connectorError(e, deps.signal); }
+  } catch (e) {
+    throw connectorError(e, deps.signal);
+  }
 }
 
 export async function listClients(deps, { after } = {}) {
   try {
     const page = pageOf(after);
-    const a = await callCrm(deps, "searchCompanies", { sort: "creationDate", order: "desc", page, maxResults: MAX_ROWS });
+    const a = await callCrm(deps, "searchCompanies", {
+      sort: "creationDate",
+      order: "desc",
+      page,
+      maxResults: MAX_ROWS
+    });
     const rows = listOf(a.data, "clients");
-    const items = rows.slice(0, MAX_ROWS).map((raw) => {
-      const row = checked(raw, "company");
-      const c = row.attributes;
-      return { id: `company:${row.id}`, name: text(c.name), site: text(c.website), own: Number(c.state) === CLIENT_COMPANY_STATE };
-    }).filter((c) => c.name);
+    const items = rows
+      .slice(0, MAX_ROWS)
+      .map(raw => {
+        const row = checked(raw, "company");
+        const c = row.attributes;
+        return {
+          id: `company:${row.id}`,
+          name: text(c.name),
+          site: text(c.website),
+          own: Number(c.state) === CLIENT_COMPANY_STATE
+        };
+      })
+      .filter(c => c.name);
     return { items, next: nextOf(page, totalOf(a.meta, rows)) };
-  } catch (e) { throw connectorError(e, deps.signal); }
+  } catch (e) {
+    throw connectorError(e, deps.signal);
+  }
 }

@@ -29,7 +29,9 @@ export const LIMITS = Object.freeze({ id: 200, after: 500 });
 const fromSettings = async () => (await currentConnectors(loadSettings())).crm.connector;
 let connectorOf = fromSettings;
 /** Tests: the connector the routes use (a function answering it); null puts back the installation's. */
-export function wireCrmViews(fn) { connectorOf = typeof fn === "function" ? fn : fromSettings; }
+export function wireCrmViews(fn) {
+  connectorOf = typeof fn === "function" ? fn : fromSettings;
+}
 
 async function caller(ctx) {
   const c = await resolveCaller(ctx);
@@ -37,23 +39,35 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
-const log = (ctx, route, code, counts = {}) => console.info(`${LOG} req=${ctx.requestId} ${route}: ${code}${Object.entries(counts).map(([k, v]) => ` ${k}=${v}`).join("")}`);
+const log = (ctx, route, code, counts = {}) =>
+  console.info(
+    `${LOG} req=${ctx.requestId} ${route}: ${code}${Object.entries(counts)
+      .map(([k, v]) => ` ${k}=${v}`)
+      .join("")}`
+  );
 
 /** The views of the connector checked by the contract: { connector, views } or { connector?, views: [], error }. */
 async function viewsOf(ctx, route) {
   let c;
-  try { c = await connectorOf(); } catch (e) {
+  try {
+    c = await connectorOf();
+  } catch (e) {
     log(ctx, route, "not-loaded");
     return { views: [], error: "unavailable" };
   }
   if (!c || typeof c.views !== "function") return { connector: c, views: [] };
   let out;
-  try { out = await c.views({}); } catch (e) {
+  try {
+    out = await c.views({});
+  } catch (e) {
     log(ctx, route, `views-${e?.code ?? "error"}`);
     return { connector: c, views: [], error: e?.code ?? "unavailable" };
   }
   const p = F.views.output.safeParse(out);
-  if (!p.success) { log(ctx, route, "views-wrong-shape"); return { connector: c, views: [], error: "unavailable" }; }
+  if (!p.success) {
+    log(ctx, route, "views-wrong-shape");
+    return { connector: c, views: [], error: "unavailable" };
+  }
   return { connector: c, views: p.data };
 }
 
@@ -63,32 +77,45 @@ function viewQuery(ctx) {
   if (typeof id !== "string" || !id.trim()) ctx.fail("invalid", "id is the id of a view", "id");
   if (id.length > LIMITS.id) ctx.fail("invalid", `id is at most ${LIMITS.id} characters`, "id");
   const after = ctx.query.get("after");
-  if (after !== null && (after === "" || after.length > LIMITS.after)) ctx.fail("invalid", `after is the next of the page before, 1 to ${LIMITS.after} characters`, "after");
+  if (after !== null && (after === "" || after.length > LIMITS.after))
+    ctx.fail("invalid", `after is the next of the page before, 1 to ${LIMITS.after} characters`, "after");
   return { id: id.trim(), after: after ?? undefined };
 }
 
 /** A person of a view as a list line: the contract's person with no mail and no history. */
-const lineOf = ({ id, name, headline, location, skills, positions }) => ({ id, name, headline, location, skills, positions });
+const lineOf = ({ id, name, headline, location, skills, positions }) => ({
+  id,
+  name,
+  headline,
+  location,
+  skills,
+  positions
+});
 
 export const routes = [
   {
-    method: "GET", path: `${BASE}/views`,
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/views`,
+    handler: async ctx => {
       await caller(ctx);
       const r = await viewsOf(ctx, "views");
       if (!r.error) log(ctx, "views", "ok", { views: r.views.length });
       return { views: r.views, ...(r.error ? { error: r.error } : {}) };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/view`,
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/view`,
+    handler: async ctx => {
       await caller(ctx);
       const q = viewQuery(ctx);
       const r = await viewsOf(ctx, "view");
       if (r.error) ctx.fail("unavailable", "the CRM did not answer: try again in a moment");
-      const view = r.views.find((v) => v.id === q.id);
-      if (!view || typeof r.connector?.viewPeople !== "function") { log(ctx, "view", "not-found"); ctx.fail("not-found", "the CRM offers no view of this id", "id"); }
+      const view = r.views.find(v => v.id === q.id);
+      if (!view || typeof r.connector?.viewPeople !== "function") {
+        log(ctx, "view", "not-found");
+        ctx.fail("not-found", "the CRM offers no view of this id", "id");
+      }
       let out;
       try {
         out = await r.connector.viewPeople(q.after === undefined ? { id: view.id } : { id: view.id, after: q.after });
@@ -99,9 +126,12 @@ export const routes = [
         ctx.fail("unavailable", "the CRM did not answer: try again in a moment");
       }
       const p = F.viewPeople.output.safeParse(out);
-      if (!p.success) { log(ctx, "view", "wrong-shape"); ctx.fail("unavailable", "the CRM answered the people of the view in a wrong shape"); }
+      if (!p.success) {
+        log(ctx, "view", "wrong-shape");
+        ctx.fail("unavailable", "the CRM answered the people of the view in a wrong shape");
+      }
       log(ctx, "view", "ok", { returned: p.data.items.length, more: p.data.next ? 1 : 0 });
       return { view, people: p.data.items.map(lineOf), next: p.data.next };
-    },
-  },
+    }
+  }
 ];

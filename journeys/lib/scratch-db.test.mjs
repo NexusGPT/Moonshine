@@ -23,12 +23,17 @@ async function startRun() {
     const d = await m.testScratchDb({ prefix: ${JSON.stringify(PREFIX)} });
     console.log("made " + d.name);
     setInterval(() => {}, 1000);`;
-  const child = spawn(process.execPath, ["--input-type=module", "-e", code], { env: process.env, stdio: ["ignore", "pipe", "inherit"] });
+  const child = spawn(process.execPath, ["--input-type=module", "-e", code], {
+    env: process.env,
+    stdio: ["ignore", "pipe", "inherit"]
+  });
   let out = "";
-  child.stdout.on("data", (d) => { out += d; });
+  child.stdout.on("data", d => {
+    out += d;
+  });
   while (!/made (\S+)/.test(out)) {
     if (child.exitCode !== null) throw new Error(`the run ended before it made its database (exit ${child.exitCode})`);
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise(r => setTimeout(r, 50));
   }
   return { child, name: /made (\S+)/.exec(out)[1] };
 }
@@ -36,7 +41,11 @@ async function startRun() {
 async function admin(sql) {
   const c = new (pgModule().Client)({ connectionString: ADMIN });
   await c.connect();
-  try { await c.query(sql); } finally { await c.end(); }
+  try {
+    await c.query(sql);
+  } finally {
+    await c.end();
+  }
 }
 
 const listed = () => listScratch({ adminUrl: ADMIN, prefix: PREFIX });

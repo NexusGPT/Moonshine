@@ -19,4 +19,4 @@ Turns one recruiter text (English, French or Dutch) into a list of proposed rule
 | `no-requirement` | a thank-you text: no proposal, one left_out line |
 | `instruction-only` | a sentence addressed to an AI: two empty lists |
 
-Every `expected` formula passes `validateProposal` (shape, then a run by `public/app/ui/decide.js`), and every source is an exact piece of its text. `npm run cases -- write-rule` runs them.
+Every `expected` formula passes `validateProposal` (shape, then a run by `public/app/ui/decide.js`), and every source is an exact piece of its text. `pnpm run cases write-rule` runs them.

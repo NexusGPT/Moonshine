@@ -12,4 +12,4 @@ export function keyFor({ typed, env } = {}) {
 }
 
 /** The last 4 characters a screen may show of a key (the Connect kit's key box). */
-export const last4 = (key) => (typeof key === "string" && key.length >= 8 ? key.slice(-4) : null);
+export const last4 = key => (typeof key === "string" && key.length >= 8 ? key.slice(-4) : null);

@@ -9,34 +9,97 @@ import { parseActionInput } from "../../../../../src/contracts/index.mjs";
 import { callbackUnreachable } from "../config.mjs";
 import { requestSignIn } from "../index.mjs";
 
-const SET = { APP_UNIPILE_DSN: "https://api.example.com:443", APP_UNIPILE_API_KEY: "invented", APP_UNIPILE_NOTIFY_SECRET: "invented" };
+const SET = {
+  APP_UNIPILE_DSN: "https://api.example.com:443",
+  APP_UNIPILE_API_KEY: "invented",
+  APP_UNIPILE_NOTIFY_SECRET: "invented"
+};
 
 test("the callback cannot reach this app from this machine or a private network, unless a public address is set", () => {
-  for (const o of ["http://localhost:8080", "http://127.0.0.1:3000", "http://[::1]:8080", "http://192.168.1.20", "http://10.0.0.5:80", "http://172.20.0.2", "http://moonshine.local",
-    "http://[fd12:3456:789a::1]:8080", "http://[fc00::5]", "http://[fe80::1]", "http://[FEBF::9]", "http://[::]"]) {
+  for (const o of [
+    "http://localhost:8080",
+    "http://127.0.0.1:3000",
+    "http://[::1]:8080",
+    "http://192.168.1.20",
+    "http://10.0.0.5:80",
+    "http://172.20.0.2",
+    "http://moonshine.local",
+    "http://[fd12:3456:789a::1]:8080",
+    "http://[fc00::5]",
+    "http://[fe80::1]",
+    "http://[FEBF::9]",
+    "http://[::]"
+  ]) {
     assert.equal(callbackUnreachable(o, {}), true, o);
     assert.equal(callbackUnreachable(o, { APP_PUBLIC_URL: "https://app.example.com" }), false, o);
   }
-  for (const o of ["https://app.example.com", "http://172.32.0.1", "https://moonshine.example.org:8443", "http://[2001:db8::1]", "http://[fec0::1]", "http://[fc::1]"]) assert.equal(callbackUnreachable(o, {}), false, o);
+  for (const o of [
+    "https://app.example.com",
+    "http://172.32.0.1",
+    "https://moonshine.example.org:8443",
+    "http://[2001:db8::1]",
+    "http://[fec0::1]",
+    "http://[fc::1]"
+  ])
+    assert.equal(callbackUnreachable(o, {}), false, o);
 });
 
 test("a sign-in whose callback could never arrive is refused, field origin, before any statement or request", async () => {
-  const db = { query: async () => { throw new Error("a statement was made"); }, transaction: async () => { throw new Error("a statement was made"); } };
-  const unipile = { requestSignInLink: async () => { throw new Error("Unipile was asked"); } };
-  await assert.rejects(requestSignIn(db, { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", env: SET }, { unipile, publish() {} }),
-    (e) => e.code === "unavailable" && e.field === "origin" && /APP_PUBLIC_URL/.test(e.message));
+  const db = {
+    query: async () => {
+      throw new Error("a statement was made");
+    },
+    transaction: async () => {
+      throw new Error("a statement was made");
+    }
+  };
+  const unipile = {
+    requestSignInLink: async () => {
+      throw new Error("Unipile was asked");
+    }
+  };
+  await assert.rejects(
+    requestSignIn(
+      db,
+      { memberId: "member-lena", product: "LinkedIn", origin: "http://localhost:8080", env: SET },
+      { unipile, publish() {} }
+    ),
+    e => e.code === "unavailable" && e.field === "origin" && /APP_PUBLIC_URL/.test(e.message)
+  );
 });
 
 test("a request that came to a public host signs in as before: the callback names that host", async () => {
   const rows = [];
   const query = async (sql, p) => {
     if (sql.startsWith("select * from connection where member_id")) return { rows: [...rows] };
-    rows.push({ id: p[0], memberId: p[1], provider: p[2], product: p[3], messagingAccountId: null, state: "not connected", sample: false });
+    rows.push({
+      id: p[0],
+      memberId: p[1],
+      provider: p[2],
+      product: p[3],
+      messagingAccountId: null,
+      state: "not connected",
+      sample: false
+    });
     return { rows: [rows.at(-1)] };
   };
   let asked = null;
-  const unipile = { requestSignInLink: async (input) => { asked = input; return { url: "https://example.com/hosted/invented", expiresAt: "2026-12-19T12:30:00Z", product: input.product, kind: "create" }; } };
-  const r = await requestSignIn({ query, transaction: (fn) => fn({ query }) }, { memberId: "member-lena", product: "LinkedIn", origin: "https://moonshine.example.org", env: SET }, { unipile, publish() {} });
+  const unipile = {
+    requestSignInLink: async input => {
+      asked = input;
+      return {
+        url: "https://example.com/hosted/invented",
+        expiresAt: "2026-12-19T12:30:00Z",
+        product: input.product,
+        kind: "create"
+      };
+    }
+  };
+  const r = await requestSignIn(
+    { query, transaction: fn => fn({ query }) },
+    { memberId: "member-lena", product: "LinkedIn", origin: "https://moonshine.example.org", env: SET },
+    { unipile, publish() {} }
+  );
   assert.equal(r.link.url, "https://example.com/hosted/invented");
   assert.match(asked.notifyUrl, /^https:\/\/moonshine\.example\.org\/api\/connections\/unipile-notify\?c=/);
   assert.equal(asked.memberId, "member-lena");
@@ -44,5 +107,8 @@ test("a request that came to a public host signs in as before: the callback name
 
 test("the sign-in action takes the product only: a member named by the page is refused", () => {
   assert.equal(parseActionInput("connect-connection", { product: "LinkedIn" }).success, true);
-  assert.equal(parseActionInput("connect-connection", { product: "LinkedIn", memberId: "member-other" }).success, false);
+  assert.equal(
+    parseActionInput("connect-connection", { product: "LinkedIn", memberId: "member-other" }).success,
+    false
+  );
 });

@@ -30,8 +30,12 @@ describe("name scan", () => {
   before(() => {
     tmp = mkdtempSync(join(tmpdir(), "app-name-scan-"));
     tree = join(tmp, "tree");
-    for (const d of ["server/app/seed", "journeys", "src/app", "elsewhere"]) mkdirSync(join(tree, d), { recursive: true });
-    writeFileSync(join(tree, "server/app/seed/a.mjs"), "const x = 1;\n// planted: Zéphyrine Qollowbeek-Dartmund here\n");
+    for (const d of ["server/app/seed", "journeys", "src/app", "elsewhere"])
+      mkdirSync(join(tree, d), { recursive: true });
+    writeFileSync(
+      join(tree, "server/app/seed/a.mjs"),
+      "const x = 1;\n// planted: Zéphyrine Qollowbeek-Dartmund here\n"
+    );
     writeFileSync(join(tree, "journeys/b.ts"), "nothing\n");
     writeFileSync(join(tree, "src/app/c.tsx"), "line one\nline two QUENTIN VARLAMOUX-TESSE\n");
     writeFileSync(join(tree, "elsewhere/d.txt"), "Orvald Pennymarck\n");
@@ -54,7 +58,8 @@ describe("name scan", () => {
     assert.match(r.text, /hit: server\/app\/seed\/a\.mjs:2/);
     assert.match(r.text, /hit: src\/app\/c\.tsx:2/);
     assert.match(r.text, /files read: 3, hits: 2/);
-    for (const w of ["zephyrine", "Zéphyrine", "Varlamoux", "VARLAMOUX", "qollowbeek"]) assert.ok(!r.text.includes(w), `printed ${w}`);
+    for (const w of ["zephyrine", "Zéphyrine", "Varlamoux", "VARLAMOUX", "qollowbeek"])
+      assert.ok(!r.text.includes(w), `printed ${w}`);
   });
 
   it("passes on a clean tree, ignores folders outside the three, and a part of a word is no hit", () => {

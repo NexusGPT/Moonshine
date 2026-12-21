@@ -4,4 +4,4 @@
 import { journeyBase } from "./common.mjs";
 import { castClients } from "../builders/judged.mjs";
 
-export const build = (now) => [...journeyBase(now), ...castClients()];
+export const build = now => [...journeyBase(now), ...castClients()];

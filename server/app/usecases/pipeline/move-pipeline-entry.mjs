@@ -13,35 +13,40 @@ import { PRESENTED_MAX, THIRD_PRESENTATION_REFUSAL } from "../../../../src/contr
 const PRESENTING = ["Presented", "Accepted"];
 
 export async function movePipelineEntry({ db, me, input, now }) {
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     const found = await tx.query("select need_id from pipeline_entry where id = $1", [input.entryId]);
     if (!found.rows[0]) refuse("not-found", "This card no longer exists.", "entryId");
     const { rows } = await tx.query(
       "select id, person_id, need_id, member_id, stage, stage_dates, interview_at from pipeline_entry where need_id = $1 order by id for update",
-      [found.rows[0].needId],
+      [found.rows[0].needId]
     );
-    const entry = rows.find((r) => r.id === input.entryId);
+    const entry = rows.find(r => r.id === input.entryId);
     if (!entry) refuse("not-found", "This card no longer exists.", "entryId");
-    if (entry.memberId !== me.member.id && me.role !== "partner") refuse("forbidden", "Only the member who follows this person, or a partner, moves this card.", "entryId");
+    if (entry.memberId !== me.member.id && me.role !== "partner")
+      refuse("forbidden", "Only the member who follows this person, or a partner, moves this card.", "entryId");
     if (PRESENTING.includes(input.stage) && !PRESENTING.includes(entry.stage)) {
-      const presented = rows.filter((r) => r.id !== entry.id && PRESENTING.includes(r.stage)).length;
+      const presented = rows.filter(r => r.id !== entry.id && PRESENTING.includes(r.stage)).length;
       if (presented >= PRESENTED_MAX) refuse("refused", THIRD_PRESENTATION_REFUSAL, "stage");
     }
     const stageDates = entry.stage === input.stage ? entry.stageDates : { ...entry.stageDates, [input.stage]: now };
     const interviewAt = input.interviewAt === undefined ? entry.interviewAt : input.interviewAt;
     await tx.query(
       "update pipeline_entry set stage = $2, stage_dates = $3::jsonb, interview_at = $4::timestamptz where id = $1",
-      [entry.id, input.stage, JSON.stringify(stageDates), interviewAt],
+      [entry.id, input.stage, JSON.stringify(stageDates), interviewAt]
     );
     const changes = [];
     if (entry.stage !== input.stage) {
       changes.push(change("pipeline-entry", entry.id, "stage", entry.stage, input.stage));
       changes.push(change("pipeline-entry", entry.id, "stageDates", entry.stageDates, stageDates));
     }
-    if (entry.interviewAt !== interviewAt) changes.push(change("pipeline-entry", entry.id, "interviewAt", entry.interviewAt, interviewAt));
+    if (entry.interviewAt !== interviewAt)
+      changes.push(change("pipeline-entry", entry.id, "interviewAt", entry.interviewAt, interviewAt));
     return {
-      id: entry.id, entry: { ...entry, stage: input.stage }, from: entry.stage, changes,
-      notify: [...new Set([me.member.id, entry.memberId])],
+      id: entry.id,
+      entry: { ...entry, stage: input.stage },
+      from: entry.stage,
+      changes,
+      notify: [...new Set([me.member.id, entry.memberId])]
     };
   });
 }

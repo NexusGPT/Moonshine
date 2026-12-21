@@ -14,9 +14,21 @@ select me.id as member_id, me.name, me.team_id,
        (select count(*)::int from onboarding_step s where s.member_id = me.id and s.status <> 'open') as finished_steps
   from me`;
 
-export const signedOut = () => ({ access: "signed out", name: null, email: null, next: null, openSteps: ONBOARDING_STEPS.length });
+export const signedOut = () => ({
+  access: "signed out",
+  name: null,
+  email: null,
+  next: null,
+  openSteps: ONBOARDING_STEPS.length
+});
 
-export const noAccess = (email) => ({ access: "no access", name: null, email, next: null, openSteps: ONBOARDING_STEPS.length });
+export const noAccess = email => ({
+  access: "no access",
+  name: null,
+  email,
+  next: null,
+  openSteps: ONBOARDING_STEPS.length
+});
 
 export async function readSignin(db, caller) {
   const { rows } = await db.query(SIGNIN_SQL, [caller.userId]);
@@ -27,6 +39,6 @@ export async function readSignin(db, caller) {
     name: row?.name ?? null,
     email: caller.email,
     next: !row || openSteps > 0 ? "onboarding" : "home",
-    openSteps,
+    openSteps
   };
 }

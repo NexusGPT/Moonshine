@@ -6,5 +6,9 @@
 import { contactRules } from "./contact-rules.mjs";
 
 export const routes = [
-  { method: "GET", path: "/api/v3/rules/contact", handler: async (ctx) => contactRules({ db: ctx.db, settings: ctx.settings }) },
+  {
+    method: "GET",
+    path: "/api/v3/rules/contact",
+    handler: async ctx => contactRules({ db: ctx.db, settings: ctx.settings })
+  }
 ];

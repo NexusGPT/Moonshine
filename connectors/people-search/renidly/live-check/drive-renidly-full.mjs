@@ -15,8 +15,14 @@ if (s.people.length) {
   shaped("getProfile", p);
   check("getProfile() answers the person asked", p.id === s.people[0].id);
   check("no picture address is kept", !/\.(jpe?g|png|webp|gif)(\?|"|$)/i.test(JSON.stringify(p)));
-  console.log(`read: ${p.positions.length} positions, ${p.education.length} schools, ${p.skills.length} skills, ${p.languages.length} languages`);
+  console.log(
+    `read: ${p.positions.length} positions, ${p.education.length} schools, ${p.skills.length} skills, ${p.languages.length} languages`
+  );
 }
-try { await c.getProfile({ id: "no-such-profile" }); check("an unknown id throws not-found", false, "it answered"); }
-catch (e) { check("an unknown id throws not-found", e.code === "not-found", e.code); }
+try {
+  await c.getProfile({ id: "no-such-profile" });
+  check("an unknown id throws not-found", false, "it answered");
+} catch (e) {
+  check("an unknown id throws not-found", e.code === "not-found", e.code);
+}
 end();

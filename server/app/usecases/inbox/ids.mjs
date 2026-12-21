@@ -8,4 +8,4 @@ export const threadIdFor = (connectionId, personId, channel) => `thr-${h(connect
 /** One message per account and Unipile id (the unique key message_connection_provider_message_id_key). */
 export const messageIdFor = (connectionId, providerMessageId) => `msg-${h(connectionId, providerMessageId)}`;
 /** One source row per incoming thread. */
-export const sourceIdFor = (threadId) => `src-${h(threadId)}`;
+export const sourceIdFor = threadId => `src-${h(threadId)}`;

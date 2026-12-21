@@ -32,20 +32,44 @@ export async function saveDecision(tx, { memberId, input, now }) {
   const who = await resolvePoolPerson(tx, input.personId, now);
   if (!who) throw new PeopleRefusal("not-found", `Nobody in ${productName()} has the id ${input.personId}`, "personId");
   const on = (await tx.query(ON_LIST_SQL, [need.id, who.personId, need.unit])).rows[0];
-  if (!on.listed && !on.crmOfUnit) throw new PeopleRefusal("refused", "This person is not on the list of this need", "personId");
-  if (on.ruledOutId) throw new PeopleRefusal("refused", "This person is ruled out for this need. Bring this person back first.", "personId");
+  if (!on.listed && !on.crmOfUnit)
+    throw new PeopleRefusal("refused", "This person is not on the list of this need", "personId");
+  if (on.ruledOutId)
+    throw new PeopleRefusal(
+      "refused",
+      "This person is ruled out for this need. Bring this person back first.",
+      "personId"
+    );
 
   const previous = (await tx.query(LAST_SQL, [need.id, who.personId])).rows[0]?.kind ?? null;
   const decisionId = `dec-${randomUUID()}`;
-  await tx.query(INSERT_DECISION, [decisionId, need.id, who.personId, memberId, input.kind, input.reason, now, need.sample]);
+  await tx.query(INSERT_DECISION, [
+    decisionId,
+    need.id,
+    who.personId,
+    memberId,
+    input.kind,
+    input.reason,
+    now,
+    need.sample
+  ]);
   const changes = [
     ...who.created,
-    { record: "decision", id: decisionId, field: "kind", before: previous, after: input.kind },
+    { record: "decision", id: decisionId, field: "kind", before: previous, after: input.kind }
   ];
   let entry = null;
   if (input.kind === "keep") {
     const entryId = `pe-${randomUUID()}`;
-    const made = (await tx.query(INSERT_ENTRY, [entryId, who.personId, need.id, memberId, JSON.stringify({ Sourced: now }), need.sample])).rows[0];
+    const made = (
+      await tx.query(INSERT_ENTRY, [
+        entryId,
+        who.personId,
+        need.id,
+        memberId,
+        JSON.stringify({ Sourced: now }),
+        need.sample
+      ])
+    ).rows[0];
     if (made) {
       entry = { id: entryId, created: true };
       changes.push({ record: "pipeline-entry", id: entryId, field: "stage", before: null, after: "Sourced" });

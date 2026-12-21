@@ -2,8 +2,14 @@
   "description": "The list a recruiter works from: the role title, the criteria on the person, the supplier conditions and the questions for the client.",
   "type": "object",
   "properties": {
-    "noNeed": { "type": "boolean", "description": "True only when the text asks for no person; then title is null and every list is empty." },
-    "title": { "type": ["string", "null"], "description": "Short English role title, at most 6 words, Title Case, no client name; null when noNeed." },
+    "noNeed": {
+      "type": "boolean",
+      "description": "True only when the text asks for no person; then title is null and every list is empty."
+    },
+    "title": {
+      "type": ["string", "null"],
+      "description": "Short English role title, at most 6 words, Title Case, no client name; null when noNeed."
+    },
     "criteria": {
       "type": "array",
       "items": {
@@ -12,9 +18,24 @@
           "text": { "type": "string", "minLength": 1, "description": "English label, at most 5 words." },
           "what": { "type": "string", "minLength": 1, "description": "One English sentence: the CV evidence." },
           "priority": { "type": "string", "enum": ["must-have", "nice-to-have"] },
-          "factor": { "type": "string", "enum": ["experience", "studies", "languages", "location", "certifications", "sector", "seniority", "availability"] },
+          "factor": {
+            "type": "string",
+            "enum": [
+              "experience",
+              "studies",
+              "languages",
+              "location",
+              "certifications",
+              "sector",
+              "seniority",
+              "availability"
+            ]
+          },
           "origin": { "type": "string", "enum": ["stated", "assumed"] },
-          "quote": { "type": ["string", "null"], "description": "Word-for-word piece of needText when stated, null when assumed." }
+          "quote": {
+            "type": ["string", "null"],
+            "description": "Word-for-word piece of needText when stated, null when assumed."
+          }
         },
         "required": ["text", "what", "priority", "factor", "origin", "quote"],
         "additionalProperties": false

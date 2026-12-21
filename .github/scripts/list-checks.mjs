@@ -16,8 +16,13 @@ import { fileURLToPath } from "node:url";
 import { KINDS } from "../../server/connectors/kinds.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const folders = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true })
-  .filter((d) => d.isDirectory() && !/^[_.]/.test(d.name)).map((d) => d.name).sort() : []);
+const folders = dir =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true })
+        .filter(d => d.isDirectory() && !/^[_.]/.test(d.name))
+        .map(d => d.name)
+        .sort()
+    : [];
 
 const [what, kind] = process.argv.slice(2);
 if (what === "matrix") {
@@ -32,7 +37,10 @@ if (what === "matrix") {
   let passed = 0;
   for (const name of names) {
     console.log(`== ${kind} ${name}`);
-    const r = spawnSync(process.execPath, [path.join(REPO, "scripts/test-connector.mjs"), kind, name], { cwd: REPO, encoding: "utf8" });
+    const r = spawnSync(process.execPath, [path.join(REPO, "scripts/test-connector.mjs"), kind, name], {
+      cwd: REPO,
+      encoding: "utf8"
+    });
     process.stdout.write(r.stdout + r.stderr);
     if (r.status === 0) passed++;
   }

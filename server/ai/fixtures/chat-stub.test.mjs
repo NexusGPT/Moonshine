@@ -11,18 +11,32 @@ import { readStep } from "../step.mjs";
 import { STEPS } from "../../../scripts/lib/steps.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const ask = (chat, step, input) => chat.complete({ model: "stub", messages: [{ role: "system", content: "x" }, { role: "user", content: JSON.stringify({ step, input }) }] }).then((r) => JSON.parse(r.content));
+const ask = (chat, step, input) =>
+  chat
+    .complete({
+      model: "stub",
+      messages: [
+        { role: "system", content: "x" },
+        { role: "user", content: JSON.stringify({ step, input }) }
+      ]
+    })
+    .then(r => JSON.parse(r.content));
 
 /* Runs the script with the given environment; resolves { code, lines } (async: the stub server answers in this process). */
-const runAsync = (args, extraEnv = {}) => new Promise((resolve) => {
-  const env = { ...process.env, ...extraEnv };
-  delete env.MOONSHINE_SETTINGS;
-  const p = spawn(process.execPath, args, { cwd: ROOT, env });
-  let out = "";
-  p.stdout.on("data", (d) => { out += d; });
-  p.stderr.on("data", (d) => { out += d; });
-  p.on("close", (code) => resolve({ code, out: out.trim(), lines: out.trim().split("\n") }));
-});
+const runAsync = (args, extraEnv = {}) =>
+  new Promise(resolve => {
+    const env = { ...process.env, ...extraEnv };
+    delete env.MOONSHINE_SETTINGS;
+    const p = spawn(process.execPath, args, { cwd: ROOT, env });
+    let out = "";
+    p.stdout.on("data", d => {
+      out += d;
+    });
+    p.stderr.on("data", d => {
+      out += d;
+    });
+    p.on("close", code => resolve({ code, out: out.trim(), lines: out.trim().split("\n") }));
+  });
 
 test("the stub answers a case's input with that case's expected answer", async () => {
   const chat = createChatStub();
@@ -45,12 +59,21 @@ test("over HTTP on port 0: /chat/completions answers like the stub, /models answ
   const srv = await startChatStubServer({ port: 0 });
   try {
     const c = readStep("write-rule").cases[0];
-    const r = await fetch(srv.url + "/chat/completions", { method: "POST", headers: { authorization: "Bearer invented", "content-type": "application/json" }, body: JSON.stringify({ model: "stub", messages: [{ role: "user", content: JSON.stringify({ step: "write-rule", input: c.input }) }] }) });
+    const r = await fetch(srv.url + "/chat/completions", {
+      method: "POST",
+      headers: { authorization: "Bearer invented", "content-type": "application/json" },
+      body: JSON.stringify({
+        model: "stub",
+        messages: [{ role: "user", content: JSON.stringify({ step: "write-rule", input: c.input }) }]
+      })
+    });
     assert.equal(r.status, 200);
     assert.deepEqual(JSON.parse((await r.json()).choices[0].message.content), c.expected);
     assert.equal((await fetch(srv.url + "/models", { headers: { authorization: "Bearer invented" } })).status, 200);
     assert.equal((await fetch(srv.url + "/models")).status, 401);
-  } finally { await srv.close(); }
+  } finally {
+    await srv.close();
+  }
 });
 
 for (const step of STEPS) {
@@ -65,11 +88,17 @@ for (const step of STEPS) {
 test("the direct runner pointed at the stub over HTTP passes every case of every step", async () => {
   const srv = await startChatStubServer({ port: 0 });
   try {
-    const env = { MOONSHINE_AI_DIRECT_ADDRESS: srv.url, MOONSHINE_AI_DIRECT_KEY: "invented-stub-key", MOONSHINE_AI_DIRECT_MODEL: "stub" };
+    const env = {
+      MOONSHINE_AI_DIRECT_ADDRESS: srv.url,
+      MOONSHINE_AI_DIRECT_KEY: "invented-stub-key",
+      MOONSHINE_AI_DIRECT_MODEL: "stub"
+    };
     for (const step of STEPS) {
       const n = readStep(step).cases.length;
       const r = await runAsync(["scripts/cases.mjs", step, "--runner", "direct"], env);
       assert.equal(r.lines.at(-1), `${n} of ${n} pass`, `step ${step}:\n${r.out}`);
     }
-  } finally { await srv.close(); }
+  } finally {
+    await srv.close();
+  }
 });

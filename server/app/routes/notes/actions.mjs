@@ -8,6 +8,10 @@ import { addNote } from "../../usecases/notes/add-note.mjs";
 export const routes = [
   actionRoute("add-note", async (tx, args) => {
     const out = await addNote(tx, args);
-    return { changes: out.changes, undoId: null, events: [...out.outbox, recordChanged(args.memberId, "add-note", "note", out.noteId)] };
-  }),
+    return {
+      changes: out.changes,
+      undoId: null,
+      events: [...out.outbox, recordChanged(args.memberId, "add-note", "note", out.noteId)]
+    };
+  })
 ];

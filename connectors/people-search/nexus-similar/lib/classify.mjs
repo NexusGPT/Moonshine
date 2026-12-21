@@ -11,7 +11,8 @@
      message about payment or credits, is "payment"; 429 or 5xx is "busy"; any other refusal, or no `data`, is "error". */
 
 export const CODES = Object.freeze(["payment", "busy", "error"]);
-const PAYMENT_RE = /payment required|insufficient (credit|balance|fund)|no (credit|credits) left|out of credits|not enough credits/i;
+const PAYMENT_RE =
+  /payment required|insufficient (credit|balance|fund)|no (credit|credits) left|out of credits|not enough credits/i;
 
 export class LinkdapiError extends Error {
   /** @param {"payment"|"busy"|"error"} code  @param {string} action  @param {number|null} status */
@@ -24,7 +25,7 @@ export class LinkdapiError extends Error {
   }
 }
 
-const codeOfStatus = (s) => (s === 402 ? "payment" : s === 429 || (s >= 500 && s <= 599) ? "busy" : "error");
+const codeOfStatus = s => (s === 402 ? "payment" : s === 429 || (s >= 500 && s <= 599) ? "busy" : "error");
 
 /** The code of an error thrown by the firm's tool call: { code, status }. */
 export function codeOfThrow(err) {
@@ -32,7 +33,10 @@ export function codeOfThrow(err) {
   if (ts !== null) return { code: codeOfStatus(ts), status: ts };
   if (err?.rateLimited === true) return { code: "busy", status: 429 };
   const m = /\(http-error (\d{3})\)/.exec(String(err?.message ?? ""));
-  if (m) { const s = Number(m[1]); return { code: s >= 500 ? "busy" : "error", status: s }; }
+  if (m) {
+    const s = Number(m[1]);
+    return { code: s >= 500 ? "busy" : "error", status: s };
+  }
   return { code: "error", status: null };
 }
 

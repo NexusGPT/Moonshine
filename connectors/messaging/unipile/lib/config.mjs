@@ -7,7 +7,10 @@ import { UnipileAdapterError } from "./errors.mjs";
 export function requireEnv(name, env = process.env) {
   const value = env[name];
   if (typeof value !== "string" || value.trim() === "") {
-    throw new UnipileAdapterError("unavailable", `Unipile is not configured: the environment variable ${name} is not set`);
+    throw new UnipileAdapterError(
+      "unavailable",
+      `Unipile is not configured: the environment variable ${name} is not set`
+    );
   }
   return value.trim();
 }
@@ -15,8 +18,8 @@ export function requireEnv(name, env = process.env) {
 /** Which variables are set, as booleans only (never a value). The live switch is true only for exactly "on". */
 export function configReport(env = process.env) {
   return {
-    ...Object.fromEntries(ALL_VARS.map((name) => [name, typeof env[name] === "string" && env[name].trim() !== ""])),
-    [LIVE_SWITCH_VAR]: env[LIVE_SWITCH_VAR] === LIVE_SWITCH_ON,
+    ...Object.fromEntries(ALL_VARS.map(name => [name, typeof env[name] === "string" && env[name].trim() !== ""])),
+    [LIVE_SWITCH_VAR]: env[LIVE_SWITCH_VAR] === LIVE_SWITCH_ON
   };
 }
 

@@ -1,11 +1,11 @@
 # Moonshine settings, in plain words.
 #
-# Restart to apply: the app reads this file when it starts (npm run up).
+# Restart to apply: the app reads this file when it starts (pnpm run up).
 # Check it: node server/settings/check.mjs
-# Run the cases of an AI step after you change its runner or model: npm run cases -- <step>
+# Run the cases of an AI step after you change its runner or model: pnpm run cases <step>
 #
 # No secret goes in this file. A key comes from the environment or from the Connections screen.
-# Another file can be used: MOONSHINE_SETTINGS=<path> npm run up
+# Another file can be used: MOONSHINE_SETTINGS=<path> pnpm run up
 
 product:
   name: Moonshine
@@ -38,7 +38,7 @@ contact_rules:
 
 # The connector of each kind: a folder connectors/<kind>/<name>/ with an index.mjs.
 # A new installation starts on the connectors that need no key. Beside each line: the other connectors of that kind.
-# Check one before you choose it: npm run test:connector -- <kind> <name>
+# Check one before you choose it: pnpm run test:connector <kind> <name>
 connectors:
   crm: sample                   # invented people and clients; also: the example CRM connector in connectors/crm/
   people-search: sample         # invented people; also: pdl, renidly, nexus-similar, prism

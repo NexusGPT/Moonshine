@@ -18,15 +18,35 @@ const parseOut = (schema, value, what) => {
 };
 
 /** @param {Record<string, unknown>} row @returns {import('../../../../src/contracts/types.ts').CrmPerson} */
-export const toPerson = (row) =>
-  parseOut(crmPersonSchema, { id: row.id, name: row.name, unit: row.unit ?? null, benchEnd: row.benchEnd ?? null, lastInterview: row.lastInterview ?? null, sample: row.sample }, "person");
+export const toPerson = row =>
+  parseOut(
+    crmPersonSchema,
+    {
+      id: row.id,
+      name: row.name,
+      unit: row.unit ?? null,
+      benchEnd: row.benchEnd ?? null,
+      lastInterview: row.lastInterview ?? null,
+      sample: row.sample
+    },
+    "person"
+  );
 
 /** @param {Record<string, unknown>} row @returns {import('../../../../src/contracts/types.ts').CrmAdapterRecord} */
-export const toRecord = (row) =>
+export const toRecord = row =>
   parseOut(
     crmAdapterRecordSchema,
-    { id: row.id, name: row.name, unit: row.unit ?? null, benchEnd: row.benchEnd ?? null, lastInterview: row.lastInterview ?? null, sample: row.sample, interviewNotes: row.interviewNotes ?? null, recordedAt: row.recordedAt ?? null },
-    "record",
+    {
+      id: row.id,
+      name: row.name,
+      unit: row.unit ?? null,
+      benchEnd: row.benchEnd ?? null,
+      lastInterview: row.lastInterview ?? null,
+      sample: row.sample,
+      interviewNotes: row.interviewNotes ?? null,
+      recordedAt: row.recordedAt ?? null
+    },
+    "record"
   );
 
 /**
@@ -34,6 +54,7 @@ export const toRecord = (row) =>
  * @param {unknown} value @param {string} field @returns {string}
  */
 export function filled(value, field) {
-  if (typeof value !== "string" || value.trim() === "") throw new CrmAdapterError("invalid", `${field} is required.`, { field });
+  if (typeof value !== "string" || value.trim() === "")
+    throw new CrmAdapterError("invalid", `${field} is required.`, { field });
   return value.trim();
 }

@@ -55,7 +55,7 @@ A connector loaded with no settings of its own and no key answers every function
 4. Run the contract tests until they pass:
 
    ```bash
-   npm run test:connector -- crm my-crm
+   pnpm run test:connector crm my-crm
    ```
 
    Each test prints `pass` or `FAIL` with the function and the shape it expected. Green ends with `all pass` and the line to set.

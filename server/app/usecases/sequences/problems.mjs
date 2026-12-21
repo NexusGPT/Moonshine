@@ -11,7 +11,11 @@ export function publishProblems(steps, defaultDelayDays) {
   for (const s of [...steps].sort((a, b) => a.number - b.number)) {
     if (s.text.trim() === "") out.push({ step: s.number, field: "text", message: SAY.noText(s.number) });
     const wait = waitDays(s, defaultDelayDays);
-    if (s.number > 1 && LINKEDIN_CHANNELS.includes(s.channel) && (wait < DEFAULT_SEQUENCE.minDays || wait > DEFAULT_SEQUENCE.maxDays)) {
+    if (
+      s.number > 1 &&
+      LINKEDIN_CHANNELS.includes(s.channel) &&
+      (wait < DEFAULT_SEQUENCE.minDays || wait > DEFAULT_SEQUENCE.maxDays)
+    ) {
       out.push({ step: s.number, field: "daysAfterPrevious", message: SAY.linkedInDays(s.number, wait) });
     }
   }
@@ -19,4 +23,5 @@ export function publishProblems(steps, defaultDelayDays) {
 }
 
 /** The days a step waits: its own, or the sequence default when it says 0; step 1 never waits. */
-export const waitDays = (s, defaultDelayDays) => (s.number === 1 ? 0 : s.daysAfterPrevious > 0 ? s.daysAfterPrevious : defaultDelayDays);
+export const waitDays = (s, defaultDelayDays) =>
+  s.number === 1 ? 0 : s.daysAfterPrevious > 0 ? s.daysAfterPrevious : defaultDelayDays;

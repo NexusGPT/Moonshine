@@ -11,11 +11,17 @@ import { routes, wireCrmViews } from "./crm-views.mjs";
 const SIGNED_IN = { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" };
 
 async function call(path, { query = "", headers = SIGNED_IN } = {}) {
-  const route = routes.find((r) => r.method === "GET" && r.path === path);
+  const route = routes.find(r => r.method === "GET" && r.path === path);
   assert.ok(route, `no route GET ${path}`);
   const ctx = {
-    requestId: "test-req", twin: false, params: {}, query: new URLSearchParams(query), req: { headers },
-    fail: (code, message, field = null) => { throw new ApiError(code, message, field); },
+    requestId: "test-req",
+    twin: false,
+    params: {},
+    query: new URLSearchParams(query),
+    req: { headers },
+    fail: (code, message, field = null) => {
+      throw new ApiError(code, message, field);
+    }
   };
   try {
     return { status: 200, body: await route.handler(ctx) };
@@ -26,7 +32,16 @@ async function call(path, { query = "", headers = SIGNED_IN } = {}) {
 }
 
 /* A connector with three invented people in one view, two to a page. */
-const PEOPLE = ["Neliah Brustor", "Tobiah Quellmar", "Ysolde Vantreck"].map((name, i) => ({ id: `person-${i + 1}`, name, headline: null, email: `invented-${i + 1}@example.test`, location: null, skills: [], positions: [], history: [] }));
+const PEOPLE = ["Neliah Brustor", "Tobiah Quellmar", "Ysolde Vantreck"].map((name, i) => ({
+  id: `person-${i + 1}`,
+  name,
+  headline: null,
+  email: `invented-${i + 1}@example.test`,
+  location: null,
+  skills: [],
+  positions: [],
+  history: []
+}));
 const paged = {
   label: "Invented CRM",
   views: async () => [{ id: "bench", label: "On the bench" }],
@@ -34,14 +49,19 @@ const paged = {
     if (id !== "bench") throw new ConnectorError("not-found");
     const from = after ? Number(after) : 0;
     return { items: PEOPLE.slice(from, from + 2), next: from + 2 < PEOPLE.length ? String(from + 2) : null };
-  },
+  }
 };
 
 afterEach(() => wireCrmViews(null));
 
 test("views: the connector's views; [] for a connector that offers none; signed out 401", async () => {
   wireCrmViews(async () => fixture);
-  assert.deepEqual((await call("/api/v3/crm/views")).body, { views: [{ id: "all-people", label: "All people" }, { id: "my-people", label: "My people" }] });
+  assert.deepEqual((await call("/api/v3/crm/views")).body, {
+    views: [
+      { id: "all-people", label: "All people" },
+      { id: "my-people", label: "My people" }
+    ]
+  });
   wireCrmViews(async () => ({ label: "Invented CRM" }));
   assert.deepEqual((await call("/api/v3/crm/views")).body, { views: [] });
   wireCrmViews(async () => ({ label: "Invented CRM", views: async () => [{ id: "x" }] }));
@@ -54,14 +74,23 @@ test("view: a page of the people of one view, no mail in a line, the next page b
   const first = await call("/api/v3/crm/view", { query: "id=bench" });
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.deepEqual(first.body.view, { id: "bench", label: "On the bench" });
-  assert.deepEqual(first.body.people.map((p) => p.name), ["Neliah Brustor", "Tobiah Quellmar"]);
+  assert.deepEqual(
+    first.body.people.map(p => p.name),
+    ["Neliah Brustor", "Tobiah Quellmar"]
+  );
   assert.equal("email" in first.body.people[0], false);
   assert.equal(first.body.next, "2");
   const second = await call("/api/v3/crm/view", { query: "id=bench&after=2" });
-  assert.deepEqual(second.body.people.map((p) => p.name), ["Ysolde Vantreck"]);
+  assert.deepEqual(
+    second.body.people.map(p => p.name),
+    ["Ysolde Vantreck"]
+  );
   assert.equal(second.body.next, null);
   wireCrmViews(async () => fixture);
-  assert.deepEqual((await call("/api/v3/crm/view", { query: "id=my-people" })).body.people.map((p) => p.id), ["person-1"]);
+  assert.deepEqual(
+    (await call("/api/v3/crm/view", { query: "id=my-people" })).body.people.map(p => p.id),
+    ["person-1"]
+  );
 });
 
 test("view: an unknown view 404, no id 400, no views at all 404, a CRM that fails 503", async () => {
@@ -71,6 +100,11 @@ test("view: an unknown view 404, no id 400, no views at all 404, a CRM that fail
   assert.equal((await call("/api/v3/crm/view", { query: "id=bench&after=" })).status, 400);
   wireCrmViews(async () => ({ label: "Invented CRM" }));
   assert.equal((await call("/api/v3/crm/view", { query: "id=bench" })).status, 404);
-  wireCrmViews(async () => ({ ...paged, viewPeople: async () => { throw new ConnectorError("unavailable"); } }));
+  wireCrmViews(async () => ({
+    ...paged,
+    viewPeople: async () => {
+      throw new ConnectorError("unavailable");
+    }
+  }));
   assert.equal((await call("/api/v3/crm/view", { query: "id=bench" })).status, 503);
 });

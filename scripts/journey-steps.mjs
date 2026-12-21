@@ -23,7 +23,10 @@ export function stepsOfText(text) {
     const m = /^\| (J\d+)\.(\d+) \|/.exec(line);
     if (!m) continue;
     const cells = line.split(" | ");
-    const does = (cells[5] ?? "").replace(/\s*\?Q\d+/g, "").replace(/`/g, "").trim();
+    const does = (cells[5] ?? "")
+      .replace(/\s*\?Q\d+/g, "")
+      .replace(/`/g, "")
+      .trim();
     if (does) steps[`${m[1]}#${m[2]}`] = does;
   }
   return steps;
@@ -31,7 +34,7 @@ export function stepsOfText(text) {
 
 /** The journey heads ("## J3: ...") of a JOURNEYS.md text, in file order. */
 export function headsOfText(text) {
-  return [...String(text).matchAll(/^## (J\d+):/gm)].map((m) => m[1]);
+  return [...String(text).matchAll(/^## (J\d+):/gm)].map(m => m[1]);
 }
 
 /** The content of journeys/steps.json for a JOURNEYS.md text. */
@@ -39,7 +42,7 @@ export function stepsFileOf(text) {
   const doc = {
     note: "The words of each journey step and the list of journeys, made from the journey list by node scripts/journey-steps.mjs. Do not edit by hand.",
     heads: headsOfText(text),
-    steps: stepsOfText(text),
+    steps: stepsOfText(text)
   };
   return `${JSON.stringify(doc, null, 2)}\n`;
 }
@@ -70,7 +73,9 @@ function main(args) {
       console.log("journey-steps: journeys/steps.json is stale: run node scripts/journey-steps.mjs");
       return 1;
     }
-    console.log(`journey-steps: journeys/steps.json is up to date (${Object.keys(doc.steps).length} steps of ${doc.heads.length} journeys)`);
+    console.log(
+      `journey-steps: journeys/steps.json is up to date (${Object.keys(doc.steps).length} steps of ${doc.heads.length} journeys)`
+    );
     return 0;
   }
   writeFileSync(STEPS_JSON, want);
@@ -78,4 +83,5 @@ function main(args) {
   return 0;
 }
 
-if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url)))
+  process.exit(main(process.argv.slice(2)));

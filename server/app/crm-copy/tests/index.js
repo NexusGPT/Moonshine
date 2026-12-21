@@ -9,20 +9,38 @@ import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const files = readdirSync(here).filter((f) => f.endsWith(".test.mjs")).sort();
+const files = readdirSync(here)
+  .filter(f => f.endsWith(".test.mjs"))
+  .sort();
 
 for (const file of files) {
   test(`file ${file}`, async () => {
     const env = { ...process.env };
     delete env.NODE_TEST_CONTEXT; /* else the child's own `--test` is skipped as "recursive" and passes with nothing run */
-    const child = spawn(process.execPath, ["--test", path.join(here, file)], { stdio: ["ignore", "pipe", "pipe"], env });
+    const child = spawn(process.execPath, ["--test", path.join(here, file)], {
+      stdio: ["ignore", "pipe", "pipe"],
+      env
+    });
     let out = "";
-    child.stdout.on("data", (d) => { out += d; });
-    child.stderr.on("data", (d) => { out += d; });
-    const code = await new Promise((resolve) => child.on("close", resolve));
-    process.stdout.write(out.split("\n").map((l) => `    | ${l}`).join("\n") + "\n");
+    child.stdout.on("data", d => {
+      out += d;
+    });
+    child.stderr.on("data", d => {
+      out += d;
+    });
+    const code = await new Promise(resolve => child.on("close", resolve));
+    process.stdout.write(
+      out
+        .split("\n")
+        .map(l => `    | ${l}`)
+        .join("\n") + "\n"
+    );
     assert.equal(code, 0, `${file} failed (exit ${code})`);
-    const ran = /^ℹ tests (\d+)$/m.exec(out), failed = /^ℹ fail (\d+)$/m.exec(out);
-    assert.ok(ran && Number(ran[1]) > 0 && failed && Number(failed[1]) === 0, `${file}: the child ran ${ran ? ran[1] : "no"} tests`);
+    const ran = /^ℹ tests (\d+)$/m.exec(out),
+      failed = /^ℹ fail (\d+)$/m.exec(out);
+    assert.ok(
+      ran && Number(ran[1]) > 0 && failed && Number(failed[1]) === 0,
+      `${file}: the child ran ${ran ? ran[1] : "no"} tests`
+    );
   });
 }

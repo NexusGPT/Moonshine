@@ -3,9 +3,14 @@
    and tests it. It answers once: connected, failed with the reason, or closed.
    ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the similar-people search", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect the similar-people search",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = document.createElement("p");
-  words.textContent = "The search runs through the firm's Nexus tool. The tool and its sign-in are set on the server; paste the Nexus key here, or leave it empty to use the server's key. Each search, profile or similar-people call costs one credit.";
+  words.textContent =
+    "The search runs through the firm's Nexus tool. The tool and its sign-in are set on the server; paste the Nexus key here, or leave it empty to use the server's key. Each search, profile or similar-people call costs one credit.";
   const key = kit.keyBox({ label: "Nexus key", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

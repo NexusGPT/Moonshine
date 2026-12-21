@@ -4,7 +4,8 @@
 export default {
   label: "Fixture file reading",
   connect: { test: async () => ({ state: "connected" }) },
-  read: async ({ type, base64 }) => (type === "txt"
-    ? { text: Buffer.from(base64, "base64").toString("utf8"), pages: null }
-    : { text: "Invented text of an invented document.", pages: 1 }),
+  read: async ({ type, base64 }) =>
+    type === "txt"
+      ? { text: Buffer.from(base64, "base64").toString("utf8"), pages: null }
+      : { text: "Invented text of an invented document.", pages: 1 }
 };

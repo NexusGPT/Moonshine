@@ -20,7 +20,7 @@ export function ruleText(rule, reason) {
   return reason;
 }
 
-export const statusOf = (decision) => (decision === "keep" ? "Kept" : decision === "skip" ? "Skipped" : "To review");
+export const statusOf = decision => (decision === "keep" ? "Kept" : decision === "skip" ? "Skipped" : "To review");
 
 function shapeOne(raw, need) {
   const criteria = need ? need.criteria : [];
@@ -28,40 +28,73 @@ function shapeOne(raw, need) {
   const { thin, notStated } = thinProfile({ marks: raw.marks });
   const sources = [...raw.sources];
   if (raw.crm && !sources.includes("CRM")) sources.push("CRM");
-  const ruledOut = raw.ruledOut ? { ...raw.ruledOut, ruleText: ruleText(raw.ruledOut.rule, raw.ruledOut.reason) } : null;
+  const ruledOut = raw.ruledOut
+    ? { ...raw.ruledOut, ruleText: ruleText(raw.ruledOut.rule, raw.ruledOut.reason) }
+    : null;
   return {
-    personId: raw.person.id, score: raw.score, mustHavesMet, likely,
+    personId: raw.person.id,
+    score: raw.score,
+    mustHavesMet,
+    likely,
     row: {
-      person: raw.person, needId: need.id, reasonLine: raw.reasonLine, score: raw.score, marks: raw.marks, sources,
-      decision: raw.decision, stage: raw.stage, lastContactAt: raw.lastContactAt, lastContactBy: raw.lastContactBy ?? null,
-      ruledOutReason: ruledOut && !ruledOut.broughtBack ? ruledOut.ruleText : null, sample: raw.sample,
-      status: statusOf(raw.decision), decisionReason: raw.decisionReason, decisionBy: raw.decisionBy, decisionAt: raw.decisionAt,
-      ruledOut, crm: raw.crm, mustHavesMet, likely, notStated, thin, traits: raw.traits, factorMarks: raw.factorMarks,
-    },
+      person: raw.person,
+      needId: need.id,
+      reasonLine: raw.reasonLine,
+      score: raw.score,
+      marks: raw.marks,
+      sources,
+      decision: raw.decision,
+      stage: raw.stage,
+      lastContactAt: raw.lastContactAt,
+      lastContactBy: raw.lastContactBy ?? null,
+      ruledOutReason: ruledOut && !ruledOut.broughtBack ? ruledOut.ruleText : null,
+      sample: raw.sample,
+      status: statusOf(raw.decision),
+      decisionReason: raw.decisionReason,
+      decisionBy: raw.decisionBy,
+      decisionAt: raw.decisionAt,
+      ruledOut,
+      crm: raw.crm,
+      mustHavesMet,
+      likely,
+      notStated,
+      thin,
+      traits: raw.traits,
+      factorMarks: raw.factorMarks
+    }
   };
 }
 
-const ranked = (items) => orderPeople(items).map((it) => ({ ...it.row, rank: it.rank }));
+const ranked = items => orderPeople(items).map(it => ({ ...it.row, rank: it.rank }));
 
 export function shapeList({ need, people, crm }) {
-  if (!need) return { rows: [], ruledOut: [], crm: [], counts: { all: 0, toReview: 0, kept: 0, skipped: 0, ruledOut: 0, crm: 0 }, extras: new Map() };
-  const all = people.map((raw) => shapeOne(raw, need));
-  const main = all.filter((it) => !it.row.ruledOut || it.row.ruledOut.broughtBack);
-  const out = all.filter((it) => it.row.ruledOut);
+  if (!need)
+    return {
+      rows: [],
+      ruledOut: [],
+      crm: [],
+      counts: { all: 0, toReview: 0, kept: 0, skipped: 0, ruledOut: 0, crm: 0 },
+      extras: new Map()
+    };
+  const all = people.map(raw => shapeOne(raw, need));
+  const main = all.filter(it => !it.row.ruledOut || it.row.ruledOut.broughtBack);
+  const out = all.filter(it => it.row.ruledOut);
   const rows = ranked(main);
-  const extras = new Map(people.map((raw) => [raw.person.id, { stageDates: raw.stageDates, interviewAt: raw.interviewAt }]));
+  const extras = new Map(
+    people.map(raw => [raw.person.id, { stageDates: raw.stageDates, interviewAt: raw.interviewAt }])
+  );
   return {
     rows,
     ruledOut: ranked(out),
     crm,
     counts: {
       all: rows.length,
-      toReview: rows.filter((r) => r.status === "To review").length,
-      kept: rows.filter((r) => r.status === "Kept").length,
-      skipped: rows.filter((r) => r.status === "Skipped").length,
-      ruledOut: out.filter((it) => !it.row.ruledOut.broughtBack).length,
-      crm: crm.length,
+      toReview: rows.filter(r => r.status === "To review").length,
+      kept: rows.filter(r => r.status === "Kept").length,
+      skipped: rows.filter(r => r.status === "Skipped").length,
+      ruledOut: out.filter(it => !it.row.ruledOut.broughtBack).length,
+      crm: crm.length
     },
-    extras,
+    extras
   };
 }

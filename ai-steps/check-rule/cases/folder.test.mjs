@@ -9,8 +9,9 @@ function check(schema, v, at = "$", root = schema) {
   if (schema.$ref) return check(root.$defs[schema.$ref.split("/").pop()], v, at, root);
   const bad = [];
   const types = [].concat(schema.type ?? []);
-  const kind = (x) => (x === null ? "null" : Array.isArray(x) ? "array" : Number.isInteger(x) ? "integer" : typeof x);
-  if (types.length && !types.some((t) => t === kind(v) || (t === "number" && kind(v) === "integer"))) return [`${at}: is ${kind(v)}, not ${types.join("|")}`];
+  const kind = x => (x === null ? "null" : Array.isArray(x) ? "array" : Number.isInteger(x) ? "integer" : typeof x);
+  if (types.length && !types.some(t => t === kind(v) || (t === "number" && kind(v) === "integer")))
+    return [`${at}: is ${kind(v)}, not ${types.join("|")}`];
   if (schema.enum && !schema.enum.includes(v)) bad.push(`${at}: not one of ${schema.enum.join(", ")}`);
   if (typeof v === "string") {
     if (schema.minLength != null && v.length < schema.minLength) bad.push(`${at}: too short`);
@@ -50,29 +51,46 @@ test("a format refuses a wrong shape", () => {
   assert.notDeepEqual(check(step.inputSchema, { text: "x", kind: "maybe", name: "", today: "2026-12-09" }), []);
   assert.notDeepEqual(check(step.inputSchema, { text: "x", kind: null, name: "", today: "2026-12-09", age: 30 }), []);
   assert.notDeepEqual(check(step.outputSchema, { must_match: [], must_not_match: [], reasoning: "x" }), []);
-  assert.notDeepEqual(check(step.outputSchema, { must_match: [{ label: "a", profile: { name: "x" } }], must_not_match: [] }), []);
+  assert.notDeepEqual(
+    check(step.outputSchema, { must_match: [{ label: "a", profile: { name: "x" } }], must_not_match: [] }),
+    []
+  );
 });
 
 test("the cases follow the prompt: unique labels, at most 12 a list, no later year than today, no protected key", () => {
   for (const c of step.cases) {
     const year = Number(c.input.today.slice(0, 4));
     const all = [...c.expected.must_match, ...c.expected.must_not_match];
-    const labels = all.map((x) => x.label);
+    const labels = all.map(x => x.label);
     assert.equal(new Set(labels).size, labels.length, `labels of ${c.name}`);
-    for (const x of all) for (const p of x.profile.positions) {
-      assert.ok(p.from <= year && p.to <= year, `${c.name}: a year after today in "${x.label}"`);
-      assert.ok(p.from <= p.to, `${c.name}: from after to`);
-    }
-    for (const x of all) assert.ok(x.profile.education.every((e) => e.school === null), `${c.name}: a school is named`);
+    for (const x of all)
+      for (const p of x.profile.positions) {
+        assert.ok(p.from <= year && p.to <= year, `${c.name}: a year after today in "${x.label}"`);
+        assert.ok(p.from <= p.to, `${c.name}: from after to`);
+      }
+    for (const x of all)
+      assert.ok(
+        x.profile.education.every(e => e.school === null),
+        `${c.name}: a school is named`
+      );
   }
 });
 
 test("the cases span the shapes the screens send", () => {
-  const has = (f) => step.cases.some(f);
-  assert.ok(has((c) => c.input.kind === "must"));
-  assert.ok(has((c) => c.input.kind === "nice"));
-  assert.ok(has((c) => c.input.kind === null));
-  assert.ok(has((c) => c.expected.must_match.length === 0 && c.expected.must_not_match.length === 0), "a text with nothing showable");
-  assert.ok(has((c) => c.expected.must_not_match.length === 0 && c.expected.must_match.length > 0), "a judgement");
-  assert.ok(has((c) => c.input.name === ""), "an empty name");
+  const has = f => step.cases.some(f);
+  assert.ok(has(c => c.input.kind === "must"));
+  assert.ok(has(c => c.input.kind === "nice"));
+  assert.ok(has(c => c.input.kind === null));
+  assert.ok(
+    has(c => c.expected.must_match.length === 0 && c.expected.must_not_match.length === 0),
+    "a text with nothing showable"
+  );
+  assert.ok(
+    has(c => c.expected.must_not_match.length === 0 && c.expected.must_match.length > 0),
+    "a judgement"
+  );
+  assert.ok(
+    has(c => c.input.name === ""),
+    "an empty name"
+  );
 });

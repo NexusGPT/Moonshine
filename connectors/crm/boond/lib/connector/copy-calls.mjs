@@ -4,21 +4,26 @@
    this folder checks the two agree until the core reads them from here (docs/lanes/crm-example.md, "Needs outside my
    files"). Pace: the tool's refusal for pace is its HTTP 429, read by lib/nexus/tool-tool.mjs (rateLimited). */
 
-export const LIST_CALLS = Object.freeze([
-  { object: "company", action: "searchCompanies", size: 500 },
-  { object: "contact", action: "searchContacts", size: 500 },
-  { object: "opportunity", action: "searchOpportunities", size: 500 },
-  { object: "resource", action: "searchResources", size: 500, kind: "resource" },
-  { object: "candidate", action: "searchCandidates", size: 500, kind: "candidate" },
-  { object: "positioning", action: "searchPositionings", size: 500 },
-  { object: "action", action: "searchActions", size: 30 },
-].map(Object.freeze));
+export const LIST_CALLS = Object.freeze(
+  [
+    { object: "company", action: "searchCompanies", size: 500 },
+    { object: "contact", action: "searchContacts", size: 500 },
+    { object: "opportunity", action: "searchOpportunities", size: 500 },
+    { object: "resource", action: "searchResources", size: 500, kind: "resource" },
+    { object: "candidate", action: "searchCandidates", size: 500, kind: "candidate" },
+    { object: "positioning", action: "searchPositionings", size: 500 },
+    { object: "action", action: "searchActions", size: 30 }
+  ].map(Object.freeze)
+);
 
 export const DETAIL_CALLS = Object.freeze({
   opportunity: "getOpportunityInformation",
   company: "getCompanyInformation",
   /** The two reads of one person: its information, then its technical data. */
-  person: (kind) => (kind === "resource" ? ["getResourceInformation", "getResourceTechnicalData"] : ["getCandidateInformation", "getCandidateTechnicalData"]),
+  person: kind =>
+    kind === "resource"
+      ? ["getResourceInformation", "getResourceTechnicalData"]
+      : ["getCandidateInformation", "getCandidateTechnicalData"]
 });
 
 /** The tool endpoint's status that means "wait before the next call". */

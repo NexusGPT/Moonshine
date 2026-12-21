@@ -1,10 +1,10 @@
 // The list of one need: who is set aside by a rule, the score, the warning marks, and the order.
-import { setAside } from '../hard-rules/set-aside.mjs';
-import { scorePerson } from './score.mjs';
-import { orderPeople, markCounts } from './order.mjs';
-import { thinProfile } from './thin-profile.mjs';
-import { colleagueMessageThisMonth } from './warnings/colleague-message.mjs';
-import { longNotice } from './warnings/long-notice.mjs';
+import { setAside } from "../hard-rules/set-aside.mjs";
+import { scorePerson } from "./score.mjs";
+import { orderPeople, markCounts } from "./order.mjs";
+import { thinProfile } from "./thin-profile.mjs";
+import { colleagueMessageThisMonth } from "./warnings/colleague-message.mjs";
+import { longNotice } from "./warnings/long-notice.mjs";
 
 /**
  * @typedef {{
@@ -48,11 +48,16 @@ export const rankNeed = ({ people, criteria, factorLevels, clients, broughtBack,
     const { value, factors } = scorePerson({ factorMarks: person.factorMarks, factorLevels });
     const warnings = [
       colleagueMessageThisMonth({ messages: person.messages, viewerMemberId, now, timeZone }),
-      longNotice({ notice: person.notice }),
-    ].filter((w) => w !== null);
+      longNotice({ notice: person.notice })
+    ].filter(w => w !== null);
     kept.push({
-      personId: person.id, score: value, factors, ...markCounts({ criteria, marks: person.marks }),
-      ...thinProfile({ marks: person.marks }), warnings, broughtBack: verdict.broughtBack,
+      personId: person.id,
+      score: value,
+      factors,
+      ...markCounts({ criteria, marks: person.marks }),
+      ...thinProfile({ marks: person.marks }),
+      warnings,
+      broughtBack: verdict.broughtBack
     });
   }
   ruledOut.sort((a, b) => (a.personId < b.personId ? -1 : a.personId > b.personId ? 1 : 0));

@@ -11,18 +11,32 @@ import { JSDOM } from "jsdom";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const KIT = path.resolve(HERE, "../../../public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
-const tick = () => new Promise((ok) => setTimeout(ok, 0));
+const tick = () => new Promise(ok => setTimeout(ok, 0));
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "people-search", name: "renidly", state: { state: "not-connected", last4: "inventedq8rt" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "people-search",
+    name: "renidly",
+    state: { state: "not-connected", last4: "inventedq8rt" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   const doc = dom.window.document;
-  const typeAndTest = async (k) => { doc.querySelector(".ck-key").value = k; doc.querySelector(".ck-test").click(); await tick(); await tick(); };
+  const typeAndTest = async k => {
+    doc.querySelector(".ck-key").value = k;
+    doc.querySelector(".ck-test").click();
+    await tick();
+    await tick();
+  };
   return { doc, calls, done, typeAndTest };
 }
 
@@ -43,7 +57,9 @@ test("a render shows the key box with the last 4 characters only, one Test butto
 test("connected: the test posts the typed key to its own connector's test and answers connected", async () => {
   const { calls, done, typeAndTest } = await render({ state: "connected" });
   await typeAndTest("invented-typed-key-0001");
-  assert.deepEqual(calls, [{ url: "/api/v3/connections/people-search/renidly/test", body: { key: "invented-typed-key-0001" } }]);
+  assert.deepEqual(calls, [
+    { url: "/api/v3/connections/people-search/renidly/test", body: { key: "invented-typed-key-0001" } }
+  ]);
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 

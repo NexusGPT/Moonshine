@@ -14,7 +14,7 @@ paths = [
   # vendored libraries, byte for byte with their licence beside them
   '''^public/app/_vendor/''',
   # package hashes of the lock file
-  '''^package-lock\.json$''',
+  '''^pnpm-lock\.yaml$''',
 ]
 # Key-shaped values of the tests. The rule of this repository: a key-shaped test value carries the word
 # "invented" or "KEYCANARY" (a canary is a made-up key a test plants to prove that no key reaches a log).

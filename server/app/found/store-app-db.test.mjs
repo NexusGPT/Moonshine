@@ -11,20 +11,43 @@ import { createDatabase } from "../db/index.mjs";
 import { personOf } from "./people-connector.mjs";
 import { toPerson } from "../../../connectors/people-search/prism/lib/person.mjs";
 
-const page = JSON.parse(readFileSync(new URL("../../../connectors/people-search/prism/recorded/search-page1.json", import.meta.url), "utf8"));
-const prismPeople = () => page.results.map((r) => personOf(toPerson(r, "https://tryprism.com/api/v1"), "prism"));
+const page = JSON.parse(
+  readFileSync(new URL("../../../connectors/people-search/prism/recorded/search-page1.json", import.meta.url), "utf8")
+);
+const prismPeople = () => page.results.map(r => personOf(toPerson(r, "https://tryprism.com/api/v1"), "prism"));
 
 describe("the found store through the app's database", () => {
   let S, db;
-  before(async () => { S = await scratch("store-app-db"); db = createDatabase({ connectionString: S.url, applicationName: "store-app-db-test" }); });
-  after(async () => { if (db) await db.close(); if (S) await S.drop(); });
+  before(async () => {
+    S = await scratch("store-app-db");
+    db = createDatabase({ connectionString: S.url, applicationName: "store-app-db-test" });
+  });
+  after(async () => {
+    if (db) await db.close();
+    if (S) await S.drop();
+  });
 
   it("people the store already holds, found again by another run (a second page of the same people), are saved again with their first sighting kept", async () => {
-    const first = await savePage(db, { runId: "run-store-1", vendor: "prism", people: prismPeople(), at: "2026-12-20T10:00:00Z" });
+    const first = await savePage(db, {
+      runId: "run-store-1",
+      vendor: "prism",
+      people: prismPeople(),
+      at: "2026-12-20T10:00:00Z"
+    });
     assert.equal(first.inserted, 3);
-    const again = await savePage(db, { runId: "run-store-2", vendor: "prism", people: prismPeople(), at: "2026-12-21T10:00:00Z" });
+    const again = await savePage(db, {
+      runId: "run-store-2",
+      vendor: "prism",
+      people: prismPeople(),
+      at: "2026-12-21T10:00:00Z"
+    });
     assert.deepEqual([again.inserted, again.sources], [0, 3], "found again: no new row, one sighting each");
-    const { rows } = await db.query("select first_seen_at::text as f, last_seen_at::text as l, seen_count as n from found_person order by key");
-    assert.ok(rows.every((r) => r.f.startsWith("2026-12-20") && r.l.startsWith("2026-12-21") && r.n === 2), JSON.stringify(rows));
+    const { rows } = await db.query(
+      "select first_seen_at::text as f, last_seen_at::text as l, seen_count as n from found_person order by key"
+    );
+    assert.ok(
+      rows.every(r => r.f.startsWith("2026-12-20") && r.l.startsWith("2026-12-21") && r.n === 2),
+      JSON.stringify(rows)
+    );
   });
 });

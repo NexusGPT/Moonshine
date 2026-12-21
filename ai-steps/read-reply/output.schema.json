@@ -4,7 +4,17 @@
   "properties": {
     "kind": {
       "type": "string",
-      "enum": ["stop", "auto_reply", "first_contact", "wrong_person", "question", "interested", "not_now", "not_interested", "unclear"]
+      "enum": [
+        "stop",
+        "auto_reply",
+        "first_contact",
+        "wrong_person",
+        "question",
+        "interested",
+        "not_now",
+        "not_interested",
+        "unclear"
+      ]
     },
     "need_id": { "type": ["string", "null"], "description": "An id of the input's needs, or null." },
     "next_step": {
@@ -12,7 +22,19 @@
       "properties": {
         "action": {
           "type": "string",
-          "enum": ["answer", "propose_call", "send_details", "review_cv", "prepare_meeting", "wait", "close", "stop", "fix_record", "add_to_need", "read_yourself"]
+          "enum": [
+            "answer",
+            "propose_call",
+            "send_details",
+            "review_cv",
+            "prepare_meeting",
+            "wait",
+            "close",
+            "stop",
+            "fix_record",
+            "add_to_need",
+            "read_yourself"
+          ]
         },
         "text": { "type": "string", "maxLength": 120, "description": "English, verb-first." },
         "date": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }

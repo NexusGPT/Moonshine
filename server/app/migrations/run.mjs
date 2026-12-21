@@ -16,7 +16,7 @@ if (!COMMANDS[command]) {
 try {
   const lines = await COMMANDS[command]({
     connectionString: process.env.DATABASE_URL,
-    allowRemote: process.env.APP_MIGRATE_ALLOW_REMOTE === "1",
+    allowRemote: process.env.APP_MIGRATE_ALLOW_REMOTE === "1"
   });
   for (const l of lines) console.log(l);
 } catch (e) {

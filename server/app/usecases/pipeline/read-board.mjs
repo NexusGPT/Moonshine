@@ -30,7 +30,11 @@ export async function readBoard({ db, me, scope, now, needId }) {
   return {
     cards: r.cards,
     needs: r.needs,
-    stuck: { days: STUCK_DAYS, count: r.stuck, label: `no move for ${STUCK_DAYS} days: ${r.stuck} ${r.stuck === 1 ? "person" : "people"}` },
-    interviews: { count: r.interviews, target: r.target, label: `${r.interviews} of ${r.target}` },
+    stuck: {
+      days: STUCK_DAYS,
+      count: r.stuck,
+      label: `no move for ${STUCK_DAYS} days: ${r.stuck} ${r.stuck === 1 ? "person" : "people"}`
+    },
+    interviews: { count: r.interviews, target: r.target, label: `${r.interviews} of ${r.target}` }
   };
 }

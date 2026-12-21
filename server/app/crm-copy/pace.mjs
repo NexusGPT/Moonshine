@@ -36,13 +36,22 @@ export const MAX_CALLS_PER_DAY_VAR = "CRM_SYNC_MAX_CALLS_PER_DAY";
 export const REFUSED_ALL_AFTER = 10;
 export const MAX_PER_MINUTE_VAR = "CRM_SYNC_MAX_PER_MINUTE";
 export const PACE_DEFAULTS = Object.freeze({ perMinute: 60, ceiling: 120, floor: 6, pauseMs: 60000, maxPauses: 40 });
-const MIN = 6, MAX = 600;
-const CUT = 0.6, CEILING_CUT = 0.8, RAISE = 1.15, CLEAN_MINUTES = 2;
+const MIN = 6,
+  MAX = 600;
+const CUT = 0.6,
+  CEILING_CUT = 0.8,
+  RAISE = 1.15,
+  CLEAN_MINUTES = 2;
 
 /** Thrown when the calls of a run must end: reason "cap" (too many pauses in a row, code "rate-limited"), "refused-all" (code: the
     failure's code), "budget" (code "budget"), "stop" or "superseded" (no code). */
 export class PaceHalt extends Error {
-  constructor(reason, code = null) { super(reason); this.name = "PaceHalt"; this.reason = reason; this.code = code; }
+  constructor(reason, code = null) {
+    super(reason);
+    this.name = "PaceHalt";
+    this.reason = reason;
+    this.code = code;
+  }
 }
 
 const wholeIn = (v, lo, hi) => {
@@ -53,16 +62,32 @@ const wholeIn = (v, lo, hi) => {
 
 /** The call budgets of a run, from the settings: { perRun, perDay }, each a whole number from 1 or null (no limit). */
 export function budgetSettings(env = process.env) {
-  return { perRun: wholeIn(env?.[MAX_CALLS_PER_RUN_VAR], 1, Number.MAX_SAFE_INTEGER), perDay: wholeIn(env?.[MAX_CALLS_PER_DAY_VAR], 1, Number.MAX_SAFE_INTEGER) };
+  return {
+    perRun: wholeIn(env?.[MAX_CALLS_PER_RUN_VAR], 1, Number.MAX_SAFE_INTEGER),
+    perDay: wholeIn(env?.[MAX_CALLS_PER_DAY_VAR], 1, Number.MAX_SAFE_INTEGER)
+  };
 }
 
-const dayOf = (ms) => new Date(ms).toISOString().slice(0, 10);
+const dayOf = ms => new Date(ms).toISOString().slice(0, 10);
 
-export function createCallGuard({ perRun = null, perDay = null, dayBase = async () => 0, now = Date.now, start = null, threshold = REFUSED_ALL_AFTER } = {}) {
-  const calls = { made: Number(start?.calls?.made) || 0, refused: Number(start?.calls?.refused) || 0, failed: Number(start?.calls?.failed) || 0 };
+export function createCallGuard({
+  perRun = null,
+  perDay = null,
+  dayBase = async () => 0,
+  now = Date.now,
+  start = null,
+  threshold = REFUSED_ALL_AFTER
+} = {}) {
+  const calls = {
+    made: Number(start?.calls?.made) || 0,
+    refused: Number(start?.calls?.refused) || 0,
+    failed: Number(start?.calls?.failed) || 0
+  };
   const byDay = { ...(start?.byDay && typeof start.byDay === "object" ? start.byDay : {}) };
   const bases = new Map(); /* day -> calls of the other runs that day, read once */
-  let loopMade = 0, rowCode = null, rowId = 0;
+  let loopMade = 0,
+    rowCode = null,
+    rowId = 0;
   const row = new Set();
 
   async function before() {
@@ -72,14 +97,28 @@ export function createCallGuard({ perRun = null, perDay = null, dayBase = async 
       if (!bases.has(day)) bases.set(day, Number(await dayBase(day)) || 0);
       if (bases.get(day) + (byDay[day] ?? 0) >= perDay) throw new PaceHalt("budget", "budget");
     }
-    loopMade += 1; calls.made += 1; byDay[day] = (byDay[day] ?? 0) + 1;
+    loopMade += 1;
+    calls.made += 1;
+    byDay[day] = (byDay[day] ?? 0) + 1;
   }
 
   function after(key, code) {
-    if (code === "rate-limited") { calls.refused += 1; return; }
+    if (code === "rate-limited") {
+      calls.refused += 1;
+      return;
+    }
     if (code) calls.failed += 1;
-    if (!code || code === "not-found") { if (row.size) rowId += 1; row.clear(); rowCode = null; return; }
-    if (code !== rowCode) { rowId += 1; row.clear(); rowCode = code; }
+    if (!code || code === "not-found") {
+      if (row.size) rowId += 1;
+      row.clear();
+      rowCode = null;
+      return;
+    }
+    if (code !== rowCode) {
+      rowId += 1;
+      row.clear();
+      rowCode = code;
+    }
     row.add(key);
     if (row.size >= threshold) throw new PaceHalt("refused-all", code);
   }
@@ -98,20 +137,39 @@ export function paceSettings(env = process.env) {
 }
 
 export function createPace({
-  perMinute = PACE_DEFAULTS.perMinute, floor = PACE_DEFAULTS.floor, ceiling = PACE_DEFAULTS.ceiling, pauseMs = PACE_DEFAULTS.pauseMs,
-  maxPauses = PACE_DEFAULTS.maxPauses, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), log = () => {},
+  perMinute = PACE_DEFAULTS.perMinute,
+  floor = PACE_DEFAULTS.floor,
+  ceiling = PACE_DEFAULTS.ceiling,
+  pauseMs = PACE_DEFAULTS.pauseMs,
+  maxPauses = PACE_DEFAULTS.maxPauses,
+  now = Date.now,
+  sleep = ms => new Promise(r => setTimeout(r, ms)),
+  log = () => {}
 } = {}) {
   let top = Math.max(floor, ceiling);
   let pace = Math.min(top, Math.max(floor, perMinute));
-  let nextAt = 0, pausedUntil = 0, epoch = 0, clean = 0, refusedCount = 0, pausesInRow = 0, halted = null, haltCode = null;
+  let nextAt = 0,
+    pausedUntil = 0,
+    epoch = 0,
+    clean = 0,
+    refusedCount = 0,
+    pausesInRow = 0,
+    halted = null,
+    haltCode = null;
   const gap = () => Math.ceil(60000 / pace);
 
   async function slot() {
     for (;;) {
       if (halted) throw new PaceHalt(halted, haltCode);
       const t = now();
-      if (pausedUntil > t) { await sleep(pausedUntil - t); continue; }
-      if (nextAt > t) { await sleep(nextAt - t); continue; }
+      if (pausedUntil > t) {
+        await sleep(pausedUntil - t);
+        continue;
+      }
+      if (nextAt > t) {
+        await sleep(nextAt - t);
+        continue;
+      }
       nextAt = t + gap();
       return { epoch };
     }
@@ -119,13 +177,20 @@ export function createPace({
 
   function refused(ticket) {
     refusedCount += 1;
-    if (ticket ? ticket.epoch !== epoch : pausedUntil > now()) return; /* the pause that covers this call is already running */
+    if (ticket ? ticket.epoch !== epoch : pausedUntil > now())
+      return; /* the pause that covers this call is already running */
     if (pausesInRow >= maxPauses) {
-      if (!halted) { halted = "cap"; haltCode = "rate-limited"; log("rate-limited", { pauses: pausesInRow, refused: refusedCount }); }
+      if (!halted) {
+        halted = "cap";
+        haltCode = "rate-limited";
+        log("rate-limited", { pauses: pausesInRow, refused: refusedCount });
+      }
       return;
     }
     const was = pace;
-    epoch += 1; pausesInRow += 1; clean = 0;
+    epoch += 1;
+    pausesInRow += 1;
+    clean = 0;
     top = Math.max(floor, Math.min(top, Math.round(was * CEILING_CUT)));
     pace = Math.max(floor, Math.min(top, Math.round(was * CUT)));
     pausedUntil = now() + pauseMs;
@@ -144,8 +209,18 @@ export function createPace({
     log("pace-up", { perMinute: pace, ceiling: top });
   }
 
-  const state = () => ({ perMinute: pace, ceiling: top, pausedUntil: pausedUntil > now() ? new Date(pausedUntil).toISOString() : null, refused: refusedCount });
-  const halt = (reason, code = null) => { if (!halted) { halted = reason; haltCode = code; } };
+  const state = () => ({
+    perMinute: pace,
+    ceiling: top,
+    pausedUntil: pausedUntil > now() ? new Date(pausedUntil).toISOString() : null,
+    refused: refusedCount
+  });
+  const halt = (reason, code = null) => {
+    if (!halted) {
+      halted = reason;
+      haltCode = code;
+    }
+  };
 
   const haltInfo = () => (halted ? { reason: halted, code: haltCode } : null);
   return { slot, refused, good, state, halt, haltInfo };

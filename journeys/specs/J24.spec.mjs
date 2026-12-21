@@ -38,7 +38,7 @@ const LOC = {
   viewFree: ["css", '[data-t-view="free60"]', "screen-people.js:284|data-t-view", "people", true],
   viewInNeed: ["css", '[data-t-view="inneed"]', "screen-people.js:284|data-t-view", "people", true],
   viewNotContacted: ["css", '[data-t-view="notcontacted"]', "screen-people.js:284|data-t-view", "people", true],
-  viewsMore: ["css", '[data-t-menu="vmore"]', "screen-table.js:113|data-t-menu=\"vmore\"", "people", true],
+  viewsMore: ["css", '[data-t-menu="vmore"]', 'screen-table.js:113|data-t-menu="vmore"', "people", true],
   quickFilter: ["css", ".o01nt-qfs .o01nt-qf", "screen-table.js:219|o01nt-qf", "people", true],
   quickValue: ["css", "[data-t-qv]", "screen-table.js:137|data-t-qv", "people", true],
   reasonIn: ["css", "[data-rs-pop] [data-rs-in]", "reason.js:130|data-rs-in", "people-sheet", true],
@@ -49,45 +49,117 @@ const LOC = {
   panelNeed: ["css", ".o01pp-pnn", "screen-people.js:537|o01pp-pnn", "people-panel", true],
   needCard: ["css", "[data-pp-to]", "screen-people.js:284|data-pp-to", "people-sheet", true],
   statusSourced: ["css", '[data-pp-ast="0"]', "screen-people.js:650|data-pp-ast", "people-sheet", true],
-  addOk: ["css", "[data-pp-addok]", "screen-people.js:651|data-pp-addok", "people-sheet", true],
+  addOk: ["css", "[data-pp-addok]", "screen-people.js:651|data-pp-addok", "people-sheet", true]
 };
 /*LOC-END*/
 
-const M = (t) => `J24: expected: ${t}`;
+const M = t => `J24: expected: ${t}`;
 /* The earlier copy ended yesterday: a time of today can lie after the test's own copy when the test runs early in the day.
    Its hour differs from the hour the test runs in, so the tile's time changes with the new copy. */
 const PLANT_H = [7, 8].includes(new Date().getHours()) ? 5 : 8;
 const PLANT_HM = `${String(PLANT_H).padStart(2, "0")}:00`;
-const yesterdayAt = (h) => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(h, 0, 0, 0); return d; };
+const yesterdayAt = h => {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  d.setHours(h, 0, 0, 0);
+  return d;
+};
 
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
-  const n1 = ids.next(), yara = ids.next(), tomas = ids.next(), mira = ids.next(), pos = ids.next(), act = ids.next(), run = ids.next();
-  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
-  await plant.doc("x.needs", [{ id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", invented: true, crit: [crit("c1", "Python", 100)] }]);
-  await plant.data({ invented: true, people: people.map((p) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" })) });
-  const today = new Date().toISOString().slice(0, 10), in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  const n1 = ids.next(),
+    yara = ids.next(),
+    tomas = ids.next(),
+    mira = ids.next(),
+    pos = ids.next(),
+    act = ids.next(),
+    run = ids.next();
+  const crit = (id, name, w) => ({
+    id,
+    name,
+    must: false,
+    w,
+    def: `${name} (invented definition)`,
+    assess: [`Read ${name} (invented rule)`],
+    keys: []
+  });
+  await plant.doc("x.needs", [
+    {
+      id: n1,
+      need: "Data engineer",
+      client: "Brivane Group",
+      clientTeam: "Data platform",
+      invented: true,
+      crit: [crit("c1", "Python", 100)]
+    }
+  ]);
+  await plant.data({
+    invented: true,
+    people: people.map(p => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, stage: "Sourced" }))
+  });
+  const today = new Date().toISOString().slice(0, 10),
+    in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   // state of a consultant: 1 on the bench, 2 on a mission (RESOURCE_STATE of the CRM connector's codes)
-  const person = (n, kind, first, last, title, email, availability, state = 1) => ({ id: `${kind}:${n}`, kind, crm_id: String(n), first_name: first, last_name: last, title, emails: [email],
-    availability, real_availability: availability, state, name_search: `${first} ${last}`.toLowerCase() });
+  const person = (n, kind, first, last, title, email, availability, state = 1) => ({
+    id: `${kind}:${n}`,
+    kind,
+    crm_id: String(n),
+    first_name: first,
+    last_name: last,
+    title,
+    emails: [email],
+    availability,
+    real_availability: availability,
+    state,
+    name_search: `${first} ${last}`.toLowerCase()
+  });
   await plant.rows("crm_person", [
     person(yara, "resource", "Yara", "Pellinor", "Consultant", "yara.pellinor@example.test", today),
     person(tomas, "resource", "Tomas", "Grenwald", "Consultant", "tomas.grenwald@example.test", in30, 2),
-    person(mira, "candidate", people[0].firstName, people[0].lastName, people[0].headline, people[0].email, null),
+    person(mira, "candidate", people[0].firstName, people[0].lastName, people[0].headline, people[0].email, null)
   ]);
-  await plant.rows("crm_positioning", [{ crm_id: String(pos), person_id: `resource:${yara}`, opportunity_id: String(ids.next()), state: 1, comments: "Interview with Brivane Group" }]);
+  await plant.rows("crm_positioning", [
+    {
+      crm_id: String(pos),
+      person_id: `resource:${yara}`,
+      opportunity_id: String(ids.next()),
+      state: 1,
+      comments: "Interview with Brivane Group"
+    }
+  ]);
   // an action is about a person by its kind and its plain crm_id (server/app/crm-copy/read/person.mjs:57)
-  await plant.rows("crm_action", [{ crm_id: String(act), type_of: 1, about_kind: "resource", about_id: String(yara), body: "Interview with Brivane Group", action_date: new Date() }]);
-  await plant.rows("crm_sync_run", [{ id: `run-${run}`, kind: "nightly", started_by: "journey-plant", started_at: yesterdayAt(PLANT_H - 1), ended_at: yesterdayAt(PLANT_H), state: "done", progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } } }]);
+  await plant.rows("crm_action", [
+    {
+      crm_id: String(act),
+      type_of: 1,
+      about_kind: "resource",
+      about_id: String(yara),
+      body: "Interview with Brivane Group",
+      action_date: new Date()
+    }
+  ]);
+  await plant.rows("crm_sync_run", [
+    {
+      id: `run-${run}`,
+      kind: "nightly",
+      started_by: "journey-plant",
+      started_at: yesterdayAt(PLANT_H - 1),
+      ended_at: yesterdayAt(PLANT_H),
+      state: "done",
+      progress: { crm_person: { total: 3, read: 3, written: 3, failed: 0 } }
+    }
+  ]);
   return { n1, people, yara, tomas, mira, run };
 }
 
 test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
-  const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
-  const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
-  const rowOf = (name) => L("row").filter({ hasText: name });
-  const YARA = "Yara Pellinor", TOMAS = "Tomas Grenwald", MIRA = head.people[0].name;
+  const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
+  const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  const rowOf = name => L("row").filter({ hasText: name });
+  const YARA = "Yara Pellinor",
+    TOMAS = "Tomas Grenwald",
+    MIRA = head.people[0].name;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
@@ -147,7 +219,9 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await L("chip").first().locator("[data-t-fx]").click();
     await expect(L("chip"), m).toHaveCount(0);
     // the page writes its documents 0.4 s after the last change (store.js save): the reload waits for the stored view
-    await expect.poll(async () => JSON.stringify(await stored("ui.table") ?? null), { message: m }).toMatch(/"view":"bench"/);
+    await expect
+      .poll(async () => JSON.stringify((await stored("ui.table")) ?? null), { message: m })
+      .toMatch(/"view":"bench"/);
     await page.reload();
     await L("sideMenuPeople").click();
     await expect(L("viewBench"), m).toHaveClass(/on/); // kept for the person
@@ -195,19 +269,38 @@ test("J24: Find anyone of the CRM on the People page", async ({ page, app, ids, 
     await page.keyboard.press("Escape");
     const [{ n: before }] = await plant.sql("select count(*)::int as n from crm_sync_run");
     const lineBefore = (await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? [];
-    await expect(L("sync").first(), m + " (the icon button whose tip is \"Sync now\")").toHaveAttribute("data-tip", "Sync now"); // signed J24.6
+    await expect(L("sync").first(), m + ' (the icon button whose tip is "Sync now")').toHaveAttribute(
+      "data-tip",
+      "Sync now"
+    ); // signed J24.6
     await L("sync").first().click();
     await expect(L("syncLine"), m).toBeVisible(); // a progress line
     await L("find").fill("Pell"); // typing still narrows during the copy
     await expect(L("row"), m).toHaveCount(1);
     await L("find").fill("");
-    await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_sync_run"))[0].n, { message: m, timeout: 60000 }).toBe(before + 1);
-    await expect.poll(async () => (await plant.sql("select state from crm_sync_run order by started_at desc limit 1"))[0].state, { message: m, timeout: 60000 }).toBe("done");
-    const [last] = await plant.sql("select started_by, ended_at, progress from crm_sync_run order by started_at desc limit 1");
+    await expect
+      .poll(async () => (await plant.sql("select count(*)::int as n from crm_sync_run"))[0].n, {
+        message: m,
+        timeout: 60000
+      })
+      .toBe(before + 1);
+    await expect
+      .poll(async () => (await plant.sql("select state from crm_sync_run order by started_at desc limit 1"))[0].state, {
+        message: m,
+        timeout: 60000
+      })
+      .toBe("done");
+    const [last] = await plant.sql(
+      "select started_by, ended_at, progress from crm_sync_run order by started_at desc limit 1"
+    );
     expect(["R1", CAST.R1.email], m).toContain(last.started_by); // started by R1: its id (the built-in copy) or its e-mail (the copy through a CRM connector, routes/v3/crm-sync.mjs)
     expect(last.ended_at, m).not.toBeNull();
     expect(Object.keys(last.progress ?? {}).length, m).toBeGreaterThan(0); // per-object counts
     // the person waits: the page shows the end of the copy on its next read of the copy's status
-    await expect.poll(async () => ((await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? []).join(","), { message: m }).not.toBe(lineBefore.join(",")); // the tile's time is the new copy's
+    await expect
+      .poll(async () => ((await page.locator("#view").innerText()).match(/\b\d{2}:\d{2}\b/g) ?? []).join(","), {
+        message: m
+      })
+      .not.toBe(lineBefore.join(",")); // the tile's time is the new copy's
   });
 });

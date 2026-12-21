@@ -59,23 +59,9 @@
     "keywords": [
       {
         "concept": "Payroll",
-        "fr": [
-          "paie",
-          "gestionnaire de paie",
-          "calcul des salaires",
-          "payroll officer"
-        ],
-        "nl": [
-          "loonadministratie",
-          "loonberekening",
-          "payroll officer"
-        ],
-        "en": [
-          "payroll",
-          "payroll officer",
-          "payroll specialist",
-          "salary administration"
-        ],
+        "fr": ["paie", "gestionnaire de paie", "calcul des salaires", "payroll officer"],
+        "nl": ["loonadministratie", "loonberekening", "payroll officer"],
+        "en": ["payroll", "payroll officer", "payroll specialist", "salary administration"],
         "from": "payroll officer"
       }
     ],
@@ -103,9 +89,6 @@
       "max": null,
       "from": "Au moins 4 ans de paie"
     },
-    "notes": [
-      "Dutch is a plus, not a requirement.",
-      "The text names no tool, method or domain."
-    ]
+    "notes": ["Dutch is a plus, not a requirement.", "The text names no tool, method or domain."]
   }
 }

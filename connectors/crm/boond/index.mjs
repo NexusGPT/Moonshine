@@ -39,16 +39,22 @@ function noting(execute, signal) {
 
 export default function create({ env = process.env, now = () => new Date() } = {}) {
   const writes = writesOn(env);
-  const toolFor = (e) => crmExecuteFromEnv(e);
+  const toolFor = e => crmExecuteFromEnv(e);
   const { missing, execute: liveExecute } = toolFor(env);
   const mode = missing.length ? "recorded" : "live";
   const execute = guardExecute(mode === "live" ? liveExecute : recordedExecute, { writes });
   /** deps of one function call: its own signal. */
-  const deps = (run = execute) => { const signal = {}; return { execute: noting(run, signal), now, signal }; };
+  const deps = (run = execute) => {
+    const signal = {};
+    return { execute: noting(run, signal), now, signal };
+  };
 
   async function test({ key } = {}) {
     if (missing.length) {
-      return { state: "failed", reason: `the CRM tool is not set up on the server: ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set; until then the connector answers its recorded invented replies` };
+      return {
+        state: "failed",
+        reason: `the CRM tool is not set up on the server: ${missing.join(" and ")} ${missing.length > 1 ? "are" : "is"} not set; until then the connector answers its recorded invented replies`
+      };
     }
     const typed = typeof key === "string" && key.trim() ? key.trim() : null;
     const run = typed ? guardExecute(toolFor({ ...env, [FIRM_KEY_VAR]: typed }).execute, { writes: false }) : execute;
@@ -57,9 +63,17 @@ export default function create({ env = process.env, now = () => new Date() } = {
       await callCrm(d, "searchCompanies", { sort: "creationDate", order: "desc", page: 1, maxResults: 1 });
       return { state: "connected" };
     } catch {
-      if (d.signal.rateLimited) return { state: "failed", reason: "the CRM tool asks to wait before the next call: test again in a minute" };
-      if (d.signal.notSetUp) return { state: "failed", reason: "the Nexus key of the CRM tool is not set: type it here or set it on the server" };
-      return { state: "failed", reason: "the CRM tool did not answer the test: check the key and the tool on the server" };
+      if (d.signal.rateLimited)
+        return { state: "failed", reason: "the CRM tool asks to wait before the next call: test again in a minute" };
+      if (d.signal.notSetUp)
+        return {
+          state: "failed",
+          reason: "the Nexus key of the CRM tool is not set: type it here or set it on the server"
+        };
+      return {
+        state: "failed",
+        reason: "the CRM tool did not answer the test: check the key and the tool on the server"
+      };
     }
   }
 
@@ -70,12 +84,30 @@ export default function create({ env = process.env, now = () => new Date() } = {
     execute,
     copy: { lists: LIST_CALLS, details: DETAIL_CALLS },
     connect: { test },
-    listNeeds: (input) => { const d = deps(); return listNeeds(d, input); },
-    getNeed: (input) => { const d = deps(); return getNeed(d, input); },
-    listPeople: (input) => { const d = deps(); return listPeople(d, input); },
-    getPerson: (input) => { const d = deps(); return getPerson(d, input); },
-    listClients: (input) => { const d = deps(); return listClients(d, input); },
+    listNeeds: input => {
+      const d = deps();
+      return listNeeds(d, input);
+    },
+    getNeed: input => {
+      const d = deps();
+      return getNeed(d, input);
+    },
+    listPeople: input => {
+      const d = deps();
+      return listPeople(d, input);
+    },
+    getPerson: input => {
+      const d = deps();
+      return getPerson(d, input);
+    },
+    listClients: input => {
+      const d = deps();
+      return listClients(d, input);
+    },
     views: async () => views(),
-    viewPeople: (input) => { const d = deps(); return viewPeople(d, input); },
+    viewPeople: input => {
+      const d = deps();
+      return viewPeople(d, input);
+    }
   };
 }

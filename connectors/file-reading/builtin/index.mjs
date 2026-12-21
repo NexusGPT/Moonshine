@@ -26,7 +26,7 @@ export const REASONS = Object.freeze({
   empty: "the file is empty",
   "too-big": `the file is over ${MAX_BYTES / 1024 / 1024} MB`,
   unreadable: "the file could not be read as the type it says it is",
-  "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off",
+  "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off"
 });
 
 function refuse(reason) {
@@ -41,14 +41,22 @@ const pdfLib = async () => (pdfjs ??= await import("pdfjs-dist/legacy/build/pdf.
 const wordLib = async () => (mammoth ??= (await import("mammoth")).default);
 
 /** The text of one page: the library's text items, a new line where the item ends one. */
-const pageText = (content) => content.items.map((i) => (i.str ?? "") + (i.hasEOL ? "\n" : "")).join("").trim();
+const pageText = content =>
+  content.items
+    .map(i => (i.str ?? "") + (i.hasEOL ? "\n" : ""))
+    .join("")
+    .trim();
 
 async function readPdf(bytes) {
   const { getDocument, VerbosityLevel } = await pdfLib();
   const task = getDocument({
     data: new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.length),
-    isEvalSupported: false, disableFontFace: true, useSystemFonts: false, useWorkerFetch: false,
-    stopAtErrors: false, verbosity: VerbosityLevel.ERRORS,
+    isEvalSupported: false,
+    disableFontFace: true,
+    useSystemFonts: false,
+    useWorkerFetch: false,
+    stopAtErrors: false,
+    verbosity: VerbosityLevel.ERRORS
   });
   let doc;
   try {
@@ -64,7 +72,7 @@ async function readPdf(bytes) {
       texts.push(pageText(await page.getTextContent()));
       page.cleanup();
     }
-    if (doc.numPages > 0 && texts.every((t) => !t)) throw refuse("needs-ocr");
+    if (doc.numPages > 0 && texts.every(t => !t)) throw refuse("needs-ocr");
     return { text: texts.filter(Boolean).join("\n\n"), pages: doc.numPages };
   } catch (e) {
     throw e instanceof ConnectorError ? e : refuse("unreadable");
@@ -81,23 +89,26 @@ async function readDocx(bytes) {
   } catch {
     throw refuse("unreadable");
   }
-  const text = String(out?.value ?? "").replace(/\r\n?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = String(out?.value ?? "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
   return { text, pages: null };
 }
 
-const readTxt = (bytes) => ({ text: bytes.toString("utf8").replace(/^﻿/, ""), pages: null });
+const readTxt = bytes => ({ text: bytes.toString("utf8").replace(/^﻿/, ""), pages: null });
 
 /** Whether both libraries load: { state: "connected" } or { state: "failed", reason }. */
 async function test() {
   try {
     await pdfLib();
   } catch {
-    return { state: "failed", reason: "the PDF reader did not load: run npm install" };
+    return { state: "failed", reason: "the PDF reader did not load: run pnpm install" };
   }
   try {
     await wordLib();
   } catch {
-    return { state: "failed", reason: "the Word reader did not load: run npm install" };
+    return { state: "failed", reason: "the Word reader did not load: run pnpm install" };
   }
   return { state: "connected" };
 }
@@ -108,7 +119,8 @@ export default {
 
   async read(input) {
     const { name, type, base64 } = input ?? {};
-    if (typeof name !== "string" || !name || typeof type !== "string" || typeof base64 !== "string") throw refuse("bad-request");
+    if (typeof name !== "string" || !name || typeof type !== "string" || typeof base64 !== "string")
+      throw refuse("bad-request");
     if (!TYPES.includes(type)) throw refuse("unsupported");
     if (!base64) throw refuse("empty");
     if (Math.floor((base64.length * 3) / 4) > MAX_BYTES + 3) throw refuse("too-big");
@@ -118,5 +130,5 @@ export default {
     if (type === "pdf") return readPdf(bytes);
     if (type === "docx") return readDocx(bytes);
     return readTxt(bytes);
-  },
+  }
 };

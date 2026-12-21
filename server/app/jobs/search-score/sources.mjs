@@ -13,7 +13,12 @@ const LOG = "[app:search-job]";
 
 export async function linkedinSample() {
   try {
-    return castPeople().map((person) => ({ key: person.id, person: { ...person, sample: true }, sourceKind: "campaign search", sourceDetail: "LinkedIn sample" }));
+    return castPeople().map(person => ({
+      key: person.id,
+      person: { ...person, sample: true },
+      sourceKind: "campaign search",
+      sourceDetail: "LinkedIn sample"
+    }));
   } catch (e) {
     console.error(`${LOG} the LinkedIn sample source is not readable here (${e.message}); it gives 0 people`);
     return [];
@@ -26,17 +31,28 @@ export function crmToProfile(b, kind, fetchedAt) {
   const cut = name.indexOf(" ");
   const firstName = cut > 0 ? name.slice(0, cut) : name;
   const lastName = cut > 0 ? name.slice(cut + 1) : "";
-  const headline = kind === "consultant"
-    ? `Consultant on the CRM bench${b.unit ? `, unit ${b.unit}` : ""}${b.benchEnd ? `, free from ${b.benchEnd}` : ""}`
-    : `Past candidate in CRM${b.lastInterview ? `, last interview ${b.lastInterview}` : ""}`;
+  const headline =
+    kind === "consultant"
+      ? `Consultant on the CRM bench${b.unit ? `, unit ${b.unit}` : ""}${b.benchEnd ? `, free from ${b.benchEnd}` : ""}`
+      : `Past candidate in CRM${b.lastInterview ? `, last interview ${b.lastInterview}` : ""}`;
   return {
     key: b.id,
     person: {
-      id: b.id, firstName, lastName, headline, location: null, profileUrl: null,
-      languages: [], experiences: [], education: [], notice: null, fetchedAt, sample: b.sample !== false,
+      id: b.id,
+      firstName,
+      lastName,
+      headline,
+      location: null,
+      profileUrl: null,
+      languages: [],
+      experiences: [],
+      education: [],
+      notice: null,
+      fetchedAt,
+      sample: b.sample !== false
     },
     sourceKind: "CRM",
-    sourceDetail: kind === "consultant" ? "CRM bench" : "CRM past candidate",
+    sourceDetail: kind === "consultant" ? "CRM bench" : "CRM past candidate"
   };
 }
 
@@ -45,12 +61,15 @@ export async function crmSample({ db, unit, now }) {
   const at = now().toISOString();
   const bench = unit ? await crm.listBench({ unit }) : [];
   const past = await crm.listPastCandidates({ text: "" });
-  return [...bench.map((b) => crmToProfile(b, "consultant", at)), ...past.map((b) => crmToProfile(b, "past candidate", at))];
+  return [
+    ...bench.map(b => crmToProfile(b, "consultant", at)),
+    ...past.map(b => crmToProfile(b, "past candidate", at))
+  ];
 }
 
 /** Both sources, LinkedIn first, one profile per key (the first seen wins). */
 export async function samplePeople({ db, unit, now }) {
   const all = [...(await linkedinSample()), ...(await crmSample({ db, unit, now }))];
   const seen = new Set();
-  return all.filter((p) => (seen.has(p.key) ? false : (seen.add(p.key), true)));
+  return all.filter(p => (seen.has(p.key) ? false : (seen.add(p.key), true)));
 }

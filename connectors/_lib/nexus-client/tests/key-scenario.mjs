@@ -10,12 +10,25 @@ const keep = async (label, fn) => {
   try {
     out.push({ label, ok: true, value: await fn() });
   } catch (err) {
-    out.push({ label, ok: false, error: typeof err?.toApiError === "function" ? err.toApiError() : { message: String(err?.message ?? err) } });
+    out.push({
+      label,
+      ok: false,
+      error: typeof err?.toApiError === "function" ? err.toApiError() : { message: String(err?.message ?? err) }
+    });
   }
 };
 
-await keep("read-need", () => runTask("read-need", { needText: "We need a Contract & Claim Manager with five years.", today: "2026-12-03" }));
-await keep("judge-profile", () => runTask("judge-profile", { asOf: "2026-12-03", needTitle: "x", criteria: [{ id: "c1", text: "5 years", priority: "must-have", factor: "experience" }], profileLines: ["experience: Contract Manager, Acme, 2015-01 to present: contracts"] }));
+await keep("read-need", () =>
+  runTask("read-need", { needText: "We need a Contract & Claim Manager with five years.", today: "2026-12-03" })
+);
+await keep("judge-profile", () =>
+  runTask("judge-profile", {
+    asOf: "2026-12-03",
+    needTitle: "x",
+    criteria: [{ id: "c1", text: "5 years", priority: "must-have", factor: "experience" }],
+    profileLines: ["experience: Contract Manager, Acme, 2015-01 to present: contracts"]
+  })
+);
 await keep("tool", () => executeTool("linkedin", "get-profile", { id: "p1" }));
 await keep("tool-os-error", () => executeTool("linkedin", "mock-upstream-error", {}));
 process.env.APP_TASK_WRITE_MESSAGE_ID = "refuse-task";

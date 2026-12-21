@@ -2,11 +2,21 @@
    every application (applications reach every member), newest activity first, the counts per source,
    the caller's accounts, and the open thread or application. $5 open thread id, $6 open application id. */
 import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
-import { VISIBLE_THREADS, contactJson, personJson, takerJson, iso, openThreadJson, meJson, limitsJson } from "./read-sql.mjs";
+import {
+  VISIBLE_THREADS,
+  contactJson,
+  personJson,
+  takerJson,
+  iso,
+  openThreadJson,
+  meJson,
+  limitsJson
+} from "./read-sql.mjs";
 
-const SOURCES_SQL = `array[${SOURCE_KINDS.map((s) => `'${s.replace(/'/g, "''")}'`).join(", ")}]::text[]`;
+const SOURCES_SQL = `array[${SOURCE_KINDS.map(s => `'${s.replace(/'/g, "''")}'`).join(", ")}]::text[]`;
 
-const applicationJson = (kind) => `json_build_object(${kind ? "'kind', 'application', " : ""}'applicationId', a.id, 'person', ${personJson("p")},
+const applicationJson =
+  kind => `json_build_object(${kind ? "'kind', 'application', " : ""}'applicationId', a.id, 'person', ${personJson("p")},
   'unit', a.unit, 'yearsExperience', a.years_experience, 'seniority', a.seniority, 'source', a.source, 'arrivedAt', ${iso("a.arrived_at")},
   'taken', case when a.taken is null then null else json_build_object('memberId', a.taken ->> 'by', 'name', coalesce(tb.name, a.taken ->> 'by'),
     'at', ${iso("(a.taken ->> 'at')::timestamptz")}) end,
@@ -51,6 +61,13 @@ select json_build_object(
  * @param {{ memberId: string, now: string, limits: { silenceCount: number, noBlockMonths: number }, threadId: string | null, applicationId: string | null }} input
  */
 export async function readInbox({ db }, { memberId, now, limits, threadId, applicationId }) {
-  const { rows } = await db.query(INBOX_SQL, [memberId, now, limits.silenceCount, limits.noBlockMonths, threadId, applicationId]);
+  const { rows } = await db.query(INBOX_SQL, [
+    memberId,
+    now,
+    limits.silenceCount,
+    limits.noBlockMonths,
+    threadId,
+    applicationId
+  ]);
   return rows[0].data;
 }

@@ -11,7 +11,10 @@ test("self-test L2: a failing test that started a copy", async ({ app, repoCopy 
     expect(typeof app.startCopy, "self-test L2: app.startCopy is a function").toBe("function");
     const copy = repoCopy();
     const started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
-    writeFileSync(path.join(app.runDir, "self-test-start-copy.json"), JSON.stringify({ url: started.url, database: new URL(started.databaseUrl).pathname.slice(1) }));
+    writeFileSync(
+      path.join(app.runDir, "self-test-start-copy.json"),
+      JSON.stringify({ url: started.url, database: new URL(started.databaseUrl).pathname.slice(1) })
+    );
   });
   await step("SELF#2", "fails on purpose after a copy started", async () => {
     expect("failed on purpose", "self-test L2: this test fails on purpose after a copy started").toBe("passed");

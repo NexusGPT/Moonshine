@@ -4,4 +4,4 @@
 import { journeyBase } from "./common.mjs";
 import { eliaJudged } from "../builders/judged.mjs";
 
-export const build = (now) => [...journeyBase(now), ...eliaJudged(now)];
+export const build = now => [...journeyBase(now), ...eliaJudged(now)];

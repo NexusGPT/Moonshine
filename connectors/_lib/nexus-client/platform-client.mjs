@@ -14,7 +14,7 @@ export async function nexus(path, { method = "GET", body, timeoutMs = 20000 } = 
       method,
       signal: ctrl.signal,
       headers: { "api-key": KEY, "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body)
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.success === false) {
@@ -32,9 +32,11 @@ export async function nexus(path, { method = "GET", body, timeoutMs = 20000 } = 
    surface (and the UI) is identical against mock and warehouse. */
 export const appState = {
   async append(_key, _value) {
-    throw new Error("appState.append: wire to the org warehouse (see starter-guide.md) — the mock lives in server/store.mjs");
+    throw new Error(
+      "appState.append: wire to the org warehouse (see starter-guide.md) — the mock lives in server/store.mjs"
+    );
   },
   async latest() {
     throw new Error("appState.latest: wire to the org warehouse (see starter-guide.md)");
-  },
+  }
 };

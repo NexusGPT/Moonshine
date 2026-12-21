@@ -41,7 +41,16 @@ export async function runAction(ctx, action, work, { record, screens }) {
   try {
     publish(me.member.id, { event: "record.changed", payload: { record, id: done.id, screens: [...screens] } });
   } catch (e) {
-    console.error(`[settings] req=${ctx.requestId} ${action} saved ${record} ${done.id} but the live event failed: ${e.message}`);
+    console.error(
+      `[settings] req=${ctx.requestId} ${action} saved ${record} ${done.id} but the live event failed: ${e.message}`
+    );
   }
-  return actionResultSchema.parse({ ok: true, action, at: new Date().toISOString(), changes: done.changes, undoId: null, screens: [...screens] });
+  return actionResultSchema.parse({
+    ok: true,
+    action,
+    at: new Date().toISOString(),
+    changes: done.changes,
+    undoId: null,
+    screens: [...screens]
+  });
 }

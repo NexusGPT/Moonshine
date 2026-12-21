@@ -3,7 +3,13 @@
   "input": {
     "needTitle": "Site safety coordinator",
     "criteria": [
-      { "id": "hse", "name": "Health and safety", "kind": "must", "text": "Has coordinated safety on a building site.", "levels": [] },
+      {
+        "id": "hse",
+        "name": "Health and safety",
+        "kind": "must",
+        "text": "Has coordinated safety on a building site.",
+        "levels": []
+      },
       { "id": "eng", "name": "English", "kind": "nice", "text": "Works in English.", "levels": [] }
     ],
     "reasons": [

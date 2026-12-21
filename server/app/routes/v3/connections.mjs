@@ -14,7 +14,23 @@
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
-import { masterSecret, open as openBox, usableKey, providerKey, peopleDefault, listDefault, storedDefault, readRow, entryOf, keepKey, dropKey, keepDefault, settingPeople, KEYED, PEOPLE } from "../../adapters/providers/store.mjs";
+import {
+  masterSecret,
+  open as openBox,
+  usableKey,
+  providerKey,
+  peopleDefault,
+  listDefault,
+  storedDefault,
+  readRow,
+  entryOf,
+  keepKey,
+  dropKey,
+  keepDefault,
+  settingPeople,
+  KEYED,
+  PEOPLE
+} from "../../adapters/providers/store.mjs";
 import { checkKey } from "../../adapters/providers/check.mjs";
 import { renidlySettingKey } from "../../../../connectors/people-search/renidly/lib/client.mjs";
 import { pdlSettingKey } from "./people-search.mjs";
@@ -39,28 +55,72 @@ import { readTeamAccounts } from "../../usecases/connections/team-accounts.mjs";
           404, a function that is not a connect function 403. A window may name itself in the header x-connect-window "<kind>/<name>": a call for another answers 403.
           test { key? } -> { state, reason?, source, last4 }: a key the connector accepts is kept sealed, shown by its last 4. */
 const WINDOW_HEADER = "x-connect-window";
-async function connectorsOf() { return currentConnectors(loadSettings()); }
+async function connectorsOf() {
+  return currentConnectors(loadSettings());
+}
 
 export const ADMINS_VAR = "APP_ADMIN_USERS";
 const LOG = "[app:provider-keys]";
 /** Longest key accepted (a provider's key is far shorter; a pasted page is refused). */
 export const KEY_MAX = 512;
 export const KEY_MIN = 12;
-const PAID_TEST = "at most 1 credit by the code's notes (nothing when the test search finds nobody); no call while paid calls are off on this server";
+const PAID_TEST =
+  "at most 1 credit by the code's notes (nothing when the test search finds nobody); no call while paid calls are off on this server";
 
 export const CATALOG = Object.freeze([
-  { id: "renidly", name: "renidly", kind: "people search", cost: "1 credit for a call of up to 50 people", testCost: PAID_TEST },
-  { id: "pdl", name: "People Data Labs", kind: "people search", cost: "1 credit for each person found", testCost: PAID_TEST },
-  { id: "unipile", name: "Unipile", kind: "messages", cost: "no cost for a call: Unipile bills each connected account", testCost: "nothing: the test reads one line of the account list" },
-  { id: "crm", name: "CRM", kind: "crm", cost: `nothing in ${productName()}: the firm's own CRM`, testCost: "no key to test: linked through the firm" },
+  {
+    id: "renidly",
+    name: "renidly",
+    kind: "people search",
+    cost: "1 credit for a call of up to 50 people",
+    testCost: PAID_TEST
+  },
+  {
+    id: "pdl",
+    name: "People Data Labs",
+    kind: "people search",
+    cost: "1 credit for each person found",
+    testCost: PAID_TEST
+  },
+  {
+    id: "unipile",
+    name: "Unipile",
+    kind: "messages",
+    cost: "no cost for a call: Unipile bills each connected account",
+    testCost: "nothing: the test reads one line of the account list"
+  },
+  {
+    id: "crm",
+    name: "CRM",
+    kind: "crm",
+    cost: `nothing in ${productName()}: the firm's own CRM`,
+    testCost: "no key to test: linked through the firm"
+  },
   { id: "hubspot", name: "HubSpot", kind: "crm", cost: "not available yet", testCost: "not available yet", soon: true },
-  { id: "salesforce", name: "Salesforce", kind: "crm", cost: "not available yet", testCost: "not available yet", soon: true },
-  { id: "linkup", name: "Linkup", kind: "messages", cost: "not available yet", testCost: "not available yet", soon: true },
+  {
+    id: "salesforce",
+    name: "Salesforce",
+    kind: "crm",
+    cost: "not available yet",
+    testCost: "not available yet",
+    soon: true
+  },
+  {
+    id: "linkup",
+    name: "Linkup",
+    kind: "messages",
+    cost: "not available yet",
+    testCost: "not available yet",
+    soon: true
+  }
 ]);
 const SETTING_KEY = { renidly: renidlySettingKey, pdl: pdlSettingKey, unipile: unipileSettingKey };
 
 export function admins(env = process.env) {
-  return String(env[ADMINS_VAR] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  return String(env[ADMINS_VAR] ?? "")
+    .split(",")
+    .map(s => s.trim())
+    .filter(Boolean);
 }
 async function reader(ctx) {
   const c = await resolveCaller(ctx);
@@ -73,209 +133,356 @@ function adminOf(c) {
   // names further people by id.
   if (c.via === "session" && c.userId && c.administrator === true) return { admin: true, reason: null };
   const list = admins();
-  if (!list.length) return { admin: false, reason: `only the administrator of this installation can change a provider's key or default (the setting ${ADMINS_VAR} names nobody else)` };
-  if (c.via !== "session" || !c.userId || !list.includes(String(c.userId))) return { admin: false, reason: "only an admin of the firm can change a provider's key or default" };
+  if (!list.length)
+    return {
+      admin: false,
+      reason: `only the administrator of this installation can change a provider's key or default (the setting ${ADMINS_VAR} names nobody else)`
+    };
+  if (c.via !== "session" || !c.userId || !list.includes(String(c.userId)))
+    return { admin: false, reason: "only an admin of the firm can change a provider's key or default" };
   return { admin: true, reason: null };
 }
 async function writer(ctx) {
-  const c = await reader(ctx), a = adminOf(c);
+  const c = await reader(ctx),
+    a = adminOf(c);
   if (!a.admin) ctx.fail("forbidden", a.reason);
   return String(c.userId);
 }
 function storeReady(ctx) {
   const m = masterSecret();
   if (m.error) return { ready: false, reason: m.error };
-  if (!ctx.db || typeof ctx.db.query !== "function" || ctx.db.configured === false) return { ready: false, reason: "the keys cannot be kept on this server: it has no database" };
+  if (!ctx.db || typeof ctx.db.query !== "function" || ctx.db.configured === false)
+    return { ready: false, reason: "the keys cannot be kept on this server: it has no database" };
   return { ready: true, reason: null };
 }
-const keyedId = (ctx) => {
+const keyedId = ctx => {
   const id = String(ctx.params.id || "");
-  if (!CATALOG.some((p) => p.id === id)) ctx.fail("not-found", `no provider ${id}`, "id");
-  if (!KEYED.includes(id)) ctx.fail("refused", CATALOG.find((p) => p.id === id).soon ? `${id} is not available yet (soon)` : `${id} has no key to type: it is linked through the firm`, "id");
+  if (!CATALOG.some(p => p.id === id)) ctx.fail("not-found", `no provider ${id}`, "id");
+  if (!KEYED.includes(id))
+    ctx.fail(
+      "refused",
+      CATALOG.find(p => p.id === id).soon
+        ? `${id} is not available yet (soon)`
+        : `${id} has no key to type: it is linked through the firm`,
+      "id"
+    );
   return id;
 };
-const logWrite = (ctx, who, provider, act) => console.log(`${LOG} req=${ctx.requestId} user=${who} provider=${provider} act=${act}`);
+const logWrite = (ctx, who, provider, act) =>
+  console.log(`${LOG} req=${ctx.requestId} user=${who} provider=${provider} act=${act}`);
 
 /** One provider as the list answers it. */
 async function describe(ctx, p, row, people, a) {
-  const base = { id: p.id, name: p.name, kind: p.kind, cost: p.cost, testCost: p.testCost, last4: null, typedBy: null, typedAt: null };
+  const base = {
+    id: p.id,
+    name: p.name,
+    kind: p.kind,
+    cost: p.cost,
+    testCost: p.testCost,
+    last4: null,
+    typedBy: null,
+    typedAt: null
+  };
   if (p.soon) return { ...base, state: "soon", from: "none", default: false, can: [] };
   if (p.id === "crm") {
-    const mode = crmMode(), wired = !!wiredCrmExecute();
-    const link = mode === "real" ? (wired ? "the firm's CRM, through the firm's Nexus organisation" : "the firm's CRM is chosen but not linked on this server") : "sample data (the setting CRM_MODE is not real)";
-    return { ...base, state: mode === "real" && wired ? "connected" : "no key", from: mode === "real" ? "a setting of the server" : "none", default: true, link, can: [] };
+    const mode = crmMode(),
+      wired = !!wiredCrmExecute();
+    const link =
+      mode === "real"
+        ? wired
+          ? "the firm's CRM, through the firm's Nexus organisation"
+          : "the firm's CRM is chosen but not linked on this server"
+        : "sample data (the setting CRM_MODE is not real)";
+    return {
+      ...base,
+      state: mode === "real" && wired ? "connected" : "no key",
+      from: mode === "real" ? "a setting of the server" : "none",
+      default: true,
+      link,
+      can: []
+    };
   }
   const e = entryOf(row, p.id);
   let from = "none";
   if (e.typed) from = "typed here";
-  else { try { from = String((await SETTING_KEY[p.id]()) || "").trim() ? "a setting of the server" : "none"; } catch { from = "none"; } }
+  else {
+    try {
+      from = String((await SETTING_KEY[p.id]()) || "").trim() ? "a setting of the server" : "none";
+    } catch {
+      from = "none";
+    }
+  }
   if (e.typed) {
-    const m = masterSecret(), box = row[p.id] && row[p.id].box;
+    const m = masterSecret(),
+      box = row[p.id] && row[p.id].box;
     if (m.secret && box && openBox(m.secret, p.id, box) === null) {
       const isDefault = p.kind === "people search" && people === p.id;
       let tail = `Searches with ${p.name} answer this fault until it is fixed`;
       if (p.kind === "people search") {
         const usable = {};
         for (const x of PEOPLE) usable[x] = await usableKey(m.secret, row, x);
-        const user = CATALOG.find((x) => x.id === people);
-        if (!PEOPLE.some((x) => usable[x])) tail = "Now no people-search provider has a usable key on this server, so a search answers that fault until a key is typed again";
-        else if (!isDefault && user && usable[user.id]) tail = `The people search does not use it here: searches use ${user.name} until the key is typed again`;
+        const user = CATALOG.find(x => x.id === people);
+        if (!PEOPLE.some(x => usable[x]))
+          tail =
+            "Now no people-search provider has a usable key on this server, so a search answers that fault until a key is typed again";
+        else if (!isDefault && user && usable[user.id])
+          tail = `The people search does not use it here: searches use ${user.name} until the key is typed again`;
       }
-      return { ...base, state: "cannot be read", from, last4: e.last4, typedBy: e.by, typedAt: e.at, default: isDefault,
+      return {
+        ...base,
+        state: "cannot be read",
+        from,
+        last4: e.last4,
+        typedBy: e.by,
+        typedAt: e.at,
+        default: isDefault,
         reason: `the key typed here cannot be read on this server: its setting APP_KEYS_SECRET is not the one the key was kept with (or the stored key was changed). ${tail}`,
-        warning: "typing a key here replaces the key typed on another server: a server with the other secret will then no longer read it",
-        can: a.admin ? ["put-key", "delete-key"] : [] };
+        warning:
+          "typing a key here replaces the key typed on another server: a server with the other secret will then no longer read it",
+        can: a.admin ? ["put-key", "delete-key"] : []
+      };
     }
   }
   const state = from === "none" ? "no key" : "connected";
   const isDefault = p.kind === "people search" ? people === p.id : state === "connected";
-  const can = !a.admin ? [] : ["put-key", ...(e.typed ? ["delete-key"] : []), ...(state === "connected" ? ["test"] : []),
-    ...(p.kind === "people search" && state === "connected" && !isDefault ? ["set-default"] : [])];
-  return { ...base, state, from, last4: e.typed ? e.last4 : null, typedBy: e.typed ? e.by : null, typedAt: e.typed ? e.at : null, default: isDefault,
-    ...(p.id === "unipile" ? { address: unipileSettingDsn() ? "a setting of the server" : "the default address of the server" } : {}), can };
+  const can = !a.admin
+    ? []
+    : [
+        "put-key",
+        ...(e.typed ? ["delete-key"] : []),
+        ...(state === "connected" ? ["test"] : []),
+        ...(p.kind === "people search" && state === "connected" && !isDefault ? ["set-default"] : [])
+      ];
+  return {
+    ...base,
+    state,
+    from,
+    last4: e.typed ? e.last4 : null,
+    typedBy: e.typed ? e.by : null,
+    typedAt: e.typed ? e.at : null,
+    default: isDefault,
+    ...(p.id === "unipile"
+      ? { address: unipileSettingDsn() ? "a setting of the server" : "the default address of the server" }
+      : {}),
+    can
+  };
 }
 async function rowOf(ctx, st) {
   if (!st.ready) return {};
-  try { await ensureState(ctx.db); return await readRow(ctx.db, { fresh: true }); }
-  catch (err) { console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`); ctx.fail("unavailable", "the stored keys could not be read: the database did not answer"); }
+  try {
+    await ensureState(ctx.db);
+    return await readRow(ctx.db, { fresh: true });
+  } catch (err) {
+    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`);
+    ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");
+  }
 }
-const dbUsable = (ctx) => !!ctx.db && typeof ctx.db.query === "function" && ctx.db.configured !== false;
+const dbUsable = ctx => !!ctx.db && typeof ctx.db.query === "function" && ctx.db.configured !== false;
 /** The cards of the connectors of the settings; a connector that did not load is one line of words, never a crash of the list. */
 async function cardsOf(ctx, a) {
   let connectors;
-  try { connectors = await connectorsOf(); }
-  catch (err) { console.error(`${LOG} req=${ctx.requestId} the connectors of the settings did not load (${err?.name ?? "fault"})`); return []; }
+  try {
+    connectors = await connectorsOf();
+  } catch (err) {
+    console.error(`${LOG} req=${ctx.requestId} the connectors of the settings did not load (${err?.name ?? "fault"})`);
+    return [];
+  }
   try {
     if (dbUsable(ctx)) await ensureState(ctx.db);
-    return await readCards({ db: dbUsable(ctx) ? ctx.db : null, connectors, can: a.admin ? ["test", "put-key"] : ["test"] });
-  } catch (err) { console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`); ctx.fail("unavailable", "the stored keys could not be read: the database did not answer"); }
+    return await readCards({
+      db: dbUsable(ctx) ? ctx.db : null,
+      connectors,
+      can: a.admin ? ["test", "put-key"] : ["test"]
+    });
+  } catch (err) {
+    console.error(`${LOG} req=${ctx.requestId} the stored keys could not be read (${err?.code ?? "fault"})`);
+    ctx.fail("unavailable", "the stored keys could not be read: the database did not answer");
+  }
 }
 async function one(ctx, id, a) {
-  const st = storeReady(ctx), row = await rowOf(ctx, st);
-  return describe(ctx, CATALOG.find((p) => p.id === id), row, (await listDefault(ctx.db)).people, a);
+  const st = storeReady(ctx),
+    row = await rowOf(ctx, st);
+  return describe(
+    ctx,
+    CATALOG.find(p => p.id === id),
+    row,
+    (await listDefault(ctx.db)).people,
+    a
+  );
 }
 
 export const routes = [
   {
     method: "GET",
     path: "/api/v3/connections/team-accounts",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await reader(ctx);
       if (!dbUsable(ctx)) return { people: {} };
       return readTeamAccounts(ctx.db);
-    },
+    }
   },
   {
     method: "GET",
     path: "/api/v3/connections",
-    handler: async (ctx) => {
-      const c = await reader(ctx), a = adminOf(c), st = storeReady(ctx);
-      const row = await rowOf(ctx, st), def = await listDefault(ctx.db), people = def.people; 
+    handler: async ctx => {
+      const c = await reader(ctx),
+        a = adminOf(c),
+        st = storeReady(ctx);
+      const row = await rowOf(ctx, st),
+        def = await listDefault(ctx.db),
+        people = def.people;
       const providers = [];
       for (const p of CATALOG) providers.push(await describe(ctx, p, row, people, a));
-      return { providers, cards: await cardsOf(ctx, a), defaults: { people: people ?? null }, store: { ...st, ...(def.note ? { peopleSetting: def.note } : {}) }, me: a };
-    },
+      return {
+        providers,
+        cards: await cardsOf(ctx, a),
+        defaults: { people: people ?? null },
+        store: { ...st, ...(def.note ? { peopleSetting: def.note } : {}) },
+        me: a
+      };
+    }
   },
   {
     method: "POST",
     path: "/api/v3/connections/:kind/:name/:fn",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const c = await reader(ctx);
-      const kind = String(ctx.params.kind || ""), name = String(ctx.params.name || ""), fn = String(ctx.params.fn || "");
+      const kind = String(ctx.params.kind || ""),
+        name = String(ctx.params.name || ""),
+        fn = String(ctx.params.fn || "");
       const body = (await ctx.readJson()) || {};
       /* a test with the key the server uses now: every signed-in person; a typed key or another connect function: the admin */
       const typed = body && typeof body === "object" && typeof body.key === "string" && body.key.trim() !== "";
       const who = fn === "test" && !typed ? String(c.userId ?? c.via) : await writer(ctx);
       if (!dbUsable(ctx)) ctx.fail("unavailable", "the keys cannot be kept on this server: it has no database");
       const connectors = await connectorsOf();
-      if (!KINDS.includes(kind) || connectors[kind]?.name !== name) ctx.fail("not-found", `${kind}/${name} is not a connector the settings chose`, "name");
+      if (!KINDS.includes(kind) || connectors[kind]?.name !== name)
+        ctx.fail("not-found", `${kind}/${name} is not a connector the settings chose`, "name");
       const from = ctx.req.headers[WINDOW_HEADER];
       try {
         await ensureState(ctx.db);
         /* the entry of a kept key names who typed it by the e-mail of the session when there is one; the log line keeps the id */
-        const r = await windowCall({ db: ctx.db, connectors, kind, name, fn, body, by: c.email || who, from: typeof from === "string" ? from : null });
+        const r = await windowCall({
+          db: ctx.db,
+          connectors,
+          kind,
+          name,
+          fn,
+          body,
+          by: c.email || who,
+          from: typeof from === "string" ? from : null
+        });
         logWrite(ctx, who, `${kind}/${name}`, fn === "test" ? `test ${r.state}` : fn);
         return r;
       } catch (e) {
-        if (e instanceof ConnectionRefusal) { logWrite(ctx, who, `${kind}/${name}`, `${fn} refused`); ctx.fail(e.code, e.message, e.field); }
+        if (e instanceof ConnectionRefusal) {
+          logWrite(ctx, who, `${kind}/${name}`, `${fn} refused`);
+          ctx.fail(e.code, e.message, e.field);
+        }
         throw e;
       }
-    },
+    }
   },
   {
     method: "PUT",
     path: "/api/v3/connections/:id/key",
-    handler: async (ctx) => {
-      const who = await writer(ctx), id = keyedId(ctx);
+    handler: async ctx => {
+      const who = await writer(ctx),
+        id = keyedId(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
       const b = (await ctx.readJson()) || {};
-      const extra = b && typeof b === "object" && !Array.isArray(b) ? Object.keys(b).filter((k) => k !== "key") : [];
-      if (extra.length) ctx.fail("invalid", "send the key alone: the address of a provider is a setting of the server, never part of a request", extra[0]);
+      const extra = b && typeof b === "object" && !Array.isArray(b) ? Object.keys(b).filter(k => k !== "key") : [];
+      if (extra.length)
+        ctx.fail(
+          "invalid",
+          "send the key alone: the address of a provider is a setting of the server, never part of a request",
+          extra[0]
+        );
       const key = typeof b.key === "string" ? b.key.trim() : "";
       if (!key) ctx.fail("invalid", "type the key", "key");
-      if (key.length > KEY_MAX || /\s/.test(key)) ctx.fail("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
-      if (key.length < KEY_MIN) ctx.fail("invalid", `a key is at least ${KEY_MIN} characters: copy the whole key from the provider's page`, "key");
+      if (key.length > KEY_MAX || /\s/.test(key))
+        ctx.fail("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
+      if (key.length < KEY_MIN)
+        ctx.fail(
+          "invalid",
+          `a key is at least ${KEY_MIN} characters: copy the whole key from the provider's page`,
+          "key"
+        );
       const r = await checkKey(id, key, { requestId: ctx.requestId });
-      if (!r.ok) { logWrite(ctx, who, id, "put-key refused"); ctx.fail("refused", r.reason, "key"); }
+      if (!r.ok) {
+        logWrite(ctx, who, id, "put-key refused");
+        ctx.fail("refused", r.reason, "key");
+      }
       await ensureState(ctx.db);
       const kept = await keepKey(ctx.db, id, key, who);
       if (kept.error) ctx.fail("unavailable", kept.error);
       logWrite(ctx, who, id, "put-key");
       return { ok: true, provider: await one(ctx, id, { admin: true }), ...(r.note ? { note: r.note } : {}) };
-    },
+    }
   },
   {
     method: "DELETE",
     path: "/api/v3/connections/:id/key",
-    handler: async (ctx) => {
-      const who = await writer(ctx), id = keyedId(ctx);
+    handler: async ctx => {
+      const who = await writer(ctx),
+        id = keyedId(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
       await ensureState(ctx.db);
-      if (!entryOf(await rowOf(ctx, st), id).typed) ctx.fail("not-found", `no key of ${id} was typed here: the server uses its setting`);
+      if (!entryOf(await rowOf(ctx, st), id).typed)
+        ctx.fail("not-found", `no key of ${id} was typed here: the server uses its setting`);
       await dropKey(ctx.db, id, who);
       const d = await storedDefault(ctx.db);
       if (d && d.provider === id && !(await providerKey(id, SETTING_KEY[id], ctx.db)).key) {
-        const other = PEOPLE.find((p) => p !== id);
+        const other = PEOPLE.find(p => p !== id);
         const ok = other ? (await providerKey(other, SETTING_KEY[other], ctx.db)).key : "";
         await keepDefault(ctx.db, ok ? other : "renidly", who);
       }
       logWrite(ctx, who, id, "delete-key");
       return { ok: true, provider: await one(ctx, id, { admin: true }) };
-    },
+    }
   },
   {
     method: "PUT",
     path: "/api/v3/connections/default",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const who = await writer(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
       const b = (await ctx.readJson()) || {};
-      if (b.kind !== undefined && b.kind !== "people search") ctx.fail("invalid", "only the people search has a default to choose", "kind");
+      if (b.kind !== undefined && b.kind !== "people search")
+        ctx.fail("invalid", "only the people search has a default to choose", "kind");
       const p = typeof b.provider === "string" ? b.provider.trim() : "";
       if (!PEOPLE.includes(p)) ctx.fail("invalid", "the default of the people search is renidly or pdl", "provider");
       const k = await providerKey(p, SETTING_KEY[p], ctx.db);
       if (k.error) ctx.fail("unavailable", k.error);
-      if (!k.key) ctx.fail("refused", `${CATALOG.find((x) => x.id === p).name} has no key: type its key first`, "provider");
+      if (!k.key)
+        ctx.fail("refused", `${CATALOG.find(x => x.id === p).name} has no key: type its key first`, "provider");
       await ensureState(ctx.db);
       await keepDefault(ctx.db, p, who);
       logWrite(ctx, who, p, "set-default");
       return { ok: true, defaults: { people: await peopleDefault(ctx.db) } };
-    },
+    }
   },
   {
     method: "POST",
     path: "/api/v3/connections/:id/test",
-    handler: async (ctx) => {
-      const who = await writer(ctx), id = keyedId(ctx);
+    handler: async ctx => {
+      const who = await writer(ctx),
+        id = keyedId(ctx);
       const k = await providerKey(id, SETTING_KEY[id], ctx.db);
       if (k.error) ctx.fail("unavailable", k.error);
-      if (!k.key) ctx.fail("refused", `${CATALOG.find((x) => x.id === id).name} has no key to test`, "id");
-      const r = await checkKey(id, k.key, { requestId: ctx.requestId, stored: k.from === "typed" ? true : "setting" }); 
+      if (!k.key) ctx.fail("refused", `${CATALOG.find(x => x.id === id).name} has no key to test`, "id");
+      const r = await checkKey(id, k.key, { requestId: ctx.requestId, stored: k.from === "typed" ? true : "setting" });
       logWrite(ctx, who, id, `test ${r.ok ? "works" : "fails"}`);
-      return { ok: true, works: r.ok, from: k.from === "typed" ? "typed here" : "a setting of the server", ...(r.ok ? {} : { reason: r.reason }), ...(r.note ? { note: r.note } : {}) };
-    },
-  },
+      return {
+        ok: true,
+        works: r.ok,
+        from: k.from === "typed" ? "typed here" : "a setting of the server",
+        ...(r.ok ? {} : { reason: r.reason }),
+        ...(r.note ? { note: r.note } : {})
+      };
+    }
+  }
 ];

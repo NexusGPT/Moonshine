@@ -17,9 +17,22 @@ import { accountById, ownAccounts } from "./ownership.mjs";
  * @returns {Promise<{ url: string, expiresAt: string, product: string, kind: 'create'|'reconnect' }>}
  */
 export async function requestSignInLink(input, env = process.env) {
-  const { memberId, accounts, product, reconnectConnectionId = null, notifyUrl = null, successUrl = null, failureUrl = null, now = new Date() } = input ?? {};
+  const {
+    memberId,
+    accounts,
+    product,
+    reconnectConnectionId = null,
+    notifyUrl = null,
+    successUrl = null,
+    failureUrl = null,
+    now = new Date()
+  } = input ?? {};
   const provider = PRODUCT_PROVIDER[product];
-  if (!provider) throw new UnipileAdapterError("invalid", `Unknown product "${product}"; known: ${Object.keys(PRODUCT_PROVIDER).join(", ")}`);
+  if (!provider)
+    throw new UnipileAdapterError(
+      "invalid",
+      `Unknown product "${product}"; known: ${Object.keys(PRODUCT_PROVIDER).join(", ")}`
+    );
   ownAccounts(memberId, accounts ?? []);
   const reconnect = reconnectConnectionId ? accountById(memberId, accounts, reconnectConnectionId) : null;
   if (reconnect && reconnect.product !== product) {
@@ -36,9 +49,13 @@ export async function requestSignInLink(input, env = process.env) {
     ...(reconnect ? { reconnect_account: reconnect.unipileAccountId } : {}),
     ...(notifyUrl ? { notify_url: notifyUrl } : {}),
     ...(successUrl ? { success_redirect_url: successUrl } : {}),
-    ...(failureUrl ? { failure_redirect_url: failureUrl } : {}),
+    ...(failureUrl ? { failure_redirect_url: failureUrl } : {})
   };
-  const answer = await callUnipile("/api/v1/hosted/accounts/link", { method: "POST", json: body, label: `the ${product} sign-in link` }, env);
+  const answer = await callUnipile(
+    "/api/v1/hosted/accounts/link",
+    { method: "POST", json: body, label: `the ${product} sign-in link` },
+    env
+  );
   if (typeof answer.url !== "string" || !/^https?:\/\//.test(answer.url)) {
     throw new UnipileAdapterError("internal", `Unipile answered the ${product} sign-in link without a url`);
   }

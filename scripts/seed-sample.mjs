@@ -16,7 +16,7 @@
    { key, value } (a server row, written as it is); each need of x.needs is written with seed "sample". A key "nameText" of a file is written as "name": a label that is not a person or a
    company (a search, a sequence, a language), which scripts/check-invented.mjs would read as one.
 
-   --database: a name (on postgres://atlas@127.0.0.1:54329) or a whole postgres address; without it, the environment's DATABASE_URL.
+   --database: a name (on the server of DATABASE_URL) or a whole postgres address; without it, the environment's DATABASE_URL.
    --report: after the write, the figures read back by one query: open needs, people of the need, replies waiting, sequences, duplicate pairs.
    Prints "seed-sample: wrote <n> documents" and "seed-sample: wrote <p> people, <n> clients, <m> contacts and <k> open requests into the CRM copy", or
    "seed-sample: wrote nothing (...)". Never prints the address. Exit 0, or 1 on an error.
@@ -28,6 +28,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { STATE_SQL } from "../server/app/crm-copy/schema.mjs";
 import { OBJECTS, SAMPLE_CONNECTOR, linesOf, upsertSql } from "../server/app/crm-copy/contract-copy.mjs";
 import { createSample } from "../connectors/crm/sample/index.mjs";
+import { testDatabaseUrl } from "../server/app/db/test-server.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const STATE_DIR = path.join(ROOT, "sample", "state");
@@ -38,42 +39,78 @@ const BY = "seed-sample";
 export const SAMPLE_CRM = SAMPLE_CONNECTOR; /* the copy's lines carry it (raw.connector) */
 const LOCK = 7314260; /* one seeder at a time on a database */
 
-const named = (v) => (Array.isArray(v) ? v.map(named) : v && typeof v === "object"
-  ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k === "nameText" ? "name" : k, named(x)])) : v);
+const named = v =>
+  Array.isArray(v)
+    ? v.map(named)
+    : v && typeof v === "object"
+      ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k === "nameText" ? "name" : k, named(x)]))
+      : v;
 
 /** Whether a start writes the sample agency (its people, its need, its clients): only when the settings name the sample CRM
     connector. Settings that name another CRM start with that CRM's own people and no sample. */
-export const seedsFor = (settings) => settings?.connectors?.crm === SAMPLE_CRM;
+export const seedsFor = settings => settings?.connectors?.crm === SAMPLE_CRM;
 
 /** The rows of the sample: [{ key, value }], in the order of the file names. */
 export function sampleRows(dir = STATE_DIR) {
-  return readdirSync(dir).filter((f) => f.endsWith(".json")).sort().map((f) => {
-    const j = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
-    if (typeof j.key !== "string" || !j.key) throw new Error(`seed-sample: ${f} names no key`);
-    if ("v" in j) return { key: j.key, value: { v: j.v, d: named(j.d) } };
-    if ("value" in j) return { key: j.key, value: named(j.value) };
-    throw new Error(`seed-sample: ${f} holds neither { v, d } nor value`);
-  });
+  return readdirSync(dir)
+    .filter(f => f.endsWith(".json"))
+    .sort()
+    .map(f => {
+      const j = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
+      if (typeof j.key !== "string" || !j.key) throw new Error(`seed-sample: ${f} names no key`);
+      if ("v" in j) return { key: j.key, value: { v: j.v, d: named(j.d) } };
+      if ("value" in j) return { key: j.key, value: named(j.value) };
+      throw new Error(`seed-sample: ${f} holds neither { v, d } nor value`);
+    });
 }
 
 /** Writes the sample when the database holds no page document and no mark. Answers { wrote: <n>, why? }. */
 export async function seedSample(pool, { dir = STATE_DIR, crmFile = CRM_FILE, requestsFile = REQUESTS_FILE } = {}) {
   /* a pg Pool lends one connection for the transaction; a Client is that connection */
-  const lent = typeof pool.totalCount === "number" ? await pool.connect() : null, db = lent ?? pool;
-  try { return await seedOn(db, dir, crmFile, requestsFile); } finally { lent?.release(); }
+  const lent = typeof pool.totalCount === "number" ? await pool.connect() : null,
+    db = lent ?? pool;
+  try {
+    return await seedOn(db, dir, crmFile, requestsFile);
+  } finally {
+    lent?.release();
+  }
 }
 
 /** The columns of the sample files the copy does not write, keyed by the sample CRM's ids: the clients' town, country and sector
     and their contacts (sample/crm/clients.json), the open requests' reference, contact, place and area (sample/crm/requests.json). */
 export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
-  const j = JSON.parse(readFileSync(file, "utf8")), r = JSON.parse(readFileSync(requestsFile, "utf8"));
-  const companies = [], contacts = [];
+  const j = JSON.parse(readFileSync(file, "utf8")),
+    r = JSON.parse(readFileSync(requestsFile, "utf8"));
+  const companies = [],
+    contacts = [];
   for (const c of j.companies ?? []) {
-    companies.push({ crm_id: c.crmId, town: c.town ?? null, country: c.country ?? null, expertise_area: c.sector ?? null });
-    for (const k of c.contacts ?? []) contacts.push({ crm_id: k.crmId, company_id: c.crmId, first_name: k.firstName ?? null, last_name: k.lastName ?? null,
-      role: k.role ?? null, department: k.department ?? null, email: k.email ?? null, town: k.town ?? null, country: k.country ?? null, raw: { sample: true } });
+    companies.push({
+      crm_id: c.crmId,
+      town: c.town ?? null,
+      country: c.country ?? null,
+      expertise_area: c.sector ?? null
+    });
+    for (const k of c.contacts ?? [])
+      contacts.push({
+        crm_id: k.crmId,
+        company_id: c.crmId,
+        first_name: k.firstName ?? null,
+        last_name: k.lastName ?? null,
+        role: k.role ?? null,
+        department: k.department ?? null,
+        email: k.email ?? null,
+        town: k.town ?? null,
+        country: k.country ?? null,
+        raw: { sample: true }
+      });
   }
-  const requests = (r.requests ?? []).map((x) => ({ crm_id: x.crmId, reference: x.reference ?? null, contact_id: x.contactId ?? null, place: x.place ?? null, expertise_area: x.expertiseArea ?? null }));
+  const requests = (r.requests ?? []).map(x => ({
+    crm_id: x.crmId,
+    reference: x.reference ?? null,
+    contact_id: x.contactId ?? null,
+    place: x.place ?? null,
+    expertise_area: x.expertiseArea ?? null
+  }));
   return { companies, contacts, requests };
 }
 
@@ -81,7 +118,11 @@ export function crmExtras(file = CRM_FILE, requestsFile = REQUESTS_FILE) {
    The people, clients and open requests are the rows "Copy now" writes over the sample connector (contract-copy.mjs linesOf and
    upsertSql, connector name "sample"): same ids, same shapes, so a copy afterwards finds each line and doubles none. */
 async function seedCrm(db, file, requestsFile) {
-  const { rows: [t] } = await db.query(`select ${["crm_person", "crm_company", "crm_contact", "crm_opportunity"].map((n) => `to_regclass('${n}') is not null`).join(" and ")} as held`);
+  const {
+    rows: [t]
+  } = await db.query(
+    `select ${["crm_person", "crm_company", "crm_contact", "crm_opportunity"].map(n => `to_regclass('${n}') is not null`).join(" and ")} as held`
+  );
   if (!t.held) return { people: 0, companies: 0, contacts: 0, requests: 0 };
   const crm = createSample();
   const n = {};
@@ -91,33 +132,56 @@ async function seedCrm(db, file, requestsFile) {
     n[object] = rows.length;
   }
   const x = crmExtras(file, requestsFile);
-  await db.query(`update crm_company c set town = x.town, country = x.country, expertise_area = x.expertise_area
-    from jsonb_to_recordset($1::jsonb) as x(crm_id text, town text, country text, expertise_area text) where c.crm_id = x.crm_id`, [JSON.stringify(x.companies)]);
-  await db.query(`insert into crm_contact (crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, crm_created_at, crm_updated_at)
+  await db.query(
+    `update crm_company c set town = x.town, country = x.country, expertise_area = x.expertise_area
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, town text, country text, expertise_area text) where c.crm_id = x.crm_id`,
+    [JSON.stringify(x.companies)]
+  );
+  await db.query(
+    `insert into crm_contact (crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, crm_created_at, crm_updated_at)
     select crm_id, company_id, first_name, last_name, role, department, email, town, country, raw, now(), now()
     from jsonb_to_recordset($1::jsonb) as x(crm_id text, company_id text, first_name text, last_name text, role text, department text, email text, town text, country text, raw jsonb)
-    on conflict (crm_id) do nothing`, [JSON.stringify(x.contacts)]);
-  await db.query(`update crm_opportunity o set reference = x.reference, contact_id = x.contact_id, place = x.place, expertise_area = x.expertise_area
-    from jsonb_to_recordset($1::jsonb) as x(crm_id text, reference text, contact_id text, place text, expertise_area text) where o.crm_id = x.crm_id`, [JSON.stringify(x.requests)]);
+    on conflict (crm_id) do nothing`,
+    [JSON.stringify(x.contacts)]
+  );
+  await db.query(
+    `update crm_opportunity o set reference = x.reference, contact_id = x.contact_id, place = x.place, expertise_area = x.expertise_area
+    from jsonb_to_recordset($1::jsonb) as x(crm_id text, reference text, contact_id text, place text, expertise_area text) where o.crm_id = x.crm_id`,
+    [JSON.stringify(x.requests)]
+  );
   return { people: n.people, companies: n.clients, contacts: x.contacts.length, requests: n.needs };
 }
 
 async function seedOn(db, dir, crmFile, requestsFile) {
   /* each need of the sample carries seed "sample": the page hides it once the settings name another CRM (public/app/ui/data.js) */
-  const rows = sampleRows(dir).map((r) => r.key === "x.needs" && Array.isArray(r.value?.d) ? { ...r, value: { ...r.value, d: r.value.d.map((n) => ({ ...n, seed: SAMPLE_CRM })) } } : r);
+  const rows = sampleRows(dir).map(r =>
+    r.key === "x.needs" && Array.isArray(r.value?.d)
+      ? { ...r, value: { ...r.value, d: r.value.d.map(n => ({ ...n, seed: SAMPLE_CRM })) } }
+      : r
+  );
   await db.query(STATE_SQL);
   await db.query("begin");
   try {
     await db.query("select pg_advisory_xact_lock($1)", [LOCK]);
-    const held = (await db.query("select count(*)::int as n from app_state where left(key, 1) <> '@' or key = $1", [MARK])).rows[0].n;
-    if (held > 0) { await db.query("rollback"); return { wrote: 0, why: "the database already holds the app's documents" }; }
-    const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map((r) => r.key) } }];
-    await db.query("insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
-      [all.map((r) => r.key), all.map((r) => JSON.stringify(r.value)), BY]);
+    const held = (
+      await db.query("select count(*)::int as n from app_state where left(key, 1) <> '@' or key = $1", [MARK])
+    ).rows[0].n;
+    if (held > 0) {
+      await db.query("rollback");
+      return { wrote: 0, why: "the database already holds the app's documents" };
+    }
+    const all = [...rows, { key: MARK, value: { at: new Date().toISOString(), keys: rows.map(r => r.key) } }];
+    await db.query(
+      "insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v) on conflict (key) do nothing",
+      [all.map(r => r.key), all.map(r => JSON.stringify(r.value)), BY]
+    );
     const crm = await seedCrm(db, crmFile, requestsFile);
     await db.query("commit");
     return { wrote: rows.length, ...crm };
-  } catch (e) { await db.query("rollback").catch(() => {}); throw e; }
+  } catch (e) {
+    await db.query("rollback").catch(() => {});
+    throw e;
+  }
 }
 
 /** The figures of the sample read back by one query: the same definitions as docs/CONTRACT.md's shared numbers where it has one. */
@@ -138,23 +202,38 @@ export async function report(db) {
 async function main(argv) {
   const at = argv.indexOf("--database");
   const given = at >= 0 ? argv[at + 1] : null;
-  if (at >= 0 && (!given || given.startsWith("--"))) { console.log("usage: node scripts/seed-sample.mjs [--database <name or postgres address>] [--report]"); return 2; }
-  if (given && !given.includes("://") && !/^[a-z_][a-z0-9_]{0,62}$/.test(given)) { console.log("seed-sample: a database name is a to z, 0 to 9 and _"); return 2; }
-  const url = given ? (given.includes("://") ? given : `postgres://atlas@127.0.0.1:54329/${given}`) : process.env.DATABASE_URL;
-  if (!url) { console.log("seed-sample: no database: give --database <name> or set DATABASE_URL"); return 2; }
+  if (at >= 0 && (!given || given.startsWith("--"))) {
+    console.log("usage: node scripts/seed-sample.mjs [--database <name or postgres address>] [--report]");
+    return 2;
+  }
+  if (given && !given.includes("://") && !/^[a-z_][a-z0-9_]{0,62}$/.test(given)) {
+    console.log("seed-sample: a database name is a to z, 0 to 9 and _");
+    return 2;
+  }
+  const url = given ? (given.includes("://") ? given : testDatabaseUrl(given)) : process.env.DATABASE_URL;
+  if (!url) {
+    console.log("seed-sample: no database: give --database <name> or set DATABASE_URL");
+    return 2;
+  }
   const { default: pg } = await import("pg");
   const db = new pg.Client({ connectionString: url });
   try {
     await db.connect();
     const r = await seedSample(db);
     console.log(r.wrote ? `seed-sample: wrote ${r.wrote} documents` : `seed-sample: wrote nothing (${r.why})`);
-    if (r.wrote) console.log(`seed-sample: wrote ${r.people} people, ${r.companies} clients, ${r.contacts} contacts and ${r.requests} open requests into the CRM copy`);
+    if (r.wrote)
+      console.log(
+        `seed-sample: wrote ${r.people} people, ${r.companies} clients, ${r.contacts} contacts and ${r.requests} open requests into the CRM copy`
+      );
     if (argv.includes("--report")) console.log(await report(db));
     return 0;
   } catch (e) {
     console.log(`seed-sample: failed (${e.code ?? e.name ?? "error"})`);
     return 1;
-  } finally { await db.end().catch(() => {}); }
+  } finally {
+    await db.end().catch(() => {});
+  }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) process.exitCode = await main(process.argv.slice(2));
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href)
+  process.exitCode = await main(process.argv.slice(2));

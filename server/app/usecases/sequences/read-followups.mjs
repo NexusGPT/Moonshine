@@ -63,23 +63,45 @@ select me.id as member_id, me.name, me.team_id,
 from me`;
 
 export async function readFollowups(db, { userId, now }) {
-  const { rows: [r] } = await db.query(SQL, [userId, now.toISOString(), monthsBefore(now, SAID_NO_MONTHS), TIME_ZONE]);
+  const {
+    rows: [r]
+  } = await db.query(SQL, [userId, now.toISOString(), monthsBefore(now, SAID_NO_MONTHS), TIME_ZONE]);
   if (!r) return null;
   const rows = r.rows.map(({ head: h, rule, saidNo, person, ...x }) => ({
-    ...x, person: personFacts(person), sequenceLabel: head(h).label, stepCount: Number(h.stepCount),
-    block: blockOf(rule, saidNo, OUTREACH_SAY)?.label ?? null, needsClick: true,
+    ...x,
+    person: personFacts(person),
+    sequenceLabel: head(h).label,
+    stepCount: Number(h.stepCount),
+    block: blockOf(rule, saidNo, OUTREACH_SAY)?.label ?? null,
+    needsClick: true
   }));
   return {
     teamId: r.teamId,
     payload: {
-      me: { memberId: r.memberId, name: r.name }, today: r.today, timeZone: TIME_ZONE,
-      rows, approveAllCount: rows.filter((x) => x.status === "draft" && x.block === null).length,
-      sent: r.sent.map((x) => ({
-        draftId: x.draftId, person: personFacts(x.person), step: x.step,
-        sent: { at: x.sentAt, sendMode: x.sendMode, line: x.sendMode === "dry run" ? WORDS.dryRunLine.replace("{time}", clockIn(x.sentAt)) : `Sent ${clockIn(x.sentAt)}` }, next: x.next,
+      me: { memberId: r.memberId, name: r.name },
+      today: r.today,
+      timeZone: TIME_ZONE,
+      rows,
+      approveAllCount: rows.filter(x => x.status === "draft" && x.block === null).length,
+      sent: r.sent.map(x => ({
+        draftId: x.draftId,
+        person: personFacts(x.person),
+        step: x.step,
+        sent: {
+          at: x.sentAt,
+          sendMode: x.sendMode,
+          line:
+            x.sendMode === "dry run"
+              ? WORDS.dryRunLine.replace("{time}", clockIn(x.sentAt))
+              : `Sent ${clockIn(x.sentAt)}`
+        },
+        next: x.next
       })),
-      nextDue: r.nextDue, comingDays: r.comingDays.map((d) => ({ day: d.day, count: Number(d.count) })),
-      team: r.team.map((t) => ({ ...t, due: Number(t.due) })), repliesWaiting: Number(r.repliesWaiting), wait: WAIT,
-    },
+      nextDue: r.nextDue,
+      comingDays: r.comingDays.map(d => ({ day: d.day, count: Number(d.count) })),
+      team: r.team.map(t => ({ ...t, due: Number(t.due) })),
+      repliesWaiting: Number(r.repliesWaiting),
+      wait: WAIT
+    }
   };
 }

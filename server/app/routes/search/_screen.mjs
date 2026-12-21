@@ -19,7 +19,7 @@ export function screenRead(ctx, screen, schema, data) {
   const body = { screen, at: nowIso(), data };
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    const fields = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+    const fields = parsed.error.issues.map(i => `${i.path.join(".")}: ${i.message}`).join("; ");
     console.error(`[api-search] req=${ctx.requestId} screen ${screen} payload outside the contract: ${fields}`);
     ctx.fail("internal", `the ${screen} read broke its contract`);
   }

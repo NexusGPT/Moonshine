@@ -43,47 +43,69 @@ function failed(ctx, e, what) {
   if (e?.name === "ApiError") throw e;
   if (e?.code === "invalid") ctx.fail("invalid", `the typing suggestions refused the input: ${what}`);
   console.error(`${LOG} req=${ctx.requestId} ${e?.code ?? "error"}: ${e?.message ?? e}`);
-  ctx.fail("unavailable", `the typing suggestions could not ${what} (${e?.code === "refused" ? "the service refused the key" : e?.code === "rate-limited" ? "the service asks to wait" : "the service did not answer"}): the box reads the sentence on this computer`);
+  ctx.fail(
+    "unavailable",
+    `the typing suggestions could not ${what} (${e?.code === "refused" ? "the service refused the key" : e?.code === "rate-limited" ? "the service asks to wait" : "the service did not answer"}): the box reads the sentence on this computer`
+  );
 }
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/autocomplete",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await ctx.readJson();
       const text = typeof b?.text === "string" ? b.text.replace(/\s+/g, " ").trim() : "";
       if (!text) ctx.fail("invalid", "give the typed sentence as text", "text");
       if (text.length > TEXT_MAX) ctx.fail("invalid", `the sentence is longer than ${TEXT_MAX} characters`, "text");
       const { name, connector } = await connectorOf();
-      if (typeof connector.readSentence !== "function") return { source: name, live: false, fields: [], identified: [] };
+      if (typeof connector.readSentence !== "function")
+        return { source: name, live: false, fields: [], identified: [] };
       let r;
       try {
-        r = await connector.readSentence({ text, identified: Array.isArray(b?.identified) ? b.identified : [], ...(typeof b?.session === "string" ? { session: b.session } : {}), ...(typeof b?.language === "string" ? { language: b.language } : {}) });
+        r = await connector.readSentence({
+          text,
+          identified: Array.isArray(b?.identified) ? b.identified : [],
+          ...(typeof b?.session === "string" ? { session: b.session } : {}),
+          ...(typeof b?.language === "string" ? { language: b.language } : {})
+        });
       } catch (e) {
-        if (e?.code === "not-connected") return { source: name, live: false, available: false, reason: e.message, fields: [] };
+        if (e?.code === "not-connected")
+          return { source: name, live: false, available: false, reason: e.message, fields: [] };
         failed(ctx, e, "read the sentence");
       }
-      return { source: r?.source ?? name, live: true, available: true, fields: Array.isArray(r?.fields) ? r.fields : [], identified: Array.isArray(r?.identified) ? r.identified : [], session: r?.session };
-    },
+      return {
+        source: r?.source ?? name,
+        live: true,
+        available: true,
+        fields: Array.isArray(r?.fields) ? r.fields : [],
+        identified: Array.isArray(r?.identified) ? r.identified : [],
+        session: r?.session
+      };
+    }
   },
   {
     method: "POST",
     path: "/api/v3/autocomplete/suggest",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await ctx.readJson();
       const field = typeof b?.field === "string" ? b.field.trim() : "";
       if (!field || field.length > 40) ctx.fail("invalid", "name the field being typed", "field");
-      if (typeof b?.text !== "string" || b.text.length > TEXT_MAX) ctx.fail("invalid", `give the typed text as text, up to ${TEXT_MAX} characters`, "text");
+      if (typeof b?.text !== "string" || b.text.length > TEXT_MAX)
+        ctx.fail("invalid", `give the typed text as text, up to ${TEXT_MAX} characters`, "text");
       const { connector } = await connectorOf();
       try {
         const r = await connector.suggest({ field, text: b.text });
-        return { suggestions: Array.isArray(r?.suggestions) ? r.suggestions.filter((s) => typeof s === "string" && s).slice(0, 10) : [] };
+        return {
+          suggestions: Array.isArray(r?.suggestions)
+            ? r.suggestions.filter(s => typeof s === "string" && s).slice(0, 10)
+            : []
+        };
       } catch (e) {
         failed(ctx, e, "suggest words");
       }
-    },
-  },
+    }
+  }
 ];

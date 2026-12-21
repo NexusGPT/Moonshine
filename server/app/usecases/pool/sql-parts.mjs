@@ -12,15 +12,16 @@ const FOLD_FROM = "ÀÁÂÃÄÅàáâãäåÈÉÊËèéêëÌÍÎÏìíîïÒÓ�
 const FOLD_TO = "AAAAAAaaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNnYyy   ";
 if ([...FOLD_FROM].length !== [...FOLD_TO].length) throw new Error("fold: the two letter lists differ in length");
 
-const lit = (s) => `'${s.replace(/'/g, "''")}'`;
-export const fold = (expr) => `btrim(regexp_replace(lower(translate(${expr}, ${lit(FOLD_FROM)}, ${lit(FOLD_TO)})), '\\s+', ' ', 'g'))`;
-export const iso = (expr) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-export const day = (expr) => `to_char(${expr}, 'YYYY-MM-DD')`;
+const lit = s => `'${s.replace(/'/g, "''")}'`;
+export const fold = expr =>
+  `btrim(regexp_replace(lower(translate(${expr}, ${lit(FOLD_FROM)}, ${lit(FOLD_TO)})), '\\s+', ' ', 'g'))`;
+export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const day = expr => `to_char(${expr}, 'YYYY-MM-DD')`;
 
 const STAGE_ARRAY = `array[${STAGES.map(lit).join(", ")}]::text[]`;
 const LINKEDIN_SOURCES = `('campaign search', 'LinkedIn inbound', 'LinkedIn job post')`;
 /** The person a row of another table counts for: the winner of an active merge, else itself. */
-const res = (col) => `coalesce(mg.winner, ${col})`;
+const res = col => `coalesce(mg.winner, ${col})`;
 
 /** The CTEs of every pool line, merges applied. Ends with `lines` (one row per line, with `nkey`) and `dups`. */
 export const POOL_CTES = `

@@ -2,7 +2,7 @@
    not a letter or a digit becomes one space. "Mathéo D’Hondtsche" → "matheo d hondtsche". */
 
 /** @param {string} text @returns {string} */
-export const fold = (text) =>
+export const fold = text =>
   text
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
@@ -17,5 +17,5 @@ export const fold = (text) =>
 export function matchesAllWords(query, haystack) {
   const words = fold(query).split(" ").filter(Boolean);
   const hay = ` ${fold(haystack)} `;
-  return words.every((w) => hay.includes(w));
+  return words.every(w => hay.includes(w));
 }

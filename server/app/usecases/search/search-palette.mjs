@@ -79,21 +79,31 @@ export function readQuery(raw, scope) {
 export async function searchPalette({ db, memberId, text, scope }) {
   const q = fold(text);
   const { rows } = await db.query(PALETTE_SQL, [
-    memberId, q, LIMITS.needs, LIMITS.idleNeeds, LIMITS.people, LIMITS.idlePeople,
+    memberId,
+    q,
+    LIMITS.needs,
+    LIMITS.idleNeeds,
+    LIMITS.people,
+    LIMITS.idlePeople
   ]);
   const r = rows[0];
-  const inScope = (group) => scope === "all" || scope === group;
-  const matches = (row) => !q || fold(row.label).includes(q);
+  const inScope = group => scope === "all" || scope === group;
+  const matches = row => !q || fold(row.label).includes(q);
   const goTo = inScope("commands") ? (q ? GO_TO.filter(matches) : GO_TO.slice(0, IDLE_GO)) : [];
   const allCommands = commands({ toReview: r.myToReview, kept: r.myKept });
   const cmd = inScope("commands") ? (q ? allCommands.filter(matches) : allCommands.slice(0, IDLE_DO)) : [];
-  const people = inScope("people") ? r.people.map((p) => ({ ...p, open: { screen: "candidate", id: p.personId } })) : [];
-  const needs = inScope("needs") ? r.needs.map((n) => ({ ...n, open: { screen: "need-page", id: n.needId } })) : [];
-  const found = goTo.length + cmd.length
-    + (inScope("people") ? r.peopleTotal : 0) + (inScope("needs") ? r.needsTotal : 0);
+  const people = inScope("people") ? r.people.map(p => ({ ...p, open: { screen: "candidate", id: p.personId } })) : [];
+  const needs = inScope("needs") ? r.needs.map(n => ({ ...n, open: { screen: "need-page", id: n.needId } })) : [];
+  const found =
+    goTo.length + cmd.length + (inScope("people") ? r.peopleTotal : 0) + (inScope("needs") ? r.needsTotal : 0);
   return {
-    query: String(text ?? ""), scope, goTo, people, needs, commands: cmd,
+    query: String(text ?? ""),
+    scope,
+    goTo,
+    people,
+    needs,
+    commands: cmd,
     found,
-    noResult: text && found === 0 ? { line: NO_RESULT_LINE, alternatives: noResultChoices(text) } : null,
+    noResult: text && found === 0 ? { line: NO_RESULT_LINE, alternatives: noResultChoices(text) } : null
   };
 }

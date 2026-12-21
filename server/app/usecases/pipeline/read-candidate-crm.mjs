@@ -33,19 +33,36 @@ export async function readCandidateCrm({ db, personId, needId, now }) {
   if (!r) return null;
   const recorded = r.recordedAt !== null;
   const chip = recorded
-    ? { crmId: r.crmId, recordedAt: r.recordedAt, lastInterview: r.lastInterview, label: `In CRM ${r.recordedDay}${r.crmSample ? " · sample" : ""}`, sample: r.crmSample }
+    ? {
+        crmId: r.crmId,
+        recordedAt: r.recordedAt,
+        lastInterview: r.lastInterview,
+        label: `In CRM ${r.recordedDay}${r.crmSample ? " · sample" : ""}`,
+        sample: r.crmSample
+      }
     : null;
   return {
     person: { id: r.personId, name: r.personName, headline: r.headline },
     need: { id: r.needId, title: r.needTitle, clientName: r.clientName },
     entry: { id: r.entryId, stage: r.stage, stageDates: r.stageDates, interviewAt: r.interviewAt },
-    notes: { app: r.appNotes, crm: r.interviewNotes, shown: recorded ? r.interviewNotes : r.appNotes, source: recorded ? "crm" : "app" },
-    crm: {
-      crmId: r.crmId, kind: r.kind, name: r.crmName, unit: r.unit, benchEnd: r.benchEnd, lastInterview: r.lastInterview,
-      recordedAt: r.recordedAt, chip,
-      undoUntil: recorded && crmUndoAllowed(r.recordedAt, now) ? r.undoUntil : null,
-      sample: r.crmSample,
+    notes: {
+      app: r.appNotes,
+      crm: r.interviewNotes,
+      shown: recorded ? r.interviewNotes : r.appNotes,
+      source: recorded ? "crm" : "app"
     },
-    presented: { count: r.presented, max: PRESENTED_MAX, full: r.presented >= PRESENTED_MAX },
+    crm: {
+      crmId: r.crmId,
+      kind: r.kind,
+      name: r.crmName,
+      unit: r.unit,
+      benchEnd: r.benchEnd,
+      lastInterview: r.lastInterview,
+      recordedAt: r.recordedAt,
+      chip,
+      undoUntil: recorded && crmUndoAllowed(r.recordedAt, now) ? r.undoUntil : null,
+      sample: r.crmSample
+    },
+    presented: { count: r.presented, max: PRESENTED_MAX, full: r.presented >= PRESENTED_MAX }
   };
 }

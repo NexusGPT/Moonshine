@@ -15,27 +15,52 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { JSDOM, VirtualConsole } from "jsdom";
+import { scriptOf } from "../../scripts/lib/module-as-script.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const PUB = path.join(ROOT, "public/app");
-const INK = "#141414", MOON = "#F2B33D";
-const read = (f) => readFileSync(path.join(ROOT, f), "utf8");
-const attrs = (svg, name) => [...svg.matchAll(new RegExp(`\\b${name}="([^"]*)"`, "g"))].map((m) => m[1]);
-const APP = { brand: { name: "Test Agency", logo: null, colour: "#336699", accent: null }, words: { roles: { recruiter: "Recruiter", lead: "Team lead" }, stages: ["A", "B", "C", "D", "E", "F"] } };
+const INK = "#141414",
+  MOON = "#F2B33D";
+const read = f => readFileSync(path.join(ROOT, f), "utf8");
+const attrs = (svg, name) => [...svg.matchAll(new RegExp(`\\b${name}="([^"]*)"`, "g"))].map(m => m[1]);
+const APP = {
+  brand: { name: "Test Agency", logo: null, colour: "#336699", accent: null },
+  words: { roles: { recruiter: "Recruiter", lead: "Team lead" }, stages: ["A", "B", "C", "D", "E", "F"] }
+};
 
 function render(alt, app = APP) {
   const errors = [];
   const vc = new VirtualConsole();
-  vc.on("jsdomError", (e) => errors.push(String(e.message || e).split("\n")[0]));
-  const dom = new JSDOM(`<!doctype html><html><head><title>x</title></head><body data-alt="${alt}" data-view="o01-home"><div id="app"></div></body></html>`, { url: "http://127.0.0.1/app/ui/index.html", runScripts: "outside-only", virtualConsole: vc, pretendToBeVisual: true });
+  vc.on("jsdomError", e => errors.push(String(e.message || e).split("\n")[0]));
+  const dom = new JSDOM(
+    `<!doctype html><html><head><title>x</title></head><body data-alt="${alt}" data-view="o01-home"><div id="app"></div></body></html>`,
+    {
+      url: "http://127.0.0.1/app/ui/index.html",
+      runScripts: "outside-only",
+      virtualConsole: vc,
+      pretendToBeVisual: true
+    }
+  );
   const w = dom.window;
   if (app) w.APPBOOT = { app };
   w.lucide = { createIcons() {} };
-  for (const f of ["_data/data.js", "ui/words.js", "_kit/brand.js", "_kit/alts.js", "_kit/routes.js", "_kit/tip.js", "_kit/app.js"]) w.eval(readFileSync(path.join(PUB, f), "utf8"));
+  for (const f of [
+    "_data/data.js",
+    "ui/words.js",
+    "_kit/brand.js",
+    "_kit/alts.js",
+    "_kit/routes.js",
+    "_kit/tip.js",
+    "_kit/app.js"
+  ])
+    w.eval(scriptOf(path.join(PUB, f)));
   return { w, doc: w.document, errors };
 }
-const execGit = (args) => spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).stdout.split("\n").filter(Boolean);
-const settle = (w) =>new Promise((r) => w.setTimeout(r, 0));
+const execGit = args =>
+  spawnSync("git", ["-C", ROOT, ...args], { encoding: "utf8" })
+    .stdout.split("\n")
+    .filter(Boolean);
+const settle = w => new Promise(r => w.setTimeout(r, 0));
 
 test("brand/moonshine.svg is the logo file: the mark, then the word, in black", () => {
   const svg = read("brand/moonshine.svg");
@@ -57,7 +82,7 @@ test("brand/mark-24.svg and brand/mark-16.svg: the mark alone, the first shape o
 });
 
 test("brand/lockup.svg: the logo file's shapes in a box cut to the drawing", () => {
-  const shapes = (s) => (s.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || []);
+  const shapes = s => s.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || [];
   assert.deepEqual(shapes(read("brand/lockup.svg")), shapes(read("brand/moonshine.svg")));
   assert.match(read("brand/lockup.svg"), /viewBox="0 190 512 132"/);
 });
@@ -66,28 +91,46 @@ test("brand.js draws the same two forms as the files", () => {
   const { w } = render("06");
   assert.equal(w.APPMARK.svg(24), read("brand/mark-24.svg").trim());
   assert.equal(w.APPMARK.svg(16), read("brand/mark-16.svg").trim());
-  const shapes = (t) => (t.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || []);
-  assert.deepEqual(shapes(w.APPMARK.lockup()), shapes(read("brand/lockup.svg")), "the whole logo of the page is the file's");
+  const shapes = t => t.match(/<(?:path|circle|rect)\b[^>]*\/>/g) || [];
+  assert.deepEqual(
+    shapes(w.APPMARK.lockup()),
+    shapes(read("brand/lockup.svg")),
+    "the whole logo of the page is the file's"
+  );
 });
 
-test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", (t) => {
+test("no other picture sits in brand/: the logo file and its three forms only (no firm logo)", t => {
   // the list is the shipped product's; a renamed copy brings its own pictures into brand/
-  if (!/^product:\s*\n\s+name:\s*Moonshine\s*$/m.test(read("moonshine.settings.yaml"))) return t.skip("a renamed copy brings its own pictures");
-  const pics = execGit(["ls-files", "--others", "--cached", "--exclude-standard", "brand"]).filter((f) => /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(f));
+  if (!/^product:\s*\n\s+name:\s*Moonshine\s*$/m.test(read("moonshine.settings.yaml")))
+    return t.skip("a renamed copy brings its own pictures");
+  const pics = execGit(["ls-files", "--others", "--cached", "--exclude-standard", "brand"]).filter(f =>
+    /\.(png|jpe?g|gif|svg|webp|ico)$/i.test(f)
+  );
   assert.deepEqual(pics.sort(), ["brand/lockup.svg", "brand/mark-16.svg", "brand/mark-24.svg", "brand/moonshine.svg"]);
 });
 
 test("the kit with brand.js and the boot answer: the name, the mark, the title, the colour, the page icon", async () => {
-  for (const [alt, where] of [["06", ".side"], ["07", ".tnav"]]) {
+  for (const [alt, where] of [
+    ["06", ".side"],
+    ["07", ".tnav"]
+  ]) {
     const { w, doc, errors } = render(alt);
     await settle(w);
     assert.deepEqual(errors, []);
-    assert.deepEqual([...doc.querySelectorAll(`${where} [data-brand-name]`)].map((n) => n.textContent), ["Test Agency"]);
+    assert.deepEqual(
+      [...doc.querySelectorAll(`${where} [data-brand-name]`)].map(n => n.textContent),
+      ["Test Agency"]
+    );
     const marks = [...doc.querySelectorAll(`${where} [data-brand-mark]`)];
     assert.ok(marks.length >= 1, `a mark place in ${where}`);
-    for (const m of marks) assert.ok(m.querySelector("svg") && m.innerHTML.includes("m110.5 223.8"), `the mark is drawn in ${where}`);
+    for (const m of marks)
+      assert.ok(m.querySelector("svg") && m.innerHTML.includes("m110.5 223.8"), `the mark is drawn in ${where}`);
     assert.equal(doc.title, "Test Agency");
-    assert.equal(doc.documentElement.style.getPropertyValue("--blue"), "#336699", "the settings colour is the kit's accent");
+    assert.equal(
+      doc.documentElement.style.getPropertyValue("--blue"),
+      "#336699",
+      "the settings colour is the kit's accent"
+    );
     assert.equal(doc.documentElement.style.getPropertyValue("--brand"), "#336699");
     const icon = doc.querySelector("link[rel=icon]");
     assert.ok(icon && icon.getAttribute("href").startsWith("data:image/svg+xml"), "the page icon is the small mark");
@@ -116,17 +159,25 @@ test("with no boot answer and no server: the product's own name and its whole lo
 
 test("brand/README.md tells a builder where the logo goes and to restart to apply", () => {
   const md = read("brand/README.md");
-  assert.match(md, /restart to apply[^(\n]*\(npm run up\)/i);
+  assert.match(md, /restart to apply[^(\n]*\(pnpm run up\)/i);
   assert.match(md, /product\.logo|logo:/);
 });
 
 /* ---- the boot answer, from a settings file naming another name, logo and colour ---- */
 const TMP = mkdtempSync(path.join(os.tmpdir(), "ms-brand-"));
 const made = [];
-after(() => { rmSync(TMP, { recursive: true, force: true }); for (const f of made) rmSync(f, { force: true }); });
+after(() => {
+  rmSync(TMP, { recursive: true, force: true });
+  for (const f of made) rmSync(f, { force: true });
+});
 
 async function bootWith(product) {
-  const fixture = read("server/connectors/fixtures/settings.yaml").replace(/^product:\n(  .*\n)+/m, `product:\n${Object.entries(product).map(([k, v]) => `  ${k}: "${v}"\n`).join("")}`);
+  const fixture = read("server/connectors/fixtures/settings.yaml").replace(
+    /^product:\n(  .*\n)+/m,
+    `product:\n${Object.entries(product)
+      .map(([k, v]) => `  ${k}: "${v}"\n`)
+      .join("")}`
+  );
   const file = path.join(TMP, `settings-${made.length}-${Date.now()}.yaml`);
   writeFileSync(file, `# Invented test settings (brand lane test).\n${fixture}`);
   process.env.MOONSHINE_SETTINGS = file;
@@ -135,14 +186,17 @@ async function bootWith(product) {
   const { createAppRouter } = await import(path.join(ROOT, "server/app/router.mjs"));
   const router = await createAppRouter({ db: null, twin: false, roots: [path.join(ROOT, "server/app/routes/v3")] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const one = await (await fetch(`${base}/api/v3/boot/app`)).json();
     const res = await fetch(`${base}/api/v3/boot?with=app`);
     return { one, all: await res.json(), status: res.status };
   } finally {
-    await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+    await new Promise(r => {
+      server.closeAllConnections();
+      server.close(r);
+    });
     delete process.env.MOONSHINE_SETTINGS;
     forgetSettings();
   }
@@ -151,12 +205,19 @@ async function bootWith(product) {
 test("GET /api/v3/boot answers the name and the colours of the settings file", async () => {
   const b = await bootWith({ name: "Test Agency", colour: "#2f6f4e", accent: "#1d4a33" });
   assert.equal(b.status, 200);
-  for (const app of [b.one, b.all.app]) assert.deepEqual(app.brand, { name: "Test Agency", logo: null, colour: "#2f6f4e", accent: "#1d4a33" });
+  for (const app of [b.one, b.all.app])
+    assert.deepEqual(app.brand, { name: "Test Agency", logo: null, colour: "#2f6f4e", accent: "#1d4a33" });
 });
 
 test("GET /api/v3/boot answers a logo file of the brand folder: brand/test-logo.svg", async () => {
   const logo = path.join(ROOT, "brand/test-logo.svg");
-  if (!existsSync(logo)) { writeFileSync(logo, '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#2f6f4e"/></svg>\n'); made.push(logo); }
+  if (!existsSync(logo)) {
+    writeFileSync(
+      logo,
+      '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#2f6f4e"/></svg>\n'
+    );
+    made.push(logo);
+  }
   const b = await bootWith({ name: "Test Agency", colour: "#2f6f4e", logo: "brand/test-logo.svg" });
   assert.equal(b.status, 200);
   assert.deepEqual(b.one.brand, { name: "Test Agency", logo: "/brand/test-logo.svg", colour: "#2f6f4e", accent: null });

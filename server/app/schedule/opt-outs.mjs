@@ -29,7 +29,8 @@ export const PER_TICK = 25;
 export const PARK_AFTER = 3;
 export const BACKOFF_MS = 3600e3;
 const LOG = "[app:schedule] opt-outs:";
-const SAID_NO_SQL = (crm) => `select p.profile_url as url, case when exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
+const SAID_NO_SQL =
+  crm => `select p.profile_url as url, case when exists (select 1 from thread t where t.person_id = p.id and t.status = 'refused' and not t.sample)
       then 'said no in a conversation' else 'a rule of contact for the whole firm' end as why
   from person p
   where not p.sample and p.profile_url is not null
@@ -38,38 +39,66 @@ const SAID_NO_SQL = (crm) => `select p.profile_url as url, case when exists (sel
   ${crm ? "union select b.linkedin_url, 'marked Do not contact in the CRM' from crm_person b where b.do_not_contact and b.linkedin_url is not null" : ""}
   order by 1`;
 /* the errors that stop the tick: nothing about the person; the same entry is asked at the next tick */
-const STOPS = { unavailable: "the messaging service did not answer", "rate-limited": "the messaging service asks to wait", busy: "the messaging service is busy",
-  "not-connected": "the messaging connection has no key" };
+const STOPS = {
+  unavailable: "the messaging service did not answer",
+  "rate-limited": "the messaging service asks to wait",
+  busy: "the messaging service is busy",
+  "not-connected": "the messaging connection has no key"
+};
 const KEY_REFUSED = "the messaging connection's key was refused or is missing";
-const REFUSED = (n) => `the messaging service refused their address ${n} times`;
+const REFUSED = n => `the messaging service refused their address ${n} times`;
 
 /**
  * @param {{ db: object, messaging: object, crm?: { mode?: string }, now?: Date }} o
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) {
-  if (typeof messaging?.optOut !== "function") return { ok: true, note: "the messaging connector keeps no do-not-contact list" };
-  const withCrm = (crm.mode ?? crmMode()) === "real" && (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
+  if (typeof messaging?.optOut !== "function")
+    return { ok: true, note: "the messaging connector keeps no do-not-contact list" };
+  const withCrm =
+    (crm.mode ?? crmMode()) === "real" &&
+    (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
   let entries = await readOutbox(db);
   let captured = 0;
   for (const r of (await db.query(SAID_NO_SQL(withCrm))).rows) {
     const h = handleOfValue(r.url);
-    if (h && !Object.hasOwn(entries, h) && (await recordSaidNo(db, { url: r.url, why: r.why, at: now, by: JOB_WRITER }))) captured++;
+    if (
+      h &&
+      !Object.hasOwn(entries, h) &&
+      (await recordSaidNo(db, { url: r.url, why: r.why, at: now, by: JOB_WRITER }))
+    )
+      captured++;
   }
   if (captured) entries = await readOutbox(db);
 
-  const at = now.toISOString(), t = now.getTime();
+  const at = now.toISOString(),
+    t = now.getTime();
   /* the list the entries go to now; a connector that names none keeps one list */
-  let list = null, stop = null;
+  let list = null,
+    stop = null;
   if (typeof messaging.listOf === "function") {
-    try { list = (await messaging.listOf({}))?.id ?? null; } catch (err) { if (err?.name !== "ConnectorError") throw err; stop = "key"; }
+    try {
+      list = (await messaging.listOf({}))?.id ?? null;
+    } catch (err) {
+      if (err?.name !== "ConnectorError") throw err;
+      stop = "key";
+    }
   }
-  const again = (e) => e.state === "sent" && list != null && e.list !== list;
-  const due = Object.entries(entries).filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(e.nextAt) > t)) || again(e)))
+  const again = e => e.state === "sent" && list != null && e.list !== list;
+  const due = Object.entries(entries)
+    .filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(e.nextAt) > t)) || again(e)))
     .sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)));
-  const parkedAll = () => Object.values(entries).filter((e) => e?.state === "parked").length;
-  let added = 0, parked = 0, refused = 0;
-  if (!stop && due.length && typeof messaging.connect?.test === "function" && (await messaging.connect.test({}))?.state !== "connected") stop = "key";
+  const parkedAll = () => Object.values(entries).filter(e => e?.state === "parked").length;
+  let added = 0,
+    parked = 0,
+    refused = 0;
+  if (
+    !stop &&
+    due.length &&
+    typeof messaging.connect?.test === "function" &&
+    (await messaging.connect.test({}))?.state !== "connected"
+  )
+    stop = "key";
   for (const [h, e] of stop ? [] : due.slice(0, PER_TICK)) {
     try {
       const sent = await messaging.optOut({ person: `https://www.linkedin.com/in/${h}` });
@@ -79,17 +108,36 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
       added++;
     } catch (err) {
       if (err?.name !== "ConnectorError") throw err;
-      if (Object.hasOwn(STOPS, err.code)) { stop = err.code; break; }
+      if (Object.hasOwn(STOPS, err.code)) {
+        stop = err.code;
+        break;
+      }
       const tries = (e.state === "sent" ? 0 : Number(e.tries) || 0) + 1;
-      entries[h] = tries >= PARK_AFTER ? { ...e, tries, state: "parked", parkedAt: at, nextAt: null, reason: REFUSED(tries) }
-        : { ...e, tries, state: "waiting", nextAt: new Date(t + BACKOFF_MS * 2 ** (tries - 1)).toISOString(), reason: REFUSED(tries) };
-      if (tries >= PARK_AFTER) { parked++; console.log(`${LOG} ${h} parked: ${REFUSED(tries)}`); } else refused++;
+      entries[h] =
+        tries >= PARK_AFTER
+          ? { ...e, tries, state: "parked", parkedAt: at, nextAt: null, reason: REFUSED(tries) }
+          : {
+              ...e,
+              tries,
+              state: "waiting",
+              nextAt: new Date(t + BACKOFF_MS * 2 ** (tries - 1)).toISOString(),
+              reason: REFUSED(tries)
+            };
+      if (tries >= PARK_AFTER) {
+        parked++;
+        console.log(`${LOG} ${h} parked: ${REFUSED(tries)}`);
+      } else refused++;
     }
     await setEntry(db, h, entries[h], JOB_WRITER);
   }
-  const waiting = due.length - added - parked - refused, held = parkedAll();
-  return { ok: true, note: `${added} people added to your team's do-not-contact list at the messaging service`
-    + `${refused ? `; ${refused} refused, asked again later` : ""}`
-    + `${waiting ? `; ${waiting} wait for the next tick${stop ? ` (${stop === "key" ? KEY_REFUSED : STOPS[stop]})` : ""}` : ""}`
-    + `${held ? `; ${held} parked: ${REFUSED(PARK_AFTER)}` : ""}` };
+  const waiting = due.length - added - parked - refused,
+    held = parkedAll();
+  return {
+    ok: true,
+    note:
+      `${added} people added to your team's do-not-contact list at the messaging service` +
+      `${refused ? `; ${refused} refused, asked again later` : ""}` +
+      `${waiting ? `; ${waiting} wait for the next tick${stop ? ` (${stop === "key" ? KEY_REFUSED : STOPS[stop]})` : ""}` : ""}` +
+      `${held ? `; ${held} parked: ${REFUSED(PARK_AFTER)}` : ""}`
+  };
 }

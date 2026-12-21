@@ -27,13 +27,19 @@ export { MAX_ROWS } from "./constants.mjs";
  *   units?: Record<string, Record<string, number>>, findNeed?: (needId: string) => Promise<object|null> }} [options]
  * @returns {import('../../../../src/contracts/types.ts').CrmAdapter}
  */
-export function createCrmAdapter({ execute = null, now = () => new Date(), writes = false, units = {}, findNeed } = {}) {
+export function createCrmAdapter({
+  execute = null,
+  now = () => new Date(),
+  writes = false,
+  units = {},
+  findNeed
+} = {}) {
   const deps = { execute, now, writes: writes === true, units, findNeed };
   return {
-    listBench: (args) => listBench(deps, args),
-    listPastCandidates: (args) => listPastCandidates(deps, args),
-    getRecord: (personId) => getRecord(deps, personId),
-    writeInterviewRecord: (args) => writeInterviewRecord(deps, args),
-    undoRecord: (recordId) => undoRecord(deps, recordId),
+    listBench: args => listBench(deps, args),
+    listPastCandidates: args => listPastCandidates(deps, args),
+    getRecord: personId => getRecord(deps, personId),
+    writeInterviewRecord: args => writeInterviewRecord(deps, args),
+    undoRecord: recordId => undoRecord(deps, recordId)
   };
 }

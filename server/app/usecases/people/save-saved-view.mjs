@@ -26,8 +26,10 @@ export async function saveSavedView(tx, { memberId, input }) {
   if (!own) throw new PeopleRefusal("not-found", "No saved view of yours has this id", "viewId");
   await tx.query(UPDATE_SQL, [own.id, memberId, name, JSON.stringify(input.list)]);
   const changes = [];
-  if (own.name !== name) changes.push({ record: "saved-view", id: own.id, field: "name", before: own.name, after: name });
-  if (JSON.stringify(own.list) !== JSON.stringify(input.list)) changes.push({ record: "saved-view", id: own.id, field: "list", before: own.list, after: input.list });
+  if (own.name !== name)
+    changes.push({ record: "saved-view", id: own.id, field: "name", before: own.name, after: name });
+  if (JSON.stringify(own.list) !== JSON.stringify(input.list))
+    changes.push({ record: "saved-view", id: own.id, field: "list", before: own.list, after: input.list });
   return { viewId: own.id, changes };
 }
 
@@ -35,5 +37,8 @@ export async function deleteSavedView(tx, { memberId, input }) {
   const own = (await tx.query(OWN_SQL, [input.viewId, memberId])).rows[0];
   if (!own) throw new PeopleRefusal("not-found", "No saved view of yours has this id", "viewId");
   await tx.query(DELETE_SQL, [own.id, memberId]);
-  return { viewId: own.id, changes: [{ record: "saved-view", id: own.id, field: "name", before: own.name, after: null }] };
+  return {
+    viewId: own.id,
+    changes: [{ record: "saved-view", id: own.id, field: "name", before: own.name, after: null }]
+  };
 }

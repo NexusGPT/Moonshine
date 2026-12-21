@@ -20,15 +20,22 @@ export async function readDashA({ db, me, scope, now }) {
     waiting: {
       count: facts.waiting.length,
       label: `Waiting for a team decision: ${facts.waiting.length}`,
-      people: facts.waiting.map((w) => ({
-        personId: w.personId, name: w.name, headline: w.headline, needId: w.needId, needTitle: w.needTitle,
-        member: { id: w.memberId, name: w.memberName }, stage: w.stage, keptAt: w.keptAt, sample: w.sample,
-      })),
+      people: facts.waiting.map(w => ({
+        personId: w.personId,
+        name: w.name,
+        headline: w.headline,
+        needId: w.needId,
+        needTitle: w.needTitle,
+        member: { id: w.memberId, name: w.memberName },
+        stage: w.stage,
+        keptAt: w.keptAt,
+        sample: w.sample
+      }))
     },
     tiles: tilesWithFigures(facts),
     updatedAt: now,
-    empty: facts.found === 0 && columns.every((c) => c.count === 0) && facts.waiting.length === 0,
+    empty: facts.found === 0 && columns.every(c => c.count === 0) && facts.waiting.length === 0
   };
 }
 
-export const scopeLabel = (scope) => DASH_SCOPE_LABELS[scope];
+export const scopeLabel = scope => DASH_SCOPE_LABELS[scope];

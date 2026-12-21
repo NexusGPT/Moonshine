@@ -12,21 +12,33 @@ export const OUTCOME_CLASSES = ["idea", "sent", "meeting", "go", "declined-clien
 
 /** A bad request: the route turns it into 400 `invalid` with the field's name. */
 export class Invalid extends Error {
-  constructor(field, message) { super(message); this.name = "Invalid"; this.field = field; }
+  constructor(field, message) {
+    super(message);
+    this.name = "Invalid";
+    this.field = field;
+  }
 }
 
 const ready = new WeakSet();
 /** True when the eight tables of the copy exist. A read route never makes them. A yes is remembered for the database object; a no never is. */
 export async function copyReady(db) {
   if (ready.has(db)) return true;
-  const { rows: [r] } = await db.query("select count(*) as n from unnest($1::text[]) t where to_regclass(t) is not null", [COPY_TABLES]);
+  const {
+    rows: [r]
+  } = await db.query("select count(*) as n from unnest($1::text[]) t where to_regclass(t) is not null", [COPY_TABLES]);
   if (r.n !== COPY_TABLES.length) return false;
   ready.add(db);
   return true;
 }
 
 /** The words of a find text: no accent, lower case, only letters and digits, at most eight. */
-export const wordsOf = (q) => (typeof q === "string" ? plain(q).split(/[^\p{L}\p{N}]+/u).filter(Boolean).slice(0, 8) : []);
+export const wordsOf = q =>
+  typeof q === "string"
+    ? plain(q)
+        .split(/[^\p{L}\p{N}]+/u)
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
 
 /** "first last", or null. */
 export const fullName = (first, last) => {
@@ -34,17 +46,19 @@ export const fullName = (first, last) => {
   return t || null;
 };
 /** "YYYY-MM-DD" of an ISO moment, or null. */
-export const dayOf = (iso) => (typeof iso === "string" && iso.length >= 10 ? iso.slice(0, 10) : null);
+export const dayOf = iso => (typeof iso === "string" && iso.length >= 10 ? iso.slice(0, 10) : null);
 /** Today as CRM's days are written. */
 export const todayIso = () => new Date().toISOString().slice(0, 10);
 export const plusDays = (iso, n) => new Date(Date.parse(iso) + n * 86400000).toISOString().slice(0, 10);
 
 /** The names of managers: Map "<crm number>" -> "first last" (null when that line is not in the copy). One query for all of them. */
 export async function namesOf(db, ids) {
-  const keys = [...new Set(ids.filter((i) => typeof i === "string" && i !== ""))];
-  const out = new Map(keys.map((k) => [k, null]));
+  const keys = [...new Set(ids.filter(i => typeof i === "string" && i !== ""))];
+  const out = new Map(keys.map(k => [k, null]));
   if (!keys.length) return out;
-  const { rows } = await db.query("select id, first_name, last_name from crm_person where id = any($1::text[])", [keys.map((k) => `resource:${k}`)]);
+  const { rows } = await db.query("select id, first_name, last_name from crm_person where id = any($1::text[])", [
+    keys.map(k => `resource:${k}`)
+  ]);
   for (const r of rows) out.set(r.id.slice("resource:".length), fullName(r.firstName, r.lastName));
   return out;
 }
@@ -60,20 +74,31 @@ export function outcomeOf(state) {
 export function reasonOf(state, stored) {
   if (typeof stored !== "string" || stored.trim() === "") return null;
   const t = stored.trim();
-  if (/^\d+$/.test(t)) { const label = POSITIONING_REASON[state]?.[t]; if (label) return label; }
+  if (/^\d+$/.test(t)) {
+    const label = POSITIONING_REASON[state]?.[t];
+    if (label) return label;
+  }
   return t;
 }
 /** The counts of proposals by outcome class, every class present. */
-export const emptyByOutcome = () => Object.fromEntries(OUTCOME_CLASSES.map((c) => [c, 0]));
+export const emptyByOutcome = () => Object.fromEntries(OUTCOME_CLASSES.map(c => [c, 0]));
 
 /** The ended run of the newest `done` run: when the copy was last filled. */
 export async function syncedAtOf(db) {
-  const { rows } = await db.query("select ended_at from crm_sync_run where state = 'done' and ended_at is not null order by ended_at desc limit 1");
+  const { rows } = await db.query(
+    "select ended_at from crm_sync_run where state = 'done' and ended_at is not null order by ended_at desc limit 1"
+  );
   return rows[0]?.endedAt ?? null;
 }
 
 /** Parameters of one statement: add(value) -> "$n". */
 export function params() {
   const list = [];
-  return { list, add: (v) => { list.push(v); return `$${list.length}`; } };
+  return {
+    list,
+    add: v => {
+      list.push(v);
+      return `$${list.length}`;
+    }
+  };
 }

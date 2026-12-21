@@ -17,9 +17,16 @@ import nodePath from "node:path";
     APP_UNIPILE_KEY_FILE (default ~/.app-secrets/unipile.key), else APP_UNIPILE_KEY (routes/v3/unipile.mjs's); "" when none. Never logged. */
 export async function unipileSettingKey(env = process.env) {
   if (typeof env[KEY_VAR] === "string" && env[KEY_VAR].trim()) return env[KEY_VAR].trim();
-  const named = typeof env.APP_UNIPILE_KEY_FILE === "string" && env.APP_UNIPILE_KEY_FILE.trim() ? env.APP_UNIPILE_KEY_FILE.trim() : "~/.app-secrets/unipile.key";
+  const named =
+    typeof env.APP_UNIPILE_KEY_FILE === "string" && env.APP_UNIPILE_KEY_FILE.trim()
+      ? env.APP_UNIPILE_KEY_FILE.trim()
+      : "~/.app-secrets/unipile.key";
   let key = "";
-  try { key = (await readFile(named.startsWith("~/") ? nodePath.join(homedir(), named.slice(2)) : named, "utf8")).trim(); } catch { key = ""; }
+  try {
+    key = (await readFile(named.startsWith("~/") ? nodePath.join(homedir(), named.slice(2)) : named, "utf8")).trim();
+  } catch {
+    key = "";
+  }
   return key || (typeof env.APP_UNIPILE_KEY === "string" ? env.APP_UNIPILE_KEY.trim() : "");
 }
 /** The server's setting of the Unipile address (APP_UNIPILE_DSN), or "". Not a secret, but never logged with a password. */
@@ -33,14 +40,14 @@ export function outboundSendCount() {
 }
 
 export function isSendRoute(method, path) {
-  return SEND_ROUTES.some((r) => r.method === method && r.re.test(path));
+  return SEND_ROUTES.some(r => r.method === method && r.re.test(path));
 }
 
 const LINK_RE = /https?:\/\/account\.unipile\.com\/\S+/gi;
 
 function scrubber(secrets) {
-  const live = secrets.filter((s) => typeof s === "string" && s.length >= 4);
-  return (text) => {
+  const live = secrets.filter(s => typeof s === "string" && s.length >= 4);
+  return text => {
     let out = String(text ?? "");
     for (const s of live) out = out.split(s).join("[hidden]");
     return out.replace(LINK_RE, "[sign-in link]");
@@ -51,7 +58,11 @@ function scrubber(secrets) {
  * @param {string} path  route path starting with /api/v1
  * @param {{ method?: string, query?: Record<string, string|number|undefined>, json?: unknown, form?: Record<string, unknown>, label?: string }} opts
  */
-export async function callUnipile(path, { method = "GET", query, json, form, label = "a call" } = {}, env = process.env) {
+export async function callUnipile(
+  path,
+  { method = "GET", query, json, form, label = "a call" } = {},
+  env = process.env
+) {
   /* provider-keys V2: with the server's own settings (env is process.env), a key typed on the Connections page wins */
   const typed = env === process.env ? await providerKey("unipile", async () => "") : null;
   if (typed && typed.error) throw new UnipileAdapterError("unavailable", `Unipile cannot use its key: ${typed.error}`);
@@ -61,7 +72,8 @@ export async function callUnipile(path, { method = "GET", query, json, form, lab
   const scrub = scrubber([key, dsn, base]);
 
   const url = new URL(`${base}${path}`);
-  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  for (const [k, v] of Object.entries(query ?? {}))
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
 
   const headers = { [KEY_HEADER]: key, accept: "application/json" };
   let body;
@@ -82,7 +94,9 @@ export async function callUnipile(path, { method = "GET", query, json, form, lab
     res = await fetch(url, { method, headers, body, redirect: "error", /* provider-keys F1 */ signal: ctrl.signal });
     text = await res.text();
   } catch (err) {
-    const reason = ctrl.signal.aborted ? `no answer within ${TIMEOUT_MS} ms` : scrub(err?.cause?.message ?? err?.message ?? err);
+    const reason = ctrl.signal.aborted
+      ? `no answer within ${TIMEOUT_MS} ms`
+      : scrub(err?.cause?.message ?? err?.message ?? err);
     console.error(`${LOG} ${label}: Unipile unreachable: ${reason}`);
     throw new UnipileAdapterError("unavailable", `Unipile is unreachable for ${label}: ${reason}`);
   } finally {
@@ -90,7 +104,11 @@ export async function callUnipile(path, { method = "GET", query, json, form, lab
   }
 
   let parsed = null;
-  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
 
   if (!res.ok) {
     const reason = scrub(vendorReason(parsed ?? text) ?? `status ${res.status} with an empty body`);
@@ -98,12 +116,16 @@ export async function callUnipile(path, { method = "GET", query, json, form, lab
     const code = res.status >= 500 || res.status === 401 ? "unavailable" : "refused";
     throw new UnipileAdapterError(code, `Unipile refused ${label} (${res.status}): ${reason}`, {
       vendorStatus: res.status,
-      vendorType: typeof parsed?.type === "string" ? parsed.type : null,
+      vendorType: typeof parsed?.type === "string" ? parsed.type : null
     });
   }
   if (parsed === null || typeof parsed !== "object") {
-    console.error(`${LOG} ${label}: Unipile answered ${res.status} with a body that is not a JSON object: ${scrub(text).slice(0, 500)}`);
-    throw new UnipileAdapterError("internal", `Unipile answered ${label} with a body that is not a JSON object`, { vendorStatus: res.status });
+    console.error(
+      `${LOG} ${label}: Unipile answered ${res.status} with a body that is not a JSON object: ${scrub(text).slice(0, 500)}`
+    );
+    throw new UnipileAdapterError("internal", `Unipile answered ${label} with a body that is not a JSON object`, {
+      vendorStatus: res.status
+    });
   }
   return parsed;
 }

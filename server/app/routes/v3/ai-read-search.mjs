@@ -44,7 +44,9 @@ const LISTS_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 let FIELDS = null;
 let FIELDS_FAULT = null;
 /* Through JSON: plain lists of this realm, not of the lists file's context (a runner compares the input to its cases). */
-try { FIELDS = JSON.parse(JSON.stringify(loadFields(LISTS_FILE))); } catch (err) {
+try {
+  FIELDS = JSON.parse(JSON.stringify(loadFields(LISTS_FILE)));
+} catch (err) {
   FIELDS_FAULT = `the search fields could not be built from the app's lists file (${err?.code ?? err?.name ?? "error"})`;
   console.error(`${LOG} read-search: ${FIELDS_FAULT}`);
 }
@@ -59,7 +61,8 @@ async function caller(ctx) {
 function readSentence(ctx, raw) {
   const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const s = b.sentence;
-  if (typeof s !== "string" || !s.trim()) ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
+  if (typeof s !== "string" || !s.trim())
+    ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
   if (s.trim().length > SENTENCE_MAX) ctx.fail("invalid", `sentence is at most ${SENTENCE_MAX} characters`, "sentence");
   return s;
 }
@@ -67,8 +70,14 @@ function readSentence(ctx, raw) {
 /** A text with every copy of the sentence (as typed, trimmed, and JSON-escaped) cut out. */
 function cutSentence(text, sentence) {
   let t = String(text ?? "");
-  const forms = [sentence, sentence.trim(), JSON.stringify(sentence).slice(1, -1), JSON.stringify(sentence.trim()).slice(1, -1)];
-  for (const f of [...new Set(forms)].filter((x) => x.length > 0).sort((a, b) => b.length - a.length)) t = t.split(f).join("[sentence]");
+  const forms = [
+    sentence,
+    sentence.trim(),
+    JSON.stringify(sentence).slice(1, -1),
+    JSON.stringify(sentence.trim()).slice(1, -1)
+  ];
+  for (const f of [...new Set(forms)].filter(x => x.length > 0).sort((a, b) => b.length - a.length))
+    t = t.split(f).join("[sentence]");
   return t;
 }
 
@@ -82,13 +91,13 @@ async function runReadSearch(input, limitMs) {
   }
 }
 
-const off = (reason) => ({ available: false, reason });
+const off = reason => ({ available: false, reason });
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/read-search",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const sentence = readSentence(ctx, await ctx.readJson());
       if (!FIELDS) return off(FIELDS_FAULT);
@@ -120,18 +129,41 @@ export const routes = [
         const lost2 = v2?.ok ? lostParts(v2.dropped) : null;
         const kept = lost2 !== null && lost2 < lost1 ? "second" : "first";
         if (kept === "second") v = v2;
-        const second = again.reason ? `failed (${again.reason})` : !v2.ok ? `unreadable (${v2.fault})` : `lost ${lost2}`;
-        console.error(`${LOG} req=${ctx.requestId} read-search: second call ran: first lost ${lost1} criteria or ranges, second ${second}; kept the ${kept}`);
+        const second = again.reason
+          ? `failed (${again.reason})`
+          : !v2.ok
+            ? `unreadable (${v2.fault})`
+            : `lost ${lost2}`;
+        console.error(
+          `${LOG} req=${ctx.requestId} read-search: second call ran: first lost ${lost1} criteria or ranges, second ${second}; kept the ${kept}`
+        );
       }
       const ms = Date.now() - t0;
       if (v.dropped.length) {
         /* A field id the task invented is not echoed: it is text of the task, maybe of the sentence. */
-        const whys = v.dropped.map((d) => `${IDS.includes(d.field) ? d.field : "unknown field"}: ${d.why}`);
-        console.error(`${LOG} req=${ctx.requestId} read-search: ${v.criteria.length} criteria kept, ${v.dropped.length} dropped (${whys.join("; ")}), ${v.demoted.length} demoted, ${calls} call(s), ${ms} ms`);
+        const whys = v.dropped.map(d => `${IDS.includes(d.field) ? d.field : "unknown field"}: ${d.why}`);
+        console.error(
+          `${LOG} req=${ctx.requestId} read-search: ${v.criteria.length} criteria kept, ${v.dropped.length} dropped (${whys.join("; ")}), ${v.demoted.length} demoted, ${calls} call(s), ${ms} ms`
+        );
       } else {
-        console.log(`${LOG} req=${ctx.requestId} read-search: ${v.criteria.length} criteria kept, none dropped, ${v.demoted.length} demoted, ${calls} call(s), ${ms} ms`);
+        console.log(
+          `${LOG} req=${ctx.requestId} read-search: ${v.criteria.length} criteria kept, none dropped, ${v.demoted.length} demoted, ${calls} call(s), ${ms} ms`
+        );
       }
-      return { available: true, criteria: v.criteria, set_aside: v.set_aside, dropped: v.dropped, demoted: v.demoted, evaluate: v.evaluate, reasons: v.reasons, research: v.research, shares: v.shares, calls, ms, sample };
-    },
-  },
+      return {
+        available: true,
+        criteria: v.criteria,
+        set_aside: v.set_aside,
+        dropped: v.dropped,
+        demoted: v.demoted,
+        evaluate: v.evaluate,
+        reasons: v.reasons,
+        research: v.research,
+        shares: v.shares,
+        calls,
+        ms,
+        sample
+      };
+    }
+  }
 ];

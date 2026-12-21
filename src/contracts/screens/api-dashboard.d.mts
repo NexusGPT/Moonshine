@@ -33,7 +33,7 @@ export const dashSplitSchema: z.ZodEnum<{
 export const TEAM_DECISION_LABELS: {
     readonly keep: "Keep for the need";
     readonly skip: "Skip";
-    readonly 'ask a third place': "Ask the client for a third place";
+    readonly "ask a third place": "Ask the client for a third place";
 };
 /** The drawn floor of the reply rate (LinkedIn), in percent. */
 export const REPLY_RATE_FLOOR: 13;
@@ -1566,4 +1566,4 @@ export const dashAReviewReadSchema: z.ZodObject<{
         }, z.core.$strict>>;
     }, z.core.$strict>;
 }, z.core.$strict>;
-import { z } from 'zod';
+import { z } from "zod";

@@ -27,22 +27,49 @@ let adminUrl, name, url, dir, settingsPath, srv;
 
 function cleanEnv(extra) {
   const e = { ...process.env, ...extra };
-  for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "BETTER_AUTH_URL", "BETTER_AUTH_SECRET", "AUTH_SECRET", "MOONSHINE_TEST_HOOKS", "APP_MIGRATE_ALLOW_REMOTE", "NODE_ENV"]) if (!(k in (extra ?? {}))) delete e[k];
+  for (const k of [
+    "APP_TWIN",
+    "MOONSHINE_LISTEN",
+    "BETTER_AUTH_URL",
+    "BETTER_AUTH_SECRET",
+    "AUTH_SECRET",
+    "MOONSHINE_TEST_HOOKS",
+    "APP_MIGRATE_ALLOW_REMOTE",
+    "NODE_ENV"
+  ])
+    if (!(k in (extra ?? {}))) delete e[k];
   return e;
 }
-const sampleSettings = () => readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8")
-  .replace(/^  crm: .*$/m, "  crm: sample")
-  .replace(/^  people-search: .*$/m, "  people-search: sample")
-  .replace(/^  messaging: .*$/m, "  messaging: dry-run")
-  .replace(/^  scheduled-jobs: .*$/m, "  scheduled-jobs: timer")
-  .replace(/^  every_minutes: .*$/m, "  every_minutes: 1");
+const sampleSettings = () =>
+  readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8")
+    .replace(/^  crm: .*$/m, "  crm: sample")
+    .replace(/^  people-search: .*$/m, "  people-search: sample")
+    .replace(/^  messaging: .*$/m, "  messaging: dry-run")
+    .replace(/^  scheduled-jobs: .*$/m, "  scheduled-jobs: timer")
+    .replace(/^  every_minutes: .*$/m, "  every_minutes: 1");
 async function q(sql, p = []) {
   const c = new pg.Client({ connectionString: url });
   await c.connect();
-  try { return (await c.query(sql, p)).rows; } finally { await c.end(); }
+  try {
+    return (await c.query(sql, p)).rows;
+  } finally {
+    await c.end();
+  }
 }
-const start = () => startServer({ serverFile: SERVER, root: ROOT, env: cleanEnv({ DATABASE_URL: url, MOONSHINE_SETTINGS: settingsPath }) });
-const until = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
+const start = () =>
+  startServer({
+    serverFile: SERVER,
+    root: ROOT,
+    env: cleanEnv({ DATABASE_URL: url, MOONSHINE_SETTINGS: settingsPath })
+  });
+const until = async (fn, ms) => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (await fn()) return true;
+    await new Promise(r => setTimeout(r, 250));
+  }
+  return false;
+};
 
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
@@ -71,9 +98,9 @@ after(async () => {
 });
 
 test("the first start writes the sample data once", async () => {
-  const want = [...sampleRows().map((r) => r.key), MARK].sort();
+  const want = [...sampleRows().map(r => r.key), MARK].sort();
   assert.match(srv.output(), new RegExp(`sample data: wrote ${want.length - 1} documents`), srv.output().slice(-3000));
-  const keys = (await q("select key from app_state where key = any($1::text[])", [want])).map((r) => r.key).sort();
+  const keys = (await q("select key from app_state where key = any($1::text[])", [want])).map(r => r.key).sort();
   assert.deepEqual(keys, want);
 });
 
@@ -99,18 +126,34 @@ test("GET /brand/<file> answers a picture of the brand folder; any other name or
   }
 });
 
-test("the timer of the settings is started with the jobs and calls one in the running server", { timeout: 120_000 }, async () => {
-  assert.ok(await until(() => /scheduled jobs \(timer\): crm-copy, searches, sequences/.test(srv.output()), 10_000), srv.output().slice(-3000));
-  assert.ok(await until(() => /\[app:schedule\] (crm-copy|searches|sequences) (ok=|failed)/.test(srv.output()), 90_000), "no job was called: " + srv.output().slice(-3000));
-  const leases = await q("select key, value->>'state' as state from app_state where left(key, 20) = '@server/timer-lease.'");
+test("the timer of the settings is started with the jobs and calls one in the running server", {
+  timeout: 120_000
+}, async () => {
+  assert.ok(
+    await until(() => /scheduled jobs \(timer\): crm-copy, searches, sequences/.test(srv.output()), 10_000),
+    srv.output().slice(-3000)
+  );
+  assert.ok(
+    await until(() => /\[app:schedule\] (crm-copy|searches|sequences) (ok=|failed)/.test(srv.output()), 90_000),
+    "no job was called: " + srv.output().slice(-3000)
+  );
+  const leases = await q(
+    "select key, value->>'state' as state from app_state where left(key, 20) = '@server/timer-lease.'"
+  );
   assert.ok(leases.length >= 1, "a lease document of a run");
 });
 
 test("a second start on the same database writes nothing", async () => {
-  const before = await q("select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key", [MARK]);
+  const before = await q(
+    "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
+    [MARK]
+  );
   await stopServer(srv.child);
   srv = await start();
   assert.match(srv.output(), /sample data: wrote nothing/, srv.output().slice(-3000));
-  const again = await q("select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key", [MARK]);
+  const again = await q(
+    "select key, updated_at::text as at from app_state where left(key, 1) <> '@' or key = $1 order by key",
+    [MARK]
+  );
   assert.deepEqual(again, before);
 });

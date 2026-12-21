@@ -10,7 +10,7 @@ const TABLE_AFTER = [
   /\bupdate\s+("?)([a-z_][a-z0-9_.]*)\1\s+set\b/i,
   /\bdelete\s+from\s+("?)([a-z_][a-z0-9_.]*)\1/i,
   /\bfrom\s+("?)([a-z_][a-z0-9_.]*)\1/i,
-  /\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?("?)([a-z_][a-z0-9_.]*)\1/i,
+  /\bcreate\s+table\s+(?:if\s+not\s+exists\s+)?("?)([a-z_][a-z0-9_.]*)\1/i
 ];
 
 /** The table a statement names, or "(none named)" (a statement text is cut at 200 characters in the log). */
@@ -29,7 +29,7 @@ export function tableOf(text) {
 export function summarizeSqlErrors(logText) {
   const out = { statements: 0, errors: 0, byTable: {} };
   let pending = null; // the last failed statement, until its "[db]" line (the database's own message) comes
-  const settle = (dbLine) => {
+  const settle = dbLine => {
     if (!pending) return;
     let table = tableOf(pending.text);
     // The statement text is cut at 200 characters in the log: when it names no table, the database's own
@@ -65,7 +65,11 @@ export function sqlErrorLines(summary) {
   if (!summary.errors) return [`sql: ${summary.statements} statements, 0 errors`];
   const lines = [`sql: ${summary.statements} statements, ${summary.errors} errors, by table:`];
   for (const [table, e] of Object.entries(summary.byTable).sort((a, b) => b[1].count - a[1].count)) {
-    lines.push(`  ${table}: ${e.count} (${Object.entries(e.codes).map(([c, n]) => `${c} x${n}`).join(", ")})`);
+    lines.push(
+      `  ${table}: ${e.count} (${Object.entries(e.codes)
+        .map(([c, n]) => `${c} x${n}`)
+        .join(", ")})`
+    );
   }
   return lines;
 }

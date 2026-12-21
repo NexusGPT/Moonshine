@@ -27,7 +27,16 @@ test("start answers the running names; a job runs once per due time, never befor
   const clock = clockAt(10_500);
   const calls = [];
   const t = createTimer({ minuteMs: MIN, now: clock.now, tickMs: 0, log: quiet });
-  const r = await t.start({ jobs: [{ name: "digest-invented", everyMinutes: 1 }, { name: "sweep-invented", everyMinutes: 2 }], run: async (n) => { calls.push(n); return { ok: true }; } });
+  const r = await t.start({
+    jobs: [
+      { name: "digest-invented", everyMinutes: 1 },
+      { name: "sweep-invented", everyMinutes: 2 }
+    ],
+    run: async n => {
+      calls.push(n);
+      return { ok: true };
+    }
+  });
   assert.deepEqual(r, { running: ["digest-invented", "sweep-invented"] });
   await t.tick();
   assert.deepEqual(calls, [], "nothing runs before the next due time");
@@ -48,14 +57,25 @@ test("a run that throws or answers a wrong shape is kept as failed; the timer go
   const clock = clockAt(0);
   let n = 0;
   const t = createTimer({ minuteMs: MIN, now: clock.now, tickMs: 0, log: quiet });
-  await t.start({ jobs: [{ name: "flaky-invented", everyMinutes: 1 }], run: async () => { n += 1; if (n === 1) throw new Error("invented failure"); if (n === 2) return { done: 1 }; return { ok: true, note: "fine" }; } });
-  clock.t = 1_000; await t.tick();
+  await t.start({
+    jobs: [{ name: "flaky-invented", everyMinutes: 1 }],
+    run: async () => {
+      n += 1;
+      if (n === 1) throw new Error("invented failure");
+      if (n === 2) return { done: 1 };
+      return { ok: true, note: "fine" };
+    }
+  });
+  clock.t = 1_000;
+  await t.tick();
   assert.deepEqual((await t.leaseOf("flaky-invented")).state, "failed");
-  clock.t = 2_000; await t.tick();
+  clock.t = 2_000;
+  await t.tick();
   const second = await t.leaseOf("flaky-invented");
   assert.equal(second.state, "failed");
   assert.match(second.note, /wrong shape/);
-  clock.t = 3_000; await t.tick();
+  clock.t = 3_000;
+  await t.tick();
   const third = await t.leaseOf("flaky-invented");
   assert.deepEqual([third.state, third.note, third.due], ["done", "fine", 3_000]);
   await t.stop();
@@ -63,22 +83,44 @@ test("a run that throws or answers a wrong shape is kept as failed; the timer go
 
 test("a run still going at its next due time: that due time is skipped, never run twice at once", async () => {
   const clock = clockAt(0);
-  let open = 0, most = 0, release;
+  let open = 0,
+    most = 0,
+    release;
   const t = createTimer({ minuteMs: MIN, now: clock.now, tickMs: 0, log: quiet });
-  await t.start({ jobs: [{ name: "slow-invented", everyMinutes: 1 }], run: async () => { open += 1; most = Math.max(most, open); await new Promise((ok) => { release = ok; }); open -= 1; return { ok: true }; } });
-  clock.t = 1_000; const first = t.tick();
-  await new Promise((ok) => setImmediate(ok));
-  clock.t = 2_000; await t.tick();
+  await t.start({
+    jobs: [{ name: "slow-invented", everyMinutes: 1 }],
+    run: async () => {
+      open += 1;
+      most = Math.max(most, open);
+      await new Promise(ok => {
+        release = ok;
+      });
+      open -= 1;
+      return { ok: true };
+    }
+  });
+  clock.t = 1_000;
+  const first = t.tick();
+  await new Promise(ok => setImmediate(ok));
+  clock.t = 2_000;
+  await t.tick();
   assert.equal(most, 1);
-  release(); await first;
+  release();
+  await first;
   await t.stop();
 });
 
 test("start refuses an input of a wrong shape with ConnectorError invalid", async () => {
   const t = createTimer({ minuteMs: MIN, tickMs: 0, log: quiet });
-  await assert.rejects(t.start({ jobs: [{ name: "Bad Name", everyMinutes: 1 }], run: async () => ({ ok: true }) }), (e) => e.code === "invalid");
-  await assert.rejects(t.start({ jobs: [{ name: "zero-invented", everyMinutes: 0 }], run: async () => ({ ok: true }) }), (e) => e.code === "invalid");
-  await assert.rejects(t.start({ jobs: [], run: "not a function" }), (e) => e.code === "invalid");
+  await assert.rejects(
+    t.start({ jobs: [{ name: "Bad Name", everyMinutes: 1 }], run: async () => ({ ok: true }) }),
+    e => e.code === "invalid"
+  );
+  await assert.rejects(
+    t.start({ jobs: [{ name: "zero-invented", everyMinutes: 0 }], run: async () => ({ ok: true }) }),
+    e => e.code === "invalid"
+  );
+  await assert.rejects(t.start({ jobs: [], run: "not a function" }), e => e.code === "invalid");
 });
 
 test("the connector: label, start/stop of the contract, connect.test without a database answers failed with a reason", async () => {
@@ -87,6 +129,9 @@ test("the connector: label, start/stop of the contract, connect.test without a d
   const r = await c.connect.test({});
   assert.equal(r.state, "failed");
   assert.match(r.reason, /database/);
-  assert.deepEqual(await c.start({ jobs: [{ name: "contract-invented", everyMinutes: 60 }], run: async () => ({ ok: true }) }), { running: ["contract-invented"] });
+  assert.deepEqual(
+    await c.start({ jobs: [{ name: "contract-invented", everyMinutes: 60 }], run: async () => ({ ok: true }) }),
+    { running: ["contract-invented"] }
+  );
   assert.deepEqual(await c.stop({}), { stopped: true });
 });

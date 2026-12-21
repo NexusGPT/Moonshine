@@ -15,19 +15,22 @@ const person = {
     score: { type: ["integer", "null"], minimum: 0, maximum: 10 },
     kind: { enum: ["a", "b", null] },
     fixed: { const: 1 },
-    day: { type: "string", format: "date" },
+    day: { type: "string", format: "date" }
   },
   required: ["name"],
-  additionalProperties: false,
+  additionalProperties: false
 };
 
 test("a value in the format has no fault", () => {
-  assert.deepEqual(validate({ name: "Ilse", words: ["ab", "cd"], score: null, kind: "a", fixed: 1, day: "2026-12-09" }, person), []);
+  assert.deepEqual(
+    validate({ name: "Ilse", words: ["ab", "cd"], score: null, kind: "a", fixed: 1, day: "2026-12-09" }, person),
+    []
+  );
   assert.deepEqual(schemaFaults(person), []);
 });
 
 test("each fault is named with its path", () => {
-  const f = (v) => validate(v, person);
+  const f = v => validate(v, person);
   assert.deepEqual(f({}), ["(root): required name is missing"]);
   assert.deepEqual(f({ name: 3 }), ["name: is integer, the format wants string"]);
   assert.deepEqual(f({ name: "ilse" }), ["name: does not match the pattern ^[A-Z]"]);
@@ -44,7 +47,14 @@ test("each fault is named with its path", () => {
 });
 
 test("oneOf, anyOf and prefixItems", () => {
-  const s = { type: "array", prefixItems: [{ oneOf: [{ type: "string" }, { type: "integer" }, { type: "number" }] }, { anyOf: [{ type: "boolean" }, { type: "null" }] }], items: false };
+  const s = {
+    type: "array",
+    prefixItems: [
+      { oneOf: [{ type: "string" }, { type: "integer" }, { type: "number" }] },
+      { anyOf: [{ type: "boolean" }, { type: "null" }] }
+    ],
+    items: false
+  };
   assert.deepEqual(validate(["x", true], s), []);
   assert.deepEqual(validate([1, null], s), ["0: matches 2 of the oneOf formats, the format wants exactly one"]);
   assert.deepEqual(validate(["x", "y"], s), ["1: matches none of the anyOf formats"]);
@@ -52,14 +62,44 @@ test("oneOf, anyOf and prefixItems", () => {
 });
 
 test("an unknown keyword fails the format by name, it never passes in silence", () => {
-  assert.deepEqual(schemaFaults({ type: "object", properties: { a: { type: "string", contentEncoding: "base64" } } }), ["properties.a: the keyword contentEncoding is not known to the checker"]);
+  assert.deepEqual(schemaFaults({ type: "object", properties: { a: { type: "string", contentEncoding: "base64" } } }), [
+    "properties.a: the keyword contentEncoding is not known to the checker"
+  ]);
   assert.deepEqual(schemaFaults({ type: "strin" }), ["(root): type strin is not a JSON Schema type"]);
   assert.deepEqual(schemaFaults({ $ref: "#/$defs/none" }), ["(root): $ref #/$defs/none points at nothing"]);
-  assert.deepEqual(schemaFaults({ type: "string", format: "email" }), ["(root): format email is not known to the checker"]);
+  assert.deepEqual(schemaFaults({ type: "string", format: "email" }), [
+    "(root): format email is not known to the checker"
+  ]);
   assert.deepEqual(schemaFaults({ required: "a" }), ["(root): required is not a list of names"]);
   assert.throws(() => validate("x", { type: "string", contentEncoding: "base64" }), /contentEncoding is not known/);
 });
 
 test("the keyword list is the one the notes name", () => {
-  for (const k of ["$schema", "$defs", "$ref", "type", "properties", "required", "additionalProperties", "items", "prefixItems", "enum", "const", "oneOf", "anyOf", "minLength", "maxLength", "pattern", "minimum", "maximum", "minItems", "maxItems", "uniqueItems", "format", "title", "description"]) assert.ok(KEYWORDS.has(k), k);
+  for (const k of [
+    "$schema",
+    "$defs",
+    "$ref",
+    "type",
+    "properties",
+    "required",
+    "additionalProperties",
+    "items",
+    "prefixItems",
+    "enum",
+    "const",
+    "oneOf",
+    "anyOf",
+    "minLength",
+    "maxLength",
+    "pattern",
+    "minimum",
+    "maximum",
+    "minItems",
+    "maxItems",
+    "uniqueItems",
+    "format",
+    "title",
+    "description"
+  ])
+    assert.ok(KEYWORDS.has(k), k);
 });

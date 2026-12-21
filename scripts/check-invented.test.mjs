@@ -13,7 +13,8 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIST = JSON.parse(readFileSync(path.join(ROOT, "sample/invented-names.json"), "utf8"));
-const PERSON = LIST.people[0], COMPANY = LIST.names[0];
+const PERSON = LIST.people[0],
+  COMPANY = LIST.names[0];
 // the real path: on macOS the temp folder is a link, and the check prints paths from the folder it runs in
 const TMP = realpathSync(mkdtempSync(path.join(os.tmpdir(), "check-invented-")));
 after(() => rmSync(TMP, { recursive: true, force: true }));
@@ -23,18 +24,32 @@ function check(record) {
   const dir = path.join(TMP, `case-${++n}`);
   mkdirSync(dir);
   writeFileSync(path.join(dir, "reply.json"), JSON.stringify({ note: "Invented test data.", ...record }, null, 2));
-  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/check-invented.mjs"), dir], { cwd: dir, encoding: "utf8" });
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts/check-invented.mjs"), dir], {
+    cwd: dir,
+    encoding: "utf8"
+  });
   return { code: r.status, out: (r.stdout + r.stderr).trim() };
 }
 
 test("a recorded reply with languages and skills called by their names passes", () => {
-  const r = check({ person: { name: PERSON, company: COMPANY, languages: [{ name: "Dutch", proficiency: "native" }, { name: "English" }], skills: [{ name: "Payroll" }, { name: "Excel" }] } });
+  const r = check({
+    person: {
+      name: PERSON,
+      company: COMPANY,
+      languages: [{ name: "Dutch", proficiency: "native" }, { name: "English" }],
+      skills: [{ name: "Payroll" }, { name: "Excel" }]
+    }
+  });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^check-invented: ok, 1 files, \d+ names read$/);
 });
 
 test("the names of factors, searches and sequences are values' names and pass", () => {
-  const r = check({ factors: [{ name: "Years in the role" }], searches: [{ name: "Finance leads in the north" }], sequences: [{ name: "First contact, three steps" }] });
+  const r = check({
+    factors: [{ name: "Years in the role" }],
+    searches: [{ name: "Finance leads in the north" }],
+    sequences: [{ name: "First contact, three steps" }]
+  });
   assert.equal(r.code, 0, r.out);
 });
 
@@ -49,7 +64,7 @@ test("a person's name in a list of people, and a company under a skill, still fa
   assert.equal(r.code, 1);
   assert.deepEqual(r.out.split("\n"), [
     "reply.json: people.0.name = Hendrik Vos is not in sample/invented-names.json",
-    "reply.json: people.0.skills.0.company = Vos Holding is not in sample/invented-names.json",
+    "reply.json: people.0.skills.0.company = Vos Holding is not in sample/invented-names.json"
   ]);
 });
 

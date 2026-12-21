@@ -6,7 +6,11 @@
    GET /api/screens/home */
 
 import {
-  pipelineReadSchema, pipelineListReadSchema, weeklyReviewReadSchema, candidateCrmReadSchema, homeReadSchema,
+  pipelineReadSchema,
+  pipelineListReadSchema,
+  weeklyReviewReadSchema,
+  candidateCrmReadSchema,
+  homeReadSchema
 } from "../../../../src/contracts/screens/api-pipeline.mjs";
 import { readPipeline } from "../../usecases/pipeline/read-pipeline.mjs";
 import { readPipelineList } from "../../usecases/pipeline/read-pipeline-list.mjs";
@@ -21,16 +25,24 @@ const required = (ctx, name) => {
   return v;
 };
 
-const filterOf = (ctx) => {
+const filterOf = ctx => {
   const f = ctx.query.get("filter");
   if (f !== null && f !== "stuck") ctx.fail("invalid", "filter must be stuck", "filter");
   return f;
 };
 
 export const routes = [
-  screenRoute("pipeline", pipelineReadSchema, (a) => readPipeline({ ...a, scope: scopeOf(a.ctx, a.me), needId: a.ctx.query.get("needId") })),
-  screenRoute("pipeline-list", pipelineListReadSchema, (a) => readPipelineList({ ...a, scope: scopeOf(a.ctx, a.me), needId: a.ctx.query.get("needId"), filter: filterOf(a.ctx) })),
-  screenRoute("weekly-review", weeklyReviewReadSchema, (a) => readWeeklyReview({ ...a, scope: scopeOf(a.ctx, a.me), sessionId: a.ctx.query.get("session") })),
-  screenRoute("candidate-crm", candidateCrmReadSchema, (a) => readCandidateCrm({ ...a, personId: required(a.ctx, "personId"), needId: required(a.ctx, "needId") })),
-  screenRoute("home", homeReadSchema, (a) => readHome(a)),
+  screenRoute("pipeline", pipelineReadSchema, a =>
+    readPipeline({ ...a, scope: scopeOf(a.ctx, a.me), needId: a.ctx.query.get("needId") })
+  ),
+  screenRoute("pipeline-list", pipelineListReadSchema, a =>
+    readPipelineList({ ...a, scope: scopeOf(a.ctx, a.me), needId: a.ctx.query.get("needId"), filter: filterOf(a.ctx) })
+  ),
+  screenRoute("weekly-review", weeklyReviewReadSchema, a =>
+    readWeeklyReview({ ...a, scope: scopeOf(a.ctx, a.me), sessionId: a.ctx.query.get("session") })
+  ),
+  screenRoute("candidate-crm", candidateCrmReadSchema, a =>
+    readCandidateCrm({ ...a, personId: required(a.ctx, "personId"), needId: required(a.ctx, "needId") })
+  ),
+  screenRoute("home", homeReadSchema, a => readHome(a))
 ];

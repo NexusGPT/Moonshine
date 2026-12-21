@@ -11,32 +11,42 @@ import { MIME, typeOf, FALLBACK_TYPE } from "../../static-mime.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const PUB = path.join(ROOT, "public");
-const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
-const files = walk(PUB).filter((f) => !/(^|\/)\.[^/]+$/.test(f));
+const walk = d =>
+  fs
+    .readdirSync(d, { withFileTypes: true })
+    .flatMap(e => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
+const files = walk(PUB).filter(f => !/(^|\/)\.[^/]+$/.test(f));
 
 test("every extension shipped under public/ has a type", () => {
-  const exts = [...new Set(files.map((f) => path.extname(f).toLowerCase()).filter(Boolean))].sort();
+  const exts = [...new Set(files.map(f => path.extname(f).toLowerCase()).filter(Boolean))].sort();
   assert.ok(exts.length >= 5, "public/ holds at least the page, scripts, styles, pictures and a font");
-  const missing = exts.filter((e) => !MIME[e]);
+  const missing = exts.filter(e => !MIME[e]);
   assert.deepEqual(missing, [], "extensions shipped with no type: " + missing.join(", "));
 });
 
 test("a script module (.mjs) is served as a script, and so is every file of the PDF reader", () => {
   assert.equal(typeOf("/x/pdf.min.mjs"), "text/javascript");
-  const pdf = files.filter((f) => /_vendor\/pdfjs\/.*\.mjs$/.test(f));
+  const pdf = files.filter(f => /_vendor\/pdfjs\/.*\.mjs$/.test(f));
   assert.ok(pdf.length >= 2, "the PDF reader ships its library and its worker");
   for (const f of pdf) assert.equal(typeOf(f), "text/javascript", path.relative(ROOT, f));
 });
 
 test("the types the page already relied on are unchanged, and an unknown extension falls back", () => {
-  assert.equal(typeOf("a.html"), "text/html"); assert.equal(typeOf("a.js"), "text/javascript"); assert.equal(typeOf("a.css"), "text/css");
-  assert.equal(typeOf("a.svg"), "image/svg+xml"); assert.equal(typeOf("a.json"), "application/json"); assert.equal(typeOf("a.png"), "image/png");
-  assert.equal(typeOf("a.ico"), "image/x-icon"); assert.equal(typeOf("a.woff2"), "font/woff2");
+  assert.equal(typeOf("a.html"), "text/html");
+  assert.equal(typeOf("a.js"), "text/javascript");
+  assert.equal(typeOf("a.css"), "text/css");
+  assert.equal(typeOf("a.svg"), "image/svg+xml");
+  assert.equal(typeOf("a.json"), "application/json");
+  assert.equal(typeOf("a.png"), "image/png");
+  assert.equal(typeOf("a.ico"), "image/x-icon");
+  assert.equal(typeOf("a.woff2"), "font/woff2");
   assert.equal(typeOf("A.MJS"), "text/javascript", "the extension is read in any letter case");
-  assert.equal(typeOf("a.unknownext"), FALLBACK_TYPE); assert.equal(typeOf("LICENSE"), FALLBACK_TYPE);
+  assert.equal(typeOf("a.unknownext"), FALLBACK_TYPE);
+  assert.equal(typeOf("LICENSE"), FALLBACK_TYPE);
 });
 
 test("a photograph (.jpg, .jpeg) is served as image/jpeg, and so is every .jpg under public/", () => {
-  assert.equal(typeOf("a.jpg"), "image/jpeg"); assert.equal(typeOf("A.JPEG"), "image/jpeg");
-  for (const f of files.filter((x) => /\.jpe?g$/i.test(x))) assert.equal(typeOf(f), "image/jpeg", path.relative(ROOT, f));
+  assert.equal(typeOf("a.jpg"), "image/jpeg");
+  assert.equal(typeOf("A.JPEG"), "image/jpeg");
+  for (const f of files.filter(x => /\.jpe?g$/i.test(x))) assert.equal(typeOf(f), "image/jpeg", path.relative(ROOT, f));
 });

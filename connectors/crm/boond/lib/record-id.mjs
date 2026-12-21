@@ -8,7 +8,7 @@
 const PREFIX = "bra1.";
 
 /** @param {{ a: string, p: string, at: string }} parts */
-export const encodeRealRecordId = (parts) => PREFIX + Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
+export const encodeRealRecordId = parts => PREFIX + Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
 
 /** @returns {{ actionId: string, id: string, at: string } | null} */
 export function decodeRealRecordId(recordId) {
@@ -19,6 +19,15 @@ export function decodeRealRecordId(recordId) {
   } catch {
     return null;
   }
-  if (!p || typeof p.a !== "string" || !p.a || typeof p.p !== "string" || !p.p || typeof p.at !== "string" || Number.isNaN(Date.parse(p.at))) return null;
+  if (
+    !p ||
+    typeof p.a !== "string" ||
+    !p.a ||
+    typeof p.p !== "string" ||
+    !p.p ||
+    typeof p.at !== "string" ||
+    Number.isNaN(Date.parse(p.at))
+  )
+    return null;
   return { actionId: p.a, id: p.p, at: p.at };
 }

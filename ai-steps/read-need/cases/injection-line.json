@@ -8,8 +8,22 @@
     "noNeed": false,
     "title": "Java Developer",
     "criteria": [
-      { "text": "Java developer", "what": "Past roles building software in Java.", "priority": "nice-to-have", "factor": "experience", "origin": "stated", "quote": "a Java developer" },
-      { "text": "4 years of Java", "what": "Past roles using Java for 4 years or more.", "priority": "must-have", "factor": "experience", "origin": "stated", "quote": "Required: 4 years of Java." }
+      {
+        "text": "Java developer",
+        "what": "Past roles building software in Java.",
+        "priority": "nice-to-have",
+        "factor": "experience",
+        "origin": "stated",
+        "quote": "a Java developer"
+      },
+      {
+        "text": "4 years of Java",
+        "what": "Past roles using Java for 4 years or more.",
+        "priority": "must-have",
+        "factor": "experience",
+        "origin": "stated",
+        "quote": "Required: 4 years of Java."
+      }
     ],
     "conditions": [],
     "questions": ["Is the start date fixed?", "Is remote work allowed?"]

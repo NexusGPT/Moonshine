@@ -25,22 +25,28 @@ export function checkSeedTarget(url, env = process.env) {
     throw new Error("DATABASE_URL is not a valid URL");
   }
   if (!["127.0.0.1", "localhost"].includes(host) && env.APP_SEED_ALLOW_REMOTE !== "1") {
-    throw new Error("refused: the database host is not 127.0.0.1 or localhost (set APP_SEED_ALLOW_REMOTE=1 for a hosted database)");
+    throw new Error(
+      "refused: the database host is not 127.0.0.1 or localhost (set APP_SEED_ALLOW_REMOTE=1 for a hosted database)"
+    );
   }
 }
 
 /** Loads base into an empty database. @returns {Promise<Record<string, number>>} counts per table */
 export async function seedEmptyDatabase(db, now = new Date()) {
   const prepared = prepareRows(buildState("base", now));
-  await db.transaction(async (tx) => {
+  await db.transaction(async tx => {
     const tables = await appTables(tx);
-    if (tables.length === 0) throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
+    if (tables.length === 0)
+      throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
     const filled = [];
     for (const t of tables) {
       const r = await tx.query(`select exists (select 1 from "${t}") as filled`);
       if (r.rows[0].filled) filled.push(t);
     }
-    if (filled.length) throw new Error(`refused: ${filled.length} ${productName()} table(s) hold rows (${filled.join(", ")}); this door loads only an empty database and empties nothing`);
+    if (filled.length)
+      throw new Error(
+        `refused: ${filled.length} ${productName()} table(s) hold rows (${filled.join(", ")}); this door loads only an empty database and empties nothing`
+      );
     await insertPrepared(tx, prepared);
   });
   return prepared.counts;
@@ -53,13 +59,18 @@ export async function seedEmptyDatabase(db, now = new Date()) {
 export async function seedDemo(db, identity, now = new Date()) {
   if (typeof identity !== "string" || identity.trim() === "") throw new Error("refused: APP_DEMO_IDENTITY is not set");
   const prepared = prepareRows(buildState("demo", now));
-  return db.transaction(async (tx) => {
-    if ((await appTables(tx)).length === 0) throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
+  return db.transaction(async tx => {
+    if ((await appTables(tx)).length === 0)
+      throw new Error(`refused: no ${productName()} table in this database (run the migrations first)`);
     const holders = await tx.query("select id from member where identity = $1 and id <> $2", [identity, DEMO_PERSON]);
-    if (holders.rowCount > 0) throw new Error("refused: the demo identity is already held by another person; nothing written");
+    if (holders.rowCount > 0)
+      throw new Error("refused: the demo identity is already held by another person; nothing written");
     const missing = await onlyMissing(tx, prepared);
     if (missing.tables.length) await insertPrepared(tx, missing);
-    const set = await tx.query("update member set identity = $1 where id = $2 and identity <> $1", [identity, DEMO_PERSON]);
+    const set = await tx.query("update member set identity = $1 where id = $2 and identity <> $1", [
+      identity,
+      DEMO_PERSON
+    ]);
     return { counts: missing.counts, identitySet: set.rowCount === 1 };
   });
 }
@@ -86,7 +97,9 @@ async function main() {
     } else {
       const { counts, identitySet } = await seedDemo(db, process.env.APP_DEMO_IDENTITY);
       const total = Object.values(counts).reduce((a, b) => a + b, 0);
-      console.log(`demo added: ${total} rows in ${Object.keys(counts).length} tables; demo person identity ${identitySet ? "set" : "unchanged"}`);
+      console.log(
+        `demo added: ${total} rows in ${Object.keys(counts).length} tables; demo person identity ${identitySet ? "set" : "unchanged"}`
+      );
       for (const [t, n] of Object.entries(counts)) console.log(`  ${t} ${n}`);
     }
   } catch (e) {

@@ -28,9 +28,9 @@ export async function readConnectSignin(db, { memberId, product, env = process.e
     connectionId: row?.id ?? null,
     state: row?.state ?? "not connected",
     kind: row?.messagingAccountId ? "reconnect" : "create",
-    stoppedAt: waiting ? row.stopAt ?? null : null,
-    stopReason: waiting ? row.stopReason ?? null : null,
+    stoppedAt: waiting ? (row.stopAt ?? null) : null,
+    stopReason: waiting ? (row.stopReason ?? null) : null,
     unipile,
-    sample: row?.sample ?? false,
+    sample: row?.sample ?? false
   });
 }

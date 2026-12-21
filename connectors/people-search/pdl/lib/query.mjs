@@ -34,7 +34,7 @@ function listsOf() {
   if (!lists) {
     const ctx = { window: {} };
     vm.runInNewContext(readFileSync(LISTS_FILE, "utf8"), ctx, { filename: LISTS_FILE });
-    lists = Object.fromEntries(SECTIONS.map((s) => [s, ctx.window.O01LISTS?.[s]?.values ?? []]));
+    lists = Object.fromEntries(SECTIONS.map(s => [s, ctx.window.O01LISTS?.[s]?.values ?? []]));
   }
   return lists;
 }
@@ -51,32 +51,54 @@ export function clausesOf(section, value) {
   }
   if (section === "ind") {
     if (MAP.ind[value]) return [term("industry", MAP.ind[value])];
-    const under = listsOf().ind.filter((e) => e.v !== value && String(e.path ?? "").split(" > ").includes(value)).map((e) => MAP.ind[e.v]).filter(Boolean);
-    return [...new Set(under)].map((v) => term("industry", v));
+    const under = listsOf()
+      .ind.filter(
+        e =>
+          e.v !== value &&
+          String(e.path ?? "")
+            .split(" > ")
+            .includes(value)
+      )
+      .map(e => MAP.ind[e.v])
+      .filter(Boolean);
+    return [...new Set(under)].map(v => term("industry", v));
   }
   if (section === "loc") {
-    const e = listsOf().loc.find((x) => x.v === value);
+    const e = listsOf().loc.find(x => x.v === value);
     if (e?.k === "Region") return [term("location_continent", value.toLowerCase())];
     if (e?.k === "Country") return [term("location_country", value.toLowerCase())];
-    const words = value.replace(/\bArea\b/g, "").split(",")[0].trim().toLowerCase();
+    const words = value
+      .replace(/\bArea\b/g, "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
     return words ? [{ match_phrase: { location_name: words } }] : [];
   }
-  if (section === "lang") { const w = value.split(/\s+-\s+|\s+/)[0].trim().toLowerCase(); return w ? [term("languages.name", w)] : []; }
+  if (section === "lang") {
+    const w = value
+      .split(/\s+-\s+|\s+/)[0]
+      .trim()
+      .toLowerCase();
+    return w ? [term("languages.name", w)] : [];
+  }
   return []; /* ctype */
 }
 
 export function planOf({ sections = {}, keywords } = {}) {
-  const must = [], notSearched = [];
+  const must = [],
+    notSearched = [];
   for (const [section, values] of Object.entries(sections ?? {})) {
-    if (!SECTIONS.includes(section)) throw new ConnectorError("invalid", `no section ${section}: the sections are ${SECTIONS.join(", ")}`);
+    if (!SECTIONS.includes(section))
+      throw new ConnectorError("invalid", `no section ${section}: the sections are ${SECTIONS.join(", ")}`);
     const should = [];
     for (const value of values ?? []) {
       const c = clausesOf(section, value);
-      if (c.length) should.push(...c); else notSearched.push({ section, value });
+      if (c.length) should.push(...c);
+      else notSearched.push({ section, value });
     }
     if (should.length) must.push({ bool: { should } });
   }
   const k = typeof keywords === "string" ? keywords.trim().toLowerCase() : "";
-  if (k) must.push({ bool: { should: KEY_FIELDS.map((f) => ({ match: { [f]: k } })) } });
+  if (k) must.push({ bool: { should: KEY_FIELDS.map(f => ({ match: { [f]: k } })) } });
   return { query: must.length ? { bool: { must } } : structuredClone(NOTHING_LEFT), notSearched };
 }

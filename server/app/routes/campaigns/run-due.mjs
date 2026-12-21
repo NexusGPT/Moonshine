@@ -12,8 +12,13 @@ async function runDue(ctx) {
   guard(ctx);
   const now = nowOf(ctx);
   const out = await runDueCampaigns({ db: ctx.db, now, publish, steps: defaultSteps });
-  for (const r of out.runs) r.done.catch((e) => console.error(`[app:campaigns] run ${r.runId} did not finish: ${e?.stack ?? e}`));
-  return { weekday: out.weekday, day: out.day, runs: out.runs.map(({ campaignId, runId, created }) => ({ campaignId, runId, created })) };
+  for (const r of out.runs)
+    r.done.catch(e => console.error(`[app:campaigns] run ${r.runId} did not finish: ${e?.stack ?? e}`));
+  return {
+    weekday: out.weekday,
+    day: out.day,
+    runs: out.runs.map(({ campaignId, runId, created }) => ({ campaignId, runId, created }))
+  };
 }
 
 export const routes = [{ method: "POST", path: TICK_PATH, handler: runDue }];

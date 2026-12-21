@@ -21,11 +21,30 @@
       "current_title": "Planner",
       "current_company": "Brivane",
       "experience": [
-        { "title": "Planner", "company": "Brivane", "start_date": "2021-03", "end_date": null, "is_current": true, "description": "Invented description: plans the site works of three teams." },
-        { "title": "Site assistant", "company": "Lumenhal", "start_date": "2017", "end_date": "2021-02", "is_current": false }
+        {
+          "title": "Planner",
+          "company": "Brivane",
+          "start_date": "2021-03",
+          "end_date": null,
+          "is_current": true,
+          "description": "Invented description: plans the site works of three teams."
+        },
+        {
+          "title": "Site assistant",
+          "company": "Lumenhal",
+          "start_date": "2017",
+          "end_date": "2021-02",
+          "is_current": false
+        }
       ],
       "education": [
-        { "school": "Invented school of planning", "degree": "MSc", "field": "Engineering", "start_date": null, "end_date": null }
+        {
+          "school": "Invented school of planning",
+          "degree": "MSc",
+          "field": "Engineering",
+          "start_date": null,
+          "end_date": null
+        }
       ],
       "skills": ["Scheduling", "Cost control"],
       "languages": ["Dutch", "English"],
@@ -60,7 +79,13 @@
       "current_title": "Site engineer",
       "current_company": "Lumenhal",
       "experience": [
-        { "title": "Site engineer", "company": "Lumenhal", "start_date": "2020-09", "end_date": null, "is_current": true }
+        {
+          "title": "Site engineer",
+          "company": "Lumenhal",
+          "start_date": "2020-09",
+          "end_date": null,
+          "is_current": true
+        }
       ],
       "education": [],
       "skills": ["Planning"],

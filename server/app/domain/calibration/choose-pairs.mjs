@@ -1,6 +1,6 @@
 // Choose the pairs of people a member compares: the widest pairs first.
-import { PAIR_COUNT, MAX_PAIRS_PER_PERSON, MIN_PEOPLE_FOR_CHOICE } from './constants.mjs';
-import { toVectors, distance, compareIds } from './vector.mjs';
+import { PAIR_COUNT, MAX_PAIRS_PER_PERSON, MIN_PEOPLE_FOR_CHOICE } from "./constants.mjs";
+import { toVectors, distance, compareIds } from "./vector.mjs";
 
 /**
  * @typedef {{ personAId: string, personBId: string, distance: number }} Pair
@@ -18,10 +18,16 @@ export function rankPairs(people) {
   const pairs = [];
   for (let i = 0; i < vectors.length; i += 1) {
     for (let j = i + 1; j < vectors.length; j += 1) {
-      pairs.push({ personAId: vectors[i].personId, personBId: vectors[j].personId, distance: distance(vectors[i].vector, vectors[j].vector) });
+      pairs.push({
+        personAId: vectors[i].personId,
+        personBId: vectors[j].personId,
+        distance: distance(vectors[i].vector, vectors[j].vector)
+      });
     }
   }
-  return pairs.sort((x, y) => (y.distance - x.distance) || compareIds(x.personAId, y.personAId) || compareIds(x.personBId, y.personBId));
+  return pairs.sort(
+    (x, y) => y.distance - x.distance || compareIds(x.personAId, y.personAId) || compareIds(x.personBId, y.personBId)
+  );
 }
 
 /**

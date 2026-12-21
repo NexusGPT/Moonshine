@@ -24,15 +24,31 @@ export const routes = [
     const out = await setCampaignState(tx, { ...args, state: "running" });
     return { changes: out.changes, event: { record: "campaign", id: args.input.campaignId } };
   }),
-  actionRoute("start-campaign-run", async (db, args) => {
-    const c = await editableCampaign(db, args.memberId, args.input.campaignId);
-    const { rows } = await db.query("select unit from member where id = $1", [c.ownerMemberId ?? args.memberId]);
-    const out = await runCampaign({
-      db, campaign: { id: c.id, needId: c.needId, ownerMemberId: c.ownerMemberId ?? args.memberId, ownerUnit: rows[0]?.unit ?? null },
-      now: args.nowDate, manual: true, publish, steps: defaultSteps,
-    });
-    if (!out.created) throw new CampaignRefusal("conflict", "This campaign already ran today.", "campaignId");
-    out.done.catch((e) => console.error(`[app:campaigns] run ${out.runId} did not finish: ${e?.stack ?? e}`));
-    return { changes: [{ record: "campaign-run", id: out.runId, field: "id", before: null, after: out.runId }], event: { record: "campaign-run", id: out.runId } };
-  }, { tx: false }),
+  actionRoute(
+    "start-campaign-run",
+    async (db, args) => {
+      const c = await editableCampaign(db, args.memberId, args.input.campaignId);
+      const { rows } = await db.query("select unit from member where id = $1", [c.ownerMemberId ?? args.memberId]);
+      const out = await runCampaign({
+        db,
+        campaign: {
+          id: c.id,
+          needId: c.needId,
+          ownerMemberId: c.ownerMemberId ?? args.memberId,
+          ownerUnit: rows[0]?.unit ?? null
+        },
+        now: args.nowDate,
+        manual: true,
+        publish,
+        steps: defaultSteps
+      });
+      if (!out.created) throw new CampaignRefusal("conflict", "This campaign already ran today.", "campaignId");
+      out.done.catch(e => console.error(`[app:campaigns] run ${out.runId} did not finish: ${e?.stack ?? e}`));
+      return {
+        changes: [{ record: "campaign-run", id: out.runId, field: "id", before: null, after: out.runId }],
+        event: { record: "campaign-run", id: out.runId }
+      };
+    },
+    { tx: false }
+  )
 ];

@@ -24,44 +24,87 @@
 
 import { createHash } from "node:crypto";
 import { plain } from "./common.mjs";
-import { ensureState, stateIsMade } from "./schema.mjs"; /* app_state: made at the server's start, once per database object */
+import {
+  ensureState,
+  stateIsMade
+} from "./schema.mjs"; /* app_state: made at the server's start, once per database object */
 import { positionsOf } from "../../../src/contracts/crm-connector.mjs";
 import { Invalid, namesOf } from "./read/common.mjs";
 import { personLine, LINE_COLUMNS } from "./read/person-line.mjs";
-import { withFileLink, keptLinksSql } from "./person-linkedin.mjs"; /* lane person-linkedin: the `copy` line of a pair answers the file link too */
+import {
+  withFileLink,
+  keptLinksSql
+} from "./person-linkedin.mjs"; /* lane person-linkedin: the `copy` line of a pair answers the file link too */
 
 export { Invalid };
-export class NotPending extends Error { constructor() { super("this pair is not waiting for an answer"); this.name = "NotPending"; } }
-export class Conflict extends Error { constructor(decision) { super(`this pair was already answered "${decision}"`); this.name = "Conflict"; this.decision = decision; } }
+export class NotPending extends Error {
+  constructor() {
+    super("this pair is not waiting for an answer");
+    this.name = "NotPending";
+  }
+}
+export class Conflict extends Error {
+  constructor(decision) {
+    super(`this pair was already answered "${decision}"`);
+    this.name = "Conflict";
+    this.decision = decision;
+  }
+}
 
 const PREFIX = "@server/crm-doubles.";
 const HEAD = PREFIX.length + 2 + 24; /* the key up to the end of the hash: `<PREFIX><type>.<24 hex>` */
 export const MAX_PEOPLE = 200;
 const MAX_CANDIDATES = 50; /* the copy's persons read per searched person for a name */
-const LEGAL_FORMS = new Set(["sa", "nv", "bv", "sas", "sarl", "srl", "gmbh", "ag", "inc", "llc", "ltd", "plc", "corp", "co", "cv"]);
+const LEGAL_FORMS = new Set([
+  "sa",
+  "nv",
+  "bv",
+  "sas",
+  "sarl",
+  "srl",
+  "gmbh",
+  "ag",
+  "inc",
+  "llc",
+  "ltd",
+  "plc",
+  "corp",
+  "co",
+  "cv"
+]);
 const WHY = ["name", "employer"];
 
 /* ---- log: the route, a code and counts ---- */
 const CODES = new Set(["ok", "invalid", "not-found", "conflict", "empty"]);
 export function doublesLog(route, code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
-  console.log(`[crm-doubles] ${["check", "list", "decide"].includes(route) ? route : "?"}: ${CODES.has(code) ? code : "ok"}${extra}`);
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
+  console.log(
+    `[crm-doubles] ${["check", "list", "decide"].includes(route) ? route : "?"}: ${CODES.has(code) ? code : "ok"}${extra}`
+  );
 }
-const since = (t0) => performance.now() - t0;
+const since = t0 => performance.now() - t0;
 
 /* ---- the requests, checked ---- */
-const isObject = (b) => b && typeof b === "object" && !Array.isArray(b);
-const none = (v) => v === undefined || v === null;
+const isObject = b => b && typeof b === "object" && !Array.isArray(b);
+const none = v => v === undefined || v === null;
 function text(o, field, max, required = false) {
-  if (none(o[field])) { if (required) throw new Invalid(field, `${field} is a text of 1 to ${max} characters`); return null; }
-  if (typeof o[field] !== "string" || o[field].length > max) throw new Invalid(field, `${field} is a text of at most ${max} characters`);
+  if (none(o[field])) {
+    if (required) throw new Invalid(field, `${field} is a text of 1 to ${max} characters`);
+    return null;
+  }
+  if (typeof o[field] !== "string" || o[field].length > max)
+    throw new Invalid(field, `${field} is a text of at most ${max} characters`);
   const t = o[field].trim();
   if (!t && required) throw new Invalid(field, `${field} is a text of 1 to ${max} characters`);
   return t || null;
 }
 const whole = (o, field, min, max, dflt) => {
   if (none(o[field])) return dflt;
-  if (!Number.isInteger(o[field]) || o[field] < min || o[field] > max) throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
+  if (!Number.isInteger(o[field]) || o[field] < min || o[field] > max)
+    throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
   return o[field];
 };
 
@@ -69,15 +112,26 @@ const whole = (o, field, min, max, dflt) => {
 export function parseCheck(body) {
   const b = body ?? {};
   if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  if (!Array.isArray(b.people) || b.people.length < 1 || b.people.length > MAX_PEOPLE) throw new Invalid("people", `people is a list of 1 to ${MAX_PEOPLE} searched people`);
+  if (!Array.isArray(b.people) || b.people.length < 1 || b.people.length > MAX_PEOPLE)
+    throw new Invalid("people", `people is a list of 1 to ${MAX_PEOPLE} searched people`);
   const seen = new Set();
-  const people = b.people.map((p) => {
+  const people = b.people.map(p => {
     if (!isObject(p)) throw new Invalid("people", "each searched person is an object");
     const ref = text(p, "ref", 80, true);
     if (seen.has(ref)) throw new Invalid("ref", "each ref is used once");
     seen.add(ref);
-    if (!none(p.mails) && (!Array.isArray(p.mails) || p.mails.length > 10 || p.mails.some((m) => typeof m !== "string" || m.length > 200))) throw new Invalid("mails", "mails is a list of at most 10 texts of at most 200 characters");
-    return { ref, name: text(p, "name", 200), linkedin: text(p, "linkedin", 500), mails: (p.mails ?? []).map((m) => m.trim()).filter(Boolean), employer: text(p, "employer", 200) };
+    if (
+      !none(p.mails) &&
+      (!Array.isArray(p.mails) || p.mails.length > 10 || p.mails.some(m => typeof m !== "string" || m.length > 200))
+    )
+      throw new Invalid("mails", "mails is a list of at most 10 texts of at most 200 characters");
+    return {
+      ref,
+      name: text(p, "name", 200),
+      linkedin: text(p, "linkedin", 500),
+      mails: (p.mails ?? []).map(m => m.trim()).filter(Boolean),
+      employer: text(p, "employer", 200)
+    };
   });
   return { people };
 }
@@ -85,8 +139,18 @@ export function parseCheck(body) {
 export function parseList(body) {
   const b = body ?? {};
   if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  if (!none(b.refs) && (!Array.isArray(b.refs) || b.refs.length > MAX_PEOPLE || b.refs.some((r) => typeof r !== "string" || !r || r.length > 80))) throw new Invalid("refs", `refs is a list of at most ${MAX_PEOPLE} texts of 1 to 80 characters`);
-  return { offset: whole(b, "offset", 0, 1000000, 0), limit: whole(b, "limit", 1, 200, 50), refs: none(b.refs) ? null : b.refs };
+  if (
+    !none(b.refs) &&
+    (!Array.isArray(b.refs) ||
+      b.refs.length > MAX_PEOPLE ||
+      b.refs.some(r => typeof r !== "string" || !r || r.length > 80))
+  )
+    throw new Invalid("refs", `refs is a list of at most ${MAX_PEOPLE} texts of 1 to 80 characters`);
+  return {
+    offset: whole(b, "offset", 0, 1000000, 0),
+    limit: whole(b, "limit", 1, 200, 50),
+    refs: none(b.refs) ? null : b.refs
+  };
 }
 const PAIR = /^((?:candidate|resource):[0-9]{1,18})~([0-9a-f]{24})$/;
 /** The body of the decide route: { pair, decision: "same" | "two" } -> { copyId, hash, decision }. */
@@ -100,64 +164,113 @@ export function parseDecide(body) {
 }
 
 /* ---- the address keys: one reading, written once, used on both sides ---- */
-const LI = (x) => `substring(lower(btrim(${x})) from '^(?:[a-z][a-z0-9+.-]*://)?(?:[a-z0-9-]+\\.)*linkedin\\.com/in/([^/?#[:space:]]+)')`;
-const MAIL = (x) => `(case when lower(btrim(${x})) ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$' then lower(btrim(${x})) end)`;
+const LI = x =>
+  `substring(lower(btrim(${x})) from '^(?:[a-z][a-z0-9+.-]*://)?(?:[a-z0-9-]+\\.)*linkedin\\.com/in/([^/?#[:space:]]+)')`;
+const MAIL = x =>
+  `(case when lower(btrim(${x})) ~ '^[^@[:space:]]+@[^@[:space:]]+\\.[^@[:space:]]+$' then lower(btrim(${x})) end)`;
 
 /** The key of each text: { linkedins: [key | null], mails: [key | null] }, the same order as given. */
 export async function addressKeys(db, { linkedins, mails }) {
-  const { rows: [r] } = await db.query(`select
+  const {
+    rows: [r]
+  } = await db.query(
+    `select
     array(select ${LI("x")} from unnest($1::text[]) with ordinality t(x, i) order by i) as linkedins,
-    array(select ${MAIL("x")} from unnest($2::text[]) with ordinality t(x, i) order by i) as mails`, [linkedins, mails]);
+    array(select ${MAIL("x")} from unnest($2::text[]) with ordinality t(x, i) order by i) as mails`,
+    [linkedins, mails]
+  );
   return { linkedins: r.linkedins, mails: r.mails };
 }
 
 /* ---- names and employers ---- */
-const nameWords = (s) => plain(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const nameWords = s =>
+  plain(s)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 /** The words of a name, in order, or null when there are fewer than two. */
-const nameOf = (s) => { const w = nameWords(s); return w.length >= 2 ? w : null; };
-const nameKey = (w) => [...w].sort().join(" ");
+const nameOf = s => {
+  const w = nameWords(s);
+  return w.length >= 2 ? w : null;
+};
+const nameKey = w => [...w].sort().join(" ");
 /** An employer with no case, no accent, no dot and no legal form at its end, or null. */
 function employerKey(s) {
-  const w = plain(s).replace(/\./g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const w = plain(s)
+    .replace(/\./g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
   while (w.length > 1 && LEGAL_FORMS.has(w[w.length - 1])) w.pop();
   return w.length ? w.join(" ") : null;
 }
 /** The employer of a person of the copy today: the newest job with no end. */
-const currentEmployer = (refs) => positionsOf({ references: Array.isArray(refs) ? refs : [] }).find((p) => p.to === null && p.company)?.company ?? null;
+const currentEmployer = refs =>
+  positionsOf({ references: Array.isArray(refs) ? refs : [] }).find(p => p.to === null && p.company)?.company ?? null;
 
 /* ---- the state rows ---- */
-const hash = (k) => createHash("sha256").update(`crm-doubles|${k}`).digest("hex").slice(0, 24);
+const hash = k => createHash("sha256").update(`crm-doubles|${k}`).digest("hex").slice(0, 24);
 const rowKey = (type, h, copyId) => `${PREFIX}${type}.${h}.${copyId.replace(":", "-")}`;
 const prefixOf = (type, h) => `${PREFIX}${type}.${h}`;
-const linkOf = (r, via) => ({ id: r.id, kind: r.kind === "resource" ? "consultant" : "candidate", crmNumber: r.crmId, via });
+const linkOf = (r, via) => ({
+  id: r.id,
+  kind: r.kind === "resource" ? "consultant" : "candidate",
+  crmNumber: r.crmId,
+  via
+});
 
-const rowsOf = async (db, prefixes) => (prefixes.length ? (await db.query("select key, value from app_state where left(key, $2) = any($1::text[])", [prefixes, HEAD])).rows : []);
-const insertRows = (db, rows, by, replace) => (rows.length
-  ? db.query(`insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v)
+const rowsOf = async (db, prefixes) =>
+  prefixes.length
+    ? (await db.query("select key, value from app_state where left(key, $2) = any($1::text[])", [prefixes, HEAD])).rows
+    : [];
+const insertRows = (db, rows, by, replace) =>
+  rows.length
+    ? db.query(
+        `insert into app_state (key, value, updated_by) select k, v::jsonb, $3 from unnest($1::text[], $2::text[]) t(k, v)
       on conflict (key) do ${replace ? "update set value = excluded.value || jsonb_build_object('at', app_state.value->'at'), updated_at = now(), updated_by = excluded.updated_by where (app_state.value - 'at') is distinct from (excluded.value - 'at')" : "nothing"}`,
-  [rows.map((r) => r[0]), rows.map((r) => JSON.stringify(r[1])), by ?? null])
-  : null);
+        [rows.map(r => r[0]), rows.map(r => JSON.stringify(r[1])), by ?? null]
+      )
+    : null;
 
 /* ---- check: which searched people are the same as people of the copy ---- */
 
 /** The keys of each searched person: { li, mails: [..sorted], hashes: [..] }; hashes lead with the LinkedIn address, then the mails, then the page's own ref. */
 async function keysOf(db, people) {
-  const flat = people.flatMap((p, i) => p.mails.map((m) => [i, m]));
-  const k = await addressKeys(db, { linkedins: people.map((p) => p.linkedin), mails: flat.map((f) => f[1]) });
+  const flat = people.flatMap((p, i) => p.mails.map(m => [i, m]));
+  const k = await addressKeys(db, { linkedins: people.map(p => p.linkedin), mails: flat.map(f => f[1]) });
   const mails = people.map(() => new Set());
-  flat.forEach(([i], j) => { if (k.mails[j]) mails[i].add(k.mails[j]); });
+  flat.forEach(([i], j) => {
+    if (k.mails[j]) mails[i].add(k.mails[j]);
+  });
   return people.map((p, i) => {
-    const li = k.linkedins[i], ms = [...mails[i]].sort();
-    return { li, mails: ms, hashes: [...(li ? [hash(`li:${li}`)] : []), ...ms.map((m) => hash(`ma:${m}`)), hash(`id:${p.ref}`)] };
+    const li = k.linkedins[i],
+      ms = [...mails[i]].sort();
+    return {
+      li,
+      mails: ms,
+      hashes: [...(li ? [hash(`li:${li}`)] : []), ...ms.map(m => hash(`ma:${m}`)), hash(`id:${p.ref}`)]
+    };
   });
 }
 
 /** The persons of the copy, not removed, that share a LinkedIn address or a mail with a searched person: rows { i, via, id, kind, crmId, key }. CRM's link wins when both exist. */
 async function sharedAddress(db, keys) {
-  const ix = [], via = [], key = [];
-  keys.forEach((k, i) => { if (k.li) { ix.push(i); via.push("linkedin"); key.push(k.li); } k.mails.forEach((m) => { ix.push(i); via.push("mail"); key.push(m); }); });
+  const ix = [],
+    via = [],
+    key = [];
+  keys.forEach((k, i) => {
+    if (k.li) {
+      ix.push(i);
+      via.push("linkedin");
+      key.push(k.li);
+    }
+    k.mails.forEach(m => {
+      ix.push(i);
+      via.push("mail");
+      key.push(m);
+    });
+  });
   if (!ix.length) return [];
-  const { rows } = await db.query(`select s.i, s.via, s.key, p.id, p.kind, p.crm_id
+  const { rows } = await db.query(
+    `select s.i, s.via, s.key, p.id, p.kind, p.crm_id
     from unnest($1::int[], $2::text[], $3::text[]) as s(i, via, key)
     join (select id, kind, crm_id, 'linkedin' as via, ${LI("linkedin_url")} as key from crm_person where removed_at is null and nullif(btrim(linkedin_url), '') is not null
       union all select b.id, b.kind, b.crm_id, 'linkedin', k.key from (select k0.id, ${LI("k0.url")} as key from (${keptLinksSql()}) k0) k
@@ -165,20 +278,24 @@ async function sharedAddress(db, keys) {
       union all select p.id, p.kind, p.crm_id, 'mail', ${MAIL("e")} from crm_person p,
         jsonb_array_elements_text(case when jsonb_typeof(p.emails) = 'array' then p.emails else '[]'::jsonb end) e where p.removed_at is null) p
       on p.via = s.via and p.key = s.key
-    order by s.i, s.via, p.id`, [ix, via, key]);
+    order by s.i, s.via, p.id`,
+    [ix, via, key]
+  );
   return rows;
 }
 
 /** The persons of the copy, not removed, with the same name words as a searched person (read again in JS): rows { i, id, kind, crmId, name, refs }. */
 async function sameName(db, wanted) {
   if (!wanted.length) return [];
-  const { rows } = await db.query(`select c.i, p.id, p.kind, p.crm_id, p.name_search, p.raw_technical #> '{attributes,references}' as refs
+  const { rows } = await db.query(
+    `select c.i, p.id, p.kind, p.crm_id, p.name_search, p.raw_technical #> '{attributes,references}' as refs
     from unnest($1::int[], $2::text[], $3::text[]) as c(i, a, b)
     cross join lateral (select * from crm_person p where p.removed_at is null and p.name_search like '%' || c.a || '%' and p.name_search like '%' || c.b || '%' limit ${MAX_CANDIDATES}) p`,
-  [wanted.map((w) => w.i), wanted.map((w) => w.a), wanted.map((w) => w.b)]);
+    [wanted.map(w => w.i), wanted.map(w => w.a), wanted.map(w => w.b)]
+  );
   return rows;
 }
-const longest = (words) => [...new Set(words)].sort((x, y) => y.length - x.length || (x < y ? -1 : 1));
+const longest = words => [...new Set(words)].sort((x, y) => y.length - x.length || (x < y ? -1 : 1));
 
 /**
  * Which of these searched people are the same as a person of the copy. `people`: [{ ref, name, linkedin, mails, employer }] (parseCheck).
@@ -189,57 +306,126 @@ export async function checkPeople(db, people, by) {
   const t0 = performance.now();
   await ensureState(db);
   const keys = await keysOf(db, people);
-  const [shared, stored] = await Promise.all([sharedAddress(db, keys), rowsOf(db, keys.flatMap((k) => k.hashes.flatMap((h) => ["l", "d", "p"].map((t) => prefixOf(t, h)))))]);
-  const rowsOfPerson = (i, type) => stored.filter((r) => keys[i].hashes.some((h) => r.key.startsWith(`${prefixOf(type, h)}.`)));
-  const live = shared.map((r) => linkOf(r, r.via));
-  const known = [...new Set([...shared.map((r) => r.id), ...stored.filter((r) => r.value.copy).map((r) => r.value.copy)])];
-  const present = new Map((known.length ? (await db.query("select id, kind, crm_id from crm_person where id = any($1::text[]) and removed_at is null", [known])).rows : []).map((r) => [r.id, r]));
+  const [shared, stored] = await Promise.all([
+    sharedAddress(db, keys),
+    rowsOf(
+      db,
+      keys.flatMap(k => k.hashes.flatMap(h => ["l", "d", "p"].map(t => prefixOf(t, h))))
+    )
+  ]);
+  const rowsOfPerson = (i, type) =>
+    stored.filter(r => keys[i].hashes.some(h => r.key.startsWith(`${prefixOf(type, h)}.`)));
+  const live = shared.map(r => linkOf(r, r.via));
+  const known = [...new Set([...shared.map(r => r.id), ...stored.filter(r => r.value.copy).map(r => r.value.copy)])];
+  const present = new Map(
+    (known.length
+      ? (
+          await db.query("select id, kind, crm_id from crm_person where id = any($1::text[]) and removed_at is null", [
+            known
+          ])
+        ).rows
+      : []
+    ).map(r => [r.id, r])
+  );
 
   /* a recruiter's answer on this person and this person of the copy, or undefined */
-  const answerOf = (i, copy) => rowsOfPerson(i, "d").find((r) => r.value.copy === copy)?.value.decision;
+  const answerOf = (i, copy) => rowsOfPerson(i, "d").find(r => r.value.copy === copy)?.value.decision;
   const linksOf = people.map((_, i) => {
     const out = new Map();
-    shared.forEach((r, j) => { if (r.i === i && !out.has(r.id) && answerOf(i, r.id) !== "two") out.set(r.id, live[j]); });
-    for (const r of rowsOfPerson(i, "d")) if (r.value.decision === "same" && present.has(r.value.copy) && !out.has(r.value.copy)) out.set(r.value.copy, linkOf(present.get(r.value.copy), "decision"));
-    for (const r of rowsOfPerson(i, "l")) if (present.has(r.value.copy) && !out.has(r.value.copy) && answerOf(i, r.value.copy) !== "two") out.set(r.value.copy, linkOf(present.get(r.value.copy), r.value.via));
+    shared.forEach((r, j) => {
+      if (r.i === i && !out.has(r.id) && answerOf(i, r.id) !== "two") out.set(r.id, live[j]);
+    });
+    for (const r of rowsOfPerson(i, "d"))
+      if (r.value.decision === "same" && present.has(r.value.copy) && !out.has(r.value.copy))
+        out.set(r.value.copy, linkOf(present.get(r.value.copy), "decision"));
+    for (const r of rowsOfPerson(i, "l"))
+      if (present.has(r.value.copy) && !out.has(r.value.copy) && answerOf(i, r.value.copy) !== "two")
+        out.set(r.value.copy, linkOf(present.get(r.value.copy), r.value.via));
     return [...out.values()];
   });
 
   const wanted = [];
   people.forEach((p, i) => {
     const w = p.name ? nameOf(p.name) : null;
-    if (!linksOf[i].length && w && p.employer && employerKey(p.employer)) { const [a, b = a] = longest(w); wanted.push({ i, a, b }); }
+    if (!linksOf[i].length && w && p.employer && employerKey(p.employer)) {
+      const [a, b = a] = longest(w);
+      wanted.push({ i, a, b });
+    }
   });
   const doubtfulOf = people.map(() => []);
   for (const r of await sameName(db, wanted)) {
-    const p = people[r.i], w = nameOf(p.name), theirs = nameWords(r.nameSearch);
+    const p = people[r.i],
+      w = nameOf(p.name),
+      theirs = nameWords(r.nameSearch);
     const employer = currentEmployer(r.refs);
     if (!employer || nameKey(theirs) !== nameKey(w) || employerKey(employer) !== employerKey(p.employer)) continue;
-    if (rowsOfPerson(r.i, "d").some((d) => d.value.copy === r.id && d.value.decision === "two")) continue;
+    if (rowsOfPerson(r.i, "d").some(d => d.value.copy === r.id && d.value.decision === "two")) continue;
     doubtfulOf[r.i].push(r);
   }
 
   const now = new Date().toISOString();
-  const linkRows = shared.map((r) => [rowKey("l", hash(`${r.via === "linkedin" ? "li" : "ma"}:${r.key}`), r.id), { copy: r.id, via: r.via, at: now }]);
-  const pairRows = [], doubtful = [];
-  doubtfulOf.forEach((list, i) => list.forEach((r) => {
-    const waiting = rowsOfPerson(i, "p").find((x) => x.value.copy === r.id);
-    const key = waiting ? waiting.key : rowKey("p", keys[i].hashes[0], r.id);
-    pairRows.push([key, { copy: r.id, ref: people[i].ref, keys: keys[i].hashes, why: WHY, at: now }]);
-    doubtful.push({ i, id: r.id, pair: `${r.id}~${key.slice(PREFIX.length + 2, HEAD)}`, kind: r.kind, crmId: r.crmId });
-  }));
+  const linkRows = shared.map(r => [
+    rowKey("l", hash(`${r.via === "linkedin" ? "li" : "ma"}:${r.key}`), r.id),
+    { copy: r.id, via: r.via, at: now }
+  ]);
+  const pairRows = [],
+    doubtful = [];
+  doubtfulOf.forEach((list, i) =>
+    list.forEach(r => {
+      const waiting = rowsOfPerson(i, "p").find(x => x.value.copy === r.id);
+      const key = waiting ? waiting.key : rowKey("p", keys[i].hashes[0], r.id);
+      pairRows.push([key, { copy: r.id, ref: people[i].ref, keys: keys[i].hashes, why: WHY, at: now }]);
+      doubtful.push({
+        i,
+        id: r.id,
+        pair: `${r.id}~${key.slice(PREFIX.length + 2, HEAD)}`,
+        kind: r.kind,
+        crmId: r.crmId
+      });
+    })
+  );
   /* a link by a shared address draws one line at once, and waits for a recruiter as a pair to merge: why "mail" or "linkedin", linked true */
-  linksOf.forEach((list, i) => list.forEach((l) => {
-    if (l.via === "decision" || answerOf(i, l.id)) return;
-    const waiting = rowsOfPerson(i, "p").find((x) => x.value.copy === l.id);
-    pairRows.push([waiting ? waiting.key : rowKey("p", keys[i].hashes[0], l.id), { copy: l.id, ref: people[i].ref, keys: keys[i].hashes, why: [l.via], linked: true, at: now }]);
-  }));
+  linksOf.forEach((list, i) =>
+    list.forEach(l => {
+      if (l.via === "decision" || answerOf(i, l.id)) return;
+      const waiting = rowsOfPerson(i, "p").find(x => x.value.copy === l.id);
+      pairRows.push([
+        waiting ? waiting.key : rowKey("p", keys[i].hashes[0], l.id),
+        { copy: l.id, ref: people[i].ref, keys: keys[i].hashes, why: [l.via], linked: true, at: now }
+      ]);
+    })
+  );
   /* a linked person's look-alike pairs with another person of the copy leave the list */
-  const stale = people.flatMap((_, i) => rowsOfPerson(i, "p").filter((r) => linksOf[i].length && !linksOf[i].some((l) => l.id === r.value.copy)).map((r) => r.key));
-  await Promise.all([insertRows(db, linkRows, by, false), insertRows(db, pairRows, by, true), stale.length ? db.query("delete from app_state where key = any($1::text[])", [stale]) : null]);
+  const stale = people.flatMap((_, i) =>
+    rowsOfPerson(i, "p")
+      .filter(r => linksOf[i].length && !linksOf[i].some(l => l.id === r.value.copy))
+      .map(r => r.key)
+  );
+  await Promise.all([
+    insertRows(db, linkRows, by, false),
+    insertRows(db, pairRows, by, true),
+    stale.length ? db.query("delete from app_state where key = any($1::text[])", [stale]) : null
+  ]);
 
-  const results = people.map((p, i) => ({ ref: p.ref, links: linksOf[i], doubtful: doubtful.filter((d) => d.i === i).map((d) => ({ pair: d.pair, id: d.id, kind: d.kind === "resource" ? "consultant" : "candidate", crmNumber: d.crmId, why: WHY })) }));
-  const out = { checked: people.length, linked: results.filter((r) => r.links.length).length, doubtful: results.reduce((n, r) => n + r.doubtful.length, 0), results };
+  const results = people.map((p, i) => ({
+    ref: p.ref,
+    links: linksOf[i],
+    doubtful: doubtful
+      .filter(d => d.i === i)
+      .map(d => ({
+        pair: d.pair,
+        id: d.id,
+        kind: d.kind === "resource" ? "consultant" : "candidate",
+        crmNumber: d.crmId,
+        why: WHY
+      }))
+  }));
+  const out = {
+    checked: people.length,
+    linked: results.filter(r => r.links.length).length,
+    doubtful: results.reduce((n, r) => n + r.doubtful.length, 0),
+    results
+  };
   doublesLog("check", "ok", { ms: since(t0), people: out.checked, linked: out.linked, doubtful: out.doubtful });
   return out;
 }
@@ -247,20 +433,46 @@ export async function checkPeople(db, people, by) {
 /* ---- list: the pairs waiting for a recruiter ---- */
 
 /** True when app_state exists (a read never makes it). */
-const stateExists = async (db) => stateIsMade(db) || (await db.query("select to_regclass('app_state') as t")).rows[0].t !== null;
+const stateExists = async db =>
+  stateIsMade(db) || (await db.query("select to_regclass('app_state') as t")).rows[0].t !== null;
 
 /** The pairs waiting, oldest first, paged and counted: { total, offset, limit, pairs: [{ pair, ref, copy: PersonLine, employer, why, at }] }. `refs` keeps the pairs of those searched people. */
 export async function listPairs(db, { offset, limit, refs }) {
   const t0 = performance.now();
-  if (!(await stateExists(db))) { doublesLog("list", "empty", { ms: since(t0) }); return { total: 0, offset, limit, pairs: [] }; }
+  if (!(await stateExists(db))) {
+    doublesLog("list", "empty", { ms: since(t0) });
+    return { total: 0, offset, limit, pairs: [] };
+  }
   const where = `left(s.key, ${PREFIX.length + 2}) = '${PREFIX}p.' and ($1::text[] is null or s.value->>'ref' = any($1::text[]))`;
   const from = `from app_state s join crm_person p on p.id = s.value->>'copy' and p.removed_at is null where ${where}`;
-  const [{ rows: [c] }, { rows }] = await Promise.all([
+  const [
+    {
+      rows: [c]
+    },
+    { rows }
+  ] = await Promise.all([
     db.query(`select count(*) as n ${from}`, [refs]),
-    db.query(withFileLink(`select s.key, s.value, ${LINE_COLUMNS}, p.raw_technical #> '{attributes,references}' as refs ${from} order by array_position($1::text[], s.value->>'ref'), s.value->>'at', s.key offset $2 limit $3`, true), [refs, offset, limit]), /* lane person-linkedin: + the file link of the lines answered (app_state is in this FROM) */
+    db.query(
+      withFileLink(
+        `select s.key, s.value, ${LINE_COLUMNS}, p.raw_technical #> '{attributes,references}' as refs ${from} order by array_position($1::text[], s.value->>'ref'), s.value->>'at', s.key offset $2 limit $3`,
+        true
+      ),
+      [refs, offset, limit]
+    ) /* lane person-linkedin: + the file link of the lines answered (app_state is in this FROM) */
   ]);
-  const names = await namesOf(db, rows.map((r) => r.mainManagerId));
-  const pairs = rows.map((r) => ({ pair: `${r.value.copy}~${r.key.slice(PREFIX.length + 2, HEAD)}`, ref: r.value.ref, copy: personLine(r, names), employer: currentEmployer(r.refs), why: r.value.why, linked: r.value.linked === true, at: r.value.at }));
+  const names = await namesOf(
+    db,
+    rows.map(r => r.mainManagerId)
+  );
+  const pairs = rows.map(r => ({
+    pair: `${r.value.copy}~${r.key.slice(PREFIX.length + 2, HEAD)}`,
+    ref: r.value.ref,
+    copy: personLine(r, names),
+    employer: currentEmployer(r.refs),
+    why: r.value.why,
+    linked: r.value.linked === true,
+    at: r.value.at
+  }));
   doublesLog("list", "ok", { ms: since(t0), total: c.n, returned: pairs.length });
   return { total: c.n, offset, limit, pairs };
 }
@@ -270,7 +482,14 @@ export async function listPairs(db, { offset, limit, refs }) {
 /** The name of the team member signed in as this account (member.identity), or null when there is none. */
 async function nameOfMember(db, by) {
   if (!by || (await db.query("select to_regclass('member') as t")).rows[0].t === null) return null;
-  return (await db.query("select name from member where identity = $1 and identity_kind <> 'local-removed' order by id limit 1", [String(by)])).rows[0]?.name ?? null;
+  return (
+    (
+      await db.query(
+        "select name from member where identity = $1 and identity_kind <> 'local-removed' order by id limit 1",
+        [String(by)]
+      )
+    ).rows[0]?.name ?? null
+  );
 }
 
 /** Records "same" or "two" for a pair that was proposed. -> { ok, pair, decision, already?, link? }. Throws NotPending (nobody proposed it, or the person is removed) or Conflict (answered the other way). */
@@ -281,9 +500,14 @@ export async function decidePair(db, pair, decision, by) {
   if (!m) throw new Invalid("pair", "pair is the text of a pair of the list");
   const [, copyId, h] = m;
   const [waiting, answered] = await Promise.all([rowsOf(db, [prefixOf("p", h)]), rowsOf(db, [prefixOf("d", h)])]);
-  const mine = (rows, type) => rows.find((r) => r.key === rowKey(type, h, copyId));
-  const fail = (code, err) => { doublesLog("decide", code, { ms: since(t0) }); return err; };
-  const person = (await db.query("select id, kind, crm_id from crm_person where id = $1 and removed_at is null", [copyId])).rows[0];
+  const mine = (rows, type) => rows.find(r => r.key === rowKey(type, h, copyId));
+  const fail = (code, err) => {
+    doublesLog("decide", code, { ms: since(t0) });
+    return err;
+  };
+  const person = (
+    await db.query("select id, kind, crm_id from crm_person where id = $1 and removed_at is null", [copyId])
+  ).rows[0];
   const link = decision === "same" && person ? linkOf(person, "decision") : undefined;
   const prior = mine(answered, "d");
   if (prior) {
@@ -293,13 +517,30 @@ export async function decidePair(db, pair, decision, by) {
   }
   const row = mine(waiting, "p");
   if (!row || !person) throw fail("not-found", new NotPending());
-  const now = new Date().toISOString(), hashes = [...new Set([h, ...(row.value.keys ?? [])])], who = await nameOfMember(db, by);
-  await db.transaction(async (tx) => {
-    await tx.query(`insert into app_state (key, value, updated_by) select k, $2::jsonb, $3 from unnest($1::text[]) k on conflict (key) do nothing`,
-      [hashes.map((x) => rowKey("d", x, copyId)), JSON.stringify({ copy: copyId, decision, outcome: decision === "same" ? "merged" : "two people", by: who, at: now }), by ?? null]);
+  const now = new Date().toISOString(),
+    hashes = [...new Set([h, ...(row.value.keys ?? [])])],
+    who = await nameOfMember(db, by);
+  await db.transaction(async tx => {
+    await tx.query(
+      `insert into app_state (key, value, updated_by) select k, $2::jsonb, $3 from unnest($1::text[]) k on conflict (key) do nothing`,
+      [
+        hashes.map(x => rowKey("d", x, copyId)),
+        JSON.stringify({
+          copy: copyId,
+          decision,
+          outcome: decision === "same" ? "merged" : "two people",
+          by: who,
+          at: now
+        }),
+        by ?? null
+      ]
+    );
     /* this pair leaves the list; on "same" every other pair of this person leaves it too (the person is known now) */
-    await tx.query("delete from app_state where key = any($1::text[]) or left(key, $3) = any($2::text[])",
-      [hashes.map((x) => rowKey("p", x, copyId)), decision === "same" ? hashes.map((x) => prefixOf("p", x)) : [], HEAD]);
+    await tx.query("delete from app_state where key = any($1::text[]) or left(key, $3) = any($2::text[])", [
+      hashes.map(x => rowKey("p", x, copyId)),
+      decision === "same" ? hashes.map(x => prefixOf("p", x)) : [],
+      HEAD
+    ]);
   });
   doublesLog("decide", "ok", { ms: since(t0) });
   return { ok: true, pair, decision, ...(link ? { link } : {}) };

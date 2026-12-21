@@ -7,22 +7,35 @@ import { z } from "zod";
 import { id } from "./_shapes.mjs";
 
 /* One address: a name, an at sign and a domain with a dot; no space, no angle bracket, no line break (a header cannot be cut in two). */
-const PART = "[^\\s@<>,;\"]+";
-export const address = z.string().max(254).regex(new RegExp(`^${PART}@${PART}\\.${PART}$`), "an e-mail address");
+const PART = '[^\\s@<>,;"]+';
+export const address = z
+  .string()
+  .max(254)
+  .regex(new RegExp(`^${PART}@${PART}\\.${PART}$`), "an e-mail address");
 
 export default {
   kind: "email",
   functions: {
     send: {
       required: true,
-      input: z.object({
-        to: address,
-        subject: z.string().min(1).max(200).regex(/^[^\r\n]*$/, "a subject is one line"),
-        text: z.string().min(1).max(20000),
-      }).strict(),
+      input: z
+        .object({
+          to: address,
+          subject: z
+            .string()
+            .min(1)
+            .max(200)
+            .regex(/^[^\r\n]*$/, "a subject is one line"),
+          text: z.string().min(1).max(20000)
+        })
+        .strict(),
       output: z.object({ id }).strict(),
-      example: { to: "ines.vandaal@example.test", subject: "Invented subject for a contract test", text: "Invented text for a contract test." },
-      words: "send one e-mail of plain text; answers its id; not-connected when the connector is off or has no password",
-    },
-  },
+      example: {
+        to: "ines.vandaal@example.test",
+        subject: "Invented subject for a contract test",
+        text: "Invented text for a contract test."
+      },
+      words: "send one e-mail of plain text; answers its id; not-connected when the connector is off or has no password"
+    }
+  }
 };

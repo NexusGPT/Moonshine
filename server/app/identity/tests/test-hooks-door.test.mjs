@@ -37,7 +37,9 @@ const get = async (p, headers = {}) => {
   return { status: r.status, body: await r.json() };
 };
 
-test("opening on: GET /api/test-hooks from this machine with no session answers 200; forwarded 403; other routes still 401", { timeout: 60_000 }, async () => {
+test("opening on: GET /api/test-hooks from this machine with no session answers 200; forwarded 403; other routes still 401", {
+  timeout: 60_000
+}, async () => {
   await withServer({ MOONSHINE_TEST_HOOKS: "1", NODE_ENV: undefined }, async () => {
     const r = await get("/api/test-hooks");
     assert.equal(r.status, 200, JSON.stringify(r.body));
@@ -51,16 +53,22 @@ test("opening on: GET /api/test-hooks from this machine with no session answers 
 
 test("opening off: /api/test-hooks is an address no route declares (404)", { timeout: 60_000 }, async () => {
   // Opening off: a start needs a database (the test's own, its steps applied by the start).
-  await withServer({ MOONSHINE_TEST_HOOKS: undefined, NODE_ENV: undefined, DATABASE_URL: process.env.DATABASE_URL }, async () => {
-    const r = await get("/api/test-hooks");
-    assert.equal(r.status, 404, JSON.stringify(r.body));
-    assert.deepEqual(r.body.error.code, "not-found");
-  });
+  await withServer(
+    { MOONSHINE_TEST_HOOKS: undefined, NODE_ENV: undefined, DATABASE_URL: process.env.DATABASE_URL },
+    async () => {
+      const r = await get("/api/test-hooks");
+      assert.equal(r.status, 404, JSON.stringify(r.body));
+      assert.deepEqual(r.body.error.code, "not-found");
+    }
+  );
 });
 
 test("production with the switch set: the same as off (404)", { timeout: 60_000 }, async () => {
-  await withServer({ MOONSHINE_TEST_HOOKS: "1", NODE_ENV: "production", DATABASE_URL: process.env.DATABASE_URL }, async () => {
-    const r = await get("/api/test-hooks");
-    assert.equal(r.status, 404, JSON.stringify(r.body));
-  });
+  await withServer(
+    { MOONSHINE_TEST_HOOKS: "1", NODE_ENV: "production", DATABASE_URL: process.env.DATABASE_URL },
+    async () => {
+      const r = await get("/api/test-hooks");
+      assert.equal(r.status, 404, JSON.stringify(r.body));
+    }
+  );
 });

@@ -64,7 +64,8 @@ function readRequest(ctx, raw) {
   const value = b[field];
   if (typeof value !== "string" || !value.trim()) ctx.fail("invalid", `${field} is required`, field);
   if (value.trim().length > TEXT_MAX) ctx.fail("invalid", `${field} is at most ${TEXT_MAX} characters`, field);
-  if (b.kind != null && b.kind !== "must" && b.kind !== "nice") ctx.fail("invalid", 'kind is "must", "nice" or null', "kind");
+  if (b.kind != null && b.kind !== "must" && b.kind !== "nice")
+    ctx.fail("invalid", 'kind is "must", "nice" or null', "kind");
   return { text: value.trim(), kind: b.kind ?? null, old: field === "sentence" };
 }
 
@@ -82,10 +83,11 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/write-formula",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const { text, kind, old } = readRequest(ctx, await ctx.readJson());
-      const today = new Date().toISOString().slice(0, 10), options = { addAcronyms: true, trimWords: true, removeLevelled: true };
+      const today = new Date().toISOString().slice(0, 10),
+        options = { addAcronyms: true, trimWords: true, removeLevelled: true };
       const { output: out, sample: firstSample } = await runFormulaStep(ctx, { text, kind, today });
       let sample = firstSample;
       /* A group over the word limit is cut (trimWordGroups), then the acronym alone ("ev" for "EV battery testing") is added
@@ -95,23 +97,36 @@ export const routes = [
         console.error(`${LOG} req=${ctx.requestId} write-formula: refused, ${v.fault.split(":")[0]}`);
         ctx.fail("unavailable", UNREADABLE);
       }
-      for (const f of v.failed) console.error(`${LOG} req=${ctx.requestId} write-formula: proposal ${f.index} refused, ${f.fault.replace(/"[^"]*"/g, '"…"')}`);
+      for (const f of v.failed)
+        console.error(
+          `${LOG} req=${ctx.requestId} write-formula: proposal ${f.index} refused, ${f.fault.replace(/"[^"]*"/g, '"…"')}`
+        );
       /* Word rule R2: with the setting APP_FORMULA_WORD_RULE=r2 every part of every returned criterion is stamped { match: "r2" } */
-      let proposals = stampOn() ? v.proposals.map((p) => ({ ...p, formula: stampFormula(p.formula) })) : v.proposals;
+      let proposals = stampOn() ? v.proposals.map(p => ({ ...p, formula: stampFormula(p.formula) })) : v.proposals;
       /* The self-check (_ai-formula-check.mjs): with APP_FORMULA_SELF_CHECK=1 the rules are checked on invented profiles
          (step check-rule), with at most one cases call and one second writer call; off, the answer is exactly as before */
       if (selfCheckOn()) {
-        const checked = await selfCheck(ctx, { text, kind, today, proposals, writerStep: FORMULA_STEP, validateOptions: options });
+        const checked = await selfCheck(ctx, {
+          text,
+          kind,
+          today,
+          proposals,
+          writerStep: FORMULA_STEP,
+          validateOptions: options
+        });
         proposals = checked.proposals;
         sample = sample || checked.sample;
       }
-      return answer({
-        proposals,
-        left_out: v.left_out,
-        failed: v.failed.map((f) => ({ source: f.source, fault: f.fault })),
-        reason: v.proposals.length ? null : NO_PROPOSAL,
-        sample,
-      }, old);
-    },
-  },
+      return answer(
+        {
+          proposals,
+          left_out: v.left_out,
+          failed: v.failed.map(f => ({ source: f.source, fault: f.fault })),
+          reason: v.proposals.length ? null : NO_PROPOSAL,
+          sample
+        },
+        old
+      );
+    }
+  }
 ];

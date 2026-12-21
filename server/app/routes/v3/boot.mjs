@@ -31,17 +31,29 @@ import { KINDS } from "../../../connectors/kinds.mjs";
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
 const NO_TABLE = "42P01";
-const handlerOf = (list, method, p) => list.find((r) => r.method === method && r.path === p).handler;
+const handlerOf = (list, method, p) => list.find(r => r.method === method && r.path === p).handler;
 const modeHandler = handlerOf(crmRoutes, "GET", "/api/v3/crm");
 const signinHandler = handlerOf(signinRoutes, "GET", "/api/screens/signin");
 
 /* The query of the state part, checked as the state route checks it. */
 function stateQuery(ctx) {
-  const s = ctx.query ? ctx.query.get("scope") : null, k = ctx.query ? ctx.query.get("skip") : null;
-  if (s != null && s !== "" && !SCOPE.test(s)) ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
-  if (SERVER_SCOPES.includes(s)) ctx.fail("invalid", "the scope server holds the server's own documents: use another scope name", "scope"); /* as the state route */
+  const s = ctx.query ? ctx.query.get("scope") : null,
+    k = ctx.query ? ctx.query.get("skip") : null;
+  if (s != null && s !== "" && !SCOPE.test(s))
+    ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
+  if (SERVER_SCOPES.includes(s))
+    ctx.fail(
+      "invalid",
+      "the scope server holds the server's own documents: use another scope name",
+      "scope"
+    ); /* as the state route */
   const skip = k == null || k === "" ? [] : k.split(",");
-  if (skip.length > 10 || !skip.every((x) => PREFIX.test(x))) ctx.fail("invalid", "skip is up to 10 key prefixes, comma separated: a to z, 0 to 9, dot, dash, underscore", "skip");
+  if (skip.length > 10 || !skip.every(x => PREFIX.test(x)))
+    ctx.fail(
+      "invalid",
+      "skip is up to 10 key prefixes, comma separated: a to z, 0 to 9, dot, dash, underscore",
+      "skip"
+    );
   return { pre: s ? "@" + s + "/" : "", skip };
 }
 
@@ -51,7 +63,8 @@ async function readState(ctx, { pre, skip }) {
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read or save the state");
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   const me = { userId: c.userId ?? null, email: c.email ?? null };
-  let rows = [], own = {};
+  let rows = [],
+    own = {};
   try {
     rows = (pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL)).rows;
     own = await readOwn(ctx.db, pre, ownerOf(c)); /* the caller's own documents, as the state route answers them */
@@ -68,8 +81,13 @@ async function personPart(ctx) {
   const c = await resolveCaller(ctx);
   if (c.via !== "session" && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the person");
   if (!c.userId || !ctx.db) return { name: null, team: null, role: null };
-  try { const p = await readPersonByIdentity(ctx.db, String(c.userId)); return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null, role: p.role }; }
-  catch (e) { if (e?.pgCode === NO_TABLE) return { name: null, team: null, role: null }; throw e; }
+  try {
+    const p = await readPersonByIdentity(ctx.db, String(c.userId));
+    return { name: p.member ? p.member.name : null, team: p.team ? p.team.name : null, role: p.role };
+  } catch (e) {
+    if (e?.pgCode === NO_TABLE) return { name: null, team: null, role: null };
+    throw e;
+  }
 }
 
 /* One part: { status, body } as its own route would answer it (the router's error shape on a refusal). */
@@ -77,11 +95,24 @@ async function part(ctx, run) {
   try {
     return { status: 200, body: await run() };
   } catch (e) {
-    const code = e instanceof ApiError ? e.code
-      : e?.name === "DatabaseError" && (e.code === "unavailable" || e.code === "not-configured") ? "unavailable" : "internal";
+    const code =
+      e instanceof ApiError
+        ? e.code
+        : e?.name === "DatabaseError" && (e.code === "unavailable" || e.code === "not-configured")
+          ? "unavailable"
+          : "internal";
     const known = e instanceof ApiError || code === "unavailable";
     if (!known) console.error(`[app:v3-boot] req=${ctx.requestId} internal: ${e?.stack ?? e}`);
-    return { status: ERROR_STATUS[code], body: { error: { code, message: known ? e.message : `internal error (request ${ctx.requestId})`, field: e instanceof ApiError ? e.field : null } } };
+    return {
+      status: ERROR_STATUS[code],
+      body: {
+        error: {
+          code,
+          message: known ? e.message : `internal error (request ${ctx.requestId})`,
+          field: e instanceof ApiError ? e.field : null
+        }
+      }
+    };
   }
 }
 
@@ -93,11 +124,16 @@ async function part(ctx, run) {
 export const DESCRIBE_KEEP_MS = 60_000;
 const DESCRIBED = new Map(); /* "<kind>/<name>.<fn>" -> { at, value: Promise<{ list, error? }> } */
 async function described(c, fn) {
-  const key = `${c.kind}/${c.name}.${fn}`, held = DESCRIBED.get(key);
+  const key = `${c.kind}/${c.name}.${fn}`,
+    held = DESCRIBED.get(key);
   if (held && Date.now() - held.at < DESCRIBE_KEEP_MS) return held.value;
   const value = (async () => {
     if (typeof c.connector[fn] !== "function") return { list: [] };
-    try { return { list: await c.connector[fn]({}) }; } catch (e) { return { list: [], error: e?.code ?? "unavailable" }; }
+    try {
+      return { list: await c.connector[fn]({}) };
+    } catch (e) {
+      return { list: [], error: e?.code ?? "unavailable" };
+    }
   })();
   DESCRIBED.set(key, { at: Date.now(), value });
   return value;
@@ -113,16 +149,35 @@ export async function appPart({ withSession = false } = {}) {
      session only, with the views and the channels (F3 of the outside reading). */
   const bare = {
     words: { roles: { ...settings.roles }, stages: [...settings.stages] },
-    brand: { name: p.name, logo: p.logo ? "/" + p.logo.replace(/^public\//, "") : null, colour: p.colour, accent: p.accent ?? null, ...(p.chart ? { chart: p.chart } : {}) },
+    brand: {
+      name: p.name,
+      logo: p.logo ? "/" + p.logo.replace(/^public\//, "") : null,
+      colour: p.colour,
+      accent: p.accent ?? null,
+      ...(p.chart ? { chart: p.chart } : {})
+    }
   };
   if (!withSession) return bare;
-  const [views, channels, live] = await Promise.all([described(connectors.crm, "views"), described(connectors.messaging, "channels"), described(connectors.messaging, "live")]);
+  const [views, channels, live] = await Promise.all([
+    described(connectors.crm, "views"),
+    described(connectors.messaging, "channels"),
+    described(connectors.messaging, "live")
+  ]);
   return {
     ...bare,
-    connectors: Object.fromEntries(KINDS.map((k) => [k, { name: connectors[k].name, label: connectors[k].label }])),
+    connectors: Object.fromEntries(KINDS.map(k => [k, { name: connectors[k].name, label: connectors[k].label }])),
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
-    messaging: { channels: channels.list, live: live.list?.live === true, campaigns: typeof connectors.messaging.connector.startCampaign === "function", replies: typeof connectors.messaging.connector.reply === "function", ...(channels.error ? { error: channels.error } : {}) }, /* live: the connector sends for real now; one without live() never does; campaigns: it runs a sequence as its own campaign; replies: it answers a conversation of the Inbox */
-    search: { defaultPlace: settings.search?.defaultPlace ?? "", contact: typeof connectors["people-search"].connector.contact === "function" }, /* contact: it gives a found person's e-mail and phone, on a click */
+    messaging: {
+      channels: channels.list,
+      live: live.list?.live === true,
+      campaigns: typeof connectors.messaging.connector.startCampaign === "function",
+      replies: typeof connectors.messaging.connector.reply === "function",
+      ...(channels.error ? { error: channels.error } : {})
+    } /* live: the connector sends for real now; one without live() never does; campaigns: it runs a sequence as its own campaign; replies: it answers a conversation of the Inbox */,
+    search: {
+      defaultPlace: settings.search?.defaultPlace ?? "",
+      contact: typeof connectors["people-search"].connector.contact === "function"
+    } /* contact: it gives a found person's e-mail and phone, on a click */
   };
 }
 
@@ -136,16 +191,25 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/boot",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const q = stateQuery(ctx);
       const withApp = ctx.query && ctx.query.get("with") === "app";
       const [state, crm, signin, app, person] = await Promise.all([
-        part(ctx, () => readState(ctx, q)), part(ctx, () => modeHandler(ctx)), part(ctx, () => signinHandler(ctx)),
+        part(ctx, () => readState(ctx, q)),
+        part(ctx, () => modeHandler(ctx)),
+        part(ctx, () => signinHandler(ctx)),
         withApp ? part(ctx, async () => appPart({ withSession: await hasSession(ctx) })) : null,
-        part(ctx, () => personPart(ctx)),
+        part(ctx, () => personPart(ctx))
       ]);
-      return { status: state.status, ...state.body, crm, signin, person, ...(app ? { app: app.status === 200 ? app.body : { error: app.body.error } } : {}) };
-    },
+      return {
+        status: state.status,
+        ...state.body,
+        crm,
+        signin,
+        person,
+        ...(app ? { app: app.status === 200 ? app.body : { error: app.body.error } } : {})
+      };
+    }
   },
   {
     /* The settings part alone (ui/words.js asks it when the start read did not carry it). It answers every caller (the allow list of
@@ -153,6 +217,6 @@ export const routes = [
        call; the connectors' names and labels, the views and the channels only with a session. Never a document or a key. */
     method: "GET",
     path: "/api/v3/boot/app",
-    handler: async (ctx) => appPart({ withSession: await hasSession(ctx) }),
-  },
+    handler: async ctx => appPart({ withSession: await hasSession(ctx) })
+  }
 ];

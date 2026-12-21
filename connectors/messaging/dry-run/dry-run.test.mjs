@@ -18,33 +18,60 @@ const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
 test("connectedWith: no dry-run invitation is ever accepted", async () => {
-  assert.deepEqual(await (await create()).connectedWith({ to: "https://www.linkedin.com/in/inv-ines-vandaal" }), { connected: false });
+  assert.deepEqual(await (await create()).connectedWith({ to: "https://www.linkedin.com/in/inv-ines-vandaal" }), {
+    connected: false
+  });
 });
 
 test("repliedSince: nobody ever wrote back to a dry run", async () => {
-  assert.deepEqual(await (await create()).repliedSince({ channel: "email", to: "ines.vandaal@example.test", since: "2026-12-01T09:00:00.000Z" }), { replied: false });
+  assert.deepEqual(
+    await (await create()).repliedSince({
+      channel: "email",
+      to: "ines.vandaal@example.test",
+      since: "2026-12-01T09:00:00.000Z"
+    }),
+    { replied: false }
+  );
 });
 
-const create = async (deps = {}) => (await import(pathToFileURL(path.join(HERE, "index.mjs")).href)).default({ settings: null, env: {}, db: null, ...deps });
+const create = async (deps = {}) =>
+  (await import(pathToFileURL(path.join(HERE, "index.mjs")).href)).default({
+    settings: null,
+    env: {},
+    db: null,
+    ...deps
+  });
 
 /** Counts every socket a test opens and every fetch it asks for, on any host; refuses them before any packet. */
 function networkGuard() {
   const opened = [];
-  const realConnect = net.Socket.prototype.connect, realFetch = globalThis.fetch;
+  const realConnect = net.Socket.prototype.connect,
+    realFetch = globalThis.fetch;
   net.Socket.prototype.connect = function guarded(...args) {
     opened.push(`socket ${JSON.stringify(args[0])}`);
-    process.nextTick(() => this.destroy(Object.assign(new Error("the network guard refused a socket"), { code: "ECONNREFUSED" })));
+    process.nextTick(() =>
+      this.destroy(Object.assign(new Error("the network guard refused a socket"), { code: "ECONNREFUSED" }))
+    );
     return this;
   };
-  globalThis.fetch = async (url) => { opened.push(`fetch ${String(url)}`); throw new Error("the network guard refused a fetch"); };
-  return { opened, restore: () => { net.Socket.prototype.connect = realConnect; globalThis.fetch = realFetch; } };
+  globalThis.fetch = async url => {
+    opened.push(`fetch ${String(url)}`);
+    throw new Error("the network guard refused a fetch");
+  };
+  return {
+    opened,
+    restore: () => {
+      net.Socket.prototype.connect = realConnect;
+      globalThis.fetch = realFetch;
+    }
+  };
 }
 
 const CHANNELS = [
   { id: "network", label: "a network message" },
   { id: "invitation", label: "an invitation" },
   { id: "paid", label: "a paid message" },
-  { id: "email", label: "an e-mail" },
+  { id: "email", label: "an e-mail" }
 ];
 
 test("the kind's contract tests all pass, connect-window included, and the network guard counts 0 sockets", async () => {
@@ -55,9 +82,15 @@ test("the kind's contract tests all pass, connect-window included, and the netwo
   } finally {
     guard.restore();
   }
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
   for (const t of ["loads", "send", "listThreads", "channels", "connect-test", "connect-window", "window-calls"]) {
-    assert.ok(results.some((r) => r.test === t && r.ok), `${t} ran and passed`);
+    assert.ok(
+      results.some(r => r.test === t && r.ok),
+      `${t} ran and passed`
+    );
   }
   assert.deepEqual(guard.opened, [], "sockets opened during the contract tests");
 });
@@ -73,17 +106,25 @@ test("a send on each of the four channels answers dry-run, writes one dry-run re
   const answers = [];
   try {
     for (const { id } of CHANNELS) {
-      answers.push(await c.send({ channel: id, to: "ines.vandaal@example.test", text: `Invented ${id} for a dry-run test.` }));
+      answers.push(
+        await c.send({ channel: id, to: "ines.vandaal@example.test", text: `Invented ${id} for a dry-run test.` })
+      );
     }
   } finally {
     guard.restore();
   }
   assert.deepEqual(guard.opened, []);
-  assert.deepEqual(answers.map((a) => a.state), ["dry-run", "dry-run", "dry-run", "dry-run"]);
-  assert.equal(new Set(answers.map((a) => a.id)).size, 4, "each send has its own id");
+  assert.deepEqual(
+    answers.map(a => a.state),
+    ["dry-run", "dry-run", "dry-run", "dry-run"]
+  );
+  assert.equal(new Set(answers.map(a => a.id)).size, 4, "each send has its own id");
   const recs = c.records();
   assert.equal(recs.length, 4);
-  assert.deepEqual(recs.map((r) => r.channel), CHANNELS.map((x) => x.id));
+  assert.deepEqual(
+    recs.map(r => r.channel),
+    CHANNELS.map(x => x.id)
+  );
   for (const [i, r] of recs.entries()) {
     assert.equal(r.id, answers[i].id);
     assert.equal(r.state, "dry-run");
@@ -96,9 +137,22 @@ test("a send on each of the four channels answers dry-run, writes one dry-run re
 
 test("a paid message and an e-mail keep their subject in the record; a network message and an invitation have none", async () => {
   const c = await create();
-  await c.send({ channel: "paid", to: "lotte.brandsma@example.test", text: "Invented paid message.", subject: "An invented subject" });
-  await c.send({ channel: "network", to: "lotte.brandsma@example.test", text: "Invented message.", subject: "dropped" });
-  assert.deepEqual(c.records().map((r) => r.subject), ["An invented subject", null]);
+  await c.send({
+    channel: "paid",
+    to: "lotte.brandsma@example.test",
+    text: "Invented paid message.",
+    subject: "An invented subject"
+  });
+  await c.send({
+    channel: "network",
+    to: "lotte.brandsma@example.test",
+    text: "Invented message.",
+    subject: "dropped"
+  });
+  assert.deepEqual(
+    c.records().map(r => r.subject),
+    ["An invented subject", null]
+  );
 });
 
 test("real sending turned on in the environment still sends nothing: the answer is dry-run", async () => {
@@ -113,9 +167,13 @@ test("a channel outside the four, an empty address or an empty text is refused w
     { channel: "fax", to: "ines.vandaal@example.test", text: "Invented." },
     { channel: "email", to: "  ", text: "Invented." },
     { channel: "email", to: "ines.vandaal@example.test", text: "" },
-    null,
+    null
   ]) {
-    await assert.rejects(() => c.send(bad), (e) => e.name === "ConnectorError" && e.code === "invalid", JSON.stringify(bad));
+    await assert.rejects(
+      () => c.send(bad),
+      e => e.name === "ConnectorError" && e.code === "invalid",
+      JSON.stringify(bad)
+    );
   }
   assert.deepEqual(c.records(), []);
 });
@@ -134,7 +192,8 @@ test("connect.test() needs no key: connected, with a key typed or not", async ()
 });
 
 test("two connectors keep their own records; the records are copies", async () => {
-  const a = await create(), b = await create();
+  const a = await create(),
+    b = await create();
   await a.send({ channel: "network", to: "ines.vandaal@example.test", text: "Invented." });
   assert.equal(b.records().length, 0);
   a.records()[0].text = "changed";
@@ -146,14 +205,23 @@ test("two connectors keep their own records; the records are copies", async () =
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "messaging", name: "dry-run", state: { state: "not-connected" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "messaging",
+    name: "dry-run",
+    state: { state: "not-connected" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 20));
 
 test("the window is under 30 lines, names no route and draws through the kit (no global document, no HTML)", () => {
   const src = readFileSync(WIN, "utf8");

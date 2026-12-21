@@ -39,13 +39,18 @@ export const actionRoute = (action, run) => ({
     const now = nowIso();
     let out;
     try {
-      out = await ctx.db.transaction((tx) => run(tx, { memberId: me.member.id, input: parsed.data, now }));
+      out = await ctx.db.transaction(tx => run(tx, { memberId: me.member.id, input: parsed.data, now }));
     } catch (e) {
       if (e instanceof PeopleRefusal) return refuse(ctx, action, e.code, e.message, e.field);
       throw e;
     }
     const result = actionResultSchema.parse({
-      ok: true, action, at: now, changes: out.changes, undoId: out.undoId ?? null, screens: [...ACTIONS[action].screens],
+      ok: true,
+      action,
+      at: now,
+      changes: out.changes,
+      undoId: out.undoId ?? null,
+      screens: [...ACTIONS[action].screens]
     });
     for (const { to, event } of out.events ?? []) {
       try {
@@ -55,10 +60,11 @@ export const actionRoute = (action, run) => ({
       }
     }
     return result;
-  },
+  }
 });
 
 /** The `record.changed` event every action sends its caller, naming the screens to refresh. */
 export const recordChanged = (to, action, record, id) => ({
-  to, event: { event: "record.changed", payload: { record, id, screens: [...ACTIONS[action].screens] } },
+  to,
+  event: { event: "record.changed", payload: { record, id, screens: [...ACTIONS[action].screens] } }
 });

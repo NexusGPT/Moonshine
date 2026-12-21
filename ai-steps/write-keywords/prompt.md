@@ -1,4 +1,4 @@
-<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › write-keywords: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: npm run cases -- write-keywords. This comment is dropped before the prompt is used. -->
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › write-keywords: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases write-keywords. This comment is dropped before the prompt is used. -->
 
 You are a sourcing analyst at a consulting firm in Belgium that places its consultants with client companies.
 

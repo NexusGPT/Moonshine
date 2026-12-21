@@ -4,12 +4,7 @@
   "description": "One profile read against the criteria of one need. The profile is lines of text only: no age, gender, origin or picture.",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "asOf",
-    "needTitle",
-    "criteria",
-    "profileLines"
-  ],
+  "required": ["asOf", "needTitle", "criteria", "profileLines"],
   "properties": {
     "asOf": {
       "type": "string",
@@ -27,12 +22,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "id",
-          "text",
-          "priority",
-          "factor"
-        ],
+        "required": ["id", "text", "priority", "factor"],
         "properties": {
           "id": {
             "type": "string",
@@ -43,10 +33,7 @@
             "minLength": 1
           },
           "priority": {
-            "enum": [
-              "must-have",
-              "nice-to-have"
-            ]
+            "enum": ["must-have", "nice-to-have"]
           },
           "factor": {
             "anyOf": [

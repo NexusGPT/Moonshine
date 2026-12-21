@@ -15,17 +15,38 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export async function sendEmail(input, env = process.env) {
   const { memberId, accounts, to, subject, text, mode, confirm } = input ?? {};
   const account = accountFor(memberId, accounts, "Outlook");
-  if (!to || typeof to.email !== "string" || !EMAIL_RE.test(to.email)) throw new UnipileAdapterError("invalid", "Not sent: a valid address is required");
+  if (!to || typeof to.email !== "string" || !EMAIL_RE.test(to.email))
+    throw new UnipileAdapterError("invalid", "Not sent: a valid address is required");
   requireText(subject, "the subject");
   requireText(text, "the mail");
 
-  const dry = gateSend({ mode, confirm }, { channel: "email", connectionId: account.id, target: to.email, text, subject }, env);
+  const dry = gateSend(
+    { mode, confirm },
+    { channel: "email", connectionId: account.id, target: to.email, text, subject },
+    env
+  );
   if (dry) return dry;
 
-  const answer = await callUnipile("/api/v1/emails", {
-    method: "POST",
-    form: { account_id: account.unipileAccountId, to: JSON.stringify([{ display_name: to.name ?? to.email, identifier: to.email }]), subject, body: text },
-    label: "an email",
-  }, env);
-  return { sent: true, mode: "live", channel: "email", connectionId: account.id, target: to.email, unipileId: answer.provider_id ?? answer.tracking_id ?? null };
+  const answer = await callUnipile(
+    "/api/v1/emails",
+    {
+      method: "POST",
+      form: {
+        account_id: account.unipileAccountId,
+        to: JSON.stringify([{ display_name: to.name ?? to.email, identifier: to.email }]),
+        subject,
+        body: text
+      },
+      label: "an email"
+    },
+    env
+  );
+  return {
+    sent: true,
+    mode: "live",
+    channel: "email",
+    connectionId: account.id,
+    target: to.email,
+    unipileId: answer.provider_id ?? answer.tracking_id ?? null
+  };
 }

@@ -25,7 +25,14 @@ import { runOptOuts } from "./opt-outs.mjs";
 import { hooksOn, registerJob, now as hooksNow } from "../test-hooks/hooks.mjs";
 import { loadConnector } from "../../connectors/registry.mjs";
 
-export const JOB_NAMES = Object.freeze(["crm-copy", "searches", "sequences", "connections-hourly-check", "messaging-events", "opt-outs"]);
+export const JOB_NAMES = Object.freeze([
+  "crm-copy",
+  "searches",
+  "sequences",
+  "connections-hourly-check",
+  "messaging-events",
+  "opt-outs"
+]);
 /* a job that runs at its own period, in minutes; the others run every timer period */
 export const JOB_MINUTES = Object.freeze({ "connections-hourly-check": 60 });
 const LOG = "[app:schedule]";
@@ -36,16 +43,24 @@ const connectorOf = (connectors, kind) => {
   return c;
 };
 
-export function createRunner({ db, connectors, settings, now = () => new Date(), crm, log = (l) => console.log(l) }) {
+export function createRunner({ db, connectors, settings, now = () => new Date(), crm, log = l => console.log(l) }) {
   const periodMinutes = settings?.timer?.every_minutes ?? 5;
   const JOBS = {
     "crm-copy": () => runCrmCopy({ db, crm }),
-    searches: () => runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
-    sequences: () => runSequences({ db, messaging: connectorOf(connectors, "messaging"), now: now(), clock: now, name: connectors?.messaging?.name ?? null,
-      load: (name) => loadConnector("messaging", name, { settings, db }) }),
+    searches: () =>
+      runSearches({ db, peopleSearch: connectorOf(connectors, "people-search"), now: now(), periodMinutes }),
+    sequences: () =>
+      runSequences({
+        db,
+        messaging: connectorOf(connectors, "messaging"),
+        now: now(),
+        clock: now,
+        name: connectors?.messaging?.name ?? null,
+        load: name => loadConnector("messaging", name, { settings, db })
+      }),
     "connections-hourly-check": () => runConnectionsCheck({ db, connectors, now: now() }),
     "messaging-events": () => runMessagingEvents({ db, messaging: connectorOf(connectors, "messaging"), now: now() }),
-    "opt-outs": () => runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() }),
+    "opt-outs": () => runOptOuts({ db, messaging: connectorOf(connectors, "messaging"), crm, now: now() })
   };
   return async function run(name) {
     if (!Object.hasOwn(JOBS, name)) return { ok: false, note: `no job named ${name}` };
@@ -68,13 +83,17 @@ export async function startSchedule(deps) {
   const run = createRunner({ now: hooksNow, ...deps });
   /* under the test opening a test can run each job at once (test-hooks runJob), the same run the timer calls */
   if (hooksOn()) for (const name of JOB_NAMES) registerJob(name, () => run(name));
-  const out = await timer.start({ jobs: JOB_NAMES.map((name) => ({ name, everyMinutes: JOB_MINUTES[name] ?? everyMinutes })), run });
+  const out = await timer.start({
+    jobs: JOB_NAMES.map(name => ({ name, everyMinutes: JOB_MINUTES[name] ?? everyMinutes })),
+    run
+  });
   started = timer;
   return out;
 }
 
 export async function stopSchedule() {
   if (!started) return;
-  const t = started; started = null;
+  const t = started;
+  started = null;
   await t.stop({});
 }

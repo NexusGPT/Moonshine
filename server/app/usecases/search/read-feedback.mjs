@@ -17,10 +17,13 @@ export const TOAST_RULES = [
   { kind: "done", label: "Done, with Undo", seconds: 6, action: "Undo" },
   { kind: "saved", label: "Saved", seconds: 3, action: null },
   { kind: "warning", label: "Warning", seconds: null, action: null },
-  { kind: "failure", label: "Failure, with Retry", seconds: null, action: "Retry" },
+  { kind: "failure", label: "Failure, with Retry", seconds: null, action: "Retry" }
 ];
 export const FEEDBACK_WORDS = {
-  undone: "Undone", notSaved: WORDS.notSaved, dryRunLine: WORDS.dryRunLine, neverSendsAlone: `${productName()} never sends without this click.`,
+  undone: "Undone",
+  notSaved: WORDS.notSaved,
+  dryRunLine: WORDS.dryRunLine,
+  neverSendsAlone: `${productName()} never sends without this click.`
 };
 const PRODUCT_OF_CHANNEL = `case d.channel when 'LinkedIn' then 'LinkedIn' when 'InMail' then 'LinkedIn Recruiter' else 'Outlook' end`;
 
@@ -59,8 +62,10 @@ select
 export async function readFeedback({ db, memberId, draftId = null }) {
   const { rows } = await db.query(FEEDBACK_SQL, [memberId, draftId]);
   const r = rows[0];
-  const banners = r.banners.map((b) => ({
-    ...b, stillWorking: r.working.filter((w) => w !== b.product), open: { screen: "connections", id: b.connectionId },
+  const banners = r.banners.map(b => ({
+    ...b,
+    stillWorking: r.working.filter(w => w !== b.product),
+    open: { screen: "connections", id: b.connectionId }
   }));
   const confirm = r.confirm
     ? { ...r.confirm, words: r.confirm.text.trim() ? r.confirm.text.trim().split(/\s+/).length : 0 }

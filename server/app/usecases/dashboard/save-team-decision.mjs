@@ -22,8 +22,11 @@ left join lateral (select member_id from decision where need_id = k.need_id and 
 left join member b on b.id = coalesce(p.member_id, d.member_id)`;
 
 export async function saveTeamDecision({ db, me, input, now }) {
-  return db.transaction(async (tx) => {
-    const { rows: sr } = await tx.query("select id, led_by, ended_at, people_covered from review_session where id = $1 for update", [input.reviewSessionId]);
+  return db.transaction(async tx => {
+    const { rows: sr } = await tx.query(
+      "select id, led_by, ended_at, people_covered from review_session where id = $1 for update",
+      [input.reviewSessionId]
+    );
     const session = sr[0];
     if (!session) refuse("not-found", "This review does not exist. Start the review again.", "reviewSessionId");
     if (session.endedAt) refuse("refused", "This review has ended. Start a new review to decide.", "reviewSessionId");
@@ -36,29 +39,39 @@ export async function saveTeamDecision({ db, me, input, now }) {
 
     const { rows: er } = await tx.query(
       "select id, outcome from team_decision where review_session_id = $1 and need_id = $2 and person_id = $3 order by at desc, id desc limit 1 for update",
-      [session.id, input.needId, input.personId]);
+      [session.id, input.needId, input.personId]
+    );
     const before = er[0] ?? null;
     const id = before?.id ?? `td-${randomUUID()}`;
     if (before) {
-      await tx.query("update team_decision set outcome = $2, decided_by = $3, at = $4 where id = $1", [id, input.outcome, me.member.id, now]);
+      await tx.query("update team_decision set outcome = $2, decided_by = $3, at = $4 where id = $1", [
+        id,
+        input.outcome,
+        me.member.id,
+        now
+      ]);
     } else {
       await tx.query(
         "insert into team_decision (id, need_id, person_id, outcome, decided_by, review_session_id, at, sample) values ($1, $2, $3, $4, $5, $6, $7, false)",
-        [id, input.needId, input.personId, input.outcome, me.member.id, session.id, now]);
+        [id, input.needId, input.personId, input.outcome, me.member.id, session.id, now]
+      );
     }
     const { rows: cr } = await tx.query(
-      "select count(*)::int as n from (select distinct need_id, person_id from team_decision where review_session_id = $1) x", [session.id]);
+      "select count(*)::int as n from (select distinct need_id, person_id from team_decision where review_session_id = $1) x",
+      [session.id]
+    );
     const covered = cr[0].n;
-    if (covered !== session.peopleCovered) await tx.query("update review_session set people_covered = $2 where id = $1", [session.id, covered]);
+    if (covered !== session.peopleCovered)
+      await tx.query("update review_session set people_covered = $2 where id = $1", [session.id, covered]);
     return {
       id,
       changes: [
         change("team-decision", id, "outcome", before?.outcome ?? null, input.outcome),
         change("team-decision", id, "decidedBy", null, me.member.id),
         change("team-decision", id, "reviewSessionId", null, session.id),
-        change("review-session", session.id, "peopleCovered", session.peopleCovered, covered),
+        change("review-session", session.id, "peopleCovered", session.peopleCovered, covered)
       ],
-      notify: [...new Set([me.member.id, owner.id, session.ledBy])],
+      notify: [...new Set([me.member.id, owner.id, session.ledBy])]
     };
   });
 }

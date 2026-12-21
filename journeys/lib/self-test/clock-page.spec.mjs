@@ -6,7 +6,7 @@
 import { test, expect, step } from "../journey.mjs";
 
 const SET = "2027-01-04T09:00:00.000Z";
-const pageNow = (page) => page.evaluate(() => Date.now());
+const pageNow = page => page.evaluate(() => Date.now());
 
 test("self-test L7: the page's own clock follows the test clock", async ({ app, page }) => {
   await step("SELF#1", "the runner offers app.clock.set", async () => {
@@ -14,7 +14,10 @@ test("self-test L7: the page's own clock follows the test clock", async ({ app, 
   });
   await step("SELF#2", "a page shows the set time after app.clock.set, also after a reload", async () => {
     await page.goto(`${app.url}/app/ui/index.html`);
-    expect(Math.abs((await pageNow(page)) - Date.now()), "self-test L7: before, the page's now is the real time").toBeLessThan(60_000);
+    expect(
+      Math.abs((await pageNow(page)) - Date.now()),
+      "self-test L7: before, the page's now is the real time"
+    ).toBeLessThan(60_000);
     await app.clock.set(SET);
     const d1 = (await pageNow(page)) - Date.parse(SET);
     expect(d1 >= 0 && d1 < 60_000, `self-test L7: the page's now is the set time (${d1} ms after it)`).toBe(true);
@@ -24,8 +27,14 @@ test("self-test L7: the page's own clock follows the test clock", async ({ app, 
   });
   await step("SELF#3", "put back: the page shows the real time again", async () => {
     await app.clock.set(null);
-    expect(Math.abs((await pageNow(page)) - Date.now()), "self-test L7: put back, the page's now is the real time").toBeLessThan(60_000);
+    expect(
+      Math.abs((await pageNow(page)) - Date.now()),
+      "self-test L7: put back, the page's now is the real time"
+    ).toBeLessThan(60_000);
     await page.reload();
-    expect(Math.abs((await pageNow(page)) - Date.now()), "self-test L7: put back, after a reload, the real time").toBeLessThan(60_000);
+    expect(
+      Math.abs((await pageNow(page)) - Date.now()),
+      "self-test L7: put back, after a reload, the real time"
+    ).toBeLessThan(60_000);
   });
 });

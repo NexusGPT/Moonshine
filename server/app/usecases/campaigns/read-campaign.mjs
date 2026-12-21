@@ -40,14 +40,25 @@ export async function readCampaign(db, { memberId, campaignId, now }) {
   const { rows } = await db.query(SQL, [memberId, now, campaignId]);
   const r = rows[0];
   if (!r || (campaignId && r.card.id !== campaignId)) {
-    throw new CampaignRefusal("not-found", campaignId ? `no campaign has the id "${campaignId}"` : "there is no campaign yet", "campaignId");
+    throw new CampaignRefusal(
+      "not-found",
+      campaignId ? `no campaign has the id "${campaignId}"` : "there is no campaign yet",
+      "campaignId"
+    );
   }
   const card = r.card;
   return {
     campaign: card,
     runs: r.runs,
-    funnel: { found: card.found, newPeople: card.newPeople, kept: card.kept, contacted: r.contacted, replied: r.replied, interview: r.interview },
+    funnel: {
+      found: card.found,
+      newPeople: card.newPeople,
+      kept: card.kept,
+      contacted: r.contacted,
+      replied: r.replied,
+      interview: r.interview
+    },
     criteria: r.criteria,
-    people: r.people,
+    people: r.people
   };
 }

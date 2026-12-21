@@ -11,19 +11,39 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAME = "judge";
 const STEP = "judge-criterion";
 let JUDGE_TIMING;
-const LEVELS = [{ s: 1, t: "No sign of it" }, { s: 5, t: "Took part in negotiations" }, { s: 10, t: "Led negotiations alone, repeatedly" }];
-const MATCHED = ["Procurement lead, Example Rail, 2019 to present: led the negotiation of a supplier framework contract", "Buyer, Example Build, 2016 to 2019: ran tenders"];
-const NICE = { kind: "nice", question: "Has this person led a negotiation on their own?", levels: LEVELS, lines: MATCHED,
+const LEVELS = [
+  { s: 1, t: "No sign of it" },
+  { s: 5, t: "Took part in negotiations" },
+  { s: 10, t: "Led negotiations alone, repeatedly" }
+];
+const MATCHED = [
+  "Procurement lead, Example Rail, 2019 to present: led the negotiation of a supplier framework contract",
+  "Buyer, Example Build, 2016 to 2019: ran tenders"
+];
+const NICE = {
+  kind: "nice",
+  question: "Has this person led a negotiation on their own?",
+  levels: LEVELS,
+  lines: MATCHED,
   /* a careless screen may send more: none of it may reach the task */
-  profile: { lines: ["Intern, Example Shop, 2014: stock", "Cashier, Example Shop, 2013"] } };
-const MUST = { kind: "must", question: "Does this person speak French?", lines: ["Languages: French (C1), English (C1)"] };
+  profile: { lines: ["Intern, Example Shop, 2014: stock", "Cashier, Example Shop, 2013"] }
+};
+const MUST = {
+  kind: "must",
+  question: "Does this person speak French?",
+  lines: ["Languages: French (C1), English (C1)"]
+};
 
 let fake, routes;
 before(async () => {
   fake = await startFake();
-  ({ routes, JUDGE_TIMING } = await import(pathToFileURL(process.env.JUDGE_ROUTE_FILE || path.join(HERE, "ai-judge.mjs")).href));
+  ({ routes, JUDGE_TIMING } = await import(
+    pathToFileURL(process.env.JUDGE_ROUTE_FILE || path.join(HERE, "ai-judge.mjs")).href
+  ));
 });
-after(async () => { await fake.close(); });
+after(async () => {
+  await fake.close();
+});
 beforeEach(() => {
   useFake(fake);
   fake.seen.length = 0;
@@ -33,7 +53,16 @@ beforeEach(() => {
 test("a level question: 200 with the level and the reading decide.js reads", async () => {
   const r = await call(routes, NAME, NICE);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body, { available: true, stated: true, kind: "nice", answer: null, level: 8, reading: 8, reason: null, sample: false });
+  assert.deepEqual(r.body, {
+    available: true,
+    stated: true,
+    kind: "nice",
+    answer: null,
+    level: 8,
+    reading: 8,
+    reason: null,
+    sample: false
+  });
   assert.equal(fake.seen[0].step, STEP);
 });
 
@@ -47,22 +76,40 @@ test("a canned sample answer carries sample true", async () => {
 test("a two-field answer for a must-have: 200 with answer, level null, reading 10 or 0", async () => {
   let r = await call(routes, NAME, MUST);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.answer, true); assert.equal(r.body.level, null); assert.equal(r.body.reading, 10);
+  assert.equal(r.body.answer, true);
+  assert.equal(r.body.level, null);
+  assert.equal(r.body.reading, 10);
   fake.reply = () => ({ status: 200, body: envelope({ level: 1, answer: false }) });
   r = await call(routes, NAME, MUST);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.answer, false); assert.equal(r.body.level, null); assert.equal(r.body.reading, 0);
+  assert.equal(r.body.answer, false);
+  assert.equal(r.body.level, null);
+  assert.equal(r.body.reading, 0);
 });
 
 test("a two-field answer for a nice-to-have: 200 with level, answer null", async () => {
   fake.reply = () => ({ status: 200, body: envelope({ level: 1, answer: false }) });
   const r = await call(routes, NAME, NICE);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body, { available: true, stated: true, kind: "nice", answer: null, level: 1, reading: 1, reason: null, sample: false });
+  assert.deepEqual(r.body, {
+    available: true,
+    stated: true,
+    kind: "nice",
+    answer: null,
+    level: 1,
+    reading: 1,
+    reason: null,
+    sample: false
+  });
 });
 
 test("a one-field answer is refused, for either kind", async () => {
-  for (const [body, out] of [[MUST, { answer: true }], [NICE, { level: 7 }], [MUST, { level: 7 }], [NICE, { answer: true }]]) {
+  for (const [body, out] of [
+    [MUST, { answer: true }],
+    [NICE, { level: 7 }],
+    [MUST, { level: 7 }],
+    [NICE, { answer: true }]
+  ]) {
     fake.reply = () => ({ status: 200, body: envelope(out) });
     const r = await call(routes, NAME, body);
     assert.equal(r.status, 503, `${body.kind} ${JSON.stringify(out)}: ${JSON.stringify(r.body)}`);
@@ -88,8 +135,14 @@ test("only the given lines are sent, numbered, with the question and the level t
   assert.equal(fake.seen.length, 1);
   const input = fake.seen[0].body.input;
   assert.deepEqual(Object.keys(input).sort(), ["kind", "levels", "lines", "question"]);
-  assert.deepEqual(input.lines, MATCHED.map((x, i) => `${i + 1}. ${x}`));
-  assert.ok(!JSON.stringify(fake.seen[0].body).includes("Example Shop"), "a line the screen did not choose reached the task");
+  assert.deepEqual(
+    input.lines,
+    MATCHED.map((x, i) => `${i + 1}. ${x}`)
+  );
+  assert.ok(
+    !JSON.stringify(fake.seen[0].body).includes("Example Shop"),
+    "a line the screen did not choose reached the task"
+  );
 });
 
 test("a level 11 is refused, never sent to the screen", async () => {
@@ -172,5 +225,7 @@ test("503 when the step gives no answer within its time (25 seconds, shortened h
     assert.equal(r.status, 503);
     assert.match(r.body.error.message, /0\.3 seconds/);
     assert.ok(ms >= 250 && ms < 1500, `answered after ${ms} ms`);
-  } finally { JUDGE_TIMING.timeoutMs = 25000; }
+  } finally {
+    JUDGE_TIMING.timeoutMs = 25000;
+  }
 });

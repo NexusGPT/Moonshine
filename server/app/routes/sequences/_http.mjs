@@ -24,22 +24,37 @@ export function envelope(ctx, screen, schema, data) {
   const checked = schema.safeParse({ screen, at: stamp(), data });
   if (!checked.success) {
     const issue = checked.error.issues[0];
-    console.error(`[app:sequences] req=${ctx.requestId} ${screen} payload outside its schema: ${issue.path.join(".")}: ${issue.message}`);
-    return ctx.fail("internal", `The ${screen} read is outside its contract: ${issue.path.join(".")}: ${issue.message}`);
+    console.error(
+      `[app:sequences] req=${ctx.requestId} ${screen} payload outside its schema: ${issue.path.join(".")}: ${issue.message}`
+    );
+    return ctx.fail(
+      "internal",
+      `The ${screen} read is outside its contract: ${issue.path.join(".")}: ${issue.message}`
+    );
   }
   return checked.data;
 }
 
-export const refuse = (ctx, name, error) => ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
+export const refuse = (ctx, name, error) =>
+  ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
 
 /** Parse the body with the action's contract schema; answers 400 itself and returns null on a refusal. */
 export async function readInput(ctx, name) {
   let body;
-  try { body = await ctx.readJson(); } catch (e) { refuse(ctx, name, { code: "invalid", message: e.message, field: null }); return null; }
+  try {
+    body = await ctx.readJson();
+  } catch (e) {
+    refuse(ctx, name, { code: "invalid", message: e.message, field: null });
+    return null;
+  }
   const parsed = parseActionInput(name, body);
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0];
-  refuse(ctx, name, { code: "invalid", message: `${issue.path.join(".") || "input"}: ${issue.message}`, field: issue.path[0] === undefined ? null : String(issue.path[0]) });
+  refuse(ctx, name, {
+    code: "invalid",
+    message: `${issue.path.join(".") || "input"}: ${issue.message}`,
+    field: issue.path[0] === undefined ? null : String(issue.path[0])
+  });
   return null;
 }
 
@@ -51,14 +66,18 @@ export function done(name, to, changes) {
     const key = `${c.record}|${c.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    try { publish(to, { event: "record.changed", payload: { record: c.record, id: c.id, screens } }); } catch (e) { console.error(`[app:sequences] ${name} ${c.id} written but not published: ${e.message}`); }
+    try {
+      publish(to, { event: "record.changed", payload: { record: c.record, id: c.id, screens } });
+    } catch (e) {
+      console.error(`[app:sequences] ${name} ${c.id} written but not published: ${e.message}`);
+    }
   }
   return { ok: true, action: name, at: stamp(), changes, undoId: null, screens };
 }
 
 /** An action a member (or a partner) runs from a click. */
 export function memberAction(name, run) {
-  return async (ctx) => {
+  return async ctx => {
     const me = await requireRole(ctx, "member");
     if (!me) return undefined;
     const input = await readInput(ctx, name);

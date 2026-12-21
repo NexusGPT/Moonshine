@@ -45,22 +45,40 @@ async function readOnce(unipile, memberId, accounts, row, env) {
  * @param {{ memberId: string, connectionId: string, now?: Date, env?: object }} input
  * @param {{ unipile: object, publish: Function }} ports
  */
-export async function testConnection(db, { memberId, connectionId, now = new Date(), env = process.env }, { unipile, publish }) {
+export async function testConnection(
+  db,
+  { memberId, connectionId, now = new Date(), env = process.env },
+  { unipile, publish }
+) {
   const config = unipileStatus(env);
-  if (!config.ok) throw new ConnectionsError("unavailable", `Unipile is not configured: the environment variable ${config.missing[0]} is not set`);
+  if (!config.ok)
+    throw new ConnectionsError(
+      "unavailable",
+      `Unipile is not configured: the environment variable ${config.missing[0]} is not set`
+    );
   const rows = (await db.query(ROWS_SQL, [memberId, connectionId])).rows;
-  const row = rows.find((r) => r.id === connectionId);
+  const row = rows.find(r => r.id === connectionId);
   if (!row) throw new ConnectionsError("not-found", "This account does not exist", "connectionId");
-  if (row.memberId !== memberId) throw new ConnectionsError("forbidden", `This account belongs to another member; ${productName()} uses only your own accounts`, "connectionId");
-  if (!row.messagingAccountId) throw new ConnectionsError("refused", `Your ${row.product} account is not connected: sign in first`, "connectionId");
+  if (row.memberId !== memberId)
+    throw new ConnectionsError(
+      "forbidden",
+      `This account belongs to another member; ${productName()} uses only your own accounts`,
+      "connectionId"
+    );
+  if (!row.messagingAccountId)
+    throw new ConnectionsError(
+      "refused",
+      `Your ${row.product} account is not connected: sign in first`,
+      "connectionId"
+    );
 
-  const own = rows.filter((r) => r.memberId === memberId);
+  const own = rows.filter(r => r.memberId === memberId);
   const read = await readOnce(unipile, memberId, own, row, env);
   const kind = read.ok ? "test passed" : "test failed";
   const at = new Date(now).toISOString().replace(/\.\d{3}Z$/, "Z");
   const eventId = `cev-${randomUUID()}`;
   const detail = { reads: [read] };
-  await db.transaction(async (tx) => {
+  await db.transaction(async tx => {
     await tx.query(EVENT_SQL, [eventId, row.id, kind, read.ok ? null : read.note, JSON.stringify(detail), at]);
     await tx.query(UPDATE_SQL, [row.id, at, read.ok]);
   });

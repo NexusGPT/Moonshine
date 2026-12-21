@@ -30,7 +30,37 @@ import * as J26 from "./J26.mjs";
 import * as J27 from "./J27.mjs";
 import * as demo from "./demo.mjs";
 
-const MODULES = { base, J1, J2, J3, J4, J5, J6, J7, J8, J9, J10, J11, J12, J13, J14, J15, J16, J17, J18, J19, J20, J21, J22, J23, J24, J25, J26, J27, demo };
+const MODULES = {
+  base,
+  J1,
+  J2,
+  J3,
+  J4,
+  J5,
+  J6,
+  J7,
+  J8,
+  J9,
+  J10,
+  J11,
+  J12,
+  J13,
+  J14,
+  J15,
+  J16,
+  J17,
+  J18,
+  J19,
+  J20,
+  J21,
+  J22,
+  J23,
+  J24,
+  J25,
+  J26,
+  J27,
+  demo
+};
 
 export const STATES = Object.fromEntries(Object.entries(MODULES).map(([k, m]) => [k, m.build]));
 export const STATE_NAMES = Object.keys(STATES);

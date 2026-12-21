@@ -30,7 +30,7 @@ const UPSERT_SQL = `insert into sequence_enrolment (id, person_id, sequence_id, 
   returning id, person_id, sequence_id, current_step, next_due_at, stopped, sample`;
 
 export async function enrolOnSend(q, { personId, needId, step, sentAt }) {
-  if (typeof q.transaction === "function") return q.transaction((tx) => enrol(tx, { personId, needId, step, sentAt }));
+  if (typeof q.transaction === "function") return q.transaction(tx => enrol(tx, { personId, needId, step, sentAt }));
   return enrol(q, { personId, needId, step, sentAt });
 }
 
@@ -46,7 +46,12 @@ async function enrol(tx, { personId, needId, step, sentAt }) {
   const plan = (await tx.query(PLAN_SQL, [seq.id, next, personId])).rows[0];
   const id = plan.enrolment?.id ?? IDS.enrolment(seq.id, personId);
   if (plan.enrolment?.stopped) {
-    const kept = (await tx.query("select id, person_id, sequence_id, current_step, next_due_at, stopped, sample from sequence_enrolment where id = $1", [id])).rows[0];
+    const kept = (
+      await tx.query(
+        "select id, person_id, sequence_id, current_step, next_due_at, stopped, sample from sequence_enrolment where id = $1",
+        [id]
+      )
+    ).rows[0];
     return { enrolment: sequenceEnrolmentSchema.parse(kept), sequenceId: seq.id, created };
   }
   const past = plan.stepCount > 0 && plan.nextDays === null;

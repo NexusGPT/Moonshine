@@ -18,6 +18,10 @@ export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/prism.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
   let key = "";
-  try { key = readFileSync(file, "utf8").trim(); } catch { key = ""; }
+  try {
+    key = readFileSync(file, "utf8").trim();
+  } catch {
+    key = "";
+  }
   return key || String(env[KEY_VAR] ?? "").trim() || String(env[ENV_KEY_VAR] ?? "").trim();
 }

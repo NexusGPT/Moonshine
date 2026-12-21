@@ -5,12 +5,19 @@
 import { refuse, change } from "./action-error.mjs";
 
 export async function removeDashboardTile({ db, me, input }) {
-  return db.transaction(async (tx) => {
-    const { rows } = await tx.query("select id, owner, measure from dashboard_tile where id = $1 for update", [input.tileId]);
+  return db.transaction(async tx => {
+    const { rows } = await tx.query("select id, owner, measure from dashboard_tile where id = $1 for update", [
+      input.tileId
+    ]);
     const old = rows[0];
     if (!old) refuse("not-found", "This tile no longer exists.", "tileId");
-    if (old.owner?.kind !== "member" || old.owner.memberId !== me.member.id) refuse("forbidden", "Only the person who added this tile can remove it.", "tileId");
+    if (old.owner?.kind !== "member" || old.owner.memberId !== me.member.id)
+      refuse("forbidden", "Only the person who added this tile can remove it.", "tileId");
     await tx.query("delete from dashboard_tile where id = $1", [old.id]);
-    return { id: old.id, changes: [change("dashboard-tile", old.id, "measure", old.measure, null)], notify: [me.member.id] };
+    return {
+      id: old.id,
+      changes: [change("dashboard-tile", old.id, "measure", old.measure, null)],
+      notify: [me.member.id]
+    };
   });
 }

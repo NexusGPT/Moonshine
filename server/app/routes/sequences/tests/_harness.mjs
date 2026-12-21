@@ -23,7 +23,8 @@ export const SECRET = `zz-invented-probe-secret-${randomBytes(4).toString("hex")
 export async function scratch(state, now) {
   const adminUrl = process.env.DATABASE_URL;
   if (!adminUrl) throw new Error("DATABASE_URL is not set: these tests need postgres://app@127.0.0.1:54329/app_test");
-  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname)) throw new Error("tests run on the local Postgres only");
+  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname))
+    throw new Error("tests run on the local Postgres only");
   const name = `zz_identity_rule_seq_${process.pid}_${randomBytes(3).toString("hex")}`;
   const u = new URL(adminUrl);
   u.pathname = `/${name}`;
@@ -32,17 +33,25 @@ export async function scratch(state, now) {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
-  const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
+  const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+    env: { ...process.env, DATABASE_URL: url },
+    encoding: "utf8"
+  });
   if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
   const db = createDatabase({ connectionString: url, applicationName: "app-identity-rule-seq-test" });
   await loadState(state, { db, now, env: { APP_TWIN: "1" } });
   const router = await createAppRouter({ db, twin: false, roots: [ROUTES] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   return {
-    db, base: `http://127.0.0.1:${server.address().port}`, report: router.report,
+    db,
+    base: `http://127.0.0.1:${server.address().port}`,
+    report: router.report,
     async drop() {
-      await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+      await new Promise(resolve => {
+        server.closeAllConnections();
+        server.close(resolve);
+      });
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });
       await a.connect();
@@ -50,27 +59,31 @@ export async function scratch(state, now) {
       const left = await a.query("select count(*)::int as n from pg_database where datname = $1", [name]);
       await a.end();
       return left.rows[0].n;
-    },
+    }
   };
 }
 
 /** The three callers of the hosted path. */
 export const CALLERS = {
   /** a Nexus session person in the group (x-vibe-user-id = their Nexus identity) */
-  session: (identity) => ({ "x-vibe-auth-via": "session", "x-vibe-user-id": identity }),
+  session: identity => ({ "x-vibe-auth-via": "session", "x-vibe-user-id": identity }),
   /** an app-token caller through the probe door, acting as a sample member row */
-  door: (memberId, secret = SECRET) => ({ "x-vibe-auth-via": "app-token", "x-app-probe-secret": secret, "x-app-probe-person": memberId }),
+  door: (memberId, secret = SECRET) => ({
+    "x-vibe-auth-via": "app-token",
+    "x-app-probe-secret": secret,
+    "x-app-probe-person": memberId
+  }),
   /** callers that resolve to no person */
   none: () => ({}),
   publicVia: () => ({ "x-vibe-auth-via": "public" }),
-  appTokenNoDoor: () => ({ "x-vibe-auth-via": "app-token" }),
+  appTokenNoDoor: () => ({ "x-vibe-auth-via": "app-token" })
 };
 
 export async function call(base, method, pathname, { headers = {}, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
     method,
     headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: res.headers.get("x-app-sql") };

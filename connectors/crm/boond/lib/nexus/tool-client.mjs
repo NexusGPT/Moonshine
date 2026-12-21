@@ -10,7 +10,13 @@
 import { callNexusWith } from "../../../../_lib/nexus-client/client.mjs";
 import { firmKey, firmBaseUrl } from "../../../../_lib/nexus-client/config.mjs";
 
-export { FIRM_KEY_VAR, FIRM_KEY_FILE_VAR, FIRM_BASE_URL_VAR, FIRM_VARS, firmConfigReport } from "../../../../_lib/nexus-client/config.mjs";
+export {
+  FIRM_KEY_VAR,
+  FIRM_KEY_FILE_VAR,
+  FIRM_BASE_URL_VAR,
+  FIRM_VARS,
+  firmConfigReport
+} from "../../../../_lib/nexus-client/config.mjs";
 
 export async function callFirmNexus(path, opts = {}, env = process.env) {
   const key = firmKey(env);

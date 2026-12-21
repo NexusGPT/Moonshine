@@ -40,7 +40,7 @@
    service's address are shared with the messaging connector "prism" (connectors/_lib/prism-client/config.mjs).
    APP_PRISM_BASE: the service's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
-   Loaded without settings (the kind's contract tests: npm run test:connector -- people-search prism), it answers from its
+   Loaded without settings (the kind's contract tests: pnpm run test:connector people-search prism), it answers from its
    recorded replies (recorded/: invented data written by hand in the service's shape) and never calls out. The server
    always loads it with its settings, so it calls the service.
 
@@ -104,41 +104,65 @@ export default async function create({ settings = null, env = process.env, db = 
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   const fetch = recorded ? replayFetch(base) : undefined;
-  const keyNow = async () => (recorded ? "recorded-replies" : keyFor({ typed: await typedNow(db, typedKey, env), env: settingKey(env) }).key);
+  const keyNow = async () =>
+    recorded ? "recorded-replies" : keyFor({ typed: await typedNow(db, typedKey, env), env: settingKey(env) }).key;
   /* the recorded replies cost nothing: the switch guards the service only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
-  const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
+  const pageSize = () => {
+    const n = Number(env[PAGE_VAR]);
+    return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE;
+  };
   /* idem: the caller's own Idempotency-Key of a paid ask (a run's page key, a similar call's key) when the service takes it (printable
      ASCII, 1 to 255 characters), else a new one */
   const call = async (method, route, body, { key, timeoutMs, paid = true, idem } = {}) =>
-    prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? (typeof idem === "string" && IDEM.test(idem) ? idem : randomUUID()) : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
+    prismCall({
+      base,
+      key: key ?? (await keyNow()),
+      method,
+      route,
+      body,
+      idem: paid ? (typeof idem === "string" && IDEM.test(idem) ? idem : randomUUID()) : undefined,
+      fetch,
+      ...(timeoutMs ? { timeoutMs } : {})
+    });
   /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call. A reading
      that does not answer, or a search still running at the end, is busy: the search goes on at the service, and the same page asked
      again with the same key (a run's page key) is answered with that very search, never a second one. accepted: the service took the
      paid ask (it answered with the search's id), so the caller counts its price even if it is never read */
   const STILL = "the search is still running at the people search: its page is read again in a moment, and paid once";
-  const finished = async (r) => {
+  const finished = async r => {
     try {
-      for (const until = Date.now() + POLL_MAX_MS; r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;) {
-        await new Promise((ok) => setTimeout(ok, POLL_MS));
+      for (
+        const until = Date.now() + POLL_MAX_MS;
+        r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;
+      ) {
+        await new Promise(ok => setTimeout(ok, POLL_MS));
         r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
       }
     } catch (e) {
-      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure) throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId, accepted: true });
+      if (e instanceof ConnectorError && e.code === "unavailable" && !e.failure)
+        throw Object.assign(new ConnectorError("busy", STILL), { requestId: e.requestId, accepted: true });
       throw e;
     }
     if (r?.status === "running") throw Object.assign(new ConnectorError("busy", STILL), { accepted: true });
     return r;
   };
   /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */
-  const peopleOf = (r) => {
-    if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
-    if (!Array.isArray(r.results)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
-    const seen = new Set(), people = [];
+  const peopleOf = r => {
+    if (!r || r.status !== "done")
+      throw new ConnectorError(
+        "unavailable",
+        "the search is still running at the people search: try again in a moment"
+      );
+    if (!Array.isArray(r.results))
+      throw new ConnectorError("unavailable", "the people search answered without a list of people");
+    const seen = new Set(),
+      people = [];
     for (const row of r.results) {
       const p = toPerson(row, base);
       if (!p.id || seen.has(p.id)) continue;
-      seen.add(p.id); people.push(p);
+      seen.add(p.id);
+      people.push(p);
     }
     return people;
   };
@@ -148,18 +172,39 @@ export default async function create({ settings = null, env = process.env, db = 
      names; a page number past 1 is refused. Never more people than the run's size. */
   async function pageOf(body, { page = 1, exclude, size, key } = {}) {
     const max = Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX);
-    let r, empty = 0;
+    let r,
+      empty = 0;
     if (typeof page === "string") {
       const c = CURSOR.exec(page);
       if (!c) throw new ConnectorError("invalid", "this page is not one this people search named");
       empty = Number(c[2] || 0);
-      r = await call("POST", `/searches/${c[1]}/more`, { max_results: max }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
+      r = await call(
+        "POST",
+        `/searches/${c[1]}/more`,
+        { max_results: max },
+        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
+      );
     } else if (page > 1) {
-      throw new ConnectorError("invalid", `page ${page}: this people search goes on from the page the page before named, never from a number`);
+      throw new ConnectorError(
+        "invalid",
+        `page ${page}: this people search goes on from the page the page before named, never from a number`
+      );
     } else {
-      const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
-      r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false, ...(skip.length ? { exclude_person_ids: skip } : {}) },
-        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
+      const skip = (Array.isArray(exclude) ? exclude : [])
+        .filter(x => typeof x === "string" && PERSON_ID.test(x))
+        .slice(-EXCLUDE_MAX);
+      r = await call(
+        "POST",
+        "/searches",
+        {
+          ...body,
+          mode: "fast",
+          max_results: max,
+          include_email: false,
+          ...(skip.length ? { exclude_person_ids: skip } : {})
+        },
+        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
+      );
     }
     r = await finished(r);
     const people = peopleOf(r);
@@ -182,7 +227,7 @@ export default async function create({ settings = null, env = process.env, db = 
         } catch (e) {
           return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test could not be made" };
         }
-      },
+      }
     },
     async search({ sections = {}, keywords, page = 1, exclude, size, key } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
@@ -191,7 +236,8 @@ export default async function create({ settings = null, env = process.env, db = 
     /* the service's prices: a person a fast search returns, and a profile refreshed, 1 credit each; a search or a similar call
        answers one page, so it costs at most the page size (the run's credit ceiling counts that) */
     async cost({ action } = {}) {
-      if (!["search", "profile", "similar"].includes(action)) throw new ConnectorError("invalid", "action is search, profile or similar");
+      if (!["search", "profile", "similar"].includes(action))
+        throw new ConnectorError("invalid", "action is search, profile or similar");
       return { amount: action === "profile" ? CREDITS.refresh : pageSize() * CREDITS.person, unit: "credits" };
     },
     async searchCriteria({ criteria, page = 1, exclude, size, key } = {}) {
@@ -203,7 +249,11 @@ export default async function create({ settings = null, env = process.env, db = 
     async getProfile({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";
       if (!pid) throw new ConnectorError("invalid", "an id is needed");
-      if (!PERSON_ID.test(pid)) throw new ConnectorError("not-found", "no person with this id at the people search: its ids are per_ and 24 hex characters");
+      if (!PERSON_ID.test(pid))
+        throw new ConnectorError(
+          "not-found",
+          "no person with this id at the people search: its ids are per_ and 24 hex characters"
+        );
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = await call("POST", `/people/${pid}/refresh`, undefined, { timeoutMs: SEARCH_TIMEOUT_MS });
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
@@ -211,34 +261,69 @@ export default async function create({ settings = null, env = process.env, db = 
     },
     async similar({ id, exclude, size, place, languages, key } = {}) {
       const pid = typeof id === "string" ? id.trim() : "";
-      if (!PERSON_ID.test(pid)) throw new ConnectorError("invalid", "this people search finds people like one it found itself: its ids are per_ and 24 hex characters");
+      if (!PERSON_ID.test(pid))
+        throw new ConnectorError(
+          "invalid",
+          "this people search finds people like one it found itself: its ids are per_ and 24 hex characters"
+        );
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
+      const skip = (Array.isArray(exclude) ? exclude : [])
+        .filter(x => typeof x === "string" && PERSON_ID.test(x))
+        .slice(-EXCLUDE_MAX);
       /* the places as written, any one of them; more than the service takes, or one too long, is refused, never dropped */
-      const places = (Array.isArray(place) ? place : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
-      if (places.length > FIELD_MAX) throw new ConnectorError("invalid", `this people search takes at most ${FIELD_MAX} places a search: narrow the places to ${FIELD_MAX} or fewer`);
-      if (places.some((x) => x.length > PLACE_MAX)) throw new ConnectorError("invalid", `a place of this people search is at most ${PLACE_MAX} characters`);
+      const places = (Array.isArray(place) ? place : [])
+        .filter(x => typeof x === "string" && x.trim())
+        .map(x => x.trim());
+      if (places.length > FIELD_MAX)
+        throw new ConnectorError(
+          "invalid",
+          `this people search takes at most ${FIELD_MAX} places a search: narrow the places to ${FIELD_MAX} or fewer`
+        );
+      if (places.some(x => x.length > PLACE_MAX))
+        throw new ConnectorError("invalid", `a place of this people search is at most ${PLACE_MAX} characters`);
       /* one language is a requirement, so the service filters before it charges; several are any one of them, and the service asks
          for every language it is given: they are not asked, and the run checks each person (as searchCriteria, lib/query.mjs) */
-      const langs = [...new Set((Array.isArray(languages) ? languages : []).filter((x) => typeof x === "string" && x.trim()).map((x) => langOf(x.trim())))];
-      const req = { ...(places.length ? { locations: places } : {}), ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {}) };
+      const langs = [
+        ...new Set(
+          (Array.isArray(languages) ? languages : [])
+            .filter(x => typeof x === "string" && x.trim())
+            .map(x => langOf(x.trim()))
+        )
+      ];
+      const req = {
+        ...(places.length ? { locations: places } : {}),
+        ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {})
+      };
       const where = Object.keys(req).length ? { requirements: req } : {};
-      const r = await call("POST", "/searches", {
-        query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast",
-        max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX), include_email: false,
-        ...(skip.length ? { exclude_person_ids: skip } : {}), ...where,
-      }, { timeoutMs: SEARCH_TIMEOUT_MS, idem: key });
+      const r = await call(
+        "POST",
+        "/searches",
+        {
+          query: "Find people with a profile like the people given.",
+          like_person_ids: [pid],
+          mode: "fast",
+          max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX),
+          include_email: false,
+          ...(skip.length ? { exclude_person_ids: skip } : {}),
+          ...where
+        },
+        { timeoutMs: SEARCH_TIMEOUT_MS, idem: key }
+      );
       return { people: peopleOf(await finished(r)) };
     },
     /* a found person's e-mail and phone: the service's contact lookup (POST /people/{person_id}/contact), paid, behind the paid switch;
        an id the service could not have given is not-found, with no call. What it did not find is null. */
     async contact({ id }) {
       const pid = typeof id === "string" ? id.trim() : "";
-      if (!PERSON_ID.test(pid)) throw new ConnectorError("not-found", "no person with this id at the people search: its ids are per_ and 24 hex characters");
+      if (!PERSON_ID.test(pid))
+        throw new ConnectorError(
+          "not-found",
+          "no person with this id at the people search: its ids are per_ and 24 hex characters"
+        );
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const r = await call("POST", `/people/${pid}/contact`, { fields: ["email", "phone"] });
-      const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+      const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
       return { email: text(r?.email), phone: text(r?.phone) };
-    },
+    }
   };
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* npm run cases -- <step> [--runner <name>]
+/* pnpm run cases <step> [--runner <name>]
    Runs the cases of an AI step (ai-steps/<step>/cases/*.json, or a fixture step of server/ai/fixtures/) through the
    runner the settings name for that step (--runner overrides). The input format is linted first: a protected
    field stops it (exit 1).
@@ -31,7 +31,10 @@ const fi = args.indexOf("--check-folder");
 if (fi >= 0) process.exit(checkFolder(args[fi + 1]));
 
 function checkFolder(which) {
-  if (!which || which.startsWith("--")) { console.log("usage: node scripts/cases.mjs --check-folder <step>"); return 2; }
+  if (!which || which.startsWith("--")) {
+    console.log("usage: node scripts/cases.mjs --check-folder <step>");
+    return 2;
+  }
   const isPath = which.includes("/");
   const label = isPath ? path.basename(path.resolve(which)) : which;
   let step;
@@ -53,25 +56,36 @@ function checkFolder(which) {
   const sound = !inFaults.length && !outFaults.length;
   let held = 0;
   for (const c of step.cases) {
-    if (!sound) { console.log(`FAIL  case ${c.name}: not checked, a format has a fault`); continue; }
+    if (!sound) {
+      console.log(`FAIL  case ${c.name}: not checked, a format has a fault`);
+      continue;
+    }
     const faults = [
-      ...protectedPaths(c.input).map((p) => `input: ${p} is a protected field`),
-      ...validate(c.input, step.inputSchema).map((f) => `input: ${f}`),
-      ...validate(c.expected, step.outputSchema).map((f) => `expected: ${f}`),
+      ...protectedPaths(c.input).map(p => `input: ${p} is a protected field`),
+      ...validate(c.input, step.inputSchema).map(f => `input: ${f}`),
+      ...validate(c.expected, step.outputSchema).map(f => `expected: ${f}`)
     ];
     if (faults.length) console.log(`FAIL  case ${c.name}: ${faults.join("; ")}`);
-    else { held++; console.log(`ok    case ${c.name}`); }
+    else {
+      held++;
+      console.log(`ok    case ${c.name}`);
+    }
   }
   const n = step.cases.length;
   const ok = sound && n > 0 && held === n;
-  console.log(`${label}: folder ${ok ? "ok" : "broken"}, ${n ? `${held} of ${n} cases hold` : "no case in its cases/ folder"}`);
+  console.log(
+    `${label}: folder ${ok ? "ok" : "broken"}, ${n ? `${held} of ${n} cases hold` : "no case in its cases/ folder"}`
+  );
   return ok ? 0 : 1;
 }
 
-const name = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--runner");
+const name = args.find(a => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--runner");
 const ri = args.indexOf("--runner");
 const override = ri >= 0 ? args[ri + 1] : undefined;
-if (!name) { console.log("usage: npm run cases -- <step> [--runner <name>]"); process.exit(2); }
+if (!name) {
+  console.log("usage: pnpm run cases <step> [--runner <name>]");
+  process.exit(2);
+}
 
 const ENV_FILE = path.join(ROOT, ".env");
 if (existsSync(ENV_FILE)) {
@@ -85,11 +99,17 @@ try {
   settings = loadSettings();
   step = readStep(name);
 } catch (e) {
-  if (e instanceof StepError || e instanceof SettingsError) { console.log(e.message); process.exit(1); }
+  if (e instanceof StepError || e instanceof SettingsError) {
+    console.log(e.message);
+    process.exit(1);
+  }
   throw e;
 }
 const runner = runnerOf(name, settings, override);
-if (!step.cases.length) { console.log(`${name}: no case in its cases/ folder`); process.exit(1); }
+if (!step.cases.length) {
+  console.log(`${name}: no case in its cases/ folder`);
+  process.exit(1);
+}
 
 if (runner === "canned") {
   for (const c of step.cases) console.log(`case ${c.name}: replayed, not run`);
@@ -100,13 +120,29 @@ if (runner === "canned") {
 let connector;
 try {
   connector = (await loadConnector("ai-steps", runner, { settings })).connector;
-} catch (e) { console.log(e.message); process.exit(1); }
+} catch (e) {
+  console.log(e.message);
+  process.exit(1);
+}
 let passed = 0;
 for (const c of step.cases) {
   try {
-    const r = await connector.run({ step: name, prompt: step.prompt, input: c.input, inputSchema: step.inputSchema, outputSchema: step.outputSchema, cases: step.cases, ...(settings.ai_steps?.[name]?.model ? { model: settings.ai_steps[name].model } : {}) });
-    if (isDeepStrictEqual(r?.output, c.expected)) { passed++; console.log(`pass  case ${c.name}`); }
-    else console.log(`FAIL  case ${c.name}: expected ${JSON.stringify(c.expected)}, the runner answered ${JSON.stringify(r?.output)}`);
+    const r = await connector.run({
+      step: name,
+      prompt: step.prompt,
+      input: c.input,
+      inputSchema: step.inputSchema,
+      outputSchema: step.outputSchema,
+      cases: step.cases,
+      ...(settings.ai_steps?.[name]?.model ? { model: settings.ai_steps[name].model } : {})
+    });
+    if (isDeepStrictEqual(r?.output, c.expected)) {
+      passed++;
+      console.log(`pass  case ${c.name}`);
+    } else
+      console.log(
+        `FAIL  case ${c.name}: expected ${JSON.stringify(c.expected)}, the runner answered ${JSON.stringify(r?.output)}`
+      );
   } catch (e) {
     console.log(`FAIL  case ${c.name}: the runner threw ${e?.message ?? e}`);
   }

@@ -1,7 +1,7 @@
 // The question queue of a round: the chosen pairs, plus the next widest pairs for each `unsure`.
-import { EXTRA_PAIRS_PER_UNSURE, MAX_EXTRA_PAIRS } from './constants.mjs';
-import { choosePairs, rankPairs } from './choose-pairs.mjs';
-import { latestAnswers, pairKey } from './answers.mjs';
+import { EXTRA_PAIRS_PER_UNSURE, MAX_EXTRA_PAIRS } from "./constants.mjs";
+import { choosePairs, rankPairs } from "./choose-pairs.mjs";
+import { latestAnswers, pairKey } from "./answers.mjs";
 
 /**
  * The pairs to ask, in order.
@@ -17,16 +17,16 @@ import { latestAnswers, pairKey } from './answers.mjs';
 export function buildQueue({ people, answers }) {
   const chosen = choosePairs(people);
   const base = chosen.pairs;
-  const baseKeys = new Set(base.map((p) => pairKey(p.personAId, p.personBId)));
-  const rest = rankPairs(people).filter((p) => !baseKeys.has(pairKey(p.personAId, p.personBId)));
+  const baseKeys = new Set(base.map(p => pairKey(p.personAId, p.personBId)));
+  const rest = rankPairs(people).filter(p => !baseKeys.has(pairKey(p.personAId, p.personBId)));
   const latest = latestAnswers(answers);
 
   let pairs = base;
   let unsureCount = 0;
   let wanted = 0;
   for (;;) {
-    const keys = new Set(pairs.map((p) => pairKey(p.personAId, p.personBId)));
-    unsureCount = [...latest.entries()].filter(([key, a]) => a.pick === 'unsure' && keys.has(key)).length;
+    const keys = new Set(pairs.map(p => pairKey(p.personAId, p.personBId)));
+    unsureCount = [...latest.entries()].filter(([key, a]) => a.pick === "unsure" && keys.has(key)).length;
     wanted = EXTRA_PAIRS_PER_UNSURE * unsureCount;
     const next = base.concat(rest.slice(0, Math.min(wanted, MAX_EXTRA_PAIRS)));
     if (next.length === pairs.length) break;
@@ -40,6 +40,6 @@ export function buildQueue({ people, answers }) {
     extraLimitReached: wanted > MAX_EXTRA_PAIRS,
     allPairs: chosen.allPairs,
     capRelaxed: chosen.capRelaxed,
-    peopleCount: chosen.peopleCount,
+    peopleCount: chosen.peopleCount
   };
 }

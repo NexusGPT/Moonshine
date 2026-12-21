@@ -50,14 +50,25 @@ export async function readOnboarding(db, nexusIdentity) {
   const { rows } = await db.query(ONBOARDING_SQL, [nexusIdentity]);
   const row = rows[0];
   const known = Boolean(row.memberId);
-  const steps = ONBOARDING_STEPS.map((step) => row.steps.find((s) => s.step === step) ?? { step, status: "open" });
-  const accounts = PRODUCTS.map((product) => {
-    const a = row.accounts.find((x) => x.product === product);
-    return a ?? { product, connectionId: null, state: "not connected", recruiterContract: null, inmailCreditsLeft: null, lastTestAt: null };
+  const steps = ONBOARDING_STEPS.map(step => row.steps.find(s => s.step === step) ?? { step, status: "open" });
+  const accounts = PRODUCTS.map(product => {
+    const a = row.accounts.find(x => x.product === product);
+    return (
+      a ?? {
+        product,
+        connectionId: null,
+        state: "not connected",
+        recruiterContract: null,
+        inmailCreditsLeft: null,
+        lastTestAt: null
+      }
+    );
   });
-  const own = row.industries.map((i) => i.industry);
-  const industryChoices = [...new Set([...own, ...row.team.flatMap((m) => m.industries)])].sort((a, b) => a.localeCompare(b));
-  const stepsFinished = steps.filter((s) => s.status !== "open").length;
+  const own = row.industries.map(i => i.industry);
+  const industryChoices = [...new Set([...own, ...row.team.flatMap(m => m.industries)])].sort((a, b) =>
+    a.localeCompare(b)
+  );
+  const stepsFinished = steps.filter(s => s.status !== "open").length;
   return {
     access: accessOf(row),
     payload: {
@@ -67,13 +78,13 @@ export async function readOnboarding(db, nexusIdentity) {
       stepsFinished,
       ready: stepsFinished === steps.length,
       accounts,
-      accountsConnected: accounts.filter((a) => a.state === "connected").length,
+      accountsConnected: accounts.filter(a => a.state === "connected").length,
       units: row.units,
       industryChoices,
       team: row.team,
       needCount: row.needCount,
       firstNeedId: row.firstNeedId,
-      weeklyTargets: row.weeklyTargets ?? { ...DEFAULT_PREFERENCE.weeklyTargets },
-    },
+      weeklyTargets: row.weeklyTargets ?? { ...DEFAULT_PREFERENCE.weeklyTargets }
+    }
   };
 }

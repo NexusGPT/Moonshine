@@ -31,7 +31,8 @@ export const [ROLE_MEMBER, ROLE_PARTNER] = ROLES;
 
 /* Access states. `member` and `no access` are the contract's words (TwinSignInResponse.access). */
 export const [ACCESS_MEMBER, ACCESS_NO_ACCESS] = twinSignInResponseSchema.shape.access.options;
-if (ACCESS_NO_ACCESS !== WORDS.noAccess) throw new Error(`identity: the contract's access word "${ACCESS_NO_ACCESS}" differs from WORDS.noAccess`);
+if (ACCESS_NO_ACCESS !== WORDS.noAccess)
+  throw new Error(`identity: the contract's access word "${ACCESS_NO_ACCESS}" differs from WORDS.noAccess`);
 export const ACCESS_FIRST_SIGN_IN = "first sign-in";
 
 /* Closed while the setting is unset or empty. Never on a session or public caller. */

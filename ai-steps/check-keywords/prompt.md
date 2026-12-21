@@ -1,4 +1,4 @@
-<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › check-keywords: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: npm run cases -- check-keywords. This comment is dropped before the prompt is used. -->
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › check-keywords: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases check-keywords. This comment is dropped before the prompt is used. -->
 
 You are a search-term reviewer for a recruiting team that searches people's professional profiles in French, Dutch and English.
 

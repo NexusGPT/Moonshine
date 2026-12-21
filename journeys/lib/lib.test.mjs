@@ -19,13 +19,20 @@ import { aiStandIn, serviceStandIn, BLOCKED_PORTS } from "./stand-ins.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const made = [];
-const tmp = () => { const d = mkdtempSync(path.join(tmpdir(), "journeys-lib-")); made.push(d); return d; };
-test.after(() => { for (const d of made) rmSync(d, { recursive: true, force: true }); });
+const tmp = () => {
+  const d = mkdtempSync(path.join(tmpdir(), "journeys-lib-"));
+  made.push(d);
+  return d;
+};
+test.after(() => {
+  for (const d of made) rmSync(d, { recursive: true, force: true });
+});
 
 test("a step id is <journey>#<number>", () => {
   assert.deepEqual(parseStepId("J3#4"), { journey: "J3", number: 4 });
   assert.deepEqual(parseStepId("crm-door#1"), { journey: "crm-door", number: 1 });
-  for (const bad of ["J3.4", "3#4", "J3#", "J3#x", "", "J3#4 words"]) assert.throws(() => parseStepId(bad), /not <journey>#<number>/, bad);
+  for (const bad of ["J3.4", "3#4", "J3#", "J3#x", "", "J3#4 words"])
+    assert.throws(() => parseStepId(bad), /not <journey>#<number>/, bad);
 });
 
 test("the words of a step come from the signed list, and given words win", () => {
@@ -68,11 +75,14 @@ test("the range key of a spec file", () => {
 
 test("ids.json: every journey and every seam has a range of its own, none overlaps", () => {
   const ranges = loadRanges().sort((x, y) => x.from - y.from);
-  for (let i = 1; i < ranges.length; i += 1) assert.ok(ranges[i].from > ranges[i - 1].to, `${ranges[i - 1].key} and ${ranges[i].key}`);
+  for (let i = 1; i < ranges.length; i += 1)
+    assert.ok(ranges[i].from > ranges[i - 1].to, `${ranges[i - 1].key} and ${ranges[i].key}`);
 });
 
 function idsCheck(file, extra = []) {
-  return spawnSync(process.execPath, [path.join(here, "ids-check.mjs"), "--file", file, ...extra], { encoding: "utf8" });
+  return spawnSync(process.execPath, [path.join(here, "ids-check.mjs"), "--file", file, ...extra], {
+    encoding: "utf8"
+  });
 }
 
 test("ids-check passes the real file and fails an overlap and a repeated key", () => {
@@ -81,12 +91,18 @@ test("ids-check passes the real file and fails an overlap and a repeated key", (
   assert.match(ok.stdout.trim().split("\n").at(-1), /^ids-check: \d+ ranges, 0 duplicates$/);
   const dir = tmp();
   const overlap = path.join(dir, "overlap.json");
-  writeFileSync(overlap, JSON.stringify({ ranges: { A: { from: 1, to: 10 }, B: { from: 10, to: 20 } }, seams: {} }, null, 2));
+  writeFileSync(
+    overlap,
+    JSON.stringify({ ranges: { A: { from: 1, to: 10 }, B: { from: 10, to: 20 } }, seams: {} }, null, 2)
+  );
   const r1 = idsCheck(overlap);
   assert.equal(r1.status, 1);
   assert.match(r1.stdout.trim().split("\n").at(-1), /1 duplicates$/);
   const repeated = path.join(dir, "repeated.json");
-  writeFileSync(repeated, '{\n  "ranges": {\n    "A": { "from": 1, "to": 2 },\n    "A": { "from": 5, "to": 6 }\n  },\n  "seams": {}\n}\n');
+  writeFileSync(
+    repeated,
+    '{\n  "ranges": {\n    "A": { "from": 1, "to": 2 },\n    "A": { "from": 5, "to": 6 }\n  },\n  "seams": {}\n}\n'
+  );
   const r2 = idsCheck(repeated);
   assert.equal(r2.status, 1);
   assert.match(r2.stdout, /duplicate key "A"/);
@@ -111,7 +127,7 @@ test("SQL errors are grouped by the table the statement names", () => {
     "[sql] req=a n=1 ms=1.0 ok select * from app_state where key = $1",
     "[sql] req=a n=2 ms=1.0 error:42P01 select * from crm_person where id = $1",
     "[sql] req=b n=1 ms=1.0 error:42P01 select count(*) from crm_person",
-    "[sql] req=c n=1 ms=1.0 error:23505 insert into app_state (key) values ($1)",
+    "[sql] req=c n=1 ms=1.0 error:23505 insert into app_state (key) values ($1)"
   ].join("\n");
   const s = summarizeSqlErrors(log);
   assert.equal(s.statements, 4);
@@ -124,7 +140,8 @@ test("SQL errors are grouped by the table the statement names", () => {
 });
 
 test("a statement cut before its table takes the table from the database's own message, in any language", () => {
-  const cut = "[sql] req=x n=1 ms=1.3 error:42P01 select b.id, b.identity, b.name, b.unit, m.role as membership_role, t.sample as team_sam…";
+  const cut =
+    "[sql] req=x n=1 ms=1.3 error:42P01 select b.id, b.identity, b.name, b.unit, m.role as membership_role, t.sample as team_sam…";
   const french = summarizeSqlErrors(`${cut}\n[db] internal: 42P01 la relation « member » n'existe pas`);
   assert.deepEqual(Object.keys(french.byTable), ["member"]);
   const english = summarizeSqlErrors(`${cut}\n[db] internal: 42P01 relation "member" does not exist`);
@@ -157,11 +174,17 @@ test("the repository copy leaves out .git, .env files and node_modules, and link
 
 test("the runner finds the spec files of both folders, a journey by number, a folder, a file", () => {
   const repo = tmp();
-  for (const f of ["specs/J1.spec.mjs", "specs/J2.spec.mjs", "specs/README.md", "seams/s1.spec.mjs", "other/x.spec.mjs"]) {
+  for (const f of [
+    "specs/J1.spec.mjs",
+    "specs/J2.spec.mjs",
+    "specs/README.md",
+    "seams/s1.spec.mjs",
+    "other/x.spec.mjs"
+  ]) {
     mkdirSync(path.dirname(path.join(repo, "journeys", f)), { recursive: true });
     writeFileSync(path.join(repo, "journeys", f), "");
   }
-  const names = (list) => list.map((f) => path.relative(path.join(repo, "journeys"), f));
+  const names = list => list.map(f => path.relative(path.join(repo, "journeys"), f));
   assert.deepEqual(names(findSpecs([], repo)), ["specs/J1.spec.mjs", "specs/J2.spec.mjs", "seams/s1.spec.mjs"]);
   assert.deepEqual(names(findSpecs(["J2"], repo)), ["specs/J2.spec.mjs"]);
   assert.deepEqual(names(findSpecs([path.join(repo, "journeys", "other")], repo)), ["other/x.spec.mjs"]);
@@ -170,8 +193,17 @@ test("the runner finds the spec files of both folders, a journey by number, a fo
 });
 
 test("the stand-ins listen on 127.0.0.1, refuse without the key, stop and start on the same address", async () => {
-  const ai = await aiStandIn({ key: "invented-key-unit", model: "invented-model-unit", answers: { "read-need": { title: "Invented title" } } });
-  const ask = (key) => fetch(`${ai.url}/v1/chat/completions`, { method: "POST", headers: key ? { authorization: `Bearer ${key}` } : {}, body: JSON.stringify({ messages: [{ role: "user", content: "read-need" }] }) });
+  const ai = await aiStandIn({
+    key: "invented-key-unit",
+    model: "invented-model-unit",
+    answers: { "read-need": { title: "Invented title" } }
+  });
+  const ask = key =>
+    fetch(`${ai.url}/v1/chat/completions`, {
+      method: "POST",
+      headers: key ? { authorization: `Bearer ${key}` } : {},
+      body: JSON.stringify({ messages: [{ role: "user", content: "read-need" }] })
+    });
   assert.equal((await ask(null)).status, 401);
   const ok = await (await ask("invented-key-unit")).json();
   assert.deepEqual(JSON.parse(ok.choices[0].message.content), { title: "Invented title" });
@@ -194,7 +226,8 @@ test("a test's scratch database is named after the runner's process and a tag", 
   try {
     assert.match(scratchName("ms_scratch_har_", "c1-T0ab"), /^ms_scratch_har_\d{12}_4242_c1t0ab$/);
   } finally {
-    if (before === undefined) delete process.env.JOURNEYS_RUNNER_PID; else process.env.JOURNEYS_RUNNER_PID = before;
+    if (before === undefined) delete process.env.JOURNEYS_RUNNER_PID;
+    else process.env.JOURNEYS_RUNNER_PID = before;
   }
 });
 
@@ -211,7 +244,7 @@ test("plant.doc's versions are read from the page's own source, and follow when 
   const { cpSync } = await import("node:fs");
   cpSync(pub, path.join(root, "public"), { recursive: true });
   const f = path.join(root, "public", "app", "_data", "data.js");
-  writeFileSync(f, readFileSync(f, "utf8").replace(/window\.DATA_VERSION\s*=\s*\d+/, "window.DATA_VERSION = 7"));
+  writeFileSync(f, readFileSync(f, "utf8").replace(/\bDATA_VERSION\s*=\s*\d+/, "DATA_VERSION = 7"));
   const moved = pageVersions(root);
   assert.equal(moved.dataVersion, 7);
   assert.equal(moved.get("x.needs"), "1.7");
@@ -224,4 +257,11 @@ test("a scratch database name has the prefix, and only this machine is reached",
   assert.doesNotThrow(() => assertLocal("postgres://u@127.0.0.1:5432/x"));
   assert.throws(() => assertLocal("postgres://u@db.example.com:5432/x"), /not this machine/);
   assert.throws(() => assertLocal("not a url"), /not a valid URL/);
+});
+
+test("plant reads the people document's shape from the page's data file, a module that main.js starts", async () => {
+  const { pageDataShape } = await import("./plant.mjs");
+  const D = pageDataShape();
+  for (const part of ["note", "need", "criteria", "people"]) assert.ok(part in D, `the data file's ${part}`);
+  assert.ok(Array.isArray(D.people) && D.people.length > 0, "the page's people");
 });

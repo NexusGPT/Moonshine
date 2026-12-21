@@ -18,9 +18,16 @@ export async function readAccountStates({ memberId, accounts } = {}, env = proce
   for (const row of own) {
     if (!row.unipileAccountId || fetched.has(row.unipileAccountId)) continue;
     try {
-      const account = await callUnipile(`/api/v1/accounts/${encodeURIComponent(row.unipileAccountId)}`, { label: `the state of your ${row.product} account` }, env);
+      const account = await callUnipile(
+        `/api/v1/accounts/${encodeURIComponent(row.unipileAccountId)}`,
+        { label: `the state of your ${row.product} account` },
+        env
+      );
       if (account.id !== row.unipileAccountId) {
-        throw new UnipileAdapterError("internal", `Unipile answered the state of your ${row.product} account with another account`);
+        throw new UnipileAdapterError(
+          "internal",
+          `Unipile answered the state of your ${row.product} account with another account`
+        );
       }
       fetched.set(row.unipileAccountId, account);
     } catch (err) {
@@ -28,7 +35,7 @@ export async function readAccountStates({ memberId, accounts } = {}, env = proce
       else throw err;
     }
   }
-  return own.map((row) => {
+  return own.map(row => {
     const mapped = row.unipileAccountId
       ? mapAccountState(fetched.get(row.unipileAccountId), row.product)
       : { state: "not connected", vendorStatus: null, reason: "Never signed in" };

@@ -2,4 +2,8 @@
    Its contract test must fail and name search(). Never named in a settings file. */
 import base from "../../people-search/index.mjs";
 
-export default { ...base, label: "Planted people-search (people-search-wrong-shape)", search: async () => ({ people: "none", total: 0, next: null }) };
+export default {
+  ...base,
+  label: "Planted people-search (people-search-wrong-shape)",
+  search: async () => ({ people: "none", total: 0, next: null })
+};

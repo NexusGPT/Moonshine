@@ -13,7 +13,11 @@ test("browser check: a failing statement is counted by its table", async ({ app,
     expect(rows[0].t, "browser check: the table is gone").toBeNull();
   });
   await step("SELF#2", "asks the app for a screen that reads the table", async () => {
-    const headers = { "x-vibe-auth-via": "session", "x-vibe-user-id": "user_invented_1", "x-vibe-user-email": "invented@example.com" };
+    const headers = {
+      "x-vibe-auth-via": "session",
+      "x-vibe-user-id": "user_invented_1",
+      "x-vibe-user-email": "invented@example.com"
+    };
     const res = await fetch(`${app.url}/api/screens/needs`, { headers });
     console.log(`screen needs: HTTP ${res.status}`);
     expect(res.status, "browser check: the app answers with an error, not 200").not.toBe(200);

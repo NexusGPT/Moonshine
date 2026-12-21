@@ -16,7 +16,13 @@
   },
   "expected": {
     "texts": [
-      { "id": "tool", "level": null, "add": "Has used Zendesk to run a support queue.", "why": "Three reasons name Zendesk as a gap.", "from": ["no Zendesk", "Zendesk either", "used Zendesk"] }
+      {
+        "id": "tool",
+        "level": null,
+        "add": "Has used Zendesk to run a support queue.",
+        "why": "Three reasons name Zendesk as a gap.",
+        "from": ["no Zendesk", "Zendesk either", "used Zendesk"]
+      }
     ],
     "added": []
   }

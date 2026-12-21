@@ -27,9 +27,17 @@ const JPG = OUT.replace(/\.png$/i, ".jpg");
 function cachedShell() {
   const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(os.homedir(), "Library", "Caches", "ms-playwright");
   if (!existsSync(cache)) return undefined;
-  const shells = readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")).sort().reverse();
+  const shells = readdirSync(cache)
+    .filter(d => d.startsWith("chromium_headless_shell-"))
+    .sort()
+    .reverse();
   for (const d of shells) {
-    for (const arch of ["chrome-headless-shell-mac-arm64", "chrome-headless-shell-mac-x64", "chrome-headless-shell-linux", "chrome-headless-shell-linux64"]) {
+    for (const arch of [
+      "chrome-headless-shell-mac-arm64",
+      "chrome-headless-shell-mac-x64",
+      "chrome-headless-shell-linux",
+      "chrome-headless-shell-linux64"
+    ]) {
       const exe = path.join(cache, d, arch, "chrome-headless-shell");
       if (existsSync(exe)) return exe;
     }
@@ -67,17 +75,25 @@ try {
   const photoOk = await page.evaluate(async () => {
     const img = new Image();
     img.src = "jar-stone.jpg";
-    try { await img.decode(); return img.naturalWidth > 0; } catch { return false; }
+    try {
+      await img.decode();
+      return img.naturalWidth > 0;
+    } catch {
+      return false;
+    }
   });
   if (!photoOk) throw new Error("the photograph did not load from docs/assets/readme/jar-stone.jpg");
   await page.screenshot({ path: OUT, type: "png", clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
   const { width, height } = pngSize(OUT);
   const bytes = statSync(OUT).size;
   console.log(`banner: wrote ${path.relative(ROOT, OUT)}, ${bytes} bytes, ${width} by ${height}`);
-  if (width !== WIDTH || height !== HEIGHT) throw new Error(`the picture is ${width} by ${height}, not ${WIDTH} by ${HEIGHT}`);
+  if (width !== WIDTH || height !== HEIGHT)
+    throw new Error(`the picture is ${width} by ${height}, not ${WIDTH} by ${HEIGHT}`);
   if (bytes > LIMIT) {
     await page.screenshot({ path: JPG, type: "jpeg", quality: 88, clip: { x: 0, y: 0, width: WIDTH, height: HEIGHT } });
-    console.log(`banner: the PNG is over ${LIMIT} bytes; wrote ${path.relative(ROOT, JPG)}, ${statSync(JPG).size} bytes, quality 88`);
+    console.log(
+      `banner: the PNG is over ${LIMIT} bytes; wrote ${path.relative(ROOT, JPG)}, ${statSync(JPG).size} bytes, quality 88`
+    );
   }
 } catch (e) {
   console.log(`banner: ${e.message}`);

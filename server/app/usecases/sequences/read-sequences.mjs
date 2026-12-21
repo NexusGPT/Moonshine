@@ -38,22 +38,38 @@ select me.id as member_id, me.name, me.team_id,
 from me`;
 
 export async function readSequences(db, { userId, now }) {
-  const { rows: [r] } = await db.query(SQL, [userId, now.toISOString(), TIME_ZONE]);
+  const {
+    rows: [r]
+  } = await db.query(SQL, [userId, now.toISOString(), TIME_ZONE]);
   if (!r) return null;
-  const rows = r.rows.map((x) => ({
-    ...head(x.head), steps: x.steps, peopleIn: Number(x.peopleIn), active: Number(x.active),
+  const rows = r.rows.map(x => ({
+    ...head(x.head),
+    steps: x.steps,
+    peopleIn: Number(x.peopleIn),
+    active: Number(x.active),
     replyRate: { replied: Number(x.replied), of: Number(x.peopleIn) },
-    nextDue: x.nextDue ? { at: x.nextDue.at, personName: x.nextDue.personName, count: Number(x.nextDue.count) } : null,
+    nextDue: x.nextDue ? { at: x.nextDue.at, personName: x.nextDue.personName, count: Number(x.nextDue.count) } : null
   }));
-  const by = (st) => rows.filter((x) => x.status === st).length;
+  const by = st => rows.filter(x => x.status === st).length;
   return {
     teamId: r.teamId,
     payload: {
       me: { memberId: r.memberId, name: r.name },
       counts: { all: rows.length, published: by("published"), paused: by("paused"), draft: by("draft") },
       peopleInSequences: Number(r.peopleIn),
-      dueToday: r.dueToday.map((d) => ({ person: personFacts(d.person), sequenceId: d.sequenceId, sequenceLabel: head(d.head).label, step: d.step, channel: d.channel, draftId: d.draftId, dueAt: d.dueAt })),
-      rows, templates: r.templates, wait: WAIT, stopsWhen: SAY.stopsWhen,
-    },
+      dueToday: r.dueToday.map(d => ({
+        person: personFacts(d.person),
+        sequenceId: d.sequenceId,
+        sequenceLabel: head(d.head).label,
+        step: d.step,
+        channel: d.channel,
+        draftId: d.draftId,
+        dueAt: d.dueAt
+      })),
+      rows,
+      templates: r.templates,
+      wait: WAIT,
+      stopsWhen: SAY.stopsWhen
+    }
   };
 }

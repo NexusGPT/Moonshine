@@ -13,42 +13,141 @@ const ROW0 = ".o01tb.ppl [data-t-row] >> nth=0";
 const TICK0 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=0`; // a Sourced row (the seed click test takes the same)
 const TICK1 = `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-tick] >> nth=1`;
 const L = {
-  needsList:    ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
-  needCard:     [".o01nc", "o01-needs", "drive-need.mjs:36"],
-  row:          [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
-  tick:         ["[data-t-tick]", V, "drive-need.mjs:76"],
-  markSelected: [`[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`, V, "screen-need.js:725", "after: a row is ticked", TICK0],
-  bulkSkip:     ["[data-s-bskip]", V, "screen-need.js:725", "after: a row is ticked", TICK0],
-  statusCell:   [".o01tb.ppl [data-t-row] .o01stt", V, "drive-need.mjs:21"],
-  name:         [".o01tb.ppl [data-t-row] .who .t", V, "drive-need.mjs:62"],
-  popup:        ["[data-rs-pop]", V, "reason.js:169", "after: Mark as selected is clicked on a ticked row", [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupLayer:   [".o01ov.o01rs-ov", V, "reason.js:169; its darkening and blur on its ::backdrop, screen.css:1090", "after: Mark as selected is clicked on a ticked row", [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupHead:    ["[data-rs-pop] .o01rs-dh b", V, "drive-need-reasons.mjs:141", "after: Mark as selected is clicked on a ticked row", [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupLine:    ["[data-rs-pop] [data-rs-ln]", V, "drive-need-reasons.mjs:152", "after: Mark as selected is clicked on a ticked row", [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupAll:     ["[data-rs-pop] [data-rs-all] input", V, "drive-need-reasons.mjs:153", "after: two rows are ticked", [TICK0, TICK1, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupSave:    ["[data-rs-pop] [data-rs-ok]", V, "drive-need-reasons.mjs:154", "after: Mark as selected is clicked on a ticked row", [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]],
-  popupIn:      ["[data-rs-pop] [data-rs-in]", V, "drive-need-reasons.mjs:143", "after: the status menu of a row, Selected", [`.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-menu^="st:"] >> nth=0`, `[data-t-cedit="status"][data-v="${STAGES[1]}"]`]],
-  popupMenu:    ["[data-rs-menu] [data-rs-mi]", V, "drive-need-reasons.mjs:146", "after: a word is typed in the reason line"],
-  popupToken:   ["[data-rs-pop] .o01rs-tk", V, "drive-need-reasons.mjs:147", "after: a criterion is picked in the reason line"],
-  panel:        ["aside.o01pn.person", V, "drive-need.mjs:62", "after: a click on a person's name", ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"],
-  panelLine:    ["aside.o01pn.person [data-s-rsline] [data-rs-line]", V, "drive-need-reasons.mjs:180", "after: key s in the panel", ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"],
-  panelCrit:    ["aside.o01pn.person .o01cr[data-s-crow]", V, "drive-need-reasons.mjs:181", "after: a click on a person's name", ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"],
-  panelSave:    ["[data-s-rssave]", V, "drive-need-reasons.mjs:180", "after: key s in the panel"],
-  panelExpand:  ['aside.o01pn.person [data-go="o01-profile"]', V, "drive-need.mjs:65", "after: a click on a person's name", ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"],
-  profSelect:   ["[data-pf-select]", "o01-profile&p=2", "drive-need-reasons.mjs:190"],
-  profReason:   ["[data-pf-rs] [data-rs-in]", "o01-profile&p=2", "drive-need-reasons.mjs:190", "after: Select is clicked in the profile", "[data-pf-select]"],
-  skipPill:     ["[data-s-pskip]", V, "screen-need.js:325", "after: a person is skipped"],
-  suggestions:  ["[data-ned-sug]", V, "need-doc.js:698", "after: five choices exist (the block shows from five on)"],
-  sugAccept:    ["[data-ned-sugok]", V, "drive-need-reasons.mjs:117", "after: five choices exist (the block shows from five on)"],
-  sugRefuse:    ["[data-ned-sugno]", V, "drive-need-doc.mjs", "after: five choices exist (the block shows from five on)"],
-  briefTab:     ['[data-s-tab="brief"]', V, "drive-need-6a.mjs"],
-  funnelNum:    [".o01fc .num", V, "drive-need.mjs:107"],
+  needsList: ['a.lnk[data-go="o01-needs"]', "o01-home", "screen.js:90"],
+  needCard: [".o01nc", "o01-needs", "drive-need.mjs:36"],
+  row: [".o01tb.ppl [data-t-row]", V, "drive-need.mjs:20"],
+  tick: ["[data-t-tick]", V, "drive-need.mjs:76"],
+  markSelected: [
+    `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`,
+    V,
+    "screen-need.js:725",
+    "after: a row is ticked",
+    TICK0
+  ],
+  bulkSkip: ["[data-s-bskip]", V, "screen-need.js:725", "after: a row is ticked", TICK0],
+  statusCell: [".o01tb.ppl [data-t-row] .o01stt", V, "drive-need.mjs:21"],
+  name: [".o01tb.ppl [data-t-row] .who .t", V, "drive-need.mjs:62"],
+  popup: [
+    "[data-rs-pop]",
+    V,
+    "reason.js:169",
+    "after: Mark as selected is clicked on a ticked row",
+    [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupLayer: [
+    ".o01ov.o01rs-ov",
+    V,
+    "reason.js:169; its darkening and blur on its ::backdrop, screen.css:1090",
+    "after: Mark as selected is clicked on a ticked row",
+    [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupHead: [
+    "[data-rs-pop] .o01rs-dh b",
+    V,
+    "drive-need-reasons.mjs:141",
+    "after: Mark as selected is clicked on a ticked row",
+    [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupLine: [
+    "[data-rs-pop] [data-rs-ln]",
+    V,
+    "drive-need-reasons.mjs:152",
+    "after: Mark as selected is clicked on a ticked row",
+    [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupAll: [
+    "[data-rs-pop] [data-rs-all] input",
+    V,
+    "drive-need-reasons.mjs:153",
+    "after: two rows are ticked",
+    [TICK0, TICK1, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupSave: [
+    "[data-rs-pop] [data-rs-ok]",
+    V,
+    "drive-need-reasons.mjs:154",
+    "after: Mark as selected is clicked on a ticked row",
+    [TICK0, `[data-t-bedit="status"][data-v="${STAGES[1]}"][data-s-keep]`]
+  ],
+  popupIn: [
+    "[data-rs-pop] [data-rs-in]",
+    V,
+    "drive-need-reasons.mjs:143",
+    "after: the status menu of a row, Selected",
+    [
+      `.o01tb.ppl [data-t-row]:has(.o01stt:text-is("${STAGES[0]}")) [data-t-menu^="st:"] >> nth=0`,
+      `[data-t-cedit="status"][data-v="${STAGES[1]}"]`
+    ]
+  ],
+  popupMenu: [
+    "[data-rs-menu] [data-rs-mi]",
+    V,
+    "drive-need-reasons.mjs:146",
+    "after: a word is typed in the reason line"
+  ],
+  popupToken: [
+    "[data-rs-pop] .o01rs-tk",
+    V,
+    "drive-need-reasons.mjs:147",
+    "after: a criterion is picked in the reason line"
+  ],
+  panel: [
+    "aside.o01pn.person",
+    V,
+    "drive-need.mjs:62",
+    "after: a click on a person's name",
+    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+  ],
+  panelLine: [
+    "aside.o01pn.person [data-s-rsline] [data-rs-line]",
+    V,
+    "drive-need-reasons.mjs:180",
+    "after: key s in the panel",
+    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+  ],
+  panelCrit: [
+    "aside.o01pn.person .o01cr[data-s-crow]",
+    V,
+    "drive-need-reasons.mjs:181",
+    "after: a click on a person's name",
+    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+  ],
+  panelSave: ["[data-s-rssave]", V, "drive-need-reasons.mjs:180", "after: key s in the panel"],
+  panelExpand: [
+    'aside.o01pn.person [data-go="o01-profile"]',
+    V,
+    "drive-need.mjs:65",
+    "after: a click on a person's name",
+    ".o01tb.ppl [data-t-row] >> nth=2 >> .who .t"
+  ],
+  profSelect: ["[data-pf-select]", "o01-profile&p=2", "drive-need-reasons.mjs:190"],
+  profReason: [
+    "[data-pf-rs] [data-rs-in]",
+    "o01-profile&p=2",
+    "drive-need-reasons.mjs:190",
+    "after: Select is clicked in the profile",
+    "[data-pf-select]"
+  ],
+  skipPill: ["[data-s-pskip]", V, "screen-need.js:325", "after: a person is skipped"],
+  suggestions: ["[data-ned-sug]", V, "need-doc.js:698", "after: five choices exist (the block shows from five on)"],
+  sugAccept: [
+    "[data-ned-sugok]",
+    V,
+    "drive-need-reasons.mjs:117",
+    "after: five choices exist (the block shows from five on)"
+  ],
+  sugRefuse: ["[data-ned-sugno]", V, "drive-need-doc.mjs", "after: five choices exist (the block shows from five on)"],
+  briefTab: ['[data-s-tab="brief"]', V, "drive-need-6a.mjs"],
+  funnelNum: [".o01fc .num", V, "drive-need.mjs:107"]
 };
 /* L:end */
-const sel = (k) => L[k][0];
+const sel = k => L[k][0];
 
 // T14: an action waits inside an expect with the step's message, so a missing part shows that message, never a bare time-out.
-const hit = async (loc, m, method, ...args) => { await (method === "setInputFiles" ? expect(loc, m).toBeAttached() : expect(loc, m).toBeVisible()); await loc[method](...args); };
+const hit = async (loc, m, method, ...args) => {
+  await (method === "setInputFiles" ? expect(loc, m).toBeAttached() : expect(loc, m).toBeVisible());
+  await loc[method](...args);
+};
 
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 
@@ -59,27 +158,74 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   const needUid = `need-${n1}`;
   /* the need as the page stores one: its people by id in "added", each with the step stored with the add (a.s: P01 and P02
      Selected, P03 and P04 Contacted, the others Sourced; screen-need.js:410-412), its criteria where the page's writer keeps them */
-  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
-  await plant.doc("x.needs", await plant.criteria([{ uid: needUid, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", own: ["Ilse Marvent"], closes: "2027-03-31", state: "searching", mine: true, found: 10, note: "invented record for journey J22",
-    added: people.map((p, i) => ({ id: p.id, s: i < 2 ? 1 : i < 4 ? 2 : 0 })),
-    crit: [crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)],
-    critOK: { at: "2026-12-01T09:00:00.000Z", by: "Ilse Marvent" } }])); // the criteria confirmed, as confirmCrit stores it (data.js:465): the people are scored
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced" })) });
-  const row = (p) => page.locator(sel("row")).filter({ hasText: p.name }).first();
+  const crit = (id, name, w) => ({
+    id,
+    name,
+    must: false,
+    w,
+    def: `${name} (invented definition)`,
+    assess: [`Read ${name} (invented rule)`],
+    keys: []
+  });
+  await plant.doc(
+    "x.needs",
+    await plant.criteria([
+      {
+        uid: needUid,
+        need: "Data engineer",
+        client: "Brivane Group",
+        clientTeam: "Data platform",
+        own: ["Ilse Marvent"],
+        closes: "2027-03-31",
+        state: "searching",
+        mine: true,
+        found: 10,
+        note: "invented record for journey J22",
+        added: people.map((p, i) => ({ id: p.id, s: i < 2 ? 1 : i < 4 ? 2 : 0 })),
+        crit: [crit("c1", "Data pipelines", 50), crit("c2", "Cloud platforms", 30), crit("c3", "Mentoring", 20)],
+        critOK: { at: "2026-12-01T09:00:00.000Z", by: "Ilse Marvent" }
+      }
+    ])
+  ); // the criteria confirmed, as confirmCrit stores it (data.js:465): the people are scored
+  await plant.data({
+    invented: true,
+    people: people.map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      headline: p.headline,
+      email: p.email,
+      score: SCORES[i],
+      stage: "Sourced"
+    }))
+  });
+  const row = p => page.locator(sel("row")).filter({ hasText: p.name }).first();
   const popup = () => page.locator(sel("popup"));
   const panel = () => page.locator(sel("panel"));
   /* the page keys a need by its id, else "<client>|<need>" (screen-need.js:50, NKEY), and stores its choices under
      "choices.<that key, lower case, every other sign a dash>.<n>" (reason.js:25-26 and :34) */
   const choiceKey = "Brivane Group|Data engineer".toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
   // the choices stored for the need, one entry per choice: a document holds up to 50 of them, in the envelope { v, d: [...] }
-  const choices = async () => (await plant.sql("select key, value from app_state where key ~ $1 order by key", [`^choices\\.${choiceKey.replace(/[.]/g, "\\.")}\\.[0-9]+$`]))
-    .flatMap((r) => (Array.isArray(r.value?.d) ? r.value.d : []).map((c) => ({ key: r.key, value: c })));
+  const choices = async () =>
+    (
+      await plant.sql("select key, value from app_state where key ~ $1 order by key", [
+        `^choices\\.${choiceKey.replace(/[.]/g, "\\.")}\\.[0-9]+$`
+      ])
+    ).flatMap(r => (Array.isArray(r.value?.d) ? r.value.d : []).map(c => ({ key: r.key, value: c })));
   // waits until the database holds n choices: the page's store writes 0.4 s after the last change (store.js:7)
   const stored = (n, msg) => expect.poll(async () => (await choices()).length, { message: msg }).toBe(n);
   // status home (docs/DATA-MAP.md, rule T7): the people document `data`, the person's marks per need ("o01st"); never the table pipeline_entry
-  const stepHome = async (p) => {
+  const stepHome = async p => {
     const d = (await plant.sql("select value from app_state where key = 'data'"))[0]?.value;
-    const find = (o) => { if (o && typeof o === "object") { if (o.id === p.id) return o; for (const v of Object.values(o)) { const r = find(v); if (r) return r; } } return null; };
+    const find = o => {
+      if (o && typeof o === "object") {
+        if (o.id === p.id) return o;
+        for (const v of Object.values(o)) {
+          const r = find(v);
+          if (r) return r;
+        }
+      }
+      return null;
+    };
     const person = find(d);
     return person ? Object.values(person.o01st ?? {}).filter(Number.isFinite) : [];
   };
@@ -87,8 +233,16 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
   const tick = (p, m) => hit(row(p).locator("[data-t-tick]"), m, "check");
   /* "Mark as selected" keeps the ticks (data-s-keep, screen-table.js:492) and a reload keeps them too (ui.table): the bar's "Clear"
      drops them first, so the skip is of this one person only */
-  const untick = async (m) => { const clear = page.locator("[data-t-untick]"); if (await clear.count()) await hit(clear.first(), m, "click"); await expect(page.locator(".o01tb.ppl [data-t-tick]:checked"), m).toHaveCount(0); };
-  const openSkip = async (p, m) => { await untick(m); await tick(p, m); await hit(page.locator(sel("bulkSkip")), m, "click"); }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
+  const untick = async m => {
+    const clear = page.locator("[data-t-untick]");
+    if (await clear.count()) await hit(clear.first(), m, "click");
+    await expect(page.locator(".o01tb.ppl [data-t-tick]:checked"), m).toHaveCount(0);
+  };
+  const openSkip = async (p, m) => {
+    await untick(m);
+    await tick(p, m);
+    await hit(page.locator(sel("bulkSkip")), m, "click");
+  }; // signed J22.2: tick the row, then "Skip" in the bar (screen-need.js:725)
   let proposed = null;
 
   // runner part L3: signed in as the cast account R1. Not called before the part exists, so the journey's planned red-first step stays the first failure today;
@@ -107,7 +261,10 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     for (const p of [p05, p06]) await tick(p, m);
     await hit(page.locator(sel("markSelected")), m, "click"); // "Mark as selected" in the bar of the ticked
     await expect(popup(), m).toBeVisible();
-    const layer = await page.locator(sel("popupLayer")).evaluate((e) => { const c = getComputedStyle(e, "::backdrop"); return { blur: c.backdropFilter || c.webkitBackdropFilter, bg: c.backgroundColor }; });
+    const layer = await page.locator(sel("popupLayer")).evaluate(e => {
+      const c = getComputedStyle(e, "::backdrop");
+      return { blur: c.backdropFilter || c.webkitBackdropFilter, bg: c.backgroundColor };
+    });
     expect(layer.blur, m + " (the page behind is blurred)").toMatch(/blur/);
     expect(layer.bg, m + " (and darkened)").toMatch(/rgba/);
     await expect(popup(), m).toContainText(p05.name);
@@ -128,12 +285,20 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     for (const p of [p05, p06]) await expect(row(p).locator(".o01stt"), m).toHaveText(STAGES[1]); // the reload check
     const found = await choices();
     expect(found.length, m + " (two choices stored)").toBe(2);
-    expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Strong pipeline work");
-    for (const p of [p05, p06]) await expect.poll(() => stepHome(p), { message: m + " (status home: the people document holds the person at " + STAGES[1] + ", step 1)" }).toContain(1); // read until the page's write has landed
+    expect(JSON.stringify(found.map(c => c.value)), m).toContain("Strong pipeline work");
+    for (const p of [p05, p06])
+      await expect
+        .poll(() => stepHome(p), {
+          message: m + " (status home: the people document holds the person at " + STAGES[1] + ", step 1)"
+        })
+        .toContain(1); // read until the page's write has landed
   });
 
   await step("J22#2", async () => {
-    expect(typeof app.signIn, "J22#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))").toBe("function");
+    expect(
+      typeof app.signIn,
+      "J22#2: needs the runner part L3: a page signed in as a cast account (app.signIn(page, account))"
+    ).toBe("function");
     const m = "J22: expected: a choice per person";
     expect((await choices()).length, m + " (2 choices before)").toBe(2);
     await openSkip(p10, m);
@@ -143,12 +308,15 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await expect(page.locator(sel("popupSave")), m).toBeEnabled();
     await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
-    await expect(row(p10).locator(".o01stt"), m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.js:326)").toContainText("Skipped");
+    await expect(
+      row(p10).locator(".o01stt"),
+      m + " (the row's status reads Skipped; the pill data-s-pskip is the side panel's, screen-need.js:326)"
+    ).toContainText("Skipped");
     await expect(row(p10), m).toContainText(/skipped/i);
     await stored(3, m + " (a third choice)");
     const found = await choices();
     expect(found.length, m + " (a third choice)").toBe(3);
-    expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Too junior for the team");
+    expect(JSON.stringify(found.map(c => c.value)), m).toContain("Too junior for the team");
   });
 
   await step("J22#3", async () => {
@@ -157,11 +325,17 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     // typing in the reason line offers the criteria of the need; a picked criterion becomes a token and empties the line (reason.js:142-144),
     // so the own words are typed after the pick
     await hit(page.locator(sel("popupIn")), m, "fill", "Cloud");
-    await expect(page.locator(sel("popupMenu")), m + " (the criteria of the need, good or weak for P09)").not.toHaveCount(0);
+    await expect(
+      page.locator(sel("popupMenu")),
+      m + " (the criteria of the need, good or weak for P09)"
+    ).not.toHaveCount(0);
     await expect(page.locator("[data-rs-menu]"), m).toContainText("Cloud platforms");
     await expect(page.locator("[data-rs-menu]"), m).toContainText(/New criterion/);
     // the sample-answer line: the app's one copy is AiBadge.badge (ai-badge.js:13, data-ai-sample), in the pop-up or its menu
-    await expect(page.locator("[data-rs-pop] [data-ai-sample]").or(page.getByText("Sample answer: no AI is connected")).first(), m + " (the sample-answer line)").toBeVisible();
+    await expect(
+      page.locator("[data-rs-pop] [data-ai-sample]").or(page.getByText("Sample answer: no AI is connected")).first(),
+      m + " (the sample-answer line)"
+    ).toBeVisible();
     await hit(page.locator(sel("popupMenu")).filter({ hasText: "Cloud platforms" }), m, "click");
     await expect(page.locator(sel("popupToken")), m).toContainText("Cloud platforms");
     await hit(page.locator(sel("popupIn")), m, "fill", "Wants remote only");
@@ -169,7 +343,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.keyboard.press("Enter"); // Save's key in the reason line (reason.js:151); the menu of criteria covers the button
     await expect(popup(), m + " (the pop-up closes on Save)").toHaveCount(0);
     await stored(4, m + " (the skip of P09 stored)");
-    const mine =(await choices()).map((c) => JSON.stringify(c.value)).find((t) => t.includes("Wants remote only"));
+    const mine = (await choices()).map(c => JSON.stringify(c.value)).find(t => t.includes("Wants remote only"));
     expect(mine, m + " (the skip of P09 is stored with the own words)").toBeTruthy();
     expect(mine, m).toContain("Cloud platforms");
     expect(mine.toLowerCase(), m).toContain("weak");
@@ -189,7 +363,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await stored(before + 1, m + " (one more choice)");
     const found = await choices();
     expect(found.length, m + " (one more choice)").toBe(before + 1);
-    expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Data pipelines");
+    expect(JSON.stringify(found.map(c => c.value)), m).toContain("Data pipelines");
   });
 
   await step("J22#5", async () => {
@@ -206,7 +380,7 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await stored(before + 1, m + " (one more choice)");
     const found = await choices();
     expect(found.length, m + " (one more choice)").toBe(before + 1);
-    expect(JSON.stringify(found.map((c) => c.value)), m).toContain("Salary above the range");
+    expect(JSON.stringify(found.map(c => c.value)), m).toContain("Salary above the range");
   });
 
   await step("J22#6", async () => {
@@ -233,14 +407,32 @@ test("J22: Give a reason with each Select and each Skip", async ({ page, app, id
     await page.reload();
     await expect(page.getByText(new RegExp(`${proposed}`)).first(), m).toBeVisible(); // the reload check
     // each read of what "Accept" saved is repeated until it holds (expect.poll): the page's store writes a moment after the change
-    const mineNow = async () => { const stored = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value; return (Array.isArray(stored) ? stored : stored.d).find((n) => n.uid === needUid); };
+    const mineNow = async () => {
+      const stored = (await plant.sql("select value from app_state where key = 'x.needs'"))[0]?.value;
+      return (Array.isArray(stored) ? stored : stored.d).find(n => n.uid === needUid);
+    };
     // where the page keeps a need's criteria (journeys/lib/plant.mjs criteria): n.cr { ids, so, S.w } on the need, each criterion whole in x.spec._add
     const cid = { "Data pipelines": "c1", "Cloud platforms": "c2", Mentoring: "c3" }[weightName];
     expect(cid, m + " (the weight line names a criterion of the need)").toBeTruthy();
-    await expect.poll(async () => Number((await mineNow()).cr?.S?.w?.[cid]), { message: m + " (x.needs holds the accepted weight)" }).toBe(Number(proposed));
+    await expect
+      .poll(async () => Number((await mineNow()).cr?.S?.w?.[cid]), {
+        message: m + " (x.needs holds the accepted weight)"
+      })
+      .toBe(Number(proposed));
     const mine = await mineNow();
-    expect(Object.values(mine.cr.S.w).reduce((a, v) => a + Number(v), 0), m + " (the weights still total 100)").toBe(100);
-    await expect.poll(async () => { const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value; return ((spec?.d ?? spec)?._add ?? []).filter((c) => (mine.cr.ids ?? []).includes(c.id)).map((c) => c.name); }, { message: m + " (the refused change is not applied)" }).not.toContain(refusedName);
+    expect(
+      Object.values(mine.cr.S.w).reduce((a, v) => a + Number(v), 0),
+      m + " (the weights still total 100)"
+    ).toBe(100);
+    await expect
+      .poll(
+        async () => {
+          const spec = (await plant.sql("select value from app_state where key = 'x.spec'"))[0]?.value;
+          return ((spec?.d ?? spec)?._add ?? []).filter(c => (mine.cr.ids ?? []).includes(c.id)).map(c => c.name);
+        },
+        { message: m + " (the refused change is not applied)" }
+      )
+      .not.toContain(refusedName);
     expect(mine.cr.ids, m + " (the refused change is not applied)").toHaveLength(3);
   });
 });

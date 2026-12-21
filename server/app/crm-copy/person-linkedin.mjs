@@ -27,11 +27,13 @@ const SAVE_SQL = `with held as (select 1 from crm_person where id = $1 and remov
     on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by returning 1)
   select (select count(*) from held)::int as held, (select url from cur) as old, (select count(*) from put)::int as written`;
 const DRY_SQL = `select exists (select 1 from crm_person where id = $1 and removed_at is null) as held, (select value->>'url' from app_state where key = $2) as old`;
-const TABLES_SQL = "select to_regclass('crm_person') is not null as copy, to_regclass('app_state') is not null as state";
-const DRY_NO_STATE_SQL = "select exists (select 1 from crm_person where id = $1 and removed_at is null) as held, null::text as old";
+const TABLES_SQL =
+  "select to_regclass('crm_person') is not null as copy, to_regclass('app_state') is not null as state";
+const DRY_NO_STATE_SQL =
+  "select exists (select 1 from crm_person where id = $1 and removed_at is null) as held, null::text as old";
 
 /** True when `s` is a real calendar day YYYY-MM-DD: "2026-02-31" is not (Date.parse rolls it over to 3 March). */
-export const isRealDay = (s) => {
+export const isRealDay = s => {
   if (typeof s !== "string" || !DAY.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
@@ -54,17 +56,30 @@ export async function savePersonLinkedin(db, { person, url, from, name, at } = {
   const key = PREFIX + person;
   if (dry) {
     let state = stateIsMade(db);
-    if (!state) { /* never throws on a database without app_state (or without the copy): no table, no link kept */
-      const { rows: [t] } = await db.query(TABLES_SQL);
+    if (!state) {
+      /* never throws on a database without app_state (or without the copy): no table, no link kept */
+      const {
+        rows: [t]
+      } = await db.query(TABLES_SQL);
       if (!t.copy) return { ok: false, reason: "no-person" };
       state = t.state;
     }
-    const { rows: [r] } = await db.query(state ? DRY_SQL : DRY_NO_STATE_SQL, state ? [person, key] : [person]);
+    const {
+      rows: [r]
+    } = await db.query(state ? DRY_SQL : DRY_NO_STATE_SQL, state ? [person, key] : [person]);
     if (!r.held) return { ok: false, reason: "no-person" };
-    return r.old === url ? { ok: true, already: true } : r.old ? { ok: true, replaced: true } : { ok: true, stored: true };
+    return r.old === url
+      ? { ok: true, already: true }
+      : r.old
+        ? { ok: true, replaced: true }
+        : { ok: true, stored: true };
   }
-  await ensureState(db); /* the table, once per database object (the save is the loader's, which may run before any server start) */
-  const { rows: [r] } = await db.query(SAVE_SQL, [person, key, JSON.stringify({ url, from, name, at }), url]);
+  await ensureState(
+    db
+  ); /* the table, once per database object (the save is the loader's, which may run before any server start) */
+  const {
+    rows: [r]
+  } = await db.query(SAVE_SQL, [person, key, JSON.stringify({ url, from, name, at }), url]);
   if (!r.held) return { ok: false, reason: "no-person" };
   if (r.old === url) return { ok: true, already: true };
   return r.old ? { ok: true, replaced: true } : { ok: true, stored: true };
@@ -86,7 +101,8 @@ export function withFileLink(sql, state) {
  * Used by the doubles check (doubles.mjs) and the contact rule of the similar search (routes/v3/similar.mjs): a refusal or a match, never
  * the input of a score, a search or an AI task.
  */
-export const matchLinkSql = (crmCol, idCol) => `coalesce(nullif(btrim(${crmCol}), ''), (select lf.value->>'url' from app_state lf where lf.key = '${PREFIX}' || ${idCol}))`;
+export const matchLinkSql = (crmCol, idCol) =>
+  `coalesce(nullif(btrim(${crmCol}), ''), (select lf.value->>'url' from app_state lf where lf.key = '${PREFIX}' || ${idCol}))`;
 
 /* The bounds of the kept links' keys on app_state's primary key: "@server/person-linkedin" <= key < "@server/person-linkedio". Both bounds
    end on a LETTER, so the range holds every key starting with PREFIX under any collation: the C order, and a linguistic one (fr_BE.UTF-8 on this
@@ -97,7 +113,8 @@ const KEY_TO = KEY_FROM.slice(0, -1) + String.fromCharCode(KEY_FROM.charCodeAt(K
  * SQL of every kept link, rows { id: "<kind>:<crmId>", url }: ONE range read on app_state's primary key (the kept links only, never a scan of
  * the table), for a match over the whole copy (the doubles check, doubles.mjs). The caller's database must hold app_state.
  */
-export const keptLinksSql = () => `select substr(lf.key, ${PREFIX.length + 1}) as id, lf.value->>'url' as url from app_state lf
+export const keptLinksSql =
+  () => `select substr(lf.key, ${PREFIX.length + 1}) as id, lf.value->>'url' as url from app_state lf
   where lf.key >= '${KEY_FROM}' and lf.key < '${KEY_TO}' and left(lf.key, ${PREFIX.length}) = '${PREFIX}'`;
 
 /** The link a copy route answers: CRM's own when CRM has one, else the stored file link. { linkedin, linkedinFrom: "crm" | "file" | null }. */

@@ -40,10 +40,16 @@ export const MAX_WRONG = 10;
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; /* no 0/O, 1/I/L: read aloud or typed from a screen */
 export const CODE_LENGTH = 12; /* 31^12, about 2^59 */
 
-const norm = (email) => String(email ?? "").trim().toLowerCase();
+const norm = email =>
+  String(email ?? "")
+    .trim()
+    .toLowerCase();
 /** The code as typed: upper case, without spaces or dashes. */
-export const normCode = (code) => String(code ?? "").toUpperCase().replace(/[\s-]+/g, "");
-export const hashCode = (code) => createHash("sha256").update(normCode(code)).digest("hex");
+export const normCode = code =>
+  String(code ?? "")
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+export const hashCode = code => createHash("sha256").update(normCode(code)).digest("hex");
 
 /** A new code, shown as three groups of four (XXXX-XXXX-XXXX). */
 export function newCode() {
@@ -59,7 +65,7 @@ export async function issueInvitationCode(tx, email) {
   await tx.query("delete from verification where identifier = $1", [INVITE_PREFIX + e]);
   await tx.query(
     `insert into verification (id, identifier, value, "expiresAt") values ($1, $2, $3, now() + make_interval(days => $4))`,
-    [`invite-${hashCode(newCode()).slice(0, 24)}`, INVITE_PREFIX + e, `h=${hashCode(code)};t=0;u=0`, CODE_DAYS],
+    [`invite-${hashCode(newCode()).slice(0, 24)}`, INVITE_PREFIX + e, `h=${hashCode(code)};t=0;u=0`, CODE_DAYS]
   );
   return code;
 }
@@ -79,7 +85,10 @@ const TAKE_SQL = `update verification v set value = regexp_replace(v.value, ';u=
 const WRONG_SQL = `update verification set value = regexp_replace(value, ';t=[0-9]+;', ';t=' || (substring(value from ';t=([0-9]+);')::int + 1) || ';')
   where identifier = $1 and value like '%;u=0'`;
 
-export function invitationCheck(db, { env = process.env, print = (line) => console.log(line), port, announce = true } = {}) {
+export function invitationCheck(
+  db,
+  { env = process.env, print = line => console.log(line), port, announce = true } = {}
+) {
   /* The setup code of this start: made now when the start listens beyond this machine; printed once when no account exists.
      announce: false (the real start, server/server.mjs): the question "is there an account" waits for mayJoin.announce(),
      which the start calls AFTER its database steps (round 3: on a fresh database the table "user" did not exist yet). */
@@ -90,14 +99,25 @@ export function invitationCheck(db, { env = process.env, print = (line) => conso
     code = newCode();
     setup = hashCode(code);
   }
-  const ask = () => (!wide || !code ? Promise.resolve() : Promise.resolve()
-    .then(() => db.query('select exists (select 1 from "user") as taken'))
-    .then((r) => {
-      if (r.rows[0].taken) { setup = null; return; }
-      print(`[sign-in] SETUP CODE of the first account (this start only; it dies at the first account): ${code}`);
-    })
-    .catch((e) => { setup = null; console.error(`[sign-in] the setup code was not made: ${e?.code ?? e?.name ?? "error"}`); })
-    .finally(() => { code = null; }));
+  const ask = () =>
+    !wide || !code
+      ? Promise.resolve()
+      : Promise.resolve()
+          .then(() => db.query('select exists (select 1 from "user") as taken'))
+          .then(r => {
+            if (r.rows[0].taken) {
+              setup = null;
+              return;
+            }
+            print(`[sign-in] SETUP CODE of the first account (this start only; it dies at the first account): ${code}`);
+          })
+          .catch(e => {
+            setup = null;
+            console.error(`[sign-in] the setup code was not made: ${e?.code ?? e?.name ?? "error"}`);
+          })
+          .finally(() => {
+            code = null;
+          });
   if (announce) ask();
 
   const mayJoin = async (email, { code } = {}) => {
@@ -105,7 +125,13 @@ export function invitationCheck(db, { env = process.env, print = (line) => conso
     if (!e) return false;
     const given = normCode(code);
     if (given) {
-      const r = await db.query(TAKE_SQL, [INVITE_PREFIX + e, `h=${hashCode(given)};t=%;u=0`, MAX_WRONG, PENDING_KIND, e]);
+      const r = await db.query(TAKE_SQL, [
+        INVITE_PREFIX + e,
+        `h=${hashCode(given)};t=%;u=0`,
+        MAX_WRONG,
+        PENDING_KIND,
+        e
+      ]);
       if (r.rows.length) return true;
     }
     await db.query(WRONG_SQL, [INVITE_PREFIX + e]);
@@ -118,12 +144,19 @@ export function invitationCheck(db, { env = process.env, print = (line) => conso
     const b = Buffer.from(hashCode(code), "hex");
     return a.length === b.length && timingSafeEqual(a, b);
   };
-  mayJoin.release = async (email) => {
-    await db.query("update verification set value = regexp_replace(value, ';u=1$', ';u=0') where identifier = $1", [INVITE_PREFIX + norm(email)]);
+  mayJoin.release = async email => {
+    await db.query("update verification set value = regexp_replace(value, ';u=1$', ';u=0') where identifier = $1", [
+      INVITE_PREFIX + norm(email)
+    ]);
   };
   mayJoin.done = async (email, kind) => {
-    if (kind === "first") { setup = null; return; }
-    await db.query("delete from verification where identifier = $1 and value like '%;u=1'", [INVITE_PREFIX + norm(email)]);
+    if (kind === "first") {
+      setup = null;
+      return;
+    }
+    await db.query("delete from verification where identifier = $1 and value like '%;u=1'", [
+      INVITE_PREFIX + norm(email)
+    ]);
   };
   /** The real start, after its database steps: print the setup code when no account exists (once). */
   mayJoin.announce = () => ask();
@@ -140,7 +173,7 @@ export async function bindInvitation(db, { accountId, email }) {
       where identity_kind = $3 and identity = $4
         and not exists (select 1 from member o where o.identity_kind = $2 and o.identity = $1)
       returning id`,
-    [String(accountId), IDENTITY_KIND, PENDING_KIND, e],
+    [String(accountId), IDENTITY_KIND, PENDING_KIND, e]
   );
   return r.rows[0]?.id ?? null;
 }

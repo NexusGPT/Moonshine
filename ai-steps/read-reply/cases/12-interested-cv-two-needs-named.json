@@ -25,9 +25,7 @@
     ],
     "channel": "email",
     "today": "2026-12-09",
-    "files": [
-      "CV, 1 page"
-    ]
+    "files": ["CV, 1 page"]
   },
   "expected": {
     "kind": "interested",

@@ -15,5 +15,5 @@ const SQL = `update sequence_enrolment e set stopped = 'replied', next_due_at = 
 
 export async function stopOnReply(q, { personId, memberId }) {
   const { rows } = await q.query(SQL, [personId, memberId]);
-  return { stopped: rows.map((r) => ({ id: r.id, sequenceId: r.sequenceId, before: null })) };
+  return { stopped: rows.map(r => ({ id: r.id, sequenceId: r.sequenceId, before: null })) };
 }

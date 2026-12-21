@@ -25,7 +25,10 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
     const hit = await reader.read(host).catch(() => null);
     if (hit === "not-public") return { picture: null, via: `the web site ${host} is not a public address: not read` };
     if (!hit) return { picture: null, via: `no icon found on the web site ${host}` };
-    return { picture: hit.picture, via: hit.from === "favicon" ? `the favicon of the web site ${host}` : `the icon named by the home page of ${host}` };
+    return {
+      picture: hit.picture,
+      via: hit.from === "favicon" ? `the favicon of the web site ${host}` : `the icon named by the home page of ${host}`
+    };
   }
 
   function kept(host) {
@@ -33,7 +36,7 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
     if (k && now() - k.at < CACHE_MS) return k.answer;
     if (k) cache.delete(host);
     if (pending.has(host)) return pending.get(host);
-    const p = answerFor(host).then((answer) => {
+    const p = answerFor(host).then(answer => {
       pending.delete(host);
       cache.set(host, { at: now(), answer });
       while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
@@ -55,7 +58,7 @@ export function makeSite({ get, lookup, now = () => Date.now() } = {}) {
       if (!host) return { picture: null, via: "the web site is not a public address: not read" };
       const answer = await kept(host);
       return { picture: answer.picture && { ...answer.picture }, via: answer.via };
-    },
+    }
   };
 }
 

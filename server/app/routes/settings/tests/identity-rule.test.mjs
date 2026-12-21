@@ -6,14 +6,18 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, call, CALLERS, SECRET } from "./_harness.mjs";
-import { settingsReadSchema, settingsAlertsReadSchema, onboardingReadSchema } from "../../../../../src/contracts/screens/api-settings.mjs";
+import {
+  settingsReadSchema,
+  settingsAlertsReadSchema,
+  onboardingReadSchema
+} from "../../../../../src/contracts/screens/api-settings.mjs";
 
 const NOW = new Date();
 const LENA = "member-lena";
 const READS = [
   ["/api/screens/settings", settingsReadSchema],
   ["/api/screens/settings-alerts", settingsAlertsReadSchema],
-  ["/api/screens/onboarding", onboardingReadSchema],
+  ["/api/screens/onboarding", onboardingReadSchema]
 ];
 let s;
 
@@ -28,7 +32,7 @@ after(async () => {
 });
 
 const get = (route, headers) => call(s.base, "GET", route, { headers });
-const dataOf = (r) => JSON.stringify(r.body?.data);
+const dataOf = r => JSON.stringify(r.body?.data);
 
 test("T2 a session person in the group reads each screen: 200, in its schema, one statement", async () => {
   for (const [route, schema] of READS) {
@@ -52,8 +56,11 @@ test("T1 the probe-door person reads each screen: 200 with the same data as that
 
 test("T3 a caller with no person is refused 401 on each screen, with no data", async () => {
   const nobody = {
-    none: CALLERS.none(), public: CALLERS.publicVia(), appTokenNoDoor: CALLERS.appTokenNoDoor(),
-    wrongSecret: CALLERS.door(LENA, `${SECRET}x`), notSampleRow: CALLERS.door("member-zz-nobody"),
+    none: CALLERS.none(),
+    public: CALLERS.publicVia(),
+    appTokenNoDoor: CALLERS.appTokenNoDoor(),
+    wrongSecret: CALLERS.door(LENA, `${SECRET}x`),
+    notSampleRow: CALLERS.door("member-zz-nobody")
   };
   for (const [route] of READS) {
     for (const [name, headers] of Object.entries(nobody)) {
@@ -68,7 +75,10 @@ test("T3 a caller with no person is refused 401 on each screen, with no data", a
 
 test("T4 the write actions take the probe-door person by the same rule (save-preference, set-onboarding-step)", async () => {
   const act = (name, body, headers) => call(s.base, "POST", `/api/actions/${name}`, { headers, body });
-  for (const [name, body] of [["save-preference", { signature: "Lena Marivaux, door test" }], ["set-onboarding-step", { step: 1, status: "done" }]]) {
+  for (const [name, body] of [
+    ["save-preference", { signature: "Lena Marivaux, door test" }],
+    ["set-onboarding-step", { step: 1, status: "done" }]
+  ]) {
     const refused = await act(name, body, CALLERS.none());
     assert.equal(refused.status, 401, `${name} with no person: ${JSON.stringify(refused.body)}`);
     const door = await act(name, body, CALLERS.door(LENA));
@@ -77,5 +87,9 @@ test("T4 the write actions take the probe-door person by the same rule (save-pre
     assert.equal(door.body.ok, true, name);
   }
   const read = await get("/api/screens/settings", CALLERS.session(LENA));
-  assert.equal(read.body.data.preference.signature, "Lena Marivaux, door test", "the door person's write landed on Lena's preference");
+  assert.equal(
+    read.body.data.preference.signature,
+    "Lena Marivaux, door test",
+    "the door person's write landed on Lena's preference"
+  );
 });

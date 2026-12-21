@@ -11,8 +11,15 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 /* The key files named here do not
    exist (a test that needs a key names its own invented one); any address outside 127.0.0.1 throws. This file drives the People Data Labs path: it names it. */
 process.env.APP_PEOPLE_VENDOR = "pdl";
-process.env.APP_PDL_KEY_FILE = new URL("./no-such-pdl-key-file", import.meta.url).pathname; process.env.APP_RENIDLY_KEY_FILE = new URL("./no-such-renidly-key-file", import.meta.url).pathname;
-{ const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
+process.env.APP_PDL_KEY_FILE = new URL("./no-such-pdl-key-file", import.meta.url).pathname;
+process.env.APP_RENIDLY_KEY_FILE = new URL("./no-such-renidly-key-file", import.meta.url).pathname;
+{
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init);
+    throw new Error("a test asked an outside address");
+  };
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FILE = process.env.PEOPLE_SEARCH_FILE || path.join(HERE, "people-search.mjs");
@@ -22,22 +29,44 @@ const { createAppRouter } = await import(pathToFileURL(path.join(HERE, "../../ro
 /* The fields of point 2 of the contract, written out here (not read from the module): a keyword is looked for in these and no other. */
 const FIELDS = ["job_title.text", "summary", "skills", "experience.title.name.text", "experience.summary"];
 const phrase = (f, w) => ({ match_phrase: { [f]: w } });
-const condition = (words) => ({ bool: { should: words.flatMap((w) => FIELDS.map((f) => phrase(f, w.toLowerCase()))) } });
+const condition = words => ({ bool: { should: words.flatMap(w => FIELDS.map(f => phrase(f, w.toLowerCase()))) } });
 
 /* A body as the page sends it (screen-searches.js pdlBody): the old keys plus fields. */
-const body = (fields, keys = {}) => ({ criteria: { titles: [], skills: [], locations: [], companies: [], languages: [], industries: [], keywords: [], yearsMin: null, ...keys, fields }, size: 5 });
+const body = (fields, keys = {}) => ({
+  criteria: {
+    titles: [],
+    skills: [],
+    locations: [],
+    companies: [],
+    languages: [],
+    industries: [],
+    keywords: [],
+    yearsMin: null,
+    ...keys,
+    fields
+  },
+  size: 5
+});
 /** The vendor query of a body, built as people-run.mjs builds it. */
-const runQuery = (b) => { const { c } = PS.criteriaOf(b); return PS.widenQuery(c, null, []); };
-const isKey = (clause) => JSON.stringify(clause).includes('"experience.summary"');
-const keyMust = (q) => q.bool.must.filter(isKey);
-const otherMust = (q) => q.bool.must.filter((c) => !isKey(c));
+const runQuery = b => {
+  const { c } = PS.criteriaOf(b);
+  return PS.widenQuery(c, null, []);
+};
+const isKey = clause => JSON.stringify(clause).includes('"experience.summary"');
+const keyMust = q => q.bool.must.filter(isKey);
+const otherMust = q => q.bool.must.filter(c => !isKey(c));
 
 const TENDER = ["tender", "appel d'offres", "aanbesteding"];
 const PROCURE = ["public procurement", "marchés publics", "overheidsopdrachten"];
 const PLACE_LANG = { loc: { inc: ["Belgium"] }, lang: { inc: ["Dutch", "French"] } };
 
 test("G1 two groups send two must conditions, one per group, and every other field its condition as today", () => {
-  const withGroups = runQuery(body({ ...PLACE_LANG, key: { inc: [...TENDER, ...PROCURE], groups: [TENDER, PROCURE] } }, { keywords: [...TENDER, ...PROCURE] }));
+  const withGroups = runQuery(
+    body(
+      { ...PLACE_LANG, key: { inc: [...TENDER, ...PROCURE], groups: [TENDER, PROCURE] } },
+      { keywords: [...TENDER, ...PROCURE] }
+    )
+  );
   assert.deepEqual(keyMust(withGroups), [condition(TENDER), condition(PROCURE)]);
   const without = runQuery(body({ ...PLACE_LANG }));
   assert.deepEqual(otherMust(withGroups), without.bool.must, "the place and language conditions are today's");
@@ -48,7 +77,7 @@ test("G1 two groups send two must conditions, one per group, and every other fie
 });
 
 test("G2 each keyword condition looks in the five fields of point 2 and in no other (groups, inc alone, left-out words)", () => {
-  const leafFields = (clauses) => [...new Set(clauses.map((c) => Object.keys(c.match_phrase)[0]))].sort();
+  const leafFields = clauses => [...new Set(clauses.map(c => Object.keys(c.match_phrase)[0]))].sort();
   const q = runQuery(body({ key: { inc: ["kubernetes"], groups: [["kubernetes", "k8s"]], exc: ["helpdesk"] } }));
   for (const c of keyMust(q)) {
     for (const leaf of c.bool.should) assert.deepEqual(Object.keys(leaf), ["match_phrase"], JSON.stringify(leaf));
@@ -57,7 +86,11 @@ test("G2 each keyword condition looks in the five fields of point 2 and in no ot
   const inc = runQuery(body({ key: { inc: ["kubernetes"] } }));
   assert.deepEqual(leafFields(keyMust(inc)[0].bool.should), [...FIELDS].sort());
   assert.deepEqual(leafFields(q.bool.must_not), [...FIELDS].sort());
-  assert.deepEqual(PS.FIELD_MAP.key.vendor.map((v) => v.split(" ")[0]), ["job_title", "summary", "skills", "experience.title.name", "experience.summary"], "the field map names the same five");
+  assert.deepEqual(
+    PS.FIELD_MAP.key.vendor.map(v => v.split(" ")[0]),
+    ["job_title", "summary", "skills", "experience.title.name", "experience.summary"],
+    "the field map names the same five"
+  );
 });
 
 test("G3 inc alone (no groups) gives ONE condition holding every keyword over the same fields", () => {
@@ -76,39 +109,59 @@ before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "app-groups-root-"));
   fs.symlinkSync(FILE, path.join(root, "people-search.mjs"));
   for (const k of ["APP_PDL_LIVE_FILE", "APP_PDL_KEY_FILE", "APP_PDL_LIVE", "APP_PDL_KEY"]) saved[k] = process.env[k];
-  fs.writeFileSync(path.join(root, "pdl.live"), ""); fs.writeFileSync(path.join(root, "pdl.key"), "invented-groups-key");
-  process.env.APP_PDL_LIVE_FILE = path.join(root, "pdl.live"); process.env.APP_PDL_KEY_FILE = path.join(root, "pdl.key");
-  delete process.env.APP_PDL_LIVE; delete process.env.APP_PDL_KEY;
+  fs.writeFileSync(path.join(root, "pdl.live"), "");
+  fs.writeFileSync(path.join(root, "pdl.key"), "invented-groups-key");
+  process.env.APP_PDL_LIVE_FILE = path.join(root, "pdl.live");
+  process.env.APP_PDL_KEY_FILE = path.join(root, "pdl.key");
+  delete process.env.APP_PDL_LIVE;
+  delete process.env.APP_PDL_KEY;
   globalThis.fetch = async (u, init) => {
     if (String(u) !== PS.VENDOR_URL) return realFetch(u, init);
     sent.push(JSON.parse(init.body));
-    return { ok: false, status: 404, text: async () => JSON.stringify({ status: 404, error: { type: "not_found", message: "none" } }) };
+    return {
+      ok: false,
+      status: 404,
+      text: async () => JSON.stringify({ status: 404, error: { type: "not_found", message: "none" } })
+    };
   };
   const router = await createAppRouter({ db: null, twin: false, roots: [root] });
   assert.deepEqual(router.report().failed, [], "people-search.mjs loads in the router");
   server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(async () => {
   globalThis.fetch = realFetch;
-  for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
-  if (server) await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+  for (const [k, v] of Object.entries(saved)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  if (server)
+    await new Promise(r => {
+      server.closeAllConnections();
+      server.close(r);
+    });
   if (root) fs.rmSync(root, { recursive: true, force: true });
 });
-const search = async (b) => {
+const search = async b => {
   sent.length = 0;
-  const r = await realFetch(`${base}/api/v3/people-search`, { method: "POST", headers: { "content-type": "application/json", "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" }, body: JSON.stringify(b) });
+  const r = await realFetch(`${base}/api/v3/people-search`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" },
+    body: JSON.stringify(b)
+  });
   return { status: r.status, json: await r.json(), query: sent[0] ? sent[0].query : null };
 };
-
-
 
 test("G6 titles stay a must, unchanged, beside groups; a search with groups and no title has no title condition", () => {
   const titled = runQuery(body({ titles: { inc: ["Bid manager"] }, key: { groups: [TENDER, PROCURE] } }));
   const titleOnly = runQuery(body({ titles: { inc: ["Bid manager"] } }));
   assert.deepEqual(otherMust(titled), titleOnly.bool.must, "the title condition is today's");
-  assert.deepEqual(titled.bool.must[0], phrase("job_title.text", "bid manager"), "the title is the first must, a phrase on the title");
+  assert.deepEqual(
+    titled.bool.must[0],
+    phrase("job_title.text", "bid manager"),
+    "the title is the first must, a phrase on the title"
+  );
   const untitled = runQuery(body({ key: { groups: [TENDER, PROCURE] } }));
   assert.deepEqual(untitled.bool.must, [condition(TENDER), condition(PROCURE)], "only the two keyword conditions");
 });

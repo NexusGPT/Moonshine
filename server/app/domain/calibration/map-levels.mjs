@@ -1,7 +1,7 @@
 // Map each factor's fitted weight to one of the four levels; a level set by the member stays.
-import { FACTORS, LEVELS } from '../../../../src/contracts/index.mjs';
-import { CRITICAL_FROM, IMPORTANT_FROM, MINOR_FROM } from './constants.mjs';
-import { CalibrationInputError } from './vector.mjs';
+import { FACTORS, LEVELS } from "../../../../src/contracts/index.mjs";
+import { CRITICAL_FROM, IMPORTANT_FROM, MINOR_FROM } from "./constants.mjs";
+import { CalibrationInputError } from "./vector.mjs";
 
 /**
  * @typedef {{ factor: typeof FACTORS[number], importance: typeof LEVELS[number], weight: number, setBy: 'model' | 'member' }} Level
@@ -14,11 +14,12 @@ import { CalibrationInputError } from './vector.mjs';
  * @returns {typeof LEVELS[number]}
  */
 export function levelForWeight(scaled) {
-  if (!Number.isFinite(scaled) || scaled < 0) throw new CalibrationInputError(`a scaled weight must be a number >= 0, got ${String(scaled)}`);
-  if (scaled >= CRITICAL_FROM) return 'Critical';
-  if (scaled >= IMPORTANT_FROM) return 'Important';
-  if (scaled >= MINOR_FROM) return 'Minor';
-  return 'Ignored';
+  if (!Number.isFinite(scaled) || scaled < 0)
+    throw new CalibrationInputError(`a scaled weight must be a number >= 0, got ${String(scaled)}`);
+  if (scaled >= CRITICAL_FROM) return "Critical";
+  if (scaled >= IMPORTANT_FROM) return "Important";
+  if (scaled >= MINOR_FROM) return "Minor";
+  return "Ignored";
 }
 
 /**
@@ -36,7 +37,7 @@ export function levelForWeight(scaled) {
  * @param {{ fit: ReturnType<typeof import('./fit-weights.mjs').fitWeights>, currentLevels: Level[] }} input
  */
 export function mapLevels({ fit, currentLevels }) {
-  if (!Array.isArray(currentLevels)) throw new CalibrationInputError('currentLevels must be an array');
+  if (!Array.isArray(currentLevels)) throw new CalibrationInputError("currentLevels must be an array");
   /** @type {Map<string, Level>} */
   const current = new Map();
   for (const row of currentLevels) {
@@ -44,23 +45,23 @@ export function mapLevels({ fit, currentLevels }) {
     if (current.has(row.factor)) throw new CalibrationInputError(`factor ${row.factor} has two level rows`);
     current.set(row.factor, row);
   }
-  const unchanged = FACTORS.filter((f) => current.has(f)).map((f) => /** @type {Level} */ (current.get(f)));
+  const unchanged = FACTORS.filter(f => current.has(f)).map(f => /** @type {Level} */ (current.get(f)));
 
-  if (fit.status !== 'fitted' || !fit.weights) {
+  if (fit.status !== "fitted" || !fit.weights) {
     return { status: fit.status, levels: unchanged, changedFactors: [] };
   }
   const largest = Math.max(...fit.weights);
   if (!(largest > 0)) {
-    return { status: /** @type {const} */ ('no-signal'), levels: unchanged, changedFactors: [] };
+    return { status: /** @type {const} */ ("no-signal"), levels: unchanged, changedFactors: [] };
   }
   /** @type {Level[]} */
   const levels = FACTORS.map((factor, f) => {
     const row = current.get(factor);
-    if (row && row.setBy === 'member') return row;
+    if (row && row.setBy === "member") return row;
     if (!fit.informedFactors.includes(factor)) return row ?? null;
     const scaled = /** @type {number[]} */ (fit.weights)[f] / largest;
-    return { factor, importance: levelForWeight(scaled), weight: scaled, setBy: /** @type {const} */ ('model') };
-  }).filter((l) => l !== null);
-  const changedFactors = levels.filter((l) => current.get(l.factor)?.importance !== l.importance).map((l) => l.factor);
-  return { status: /** @type {const} */ ('fitted'), levels, changedFactors };
+    return { factor, importance: levelForWeight(scaled), weight: scaled, setBy: /** @type {const} */ ("model") };
+  }).filter(l => l !== null);
+  const changedFactors = levels.filter(l => current.get(l.factor)?.importance !== l.importance).map(l => l.factor);
+  return { status: /** @type {const} */ ("fitted"), levels, changedFactors };
 }

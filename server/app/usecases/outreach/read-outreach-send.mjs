@@ -30,8 +30,10 @@ select
 /** @param {{ query: Function }} db @param {{ memberId: string, memberName: string, teamId: string|null, now: Date }} input */
 export async function readOutreachSend(db, { memberId, memberName, teamId, now }) {
   const since = new Date(now.getTime() - SENT_SHOWN_HOURS * 3_600_000).toISOString();
-  const { rows: [page] } = await db.query(SQL, [memberId, teamId, monthStartOf(now), monthsBefore(now, SAID_NO_MONTHS), since]);
-  const recipients = page.recipients.map((r) => ({
+  const {
+    rows: [page]
+  } = await db.query(SQL, [memberId, teamId, monthStartOf(now), monthsBefore(now, SAID_NO_MONTHS), since]);
+  const recipients = page.recipients.map(r => ({
     draftId: r.draft_id,
     needId: r.need_id,
     person: personFacts(r),
@@ -42,7 +44,7 @@ export async function readOutreachSend(db, { memberId, memberName, teamId, now }
     languageName: languageName(r.language),
     warning: r.colleague ? { label: SAY.colleague, memberName: r.colleague.memberName, at: r.colleague.at } : null,
     block: blockOf(r.rule, r.said_no, SAY),
-    sent: r.status === "sent" && r.sent ? { at: r.sent.at, sendMode: r.sent.sendMode, line: sentLine(r.sent) } : null,
+    sent: r.status === "sent" && r.sent ? { at: r.sent.at, sendMode: r.sent.sendMode, line: sentLine(r.sent) } : null
   }));
   const account = accountOf(page.account);
   return {
@@ -53,14 +55,15 @@ export async function readOutreachSend(db, { memberId, memberName, teamId, now }
     creditsLeft: page.creditsLeft ?? null,
     perSendMax: PER_SEND_MAX,
     checks: {
-      approved: recipients.filter((r) => r.status === "approved").length,
-      sent: recipients.filter((r) => r.sent).length,
-      blocked: recipients.filter((r) => r.block).length,
-      warned: recipients.filter((r) => r.warning).length,
+      approved: recipients.filter(r => r.status === "approved").length,
+      sent: recipients.filter(r => r.sent).length,
+      blocked: recipients.filter(r => r.block).length,
+      warned: recipients.filter(r => r.warning).length
     },
-    sendMode: "dry run",
+    sendMode: "dry run"
   };
 }
 
 /** "Not sent: dry run. Would go from your LinkedIn at 15:42" (fixed words), or the live time. */
-export const sentLine = (sent) => (sent.sendMode === "dry run" ? SAY.dryRunLine.replace("{time}", clockIn(sent.at)) : `Sent ${clockIn(sent.at)}`);
+export const sentLine = sent =>
+  sent.sendMode === "dry run" ? SAY.dryRunLine.replace("{time}", clockIn(sent.at)) : `Sent ${clockIn(sent.at)}`;

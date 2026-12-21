@@ -32,4 +32,4 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 
 ## Prove it
 
-`npm run test:connector -- typing-suggestions <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/typing-suggestions/` is the smallest connector that passes: copy it to start.
+`pnpm run test:connector typing-suggestions <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/typing-suggestions/` is the smallest connector that passes: copy it to start.

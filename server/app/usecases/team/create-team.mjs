@@ -7,7 +7,8 @@ import { productName } from "../../../settings/load.mjs";
 
 export async function createTeam({ tx, input }) {
   const entity = await tx.query("select id from entity where id = $1", [input.entityId]);
-  if (!entity.rows.length) throw refuse("not-found", `This entity is not in ${productName()}. Entities are set once at setup.`, "entityId");
+  if (!entity.rows.length)
+    throw refuse("not-found", `This entity is not in ${productName()}. Entities are set once at setup.`, "entityId");
   if (input.partnerId !== null) {
     const p = await tx.query("select id from member where id = $1", [input.partnerId]);
     if (!p.rows.length) throw refuse("not-found", `This partner is not in ${productName()}.`, "partnerId");
@@ -15,6 +16,17 @@ export async function createTeam({ tx, input }) {
   const name = input.name.trim();
   const dup = await tx.query("select id from team where lower(name) = lower($1)", [name]);
   if (dup.rows.length) throw refuse("conflict", "A team with this name exists.", "name");
-  const team = await insertRecord(tx, "team", { id: newId("team"), name, entityId: input.entityId, partnerId: input.partnerId, sample: false });
-  return { changes: [change("team", team.id, "name", null, team.name)], undoId: null, touched: [], created: { teamId: team.id } };
+  const team = await insertRecord(tx, "team", {
+    id: newId("team"),
+    name,
+    entityId: input.entityId,
+    partnerId: input.partnerId,
+    sample: false
+  });
+  return {
+    changes: [change("team", team.id, "name", null, team.name)],
+    undoId: null,
+    touched: [],
+    created: { teamId: team.id }
+  };
 }

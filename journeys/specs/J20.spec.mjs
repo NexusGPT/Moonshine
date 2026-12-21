@@ -40,13 +40,31 @@ const LOC = {
   count: ["css", "[data-t-count]", "screen-table.js:349|data-t-count", "people", true],
   clearAll: ["css", "[data-t-fclr]", "screen-table.js:155|data-t-fclr", "people-filter", true],
   find: ["css", "[data-t-q]", "screen-table.js:118|data-t-q", "people", true],
-  findEvery: ["text", "Find in every column", "docs/test-plan/tests-criteria-people.md:79|Find in every column", "people-find", true],
-  fieldContains: ["text", "Field contains", "docs/test-plan/tests-criteria-people.md:79|Field contains", "people-find", true],
+  findEvery: [
+    "text",
+    "Find in every column",
+    "docs/test-plan/tests-criteria-people.md:79|Find in every column",
+    "people-find",
+    true
+  ],
+  fieldContains: [
+    "text",
+    "Field contains",
+    "docs/test-plan/tests-criteria-people.md:79|Field contains",
+    "people-find",
+    true
+  ],
   viewAll: ["css", '[data-t-view="all"]', "screen-people.js:284|data-t-view", "people", true],
   viewByNeed: ["css", '[data-t-view="byneed"]', "docs/test-plan/tests-criteria-people.md:80|By need", "people", true],
   panel: ["css", "aside.o01pp-pn", "screen-people.js:533|o01pp-pn", "people-panel", true],
   panelNeed: ["css", ".o01pp-pnn", "screen-people.js:537|o01pp-pnn", "people-panel", true],
-  panelFull: ["css", 'aside.o01pp-pn .btn.pri[data-go="o01-person"]', "screen-people.js:612|data-go=\"o01-person\"", "people-panel", true],
+  panelFull: [
+    "css",
+    'aside.o01pp-pn .btn.pri[data-go="o01-person"]',
+    'screen-people.js:612|data-go="o01-person"',
+    "people-panel",
+    true
+  ],
   panelNext: ["css", '[data-pp-nav="1"]', "screen-people.js:534|data-pp-nav", "people-panel", true],
   personPage: ["css", ".v-o01-person", "screen-person.js:1|o01-person", "person", true],
   tick: ["css", "[data-t-tick]", "screen-table.js:214|data-t-tick", "people", true],
@@ -73,45 +91,111 @@ const LOC = {
   filterVal: ["css", '[data-t-fv="0"]', "screen-table.js:158|data-t-fv", "people-filter", true],
   empty: ["css", ".o01nt-empty", "screen-table.js:255|o01nt-empty", "people", true],
   exportMenu: ["css", '[data-t-menu="export"]', "screen-table.js:113|data-t-menu", "people", true],
-  csvView: ["css", '[data-t-csv="view"]', "screen-table.js:129|data-t-csv", "people-export", true],
+  csvView: ["css", '[data-t-csv="view"]', "screen-table.js:129|data-t-csv", "people-export", true]
 };
 /*LOC-END*/
 
-const M = (t) => `J20: expected: ${t}`;
+const M = t => `J20: expected: ${t}`;
 const SCORE1 = 87;
 const CRM_TITLE5 = "Lead contract manager (invented)";
 
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
-  const n1 = ids.next(), n2 = ids.next(), crm5 = ids.next(), crm8 = ids.next(), run = ids.next();
+  const n1 = ids.next(),
+    n2 = ids.next(),
+    crm5 = ids.next(),
+    crm8 = ids.next(),
+    run = ids.next();
   // the sample agency's page documents (its people document, its found people, its need) give way to the planted ten
   await plant.resetPageDocs();
   await dropFoundDocs(plant);
   // the sample CRM's people (the same ten, same e-mails, raw_list.connector "sample") give way too: the two CRM persons planted below are the only doubles
   await plant.sql("delete from crm_person where raw_list ->> 'connector' = 'sample'");
-  const crit = (id, name, w) => ({ id, name, must: false, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] });
+  const crit = (id, name, w) => ({
+    id,
+    name,
+    must: false,
+    w,
+    def: `${name} (invented definition)`,
+    assess: [`Read ${name} (invented rule)`],
+    keys: []
+  });
   /* the people of a need are its added entries { id, s } (s: the step, 0 Sourced), as People and the person page store them (screen-need.js addedOf) */
-  const need = (id, name, team, members) => ({ id, need: name, client: "Brivane Group", clientTeam: team, invented: true, crit: [crit("c1", "Python", 100)], critOK: { at: "2026-12-01T09:00:00Z", by: "Invented recruiter" } /* its criteria confirmed: a score shows (screen-people.js msAll) */, added: members.map((m) => (typeof m === "object" ? m : { id: m, s: 0 })) });
+  const need = (id, name, team, members) => ({
+    id,
+    need: name,
+    client: "Brivane Group",
+    clientTeam: team,
+    invented: true,
+    crit: [crit("c1", "Python", 100)],
+    critOK: {
+      at: "2026-12-01T09:00:00Z",
+      by: "Invented recruiter"
+    } /* its criteria confirmed: a score shows (screen-people.js msAll) */,
+    added: members.map(m => (typeof m === "object" ? m : { id: m, s: 0 }))
+  });
   /* P02 is Selected on N1 with its score there (the step and score stored with the add: s 1, sc) */
-  await plant.doc("x.needs", [need(n1, "Data engineer", "Data platform", people.map((p, i) => (i === 1 ? { id: p.id, s: 1, sc: SCORE1 } : p.id))), need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])]);
+  await plant.doc("x.needs", [
+    need(
+      n1,
+      "Data engineer",
+      "Data platform",
+      people.map((p, i) => (i === 1 ? { id: p.id, s: 1, sc: SCORE1 } : p.id))
+    ),
+    need(n2, "Backend developer", "Backend", [people[1].id, people[4].id, people[6].id])
+  ]);
   // contact.workEmail: the mail the page sends to the doubles check (screen-people.js dMails); a CRM person with the same mail is the person's one line
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, contact: { workEmail: p.email }, years: 3 + i * 2,
-    score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i], stage: i === 1 ? "Selected" : "Sourced", marks: { [n1]: i === 1 ? { stage: "Selected", score: SCORE1 } : {} } })) });
-  const crmPerson = (n, p, title = p.headline) => ({ id: `candidate:${n}`, kind: "candidate", crm_id: String(n), first_name: p.firstName, last_name: p.lastName, title, emails: [p.email], name_search: p.name.toLowerCase() });
+  await plant.data({
+    invented: true,
+    people: people.map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      headline: p.headline,
+      email: p.email,
+      contact: { workEmail: p.email },
+      years: 3 + i * 2,
+      score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i],
+      stage: i === 1 ? "Selected" : "Sourced",
+      marks: { [n1]: i === 1 ? { stage: "Selected", score: SCORE1 } : {} }
+    }))
+  });
+  const crmPerson = (n, p, title = p.headline) => ({
+    id: `candidate:${n}`,
+    kind: "candidate",
+    crm_id: String(n),
+    first_name: p.firstName,
+    last_name: p.lastName,
+    title,
+    emails: [p.email],
+    name_search: p.name.toLowerCase()
+  });
   await plant.rows("crm_person", [crmPerson(crm5, people[4], CRM_TITLE5), crmPerson(crm8, people[7])]); // the duplicate pairs: a CRM person with the same e-mail (P05's CRM record has another job title: a line to pick)
   return { n1, n2, people, crm5, crm8, run };
 }
 
 test("J20: Find anyone in the People database", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
-  const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
-  const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
+  const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   const p = head.people;
-  const rowOf = (person) => L("row").filter({ hasText: person.name });
+  const rowOf = person => L("row").filter({ hasText: person.name });
   // the needs a row shows: the first need's chip, and "+N" whose tip names the others ("Also in ...", screen-people.js In needs)
-  const needsOf = async (person) => { const c = rowOf(person).first(); return (await c.count()) ? c.evaluate((r) => [r.innerText, ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map((e) => e.dataset.tip)].join(" ").replace(/\s+/g, " ")) : ""; };
+  const needsOf = async person => {
+    const c = rowOf(person).first();
+    return (await c.count())
+      ? c.evaluate(r =>
+          [r.innerText, ...[...r.querySelectorAll(".o01pp-nds [data-tip]")].map(e => e.dataset.tip)]
+            .join(" ")
+            .replace(/\s+/g, " ")
+        )
+      : "";
+  };
   const peopleDoc = async () => (await stored("data"))?.d?.people ?? [];
-  const reachPeople = async (m) => { await expect(L("sideMenuPeople"), m).toBeVisible(); await L("sideMenuPeople").click(); await expect(L("row").first(), m).toBeVisible(); };
+  const reachPeople = async m => {
+    await expect(L("sideMenuPeople"), m).toBeVisible();
+    await L("sideMenuPeople").click();
+    await expect(L("row").first(), m).toBeVisible();
+  };
   let dupTileBefore = null;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
@@ -163,7 +247,8 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
   await step("J20#4", async () => {
     const m = M('the view "All people"');
     // signed J20.4: the views bar as it is (screen-people.js:224); no grouping per need
-    for (const v of ["All people", "Consultants", "On the bench", "Free within 60 days", "In a need", "Not contacted"]) await expect(page.locator("[data-t-view]").filter({ hasText: v }).first(), m + " (" + v + ")").toBeVisible();
+    for (const v of ["All people", "Consultants", "On the bench", "Free within 60 days", "In a need", "Not contacted"])
+      await expect(page.locator("[data-t-view]").filter({ hasText: v }).first(), m + " (" + v + ")").toBeVisible();
     await expect(L("viewByNeed"), m).toHaveCount(0);
     await expect(L("row"), m).toHaveCount(10);
     await expect(L("viewAll"), m).toHaveClass(/on/);
@@ -226,9 +311,13 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await L("sideMenuPeople").click();
     for (const i of [7, 8, 9]) await expect.poll(() => needsOf(p[i]), { message: m }).toContain("Backend developer");
     // status home: the people document, stage and the mark per need (read until the page's write has landed)
-    for (const i of [7, 8, 9]) await expect.poll(async () => JSON.stringify((await peopleDoc()).find((x) => x.id === p[i].id)), { message: m }).toContain(String(head.n2));
+    for (const i of [7, 8, 9])
+      await expect
+        .poll(async () => JSON.stringify((await peopleDoc()).find(x => x.id === p[i].id)), { message: m })
+        .toContain(String(head.n2));
     // the need's own people: N2's added entries in x.needs hold the three (the single document "x.found" is read by the page, never written; it keeps only what a search found)
-    const n2Added = async () => JSON.stringify(((await stored("x.needs"))?.d ?? []).find((n) => n.id === head.n2)?.added ?? []);
+    const n2Added = async () =>
+      JSON.stringify(((await stored("x.needs"))?.d ?? []).find(n => n.id === head.n2)?.added ?? []);
     for (const i of [7, 8, 9]) await expect.poll(n2Added, { message: m }).toContain(p[i].id);
   });
 
@@ -247,12 +336,25 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await expect(L("row").filter({ hasText: p[4].name }), m).toHaveCount(1); // stands once, not twice
     await expect(L("tileDup"), m).toContainText("1 duplicate");
     // each read of what "Merge" saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
-    const merged = async () => JSON.stringify(await plant.sql("select key, value from app_state where key like $1", ["@server/crm-doubles.%"]));
+    const merged = async () =>
+      JSON.stringify(await plant.sql("select key, value from app_state where key like $1", ["@server/crm-doubles.%"]));
     await expect.poll(merged, { message: m }).toContain("merged"); // the pair decided "merged" by R1
     await expect.poll(merged, { message: m }).toContain("Ilse Marvent");
     await expect.poll(async () => JSON.stringify(await peopleDoc()), { message: m }).toContain(String(head.crm5));
-    await expect.poll(async () => JSON.stringify((await peopleDoc()).find((x) => x.id === p[4].id)), { message: m }).toContain(CRM_TITLE5); // the picked CRM value is kept
-    await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_person where id = $1 and removed_at is null", [`candidate:${head.crm5}`]))[0].n, { message: m }).toBe(1); // the CRM record stays
+    await expect
+      .poll(async () => JSON.stringify((await peopleDoc()).find(x => x.id === p[4].id)), { message: m })
+      .toContain(CRM_TITLE5); // the picked CRM value is kept
+    await expect
+      .poll(
+        async () =>
+          (
+            await plant.sql("select count(*)::int as n from crm_person where id = $1 and removed_at is null", [
+              `candidate:${head.crm5}`
+            ])
+          )[0].n,
+        { message: m }
+      )
+      .toBe(1); // the CRM record stays
   });
 
   await step("J20#10", async () => {
@@ -271,7 +373,15 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await expect(L("row").filter({ hasText: p[9].name }), m).toHaveCount(1);
     await expect(L("tileRemoved"), m).toContainText("None yet");
     // data home: ui.people, field removed, no longer holds P10 (the page's store writes a moment after the change: read until it has)
-    await expect.poll(async () => { const ui = await stored("ui.people"); return JSON.stringify(ui?.d?.removed ?? ui?.removed ?? {}); }, { message: m }).not.toContain(p[9].id);
+    await expect
+      .poll(
+        async () => {
+          const ui = await stored("ui.people");
+          return JSON.stringify(ui?.d?.removed ?? ui?.removed ?? {});
+        },
+        { message: m }
+      )
+      .not.toContain(p[9].id);
   });
 
   await step("J20#11", async () => {
@@ -289,7 +399,9 @@ test("J20: Find anyone in the People database", async ({ page, app, ids, plant }
     await expect(L("row"), m).toHaveCount(10);
     await L("exportMenu").click();
     const [download] = await Promise.all([page.waitForEvent("download"), L("csvView").click()]);
-    const lines = readFileSync(await download.path(), "utf8").split(/\r?\n/).filter(Boolean);
+    const lines = readFileSync(await download.path(), "utf8")
+      .split(/\r?\n/)
+      .filter(Boolean);
     expect(lines.length, m).toBe(11); // a header and 10 lines
   });
 });

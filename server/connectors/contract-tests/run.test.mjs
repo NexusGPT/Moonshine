@@ -7,12 +7,12 @@ import { runContract, passesNotConnected } from "./run.mjs";
 import { ConnectorError } from "../errors.mjs";
 import email from "../contracts/email.mjs";
 
-const failed = (results) => results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`);
+const failed = results => results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`);
 
 test("email off: send() answers not-connected and every contract test passes", async () => {
   const results = await runContract("email", "off");
   assert.deepEqual(failed(results), []);
-  assert.match(results.find((r) => r.test === "send").detail, /not-connected/);
+  assert.match(results.find(r => r.test === "send").detail, /not-connected/);
 });
 
 test("email smtp with no mail server and no password: every contract test passes", async () => {
@@ -26,7 +26,17 @@ test("not-connected fails for a connector that claims to be connected", () => {
 });
 
 test("not-connected fails where the contract does not name it, and another error never passes", () => {
-  assert.equal(passesNotConnected(new ConnectorError("not-connected", "invented reason"), { words: "answers the suggestions" }, false), false);
-  assert.equal(passesNotConnected(new ConnectorError("not-found", "invented reason"), email.functions.send, false), false);
+  assert.equal(
+    passesNotConnected(
+      new ConnectorError("not-connected", "invented reason"),
+      { words: "answers the suggestions" },
+      false
+    ),
+    false
+  );
+  assert.equal(
+    passesNotConnected(new ConnectorError("not-found", "invented reason"), email.functions.send, false),
+    false
+  );
   assert.equal(passesNotConnected(new Error("invented"), email.functions.send, false), false);
 });

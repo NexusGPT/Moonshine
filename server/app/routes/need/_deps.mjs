@@ -9,4 +9,6 @@ const RUNNER = { run: stepRunner };
 /** One AI step for one input: { output, sample }. */
 export const runStep = (step, input) => RUNNER.run(step, input);
 /** Tests only: answer every step through `fn(step, input)`; no argument puts runStep back. */
-export function useStepRunner(fn) { RUNNER.run = fn || stepRunner; }
+export function useStepRunner(fn) {
+  RUNNER.run = fn || stepRunner;
+}

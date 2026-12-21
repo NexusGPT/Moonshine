@@ -35,16 +35,35 @@ const INVENTED_CRMS = ["sample", "folio", "hubspot", "salesforce"];
 /* The CRM connector names: the cut's word, else the folders of connectors/crm/ other than the invented ones (read, never written). */
 function crmNames() {
   if (cutWords) {
-    try { return [cutWords.crmWord(REPO)]; } catch { /* no plan: read the folders */ }
+    try {
+      return [cutWords.crmWord(REPO)];
+    } catch {
+      /* no plan: read the folders */
+    }
   }
   const dir = join(REPO, "connectors/crm");
   if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((n) => !INVENTED_CRMS.includes(n) && !n.startsWith(".") && lstatSync(join(dir, n)).isDirectory());
+  return readdirSync(dir).filter(
+    n => !INVENTED_CRMS.includes(n) && !n.startsWith(".") && lstatSync(join(dir, n)).isDirectory()
+  );
 }
 export const PRIVATE_DOCS = [
-  "docs/PRD.md", "docs/SPEC.md", "docs/JOURNEYS.md", "docs/DATA-MAP.md", "docs/DESIGN.md",
-  "docs/BUILD-MODE.md", "docs/plans/", "docs/lane-dag.json", "docs/PROCESS-LOG.jsonl", "docs/verify/",
-  "docs/surfaces/", "docs/CUT.md", "docs/RENAME-MAP.md", "docs/RENAME-LOG.md", "docs/DIGEST.md", "design/",
+  "docs/PRD.md",
+  "docs/SPEC.md",
+  "docs/JOURNEYS.md",
+  "docs/DATA-MAP.md",
+  "docs/DESIGN.md",
+  "docs/BUILD-MODE.md",
+  "docs/plans/",
+  "docs/lane-dag.json",
+  "docs/PROCESS-LOG.jsonl",
+  "docs/verify/",
+  "docs/surfaces/",
+  "docs/CUT.md",
+  "docs/RENAME-MAP.md",
+  "docs/RENAME-LOG.md",
+  "docs/DIGEST.md",
+  "design/"
 ];
 const SCAN_OWN = ["scan/fixtures/"];
 // class name in this scan -> key in the firm file
@@ -56,7 +75,7 @@ const FIRM_KEYS = {
   "outside company names (legal-suffix shapes; firm's real company names)": "outside company names",
   "personal e-mail domains": "personal e-mail domains",
   "firm role words": "firm role words",
-  "judge name": "judge name",
+  "judge name": "judge name"
 };
 // [class, zero at, sources]
 export const CLASSES = [
@@ -77,14 +96,25 @@ export const CLASSES = [
   ["vendored files without a licence file", "rename", ["files"]],
   ["firm role words", "rename", ["firm"]],
   ["judge name", "rename", ["firm"]],
-  ["CRM product word outside connectors/crm/<crm>", "rename", ["crm"]],
+  ["CRM product word outside connectors/crm/<crm>", "rename", ["crm"]]
 ];
 const PICTURE = /\.(png|jpe?g|gif|svg|webp|ico|bmp|tiff?|heic|avif)$/i;
 const TESTDATA_NAME = /(fixture|seed|mock|sample|golden)/i;
 const BUILD_RECORD = [
-  /^boards\//, /(^|\/)_review\//, /(^|\/)_captures\//, /^docs\/lanes\//, /^docs\/surfaces\//, /^docs\/plans\//,
-  /(^|\/)AGENTS\.md$/, /(^|\/)CONTRIBUTING-AGENTS\.md$/, /(^|\/)PROVENANCE\.md$/, /(^|\/)llms\.txt$/,
-  /PROCESS-LOG/, /(^|\/)dossier[^/]*\.md$/i, /(^|\/)tracker[^/]*$/i, /\.(handoff|brief|dispatch)\.md$/,
+  /^boards\//,
+  /(^|\/)_review\//,
+  /(^|\/)_captures\//,
+  /^docs\/lanes\//,
+  /^docs\/surfaces\//,
+  /^docs\/plans\//,
+  /(^|\/)AGENTS\.md$/,
+  /(^|\/)CONTRIBUTING-AGENTS\.md$/,
+  /(^|\/)PROVENANCE\.md$/,
+  /(^|\/)llms\.txt$/,
+  /PROCESS-LOG/,
+  /(^|\/)dossier[^/]*\.md$/i,
+  /(^|\/)tracker[^/]*$/i,
+  /\.(handoff|brief|dispatch)\.md$/
 ];
 const LICENCE = /(^|\/)(LICEN[CS]E|COPYING|NOTICE)[^/]*$|-LICEN[CS]E[^/]*$|(^|\/)OFL[^/]*$/i;
 
@@ -101,12 +131,19 @@ function parseArgs(argv) {
 }
 function isGitTop(dir) {
   try {
-    const top = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+    const top = execFileSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"]
+    }).trim();
     return resolve(top) === resolve(dir);
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 function gitFiles(dir) {
-  return execFileSync("git", ["-C", dir, "ls-files", "--cached", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 }).split("\0").filter(Boolean);
+  return execFileSync("git", ["-C", dir, "ls-files", "--cached", "-z"], { encoding: "utf8", maxBuffer: 1 << 28 })
+    .split("\0")
+    .filter(Boolean);
 }
 function walk(dir, base = dir, out = []) {
   for (const name of readdirSync(dir)) {
@@ -119,62 +156,106 @@ function walk(dir, base = dir, out = []) {
   }
   return out;
 }
-const under = (f, list) => list.some((p) => (p.endsWith("/") ? f.startsWith(p) : f === p));
-const globRe = (g) => new RegExp("^" + g.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*\*/g, "\u0000").replace(/\*/g, "[^/]*").replace(/\u0000/g, ".*") + "$");
+const under = (f, list) => list.some(p => (p.endsWith("/") ? f.startsWith(p) : f === p));
+const globRe = g =>
+  new RegExp(
+    "^" +
+      g
+        .replace(/[.+^${}()|[\]\\]/g, "\\$&")
+        .replace(/\*\*/g, "\u0000")
+        .replace(/\*/g, "[^/]*")
+        .replace(/\u0000/g, ".*") +
+      "$"
+  );
 const loadJson = (p, fallback) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : fallback);
 
 export function scan({ classes = "all", tree = null, env = process.env } = {}) {
   const repoMode = !tree;
   const root = repoMode ? REPO : resolve(tree);
   let files = repoMode || isGitTop(root) ? gitFiles(root) : walk(root);
-  if (repoMode) files = files.filter((f) => !under(f, PRIVATE_DOCS) && !under(f, SCAN_OWN));
-  files = files.filter((f) => existsSync(join(root, f)) && !lstatSync(join(root, f)).isSymbolicLink());
+  if (repoMode) files = files.filter(f => !under(f, PRIVATE_DOCS) && !under(f, SCAN_OWN));
+  files = files.filter(f => existsSync(join(root, f)) && !lstatSync(join(root, f)).isSymbolicLink());
 
   const pub = loadJson(join(REPO, "scan/public-patterns.json"), {});
   const allowIds = new Set(loadJson(join(REPO, "scan/allow-ids.json"), { ids: [] }).ids);
   const allowPics = loadJson(join(REPO, "scan/allow-pictures.json"), { pictures: [] }).pictures.map(globRe);
   const allowFiles = loadJson(env.MS_ALLOW_FILES || join(REPO, "scan/allow-files.json"), { files: [] }).files;
   /* the one picture the settings name as the product's logo (product.logo, a file under brand/) is the copy's own picture: allowed */
-  const settingsLogo = (() => { try { const m = /^\s+logo:\s*["']?(brand\/[^\s"'#]+)/m.exec(readFileSync(join(REPO, "moonshine.settings.yaml"), "utf8")); return m ? m[1] : null; } catch { return null; } })();
+  const settingsLogo = (() => {
+    try {
+      const m = /^\s+logo:\s*["']?(brand\/[^\s"'#]+)/m.exec(
+        readFileSync(join(REPO, "moonshine.settings.yaml"), "utf8")
+      );
+      return m ? m[1] : null;
+    } catch {
+      return null;
+    }
+  })();
   const invented = loadJson(join(REPO, "sample/invented-names.json"), null);
   const inventedNames = new Set(invented ? (Array.isArray(invented) ? invented : invented.names || []) : []);
   for (const n of loadJson(join(REPO, "scan/invented-names-used.json"), { names: [] }).names) inventedNames.add(n);
 
-  const want = CLASSES.filter(([, zero, kinds]) => (classes === "all" ? true : classes === "cut" ? zero === "cut" : kinds.includes("firm")));
-  let firm = null, firmProblem = null;
+  const want = CLASSES.filter(([, zero, kinds]) =>
+    classes === "all" ? true : classes === "cut" ? zero === "cut" : kinds.includes("firm")
+  );
+  let firm = null,
+    firmProblem = null;
   if (want.some(([, , k]) => k.includes("firm"))) {
     const fp = env.MS_FIRM_PATTERNS;
     if (!fp) firmProblem = "MS_FIRM_PATTERNS is not set";
     else {
-      try { firm = JSON.parse(readFileSync(fp, "utf8")); } catch (e) { firmProblem = `MS_FIRM_PATTERNS file unreadable (${e.code || e.name})`; }
+      try {
+        firm = JSON.parse(readFileSync(fp, "utf8"));
+      } catch (e) {
+        firmProblem = `MS_FIRM_PATTERNS file unreadable (${e.code || e.name})`;
+      }
     }
   }
-  const firmRes = (cls) => {
+  const firmRes = cls => {
     const v = firm && firm[FIRM_KEYS[cls]];
-    return v ? v.patterns.map((p) => new RegExp(p, v.caseSensitive ? "g" : "gi")) : [];
+    return v ? v.patterns.map(p => new RegExp(p, v.caseSensitive ? "g" : "gi")) : [];
   };
-  const pubRes = (cls) => {
+  const pubRes = cls => {
     const v = pub[cls];
     if (!v) return [];
     const cs = new Set(v.caseSensitiveIndexes || []);
     return v.patterns.map((p, i) => new RegExp(p, v.caseSensitive || cs.has(i) ? "g" : "gi"));
   };
-  const allowedIn = (f, cls) => allowFiles.some((e) => e.file === f && e.classes.includes(cls));
+  const allowedIn = (f, cls) => allowFiles.some(e => e.file === f && e.classes.includes(cls));
   const CRM = crmNames();
 
   const counts = new Map(want.map(([c]) => [c, 0]));
   const hitFiles = new Map(want.map(([c]) => [c, new Set()]));
-  const add = (cls, f, n = 1) => { counts.set(cls, counts.get(cls) + n); hitFiles.get(cls).add(f); };
+  const add = (cls, f, n = 1) => {
+    counts.set(cls, counts.get(cls) + n);
+    hitFiles.get(cls).add(f);
+  };
 
   // classes counted by file
   const vendorTops = new Map();
   for (const f of files) {
     const b = basename(f);
-    if (counts.has("pictures not on the allow-list") && PICTURE.test(f) && !allowPics.some((r) => r.test(f)) && !allowedIn(f, "pictures not on the allow-list") && f !== settingsLogo) add("pictures not on the allow-list", f);
-    if (counts.has("build records") && BUILD_RECORD.some((r) => r.test(f)) && !allowedIn(f, "build records")) add("build records", f);
-    if (counts.has("test data not stating invented data") && TESTDATA_NAME.test(b) && !allowedIn(f, "test data not stating invented data")) {
+    if (
+      counts.has("pictures not on the allow-list") &&
+      PICTURE.test(f) &&
+      !allowPics.some(r => r.test(f)) &&
+      !allowedIn(f, "pictures not on the allow-list") &&
+      f !== settingsLogo
+    )
+      add("pictures not on the allow-list", f);
+    if (counts.has("build records") && BUILD_RECORD.some(r => r.test(f)) && !allowedIn(f, "build records"))
+      add("build records", f);
+    if (
+      counts.has("test data not stating invented data") &&
+      TESTDATA_NAME.test(b) &&
+      !allowedIn(f, "test data not stating invented data")
+    ) {
       let head = "";
-      try { head = readFileSync(join(root, f), "utf8").split("\n").slice(0, 15).join("\n"); } catch { head = ""; }
+      try {
+        head = readFileSync(join(root, f), "utf8").split("\n").slice(0, 15).join("\n");
+      } catch {
+        head = "";
+      }
       if (!/invented/i.test(head)) add("test data not stating invented data", f);
     }
     const vm = /^(.*?(?:^|\/)_vendor\/)(.+)$/.exec(f);
@@ -188,26 +269,38 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     for (const [top, hasLicence] of vendorTops) {
       if (LICENCE.test(basename(top))) continue; // a licence file at the top of _vendor is not vendored code
       const stem = basename(top).split(".")[0].toLowerCase();
-      const sidecar = files.some((g) => g !== top && dirname(g) === dirname(top) && LICENCE.test(g) && basename(g).toLowerCase().startsWith(stem));
-      if (!hasLicence && !sidecar && !allowedIn(top, "vendored files without a licence file")) add("vendored files without a licence file", top);
+      const sidecar = files.some(
+        g => g !== top && dirname(g) === dirname(top) && LICENCE.test(g) && basename(g).toLowerCase().startsWith(stem)
+      );
+      if (!hasLicence && !sidecar && !allowedIn(top, "vendored files without a licence file"))
+        add("vendored files without a licence file", top);
     }
   }
 
   // classes counted by line
-  const contentClasses = want.filter(([, , k]) => k.some((x) => x === "public" || x === "firm" || x === "crm")).map(([c]) => c);
+  const contentClasses = want
+    .filter(([, , k]) => k.some(x => x === "public" || x === "firm" || x === "crm"))
+    .map(([c]) => c);
   const regexes = new Map();
   for (const c of contentClasses) {
     const kinds = CLASSES.find(([n]) => n === c)[2];
     const list = [];
     if (kinds.includes("public")) for (const r of pubRes(c)) list.push({ r, kind: "public" });
     if (kinds.includes("firm")) for (const r of firmRes(c)) list.push({ r, kind: "firm" });
-    if (kinds.includes("crm")) for (const w of CRM) list.push({ r: new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), kind: "crm", folder: `connectors/crm/${w}/` });
+    if (kinds.includes("crm"))
+      for (const w of CRM)
+        list.push({
+          r: new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"),
+          kind: "crm",
+          folder: `connectors/crm/${w}/`
+        });
     regexes.set(c, list);
   }
   const emailCfg = pub["e-mail addresses (non-reserved domains)"] || {};
-  const reservedDomain = (d) => (emailCfg.reservedDomains || []).includes(d) || (emailCfg.reservedSuffixes || []).some((s) => d.endsWith(s));
+  const reservedDomain = d =>
+    (emailCfg.reservedDomains || []).includes(d) || (emailCfg.reservedSuffixes || []).some(s => d.endsWith(s));
   const phoneCfg = pub["phone numbers (outside reserved ranges)"] || {};
-  const phoneOk = (p) => (phoneCfg.reservedPatterns || []).some((r) => new RegExp(r).test(p.trim()));
+  const phoneOk = p => (phoneCfg.reservedPatterns || []).some(r => new RegExp(r).test(p.trim()));
 
   for (const f of files) {
     let text;
@@ -215,11 +308,13 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
       const buf = readFileSync(join(root, f));
       if (buf.subarray(0, 8000).includes(0)) continue; // a binary file: only the file classes apply
       text = buf.toString("utf8");
-    } catch { continue; }
+    } catch {
+      continue;
+    }
     const lines = text.split("\n");
     for (const c of contentClasses) {
       if (allowedIn(f, c)) continue;
-      const crmHome = (folder) => folder && f.startsWith(folder); /* a CRM connector's own folder may name it */
+      const crmHome = folder => folder && f.startsWith(folder); /* a CRM connector's own folder may name it */
       let n = 0;
       for (const line of lines) {
         let hit = false;
@@ -228,11 +323,25 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
           r.lastIndex = 0;
           let m;
           while ((m = r.exec(line))) {
-            if (m[0] === "") { r.lastIndex++; continue; }
-            if (kind === "public" && c.startsWith("e-mail") && reservedDomain(m[0].split("@")[1].toLowerCase())) continue;
+            if (m[0] === "") {
+              r.lastIndex++;
+              continue;
+            }
+            if (kind === "public" && c.startsWith("e-mail") && reservedDomain(m[0].split("@")[1].toLowerCase()))
+              continue;
             if (kind === "public" && c.startsWith("phone") && phoneOk(m[0])) continue;
-            if (kind === "public" && c.startsWith("ids") && allowIds.has(m[0].replace(/^[^A-Za-z0-9]|[^A-Za-z0-9]$/g, ""))) continue;
-            if (kind === "public" && c.startsWith("outside company") && inventedNames.has(m[0].replace(/[^A-Za-z0-9&]+$/, ""))) continue;
+            if (
+              kind === "public" &&
+              c.startsWith("ids") &&
+              allowIds.has(m[0].replace(/^[^A-Za-z0-9]|[^A-Za-z0-9]$/g, ""))
+            )
+              continue;
+            if (
+              kind === "public" &&
+              c.startsWith("outside company") &&
+              inventedNames.has(m[0].replace(/[^A-Za-z0-9&]+$/, ""))
+            )
+              continue;
             hit = true;
             break;
           }
@@ -244,24 +353,39 @@ export function scan({ classes = "all", tree = null, env = process.env } = {}) {
     }
   }
 
-  let mappedRead = null, mappedTotal = null;
+  let mappedRead = null,
+    mappedTotal = null;
   const notChecked = [];
-  if (counts.has("CRM product word outside connectors/crm/<crm>") && !CRM.length) notChecked.push("not checked: the CRM product word (no CRM connector folder)");
+  if (counts.has("CRM product word outside connectors/crm/<crm>") && !CRM.length)
+    notChecked.push("not checked: the CRM product word (no CRM connector folder)");
   if (repoMode && !cutMapped) notChecked.push(NO_CUT);
   else if (repoMode) {
     const set = new Set(files);
     const mapped = cutMapped.effectiveMapped(REPO);
     mappedTotal = mapped.length;
-    mappedRead = mapped.filter((m) => set.has(m)).length;
+    mappedRead = mapped.filter(m => set.has(m)).length;
   }
-  return { repoMode, root, want, counts, hitFiles, firmProblem, files: files.length, mappedRead, mappedTotal, notChecked };
+  return {
+    repoMode,
+    root,
+    want,
+    counts,
+    hitFiles,
+    firmProblem,
+    files: files.length,
+    mappedRead,
+    mappedTotal,
+    notChecked
+  };
 }
 
 function main() {
   const args = parseArgs(process.argv.slice(2));
   const r = scan({ classes: args.classes, tree: args.tree });
   const w = Math.max(...r.want.map(([c]) => c.length));
-  console.log(`scan-markers: tree ${r.repoMode ? "(this repository: staged and tracked files)" : r.root}; classes ${args.classes}`);
+  console.log(
+    `scan-markers: tree ${r.repoMode ? "(this repository: staged and tracked files)" : r.root}; classes ${args.classes}`
+  );
   let bad = false;
   for (const [c, zero, kinds] of r.want) {
     let v = r.counts.get(c);
@@ -285,5 +409,10 @@ function main() {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try { main(); } catch (e) { console.error(`scan-markers: ${e.message}`); process.exitCode = 2; }
+  try {
+    main();
+  } catch (e) {
+    console.error(`scan-markers: ${e.message}`);
+    process.exitCode = 2;
+  }
 }

@@ -22,13 +22,7 @@
               "secs": null,
               "groups": [
                 {
-                  "words": [
-                    "rail",
-                    "railway",
-                    "railroad",
-                    "chemin de fer",
-                    "spoor*"
-                  ],
+                  "words": ["rail", "railway", "railroad", "chemin de fer", "spoor*"],
                   "not": null
                 }
               ],
@@ -58,13 +52,7 @@
               "secs": null,
               "groups": [
                 {
-                  "words": [
-                    "rail",
-                    "railway",
-                    "railroad",
-                    "chemin de fer",
-                    "spoor*"
-                  ],
+                  "words": ["rail", "railway", "railroad", "chemin de fer", "spoor*"],
                   "not": null
                 }
               ],

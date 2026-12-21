@@ -30,8 +30,15 @@ for (const step of STEPS) {
 test("--check-folder of the fixture step: one line per case and the total", () => {
   const r = run(["--check-folder", "fixture-echo"]);
   assert.equal(r.code, 0, r.out);
-  assert.deepEqual(r.lines, ["prompt.md: present", "input.schema.json: a JSON Schema, no protected field", "output.schema.json: a JSON Schema",
-    "ok    case a-sentence", "ok    case empty-text", "ok    case one-word", "fixture-echo: folder ok, 3 of 3 cases hold"]);
+  assert.deepEqual(r.lines, [
+    "prompt.md: present",
+    "input.schema.json: a JSON Schema, no protected field",
+    "output.schema.json: a JSON Schema",
+    "ok    case a-sentence",
+    "ok    case empty-text",
+    "ok    case one-word",
+    "fixture-echo: folder ok, 3 of 3 cases hold"
+  ]);
 });
 
 test("--check-folder of an unknown step exits 1", () => {
@@ -45,7 +52,10 @@ test("a planted fault in a scratch copy (a wrong type, a missing required field)
   try {
     const copy = path.join(dir, "fixture-echo");
     cpSync(path.join(ROOT, "server/ai/fixtures/fixture-echo"), copy, { recursive: true });
-    writeFileSync(path.join(copy, "cases/one-word.json"), JSON.stringify({ input: { text: 7 }, expected: { echo: "x" } }));
+    writeFileSync(
+      path.join(copy, "cases/one-word.json"),
+      JSON.stringify({ input: { text: 7 }, expected: { echo: "x" } })
+    );
     const c = JSON.parse(readFileSync(path.join(copy, "cases/empty-text.json"), "utf8"));
     writeFileSync(path.join(copy, "cases/empty-text.json"), JSON.stringify({ input: c.input, expected: {} }));
     const r = run(["--check-folder", copy]);
@@ -53,7 +63,9 @@ test("a planted fault in a scratch copy (a wrong type, a missing required field)
     assert.match(r.out, /FAIL  case one-word: input: text: is integer, the format wants string/);
     assert.match(r.out, /FAIL  case empty-text: expected: \(root\): required echo is missing/);
     assert.match(r.lines.at(-1), /^fixture-echo: folder broken, 1 of 3 cases hold$/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("an input format with a person's picture (photo) or birth date fails the folder by name", () => {
@@ -68,7 +80,9 @@ test("an input format with a person's picture (photo) or birth date fails the fo
       const r = run(["--check-folder", copy]);
       assert.equal(r.code, 1, r.out);
       assert.match(r.out, new RegExp(`input\\.schema\\.json has a protected field \\(${field}\\)`));
-    } finally { rmSync(dir, { recursive: true, force: true }); }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 
@@ -83,5 +97,7 @@ test("a format with an unknown keyword fails the folder by name", () => {
     const r = run(["--check-folder", copy]);
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /output\.schema\.json: \(root\): the keyword dependentRequired is not known to the checker/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

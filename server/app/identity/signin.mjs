@@ -37,13 +37,19 @@ export async function sessionPerson(req) {
   if (!c) return null;
   if (typeof c.sessionOf === "function") {
     const a = await c.sessionOf(req.headers ?? {});
-    return a ? { id: String(a.id), email: a.email ?? null, name: a.name ?? null, administrator: a.administrator === true } : null;
+    return a
+      ? { id: String(a.id), email: a.email ?? null, name: a.name ?? null, administrator: a.administrator === true }
+      : null;
   }
   const name = (typeof c.sessionCookie === "function" ? await c.sessionCookie() : null) || SESSION_COOKIE;
   const raw = cookieValue(req, name);
   if (!raw) return null;
   let session;
-  try { session = decodeURIComponent(raw); } catch { return null; }
+  try {
+    session = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
   const p = await c.personOf({ session });
   return p ? { id: String(p.id), email: p.email ?? null, name: p.name ?? null, administrator: false } : null;
 }

@@ -12,10 +12,21 @@ import { LENA, RUBEN } from "../builders/identities.mjs";
 export const stoppedRecruiter = { "LinkedIn Recruiter": "stopped" };
 
 export const accountAlert = (now, memberId) =>
-  row("alert", { id: `alert-${memberId}-account`, memberId, kind: "account stopped", target: { record: "connection", id: connectionId(memberId, "rec") }, read: false, at: todayAt(now, "08:12"), sample: true });
+  row("alert", {
+    id: `alert-${memberId}-account`,
+    memberId,
+    kind: "account stopped",
+    target: { record: "connection", id: connectionId(memberId, "rec") },
+    read: false,
+    at: todayAt(now, "08:12"),
+    sample: true
+  });
 
-export const build = (now) => [
-  ...journeyBase(now, { [LENA]: { connections: stoppedRecruiter }, [RUBEN]: { connections: { "LinkedIn Recruiter": "out of date" } } }),
+export const build = now => [
+  ...journeyBase(now, {
+    [LENA]: { connections: stoppedRecruiter },
+    [RUBEN]: { connections: { "LinkedIn Recruiter": "out of date" } }
+  }),
   ...castClients(),
-  accountAlert(now, LENA),
+  accountAlert(now, LENA)
 ];

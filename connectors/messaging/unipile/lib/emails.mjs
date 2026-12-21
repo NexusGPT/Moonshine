@@ -15,16 +15,31 @@ import { productName } from "../../../../server/settings/load.mjs";
 /**
  * @param {{ memberId: string, accounts: object[], threadId: string, unipileThreadId?: string|null, cursor?: string|null }} input
  */
-export async function listEmails({ memberId, accounts, threadId, unipileThreadId = null, cursor = null } = {}, env = process.env) {
+export async function listEmails(
+  { memberId, accounts, threadId, unipileThreadId = null, cursor = null } = {},
+  env = process.env
+) {
   const account = accountFor(memberId, accounts, "Outlook");
-  if (typeof threadId !== "string" || threadId === "") throw new UnipileAdapterError("invalid", `The ${productName()} thread id is required`);
-  const answer = await callUnipile("/api/v1/emails", {
-    query: { account_id: account.unipileAccountId, limit: PAGE_SIZE, cursor: cursor ?? undefined, thread_id: unipileThreadId ?? undefined },
-    label: "the mails of your Outlook account",
-  }, env);
-  if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
-  const messages = answer.items.map((m) => {
-    if (m.account_id !== account.unipileAccountId) throw new UnipileAdapterError("forbidden", "Unipile answered a mail of another account; it is not shown");
+  if (typeof threadId !== "string" || threadId === "")
+    throw new UnipileAdapterError("invalid", `The ${productName()} thread id is required`);
+  const answer = await callUnipile(
+    "/api/v1/emails",
+    {
+      query: {
+        account_id: account.unipileAccountId,
+        limit: PAGE_SIZE,
+        cursor: cursor ?? undefined,
+        thread_id: unipileThreadId ?? undefined
+      },
+      label: "the mails of your Outlook account"
+    },
+    env
+  );
+  if (!Array.isArray(answer.items))
+    throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+  const messages = answer.items.map(m => {
+    if (m.account_id !== account.unipileAccountId)
+      throw new UnipileAdapterError("forbidden", "Unipile answered a mail of another account; it is not shown");
     const out = m.role === "sent";
     return messageSchema.parse({
       id: m.id,
@@ -35,7 +50,7 @@ export async function listEmails({ memberId, accounts, threadId, unipileThreadId
       sample: false,
       direction: out ? "out" : "in",
       sendMode: out ? "live" : null,
-      providerMessageId: m.id,
+      providerMessageId: m.id
     });
   });
   return { messages, cursor: typeof answer.cursor === "string" ? answer.cursor : null };

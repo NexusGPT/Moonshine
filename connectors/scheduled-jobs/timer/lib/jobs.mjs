@@ -59,11 +59,17 @@ function leaseStore(db) {
         const old = kept.get(key);
         if (old && old.due === due && old.holder === holder) kept.set(key, { ...old, ...doc });
       },
-      async read(key) { return kept.get(key) ?? null; },
+      async read(key) {
+        return kept.get(key) ?? null;
+      }
     };
   }
   let made = null;
-  const ready = () => (made ??= db.query(STATE_SQL).catch((e) => { made = null; throw e; }));
+  const ready = () =>
+    (made ??= db.query(STATE_SQL).catch(e => {
+      made = null;
+      throw e;
+    }));
   return {
     async claim(key, doc, now) {
       await ready();
@@ -76,17 +82,27 @@ function leaseStore(db) {
     async read(key) {
       await ready();
       return (await db.query("select value from app_state where key = $1", [key])).rows[0]?.value ?? null;
-    },
+    }
   };
 }
 
 /** A note of at most NOTE_MAX characters. */
-const noteOf = (s) => String(s ?? "").slice(0, NOTE_MAX);
+const noteOf = s => String(s ?? "").slice(0, NOTE_MAX);
 
-export function createTimer({ db = null, minuteMs = 60_000, tickMs = 1_000, now = Date.now, holder, log = console.log } = {}) {
+export function createTimer({
+  db = null,
+  minuteMs = 60_000,
+  tickMs = 1_000,
+  now = Date.now,
+  holder,
+  log = console.log
+} = {}) {
   const me = holder ?? `${process.pid}-${randomBytes(4).toString("hex")}`;
   const store = leaseStore(db);
-  let jobs = [], run = null, interval = null, generation = 0;
+  let jobs = [],
+    run = null,
+    interval = null,
+    generation = 0;
   const last = new Map(); // job -> the last due time this process looked at
   const busy = new Set(); // jobs this process runs now
 
@@ -150,10 +166,12 @@ export function createTimer({ db = null, minuteMs = 60_000, tickMs = 1_000, now 
     const t = now();
     for (const job of jobs) last.set(job.name, dueOf(t, job.everyMinutes, minuteMs));
     if (tickMs > 0) {
-      interval = setInterval(() => { tick().catch((e) => log(`${LOG} tick failed: ${e?.message ?? e}`)); }, tickMs);
+      interval = setInterval(() => {
+        tick().catch(e => log(`${LOG} tick failed: ${e?.message ?? e}`));
+      }, tickMs);
       interval.unref?.();
     }
-    return { running: jobs.map((j) => j.name) };
+    return { running: jobs.map(j => j.name) };
   }
 
   async function stop() {
@@ -166,5 +184,5 @@ export function createTimer({ db = null, minuteMs = 60_000, tickMs = 1_000, now 
     return { stopped: true };
   }
 
-  return { start, stop, tick, leaseOf: (name) => store.read(LEASE_PREFIX + name), holder: me };
+  return { start, stop, tick, leaseOf: name => store.read(LEASE_PREFIX + name), holder: me };
 }

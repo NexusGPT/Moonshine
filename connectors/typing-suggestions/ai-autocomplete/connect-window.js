@@ -2,7 +2,11 @@
    One key box (a public key pk_v1_..., or a secret key sk_v1_... with the product set on the server); a kept key shows only
    its last 4 characters. Test sends the typed key to the server, which tries it. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Typing suggestions: ai-autocomplete.com", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Typing suggestions: ai-autocomplete.com",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const key = kit.keyBox({ label: "Key of ai-autocomplete.com (public key pk_v1_...)", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

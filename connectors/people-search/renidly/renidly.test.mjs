@@ -11,7 +11,13 @@ import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 import { toPerson } from "./lib/connector/person.mjs";
 
-{ const real = globalThis.fetch; globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init); throw new Error("a test asked an outside address"); }; }
+{
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return real(url, init);
+    throw new Error("a test asked an outside address");
+  };
+}
 
 /* an invented key, made here so no key-shaped text sits in a file */
 const KEY = ["invented", "renidly", "test", "k3y", "9041"].join("-");
@@ -23,9 +29,26 @@ const live = (extra = {}) => create({ settings: {}, env: { [KEY_VAR]: KEY, [BASE
 
 test("the kind's contract tests pass on the recorded replies, private-part and connect-window included", async () => {
   const results = await runContract("people-search", "renidly");
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  for (const t of ["loads", "search", "getProfile", "not-found", "private-part", "connect-test", "connect-window", "window-calls", "section-values", "inputs-lint"]) {
-    assert.ok(results.some((r) => r.test === t && r.ok), `test ${t} ran and passed`);
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
+  for (const t of [
+    "loads",
+    "search",
+    "getProfile",
+    "not-found",
+    "private-part",
+    "connect-test",
+    "connect-window",
+    "window-calls",
+    "section-values",
+    "inputs-lint"
+  ]) {
+    assert.ok(
+      results.some(r => r.test === t && r.ok),
+      `test ${t} ran and passed`
+    );
   }
 });
 
@@ -45,8 +68,12 @@ test("private-part: the recorded record carries a gender, a birth date and an ag
 test("a redirect is refused: the key never follows it", async () => {
   S.calls.length = 0;
   const c = await live({ [BASE_VAR]: S.base.replace("/api/data/v1", "/moved") });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "refused");
-  assert.deepEqual(S.calls.map((x) => x.path), ["/moved/people/search"], "the redirect's target is never asked");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "refused");
+  assert.deepEqual(
+    S.calls.map(x => x.path),
+    ["/moved/people/search"],
+    "the redirect's target is never asked"
+  );
 });
 
 test("the key: from the environment, a key typed in the window wins; none: not-connected; it is never in an error text", async () => {
@@ -58,58 +85,97 @@ test("the key: from the environment, a key typed in the window wins; none: not-c
   assert.deepEqual(await c.connect.test({ key: typed }), { state: "connected" });
   assert.equal(S.calls.at(-1).key, typed);
   const none = await create({ settings: {}, env: { [BASE_VAR]: S.base, ...ON } });
-  await assert.rejects(none.search({ sections: {}, keywords: "planner" }), (e) => e.code === "not-connected");
+  await assert.rejects(none.search({ sections: {}, keywords: "planner" }), e => e.code === "not-connected");
   const t = await none.connect.test({});
-  assert.equal(t.state, "failed"); assert.match(t.reason, /no key/);
+  assert.equal(t.state, "failed");
+  assert.match(t.reason, /no key/);
   S.script.push({ status: 401, file: "error-401.json" });
   const r = await c.connect.test({});
-  assert.equal(r.state, "failed"); assert.equal(r.reason.includes(KEY), false);
+  assert.equal(r.state, "failed");
+  assert.equal(r.reason.includes(KEY), false);
   S.script.push({ status: 401, file: "error-401.json" });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "refused" && !e.message.includes(KEY));
+  await assert.rejects(
+    c.search({ sections: {}, keywords: "planner" }),
+    e => e.code === "refused" && !e.message.includes(KEY)
+  );
 });
 
 test("the error words: 429 rate-limited, 5xx unavailable, an unknown id not-found", async () => {
   const c = await live();
   S.script.push({ status: 429, file: "error-429.json" });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "rate-limited");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "rate-limited");
   S.script.push({ status: 503, body: "busy" });
-  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), (e) => e.code === "unavailable");
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), (e) => e.code === "not-found");
-  await assert.rejects(c.search({ sections: { nope: ["x"] } }), (e) => e.code === "invalid");
+  await assert.rejects(c.search({ sections: {}, keywords: "planner" }), e => e.code === "unavailable");
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
+  await assert.rejects(c.search({ sections: { nope: ["x"] } }), e => e.code === "invalid");
 });
 
 test("the live checks run only with a key: without one each says so, exits 0 and calls nobody", async () => {
   const { execFileSync } = await import("node:child_process");
   const env = { PATH: process.env.PATH, [BASE_VAR]: "http://192.0.2.1:9" };
   for (const f of ["drive-renidly-full.mjs", "drive-renidly-info.mjs", "drive-renidly-run.mjs"]) {
-    const out = execFileSync(process.execPath, [new URL(`./live-check/${f}`, import.meta.url).pathname], { env, encoding: "utf8", timeout: 10000 });
+    const out = execFileSync(process.execPath, [new URL(`./live-check/${f}`, import.meta.url).pathname], {
+      env,
+      encoding: "utf8",
+      timeout: 10000
+    });
     assert.match(out.trim().split("\n").at(-1), /^skipped: no key/, f);
   }
 });
 
 test("a raw record becomes the contract's person: an allow-list, so a field the vendor adds later is never kept", () => {
-  const raw = { ...S.recorded("profile-ysolde-vantreck.json").data,
-    languages: [{ name: "Dutch", proficiency: "NATIVE_OR_BILINGUAL" }, { name: "English", proficiency: "" }, { proficiency: "x" }],
-    skills: [{ name: "Scheduling", normalized_name: "scheduling" }, { name: " " }], sexual_orientation: "invented", marital_status: "invented" };
+  const raw = {
+    ...S.recorded("profile-ysolde-vantreck.json").data,
+    languages: [
+      { name: "Dutch", proficiency: "NATIVE_OR_BILINGUAL" },
+      { name: "English", proficiency: "" },
+      { proficiency: "x" }
+    ],
+    skills: [{ name: "Scheduling", normalized_name: "scheduling" }, { name: " " }],
+    sexual_orientation: "invented",
+    marital_status: "invented"
+  };
   const p = toPerson(raw);
-  assert.deepEqual(p.languages, [{ name: "Dutch", level: "NATIVE_OR_BILINGUAL" }, { name: "English", level: null }]);
+  assert.deepEqual(p.languages, [
+    { name: "Dutch", level: "NATIVE_OR_BILINGUAL" },
+    { name: "English", level: null }
+  ]);
   assert.deepEqual(p.skills, ["Scheduling"]);
-  assert.deepEqual(Object.keys(p).sort(), ["education", "headline", "id", "languages", "location", "name", "positions", "skills", "url"]);
+  assert.deepEqual(Object.keys(p).sort(), [
+    "education",
+    "headline",
+    "id",
+    "languages",
+    "location",
+    "name",
+    "positions",
+    "skills",
+    "url"
+  ]);
   assert.equal(contract.functions.getProfile.output.safeParse(p).success, true);
 });
 
 test("the seven sections become the vendor's filters; a second page asks the cursor of the first", async () => {
   const c = await live();
   S.calls.length = 0;
-  await c.search({ sections: { loc: ["Belgium"], lang: ["English"], csize: ["11-50 employees"], level: ["Senior"] }, keywords: "planner" });
+  await c.search({
+    sections: { loc: ["Belgium"], lang: ["English"], csize: ["11-50 employees"], level: ["Senior"] },
+    keywords: "planner"
+  });
   const q = S.calls.at(-1).q;
-  assert.equal(q.geo_country_code, "BE"); assert.equal(q.speaks_language, "English");
-  assert.equal(q.company_size_min, "11"); assert.equal(q.company_size_max, "50");
-  assert.equal(q.headline, "Senior"); assert.equal(q.summary, "planner");
+  assert.equal(q.geo_country_code, "BE");
+  assert.equal(q.speaks_language, "English");
+  assert.equal(q.company_size_min, "11");
+  assert.equal(q.company_size_max, "50");
+  assert.equal(q.headline, "Senior");
+  assert.equal(q.summary, "planner");
   const p1 = await c.search({ sections: {}, keywords: "planner" });
   assert.equal(p1.next, 2);
   const p2 = await c.search({ sections: {}, keywords: "planner", page: 2 });
   assert.equal(S.calls.at(-1).q.cursor, "c2");
   assert.equal(p2.next, null);
-  assert.notDeepEqual(p2.people.map((p) => p.id), p1.people.map((p) => p.id));
+  assert.notDeepEqual(
+    p2.people.map(p => p.id),
+    p1.people.map(p => p.id)
+  );
 });

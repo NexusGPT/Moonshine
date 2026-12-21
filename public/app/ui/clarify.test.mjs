@@ -1,30 +1,41 @@
 // Invented hiring brief. Exercise the browser module without a live reader.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const win = {};
-vm.runInNewContext(readFileSync(new URL("./clarify.js", import.meta.url), "utf8"), { window: win });
+vm.runInNewContext(scriptOf(new URL("./clarify.js", import.meta.url)), { window: win });
 const { rows, decide, card, questions } = win.NeedClarification;
 
 test("only matching follow-ups retain their answers on a fresh reading", () => {
-  const held = [{ text: "Start date?", answer: "March" }, { text: "Old?", answer: "No" }];
+  const held = [
+    { text: "Start date?", answer: "March" },
+    { text: "Old?", answer: "No" }
+  ];
   const next = questions(held, ["Start date?", "", null, "Remote?", "Remote?"]);
   assert.deepEqual(JSON.parse(JSON.stringify(next)), [
-    { text: "Start date?", answer: "March" }, { text: "Remote?", answer: "" }
+    { text: "Start date?", answer: "March" },
+    { text: "Remote?", answer: "" }
   ]);
   assert.equal(questions(held, undefined).length, 0);
 });
 const state = () => ({
   jd: "French required. Dutch preferred. Available within 30 days. No degree required.",
-  ai: "ok", aiSample: true, ac: [], calls: [], w: {}
+  ai: "ok",
+  aiSample: true,
+  ac: [],
+  calls: [],
+  w: {}
 });
 const kit = { ic: () => "", esc: s => s.replaceAll("<", "&lt;").replaceAll('"', "&quot;") };
 
 test("sample excerpts require a decision and never turn a waived degree into a must-have", () => {
   const s = state();
-  assert.deepEqual(Array.from(rows(s), c => c.name), ["French required", "Dutch preferred", "Available within 30 days"]);
+  assert.deepEqual(
+    Array.from(rows(s), c => c.name),
+    ["French required", "Dutch preferred", "Available within 30 days"]
+  );
   assert.match(card(kit, s), /confirm this on the first call/);
   assert.equal(s.ac.length, 0);
   s.aiSample = false;
@@ -52,7 +63,9 @@ test("moving a scored criterion to the call removes its weight and invalidates e
   s.w.a1 = 100;
   s.pick = { list: [{}] };
   let changed = false;
-  decide(s, criterion, "call", () => { changed = true; });
+  decide(s, criterion, "call", () => {
+    changed = true;
+  });
   assert.ok(changed);
   assert.equal(s.pick, null);
   assert.equal(s.w.a1, undefined);
@@ -62,7 +75,10 @@ test("moving a scored criterion to the call removes its weight and invalidates e
 
 test("editing a priority keeps individual reviews and does not repeat an approved suggestion", () => {
   const s = state();
-  const reviews = [{ id: "1", verdict: "no" }, { id: "2", verdict: "no" }];
+  const reviews = [
+    { id: "1", verdict: "no" },
+    { id: "2", verdict: "no" }
+  ];
   s.pick = { list: [{ a: "1", b: "2" }], reviews, applied: 2, w0: { a: 50 } };
   decide(s, rows(s)[0], "important", () => {});
   assert.deepEqual(s.pick.reviews, reviews);
@@ -74,7 +90,12 @@ test("editing a priority keeps individual reviews and does not repeat an approve
 test("a new important criterion gets twice a nice-to-have's starting share before normalization", () => {
   const s = state();
   decide(s, rows(s)[1], "nice", () => {});
-  decide(s, rows(s).find(c => c.name === "French required"), "important", () => {});
+  decide(
+    s,
+    rows(s).find(c => c.name === "French required"),
+    "important",
+    () => {}
+  );
   const [first, second] = s.ac;
   assert.equal(s.w[second.id], 2 * s.w[first.id]);
   assert.equal(rows(s).length, 3);

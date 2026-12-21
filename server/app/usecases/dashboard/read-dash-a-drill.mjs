@@ -57,9 +57,9 @@ const labelOf = (key, people) => {
 export async function readDashADrill({ db, me, scope, now, figure }) {
   const f = parseFigure(figure);
   const { rows } = await db.query(DRILL_SQL, [...scopeParams({ me, scope, now }), f.kind, f.value]);
-  const people = rows[0].people.map((p) => ({
+  const people = rows[0].people.map(p => ({
     ...p,
-    teamDecision: p.teamDecision ? { ...p.teamDecision, label: TEAM_DECISION_LABELS[p.teamDecision.outcome] } : null,
+    teamDecision: p.teamDecision ? { ...p.teamDecision, label: TEAM_DECISION_LABELS[p.teamDecision.outcome] } : null
   }));
   const byNeed = new Map();
   for (const p of people) {
@@ -71,6 +71,6 @@ export async function readDashADrill({ db, me, scope, now, figure }) {
     scope,
     figure: { key: figure, label: labelOf(figure, people), count: people.length },
     byNeed: [...byNeed.values()].sort((a, b) => b.count - a.count),
-    people,
+    people
   };
 }

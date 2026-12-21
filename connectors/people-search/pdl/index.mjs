@@ -41,7 +41,11 @@ export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/pdl.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
   let key = "";
-  try { key = readFileSync(file, "utf8").trim(); } catch { key = ""; }
+  try {
+    key = readFileSync(file, "utf8").trim();
+  } catch {
+    key = "";
+  }
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 export const PAGE_SIZE = 100;
@@ -53,13 +57,23 @@ const NO_KEY = `no key: type the key here, or set ${KEY_VAR} on the server`;
 const SEEN_MAX = 5000;
 
 export default function create({ env = process.env } = {}) {
-  let typed = null, tested = false;
+  let typed = null,
+    tested = false;
   const live = () => env[LIVE_VAR] === "1";
   const key = () => keyFor({ typed, env: settingKey(env) });
-  const pageSize = () => { const n = Number(env.APP_PDL_PAGE_SIZE); return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE_SIZE; };
+  const pageSize = () => {
+    const n = Number(env.APP_PDL_PAGE_SIZE);
+    return Number.isInteger(n) && n >= 1 && n <= 100 ? n : PAGE_SIZE;
+  };
   const tokens = new Map(); /* query and size -> Map(page -> the vendor's scroll token of that page) */
   const seen = new Map(); /* id -> the vendor record a search answered (a profile of it costs nothing more) */
-  const remember = (r) => { if (r?.id == null) return; const id = String(r.id); seen.delete(id); seen.set(id, r); if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value); };
+  const remember = r => {
+    if (r?.id == null) return;
+    const id = String(r.id);
+    seen.delete(id);
+    seen.set(id, r);
+    if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value);
+  };
 
   /** One call: the stand-in when the paid switch is off, else the vendor with the key. */
   async function call(req, withKey) {
@@ -70,20 +84,35 @@ export default function create({ env = process.env } = {}) {
   }
 
   async function search({ sections = {}, keywords, page = 1 } = {}) {
-    if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
+    if (!Number.isInteger(page) || page < 1)
+      throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
     const { query } = planOf({ sections, keywords });
-    const size = pageSize(), at = JSON.stringify(query) + "|" + size;
+    const size = pageSize(),
+      at = JSON.stringify(query) + "|" + size;
     const token = page > 1 ? tokens.get(at)?.get(page) : null;
-    if (page > 1 && !token) throw new ConnectorError("invalid", `page ${page} follows page ${page - 1}: ask the pages in order`);
-    const r = await call({ method: "POST", path: "/person/search", body: { query, size, ...(token ? { scroll_token: token } : {}) } });
+    if (page > 1 && !token)
+      throw new ConnectorError("invalid", `page ${page} follows page ${page - 1}: ask the pages in order`);
+    const r = await call({
+      method: "POST",
+      path: "/person/search",
+      body: { query, size, ...(token ? { scroll_token: token } : {}) }
+    });
     if (r.status === 404) return { people: [], total: 0, next: null };
     if (r.status < 200 || r.status > 299) throw refusalOf(r.status, r.json);
-    if (!Array.isArray(r.json?.data)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
-    const data = r.json.data.filter((x) => x && typeof x === "object" && x.id != null);
+    if (!Array.isArray(r.json?.data))
+      throw new ConnectorError("unavailable", "the people search answered without a list of people");
+    const data = r.json.data.filter(x => x && typeof x === "object" && x.id != null);
     data.forEach(remember);
     const total = Number.isInteger(r.json.total) ? r.json.total : null;
-    const more = typeof r.json.scroll_token === "string" && r.json.scroll_token && data.length > 0 && (total == null || page * size < total);
-    if (more) { if (!tokens.has(at)) tokens.set(at, new Map()); tokens.get(at).set(page + 1, r.json.scroll_token); }
+    const more =
+      typeof r.json.scroll_token === "string" &&
+      r.json.scroll_token &&
+      data.length > 0 &&
+      (total == null || page * size < total);
+    if (more) {
+      if (!tokens.has(at)) tokens.set(at, new Map());
+      tokens.get(at).set(page + 1, r.json.scroll_token);
+    }
     return { people: data.map(personOf), total, next: more ? page + 1 : null };
   }
 
@@ -99,10 +128,13 @@ export default function create({ env = process.env } = {}) {
 
   async function run(input = {}, { max = RUN_MAX } = {}) {
     const people = [];
-    let page = 1, pages = 0, total = null;
+    let page = 1,
+      pages = 0,
+      total = null;
     while (page && people.length < max) {
       const r = await search({ ...input, page });
-      pages++; total = r.total;
+      pages++;
+      total = r.total;
       people.push(...r.people.slice(0, max - people.length));
       page = r.next;
     }
@@ -115,7 +147,14 @@ export default function create({ env = process.env } = {}) {
       const k = keyFor({ typed: given ?? typed, env: settingKey(env) }).key;
       if (!k) return { state: "failed", reason: NO_KEY };
       try {
-        const r = await call({ method: "POST", path: "/person/search", body: { query: { bool: { must: [{ term: { job_title: NOBODY } }] } }, size: 1 } }, k);
+        const r = await call(
+          {
+            method: "POST",
+            path: "/person/search",
+            body: { query: { bool: { must: [{ term: { job_title: NOBODY } }] } }, size: 1 }
+          },
+          k
+        );
         if ((r.status >= 200 && r.status < 300) || r.status === 404 || r.status === 402) {
           if (given) typed = given.trim();
           tested = true;
@@ -134,7 +173,7 @@ export default function create({ env = process.env } = {}) {
     state() {
       const k = key();
       return { state: tested ? "connected" : "not-connected", last4: last4(k.key), source: k.source };
-    },
+    }
   };
 
   return {
@@ -142,8 +181,11 @@ export default function create({ env = process.env } = {}) {
     connect,
     search,
     getProfile,
-    cost: async ({ action }) => ({ amount: action === "search" ? pageSize() : action === "profile" ? 1 : 0, unit: "credits" }),
+    cost: async ({ action }) => ({
+      amount: action === "search" ? pageSize() : action === "profile" ? 1 : 0,
+      unit: "credits"
+    }),
     run,
-    plan: ({ sections = {}, keywords } = {}) => ({ notSearched: planOf({ sections, keywords }).notSearched }),
+    plan: ({ sections = {}, keywords } = {}) => ({ notSearched: planOf({ sections, keywords }).notSearched })
   };
 }

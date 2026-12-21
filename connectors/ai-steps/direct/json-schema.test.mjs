@@ -14,14 +14,20 @@ const keywords = {
     note: { type: "string", pattern: "^[a-z ]*$" },
     kind: { const: "search" },
     either: { anyOf: [{ type: "string" }, { type: "number" }] },
-    both: { allOf: [{ type: "number" }, { minimum: 1 }] },
+    both: { allOf: [{ type: "number" }, { minimum: 1 }] }
   },
   required: ["keywords"],
-  additionalProperties: false,
+  additionalProperties: false
 };
 
 test("a value in the format has no issue", () => {
-  assert.deepEqual(schemaIssues({ keywords: ["invented"], level: "senior", years: null, note: "plain words", kind: "search", either: 3, both: 2 }, keywords), []);
+  assert.deepEqual(
+    schemaIssues(
+      { keywords: ["invented"], level: "senior", years: null, note: "plain words", kind: "search", either: 3, both: 2 },
+      keywords
+    ),
+    []
+  );
   assert.deepEqual(schemaIssues({ anything: [1, { a: 2 }] }, { type: "object" }), []);
   assert.deepEqual(schemaIssues("words", { description: "a schema with annotations only", title: "t" }), []);
 });
@@ -41,7 +47,7 @@ test("each broken rule is named with its place", () => {
     [{ keywords: ["ok"], kind: "other" }, 'kind: must be "search"'],
     [{ keywords: ["ok"], either: true }, "either: matches none of its 2 forms"],
     [{ keywords: ["ok"], both: 0 }, "both: at least 1"],
-    [{ keywords: ["ok"], extra: 1 }, "extra: is not allowed"],
+    [{ keywords: ["ok"], extra: 1 }, "extra: is not allowed"]
   ];
   for (const [value, issue] of cases) assert.deepEqual(schemaIssues(value, keywords), [issue], JSON.stringify(value));
 });

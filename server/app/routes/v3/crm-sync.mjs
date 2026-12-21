@@ -33,26 +33,34 @@ import { tickAllowed } from "../campaigns/_tick-guard.mjs";
 
 const BASE = "/api/v3/crm-sync";
 export const REASONS = Object.freeze({
-  noCrm: "no CRM is connected",
+  noCrm: "no CRM is connected"
 });
 const engines = new WeakMap(); /* database -> { execute, engine } */
 /** The clock of the import engines: null in the server (the real clock); a test gives a virtualClock so the pace waits no real time. */
 let syncClock = null;
-export const setSyncClockForTests = (clock) => { syncClock = clock; };
+export const setSyncClockForTests = clock => {
+  syncClock = clock;
+};
 
 async function caller(ctx) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
   if (!person && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to use the CRM copy");
-  if (person && c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app"); /* the app's own token has no group */
+  if (person && c.inGroup === false)
+    ctx.fail("forbidden", "this person is outside the group of the app"); /* the app's own token has no group */
   return c;
 }
 
 /** The CRM connector the settings name, as the registry loaded it (a key typed on Connections reaches it there): { name, connector }. */
-const fromSettings = async () => { const c = (await currentConnectors(loadSettings())).crm; return { name: c.name, connector: () => currentConnectors(loadSettings()).then((m) => m.crm.connector) }; };
+const fromSettings = async () => {
+  const c = (await currentConnectors(loadSettings())).crm;
+  return { name: c.name, connector: () => currentConnectors(loadSettings()).then(m => m.crm.connector) };
+};
 let settingsCrm = fromSettings;
 /** Tests: the CRM connector of the copy (a function answering { name, connector } or null); no argument puts back the settings'. */
-export const wireCrmSyncConnector = (fn) => { settingsCrm = typeof fn === "function" ? fn : fromSettings; };
+export const wireCrmSyncConnector = fn => {
+  settingsCrm = typeof fn === "function" ? fn : fromSettings;
+};
 
 /** The engine to use: the older built-in wiring when CRM_MODE is "real" and a CRM call is wired ({ mode: "real", execute }); else the
     CRM connector the settings name, read through the contract ({ mode: "connector", crm }); else { stop: the not-available answer }. */
@@ -61,17 +69,27 @@ async function source() {
   const execute = mode === "real" ? wiredCrmExecute() : null;
   if (execute) return { mode, execute };
   let crm = null;
-  try { crm = await settingsCrm(); } catch (e) { console.log(`[crm-copy] run: not-wired`); }
+  try {
+    crm = await settingsCrm();
+  } catch (e) {
+    console.log(`[crm-copy] run: not-wired`);
+  }
   if (crm && crm.name) return { mode: "connector", crm };
   return { stop: { available: false, reason: REASONS.noCrm } };
 }
 
 /** The engine of this server's database (one a process; made again only if the wired CRM call or the connector's name changed). */
 function engineFor(ctx, s) {
-  const held = engines.get(ctx.db), with_ = s.execute ?? `connector:${s.crm.name}`;
+  const held = engines.get(ctx.db),
+    with_ = s.execute ?? `connector:${s.crm.name}`;
   if (held && held.with === with_) return held.engine;
   const engine = s.execute
-    ? createSyncEngine({ db: ctx.db, execute: s.execute, env: process.env, ...(syncClock ? { now: syncClock.now, sleep: syncClock.sleep } : {}) })
+    ? createSyncEngine({
+        db: ctx.db,
+        execute: s.execute,
+        env: process.env,
+        ...(syncClock ? { now: syncClock.now, sleep: syncClock.sleep } : {})
+      })
     : createContractCopy({ db: ctx.db, name: s.crm.name, connector: s.crm.connector });
   engines.set(ctx.db, { with: with_, engine });
   return engine;
@@ -81,47 +99,53 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
-      await ensureCrmCopy(ctx.db); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
+      await ensureCrmCopy(
+        ctx.db
+      ); /* housekeeping on a GET: create-if-not-exists of the copy's tables; no row, no sync, no call */
       const { run, last, counts } = await engineFor(ctx, s).status();
       return { mode: s.mode, available: true, ...(s.crm ? { connector: s.crm.name } : {}), run, last, counts };
-    },
+    }
   },
   {
     method: "POST",
     path: `${BASE}/start`,
-    handler: async (ctx) => {
+    handler: async ctx => {
       const c = await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
       const body = await ctx.readJson();
-      if (!body || typeof body !== "object" || !["first", "manual"].includes(body.kind)) ctx.fail("invalid", 'kind is "first" or "manual"', "kind");
+      if (!body || typeof body !== "object" || !["first", "manual"].includes(body.kind))
+        ctx.fail("invalid", 'kind is "first" or "manual"', "kind");
       /* a copy through the connector names who started it by the session's e-mail */
-      return engineFor(ctx, s).start({ kind: body.kind, by: (s.crm ? c.email ?? c.userId : c.userId ?? c.email) ?? "app" });
-    },
+      return engineFor(ctx, s).start({
+        kind: body.kind,
+        by: (s.crm ? (c.email ?? c.userId) : (c.userId ?? c.email)) ?? "app"
+      });
+    }
   },
   {
     method: "POST",
     path: `${BASE}/stop`,
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
       return engineFor(ctx, s).stop();
-    },
+    }
   },
   {
     method: "POST",
     path: `${BASE}/tick`,
-    handler: async (ctx) => {
+    handler: async ctx => {
       if (!tickAllowed(ctx.req)) ctx.fail("not-found", `no route for ${ctx.req.method} ${ctx.url.pathname}`);
       const s = await source();
       if (s.stop) return s.stop;
       const body = await ctx.readJson();
       return engineFor(ctx, s).tick({ nightly: Boolean(body && body.nightly === true) });
-    },
-  },
+    }
+  }
 ];

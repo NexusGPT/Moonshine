@@ -37,9 +37,15 @@ export function keyOfSpec(file) {
  * @param {string} key a key of ids.json (see keyOfSpec)
  * @returns {{ key: string, from: number, to: number, used: number, next: () => number, take: (n: number) => number[], text: (prefix: string) => string }}
  */
-export function allocator(key, { file = IDS_FILE, usedLog = process.env.JOURNEYS_IDS_USED, stateDir = process.env.JOURNEYS_IDS_STATE } = {}) {
-  const range = loadRanges(file).find((r) => r.key === key);
-  if (!range) throw new Error(`ids: no range for "${key}" in journeys/ids.json (a seam spec adds its own entry; a journey spec is named J<number>.spec.mjs)`);
+export function allocator(
+  key,
+  { file = IDS_FILE, usedLog = process.env.JOURNEYS_IDS_USED, stateDir = process.env.JOURNEYS_IDS_STATE } = {}
+) {
+  const range = loadRanges(file).find(r => r.key === key);
+  if (!range)
+    throw new Error(
+      `ids: no range for "${key}" in journeys/ids.json (a seam spec adds its own entry; a journey spec is named J<number>.spec.mjs)`
+    );
   const stateFile = stateDir ? path.join(stateDir, `ids-${key.replace(/[^A-Za-z0-9_-]/g, "_")}.json`) : null;
   const memKey = `${file}|${key}`;
   const readAt = () => {
@@ -55,10 +61,14 @@ export function allocator(key, { file = IDS_FILE, usedLog = process.env.JOURNEYS
     return at;
   };
   return {
-    key, from: range.from, to: range.to,
-    get used() { return readAt() - range.from; },
+    key,
+    from: range.from,
+    to: range.to,
+    get used() {
+      return readAt() - range.from;
+    },
     next,
-    take: (count) => Array.from({ length: count }, next),
-    text: (prefix) => `${prefix}-${next()}`,
+    take: count => Array.from({ length: count }, next),
+    text: prefix => `${prefix}-${next()}`
   };
 }

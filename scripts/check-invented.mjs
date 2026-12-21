@@ -14,11 +14,13 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const LIST = JSON.parse(readFileSync(path.join(ROOT, "sample/invented-names.json"), "utf8"));
-const USED = existsSync(path.join(ROOT, "scan/invented-names-used.json")) ? JSON.parse(readFileSync(path.join(ROOT, "scan/invented-names-used.json"), "utf8")).names || [] : [];
+const USED = existsSync(path.join(ROOT, "scan/invented-names-used.json"))
+  ? JSON.parse(readFileSync(path.join(ROOT, "scan/invented-names-used.json"), "utf8")).names || []
+  : [];
 const companies = new Set([...(LIST.names || []), ...USED]);
 const people = new Set(LIST.people || []);
-const firsts = new Set([...people].map((p) => p.split(" ")[0]));
-const lasts = new Set([...people].map((p) => p.split(" ").slice(1).join(" ")));
+const firsts = new Set([...people].map(p => p.split(" ")[0]));
+const lasts = new Set([...people].map(p => p.split(" ").slice(1).join(" ")));
 const COMPANY = new Set(["company", "employer", "client", "organisation", "organization"]);
 const ok = (key, v) => {
   if (COMPANY.has(key)) return companies.has(v);
@@ -45,13 +47,22 @@ function files(dir) {
 }
 
 const folders = process.argv.slice(2);
-if (!folders.length) { console.log("usage: node scripts/check-invented.mjs <folder> [<folder> ...]"); process.exit(2); }
+if (!folders.length) {
+  console.log("usage: node scripts/check-invented.mjs <folder> [<folder> ...]");
+  process.exit(2);
+}
 const bad = [];
-let nfiles = 0, nnames = 0;
-for (const f of folders.flatMap((d) => files(path.resolve(d)))) {
+let nfiles = 0,
+  nnames = 0;
+for (const f of folders.flatMap(d => files(path.resolve(d)))) {
   nfiles++;
   let json;
-  try { json = JSON.parse(readFileSync(f, "utf8")); } catch (e) { bad.push(`${path.relative(process.cwd(), f)}: not JSON (${e.message})`); continue; }
+  try {
+    json = JSON.parse(readFileSync(f, "utf8"));
+  } catch (e) {
+    bad.push(`${path.relative(process.cwd(), f)}: not JSON (${e.message})`);
+    continue;
+  }
   const walk = (v, at, valueItem = false) => {
     if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...at, i], VALUE_LISTS.has(at[at.length - 1])));
     else if (v && typeof v === "object") {
@@ -59,7 +70,10 @@ for (const f of folders.flatMap((d) => files(path.resolve(d)))) {
         if (valueItem && k === "name") continue;
         if (SHAPED.has(k) && typeof x === "string" && x.trim()) {
           nnames++;
-          if (!ok(k, x)) bad.push(`${path.relative(process.cwd(), f)}: ${[...at, k].join(".")} = ${x} is not in sample/invented-names.json`);
+          if (!ok(k, x))
+            bad.push(
+              `${path.relative(process.cwd(), f)}: ${[...at, k].join(".")} = ${x} is not in sample/invented-names.json`
+            );
         } else walk(x, [...at, k]);
       }
     }

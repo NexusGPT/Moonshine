@@ -11,10 +11,10 @@
 const PREFIX = "bsr1.";
 
 /** @param {{ id: string, at: string, created: boolean, prev: { lastInterview: string|null, interviewNotes: string|null, recordedAt: string|null } | null }} parts */
-export const encodeRecordId = (parts) => PREFIX + Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
+export const encodeRecordId = parts => PREFIX + Buffer.from(JSON.stringify(parts), "utf8").toString("base64url");
 
 /** @param {unknown} v */
-const nullableText = (v) => v === null || typeof v === "string";
+const nullableText = v => v === null || typeof v === "string";
 
 /**
  * @param {unknown} recordId
@@ -28,10 +28,23 @@ export function decodeRecordId(recordId) {
   } catch {
     return null;
   }
-  if (!parts || typeof parts.id !== "string" || parts.id === "" || typeof parts.at !== "string" || Number.isNaN(Date.parse(parts.at))) return null;
+  if (
+    !parts ||
+    typeof parts.id !== "string" ||
+    parts.id === "" ||
+    typeof parts.at !== "string" ||
+    Number.isNaN(Date.parse(parts.at))
+  )
+    return null;
   if (typeof parts.created !== "boolean") return null;
   if (parts.created) return { id: parts.id, at: parts.at, created: true, prev: null };
   const p = parts.prev;
-  if (!p || !nullableText(p.lastInterview) || !nullableText(p.interviewNotes) || !nullableText(p.recordedAt)) return null;
-  return { id: parts.id, at: parts.at, created: false, prev: { lastInterview: p.lastInterview, interviewNotes: p.interviewNotes, recordedAt: p.recordedAt } };
+  if (!p || !nullableText(p.lastInterview) || !nullableText(p.interviewNotes) || !nullableText(p.recordedAt))
+    return null;
+  return {
+    id: parts.id,
+    at: parts.at,
+    created: false,
+    prev: { lastInterview: p.lastInterview, interviewNotes: p.interviewNotes, recordedAt: p.recordedAt }
+  };
 }

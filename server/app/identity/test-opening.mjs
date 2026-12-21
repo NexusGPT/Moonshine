@@ -9,8 +9,9 @@
 
 export const TEST_HOOKS_VAR = "MOONSHINE_TEST_HOOKS";
 export const testIdentityOn = (env = process.env) => env[TEST_HOOKS_VAR] === "1" && env.NODE_ENV !== "production";
-export const TEST_IDENTITY_LINE = "[server] TEST IDENTITY IS ON (MOONSHINE_TEST_HOOKS=1): x-app-test-person and /api/test/sign-in give an identity to requests from this machine. Never on a real installation.";
+export const TEST_IDENTITY_LINE =
+  "[server] TEST IDENTITY IS ON (MOONSHINE_TEST_HOOKS=1): x-app-test-person and /api/test/sign-in give an identity to requests from this machine. Never on a real installation.";
 
 const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 /** True when the request's socket comes from this machine's loopback. Headers are never read. */
-export const fromThisMachine = (req) => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));
+export const fromThisMachine = req => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));

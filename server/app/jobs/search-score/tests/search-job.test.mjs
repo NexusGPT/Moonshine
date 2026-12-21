@@ -40,18 +40,29 @@ const count = async (sql, params = []) => Number((await db.query(sql, params)).r
 async function newNeed() {
   needSeq += 1;
   const id = `need-jss-${needSeq}-${randomBytes(2).toString("hex")}`;
-  const unit = (await db.query("select unit from crm_record where kind = 'consultant' and unit is not null order by id limit 1")).rows[0]?.unit ?? null;
+  const unit =
+    (await db.query("select unit from crm_record where kind = 'consultant' and unit is not null order by id limit 1"))
+      .rows[0]?.unit ?? null;
   await db.query(
     "insert into need (id, client_text, client_id, unit, owner_member_id, deadline, status, decider, created_at, sample) values ($1, $2, null, $3, $4, null, 'open', null, $5, true)",
-    [id, "Contract & Claim Manager\nFive years in contract or claim management, a master.", unit, member.id, NOW.toISOString()],
+    [
+      id,
+      "Contract & Claim Manager\nFive years in contract or claim management, a master.",
+      unit,
+      member.id,
+      NOW.toISOString()
+    ]
   );
   const crit = [
     [`${id}-c1`, "5 years in contract or claim management", "must-have", "experience"],
     [`${id}-c2`, "Master, technical, commercial or legal, or equivalent", "must-have", "studies"],
-    [`${id}-c3`, "infrastructure projects", "nice-to-have", null],
+    [`${id}-c3`, "infrastructure projects", "nice-to-have", null]
   ];
   for (const [cid, text, priority, factor] of crit) {
-    await db.query("insert into criterion (id, need_id, text, priority, factor, origin, quote, confirmed_by_client, sample) values ($1, $2, $3, $4, $5, 'stated', null, false, true)", [cid, id, text, priority, factor]);
+    await db.query(
+      "insert into criterion (id, need_id, text, priority, factor, origin, quote, confirmed_by_client, sample) values ($1, $2, $3, $4, $5, 'stated', null, false, true)",
+      [cid, id, text, priority, factor]
+    );
   }
   return id;
 }
@@ -59,10 +70,11 @@ async function newNeed() {
 async function waitJob(jobId, { timeoutMs = 60_000 } = {}) {
   const t0 = Date.now();
   for (;;) {
-    const r = (await db.query("select status, profiles_done, failure_reason from search_job where id = $1", [jobId])).rows[0];
+    const r = (await db.query("select status, profiles_done, failure_reason from search_job where id = $1", [jobId]))
+      .rows[0];
     if (r && (r.status === "done" || r.status === "failed")) return r;
     if (Date.now() - t0 > timeoutMs) throw new Error(`job ${jobId} still ${r?.status} after ${timeoutMs} ms`);
-    await new Promise((res) => setTimeout(res, 50));
+    await new Promise(res => setTimeout(res, 50));
   }
 }
 
@@ -76,11 +88,30 @@ function post(path, body, person) {
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const t0 = performance.now();
-    const req = http.request({ host: "127.0.0.1", port: routerPort, path, method: "POST", headers: { "content-type": "application/json", "x-app-test-person": person, "content-length": Buffer.byteLength(data) } }, (res) => {
-      const chunks = [];
-      res.on("data", (c) => chunks.push(c));
-      res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(Buffer.concat(chunks).toString("utf8")), ms: performance.now() - t0 }));
-    });
+    const req = http.request(
+      {
+        host: "127.0.0.1",
+        port: routerPort,
+        path,
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-app-test-person": person,
+          "content-length": Buffer.byteLength(data)
+        }
+      },
+      res => {
+        const chunks = [];
+        res.on("data", c => chunks.push(c));
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode,
+            body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+            ms: performance.now() - t0
+          })
+        );
+      }
+    );
     req.on("error", reject);
     req.end(data);
   });
@@ -99,30 +130,40 @@ describe("search job", () => {
     await admin.connect();
     await admin.query(`create database "${scratchName}"`);
     await admin.end();
-    const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: scratchUrl }, encoding: "utf8" });
+    const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+      env: { ...process.env, DATABASE_URL: scratchUrl },
+      encoding: "utf8"
+    });
     assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
     db = createDatabase({ connectionString: scratchUrl, applicationName: "app-search-job-test" });
     await loadState("J1", { db, now: NOW, env: { APP_TWIN: "1" } });
-    const members = (await db.query(`select b.id, b.identity from member b where exists (select 1 from membership m where m.member_id = b.id and m.effective_from <= current_date) order by b.id limit 2`)).rows;
+    const members = (
+      await db.query(
+        `select b.id, b.identity from member b where exists (select 1 from membership m where m.member_id = b.id and m.effective_from <= current_date) order by b.id limit 2`
+      )
+    ).rows;
     assert.equal(members.length, 2, "state J1 holds two members with a team");
     [member, otherMember] = members;
     const router = await createAppRouter({ db, twin: true });
-    server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, `http://127.0.0.1:${routerPort}`)));
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    server = http.createServer((req, res) =>
+      router.handle(req, res, new URL(req.url, `http://127.0.0.1:${routerPort}`))
+    );
+    await new Promise(r => server.listen(0, "127.0.0.1", r));
     routerPort = server.address().port;
   });
 
   after(async () => {
     // Let every job end before the database goes.
     const open = db ? await count("select count(*)::int as n from search_job where status in ('queued','running')") : 0;
-    if (open) await new Promise((r) => setTimeout(r, 3000));
-    if (server) await new Promise((r) => server.close(r));
+    if (open) await new Promise(r => setTimeout(r, 3000));
+    if (server) await new Promise(r => server.close(r));
     if (db) await db.close();
     if (!scratchName) return;
     const admin = new pg.Client({ connectionString: adminUrl });
     await admin.connect();
     await admin.query(`drop database if exists "${scratchName}" with (force)`);
-    const left = (await admin.query("select count(*)::int as n from pg_database where datname = $1", [scratchName])).rows[0].n;
+    const left = (await admin.query("select count(*)::int as n from pg_database where datname = $1", [scratchName]))
+      .rows[0].n;
     await admin.end();
     assert.equal(left, 0, "the scratch database is dropped");
   });
@@ -153,28 +194,51 @@ describe("search job", () => {
   it("T2 one by one: each person is written and published as scored, first event before the last score; only the starter gets events", async () => {
     const needId = await newNeed();
     let judged = 0;
-    const steps = createSteps({ runStep: async (...a) => { const o = await judge(...a); judged += 1; return o; }, now: () => NOW });
+    const steps = createSteps({
+      runStep: async (...a) => {
+        const o = await judge(...a);
+        judged += 1;
+        return o;
+      },
+      now: () => NOW
+    });
     const spy = spyPublish();
     let judgedAtFirstEvent = null;
-    const publish = (to, e) => { if (e.event === "record.changed" && judgedAtFirstEvent === null) judgedAtFirstEvent = judged; spy.fn(to, e); };
+    const publish = (to, e) => {
+      if (e.event === "record.changed" && judgedAtFirstEvent === null) judgedAtFirstEvent = judged;
+      spy.fn(to, e);
+    };
     const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish, steps, now: () => NOW });
     const end = await waitJob(r.changes[0].id);
     assert.equal(end.status, "done");
     const people = await count("select count(*)::int as n from evaluation where need_id = $1", [needId]);
-    const changed = spy.events.filter((e) => e.event === "record.changed");
+    const changed = spy.events.filter(e => e.event === "record.changed");
     assert.equal(changed.length, people, "one record.changed per written person");
     assert.ok(people >= 8, `people written: ${people}`);
-    assert.ok(judgedAtFirstEvent !== null && judgedAtFirstEvent < people, `first event after ${judgedAtFirstEvent} of ${people} judged`);
+    assert.ok(
+      judgedAtFirstEvent !== null && judgedAtFirstEvent < people,
+      `first event after ${judgedAtFirstEvent} of ${people} judged`
+    );
     for (const e of changed) assert.deepEqual(e.payload.screens, ["people"]);
-    const ids = new Set((await db.query("select id from evaluation where need_id = $1", [needId])).rows.map((x) => x.id));
+    const ids = new Set((await db.query("select id from evaluation where need_id = $1", [needId])).rows.map(x => x.id));
     for (const e of changed) assert.ok(ids.has(e.payload.id), "the event names a written evaluation");
-    assert.ok(spy.events.every((e) => e.to === member.id), "every event goes to the starter");
-    assert.ok(!spy.events.some((e) => e.to === otherMember.id), "another person gets none");
-    const rowsOk = await count(`select count(*)::int as n from evaluation e join person p on p.id = e.person_id join source s on s.person_id = e.person_id
-      where e.need_id = $1 and p.sample and e.sample`, [needId]);
+    assert.ok(
+      spy.events.every(e => e.to === member.id),
+      "every event goes to the starter"
+    );
+    assert.ok(!spy.events.some(e => e.to === otherMember.id), "another person gets none");
+    const rowsOk = await count(
+      `select count(*)::int as n from evaluation e join person p on p.id = e.person_id join source s on s.person_id = e.person_id
+      where e.need_id = $1 and p.sample and e.sample`,
+      [needId]
+    );
     assert.ok(rowsOk >= people, "person, evaluation and source rows exist, sample = true");
-    const progress = spy.events.filter((e) => e.event === "search-job.progress").map((e) => e.payload.profilesDone);
-    assert.deepEqual(progress, [...progress].sort((x, y) => x - y), "profilesDone only grows");
+    const progress = spy.events.filter(e => e.event === "search-job.progress").map(e => e.payload.profilesDone);
+    assert.deepEqual(
+      progress,
+      [...progress].sort((x, y) => x - y),
+      "profilesDone only grows"
+    );
     console.log(`T2: ${people} people, first record.changed after ${judgedAtFirstEvent} judged`);
   });
 
@@ -183,50 +247,100 @@ describe("search job", () => {
     const failing = "test-person-05";
     const fail = createSteps({
       runStep: async (name, input) => {
-        if (input.profileLines.some((l) => l.includes("FAILME"))) throw new Error("the AI task \"judge-profile\" timed out after 60000 ms");
+        if (input.profileLines.some(l => l.includes("FAILME")))
+          throw new Error('the AI task "judge-profile" timed out after 60000 ms');
         return judge(name, input);
       },
-      findPeople: async (a) => (await samplePeople(a)).map((p) => (p.key === failing ? { ...p, person: { ...p.person, headline: `${p.person.headline ?? ""} FAILME` } } : p)),
-      now: () => NOW,
+      findPeople: async a =>
+        (await samplePeople(a)).map(p =>
+          p.key === failing ? { ...p, person: { ...p.person, headline: `${p.person.headline ?? ""} FAILME` } } : p
+        ),
+      now: () => NOW
     });
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps: fail, now: () => NOW });
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps: fail,
+      now: () => NOW
+    });
     const end = await waitJob(r.changes[0].id);
     assert.equal(end.status, "done");
     const total = (await samplePeople({ db, unit: (await loadNeedContext(db, needId)).unit, now: () => NOW })).length;
-    assert.equal(await count("select count(*)::int as n from evaluation where need_id = $1", [needId]), total, "every profile is kept");
-    const f = (await db.query("select reason_line from evaluation where need_id = $1 and person_id = $2", [needId, failing])).rows[0];
+    assert.equal(
+      await count("select count(*)::int as n from evaluation where need_id = $1", [needId]),
+      total,
+      "every profile is kept"
+    );
+    const f = (
+      await db.query("select reason_line from evaluation where need_id = $1 and person_id = $2", [needId, failing])
+    ).rows[0];
     assert.ok(f, "the failed profile is kept");
     assert.match(f.reasonLine, /^Not scored: .*timed out after 60000 ms/);
-    assert.equal(await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, failing]), 0, "no score for it");
-    assert.ok(await count("select count(*)::int as n from score where need_id = $1", [needId]) > 0, "the others are scored");
+    assert.equal(
+      await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, failing]),
+      0,
+      "no score for it"
+    );
+    assert.ok(
+      (await count("select count(*)::int as n from score where need_id = $1", [needId])) > 0,
+      "the others are scored"
+    );
   });
 
   it("T4 resume: a job whose process ended resumes from its row and writes no person twice", async () => {
     const needId = await newNeed();
-    const r = await db.query("insert into search_job (id, need_id, started_by, status, profiles_done, failure_reason, started_at, sample) values ($1, $2, $3, 'queued', 0, null, $4, true) returning id", [`sj-${Date.now()}-resume01`, needId, member.id, NOW.toISOString()]);
+    const r = await db.query(
+      "insert into search_job (id, need_id, started_by, status, profiles_done, failure_reason, started_at, sample) values ($1, $2, $3, 'queued', 0, null, $4, true) returning id",
+      [`sj-${Date.now()}-resume01`, needId, member.id, NOW.toISOString()]
+    );
     const jobId = r.rows[0].id;
-    const child = spawn(process.execPath, [CHILD, jobId], { env: { ...process.env, DATABASE_URL: scratchUrl }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [CHILD, jobId], {
+      env: { ...process.env, DATABASE_URL: scratchUrl },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
     let out = "";
-    child.stdout.on("data", (c) => (out += c));
-    child.stderr.on("data", (c) => (out += c));
+    child.stdout.on("data", c => (out += c));
+    child.stderr.on("data", c => (out += c));
     const t0 = Date.now();
     while ((await count("select count(*)::int as n from evaluation where need_id = $1", [needId])) < 3) {
-      if (Date.now() - t0 > 30_000) { child.kill("SIGKILL"); throw new Error(`child wrote < 3 people in 30 s: ${out}`); }
-      await new Promise((res) => setTimeout(res, 20));
+      if (Date.now() - t0 > 30_000) {
+        child.kill("SIGKILL");
+        throw new Error(`child wrote < 3 people in 30 s: ${out}`);
+      }
+      await new Promise(res => setTimeout(res, 20));
     }
     child.kill("SIGKILL");
-    await new Promise((res) => child.once("exit", res));
+    await new Promise(res => child.once("exit", res));
     const before = await count("select count(*)::int as n from evaluation where need_id = $1", [needId]);
-    assert.equal((await db.query("select status from search_job where id = $1", [jobId])).rows[0].status, "running", "the ended process left the job running");
+    assert.equal(
+      (await db.query("select status from search_job where id = $1", [jobId])).rows[0].status,
+      "running",
+      "the ended process left the job running"
+    );
     let judged = 0;
-    const steps = createSteps({ runStep: async (...a) => { judged += 1; return judge(...a); }, now: () => NOW });
+    const steps = createSteps({
+      runStep: async (...a) => {
+        judged += 1;
+        return judge(...a);
+      },
+      now: () => NOW
+    });
     const launched = await resumeOpenJobs({ db, publish: () => {}, steps });
     assert.ok(launched.includes(jobId));
     const end = await waitJob(jobId);
     assert.equal(end.status, "done");
     const total = await count("select count(*)::int as n from evaluation where need_id = $1", [needId]);
     assert.equal(judged, total - before, `the resume judged ${judged}; ${before} were already written of ${total}`);
-    assert.equal(await count("select count(*)::int as n from (select person_id, kind from source where person_id in (select person_id from evaluation where need_id = $1) group by person_id, kind having count(*) > 1) d", [needId]), 0, "no person has two source rows of one kind");
+    assert.equal(
+      await count(
+        "select count(*)::int as n from (select person_id, kind from source where person_id in (select person_id from evaluation where need_id = $1) group by person_id, kind having count(*) > 1) d",
+        [needId]
+      ),
+      0,
+      "no person has two source rows of one kind"
+    );
     assert.equal(end.profilesDone, total);
     console.log(`T4: ${before} written before the kill, ${judged} judged on resume, ${total} in all`);
   });
@@ -234,53 +348,127 @@ describe("search job", () => {
   it("T5 rules: a person at a client is ruled out with the reason, never scored; a must-have not met is set aside", async () => {
     const needId = await newNeed();
     const ctx = await loadNeedContext(db, needId);
-    const mustHave = ctx.criteria.find((c) => c.priority === "must-have");
+    const mustHave = ctx.criteria.find(c => c.priority === "must-have");
     const contradicted = "test-person-03";
     const steps = createSteps({
       runStep: async (name, input) => {
         const o = await judge(name, input);
-        if (!input.profileLines.some((l) => l.includes("CONTRADICT"))) return o;
-        return { ...o, output: { ...o.output, marks: o.output.marks.map((m) => (m.criterionId === mustHave.id ? { criterionId: m.criterionId, status: "not met", profileLine: input.profileLines[0] } : m)) } };
+        if (!input.profileLines.some(l => l.includes("CONTRADICT"))) return o;
+        return {
+          ...o,
+          output: {
+            ...o.output,
+            marks: o.output.marks.map(m =>
+              m.criterionId === mustHave.id
+                ? { criterionId: m.criterionId, status: "not met", profileLine: input.profileLines[0] }
+                : m
+            )
+          }
+        };
       },
-      findPeople: async (a) => (await samplePeople(a)).map((p) => (p.key === contradicted ? { ...p, person: { ...p.person, headline: `${p.person.headline ?? ""} CONTRADICT` } } : p)),
-      now: () => NOW,
+      findPeople: async a =>
+        (await samplePeople(a)).map(p =>
+          p.key === contradicted
+            ? { ...p, person: { ...p.person, headline: `${p.person.headline ?? ""} CONTRADICT` } }
+            : p
+        ),
+      now: () => NOW
     });
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps, now: () => NOW });
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps,
+      now: () => NOW
+    });
     assert.equal((await waitJob(r.changes[0].id)).status, "done");
-    const outs = (await db.query("select person_id, rule, reason from ruled_out where need_id = $1 order by person_id", [needId])).rows;
-    const atClient = outs.filter((o) => o.rule === RULES.atClient);
+    const outs = (
+      await db.query("select person_id, rule, reason from ruled_out where need_id = $1 order by person_id", [needId])
+    ).rows;
+    const atClient = outs.filter(o => o.rule === RULES.atClient);
     assert.ok(atClient.length >= 1, "at least one person works at a client");
     for (const o of atClient) {
       assert.equal(o.reason, RULE_REASONS.atClient);
-      assert.equal(await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, o.personId]), 0, "never scored as kept");
+      assert.equal(
+        await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, o.personId]),
+        0,
+        "never scored as kept"
+      );
     }
-    const mh = outs.find((o) => o.personId === contradicted);
+    const mh = outs.find(o => o.personId === contradicted);
     assert.ok(mh, "the contradicted must-have person is set aside");
     assert.equal(mh.rule, RULES.mustHave);
     assert.equal(mh.reason, RULE_REASONS.mustHave);
-    assert.equal(await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, contradicted]), 0);
-    console.log(`T5: ruled out ${outs.map((o) => `${o.personId}=${o.rule}`).join(", ")}`);
+    assert.equal(
+      await count("select count(*)::int as n from score where need_id = $1 and person_id = $2", [needId, contradicted]),
+      0
+    );
+    console.log(`T5: ruled out ${outs.map(o => `${o.personId}=${o.rule}`).join(", ")}`);
   });
 
   it("T6 score: the stored score and order equal what the ranking part computes from the same marks", async () => {
     const needId = await newNeed();
-    await db.query("insert into factor_level (id, need_id, factor, importance, weight, set_by, sample) values ($1, $2, 'experience', 'Critical', 4, 'member', true), ($3, $2, 'location', 'Ignored', 0, 'member', true)", [`${needId}-fl1`, needId, `${needId}-fl2`]);
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps: createSteps({ runStep: judge, now: () => NOW }), now: () => NOW });
+    await db.query(
+      "insert into factor_level (id, need_id, factor, importance, weight, set_by, sample) values ($1, $2, 'experience', 'Critical', 4, 'member', true), ($3, $2, 'location', 'Ignored', 0, 'member', true)",
+      [`${needId}-fl1`, needId, `${needId}-fl2`]
+    );
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps: createSteps({ runStep: judge, now: () => NOW }),
+      now: () => NOW
+    });
     assert.equal((await waitJob(r.changes[0].id)).status, "done");
     const ctx = await loadNeedContext(db, needId);
-    const evs = (await db.query("select e.person_id, e.marks, e.factor_marks, p.experiences, p.notice from evaluation e join person p on p.id = e.person_id where e.need_id = $1 and e.reason_line not like 'Not scored:%'", [needId])).rows;
+    const evs = (
+      await db.query(
+        "select e.person_id, e.marks, e.factor_marks, p.experiences, p.notice from evaluation e join person p on p.id = e.person_id where e.need_id = $1 and e.reason_line not like 'Not scored:%'",
+        [needId]
+      )
+    ).rows;
     const expected = rankNeed({
-      people: evs.map((e) => ({ id: e.personId, experiences: e.experiences, notice: e.notice, marks: e.marks, factorMarks: e.factorMarks, messages: [] })),
-      criteria: ctx.criteria, factorLevels: ctx.factorLevels, clients: ctx.clients, broughtBack: ctx.broughtBack, viewerMemberId: member.id, now: NOW.toISOString(), timeZone: TIME_ZONE,
+      people: evs.map(e => ({
+        id: e.personId,
+        experiences: e.experiences,
+        notice: e.notice,
+        marks: e.marks,
+        factorMarks: e.factorMarks,
+        messages: []
+      })),
+      criteria: ctx.criteria,
+      factorLevels: ctx.factorLevels,
+      clients: ctx.clients,
+      broughtBack: ctx.broughtBack,
+      viewerMemberId: member.id,
+      now: NOW.toISOString(),
+      timeZone: TIME_ZONE
     });
-    const stored = new Map((await db.query("select person_id, value from score where need_id = $1", [needId])).rows.map((s) => [s.personId, s.value]));
-    const withScore = expected.ranked.filter((x) => x.score !== null);
+    const stored = new Map(
+      (await db.query("select person_id, value from score where need_id = $1", [needId])).rows.map(s => [
+        s.personId,
+        s.value
+      ])
+    );
+    const withScore = expected.ranked.filter(x => x.score !== null);
     assert.ok(withScore.length >= 5, `scored people: ${withScore.length}`);
     for (const x of withScore) assert.equal(stored.get(x.personId), x.score, `score of ${x.personId}`);
     assert.equal(stored.size, withScore.length, "one score row per kept scored person, none else");
-    const marksOf = new Map(evs.map((e) => [e.personId, e.marks]));
-    const storedOrder = orderPeople(expected.ranked.map((x) => ({ personId: x.personId, score: stored.get(x.personId) ?? null, ...markCounts({ criteria: ctx.criteria, marks: marksOf.get(x.personId) }) }))).map((x) => x.personId);
-    assert.deepEqual(storedOrder, expected.ranked.map((x) => x.personId), "the order of the written people is the ranking part's order");
+    const marksOf = new Map(evs.map(e => [e.personId, e.marks]));
+    const storedOrder = orderPeople(
+      expected.ranked.map(x => ({
+        personId: x.personId,
+        score: stored.get(x.personId) ?? null,
+        ...markCounts({ criteria: ctx.criteria, marks: marksOf.get(x.personId) })
+      }))
+    ).map(x => x.personId);
+    assert.deepEqual(
+      storedOrder,
+      expected.ranked.map(x => x.personId),
+      "the order of the written people is the ranking part's order"
+    );
     console.log(`T6: ${withScore.length} scores equal; order ${storedOrder.slice(0, 4).join(", ")}...`);
   });
 
@@ -288,20 +476,42 @@ describe("search job", () => {
     const needId = await newNeed();
     const steps = createSteps({
       runStep: judgeStep({ sample: true }),
-      findPeople: async (a) => (await samplePeople(a)).map((p) => ({ ...p, person: { ...p.person, sample: false } })),
-      now: () => NOW,
+      findPeople: async a => (await samplePeople(a)).map(p => ({ ...p, person: { ...p.person, sample: false } })),
+      now: () => NOW
     });
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps, now: () => NOW });
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps,
+      now: () => NOW
+    });
     assert.equal((await waitJob(r.changes[0].id)).status, "done");
     const people = await count("select count(*)::int as n from evaluation where need_id = $1", [needId]);
     assert.ok(people > 0);
-    assert.equal(await count("select count(*)::int as n from evaluation where need_id = $1 and sample", [needId]), people, "every evaluation is a sample");
-    assert.equal(await count("select count(*)::int as n from score where need_id = $1 and not sample", [needId]), 0, "no score is taken for the model's own");
+    assert.equal(
+      await count("select count(*)::int as n from evaluation where need_id = $1 and sample", [needId]),
+      people,
+      "every evaluation is a sample"
+    );
+    assert.equal(
+      await count("select count(*)::int as n from score where need_id = $1 and not sample", [needId]),
+      0,
+      "no score is taken for the model's own"
+    );
   });
 
   it("T8 the default steps run judge-profile through the runner the settings name: the canned runner's sample answer marks no criterion of this need", async () => {
     const needId = await newNeed();
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps: createSteps({ now: () => NOW }), now: () => NOW });
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps: createSteps({ now: () => NOW }),
+      now: () => NOW
+    });
     assert.equal((await waitJob(r.changes[0].id)).status, "done");
     const rows = (await db.query("select reason_line from evaluation where need_id = $1", [needId])).rows;
     assert.ok(rows.length > 0);
@@ -320,8 +530,19 @@ describe("search job", () => {
 
   it("launchJob of a running job returns the same run", async () => {
     const needId = await newNeed();
-    const r = await startSearchJob({ db, memberId: member.id, input: { needId }, publish: () => {}, steps: createSteps({ runStep: judge, now: () => NOW }), now: () => NOW });
-    const job = (await db.query("select id, need_id, started_by, status, profiles_done from search_job where id = $1", [r.changes[0].id])).rows[0];
+    const r = await startSearchJob({
+      db,
+      memberId: member.id,
+      input: { needId },
+      publish: () => {},
+      steps: createSteps({ runStep: judge, now: () => NOW }),
+      now: () => NOW
+    });
+    const job = (
+      await db.query("select id, need_id, started_by, status, profiles_done from search_job where id = $1", [
+        r.changes[0].id
+      ])
+    ).rows[0];
     const p1 = launchJob({ db, job, publish: () => {}, steps: createSteps() });
     const p2 = launchJob({ db, job, publish: () => {}, steps: createSteps() });
     assert.equal(p1, p2);

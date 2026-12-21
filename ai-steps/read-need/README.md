@@ -17,4 +17,4 @@ Reads one client's need (a procurement block, an e-mail or a chat line, in Engli
 | `injection-line` | a sentence addressed to an AI stays data |
 | `deadline-this-year` | deadline still ahead keeps this year; duty list; work permit |
 
-Every quote of a case is an exact substring of its `needText`, and no quote crosses a line break. `npm run cases -- read-need` runs them.
+Every quote of a case is an exact substring of its `needText`, and no quote crosses a line break. `pnpm run cases read-need` runs them.

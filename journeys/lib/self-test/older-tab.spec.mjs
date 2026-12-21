@@ -7,12 +7,14 @@ import { test, expect, step } from "../journey.mjs";
 import { spawnSync } from "node:child_process";
 import { REPO } from "../repo-copy.mjs";
 
-const git = (args) => spawnSync("git", ["-C", REPO, ...args], { encoding: "utf8" });
+const git = args => spawnSync("git", ["-C", REPO, ...args], { encoding: "utf8" });
 
 test("self-test L8: a tab with older page code", async ({ app, page }) => {
   const last = git(["log", "-1", "--format=%H", "--", "public"]).stdout.trim();
   const older = `${last}^`;
-  const changed = git(["diff", "--name-only", older, last, "--", "public"]).stdout.split("\n").filter((f) => /\.(js|css|html)$/.test(f))[0];
+  const changed = git(["diff", "--name-only", older, last, "--", "public"])
+    .stdout.split("\n")
+    .filter(f => /\.(js|css|html)$/.test(f))[0];
   const urlPath = `/${changed.replace(/^public\//, "")}`;
   const olderText = git(["show", `${older}:${changed}`]).stdout;
   const newerText = git(["show", `HEAD:${changed}`]).stdout;
@@ -28,11 +30,18 @@ test("self-test L8: a tab with older page code", async ({ app, page }) => {
     const inNewer = await page.goto(`${app.url}${urlPath}`);
     expect(await inNewer.text(), `self-test L8: the app's own page reads ${changed} of HEAD`).toBe(newerText);
   });
-  await step("SELF#3", "the older tab's requests to /api/ reach the running app, with the same session as the page", async () => {
-    const status = await tab.page.evaluate(async () => (await fetch("/api/healthz")).status);
-    expect(status, "self-test L8: the older tab reaches the running app").toBe(200);
-    expect(tab.page.context(), "self-test L8: the older tab shares the page's browser context (the same signed-in person)").toBe(page.context());
-  });
+  await step(
+    "SELF#3",
+    "the older tab's requests to /api/ reach the running app, with the same session as the page",
+    async () => {
+      const status = await tab.page.evaluate(async () => (await fetch("/api/healthz")).status);
+      expect(status, "self-test L8: the older tab reaches the running app").toBe(200);
+      expect(
+        tab.page.context(),
+        "self-test L8: the older tab shares the page's browser context (the same signed-in person)"
+      ).toBe(page.context());
+    }
+  );
   await step("SELF#4", "the word older names the parent of the repository's HEAD", async () => {
     const t2 = await app.olderTab("older");
     expect(t2.ref, "self-test L8: older is HEAD^").toBe(git(["rev-parse", "HEAD^"]).stdout.trim());

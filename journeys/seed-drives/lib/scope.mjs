@@ -8,16 +8,23 @@ import { APP_PAGE } from "./env.mjs";
 const done = new Set();
 export async function sampleScope(page, scope) {
   if (done.has(scope)) return;
-  if (!page.url().startsWith(new URL(APP_PAGE).origin)) await page.goto(APP_PAGE + "?view=o01-home&nopdl=1", { waitUntil: "load" });
-  const bad = await page.evaluate(async (sc) => {
-    const j = await (await fetch("/api/v3/state")).json(), out = [];
+  if (!page.url().startsWith(new URL(APP_PAGE).origin))
+    await page.goto(APP_PAGE + "?view=o01-home&nopdl=1", { waitUntil: "load" });
+  const bad = await page.evaluate(async sc => {
+    const j = await (await fetch("/api/v3/state")).json(),
+      out = [];
     for (const [k, v] of Object.entries(j.docs || {})) {
       if (k === "x.searches" || k.startsWith("x.found.")) continue;
-      const r = await fetch("/api/v3/state/" + encodeURIComponent(k) + "?scope=" + encodeURIComponent(sc), { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ value: v }) });
+      const r = await fetch("/api/v3/state/" + encodeURIComponent(k) + "?scope=" + encodeURIComponent(sc), {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ value: v })
+      });
       if (!r.ok) out.push(k + " " + r.status);
     }
     return out;
   }, scope);
-  if (bad.length) throw new Error("the sample's documents could not be copied into the scope " + scope + ": " + bad.join(", "));
+  if (bad.length)
+    throw new Error("the sample's documents could not be copied into the scope " + scope + ": " + bad.join(", "));
   done.add(scope);
 }

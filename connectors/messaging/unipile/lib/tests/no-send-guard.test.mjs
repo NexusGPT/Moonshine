@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
 const REPO = path.resolve(ADAPTER, "../../../..");
-const ROOTS = ["server", "src"].map((d) => path.join(REPO, d));
+const ROOTS = ["server", "src"].map(d => path.join(REPO, d));
 const CODE = /\.(mjs|cjs|js|ts|tsx|mts|cts|jsx)$/;
 
 /** A Unipile send route as the vendor documents it: start a chat or InMail, send in a chat, invite, send a mail. */
@@ -35,7 +35,10 @@ test("no file outside the Unipile adapter writes a request to a Unipile send rou
     for (const file of codeFiles(root)) {
       scanned.push(file);
       const lines = readFileSync(file, "utf8").split("\n");
-      lines.forEach((line, i) => { if (SEND_ROUTE_TEXT.test(line)) hits.push(`${path.relative(REPO, file)}:${i + 1}: ${line.trim().slice(0, 160)}`); });
+      lines.forEach((line, i) => {
+        if (SEND_ROUTE_TEXT.test(line))
+          hits.push(`${path.relative(REPO, file)}:${i + 1}: ${line.trim().slice(0, 160)}`);
+      });
     }
   }
   assert.ok(scanned.length > 50, `the scan read only ${scanned.length} files`);

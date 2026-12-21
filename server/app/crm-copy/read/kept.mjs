@@ -19,7 +19,9 @@ export const RUNNING_SQL = "exists (select 1 from crm_sync_run where state = 'ru
 
 /** { version, running } of the copy: one statement. */
 export async function copyVersion(db) {
-  const { rows: [r] } = await db.query(`select ${VERSION_SQL} as copy_version, ${RUNNING_SQL} as running`);
+  const {
+    rows: [r]
+  } = await db.query(`select ${VERSION_SQL} as copy_version, ${RUNNING_SQL} as running`);
   return { version: r.copyVersion ?? null, running: r.running === true };
 }
 
@@ -33,13 +35,18 @@ const MAX_KEYS = 64; /* the start asks differ by view, removed and the list of i
 export function keptValue(db, v, key, compute) {
   if (!v || v.running || v.version === null) return compute();
   let box = boxes.get(db);
-  if (!box || box.version !== v.version) { box = { version: v.version, values: new Map() }; boxes.set(db, box); }
+  if (!box || box.version !== v.version) {
+    box = { version: v.version, values: new Map() };
+    boxes.set(db, box);
+  }
   let p = box.values.get(key);
   if (!p) {
     if (box.values.size >= MAX_KEYS) box.values.clear();
     p = Promise.resolve().then(compute);
     const values = box.values;
-    p.catch(() => { if (values.get(key) === p) values.delete(key); });
+    p.catch(() => {
+      if (values.get(key) === p) values.delete(key);
+    });
     values.set(key, p);
   }
   return p;

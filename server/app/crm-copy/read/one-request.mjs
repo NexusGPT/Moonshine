@@ -9,7 +9,13 @@ import { text } from "../../../../src/contracts/crm-connector.mjs";
 import { LINE_FROM, lineColumns, linesOf } from "./open-requests.mjs";
 
 /** The texts of a stored list, in order, trimmed, no blank, no repeat. `key` reads an object item (a tool is { tool, level }); any other item is left out. */
-const textsOf = (v, key) => [...new Set((Array.isArray(v) ? v : []).map((x) => text(typeof x === "string" ? x : key && x && typeof x === "object" ? x[key] : null)).filter(Boolean))];
+const textsOf = (v, key) => [
+  ...new Set(
+    (Array.isArray(v) ? v : [])
+      .map(x => text(typeof x === "string" ? x : key && x && typeof x === "object" ? x[key] : null))
+      .filter(Boolean)
+  )
+];
 
 /** { request } of a held request number, or null. */
 export async function readOneRequest(db, number) {
@@ -20,14 +26,19 @@ export async function readOneRequest(db, number) {
   if (!rows.length) return null;
   const [line] = await linesOf(db, rows);
   const r = rows[0];
-  const description = typeof r.description === "string" && r.description.trim() ? r.description : null, criteria = text(r.criteria);
+  const description = typeof r.description === "string" && r.description.trim() ? r.description : null,
+    criteria = text(r.criteria);
   return {
     request: {
       ...line,
       text: description ?? criteria,
-      expertise: text(r.expertiseArea), activities: textsOf(r.activityAreas, null), tools: textsOf(r.tools, "tool"),
+      expertise: text(r.expertiseArea),
+      activities: textsOf(r.activityAreas, null),
+      tools: textsOf(r.tools, "tool"),
       textFrom: description ? "description" : criteria ? "criteria" : null,
-      startDate: r.startDate ?? null, endDate: r.endDate ?? null, closingDate: r.closingDate ?? null,
-    },
+      startDate: r.startDate ?? null,
+      endDate: r.endDate ?? null,
+      closingDate: r.closingDate ?? null
+    }
   };
 }

@@ -12,18 +12,22 @@ export const SAY_SEND = {
   notConnected: "Not sent: messaging is not connected yet. Open Connections to connect it.",
   refused: "Not sent: the messaging service refused the message. Check the connection in Connections.",
   unavailable: "Not sent: the messaging service did not answer. Try again in a few minutes.",
-  outsideContract: "Not sent: the messaging connector answered outside its contract",
+  outsideContract: "Not sent: the messaging connector answered outside its contract"
 };
 
 /** A connector's error → the OutreachError a person reads (the connector's own words go to the log only). */
 export function sendError(err) {
   if (err instanceof OutreachError) return err;
   switch (err?.name === "ConnectorError" ? err.code : null) {
-    case "not-connected": return new OutreachError("refused", SAY_SEND.notConnected, null);
-    case "refused": return new OutreachError("refused", SAY_SEND.refused, null);
+    case "not-connected":
+      return new OutreachError("refused", SAY_SEND.notConnected, null);
+    case "refused":
+      return new OutreachError("refused", SAY_SEND.refused, null);
     case "unavailable":
-    case "rate-limited": return new OutreachError("unavailable", SAY_SEND.unavailable, null);
-    default: return new OutreachError("internal", SAY_SEND.outsideContract, null);
+    case "rate-limited":
+      return new OutreachError("unavailable", SAY_SEND.unavailable, null);
+    default:
+      return new OutreachError("internal", SAY_SEND.outsideContract, null);
   }
 }
 
@@ -32,15 +36,17 @@ export function sendError(err) {
  * @param {() => Promise<{ send: Function }>} connectorOf  the messaging connector, read at call time
  */
 export function messagingSend(connectorOf) {
-  return async (input) => {
+  return async input => {
     const asked = SEND_INPUT.safeParse(input);
-    if (!asked.success) throw new OutreachError("internal", `${SAY_SEND.outsideContract}: the message is outside the send input`, null);
+    if (!asked.success)
+      throw new OutreachError("internal", `${SAY_SEND.outsideContract}: the message is outside the send input`, null);
     let answer;
     try {
       answer = await (await connectorOf()).send(asked.data);
     } catch (err) {
       const out = sendError(err);
-      if (out !== err) console.error(`[app:outreach] messaging send failed: ${err?.name ?? "Error"} ${err?.code ?? ""}`.trim());
+      if (out !== err)
+        console.error(`[app:outreach] messaging send failed: ${err?.name ?? "Error"} ${err?.code ?? ""}`.trim());
       throw out;
     }
     const got = SEND_OUTPUT.safeParse(answer);

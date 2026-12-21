@@ -18,11 +18,16 @@ import { lintJsonSchema } from "../connectors/lint-inputs.mjs";
 import { validate } from "../../scripts/lib/json-schema.mjs";
 
 export class StepError extends Error {
-  constructor(step, reason) { super(`AI step ${step}: ${reason}`); this.name = "StepError"; this.step = step; }
+  constructor(step, reason) {
+    super(`AI step ${step}: ${reason}`);
+    this.name = "StepError";
+    this.step = step;
+  }
 }
 
 export function stepDir(name) {
-  for (const d of [path.join(ROOT, "ai-steps", name), path.join(ROOT, "server/ai/fixtures", name)]) if (existsSync(d)) return d;
+  for (const d of [path.join(ROOT, "ai-steps", name), path.join(ROOT, "server/ai/fixtures", name)])
+    if (existsSync(d)) return d;
   return null;
 }
 
@@ -35,25 +40,50 @@ export function readStep(name) {
 
 /** The prompt of a prompt.md: the file without its head comments (<!-- ... --> before the first word, for the person who edits
     the file) and the blank lines after them. A comment never reaches a runner or a model. */
-export const promptText = (raw) => String(raw).replace(/^﻿?(?:\s*<!--[\s\S]*?-->)+\s*/, "");
+export const promptText = raw => String(raw).replace(/^﻿?(?:\s*<!--[\s\S]*?-->)+\s*/, "");
 
 /** A step folder at any path (a scratch copy too), read as readStep reads ai-steps/<name>/. */
 export function readStepDir(dir, name = path.basename(dir)) {
   if (!existsSync(dir)) throw new StepError(name, `no folder ${dir}`);
-  const read =(f) => { const p = path.join(dir, f); if (!existsSync(p)) throw new StepError(name, `no ${f} in its folder`); return readFileSync(p, "utf8"); };
-  const json = (f) => { try { return JSON.parse(read(f)); } catch (e) { if (e instanceof StepError) throw e; throw new StepError(name, `${f} is not JSON: ${e.message}`); } };
+  const read = f => {
+    const p = path.join(dir, f);
+    if (!existsSync(p)) throw new StepError(name, `no ${f} in its folder`);
+    return readFileSync(p, "utf8");
+  };
+  const json = f => {
+    try {
+      return JSON.parse(read(f));
+    } catch (e) {
+      if (e instanceof StepError) throw e;
+      throw new StepError(name, `${f} is not JSON: ${e.message}`);
+    }
+  };
   const prompt = promptText(read("prompt.md"));
   const inputSchema = json("input.schema.json");
   const outputSchema = json("output.schema.json");
   const protectedFields = lintJsonSchema(inputSchema, [], { pictures: true });
-  if (protectedFields.length) throw new StepError(name, `input.schema.json has a protected field (${protectedFields.join(", ")}): no AI input carries age, gender, origin, religion, health, family situation or a person's picture`);
+  if (protectedFields.length)
+    throw new StepError(
+      name,
+      `input.schema.json has a protected field (${protectedFields.join(", ")}): no AI input carries age, gender, origin, religion, health, family situation or a person's picture`
+    );
   const cdir = path.join(dir, "cases");
-  const cases = existsSync(cdir) ? readdirSync(cdir).filter((f) => f.endsWith(".json")).sort().map((f) => {
-    let c;
-    try { c = JSON.parse(readFileSync(path.join(cdir, f), "utf8")); } catch (e) { throw new StepError(name, `cases/${f} is not JSON: ${e.message}`); }
-    if (!c || typeof c.input !== "object" || typeof c.expected !== "object") throw new StepError(name, `cases/${f} needs an input and an expected object`);
-    return { name: f.replace(/\.json$/, ""), input: c.input, expected: c.expected };
-  }) : [];
+  const cases = existsSync(cdir)
+    ? readdirSync(cdir)
+        .filter(f => f.endsWith(".json"))
+        .sort()
+        .map(f => {
+          let c;
+          try {
+            c = JSON.parse(readFileSync(path.join(cdir, f), "utf8"));
+          } catch (e) {
+            throw new StepError(name, `cases/${f} is not JSON: ${e.message}`);
+          }
+          if (!c || typeof c.input !== "object" || typeof c.expected !== "object")
+            throw new StepError(name, `cases/${f} needs an input and an expected object`);
+          return { name: f.replace(/\.json$/, ""), input: c.input, expected: c.expected };
+        })
+    : [];
   return { name, dir, prompt, inputSchema, outputSchema, cases };
 }
 
@@ -66,10 +96,22 @@ export async function runStep(name, input, { settings = loadSettings(), runner, 
   const step = readStep(name);
   const which = runnerOf(name, settings, runner);
   const c = connector ?? (await loadConnector("ai-steps", which, { settings })).connector;
-  const out = await c.run({ step: name, prompt: step.prompt, input, inputSchema: step.inputSchema, outputSchema: step.outputSchema, cases: step.cases, ...(settings?.ai_steps?.[name]?.model ? { model: settings.ai_steps[name].model } : {}) });
+  const out = await c.run({
+    step: name,
+    prompt: step.prompt,
+    input,
+    inputSchema: step.inputSchema,
+    outputSchema: step.outputSchema,
+    cases: step.cases,
+    ...(settings?.ai_steps?.[name]?.model ? { model: settings.ai_steps[name].model } : {})
+  });
   const p = runOutput.safeParse(out);
   if (!p.success) throw new StepError(name, `the runner ${which} answered a wrong shape: ${p.error.issues[0].message}`);
   const faults = validate(p.data.output, step.outputSchema);
-  if (faults.length) throw new StepError(name, `the answer of the runner ${which} does not hold in its format (output.schema.json): ${faults[0]}`);
+  if (faults.length)
+    throw new StepError(
+      name,
+      `the answer of the runner ${which} does not hold in its format (output.schema.json): ${faults[0]}`
+    );
   return p.data;
 }

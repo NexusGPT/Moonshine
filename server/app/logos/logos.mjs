@@ -27,11 +27,14 @@ const DDL = `create table if not exists app_state (
   updated_by text
 )`;
 /** The same key as keyOf, in SQL, for the column or value `d`. */
-const KEY_SQL = (d) => `case when ${d} ~ '${PLAIN}' then '${PREFIX}' || ${d} else '${PREFIX}h' || md5(${d}) end`;
+const KEY_SQL = d => `case when ${d} ~ '${PLAIN}' then '${PREFIX}' || ${d} else '${PREFIX}h' || md5(${d}) end`;
 
 /** A line of the log: a code from a fixed list and numbers. Never a name, a domain or a text of a site. */
 function log(code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
   console.log(`${LOG} ${code}${extra}`);
 }
 
@@ -41,23 +44,32 @@ export function normDomain(v) {
   return s || null;
 }
 /** The key of a normalised domain in app_state. */
-export const keyOf = (domain) => PREFIX + (PLAIN_RE.test(domain) ? domain : `h${createHash("md5").update(domain).digest("hex")}`);
+export const keyOf = domain =>
+  PREFIX + (PLAIN_RE.test(domain) ? domain : `h${createHash("md5").update(domain).digest("hex")}`);
 
-const tableExists = async (db) => (await db.query("select to_regclass('app_state') as t")).rows[0].t !== null;
+const tableExists = async db => (await db.query("select to_regclass('app_state') as t")).rows[0].t !== null;
 
 /** { withDomain, found, none, unknown, noDomain }, counted over the clients not removed: found + none + unknown = withDomain; withDomain + noDomain = all of them. */
 export async function readLogoCounts(db) {
   const has = await tableExists(db);
-  const { rows: [r] } = await db.query(`select count(c.d) as with_domain, count(*) - count(c.d) as no_domain,
+  const {
+    rows: [r]
+  } = await db.query(`select count(c.d) as with_domain, count(*) - count(c.d) as no_domain,
       ${has ? "count(*) filter (where s.value->>'r' = 'found')" : "0"} as found, ${has ? "count(*) filter (where s.value->>'r' = 'none')" : "0"} as none
     from (select nullif(lower(btrim(domain)), '') as d from crm_company where removed_at is null) c
     ${has ? `left join app_state s on s.key = ${KEY_SQL("c.d")}` : ""}`);
-  return { withDomain: r.withDomain, found: r.found, none: r.none, unknown: r.withDomain - r.found - r.none, noDomain: r.noDomain };
+  return {
+    withDomain: r.withDomain,
+    found: r.found,
+    none: r.none,
+    unknown: r.withDomain - r.found - r.none,
+    noDomain: r.noDomain
+  };
 }
 
 /** The lines of a client list with `logo` added last: true (found), false (none), null (unknown, failed, never asked, or no domain). */
 export async function markLogos(db, lines) {
-  const domains = lines.map((l) => normDomain(l.domain));
+  const domains = lines.map(l => normDomain(l.domain));
   const keys = [...new Set(domains.filter(Boolean).map(keyOf))];
   const answers = new Map();
   if (keys.length && (await tableExists(db))) {
@@ -70,32 +82,50 @@ export async function markLogos(db, lines) {
   });
 }
 
-const dayOf = (date) => date.toISOString().slice(0, 10);
+const dayOf = date => date.toISOString().slice(0, 10);
 const ageDays = (fromDay, toDay) => Math.round((Date.parse(toDay) - Date.parse(fromDay)) / 86400000);
 
 /** The domains of the clients not removed that must be asked now, each once: no kept answer, a failed one, or one of KEEP_DAYS days or more. And the kept answers by domain. */
 async function domainsToAsk(db, today) {
-  const { rows } = await db.query("select distinct lower(btrim(domain)) as d from crm_company where removed_at is null and nullif(btrim(domain), '') is not null order by 1");
+  const { rows } = await db.query(
+    "select distinct lower(btrim(domain)) as d from crm_company where removed_at is null and nullif(btrim(domain), '') is not null order by 1"
+  );
   const have = new Map();
   if (await tableExists(db)) {
-    for (const r of (await db.query("select key, value from app_state where left(key, $1) = $2", [PREFIX.length, PREFIX])).rows) have.set(r.key, r.value);
+    for (const r of (
+      await db.query("select key, value from app_state where left(key, $1) = $2", [PREFIX.length, PREFIX])
+    ).rows)
+      have.set(r.key, r.value);
   }
-  const prior = new Map(rows.map((r) => [r.d, have.get(keyOf(r.d)) ?? null]));
-  const ask = rows.map((r) => r.d).filter((d) => {
-    const k = prior.get(d);
-    if (!k || k.r === "failed" || typeof k.at !== "string") return true;
-    return ageDays(k.at, today) >= KEEP_DAYS;
-  });
+  const prior = new Map(rows.map(r => [r.d, have.get(keyOf(r.d)) ?? null]));
+  const ask = rows
+    .map(r => r.d)
+    .filter(d => {
+      const k = prior.get(d);
+      if (!k || k.r === "failed" || typeof k.at !== "string") return true;
+      return ageDays(k.at, today) >= KEEP_DAYS;
+    });
   return { ask, prior };
 }
 
 const runs = new WeakMap(); // database object -> { state, total, asked, found, none, failed, stop, done }
-const snapshot = (run) => (run ? { running: run.state === "running", state: run.state, total: run.total, asked: run.asked, found: run.found, none: run.none, failed: run.failed } : { running: false, state: null, total: 0, asked: 0, found: 0, none: 0, failed: 0 });
+const snapshot = run =>
+  run
+    ? {
+        running: run.state === "running",
+        state: run.state,
+        total: run.total,
+        asked: run.asked,
+        found: run.found,
+        none: run.none,
+        failed: run.failed
+      }
+    : { running: false, state: null, total: 0, asked: 0, found: 0, none: 0, failed: 0 };
 
 /** The run of this database object: { running, state: "running" | "done" | "stopped" | "failed" | null, total, asked, found, none, failed }. */
-export const readingState = (db) => snapshot(runs.get(db));
+export const readingState = db => snapshot(runs.get(db));
 /** Resolves when the run of this database object has ended (at once when there is none). Never rejects. */
-export const whenDone = (db) => runs.get(db)?.done ?? Promise.resolve();
+export const whenDone = db => runs.get(db)?.done ?? Promise.resolve();
 /** Asks the run to stop: no new domain is asked, the ones in flight end. */
 export function stopReading(db) {
   const run = runs.get(db);
@@ -106,8 +136,11 @@ export function stopReading(db) {
 }
 
 async function put(db, domain, answer, day) {
-  await db.query(`insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'copy-logos')
-    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`, [keyOf(domain), JSON.stringify({ r: answer, at: day })]);
+  await db.query(
+    `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'copy-logos')
+    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
+    [keyOf(domain), JSON.stringify({ r: answer, at: day })]
+  );
 }
 
 async function work(db, run, queue, prior, read, day, parallel) {
@@ -116,8 +149,13 @@ async function work(db, run, queue, prior, read, day, parallel) {
       const domain = queue.shift();
       if (domain === undefined) return;
       let answer;
-      try { answer = (await read(domain)) ? "found" : "none"; } catch { answer = "failed"; } /* the reason is not kept: it can hold the site's own text */
-      run.asked++; run[answer]++;
+      try {
+        answer = (await read(domain)) ? "found" : "none";
+      } catch {
+        answer = "failed";
+      } /* the reason is not kept: it can hold the site's own text */
+      run.asked++;
+      run[answer]++;
       const known = prior.get(domain);
       if (answer === "failed" && known && known.r !== "failed") continue; /* a logo already known stays */
       await put(db, domain, answer, day);
@@ -129,9 +167,13 @@ async function work(db, run, queue, prior, read, day, parallel) {
 /** Starts a run in the background: { started, reason, running, total, asked }. reason: null | "no-reader" | "already-running" | "nothing-to-ask".
     `read` is the icon reader (a function of a domain); `now` the clock. */
 export async function startReading(db, { read, now = () => new Date(), parallel = PARALLEL } = {}) {
-  if (typeof read !== "function") { log("no-reader"); return { started: false, reason: "no-reader", ...snapshot(null) }; }
+  if (typeof read !== "function") {
+    log("no-reader");
+    return { started: false, reason: "no-reader", ...snapshot(null) };
+  }
   const current = runs.get(db);
-  if (current && current.state === "running") return { started: false, reason: "already-running", ...snapshot(current) };
+  if (current && current.state === "running")
+    return { started: false, reason: "already-running", ...snapshot(current) };
   const run = { state: "running", total: 0, asked: 0, found: 0, none: 0, failed: 0, stop: false, done: null };
   runs.set(db, run); /* before the first wait: a second start sees it */
   let queue, prior;
@@ -140,23 +182,36 @@ export async function startReading(db, { read, now = () => new Date(), parallel 
     await db.query(DDL);
     ({ ask: queue, prior } = await domainsToAsk(db, day));
   } catch (e) {
-    run.state = "failed"; run.done = Promise.resolve();
+    run.state = "failed";
+    run.done = Promise.resolve();
     console.error(`${LOG} failed: ${e?.message ?? e}`);
     throw e;
   }
-  if (!queue.length) { run.state = "done"; run.done = Promise.resolve(); log("nothing-to-ask"); return { started: false, reason: "nothing-to-ask", ...snapshot(run) }; }
+  if (!queue.length) {
+    run.state = "done";
+    run.done = Promise.resolve();
+    log("nothing-to-ask");
+    return { started: false, reason: "nothing-to-ask", ...snapshot(run) };
+  }
   run.total = queue.length;
   log("start", { total: run.total });
   run.done = work(db, run, queue, prior, read, day, Math.max(1, parallel)).then(
-    () => { run.state = queue.length ? "stopped" : "done"; log(run.state, { total: run.total, asked: run.asked, found: run.found, none: run.none, failed: run.failed }); },
-    (e) => { run.state = "failed"; run.stop = true; console.error(`${LOG} failed: ${e?.message ?? e}`); },
+    () => {
+      run.state = queue.length ? "stopped" : "done";
+      log(run.state, { total: run.total, asked: run.asked, found: run.found, none: run.none, failed: run.failed });
+    },
+    e => {
+      run.state = "failed";
+      run.stop = true;
+      console.error(`${LOG} failed: ${e?.message ?? e}`);
+    }
   );
   return { started: true, reason: null, ...snapshot(run) };
 }
 
 /** The reader of the app: `iconOf` of routes/v3/icon.mjs for a plain public host name; a name it refuses (a reserved ending, an address) is answered null with no call. */
 export function iconReader({ iconOf, cleanHost }) {
-  return async (domain) => {
+  return async domain => {
     const host = cleanHost(domain);
     return host ? iconOf(host) : null;
   };
@@ -164,6 +219,8 @@ export function iconReader({ iconOf, cleanHost }) {
 
 let override;
 /** For the tests: a fake reader (a function), or null for "no reader given". Without a call the app's own reader is used. */
-export function setLogoReader(read) { override = read; }
+export function setLogoReader(read) {
+  override = read;
+}
 /** The reader a route uses: the one set for a test, else `real`. */
-export const logoReader = (real) => (override === undefined ? real : override);
+export const logoReader = real => (override === undefined ? real : override);

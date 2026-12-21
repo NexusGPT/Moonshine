@@ -3,7 +3,13 @@
 
 import { requireRole } from "../../identity/index.mjs";
 import {
-  campaignsReadSchema, campaignReadSchema, campaignNewReadSchema, campaignRunReadSchema, reviewQueueReadSchema, compareReadSchema, CAMPAIGN_SCOPES,
+  campaignsReadSchema,
+  campaignReadSchema,
+  campaignNewReadSchema,
+  campaignRunReadSchema,
+  reviewQueueReadSchema,
+  compareReadSchema,
+  CAMPAIGN_SCOPES
 } from "../../../../src/contracts/screens/api-campaigns.mjs";
 import { readCampaigns } from "../../usecases/campaigns/read-campaigns.mjs";
 import { readCampaign } from "../../usecases/campaigns/read-campaign.mjs";
@@ -32,23 +38,41 @@ function read(screen, schema, run) {
         throw e;
       }
       return checked(ctx, schema, { screen, at: isoSecond(now), data });
-    },
+    }
   };
 }
 
 export const routes = [
   read("campaigns", campaignsReadSchema, (ctx, memberId, now) => {
     const scope = opt(ctx, "scope") ?? "me";
-    if (!CAMPAIGN_SCOPES.includes(scope)) ctx.fail("invalid", `scope must be one of ${CAMPAIGN_SCOPES.join(", ")}`, "scope");
+    if (!CAMPAIGN_SCOPES.includes(scope))
+      ctx.fail("invalid", `scope must be one of ${CAMPAIGN_SCOPES.join(", ")}`, "scope");
     return readCampaigns(ctx.db, { memberId, scope, now: now.toISOString() });
   }),
-  read("campaign", campaignReadSchema, (ctx, memberId, now) => readCampaign(ctx.db, { memberId, campaignId: opt(ctx, "campaignId"), now: now.toISOString() })),
-  read("campaign-new", campaignNewReadSchema, (ctx, memberId) => readCampaignNew(ctx.db, { memberId, needId: opt(ctx, "needId") })),
-  read("campaign-run", campaignRunReadSchema, (ctx, memberId) => readCampaignRun(ctx.db, { memberId, runId: opt(ctx, "runId") })),
-  read("review-queue", reviewQueueReadSchema, (ctx, memberId) => readReviewQueue(ctx.db, { memberId, campaignId: opt(ctx, "campaignId") })),
+  read("campaign", campaignReadSchema, (ctx, memberId, now) =>
+    readCampaign(ctx.db, { memberId, campaignId: opt(ctx, "campaignId"), now: now.toISOString() })
+  ),
+  read("campaign-new", campaignNewReadSchema, (ctx, memberId) =>
+    readCampaignNew(ctx.db, { memberId, needId: opt(ctx, "needId") })
+  ),
+  read("campaign-run", campaignRunReadSchema, (ctx, memberId) =>
+    readCampaignRun(ctx.db, { memberId, runId: opt(ctx, "runId") })
+  ),
+  read("review-queue", reviewQueueReadSchema, (ctx, memberId) =>
+    readReviewQueue(ctx.db, { memberId, campaignId: opt(ctx, "campaignId") })
+  ),
   read("compare", compareReadSchema, (ctx, memberId) => {
     const raw = opt(ctx, "personIds");
-    const personIds = raw ? [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))] : null;
+    const personIds = raw
+      ? [
+          ...new Set(
+            raw
+              .split(",")
+              .map(s => s.trim())
+              .filter(Boolean)
+          )
+        ]
+      : null;
     return readCompare(ctx.db, { memberId, campaignId: opt(ctx, "campaignId"), personIds });
-  }),
+  })
 ];

@@ -28,9 +28,30 @@ import http from "node:http";
 export const MOCK_ENRICH_VALUE = "MOCK_ENRICH_VALUE";
 
 // The eight factors a judge-profile answer marks, in the order the answer lists them.
-export const MOCK_FACTORS = ["experience", "studies", "languages", "location", "certifications", "sector", "seniority", "availability"];
+export const MOCK_FACTORS = [
+  "experience",
+  "studies",
+  "languages",
+  "location",
+  "certifications",
+  "sector",
+  "seniority",
+  "availability"
+];
 
-const STOP = new Set(["with", "from", "that", "this", "years", "year", "least", "other", "equivalent", "field", "work"]);
+const STOP = new Set([
+  "with",
+  "from",
+  "that",
+  "this",
+  "years",
+  "year",
+  "least",
+  "other",
+  "equivalent",
+  "field",
+  "work"
+]);
 const RELEVANT_ROLE = /contract|claim|procure|commercial|legal/i;
 const SECTOR_WORDS = /infrastructure|energy|grid|substation|rail|cable|transmission/i;
 
@@ -39,14 +60,16 @@ const SECTOR_WORDS = /infrastructure|energy|grid|substation|rail|cable|transmiss
    a text with no letters gets noNeed; any other text gets one small assumed answer. */
 export function mockReadNeed(input) {
   const needText = String(input?.needText ?? "");
-  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(input?.today ?? "")) ? String(input.today) : new Date().toISOString().slice(0, 10);
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(input?.today ?? ""))
+    ? String(input.today)
+    : new Date().toISOString().slice(0, 10);
   if (!/[a-z]{3,}/i.test(needText)) {
     return { noNeed: true, title: null, criteria: [], conditions: [], questions: [] };
   }
   if (needText.includes("Contract & Claim Manager") && /five years/i.test(needText)) {
     const year = Number(today.slice(0, 4));
     const deadlineYear = today.slice(5) > "12-11" ? year + 1 : year;
-    const pick = (re) => (needText.match(re) ?? [null])[0];
+    const pick = re => (needText.match(re) ?? [null])[0];
     return {
       noNeed: false,
       title: "Contract & Claim Manager",
@@ -57,7 +80,7 @@ export function mockReadNeed(input) {
           priority: "must-have",
           factor: "studies",
           origin: "stated",
-          quote: pick(/Master in a technical, commercial or legal field, or equivalent by experience/),
+          quote: pick(/Master in a technical, commercial or legal field, or equivalent by experience/)
         },
         {
           text: "5 years in contract or claim management",
@@ -65,26 +88,45 @@ export function mockReadNeed(input) {
           priority: "must-have",
           factor: "experience",
           origin: "stated",
-          quote: pick(/At least five years of experience in contract management, claim management[^\n]*/),
-        },
+          quote: pick(/At least five years of experience in contract management, claim management[^\n]*/)
+        }
       ],
       conditions: [
-        { text: "Submit profiles by 11 December", kind: "deadline", date: `${deadlineYear}-12-11`, quote: pick(/Deadline to submit: 11 December/) },
-        { text: "At most two profiles per supplier", kind: "other", date: null, quote: pick(/Maximum two profiles per supplier/) },
+        {
+          text: "Submit profiles by 11 December",
+          kind: "deadline",
+          date: `${deadlineYear}-12-11`,
+          quote: pick(/Deadline to submit: 11 December/)
+        },
+        {
+          text: "At most two profiles per supplier",
+          kind: "other",
+          date: null,
+          quote: pick(/Maximum two profiles per supplier/)
+        }
       ],
-      questions: ["Which start date does the client expect?"],
+      questions: ["Which start date does the client expect?"]
     };
   }
   return {
     noNeed: false,
     title: "Role to confirm",
-    criteria: [{ text: "3 years of relevant experience", what: "Past roles in the same kind of work that add up to three years or more.", priority: "nice-to-have", factor: "experience", origin: "assumed", quote: null }],
+    criteria: [
+      {
+        text: "3 years of relevant experience",
+        what: "Past roles in the same kind of work that add up to three years or more.",
+        priority: "nice-to-have",
+        factor: "experience",
+        origin: "assumed",
+        quote: null
+      }
+    ],
     conditions: [],
-    questions: ["Which role and which experience does the client ask for?"],
+    questions: ["Which role and which experience does the client ask for?"]
   };
 }
 
-const monthIndex = (ym) => {
+const monthIndex = ym => {
   const m = String(ym).match(/^(\d{4})-(\d{2})/);
   return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : null;
 };
@@ -109,10 +151,12 @@ const monthIndex = (ym) => {
    - traits: up to 2, one per FIDIC / NEC4 mention. reasonLine: years and degree. */
 export function mockJudgeProfile(input) {
   const lines = (input?.profileLines ?? []).map(String);
-  const asOf = /^\d{4}-\d{2}/.test(String(input?.asOf ?? "")) ? String(input.asOf) : new Date().toISOString().slice(0, 10);
-  const part = (name) => lines.filter((l) => l.toLowerCase().startsWith(`${name}:`));
+  const asOf = /^\d{4}-\d{2}/.test(String(input?.asOf ?? ""))
+    ? String(input.asOf)
+    : new Date().toISOString().slice(0, 10);
+  const part = name => lines.filter(l => l.toLowerCase().startsWith(`${name}:`));
   const experience = part("experience");
-  const relevant = experience.filter((l) => RELEVANT_ROLE.test(l));
+  const relevant = experience.filter(l => RELEVANT_ROLE.test(l));
   let months = 0;
   for (const l of relevant) {
     const m = l.match(/(\d{4}-\d{2}) to (\d{4}-\d{2}|present)/);
@@ -123,31 +167,46 @@ export function mockJudgeProfile(input) {
   }
   const years = Math.floor(months / 12);
   const education = part("education");
-  const masterLine = education.find((l) => /master|msc/i.test(l)) ?? null;
-  const bachelorLine = education.find((l) => /bachelor/i.test(l)) ?? null;
+  const masterLine = education.find(l => /master|msc/i.test(l)) ?? null;
+  const bachelorLine = education.find(l => /bachelor/i.test(l)) ?? null;
   const languages = part("language");
   const location = part("location")[0] ?? null;
   const certs = part("certification");
-  const sector = lines.filter((l) => SECTOR_WORDS.test(l));
+  const sector = lines.filter(l => SECTOR_WORDS.test(l));
   const seniorityPool = [...part("headline"), ...experience];
-  const seniorLine = seniorityPool.find((l) => /\b(senior|lead|head|director)\b/i.test(l)) ?? null;
-  const managerLine = seniorityPool.find((l) => /manager/i.test(l)) ?? null;
-  const openLine = lines.find((l) => /open to/i.test(l)) ?? null;
+  const seniorLine = seniorityPool.find(l => /\b(senior|lead|head|director)\b/i.test(l)) ?? null;
+  const managerLine = seniorityPool.find(l => /manager/i.test(l)) ?? null;
+  const openLine = lines.find(l => /open to/i.test(l)) ?? null;
 
   const fm = (mark, basisLine) => (mark === null ? { mark: null, basisLine: null } : { mark, basisLine });
   const byFactor = {
     experience: fm(years >= 10 ? 4 : years >= 5 ? 3 : years >= 2 ? 2 : months > 0 ? 1 : null, relevant[0] ?? null),
-    studies: masterLine ? fm(4, masterLine) : bachelorLine ? fm(2, bachelorLine) : education[0] ? fm(1, education[0]) : fm(null),
-    languages: fm(languages.length >= 3 ? 4 : languages.length === 2 ? 3 : languages.length === 1 ? 2 : null, languages[0] ?? null),
+    studies: masterLine
+      ? fm(4, masterLine)
+      : bachelorLine
+        ? fm(2, bachelorLine)
+        : education[0]
+          ? fm(1, education[0])
+          : fm(null),
+    languages: fm(
+      languages.length >= 3 ? 4 : languages.length === 2 ? 3 : languages.length === 1 ? 2 : null,
+      languages[0] ?? null
+    ),
     location: location ? fm(/belgium/i.test(location) ? 3 : 1, location) : fm(null),
     certifications: fm(certs.length >= 2 ? 4 : certs.length === 1 ? 3 : null, certs[0] ?? null),
     sector: fm(sector.length >= 3 ? 4 : sector.length >= 1 ? 2 : null, sector[0] ?? null),
-    seniority: seniorLine ? fm(4, seniorLine) : managerLine ? fm(3, managerLine) : experience[0] ? fm(1, experience[0]) : fm(null),
-    availability: fm(openLine ? 3 : null, openLine),
+    seniority: seniorLine
+      ? fm(4, seniorLine)
+      : managerLine
+        ? fm(3, managerLine)
+        : experience[0]
+          ? fm(1, experience[0])
+          : fm(null),
+    availability: fm(openLine ? 3 : null, openLine)
   };
-  const factorMarks = MOCK_FACTORS.map((factor) => ({ factor, ...byFactor[factor] }));
+  const factorMarks = MOCK_FACTORS.map(factor => ({ factor, ...byFactor[factor] }));
 
-  const marks = (input?.criteria ?? []).map((c) => {
+  const marks = (input?.criteria ?? []).map(c => {
     const text = String(c?.text ?? "");
     let status = "not stated";
     let profileLine = null;
@@ -158,17 +217,20 @@ export function mockJudgeProfile(input) {
     } else if (c?.factor === "studies") {
       if (masterLine) [status, profileLine] = ["met", masterLine];
     } else {
-      const words = text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 5 && !STOP.has(w));
-      const hit = lines.find((l) => words.some((w) => l.toLowerCase().includes(w)));
+      const words = text
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter(w => w.length >= 5 && !STOP.has(w));
+      const hit = lines.find(l => words.some(w => l.toLowerCase().includes(w)));
       if (hit) [status, profileLine] = ["met", hit];
     }
     return { criterionId: String(c?.id ?? ""), status, profileLine };
   });
 
   const traits = [];
-  const fidic = lines.find((l) => /FIDIC/.test(l));
+  const fidic = lines.find(l => /FIDIC/.test(l));
   if (fidic) traits.push({ trait: "FIDIC contracts", basisLine: fidic });
-  const nec = lines.find((l) => /NEC4/.test(l));
+  const nec = lines.find(l => /NEC4/.test(l));
   if (nec) traits.push({ trait: "NEC4 contracts", basisLine: nec });
 
   const degree = masterLine ? "master degree" : bachelorLine ? "bachelor degree" : "no degree stated";
@@ -179,7 +241,7 @@ export function mockJudgeProfile(input) {
 export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
   const events = []; // { seq, ts, op, args(base64 json) }
   const calls = []; // { method, path, apiKeyPresent, apiKeyMatches, body }
-  const nextSeq = () => (events.length ? Math.max(...events.map((e) => e.seq)) : 0) + 1;
+  const nextSeq = () => (events.length ? Math.max(...events.map(e => e.seq)) : 0) + 1;
   const sessions = new Map(); // sessionId → { messages: [{type, content}] }
   let sid = 0;
   let chatSeq = 0;
@@ -189,10 +251,17 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
     for await (const c of req) chunks.push(c);
     const raw = Buffer.concat(chunks).toString("utf8");
     let body = {};
-    try { body = raw ? JSON.parse(raw) : {}; } catch { body = {}; }
+    try {
+      body = raw ? JSON.parse(raw) : {};
+    } catch {
+      body = {};
+    }
     const url = new URL(req.url, "http://x");
-    const send = (status, o) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(o)); };
-    const json = (o) => send(200, o);
+    const send = (status, o) => {
+      res.writeHead(status, { "content-type": "application/json" });
+      res.end(JSON.stringify(o));
+    };
+    const json = o => send(200, o);
     const refuse = (status, code, message) => send(status, { success: false, error: { code, message } });
 
     const headerKey = req.headers["api-key"];
@@ -201,14 +270,19 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
       path: url.pathname,
       apiKeyPresent: typeof headerKey === "string" && headerKey.length > 0,
       apiKeyMatches: apiKey ? headerKey === apiKey : null,
-      body,
+      body
     });
 
     // control — inject an external writer's event (as the generation webhook would)
     if (url.pathname === "/__inject" && req.method === "POST") {
       const seq = nextSeq();
       const argsFull = [new Date().toISOString(), ...(body.args ?? [])];
-      events.push({ seq, ts: new Date().toISOString(), op: String(body.op), args: Buffer.from(JSON.stringify(argsFull), "utf8").toString("base64") });
+      events.push({
+        seq,
+        ts: new Date().toISOString(),
+        op: String(body.op),
+        args: Buffer.from(JSON.stringify(argsFull), "utf8").toString("base64")
+      });
       return json({ ok: true, seq });
     }
 
@@ -224,7 +298,10 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
     }
     if ((m2 = url.pathname.match(/\/emulator\/[^/]+\/sessions\/([^/]+)\/messages$/)) && req.method === "POST") {
       const sess = sessions.get(m2[1]);
-      if (sess) { sess.messages.push({ type: "USER", content: body?.content ?? "" }); sess.messages.push({ type: "AI", content: `mock reply to: ${body?.content ?? ""}` }); }
+      if (sess) {
+        sess.messages.push({ type: "USER", content: body?.content ?? "" });
+        sess.messages.push({ type: "AI", content: `mock reply to: ${body?.content ?? ""}` });
+      }
       return json({ success: true, data: { debug: { toolsInvoked: ["mock_tool"] } } });
     }
     if ((m2 = url.pathname.match(/\/emulator\/[^/]+\/sessions\/([^/]+)$/)) && req.method === "GET") {
@@ -234,7 +311,8 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
 
     // chat session → a browser-safe token (POST /deployments/:deploymentId/chat-session)
     if ((m2 = url.pathname.match(/\/deployments\/([^/]+)\/chat-session$/)) && req.method === "POST") {
-      if (m2[1].startsWith("refuse-")) return refuse(400, "DEPLOYMENT_CHANNEL_INVALID", "Deployment must be an EMBED or API channel");
+      if (m2[1].startsWith("refuse-"))
+        return refuse(400, "DEPLOYMENT_CHANNEL_INVALID", "Deployment must be an EMBED or API channel");
       const n = ++chatSeq;
       return json({
         success: true,
@@ -242,22 +320,32 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
           token: `cst_mock_${n}`,
           sessionId: `chs_mock_${n}`,
           chatId: typeof body?.chatId === "string" ? body.chatId : `chat_mock_${n}`,
-          expiresInSeconds: 900,
-        },
+          expiresInSeconds: 900
+        }
       });
     }
 
     // task execute → the app task answers by input shape, else the canned output
     let mt;
     if ((mt = url.pathname.match(/\/skills\/tasks\/([^/]+)\/execute$/))) {
-      if (taskDelayMs) await new Promise((r) => setTimeout(r, taskDelayMs));
-      if (mt[1].startsWith("refuse-")) return refuse(422, "TASK_INPUT_REJECTED", "Input is longer than the model context of this task");
+      if (taskDelayMs) await new Promise(r => setTimeout(r, taskDelayMs));
+      if (mt[1].startsWith("refuse-"))
+        return refuse(422, "TASK_INPUT_REJECTED", "Input is longer than the model context of this task");
       // adversarial: an error body that echoes the key it received (a client must scrub it)
-      if (mt[1].startsWith("echo-key-")) return refuse(400, "BAD_KEY_FORMAT", `The key ${headerKey ?? ""} is not valid for this task`);
+      if (mt[1].startsWith("echo-key-"))
+        return refuse(400, "BAD_KEY_FORMAT", `The key ${headerKey ?? ""} is not valid for this task`);
       let input = body?.input;
-      if (typeof input === "string") { try { input = JSON.parse(input); } catch { /* plain text input */ } }
-      if (input && typeof input === "object" && "needText" in input) return json({ success: true, data: { output: mockReadNeed(input) } });
-      if (input && typeof input === "object" && Array.isArray(input.profileLines)) return json({ success: true, data: { output: JSON.stringify(mockJudgeProfile(input)) } });
+      if (typeof input === "string") {
+        try {
+          input = JSON.parse(input);
+        } catch {
+          /* plain text input */
+        }
+      }
+      if (input && typeof input === "object" && "needText" in input)
+        return json({ success: true, data: { output: mockReadNeed(input) } });
+      if (input && typeof input === "object" && Array.isArray(input.profileLines))
+        return json({ success: true, data: { output: JSON.stringify(mockJudgeProfile(input)) } });
       return json({ success: true, data: { output: { value: MOCK_ENRICH_VALUE } } });
     }
 
@@ -267,12 +355,16 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
       const { action, input } = body;
       if (action === "google_cloud-run-query") {
         const q = String(input?.query ?? "");
-        if (process.env.MOCK_DEBUG) console.error("[mock] Q:", q.replace(/\s+/g, " ").slice(0, 90), "| events:", events.length);
+        if (process.env.MOCK_DEBUG)
+          console.error("[mock] Q:", q.replace(/\s+/g, " ").slice(0, 90), "| events:", events.length);
         let rows = [];
         if (/^\s*SELECT/i.test(q)) {
           const since = q.match(/seq\s*>\s*(\d+)/i);
           const n = since ? Number(since[1]) : -1;
-          rows = events.filter((e) => e.seq > n).sort((a, b) => a.seq - b.seq).map((e) => ({ seq: e.seq, op: e.op, args: e.args }));
+          rows = events
+            .filter(e => e.seq > n)
+            .sort((a, b) => a.seq - b.seq)
+            .map(e => ({ seq: e.seq, op: e.op, args: e.args }));
         } else if (/^\s*INSERT/i.test(q)) {
           const re = /\((\d+),\s*TIMESTAMP\s*'([^']*)',\s*'([^']*)',\s*'([^']*)'\)/g;
           let m;
@@ -282,15 +374,37 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
         return json({ success: true, data: { result: [rows, {}, { jobComplete: true }] } });
       }
       const toolId = mx[1];
-      if (toolId.startsWith("refuse-")) return refuse(400, "TOOL_NOT_FOUND", "No tool with this id in the organisation");
+      if (toolId.startsWith("refuse-"))
+        return refuse(400, "TOOL_NOT_FOUND", "No tool with this id in the organisation");
       if (action === "mock-upstream-error") {
-        return json({ success: true, data: { success: true, toolId, action, result: { os: [{ k: "error", err: { name: "UNAUTHORIZED", message: "The connected account token has expired" } }] } } });
+        return json({
+          success: true,
+          data: {
+            success: true,
+            toolId,
+            action,
+            result: {
+              os: [{ k: "error", err: { name: "UNAUTHORIZED", message: "The connected account token has expired" } }]
+            }
+          }
+        });
       }
       if (action === "mock-pipedream-failure") {
-        return json({ success: true, data: { success: true, toolId, action, result: "Pipedream action failed: profile_id is required" } });
+        return json({
+          success: true,
+          data: { success: true, toolId, action, result: "Pipedream action failed: profile_id is required" }
+        });
       }
       if (typeof action === "string" && action.length > 0) {
-        return json({ success: true, data: { success: true, toolId, action, result: [{ action, input: input ?? null, echo: true }, { second: true }] } });
+        return json({
+          success: true,
+          data: {
+            success: true,
+            toolId,
+            action,
+            result: [{ action, input: input ?? null, echo: true }, { second: true }]
+          }
+        });
       }
       return json({ success: true, data: { result: [[], {}, { jobComplete: true }] } });
     }
@@ -300,6 +414,8 @@ export function startMockNexus({ taskDelayMs = 400, port = 0, apiKey } = {}) {
 
   return new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve({ server, port: server.address().port, events, calls, close: () => server.close() }));
+    server.listen(port, "127.0.0.1", () =>
+      resolve({ server, port: server.address().port, events, calls, close: () => server.close() })
+    );
   });
 }

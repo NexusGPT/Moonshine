@@ -12,15 +12,32 @@ import { gateSend } from "./send-gate.mjs";
 export async function sendInvitation(input, env = process.env) {
   const { memberId, accounts, providerId, text = null, mode, confirm } = input ?? {};
   const account = accountFor(memberId, accounts, "LinkedIn");
-  if (typeof providerId !== "string" || providerId === "") throw new UnipileAdapterError("invalid", "Not sent: the person to invite is required");
+  if (typeof providerId !== "string" || providerId === "")
+    throw new UnipileAdapterError("invalid", "Not sent: the person to invite is required");
 
-  const dry = gateSend({ mode, confirm }, { channel: "LinkedIn", connectionId: account.id, target: providerId, text: text ?? "" }, env);
+  const dry = gateSend(
+    { mode, confirm },
+    { channel: "LinkedIn", connectionId: account.id, target: providerId, text: text ?? "" },
+    env
+  );
   if (dry) return { ...dry, kind: "invitation" };
 
-  const answer = await callUnipile("/api/v1/users/invite", {
-    method: "POST",
-    json: { provider_id: providerId, account_id: account.unipileAccountId, ...(text ? { message: text } : {}) },
-    label: "a LinkedIn invitation",
-  }, env);
-  return { sent: true, mode: "live", kind: "invitation", channel: "LinkedIn", connectionId: account.id, target: providerId, unipileId: answer.invitation_id ?? null };
+  const answer = await callUnipile(
+    "/api/v1/users/invite",
+    {
+      method: "POST",
+      json: { provider_id: providerId, account_id: account.unipileAccountId, ...(text ? { message: text } : {}) },
+      label: "a LinkedIn invitation"
+    },
+    env
+  );
+  return {
+    sent: true,
+    mode: "live",
+    kind: "invitation",
+    channel: "LinkedIn",
+    connectionId: account.id,
+    target: providerId,
+    unipileId: answer.invitation_id ?? null
+  };
 }

@@ -15,11 +15,20 @@ const WIN = path.join(ROOT, "server/connectors/fixtures/crm/connect-window.js");
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "crm", name: "fixture", state: { state: "not-connected", last4: "invented7abc" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "crm",
+    name: "fixture",
+    state: { state: "not-connected", last4: "invented7abc" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done, dom };
 }
 
@@ -49,7 +58,7 @@ test("Test calls the connector's own route only, shows the state in words and an
   const { doc, calls, done } = await render({ state: "connected" });
   doc.querySelector(".ck-key").value = "invented-key";
   doc.querySelector(".ck-test").click();
-  await new Promise((r) => setTimeout(r, 20));
+  await new Promise(r => setTimeout(r, 20));
   assert.deepEqual(calls, [{ url: "/api/v3/connections/crm/fixture/test", body: { key: "invented-key" } }]);
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
@@ -58,7 +67,7 @@ test("Test calls the connector's own route only, shows the state in words and an
 test("a failed test shows the reason and answers nothing yet", async () => {
   const { doc, done } = await render({ state: "failed", reason: "the key was refused" });
   doc.querySelector(".ck-test").click();
-  await new Promise((r) => setTimeout(r, 20));
+  await new Promise(r => setTimeout(r, 20));
   assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the key was refused");
   assert.deepEqual(done, []);
 });

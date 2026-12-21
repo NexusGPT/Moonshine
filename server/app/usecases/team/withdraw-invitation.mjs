@@ -13,9 +13,15 @@ export const NOT_PENDING = "This person has already signed up: remove them inste
 
 export async function withdrawInvitation({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
-  const row = (await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [b.id])).rows[0];
+  const row = (
+    await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [b.id])
+  ).rows[0];
   if (row.identityKind !== PENDING_KIND) throw refuse("conflict", NOT_PENDING, "memberId");
   await deleteInvitationCode(tx, row.keyValue);
-  await tx.query("update member set identity = $1, identity_kind = $2 where id = $3", [`withdrawn:${b.id}`, REMOVED_KIND, b.id]);
+  await tx.query("update member set identity = $1, identity_kind = $2 where id = $3", [
+    `withdrawn:${b.id}`,
+    REMOVED_KIND,
+    b.id
+  ]);
   return { changes: [change("member", b.id, "invitation", "pending", "withdrawn")], undoId: null, touched: [b.id] };
 }

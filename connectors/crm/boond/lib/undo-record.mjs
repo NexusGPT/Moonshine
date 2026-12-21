@@ -18,7 +18,10 @@ import { ACTIONS_OF } from "./get-record.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 
 const GONE = "This CRM record no longer exists, or a later record replaced it.";
-const no = (code, message, field = null) => ({ ok: /** @type {false} */ (false), error: new CrmAdapterError(code, message, { field }).toApiError() });
+const no = (code, message, field = null) => ({
+  ok: /** @type {false} */ (false),
+  error: new CrmAdapterError(code, message, { field }).toApiError()
+});
 
 /**
  * @param {{ execute: any, now: () => Date, writes: boolean }} deps @param {string} recordId
@@ -40,7 +43,8 @@ export async function undoRecord(deps, recordId) {
     const latest = latestInterview((await callCrm(deps, ACTIONS_OF[key.kind], { id: key.crmId })).data, key.kind);
     if (!latest || latest.id !== parts.actionId) return no("not-found", GONE, "recordId");
     const at = momentOf(action.attributes?.startDate);
-    if (!at || !crmUndoAllowed(at, deps.now().toISOString())) return no("refused", `A CRM record can be undone for ${CRM_UNDO_MINUTES} minutes only.`);
+    if (!at || !crmUndoAllowed(at, deps.now().toISOString()))
+      return no("refused", `A CRM record can be undone for ${CRM_UNDO_MINUTES} minutes only.`);
     await callCrm(deps, "deleteAction", { id: parts.actionId });
     return { ok: true };
   } catch (e) {

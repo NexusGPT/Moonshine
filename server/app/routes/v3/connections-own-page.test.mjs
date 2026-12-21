@@ -27,7 +27,8 @@ const PASSWORD = "Invented-pass-5521!";
 const PICS = process.env.OWN_PAGE_PICS || "";
 const STOP = "invented: the account stopped";
 const made = [];
-let browser = null, why = "";
+let browser = null,
+  why = "";
 
 async function scratch() {
   const name = `ms_scratch_ownpage_${process.pid}_${randomBytes(3).toString("hex")}`;
@@ -40,28 +41,70 @@ async function scratch() {
   u.pathname = `/${name}`;
   return u.toString();
 }
-const cleanEnv = (extra) => { const env = { ...process.env, ...extra }; for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_SETTINGS", "NODE_ENV", "BETTER_AUTH_URL", "CRM_MODE", "MOONSHINE_TEST_HOOKS", "PORT"]) if (!(k in extra)) delete env[k]; return env; };
+const cleanEnv = extra => {
+  const env = { ...process.env, ...extra };
+  for (const k of [
+    "APP_TWIN",
+    "MOONSHINE_LISTEN",
+    "MOONSHINE_SETTINGS",
+    "NODE_ENV",
+    "BETTER_AUTH_URL",
+    "CRM_MODE",
+    "MOONSHINE_TEST_HOOKS",
+    "PORT"
+  ])
+    if (!(k in extra)) delete env[k];
+  return env;
+};
 
 async function launch() {
   const { chromium } = require("playwright");
-  try { return await chromium.launch(); } catch (e) { why = String(e.message).split("\n")[0]; }
+  try {
+    return await chromium.launch();
+  } catch (e) {
+    why = String(e.message).split("\n")[0];
+  }
   const cache = path.join(os.homedir(), "Library/Caches/ms-playwright");
-  const shells = existsSync(cache) ? readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")).sort().reverse() : [];
+  const shells = existsSync(cache)
+    ? readdirSync(cache)
+        .filter(d => d.startsWith("chromium_headless_shell-"))
+        .sort()
+        .reverse()
+    : [];
   for (const d of shells) {
-    for (const sub of ["chrome-headless-shell-mac-arm64", "chrome-headless-shell-mac-x64", "chrome-headless-shell-linux64"]) {
+    for (const sub of [
+      "chrome-headless-shell-mac-arm64",
+      "chrome-headless-shell-mac-x64",
+      "chrome-headless-shell-linux64"
+    ]) {
       const exe = path.join(cache, d, sub, "chrome-headless-shell");
       if (existsSync(exe)) return chromium.launch({ executablePath: exe });
     }
   }
   return null;
 }
-const post = async (c, base, p, body) => { const r = await c.request.post(p, { data: body, headers: { origin: base }, failOnStatusCode: false }); return { status: r.status(), body: await r.json().catch(() => null) }; };
-const acc = (kind, state) => ({ kind, state, real: false, paused: false, lim: [80, 150, 150], rules: { spread: true, wait: true } });
-const shot = async (page, name) => { if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: false }); };
+const post = async (c, base, p, body) => {
+  const r = await c.request.post(p, { data: body, headers: { origin: base }, failOnStatusCode: false });
+  return { status: r.status(), body: await r.json().catch(() => null) };
+};
+const acc = (kind, state) => ({
+  kind,
+  state,
+  real: false,
+  paused: false,
+  lim: [80, 150, 150],
+  rules: { spread: true, wait: true }
+});
+const shot = async (page, name) => {
+  if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: false });
+};
 async function connections(ctx, seen) {
   const page = await ctx.newPage();
   await page.setViewportSize({ width: 1440, height: 900 });
-  if (seen) page.on("response", (r) => { if (r.url().includes("/api/")) seen.push(r.text().catch(() => "")); });
+  if (seen)
+    page.on("response", r => {
+      if (r.url().includes("/api/")) seen.push(r.text().catch(() => ""));
+    });
   await page.goto("/app/ui/index.html?view=o01-connections");
   await page.waitForSelector("[data-cx-tile]", { timeout: 20_000 });
   return page;
@@ -79,8 +122,11 @@ after(async () => {
   await admin.end();
 });
 
-test("two people: Lena's messaging account stops; Omar's Connections shows nothing connected and no stop, and his browser reads nothing of Lena's", async (t) => {
-  if (!browser) { t.skip(`no browser on this machine: ${why}`); return; }
+test("two people: Lena's messaging account stops; Omar's Connections shows nothing connected and no stop, and his browser reads nothing of Lena's", async t => {
+  if (!browser) {
+    t.skip(`no browser on this machine: ${why}`);
+    return;
+  }
   const url = await scratch();
   const srv = await startServer({ serverFile: SERVER, root: ROOT, env: cleanEnv({ DATABASE_URL: url }) });
   const db = createDatabase({ connectionString: url, applicationName: "own-page-test" });
@@ -88,26 +134,73 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
   try {
     const lena = await browser.newContext({ baseURL: srv.base });
     contexts.push(lena);
-    assert.equal((await post(lena, srv.base, "/api/auth/sign-up/email", { email: "lena.own@example.com", password: PASSWORD, name: "Lena Lead" })).status, 200);
+    assert.equal(
+      (
+        await post(lena, srv.base, "/api/auth/sign-up/email", {
+          email: "lena.own@example.com",
+          password: PASSWORD,
+          name: "Lena Lead"
+        })
+      ).status,
+      200
+    );
     const team = await post(lena, srv.base, "/api/welcome/first-team", { teamName: "Invented Own Team" });
     assert.equal(team.status, 200, JSON.stringify(team.body));
-    const inv = await post(lena, srv.base, "/api/actions/add-member", { name: "Omar Recruiter", email: "omar.own@example.com", teamId: team.body.teamId, industries: [] });
+    const inv = await post(lena, srv.base, "/api/actions/add-member", {
+      name: "Omar Recruiter",
+      email: "omar.own@example.com",
+      teamId: team.body.teamId,
+      industries: []
+    });
     assert.equal(inv.status, 200, JSON.stringify(inv.body));
     const omar = await browser.newContext({ baseURL: srv.base });
     contexts.push(omar);
-    assert.equal((await post(omar, srv.base, "/api/auth/sign-up/email", { email: "omar.own@example.com", password: PASSWORD, name: "Omar Recruiter", code: inv.body.once.code })).status, 200);
+    assert.equal(
+      (
+        await post(omar, srv.base, "/api/auth/sign-up/email", {
+          email: "omar.own@example.com",
+          password: PASSWORD,
+          name: "Omar Recruiter",
+          code: inv.body.once.code
+        })
+      ).status,
+      200
+    );
 
     /* Lena's own document as her page saves it: messaging connected; then the hourly check finds it stopped */
-    const put = await lena.request.put("/api/v3/state/x.connections", { data: { value: { v: 1, d: { accounts: { li: acc("linkedin", "ok"), ol: acc("outlook", "off"), bd: acc("crm", "ok"), pd: acc("people", "off") }, log: [], range: "7 days", team: "" } }, base: null, gen: 2 }, headers: { origin: srv.base }, failOnStatusCode: false });
+    const put = await lena.request.put("/api/v3/state/x.connections", {
+      data: {
+        value: {
+          v: 1,
+          d: {
+            accounts: {
+              li: acc("linkedin", "ok"),
+              ol: acc("outlook", "off"),
+              bd: acc("crm", "ok"),
+              pd: acc("people", "off")
+            },
+            log: [],
+            range: "7 days",
+            team: ""
+          }
+        },
+        base: null,
+        gen: 2
+      },
+      headers: { origin: srv.base },
+      failOnStatusCode: false
+    });
     assert.equal(put.status(), 200, await put.text());
-    const STOPPED = { messaging: { name: "stand-in", connector: { connect: { test: async () => ({ state: "failed", reason: STOP }) } } } };
+    const STOPPED = {
+      messaging: { name: "stand-in", connector: { connect: { test: async () => ({ state: "failed", reason: STOP }) } } }
+    };
     const out = await runConnectionsCheck({ db, connectors: STOPPED });
     assert.equal(out.note, "1 account of 1 person checked; stopped: 1");
 
     const lp = await connections(lena);
     await lp.waitForSelector(".o01cx-ban", { timeout: 10_000 });
     assert.match(await lp.textContent(".o01cx-ban"), /stopped/i, "Lena's screen: the banner of her stopped account");
-    assert.equal(await lp.locator("[data-cx-repair]").count() > 0, true, "Lena's screen: Repair");
+    assert.equal((await lp.locator("[data-cx-repair]").count()) > 0, true, "Lena's screen: Repair");
     await shot(lp, "connections-lena-stopped-1440.png");
 
     const seen = [];
@@ -118,10 +211,13 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.ok(!/Stopped/.test(await op.textContent("#view")), "Omar's screen: the word Stopped nowhere");
     const tile = await op.getAttribute('[data-cx-tile^="messaging/"]', "aria-label");
     assert.match(tile, /Not connected/, "Omar's messaging tile: not connected");
-    const doc = await op.evaluate(() => JSON.stringify(window.AppStore.get("x.connections", () => null, 1)));
+    const doc = await op.evaluate(() => JSON.stringify(window.moonshine.AppStore.get("x.connections", () => null, 1)));
     assert.ok(!doc.includes("down") && !doc.includes(STOP), "Omar's own document holds no stop");
     const bodies = await Promise.all(seen);
-    assert.ok(!bodies.some((b) => b.includes(STOP) || b.includes("lena.own@example.com")), "no answer Omar's browser read holds Lena's stop or e-mail");
+    assert.ok(
+      !bodies.some(b => b.includes(STOP) || b.includes("lena.own@example.com")),
+      "no answer Omar's browser read holds Lena's stop or e-mail"
+    );
     await shot(op, "connections-omar-nothing-1440.png");
 
     /* Lena's Team tab: one line per member, Omar not connected */
@@ -131,7 +227,11 @@ test("two people: Lena's messaging account stops; Omar's Connections shows nothi
     assert.match(await lp.textContent('.o01cn-trw:not(.th):has-text("Omar Recruiter")'), /Not connected/);
     await lp.click('.o01cn-trw:not(.th):has-text("Omar Recruiter")');
     await lp.click("[data-cn-remind]");
-    await lp.waitForFunction(() => /Not sent: dry run/.test(document.querySelector("#toast")?.textContent || ""), null, { timeout: 5_000 });
+    await lp.waitForFunction(
+      () => /Not sent: dry run/.test(document.querySelector("#toast")?.textContent || ""),
+      null,
+      { timeout: 5_000 }
+    );
     await shot(lp, "connections-team-tab-1440.png");
   } finally {
     /* the browser's open connections first: the server ends once none is left */

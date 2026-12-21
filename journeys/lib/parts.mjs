@@ -5,7 +5,7 @@
      L1 app.restart()                         the run's app stopped and started again on the same address and
                                                scratch database; returns { url, pid } when it answers again
                                                (through the runner's control address, JOURNEYS_CONTROL_URL)
-     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with npm run up
+     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with pnpm run up
                                                a second app from a copy, with that settings file (MOONSHINE_SETTINGS),
                                                on its own new scratch database with the app's database steps applied
                                                (or on `databaseUrl` when given); { url, databaseUrl, pid, logFile, stop() }.
@@ -49,11 +49,20 @@ import { ensureEnv } from "../../scripts/up.mjs";
 export async function safePort() {
   const srv = createServer();
   const port = await listenLocal(srv);
-  await new Promise((r) => srv.close(r));
+  await new Promise(r => srv.close(r));
   return port;
 }
 
-const MIME = { ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".woff2": "font/woff2" };
+const MIME = {
+  ".js": "text/javascript",
+  ".mjs": "text/javascript",
+  ".css": "text/css",
+  ".html": "text/html",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".woff2": "font/woff2"
+};
 
 /** The public/ folder of `ref` in the repository's git, extracted to `dest`. Returns the full commit id. */
 export function extractPublic(ref, dest, repo = REPO) {
@@ -61,11 +70,14 @@ export function extractPublic(ref, dest, repo = REPO) {
   let full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", `${name}^{commit}`], { encoding: "utf8" });
   /* a copy that holds one commit only (a fresh copy, a shallow checkout) has no older commit: the older tab then runs the page code of
      that commit itself; it is still a tab opened before the change */
-  if (full.status !== 0 && ref === "older") full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "HEAD^{commit}"], { encoding: "utf8" });
-  if (full.status !== 0) throw new Error(`olderTab: ${ref} is not a commit of the repository (${(full.stderr || "").trim()})`);
+  if (full.status !== 0 && ref === "older")
+    full = spawnSync("git", ["-C", repo, "rev-parse", "--verify", "HEAD^{commit}"], { encoding: "utf8" });
+  if (full.status !== 0)
+    throw new Error(`olderTab: ${ref} is not a commit of the repository (${(full.stderr || "").trim()})`);
   const commit = full.stdout.trim();
   const tar = spawnSync("git", ["-C", repo, "archive", "--format=tar", commit, "public"], { maxBuffer: 1 << 30 });
-  if (tar.status !== 0) throw new Error(`olderTab: git archive of public/ at ${ref} failed: ${String(tar.stderr).trim()}`);
+  if (tar.status !== 0)
+    throw new Error(`olderTab: git archive of public/ at ${ref} failed: ${String(tar.stderr).trim()}`);
   mkdirSync(dest, { recursive: true });
   const x = spawnSync("tar", ["-x", "-C", dest], { input: tar.stdout });
   if (x.status !== 0) throw new Error(`olderTab: tar failed: ${String(x.stderr).trim()}`);
@@ -86,8 +98,13 @@ async function callJson(url, init, what) {
   const r = await fetch(url, { ...init, headers: { "content-type": "application/json", ...(init?.headers ?? {}) } });
   const text = await r.text();
   let body = null;
-  try { body = JSON.parse(text); } catch { body = { text }; }
-  if (!r.ok) throw new Error(`${what}: the server answered ${r.status}: ${body?.error?.message ?? body?.error ?? text}`);
+  try {
+    body = JSON.parse(text);
+  } catch {
+    body = { text };
+  }
+  if (!r.ok)
+    throw new Error(`${what}: the server answered ${r.status}: ${body?.error?.message ?? body?.error ?? text}`);
   return body;
 }
 
@@ -98,7 +115,8 @@ async function callJson(url, init, what) {
  */
 export async function buildApp({ env = process.env, context = null, browser = null, testInfo }) {
   const url = env.JOURNEYS_BASE_URL;
-  if (!url) throw new Error("no running app: start the tests with node journeys/run.mjs (JOURNEYS_BASE_URL is not set)");
+  if (!url)
+    throw new Error("no running app: start the tests with node journeys/run.mjs (JOURNEYS_BASE_URL is not set)");
   const runDir = env.JOURNEYS_RUN_DIR ?? null;
   const app = { url, databaseUrl: env.JOURNEYS_DATABASE_URL ?? null, runDir };
   const cleanups = [];
@@ -107,30 +125,40 @@ export async function buildApp({ env = process.env, context = null, browser = nu
 
   // L1
   if (env.JOURNEYS_CONTROL_URL) {
-    app.restart = async () => callJson(`${env.JOURNEYS_CONTROL_URL}/restart`, { method: "POST", body: "{}" }, "app.restart");
+    app.restart = async () =>
+      callJson(`${env.JOURNEYS_CONTROL_URL}/restart`, { method: "POST", body: "{}" }, "app.restart");
   }
 
   // L2
   let copies = 0;
   app.startCopy = async (copyDir, { settings, databaseUrl = null, env: extraEnv = {} } = {}) => {
     const root = path.resolve(copyDir);
-    if (!existsSync(path.join(root, "server", "server.mjs"))) throw new Error(`app.startCopy: ${copyDir} holds no server/server.mjs`);
-    if (!existsSync(path.join(root, "dist")) && existsSync(path.join(root, "public"))) symlinkSync("public", path.join(root, "dist"), "dir");
+    if (!existsSync(path.join(root, "server", "server.mjs")))
+      throw new Error(`app.startCopy: ${copyDir} holds no server/server.mjs`);
+    if (!existsSync(path.join(root, "dist")) && existsSync(path.join(root, "public")))
+      symlinkSync("public", path.join(root, "dist"), "dir");
     copies += 1;
     const n = copies;
     let db = null;
     if (databaseUrl) assertLocal(databaseUrl);
     else {
-      db = await createScratchDb({ repoRoot: root, prefix: env.JOURNEYS_DB_PREFIX || "ms_journeys_", tag: `c${n}${tag}`.slice(0, 12) });
-      cleanups.push(async () => { await db.drop(); return `scratch database ${db.name} dropped`; });
+      db = await createScratchDb({
+        repoRoot: root,
+        prefix: env.JOURNEYS_DB_PREFIX || "ms_journeys_",
+        tag: `c${n}${tag}`.slice(0, 12)
+      });
+      cleanups.push(async () => {
+        await db.drop();
+        return `scratch database ${db.name} dropped`;
+      });
     }
     const logDir = path.join(runDir ?? os.tmpdir(), "copies-logs");
     mkdirSync(logDir, { recursive: true });
     const logFile = path.join(logDir, `${tag}-${n}.log`);
     const port = await safePort();
-    // The copy's .env, as npm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
+    // The copy's .env, as pnpm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
     // Connections, a connector's key or address): the start's own database and port win, the caller's env wins over it.
-    // As npm run up on a first start, the secrets missing from it are made into it first (scripts/up.mjs ensureEnv).
+    // As pnpm run up on a first start, the secrets missing from it are made into it first (scripts/up.mjs ensureEnv).
     const dotEnvFile = path.join(root, ".env");
     ensureEnv(dotEnvFile);
     const dotEnv = parseEnv(readFileSync(dotEnvFile, "utf8"));
@@ -145,8 +173,15 @@ export async function buildApp({ env = process.env, context = null, browser = nu
       throw new Error(`${e.message}\n${tail}`);
     }
     let stopped = false;
-    const stop = async () => { if (stopped) return null; stopped = true; return started.stop(); };
-    cleanups.unshift(async () => { const c = await stop(); return `copy app ${started.url} stopped (exit ${c})`; });
+    const stop = async () => {
+      if (stopped) return null;
+      stopped = true;
+      return started.stop();
+    };
+    cleanups.unshift(async () => {
+      const c = await stop();
+      return `copy app ${started.url} stopped (exit ${c})`;
+    });
     return { url: started.url, databaseUrl: databaseUrl ?? db.url, pid: started.pid, logFile, stop };
   };
 
@@ -155,7 +190,10 @@ export async function buildApp({ env = process.env, context = null, browser = nu
   app.standIn = {
     ai: async (options = {}) => {
       const s = await aiStandIn(options);
-      cleanups.unshift(async () => { await s.stop(); return `AI stand-in ${s.url} stopped`; });
+      cleanups.unshift(async () => {
+        await s.stop();
+        return `AI stand-in ${s.url} stopped`;
+      });
       return s;
     },
     service: async (kind, options = {}) => {
@@ -163,9 +201,13 @@ export async function buildApp({ env = process.env, context = null, browser = nu
       // The runner's own messaging stand-in (journeys/run.mjs, JOURNEYS_MESSAGING=fixture), which the app asks from its
       // start: a handle that stops and starts it through the control address. Started again at the test's end, so the
       // next test finds it connected. Without it, a stand-in of this test, which the app does not ask.
-      const runners = kind === "messaging" && env.JOURNEYS_CONTROL_URL && !Object.keys(options).length
-        ? await fetch(`${env.JOURNEYS_CONTROL_URL}/stand-ins/messaging`).then((r) => (r.ok ? r.json() : null), () => null)
-        : null;
+      const runners =
+        kind === "messaging" && env.JOURNEYS_CONTROL_URL && !Object.keys(options).length
+          ? await fetch(`${env.JOURNEYS_CONTROL_URL}/stand-ins/messaging`).then(
+              r => (r.ok ? r.json() : null),
+              () => null
+            )
+          : null;
       if (runners) {
         const at = `${env.JOURNEYS_CONTROL_URL}/stand-ins/messaging`;
         const first = runners;
@@ -174,18 +216,29 @@ export async function buildApp({ env = process.env, context = null, browser = nu
           url: first.url,
           running: () => running,
           calls: async () => (await callJson(at, { method: "GET" }, "messaging stand-in calls")).calls,
-          stop: async () => { running = (await callJson(`${at}/stop`, { method: "POST", body: "{}" }, "messaging stand-in stop")).running; },
-          start: async () => { running = (await callJson(`${at}/start`, { method: "POST", body: "{}" }, "messaging stand-in start")).running; },
+          stop: async () => {
+            running = (await callJson(`${at}/stop`, { method: "POST", body: "{}" }, "messaging stand-in stop")).running;
+          },
+          start: async () => {
+            running = (await callJson(`${at}/start`, { method: "POST", body: "{}" }, "messaging stand-in start"))
+              .running;
+          }
         };
         services.set(kind, h);
-        cleanups.unshift(async () => { await h.start(); return "messaging stand-in of the run started again"; });
+        cleanups.unshift(async () => {
+          await h.start();
+          return "messaging stand-in of the run started again";
+        });
         return h;
       }
       const s = await serviceStandIn(kind, options);
       services.set(kind, s);
-      cleanups.unshift(async () => { await s.stop(); return `${kind} stand-in ${s.url} stopped`; });
+      cleanups.unshift(async () => {
+        await s.stop();
+        return `${kind} stand-in ${s.url} stopped`;
+      });
       return s;
-    },
+    }
   };
 
   // L7, L9: only when the server offers its test opening
@@ -198,28 +251,46 @@ export async function buildApp({ env = process.env, context = null, browser = nu
   const installed = new WeakSet();
   let pageClockAt = null;
   const setPageClock = async (ctx, at) => {
-    if (!installed.has(ctx)) { await ctx.clock.install({ time: at ?? new Date() }); installed.add(ctx); }
+    if (!installed.has(ctx)) {
+      await ctx.clock.install({ time: at ?? new Date() });
+      installed.add(ctx);
+    }
     await ctx.clock.setSystemTime(at ?? new Date());
   };
   if (offered.clock === true || pageContexts.length) {
     let moved = false;
     app.clock = {
-      set: async (isoTime) => {
+      set: async isoTime => {
         moved = isoTime != null;
         const at = isoTime == null ? null : new Date(isoTime);
         if (at && Number.isNaN(at.getTime())) throw new Error(`app.clock.set: ${isoTime} is not a time`);
         pageClockAt = at;
         for (const ctx of pageContexts) await setPageClock(ctx, at);
-        if (offered.clock === true) return callJson(`${url}/api/test-hooks/clock`, { method: "POST", body: JSON.stringify({ now: isoTime ?? null }) }, "app.clock.set");
+        if (offered.clock === true)
+          return callJson(
+            `${url}/api/test-hooks/clock`,
+            { method: "POST", body: JSON.stringify({ now: isoTime ?? null }) },
+            "app.clock.set"
+          );
         return { now: (at ?? new Date()).toISOString(), server: false };
-      },
+      }
     };
     if (offered.clock === true) {
-      app.clock.runJob = async (name) => callJson(`${url}/api/test-hooks/jobs/${encodeURIComponent(name)}/run`, { method: "POST", body: "{}" }, `app.clock.runJob(${name})`);
+      app.clock.runJob = async name =>
+        callJson(
+          `${url}/api/test-hooks/jobs/${encodeURIComponent(name)}/run`,
+          { method: "POST", body: "{}" },
+          `app.clock.runJob(${name})`
+        );
     }
     cleanups.push(async () => {
       if (!moved) return "clock not moved";
-      if (offered.clock === true) await callJson(`${url}/api/test-hooks/clock`, { method: "POST", body: JSON.stringify({ now: null }) }, "clock reset");
+      if (offered.clock === true)
+        await callJson(
+          `${url}/api/test-hooks/clock`,
+          { method: "POST", body: JSON.stringify({ now: null }) },
+          "clock reset"
+        );
       return "clock put back";
     });
   }
@@ -229,7 +300,14 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     app.journal = {
       since,
       // only the calls that reach an outside service (a send, a search); the describing ones (channels, views, cost) are left out
-      calls: async (kind) => (await callJson(`${url}/api/test-hooks/journal?kind=${encodeURIComponent(kind)}&since=${since}&outside=1`, {}, "app.journal.calls")).calls,
+      calls: async kind =>
+        (
+          await callJson(
+            `${url}/api/test-hooks/journal?kind=${encodeURIComponent(kind)}&since=${since}&outside=1`,
+            {},
+            "app.journal.calls"
+          )
+        ).calls
     };
   }
 
@@ -239,11 +317,17 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     copy: async () => {
       githubs += 1;
       const dir = path.join(runDir ?? os.tmpdir(), `github-${tag}-${githubs}`);
-      cleanups.push(async () => { rmSync(dir, { recursive: true, force: true }); return `github stand-in folder ${path.basename(dir)} removed`; });
+      cleanups.push(async () => {
+        rmSync(dir, { recursive: true, force: true });
+        return `github stand-in folder ${path.basename(dir)} removed`;
+      });
       const g = await githubCopy({ dir });
-      cleanups.unshift(async () => { await g.stop(); return `github stand-in ${g.url} stopped`; });
+      cleanups.unshift(async () => {
+        await g.stop();
+        return `github stand-in ${g.url} stopped`;
+      });
       return g;
-    },
+    }
   };
 
   // L3: the real sign-in by default, the fixture way only for the cast persons listed in journeys/lib/signin.mjs
@@ -256,7 +340,10 @@ export async function buildApp({ env = process.env, context = null, browser = nu
       await slowContext(ctx, env);
       pageContexts.push(ctx);
       if (pageClockAt !== null) await setPageClock(ctx, pageClockAt);
-      cleanups.unshift(async () => { await ctx.close().catch(() => {}); return `second person's context (${account}) closed`; });
+      cleanups.unshift(async () => {
+        await ctx.close().catch(() => {});
+        return `second person's context (${account}) closed`;
+      });
       const page = await ctx.newPage();
       const who = await signIn(page, account, options);
       return { page, ...who };
@@ -265,22 +352,38 @@ export async function buildApp({ env = process.env, context = null, browser = nu
 
   // L8
   if (context) {
-    app.olderTab = async (versionRef) => {
+    app.olderTab = async versionRef => {
       const dir = mkdtempSync(path.join(runDir ?? os.tmpdir(), "older-tab-"));
-      cleanups.push(async () => { rmSync(dir, { recursive: true, force: true }); return `older page code ${path.basename(dir)} removed`; });
+      cleanups.push(async () => {
+        rmSync(dir, { recursive: true, force: true });
+        return `older page code ${path.basename(dir)} removed`;
+      });
       const ref = extractPublic(versionRef, dir);
       const pub = path.join(dir, "public");
       const page = await context.newPage();
-      cleanups.unshift(async () => { await page.close().catch(() => {}); return "older tab closed"; });
-      const origin = new URL(url).origin;
-      await page.route((u) => u.origin === origin && !u.pathname.startsWith("/api/"), async (route) => {
-        const p = decodeURIComponent(new URL(route.request().url()).pathname);
-        const file = path.join(pub, p);
-        if (file.startsWith(pub + path.sep) && existsSync(file) && statSync(file).isFile()) {
-          return route.fulfill({ status: 200, body: readFileSync(file), headers: { "content-type": MIME[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" } });
-        }
-        return route.continue();
+      cleanups.unshift(async () => {
+        await page.close().catch(() => {});
+        return "older tab closed";
       });
+      const origin = new URL(url).origin;
+      await page.route(
+        u => u.origin === origin && !u.pathname.startsWith("/api/"),
+        async route => {
+          const p = decodeURIComponent(new URL(route.request().url()).pathname);
+          const file = path.join(pub, p);
+          if (file.startsWith(pub + path.sep) && existsSync(file) && statSync(file).isFile()) {
+            return route.fulfill({
+              status: 200,
+              body: readFileSync(file),
+              headers: {
+                "content-type": MIME[path.extname(file)] ?? "application/octet-stream",
+                "cache-control": "no-store"
+              }
+            });
+          }
+          return route.continue();
+        }
+      );
       return { page, ref };
     };
   }
@@ -288,7 +391,11 @@ export async function buildApp({ env = process.env, context = null, browser = nu
   const teardown = async () => {
     const done = [];
     for (const c of cleanups) {
-      try { done.push(await c()); } catch (e) { problems.push(String(e?.message ?? e)); }
+      try {
+        done.push(await c());
+      } catch (e) {
+        problems.push(String(e?.message ?? e));
+      }
     }
     if (problems.length) throw new Error(`runner parts: cleanup problems: ${problems.join("; ")}`);
     return done;

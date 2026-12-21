@@ -16,7 +16,10 @@ import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import YAML from "yaml";
 
-const RENAMED = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../identity/tests/fixtures/settings-renamed.yaml");
+const RENAMED = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../identity/tests/fixtures/settings-renamed.yaml"
+);
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 let BASE = null;
@@ -27,7 +30,12 @@ function boot(extraEnv) {
   delete env.PORT;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
   let srv = null;
-  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then((x) => { srv = x; BASE = x.base; });
+  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then(
+    x => {
+      srv = x;
+      BASE = x.base;
+    }
+  );
   const stop = () => (srv ? stopServer(srv.child) : Promise.resolve());
   return { ready, stop, log: () => (srv ? srv.output() : "") };
 }
@@ -45,7 +53,9 @@ test("the real server loads the stream route and serves it on the twin", { timeo
     assert.equal(r.status, 401);
     assert.equal((await r.json()).error.code, "unauthenticated");
 
-    const noDb = await fetch(`${BASE}/api/stream?sid=sid-boot-twin`, { headers: { "x-app-test-person": "person-ivo" } });
+    const noDb = await fetch(`${BASE}/api/stream?sid=sid-boot-twin`, {
+      headers: { "x-app-test-person": "person-ivo" }
+    });
     assert.equal(noDb.status, 503);
     assert.equal((await noDb.json()).error.code, "unavailable");
 
@@ -56,11 +66,16 @@ test("the real server loads the stream route and serves it on the twin", { timeo
   }
 });
 
-test("with a database, a twin person with no member row gets 401 from the real lookup", { timeout: 40_000, skip: !process.env.DATABASE_URL }, async () => {
+test("with a database, a twin person with no member row gets 401 from the real lookup", {
+  timeout: 40_000,
+  skip: !process.env.DATABASE_URL
+}, async () => {
   const s = boot({ APP_TWIN: "1", MOONSHINE_TEST_HOOKS: "1" });
   try {
     await s.ready;
-    const r = await fetch(`${BASE}/api/stream?sid=sid-boot-nobody`, { headers: { "x-app-test-person": "person-zzstreamboot" } });
+    const r = await fetch(`${BASE}/api/stream?sid=sid-boot-nobody`, {
+      headers: { "x-app-test-person": "person-zzstreamboot" }
+    });
     assert.equal(r.status, 401);
     assert.equal((await r.json()).error.code, "unauthenticated");
   } finally {
@@ -71,12 +86,23 @@ test("with a database, a twin person with no member row gets 401 from the real l
 test("off the twin the real server answers 401 even with the test header", { timeout: 40_000 }, async () => {
   // A copy renamed by its settings: the 401 words carry the product name of the settings (invented: tests/fixtures).
   // No database: allowed only under the test switch, which leaves the twin off (APP_TWIN unset).
-  const s = boot({ DATABASE_URL: undefined, APP_TWIN: undefined, MOONSHINE_TEST_HOOKS: "1", MOONSHINE_SETTINGS: RENAMED });
+  const s = boot({
+    DATABASE_URL: undefined,
+    APP_TWIN: undefined,
+    MOONSHINE_TEST_HOOKS: "1",
+    MOONSHINE_SETTINGS: RENAMED
+  });
   try {
     await s.ready;
     const r = await fetch(`${BASE}/api/stream?sid=sid-boot-plain`, { headers: { "x-app-test-person": "person-ivo" } });
     assert.equal(r.status, 401);
-    assert.deepEqual(await r.json(), { error: { code: "unauthenticated", message: `sign in to use ${YAML.parse(readFileSync(RENAMED, "utf8")).product.name}`, field: null } });
+    assert.deepEqual(await r.json(), {
+      error: {
+        code: "unauthenticated",
+        message: `sign in to use ${YAML.parse(readFileSync(RENAMED, "utf8")).product.name}`,
+        field: null
+      }
+    });
   } finally {
     await s.stop();
   }

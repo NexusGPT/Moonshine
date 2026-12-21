@@ -19,7 +19,9 @@ async function testAccount() {
   try {
     const r = await fetch(`${at.replace(/\/$/, "")}/status`, { signal: AbortSignal.timeout(ASK_MS) });
     const j = r.ok ? await r.json().catch(() => null) : null;
-    return j && j.state === "connected" ? { state: "connected" } : { state: "failed", reason: "the messaging account says it is not connected" };
+    return j && j.state === "connected"
+      ? { state: "connected" }
+      : { state: "failed", reason: "the messaging account says it is not connected" };
   } catch {
     return { state: "failed", reason: "the messaging account does not answer" };
   }
@@ -31,8 +33,18 @@ export default {
   connect: { needsKey: false, test: testAccount },
   send: async () => ({ id: `fixture-message-${++n}`, state: "dry-run" }),
   listThreads: async () => ({
-    threads: [{ id: "thread-1", with: "Neliah Brustor", channel: "email", last: { at: "2026-11-04T10:00", from: "them", text: "Invented reply." } }],
+    threads: [
+      {
+        id: "thread-1",
+        with: "Neliah Brustor",
+        channel: "email",
+        last: { at: "2026-11-04T10:00", from: "them", text: "Invented reply." }
+      }
+    ]
   }),
-  channels: async () => [{ id: "email", label: "E-mail" }, { id: "network", label: "Network messages" }],
-  repliedSince: async () => ({ replied: false }),
+  channels: async () => [
+    { id: "email", label: "E-mail" },
+    { id: "network", label: "Network messages" }
+  ],
+  repliedSince: async () => ({ replied: false })
 };

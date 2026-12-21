@@ -28,9 +28,28 @@ const listsOf = () => {
 
 test("every contract test of the kind passes (section-values, connect-window and window-calls among them)", async () => {
   const results = await runContract("people-search", "sample");
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  for (const t of ["loads", "search", "getProfile", "not-found", "cost", "similar", "private-part", "connect-test", "connect-window", "window-calls", "section-values", "inputs-lint"]) {
-    assert.ok(results.some((r) => r.test === t), `the test ${t} ran`);
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
+  for (const t of [
+    "loads",
+    "search",
+    "getProfile",
+    "not-found",
+    "cost",
+    "similar",
+    "private-part",
+    "connect-test",
+    "connect-window",
+    "window-calls",
+    "section-values",
+    "inputs-lint"
+  ]) {
+    assert.ok(
+      results.some(r => r.test === t),
+      `the test ${t} ran`
+    );
   }
 });
 
@@ -39,8 +58,15 @@ test("the people are the invented roster: the same ids, names, headlines and pla
   const all = await c.search({ sections: {}, page: 1 });
   assert.equal(all.total, ROSTER.length);
   const ids = [];
-  for (let page = 1; page; ) { const r = await c.search({ sections: {}, page }); ids.push(...r.people.map((p) => p.id)); page = r.next; }
-  assert.deepEqual(ids, ROSTER.map((p) => p.id));
+  for (let page = 1; page; ) {
+    const r = await c.search({ sections: {}, page });
+    ids.push(...r.people.map(p => p.id));
+    page = r.next;
+  }
+  assert.deepEqual(
+    ids,
+    ROSTER.map(p => p.id)
+  );
   for (const r of ROSTER) {
     const p = await c.getProfile({ id: r.id });
     assert.equal(p.name, r.name);
@@ -61,32 +87,48 @@ test("every value of every one of the seven sections answers people, and always 
       const a = await c.search({ sections: { [s]: [v] } });
       assert.ok(a.people.length > 0, `${s} = ${v} answered no people`);
       const b = await c.search({ sections: { [s]: [v] } });
-      assert.deepEqual(b.people.map((p) => p.id), a.people.map((p) => p.id), `${s} = ${v} answered other people the second time`);
+      assert.deepEqual(
+        b.people.map(p => p.id),
+        a.people.map(p => p.id),
+        `${s} = ${v} answered other people the second time`
+      );
     }
   }
 });
 
 test("a value a person holds finds that person; two sections narrow, two values of one section widen", async () => {
   const c = await load();
-  const ids = async (sections, keywords) => (await c.search({ sections, keywords })).people.map((p) => p.id);
+  const ids = async (sections, keywords) => (await c.search({ sections, keywords })).people.map(p => p.id);
   assert.ok((await ids({ loc: ["Antwerp Area, Belgium"] })).includes("roster-2"));
   assert.ok((await ids({ lang: ["Dutch"] })).includes("roster-1"));
   const civil = await ids({ ind: ["Civil Engineering"] });
   const both = await ids({ ind: ["Civil Engineering"], level: ["Manager"] });
-  assert.ok(both.every((id) => civil.includes(id)), "a second section never adds people");
+  assert.ok(
+    both.every(id => civil.includes(id)),
+    "a second section never adds people"
+  );
   const one = await ids({ level: ["Manager"] });
   const two = await ids({ level: ["Manager", "Senior"] });
-  assert.ok(one.every((id) => two.includes(id)) && two.length >= one.length, "a second value of a section never takes people away");
+  assert.ok(
+    one.every(id => two.includes(id)) && two.length >= one.length,
+    "a second value of a section never takes people away"
+  );
 });
 
 test("keywords match the headline, the titles and the skills; a section or a value not in the lists is refused as invalid", async () => {
   const c = await load();
-  const planners = (await c.search({ sections: {}, keywords: "planner" })).people.map((p) => p.id);
+  const planners = (await c.search({ sections: {}, keywords: "planner" })).people.map(p => p.id);
   assert.ok(planners.includes("roster-1"), "the headline Planner");
-  assert.ok((await c.search({ sections: {}, keywords: "scheduling" })).people.some((p) => p.id === "roster-1"), "a skill");
+  assert.ok(
+    (await c.search({ sections: {}, keywords: "scheduling" })).people.some(p => p.id === "roster-1"),
+    "a skill"
+  );
   assert.equal((await c.search({ sections: {}, keywords: "astronaut" })).people.length, 0);
-  await assert.rejects(c.search({ sections: { loc: ["Nowhere Area, Invented"] } }), (e) => e.code === "invalid" && /Locations/.test(e.message));
-  await assert.rejects(c.search({ sections: { zip: ["1000"] } }), (e) => e.code === "invalid");
+  await assert.rejects(
+    c.search({ sections: { loc: ["Nowhere Area, Invented"] } }),
+    e => e.code === "invalid" && /Locations/.test(e.message)
+  );
+  await assert.rejects(c.search({ sections: { zip: ["1000"] } }), e => e.code === "invalid");
 });
 
 test("pages: next is the next page number, or null on the last page", async () => {
@@ -95,17 +137,17 @@ test("pages: next is the next page number, or null on the last page", async () =
   assert.equal(p1.next, 2);
   const p2 = await c.search({ sections: {}, page: 2 });
   assert.equal(p2.next, null);
-  assert.ok(p2.people.every((p) => !p1.people.some((q) => q.id === p.id)));
+  assert.ok(p2.people.every(p => !p1.people.some(q => q.id === p.id)));
   assert.deepEqual((await c.search({ sections: {}, page: 9 })).people, []);
 });
 
 test("getProfile and similar of an unknown id throw not-found; similar answers others, the closest first, never the person", async () => {
   const c = await load();
-  await assert.rejects(c.getProfile({ id: "no-such-profile" }), (e) => e.code === "not-found");
-  await assert.rejects(c.similar({ id: "no-such-profile" }), (e) => e.code === "not-found");
+  await assert.rejects(c.getProfile({ id: "no-such-profile" }), e => e.code === "not-found");
+  await assert.rejects(c.similar({ id: "no-such-profile" }), e => e.code === "not-found");
   const s = await c.similar({ id: "roster-1" });
   assert.ok(s.people.length >= 1 && s.people.length <= 5);
-  assert.ok(!s.people.some((p) => p.id === "roster-1"));
+  assert.ok(!s.people.some(p => p.id === "roster-1"));
   assert.equal(s.people[0].id, "roster-6", "the other planner is the closest");
 });
 
@@ -114,21 +156,30 @@ test("cost answers the cost per profile in the connector's own unit word; a sear
   assert.deepEqual(await c.cost({ action: "profile" }), { amount: 1, unit: "credits" });
   assert.deepEqual(await c.cost({ action: "similar" }), { amount: 1, unit: "credits" });
   assert.deepEqual(await c.cost({ action: "search" }), { amount: 0, unit: "credits" });
-  await assert.rejects(c.cost({ action: "everything" }), (e) => e.code === "invalid");
+  await assert.rejects(c.cost({ action: "everything" }), e => e.code === "invalid");
 });
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   globalThis.document = dom.window.document;
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "people-search", name: "sample", state: { state: "not-connected" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "people-search",
+    name: "sample",
+    state: { state: "not-connected" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise(r => setTimeout(r, 20));
 
 test("the Connect window: built from the kit, it names no route and asks for no key", () => {
   const src = readFileSync(WIN, "utf8");
@@ -153,7 +204,10 @@ test("the Connect window answers failed with the reason after a failing test", a
   const { doc, done } = await render({ state: "failed", reason: "the invented roster could not be read" });
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the invented roster could not be read");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: the invented roster could not be read"
+  );
   assert.deepEqual(done, [{ result: "failed", reason: "the invented roster could not be read" }]);
 });
 

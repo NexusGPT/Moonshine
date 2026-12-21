@@ -20,21 +20,29 @@ const stamp = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 /** The ports, read at call time. writeMessage: the AI step write-message (write-step.mjs). send: the messaging connector
     the settings name, as the server's start loaded it (server/connectors/registry.mjs). */
 const ports = {
-  writeMessage: (input) => writeMessageStep(input),
-  send: messagingSend(async () => (await currentConnectors(loadSettings())).messaging.connector),
+  writeMessage: input => writeMessageStep(input),
+  send: messagingSend(async () => (await currentConnectors(loadSettings())).messaging.connector)
 };
 
 function action(name, run) {
-  return async (ctx) => {
+  return async ctx => {
     const me = await requireRole(ctx, "member");
     if (!me) return;
-    const refuse = (error) => ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
+    const refuse = error => ctx.json(ERROR_STATUS[error.code] ?? 500, { ok: false, action: name, error });
     let body;
-    try { body = await ctx.readJson(); } catch (e) { return refuse({ code: "invalid", message: e.message, field: null }); }
+    try {
+      body = await ctx.readJson();
+    } catch (e) {
+      return refuse({ code: "invalid", message: e.message, field: null });
+    }
     const parsed = parseActionInput(name, body);
     if (!parsed.success) {
       const issue = parsed.error.issues[0];
-      return refuse({ code: "invalid", message: `${issue.path.join(".") || "input"}: ${issue.message}`, field: issue.path[0] === undefined ? null : String(issue.path[0]) });
+      return refuse({
+        code: "invalid",
+        message: `${issue.path.join(".") || "input"}: ${issue.message}`,
+        field: issue.path[0] === undefined ? null : String(issue.path[0])
+      });
     }
     const who = { memberId: me.member.id, teamId: me.team?.id ?? null, now: new Date(), ...ports };
     let out;
@@ -47,15 +55,31 @@ function action(name, run) {
       return refuse(known);
     }
     for (const e of out.events ?? []) publish(me.member.id, e);
-    for (const c of out.changes.filter((x, i, all) => all.findIndex((y) => y.record === x.record && y.id === x.id) === i)) {
-      publish(me.member.id, { event: "record.changed", payload: { record: c.record, id: c.id, screens: [...ACTIONS[name].screens] } });
+    for (const c of out.changes.filter(
+      (x, i, all) => all.findIndex(y => y.record === x.record && y.id === x.id) === i
+    )) {
+      publish(me.member.id, {
+        event: "record.changed",
+        payload: { record: c.record, id: c.id, screens: [...ACTIONS[name].screens] }
+      });
     }
-    return { ok: true, action: name, at: stamp(), changes: out.changes, undoId: null, screens: [...ACTIONS[name].screens] };
+    return {
+      ok: true,
+      action: name,
+      at: stamp(),
+      changes: out.changes,
+      undoId: null,
+      screens: [...ACTIONS[name].screens]
+    };
   };
 }
 
 export const routes = [
   { method: "POST", path: "/api/actions/write-message-draft", handler: action("write-message-draft", writeDrafts) },
-  { method: "POST", path: "/api/actions/approve-message-draft", handler: action("approve-message-draft", approveDrafts) },
-  { method: "POST", path: "/api/actions/send-message", handler: action("send-message", sendDrafts) },
+  {
+    method: "POST",
+    path: "/api/actions/approve-message-draft",
+    handler: action("approve-message-draft", approveDrafts)
+  },
+  { method: "POST", path: "/api/actions/send-message", handler: action("send-message", sendDrafts) }
 ];

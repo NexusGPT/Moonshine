@@ -3,7 +3,11 @@
    stand-in when one is named. ctx: { state, brand, call(path, body), done(answer) }; it answers connected, failed with
    a reason, or closed. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the messaging", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect the messaging",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = frame.el.ownerDocument.createElement("p");
   words.textContent = "An invented messaging account for tests: it sends nothing and needs no key.";
   const line = kit.stateLine(ctx.state.state);

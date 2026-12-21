@@ -22,7 +22,13 @@ export class JudgeError extends Error {
 /** runStep(step, input) within `timeoutMs`: { output, sample }, or throws when late. */
 async function within(runStep, input, timeoutMs) {
   let timer;
-  const late = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`the AI step "${JUDGE_STEP}" timed out after ${timeoutMs} ms`)), timeoutMs); timer.unref?.(); });
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(
+      () => reject(new Error(`the AI step "${JUDGE_STEP}" timed out after ${timeoutMs} ms`)),
+      timeoutMs
+    );
+    timer.unref?.();
+  });
   try {
     return await Promise.race([Promise.resolve().then(() => runStep(JUDGE_STEP, input)), late]);
   } finally {
@@ -33,12 +39,17 @@ async function within(runStep, input, timeoutMs) {
 /** @returns {Promise<{ marks: object[], traits: object[], factorMarks: object[], reasonLine: string, sample: boolean }>} */
 export async function judgeProfile({ runStep = stepRunner, runTask, ctx, person, asOf }) {
   /* A port runTask(step, input, { schema, timeoutMs }) answers the output itself, checked against the schema it is given. */
-  if (runTask) runStep = async (step, input) => ({ output: await runTask(step, input, { schema: judgeProfileOutputSchema, timeoutMs: JUDGE_TIMEOUT_MS }), sample: false, checked: true });
+  if (runTask)
+    runStep = async (step, input) => ({
+      output: await runTask(step, input, { schema: judgeProfileOutputSchema, timeoutMs: JUDGE_TIMEOUT_MS }),
+      sample: false,
+      checked: true
+    });
   const input = {
     asOf,
     needTitle: ctx.needTitle,
-    criteria: ctx.criteria.map((c) => ({ id: c.id, text: c.text, priority: c.priority, factor: c.factor ?? null })),
-    profileLines: profileLines(person),
+    criteria: ctx.criteria.map(c => ({ id: c.id, text: c.text, priority: c.priority, factor: c.factor ?? null })),
+    profileLines: profileLines(person)
   };
   let out, sample;
   try {
@@ -46,7 +57,8 @@ export async function judgeProfile({ runStep = stepRunner, runTask, ctx, person,
     if (got?.checked === true) out = got.output;
     else {
       const p = judgeProfileOutputSchema.safeParse(got?.output);
-      if (!p.success) throw new Error(`the answer is outside the output schema: ${p.error.issues[0]?.message ?? "invalid"}`);
+      if (!p.success)
+        throw new Error(`the answer is outside the output schema: ${p.error.issues[0]?.message ?? "invalid"}`);
       out = p.data;
     }
     sample = got.sample === true;

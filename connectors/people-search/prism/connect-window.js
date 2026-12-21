@@ -5,16 +5,21 @@
    typed goes to the server only; a kept key shows its last 4 characters. */
 export default function mount(kit, ctx) {
   let failed = null;
-  const frame = kit.frame({ title: "Connect Prism", brand: ctx.brand,
-    onClose: () => ctx.done(failed ? { result: "failed", reason: failed } : { result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect Prism",
+    brand: ctx.brand,
+    onClose: () => ctx.done(failed ? { result: "failed", reason: failed } : { result: "closed" })
+  });
   const key = kit.keyBox({ label: "Prism key", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");
     const r = await ctx.call("test", { key: key.value() });
     line.set(r.state, r.reason);
-    if (r.state === "connected") { ctx.done({ result: "connected" }); frame.close(); }
-    else failed = r.reason || "the test failed";
+    if (r.state === "connected") {
+      ctx.done({ result: "connected" });
+      frame.close();
+    } else failed = r.reason || "the test failed";
   });
   frame.body.append(key.el, test.el, line.el);
   return frame;

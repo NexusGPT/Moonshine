@@ -28,7 +28,15 @@ let current = null;
  */
 export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = process.env, now = () => new Date() }) {
   if (current) return current;
-  const status = { rounds: 0, lastRoundAt: null, lastClaimed: 0, lastPassed: 0, lastFailed: 0, lastErrors: [], skipped: null };
+  const status = {
+    rounds: 0,
+    lastRoundAt: null,
+    lastClaimed: 0,
+    lastPassed: 0,
+    lastFailed: 0,
+    lastErrors: [],
+    skipped: null
+  };
 
   async function runOnce() {
     const at = now();
@@ -48,7 +56,8 @@ export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = proce
     for (const row of claimed) {
       try {
         const r = await testConnection(db, { memberId: row.memberId, connectionId: row.id, now: at, env }, ports);
-        if (r.kind === "test passed") passed += 1; else failed += 1;
+        if (r.kind === "test passed") passed += 1;
+        else failed += 1;
       } catch (err) {
         console.error(`${LOG} hourly test of connection=${row.id} threw: ${err?.message ?? err}`);
         errors.push({ connectionId: row.id, message: err?.message ?? String(err) });
@@ -58,17 +67,21 @@ export function startHourlyTest({ db, ports, intervalMs = HOURLY_MS, env = proce
     return { ...status };
   }
 
-  const tick = () => runOnce().catch((err) => {
-    console.error(`${LOG} hourly test round failed: ${err?.message ?? err}`);
-    status.lastErrors = [{ connectionId: null, message: err?.message ?? String(err) }];
-  });
+  const tick = () =>
+    runOnce().catch(err => {
+      console.error(`${LOG} hourly test round failed: ${err?.message ?? err}`);
+      status.lastErrors = [{ connectionId: null, message: err?.message ?? String(err) }];
+    });
   const timer = setInterval(tick, intervalMs);
   timer.unref?.();
   current = {
     runOnce,
     status: () => ({ ...status, intervalMs }),
-    stop() { clearInterval(timer); if (current?.timer === timer) current = null; },
-    timer,
+    stop() {
+      clearInterval(timer);
+      if (current?.timer === timer) current = null;
+    },
+    timer
   };
   return current;
 }

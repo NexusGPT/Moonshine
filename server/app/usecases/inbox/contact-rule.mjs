@@ -25,7 +25,10 @@ export function contactState(thread, limits, now) {
   let unanswered = 0;
   let lastIn = null;
   for (const m of sorted) {
-    if (m.direction === "in") { unanswered = 0; lastIn = m.at; } else unanswered += 1;
+    if (m.direction === "in") {
+      unanswered = 0;
+      lastIn = m.at;
+    } else unanswered += 1;
   }
   let blockedUntil = null;
   if (thread.status === "refused" && lastIn) {
@@ -46,12 +49,16 @@ export async function contactBlock(db, { personId, now, limits }) {
               filter (where m.id is not null), '[]'::json) as messages
        from thread t left join message m on m.thread_id = t.id
       where t.person_id = $1 group by t.id, t.status`,
-    [personId],
+    [personId]
   );
   let blockedUntil = null;
   let silenceWarning = false;
   for (const r of rows) {
-    const s = contactState({ status: r.status, messages: r.messages.map((m) => ({ ...m, at: new Date(m.at).toISOString() })) }, limits, now);
+    const s = contactState(
+      { status: r.status, messages: r.messages.map(m => ({ ...m, at: new Date(m.at).toISOString() })) },
+      limits,
+      now
+    );
     if (s.blockedUntil && (!blockedUntil || s.blockedUntil > blockedUntil)) blockedUntil = s.blockedUntil;
     silenceWarning ||= s.silenceWarning;
   }

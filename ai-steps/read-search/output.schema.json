@@ -21,7 +21,32 @@
       "items": {
         "type": "object",
         "properties": {
-          "field": { "enum": ["titles", "loc", "skills", "comp", "years", "ind", "key", "level", "func", "yrsco", "yrspos", "lang", "emp", "work", "zip", "pastco", "csize", "ctype", "school", "degree", "field", "grad"] },
+          "field": {
+            "enum": [
+              "titles",
+              "loc",
+              "skills",
+              "comp",
+              "years",
+              "ind",
+              "key",
+              "level",
+              "func",
+              "yrsco",
+              "yrspos",
+              "lang",
+              "emp",
+              "work",
+              "zip",
+              "pastco",
+              "csize",
+              "ctype",
+              "school",
+              "degree",
+              "field",
+              "grad"
+            ]
+          },
           "include": { "type": "array", "items": { "$ref": "#/$defs/value" } },
           "exclude": { "type": "array", "items": { "$ref": "#/$defs/value" } },
           "range": {

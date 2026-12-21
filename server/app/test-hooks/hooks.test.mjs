@@ -19,7 +19,14 @@ const SELF = fileURLToPath(import.meta.url);
 async function probe() {
   const out = { loaded: {} };
   const load = async (name, rel) => {
-    try { const m = await import(pathToFileURL(path.join(HERE, rel)).href); out.loaded[name] = true; return m; } catch (e) { out.loaded[name] = `missing: ${String(e.message).split("\n")[0]}`; return null; }
+    try {
+      const m = await import(pathToFileURL(path.join(HERE, rel)).href);
+      out.loaded[name] = true;
+      return m;
+    } catch (e) {
+      out.loaded[name] = `missing: ${String(e.message).split("\n")[0]}`;
+      return null;
+    }
   };
   const hooks = await load("hooks", "hooks.mjs");
   const routesMod = await load("routes", "../routes/test-hooks/hooks.mjs");
@@ -35,19 +42,36 @@ async function probe() {
   const rawConnector = typeof raw.default === "function" ? null : raw.default;
   out.unwrapped = rawConnector ? loaded.connector === rawConnector : "fixture is a create function";
   await loaded.connector.channels({});
-  await loaded.connector.send({ to: "invented.person@example.com", text: "invented message of the hooks test", channel: "email", dryRun: true }).catch((e) => ({ error: e.message }));
+  await loaded.connector
+    .send({
+      to: "invented.person@example.com",
+      text: "invented message of the hooks test",
+      channel: "email",
+      dryRun: true
+    })
+    .catch(e => ({ error: e.message }));
   out.recordedDirect = hooks ? hooks.journalCalls({}).length : null;
 
-  const router = await createAppRouter({ db: createDatabase({ connectionString: undefined }), twin: false, roots: [path.join(HERE, "../routes/test-hooks")] });
+  const router = await createAppRouter({
+    db: createDatabase({ connectionString: undefined }),
+    twin: false,
+    roots: [path.join(HERE, "../routes/test-hooks")]
+  });
   out.routerFailed = router.report().failed;
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((r) => server.listen(0, "0.0.0.0", r));
+  await new Promise(r => server.listen(0, "0.0.0.0", r));
   const port = server.address().port;
   const ask = async (host, method, p, body) => {
     try {
-      const r = await fetch(`http://${host}:${port}${p}`, { method, headers: body ? { "content-type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+      const r = await fetch(`http://${host}:${port}${p}`, {
+        method,
+        headers: body ? { "content-type": "application/json" } : {},
+        body: body ? JSON.stringify(body) : undefined
+      });
       return { status: r.status, body: await r.json() };
-    } catch (e) { return { status: "no answer", error: e.message }; }
+    } catch (e) {
+      return { status: "no answer", error: e.message };
+    }
   };
   out.unknown = await ask("127.0.0.1", "GET", "/api/test-hooks-no-such-path");
   out.offers = await ask("127.0.0.1", "GET", "/api/test-hooks");
@@ -63,18 +87,39 @@ async function probe() {
   await ask("127.0.0.1", "POST", "/api/test-hooks/clock", { now: null });
   // round 4: what the journal keeps, a forwarding header, a connector made from a class
   if (hooks && out.hooksOn) {
-    const signIn = hooks.journaled("sign-in", "invented", { label: "Invented sign-in", signIn: async () => ({ ok: true }) });
-    await signIn.signIn({ email: "invented.signin-r4@example.com", password: "invented-password-r4" }, "second argument");
+    const signIn = hooks.journaled("sign-in", "invented", {
+      label: "Invented sign-in",
+      signIn: async () => ({ ok: true })
+    });
+    await signIn.signIn(
+      { email: "invented.signin-r4@example.com", password: "invented-password-r4" },
+      "second argument"
+    );
     const crm = hooks.journaled("crm", "invented", { label: "Invented CRM", listPeople: async () => ({ items: [] }) });
-    await crm.listPeople({ query: "invented query", apiKey: "invented-key-r4", nested: { auth: { token: "invented-token-r4", Authorization: "Bearer invented-r4" }, list: [{ password: "invented-pw-r4", name: "kept" }] }, cookieJar: "invented-cookie-r4", clientSecret: "invented-secret-r4" });
+    await crm.listPeople({
+      query: "invented query",
+      apiKey: "invented-key-r4",
+      nested: {
+        auth: { token: "invented-token-r4", Authorization: "Bearer invented-r4" },
+        list: [{ password: "invented-pw-r4", name: "kept" }]
+      },
+      cookieJar: "invented-cookie-r4",
+      clientSecret: "invented-secret-r4"
+    });
     const j = await ask("127.0.0.1", "GET", "/api/test-hooks/journal");
-    out.signInEntry = j.body?.calls?.find((c) => c.kind === "sign-in") ?? null;
-    out.crmEntry = j.body?.calls?.find((c) => c.kind === "crm" && c.name === "invented") ?? null;
+    out.signInEntry = j.body?.calls?.find(c => c.kind === "sign-in") ?? null;
+    out.crmEntry = j.body?.calls?.find(c => c.kind === "crm" && c.name === "invented") ?? null;
     out.journalText = JSON.stringify(j.body ?? {});
     class InventedConnector {
-      constructor() { this.label = "Invented class connector"; }
-      async listPeople() { return { items: ["invented"] }; }
-      get size() { return 5; }
+      constructor() {
+        this.label = "Invented class connector";
+      }
+      async listPeople() {
+        return { items: ["invented"] };
+      }
+      get size() {
+        return 5;
+      }
     }
     const made = new InventedConnector();
     const wrapped = hooks.journaled("crm", "class-made", made);
@@ -83,31 +128,50 @@ async function probe() {
       answer: typeof wrapped.listPeople === "function" ? await wrapped.listPeople({ q: 1 }) : null,
       size: wrapped.size,
       label: wrapped.label,
-      instance: wrapped instanceof InventedConnector,
+      instance: wrapped instanceof InventedConnector
     };
     const after = await ask("127.0.0.1", "GET", "/api/test-hooks/journal?kind=crm");
-    out.classMadeRecorded = (after.body?.calls ?? []).some((c) => c.name === "class-made" && c.fn === "listPeople");
+    out.classMadeRecorded = (after.body?.calls ?? []).some(c => c.name === "class-made" && c.fn === "listPeople");
     out.forwarded = {};
     for (const h of ["x-forwarded-for", "forwarded", "x-real-ip"]) {
       try {
-        const r = await fetch(`http://127.0.0.1:${port}/api/test-hooks`, { headers: { [h]: h === "forwarded" ? "for=203.0.113.5" : "203.0.113.5" } });
+        const r = await fetch(`http://127.0.0.1:${port}/api/test-hooks`, {
+          headers: { [h]: h === "forwarded" ? "for=203.0.113.5" : "203.0.113.5" }
+        });
         out.forwarded[h] = r.status;
-      } catch (e) { out.forwarded[h] = `no answer: ${e.message}`; }
+      } catch (e) {
+        out.forwarded[h] = `no answer: ${e.message}`;
+      }
     }
   }
   // a request from an address of this machine that is not the loopback (when the machine has one)
-  const outside = Object.values(os.networkInterfaces()).flat().find((i) => i && i.family === "IPv4" && !i.internal)?.address ?? null;
+  const outside =
+    Object.values(os.networkInterfaces())
+      .flat()
+      .find(i => i && i.family === "IPv4" && !i.internal)?.address ?? null;
   out.lanAddress = outside ? "found" : "none";
   if (outside) out.fromLan = await ask(outside, "GET", "/api/test-hooks");
   // a request whose socket comes from another machine (the handler, given the socket's address; a header never counts)
   if (routesMod && routesMod.routes.length) {
-    const h = routesMod.routes.find((r) => r.path === "/api/test-hooks");
+    const h = routesMod.routes.find(r => r.path === "/api/test-hooks");
     try {
-      const v = await h.handler({ req: { socket: { remoteAddress: "192.0.2.10" }, headers: { "x-forwarded-for": "127.0.0.1" } }, query: new URLSearchParams(), params: {}, fail: (code, message) => { throw Object.assign(new Error(message), { code }); } });
+      const v = await h.handler({
+        req: { socket: { remoteAddress: "192.0.2.10" }, headers: { "x-forwarded-for": "127.0.0.1" } },
+        query: new URLSearchParams(),
+        params: {},
+        fail: (code, message) => {
+          throw Object.assign(new Error(message), { code });
+        }
+      });
       out.fromOther = { answered: v };
-    } catch (e) { out.fromOther = { refused: e.code, message: e.message }; }
+    } catch (e) {
+      out.fromOther = { refused: e.code, message: e.message };
+    }
   }
-  await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+  await new Promise(r => {
+    server.closeAllConnections();
+    server.close(r);
+  });
   console.log(`PROBE ${JSON.stringify(out)}`);
 }
 
@@ -115,9 +179,18 @@ function run(env) {
   const clean = { ...process.env };
   delete clean.MOONSHINE_TEST_HOOKS;
   delete clean.NODE_ENV;
-  const r = spawnSync(process.execPath, [SELF], { env: { ...clean, ...env, HOOKS_PROBE: "1" }, encoding: "utf8", timeout: 60_000 });
-  const line = String(r.stdout).split("\n").find((l) => l.startsWith("PROBE "));
-  assert.ok(line, `the probe printed its result (exit ${r.status}): ${String(r.stdout).slice(-400)} ${String(r.stderr).slice(-400)}`);
+  const r = spawnSync(process.execPath, [SELF], {
+    env: { ...clean, ...env, HOOKS_PROBE: "1" },
+    encoding: "utf8",
+    timeout: 60_000
+  });
+  const line = String(r.stdout)
+    .split("\n")
+    .find(l => l.startsWith("PROBE "));
+  assert.ok(
+    line,
+    `the probe printed its result (exit ${r.status}): ${String(r.stdout).slice(-400)} ${String(r.stderr).slice(-400)}`
+  );
   return { ...JSON.parse(line.slice(6)), stdout: String(r.stdout) };
 }
 
@@ -131,7 +204,11 @@ if (process.env.HOOKS_PROBE === "1") {
     assert.equal(p.routeCount, 0, "no route declared");
     assert.equal(p.offers.status, 404);
     assert.equal(p.offers.body.error.code, p.unknown.body.error.code);
-    assert.equal(p.offers.body.error.message, "no route for GET /api/test-hooks", "the same body as any unknown address");
+    assert.equal(
+      p.offers.body.error.message,
+      "no route for GET /api/test-hooks",
+      "the same body as any unknown address"
+    );
     assert.equal(p.clock.status, 404);
     assert.equal(p.unwrapped, true, "the loader returns the connector unwrapped");
     assert.equal(p.recordedDirect, 0, "nothing recorded");
@@ -156,9 +233,23 @@ if (process.env.HOOKS_PROBE === "1") {
     assert.equal(p.noJob.status, 404);
     assert.match(p.noJob.body.error.message, /no job named invented-missing; jobs the server has: invented-job/);
     assert.equal(p.unwrapped, false, "the loader wraps the connector");
-    assert.deepEqual(p.journalAll.body.calls.map((c) => [c.kind, c.name, c.fn, c.outside]), [["messaging", "fixture", "channels", false], ["messaging", "fixture", "send", true]]);
-    assert.equal(p.journalAll.body.calls[1].args[0].to, "invented.person@example.com", "the journal keeps the arguments");
-    assert.deepEqual(p.journalOutside.body.calls.map((c) => c.fn), ["send"], "outside=1: only the calls that reach an outside service");
+    assert.deepEqual(
+      p.journalAll.body.calls.map(c => [c.kind, c.name, c.fn, c.outside]),
+      [
+        ["messaging", "fixture", "channels", false],
+        ["messaging", "fixture", "send", true]
+      ]
+    );
+    assert.equal(
+      p.journalAll.body.calls[1].args[0].to,
+      "invented.person@example.com",
+      "the journal keeps the arguments"
+    );
+    assert.deepEqual(
+      p.journalOutside.body.calls.map(c => c.fn),
+      ["send"],
+      "outside=1: only the calls that reach an outside service"
+    );
     assert.deepEqual(p.journalSince.body.calls, [], "since the last seq: nothing");
     assert.deepEqual(p.journalCrm.body.calls, [], "by kind: no CRM call");
   });
@@ -166,8 +257,13 @@ if (process.env.HOOKS_PROBE === "1") {
   test("on, but a request that does not come from this machine is refused", () => {
     const p = run({ MOONSHINE_TEST_HOOKS: "1" });
     assert.ok(p.fromOther, "the route of the opening exists and was asked with another machine's socket address");
-    assert.equal(p.fromOther.refused, "forbidden", "a socket address of another machine is refused, a header saying 127.0.0.1 does not count");
-    if (p.lanAddress === "found") assert.equal(p.fromLan.status, 403, "a request to this machine's network address (not the loopback) is refused");
+    assert.equal(
+      p.fromOther.refused,
+      "forbidden",
+      "a socket address of another machine is refused, a header saying 127.0.0.1 does not count"
+    );
+    if (p.lanAddress === "found")
+      assert.equal(p.fromLan.status, 403, "a request to this machine's network address (not the loopback) is refused");
   });
 
   test("round 4: a sign-in call keeps its function name and the count of its arguments, never their values", () => {
@@ -176,7 +272,11 @@ if (process.env.HOOKS_PROBE === "1") {
     assert.equal(p.signInEntry.fn, "signIn");
     assert.equal(p.signInEntry.argCount, 2, "the count of the arguments");
     assert.equal("args" in p.signInEntry, false, "no argument values for the sign-in kind");
-    assert.doesNotMatch(p.journalText, /invented-password-r4|invented\.signin-r4@example\.com/, "neither the e-mail nor the password reaches the journal address");
+    assert.doesNotMatch(
+      p.journalText,
+      /invented-password-r4|invented\.signin-r4@example\.com/,
+      "neither the e-mail nor the password reaches the journal address"
+    );
   });
 
   test("round 4: for the other kinds, a field whose name holds password, secret, token, key, authorization or cookie is hidden at any depth", () => {
@@ -201,7 +301,13 @@ if (process.env.HOOKS_PROBE === "1") {
 
   test("round 4: a connector made from a class keeps every function and property when wrapped, and its calls are journaled", () => {
     const p = run({ MOONSHINE_TEST_HOOKS: "1" });
-    assert.deepEqual(p.classMade, { fnType: "function", answer: { items: ["invented"] }, size: 5, label: "Invented class connector", instance: true });
+    assert.deepEqual(p.classMade, {
+      fnType: "function",
+      answer: { items: ["invented"] },
+      size: 5,
+      label: "Invented class connector",
+      instance: true
+    });
     assert.equal(p.classMadeRecorded, true);
   });
 

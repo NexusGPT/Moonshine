@@ -23,17 +23,29 @@ select count(*)::int as n from (
 export async function changeRole({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
   if (b.role === input.role) throw refuse("conflict", SAME_ROLE, "role");
-  if (b.role === "partner" && (await tx.query(LEADS_SQL, [b.teamId])).rows[0].n <= 1) throw refuse("conflict", LAST_LEAD, "role");
+  if (b.role === "partner" && (await tx.query(LEADS_SQL, [b.teamId])).rows[0].n <= 1)
+    throw refuse("conflict", LAST_LEAD, "role");
   const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;
-  const current = (await tx.query(
-    `select id, effective_from::text as from_day from membership where member_id = $1 and effective_from <= current_date
-      order by effective_from desc, id desc limit 1 for update`, [b.id])).rows[0];
+  const current = (
+    await tx.query(
+      `select id, effective_from::text as from_day from membership where member_id = $1 and effective_from <= current_date
+      order by effective_from desc, id desc limit 1 for update`,
+      [b.id]
+    )
+  ).rows[0];
   let id;
   if (current && current.fromDay === today) {
     await tx.query("update membership set role = $1 where id = $2", [input.role, current.id]);
     id = current.id;
   } else {
-    const row = await insertRecord(tx, "membership", { id: newId("mem"), memberId: b.id, teamId: b.teamId, role: input.role, effectiveFrom: today, sample: false });
+    const row = await insertRecord(tx, "membership", {
+      id: newId("mem"),
+      memberId: b.id,
+      teamId: b.teamId,
+      role: input.role,
+      effectiveFrom: today,
+      sample: false
+    });
     id = row.id;
   }
   return { changes: [change("membership", id, "role", b.role, input.role)], undoId: null, touched: [b.id] };

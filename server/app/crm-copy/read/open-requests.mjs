@@ -13,37 +13,63 @@ import { needColumns, NEED_CONTACT_JOIN, outcomesByNeed, needLine } from "./clie
 const FIND = "lower(unaccent(concat_ws(' ', o.title, o.reference, c.name, ct.department)))";
 /* Each order ends on a unique key, so a page never repeats a line of another page. */
 const SORTS = {
-  received: (d) => `o.crm_created_at ${d} nulls last, o.crm_id ${d}`,
-  title: (d) => `lower(unaccent(o.title)) ${d}, o.crm_id ${d}`,
-  client: (d) => `c.name_search ${d}, c.crm_id ${d}, o.crm_created_at desc nulls last, o.crm_id desc`,
-  answerDue: (d) => `o.answer_date ${d} nulls last, o.crm_id ${d}`,
+  received: d => `o.crm_created_at ${d} nulls last, o.crm_id ${d}`,
+  title: d => `lower(unaccent(o.title)) ${d}, o.crm_id ${d}`,
+  client: d => `c.name_search ${d}, c.crm_id ${d}, o.crm_created_at desc nulls last, o.crm_id desc`,
+  answerDue: d => `o.answer_date ${d} nulls last, o.crm_id ${d}`
 };
 
 /* newneed-fixes N1: CRM holds a job text for the request when its description or its criteria text is not empty after trimming
    (the text rule of one-request.mjs); the list says so in `hasText`, so a request with no text is marked before it is opened. */
-const HAS_TEXT = "(coalesce(o.description, '') ~ '\\S' or coalesce(o.raw #>> '{information,attributes,criteria}', '') ~ '\\S')"; /* \S: a character that is not white space */
+const HAS_TEXT =
+  "(coalesce(o.description, '') ~ '\\S' or coalesce(o.raw #>> '{information,attributes,criteria}', '') ~ '\\S')"; /* \S: a character that is not white space */
 
 /** The requests a line may show: not removed, of a client the copy holds and has not removed (aliases o, c, ct). */
 export const LINE_FROM = `from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null ${NEED_CONTACT_JOIN}`;
 /** The columns of a line, their parameters added to P. */
-export const lineColumns = (P) => `${needColumns(P.add(NO_TEAM))}, c.crm_id as client_id, c.name as client_name, ct.role as ct_role, ct.department as ct_department, ct.removed_at as ct_removed_at, ${HAS_TEXT} as has_text`; /* newneed-fixes N1: has_text, read by linesOf */
+export const lineColumns = P =>
+  `${needColumns(P.add(NO_TEAM))}, c.crm_id as client_id, c.name as client_name, ct.role as ct_role, ct.department as ct_department, ct.removed_at as ct_removed_at, ${HAS_TEXT} as has_text`; /* newneed-fixes N1: has_text, read by linesOf */
 
 /** The contact of a row of lineColumns: { id, name, role, department }, or null when there is none, the copy does not hold it, or it is removed. */
-const contactOf = (r) => (r.ctId && !r.ctRemovedAt ? { id: `contact:${r.ctId}`, name: fullName(r.ctFirst, r.ctLast), role: text(r.ctRole), department: text(r.ctDepartment) } : null);
+const contactOf = r =>
+  r.ctId && !r.ctRemovedAt
+    ? {
+        id: `contact:${r.ctId}`,
+        name: fullName(r.ctFirst, r.ctLast),
+        role: text(r.ctRole),
+        department: text(r.ctDepartment)
+      }
+    : null;
 
 /** The lines of rows read with lineColumns from LINE_FROM, in their order. */
 export async function linesOf(db, rows) {
   const [outcomes, names] = await Promise.all([
-    rows.length ? db.query("select p.opportunity_id as need_id, p.state, count(*) as n from crm_positioning p where p.removed_at is null and p.opportunity_id = any($1::text[]) group by p.opportunity_id, p.state",
-      [rows.map((r) => r.crmId)]).then((r) => r.rows) : [],
-    namesOf(db, rows.map((r) => r.mainManagerId)),
+    rows.length
+      ? db
+          .query(
+            "select p.opportunity_id as need_id, p.state, count(*) as n from crm_positioning p where p.removed_at is null and p.opportunity_id = any($1::text[]) group by p.opportunity_id, p.state",
+            [rows.map(r => r.crmId)]
+          )
+          .then(r => r.rows)
+      : [],
+    namesOf(
+      db,
+      rows.map(r => r.mainManagerId)
+    )
   ]);
   const byNeed = outcomesByNeed(outcomes);
-  return rows.map((r) => {
+  return rows.map(r => {
     const { id, reference, title, ...rest } = needLine(r, byNeed, names);
-    const line = { id, reference, title, client: { id: `company:${r.clientId}`, crmNumber: r.clientId, name: r.clientName }, ...rest };
+    const line = {
+      id,
+      reference,
+      title,
+      client: { id: `company:${r.clientId}`, crmNumber: r.clientId, name: r.clientName },
+      ...rest
+    };
     line.contact = contactOf(r); /* in place: the key keeps its order */
-    line.hasText = r.hasText === true; /* newneed-fixes N1: the last key of a line, on the list and on the one request */
+    line.hasText =
+      r.hasText === true; /* newneed-fixes N1: the last key of a line, on the list and on the one request */
     return line;
   });
 }
@@ -61,11 +87,23 @@ function conditionOf(P, req) {
 /** { total, offset, limit, tookMs, requests } for a checked request. */
 export async function readOpenRequests(db, req) {
   const started = performance.now();
-  const P = params(), Q = params();
+  const P = params(),
+    Q = params();
   const pageSql = `select ${lineColumns(P)} ${LINE_FROM}
     where ${conditionOf(P, req)} order by ${SORTS[req.sort](req.dir === "desc" ? "desc" : "asc")} limit ${P.add(req.limit)} offset ${P.add(req.offset)}`;
   const countSql = `select count(*) as n ${LINE_FROM} where ${conditionOf(Q, req)}`;
-  const [{ rows }, { rows: [t] }] = await Promise.all([db.query(pageSql, P.list), db.query(countSql, Q.list)]);
+  const [
+    { rows },
+    {
+      rows: [t]
+    }
+  ] = await Promise.all([db.query(pageSql, P.list), db.query(countSql, Q.list)]);
   const requests = await linesOf(db, rows);
-  return { total: t.n, offset: req.offset, limit: req.limit, tookMs: Math.round((performance.now() - started) * 10) / 10, requests };
+  return {
+    total: t.n,
+    offset: req.offset,
+    limit: req.limit,
+    tookMs: Math.round((performance.now() - started) * 10) / 10,
+    requests
+  };
 }

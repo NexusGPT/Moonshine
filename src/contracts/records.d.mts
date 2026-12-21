@@ -1236,7 +1236,7 @@ export const RECORD_SCHEMAS: {
         unit: z.ZodNullable<z.ZodString>;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'member-industry': z.ZodObject<{
+    "member-industry": z.ZodObject<{
         id: z.ZodString;
         memberId: z.ZodString;
         industry: z.ZodString;
@@ -1433,7 +1433,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>], "kind">;
-    'pair-answer': z.ZodObject<{
+    "pair-answer": z.ZodObject<{
         id: z.ZodString;
         needId: z.ZodString;
         personAId: z.ZodString;
@@ -1447,7 +1447,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'factor-level': z.ZodObject<{
+    "factor-level": z.ZodObject<{
         id: z.ZodString;
         needId: z.ZodString;
         factor: z.ZodEnum<{
@@ -1486,14 +1486,14 @@ export const RECORD_SCHEMAS: {
         createdAt: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'campaign-member': z.ZodObject<{
+    "campaign-member": z.ZodObject<{
         id: z.ZodString;
         campaignId: z.ZodString;
         memberId: z.ZodString;
         isOwner: z.ZodBoolean;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'campaign-person': z.ZodObject<{
+    "campaign-person": z.ZodObject<{
         id: z.ZodString;
         campaignId: z.ZodString;
         personId: z.ZodString;
@@ -1509,7 +1509,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'campaign-run': z.ZodObject<{
+    "campaign-run": z.ZodObject<{
         id: z.ZodString;
         campaignId: z.ZodString;
         at: z.ZodString;
@@ -1520,7 +1520,7 @@ export const RECORD_SCHEMAS: {
         failureReason: z.ZodNullable<z.ZodString>;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'pipeline-entry': z.ZodObject<{
+    "pipeline-entry": z.ZodObject<{
         id: z.ZodString;
         personId: z.ZodString;
         needId: z.ZodString;
@@ -1568,7 +1568,7 @@ export const RECORD_SCHEMAS: {
         }, z.core.$strip>>;
         sample: z.ZodLiteral<true>;
     }, z.core.$strip>;
-    'ruled-out': z.ZodObject<{
+    "ruled-out": z.ZodObject<{
         id: z.ZodString;
         needId: z.ZodString;
         personId: z.ZodString;
@@ -1640,7 +1640,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strict>]>;
-    'conversation-message': z.ZodUnion<readonly [z.ZodObject<{
+    "conversation-message": z.ZodUnion<readonly [z.ZodObject<{
         direction: z.ZodLiteral<"in">;
         sendMode: z.ZodNull;
         providerMessageId: z.ZodString;
@@ -1671,7 +1671,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strict>]>;
-    'message-draft': z.ZodObject<{
+    "message-draft": z.ZodObject<{
         id: z.ZodString;
         personId: z.ZodString;
         needId: z.ZodNullable<z.ZodString>;
@@ -1719,7 +1719,7 @@ export const RECORD_SCHEMAS: {
         defaultDelayDays: z.ZodNumber;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'sequence-step': z.ZodObject<{
+    "sequence-step": z.ZodObject<{
         id: z.ZodString;
         sequenceId: z.ZodString;
         number: z.ZodNumber;
@@ -1733,7 +1733,7 @@ export const RECORD_SCHEMAS: {
         stopRule: z.ZodNullable<z.ZodString>;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'sequence-enrolment': z.ZodObject<{
+    "sequence-enrolment": z.ZodObject<{
         id: z.ZodString;
         personId: z.ZodString;
         sequenceId: z.ZodString;
@@ -1771,7 +1771,7 @@ export const RECORD_SCHEMAS: {
         inmailCreditsLeft: z.ZodNullable<z.ZodNumber>;
         sample: z.ZodBoolean;
     }, z.core.$strict>;
-    'connection-event': z.ZodDiscriminatedUnion<[z.ZodObject<{
+    "connection-event": z.ZodDiscriminatedUnion<[z.ZodObject<{
         kind: z.ZodLiteral<"connected">;
         detail: z.ZodNull;
         id: z.ZodString;
@@ -1816,7 +1816,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>], "kind">;
-    'connection-test': z.ZodObject<{
+    "connection-test": z.ZodObject<{
         kind: z.ZodEnum<{
             "test passed": "test passed";
             "test failed": "test failed";
@@ -1834,7 +1834,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'crm-record': z.ZodObject<{
+    "crm-record": z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodEnum<{
             consultant: "consultant";
@@ -1848,7 +1848,7 @@ export const RECORD_SCHEMAS: {
         recordedAt: z.ZodNullable<z.ZodString>;
         sample: z.ZodLiteral<true>;
     }, z.core.$strip>;
-    'chat-conversation': z.ZodObject<{
+    "chat-conversation": z.ZodObject<{
         id: z.ZodString;
         ownerMemberId: z.ZodString;
         title: z.ZodString;
@@ -1863,7 +1863,7 @@ export const RECORD_SCHEMAS: {
         createdAt: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'chat-message': z.ZodObject<{
+    "chat-message": z.ZodObject<{
         id: z.ZodString;
         conversationId: z.ZodString;
         author: z.ZodEnum<{
@@ -1887,7 +1887,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'chat-share': z.ZodUnion<readonly [z.ZodObject<{
+    "chat-share": z.ZodUnion<readonly [z.ZodObject<{
         withMemberId: z.ZodString;
         withTeamId: z.ZodNull;
         id: z.ZodString;
@@ -1906,7 +1906,7 @@ export const RECORD_SCHEMAS: {
         readOnly: z.ZodLiteral<true>;
         sample: z.ZodBoolean;
     }, z.core.$strip>]>;
-    'screen-change': z.ZodObject<{
+    "screen-change": z.ZodObject<{
         id: z.ZodString;
         screen: z.ZodEnum<{
             member: "member";
@@ -1979,7 +1979,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'dashboard-tile': z.ZodObject<{
+    "dashboard-tile": z.ZodObject<{
         id: z.ZodString;
         owner: z.ZodDiscriminatedUnion<[z.ZodObject<{
             kind: z.ZodLiteral<"member">;
@@ -2000,7 +2000,7 @@ export const RECORD_SCHEMAS: {
         position: z.ZodNumber;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'review-session': z.ZodObject<{
+    "review-session": z.ZodObject<{
         id: z.ZodString;
         kind: z.ZodEnum<{
             weekly: "weekly";
@@ -2017,7 +2017,7 @@ export const RECORD_SCHEMAS: {
         peopleCovered: z.ZodNumber;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'team-decision': z.ZodObject<{
+    "team-decision": z.ZodObject<{
         id: z.ZodString;
         needId: z.ZodString;
         personId: z.ZodString;
@@ -2047,7 +2047,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'rule-of-contact': z.ZodObject<{
+    "rule-of-contact": z.ZodObject<{
         id: z.ZodString;
         target: z.ZodDiscriminatedUnion<[z.ZodObject<{
             kind: z.ZodLiteral<"person">;
@@ -2115,7 +2115,7 @@ export const RECORD_SCHEMAS: {
         at: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'saved-view': z.ZodObject<{
+    "saved-view": z.ZodObject<{
         id: z.ZodString;
         ownerMemberId: z.ZodString;
         name: z.ZodString;
@@ -2153,7 +2153,7 @@ export const RECORD_SCHEMAS: {
         workspacePath: z.ZodString;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'person-merge': z.ZodObject<{
+    "person-merge": z.ZodObject<{
         id: z.ZodString;
         winnerPersonId: z.ZodString;
         mergedPersonId: z.ZodString;
@@ -2163,7 +2163,7 @@ export const RECORD_SCHEMAS: {
         undone: z.ZodBoolean;
         sample: z.ZodBoolean;
     }, z.core.$strip>;
-    'onboarding-step': z.ZodObject<{
+    "onboarding-step": z.ZodObject<{
         id: z.ZodString;
         memberId: z.ZodString;
         step: z.ZodNumber;
@@ -2177,7 +2177,7 @@ export const RECORD_SCHEMAS: {
 };
 /** The technical records outside the signed data map. */
 export const TECHNICAL_SCHEMAS: {
-    'search-job': z.ZodObject<{
+    "search-job": z.ZodObject<{
         id: z.ZodString;
         needId: z.ZodString;
         startedBy: z.ZodString;
@@ -2193,4 +2193,4 @@ export const TECHNICAL_SCHEMAS: {
         sample: z.ZodBoolean;
     }, z.core.$strip>;
 };
-import { z } from 'zod';
+import { z } from "zod";

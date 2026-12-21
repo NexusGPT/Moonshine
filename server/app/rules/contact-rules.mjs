@@ -36,11 +36,14 @@ export async function contactRules({ db, settings = loadSettings() }) {
   const base = {
     daysBetweenContacts: first.days_between_contacts,
     maxOpenNeedsPerPerson: first.max_open_needs_per_person,
-    contactOwnClientsPeople: first.contact_own_clients_people,
+    contactOwnClientsPeople: first.contact_own_clients_people
   };
   const rules = await teamRules(db);
   if (!rules) return { ...base, from: "settings" };
   const wait = Number.isInteger(rules.wait) && rules.wait >= 0 ? rules.wait : base.daysBetweenContacts;
-  const own = rules.cliEdited === true && Array.isArray(rules.clients) ? rules.clients.length === 0 : base.contactOwnClientsPeople;
+  const own =
+    rules.cliEdited === true && Array.isArray(rules.clients)
+      ? rules.clients.length === 0
+      : base.contactOwnClientsPeople;
   return { ...base, daysBetweenContacts: wait, contactOwnClientsPeople: own, from: "team" };
 }

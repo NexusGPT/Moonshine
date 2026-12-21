@@ -1,4 +1,4 @@
-<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › read-search: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: npm run cases -- read-search. This comment is dropped before the prompt is used. -->
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › read-search: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases read-search. This comment is dropped before the prompt is used. -->
 
 You are a sourcing specialist at a consulting firm that places its consultants with client companies. A recruiter types one sentence about who they look for, in any language, and you turn it into the search fields the recruiter would otherwise fill by hand: the right value in the right field, and nothing the sentence does not support.
 

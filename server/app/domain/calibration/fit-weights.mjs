@@ -1,8 +1,8 @@
 // Fit one weight per factor from the member's pair answers: a logistic fit on the mark differences.
-import { FACTORS } from '../../../../src/contracts/index.mjs';
-import { MIN_ANSWERS_TO_FIT, MARK_MAX, FIT_STEPS, FIT_RATE, FIT_L2 } from './constants.mjs';
-import { toVectors, compareIds } from './vector.mjs';
-import { latestAnswers } from './answers.mjs';
+import { FACTORS } from "../../../../src/contracts/index.mjs";
+import { MIN_ANSWERS_TO_FIT, MARK_MAX, FIT_STEPS, FIT_RATE, FIT_L2 } from "./constants.mjs";
+import { toVectors, compareIds } from "./vector.mjs";
+import { latestAnswers } from "./answers.mjs";
 
 /**
  * @param {number} z
@@ -31,7 +31,7 @@ function sigmoid(z) {
  * @param {{ people: { personId: string, factorMarks: unknown }[], answers: import('./answers.mjs').Answer[] }} input
  */
 export function fitWeights({ people, answers }) {
-  const vectors = new Map(toVectors(people).map((v) => [v.personId, v.vector]));
+  const vectors = new Map(toVectors(people).map(v => [v.personId, v.vector]));
   // Rows in pair-key order, so the floating-point sums do not depend on the order answers arrive in.
   const latest = [...latestAnswers(answers).entries()].sort((x, y) => compareIds(x[0], y[0])).map(([, a]) => a);
   let unsureAnswers = 0;
@@ -39,16 +39,28 @@ export function fitWeights({ people, answers }) {
   /** @type {{ d: number[], y: number }[]} */
   const rows = [];
   for (const a of latest) {
-    if (a.pick === 'unsure') { unsureAnswers += 1; continue; }
+    if (a.pick === "unsure") {
+      unsureAnswers += 1;
+      continue;
+    }
     const va = vectors.get(a.personAId);
     const vb = vectors.get(a.personBId);
-    if (!va || !vb) { unknownPersonAnswers += 1; continue; }
+    if (!va || !vb) {
+      unknownPersonAnswers += 1;
+      continue;
+    }
     const d = FACTORS.map((_, f) => (va[f] !== null && vb[f] !== null ? (va[f] - vb[f]) / MARK_MAX : 0));
-    rows.push({ d, y: a.pick === 'a' ? 1 : 0 });
+    rows.push({ d, y: a.pick === "a" ? 1 : 0 });
   }
   const counts = { usableAnswers: rows.length, unsureAnswers, unknownPersonAnswers };
   if (rows.length < MIN_ANSWERS_TO_FIT) {
-    return { status: /** @type {const} */ ('not-enough-answers'), ...counts, weights: null, informedFactors: [], agreement: null };
+    return {
+      status: /** @type {const} */ ("not-enough-answers"),
+      ...counts,
+      weights: null,
+      informedFactors: [],
+      agreement: null
+    };
   }
 
   const n = rows.length;
@@ -70,6 +82,6 @@ export function fitWeights({ people, answers }) {
     for (let f = 0; f < FACTORS.length; f += 1) z += w[f] * row.d[f];
     if ((row.y === 1 && z > 0) || (row.y === 0 && z < 0)) agreement += 1;
   }
-  const informedFactors = FACTORS.filter((_, f) => rows.some((row) => row.d[f] !== 0));
-  return { status: /** @type {const} */ ('fitted'), ...counts, weights: w, informedFactors, agreement };
+  const informedFactors = FACTORS.filter((_, f) => rows.some(row => row.d[f] !== 0));
+  return { status: /** @type {const} */ ("fitted"), ...counts, weights: w, informedFactors, agreement };
 }

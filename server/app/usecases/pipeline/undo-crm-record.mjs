@@ -20,29 +20,37 @@ export async function undoCrmRecord({ db, crm, me, input, log = console }) {
     log.error(`[pipeline] undo-crm-record: CRM refused ${undone.error.code}: ${undone.error.message}`);
     refuse(undone.error.code, undone.error.message, "recordId");
   }
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     const { rows } = await tx.query(
       `select id, person_id, need_id, member_id, stage, stage_dates from pipeline_entry
         where stage = $3 and (stage_dates->>$3)::timestamptz = $2::timestamptz
           and (person_id = $1 or person_id in (select s.person_id from source s where s.kind = 'CRM' and s.detail = $1))
         order by id for update`,
-      [parts.id, parts.at, IN_CRM],
+      [parts.id, parts.at, IN_CRM]
     );
     const changes = [];
     const notify = new Set([me.member.id]);
     for (const entry of rows) {
       const stageDates = { ...entry.stageDates };
       delete stageDates[IN_CRM];
-      const back = Object.entries(stageDates).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))[0]?.[0] ?? "Interview";
-      await tx.query("update pipeline_entry set stage = $2, stage_dates = $3::jsonb where id = $1", [entry.id, back, JSON.stringify(stageDates)]);
+      const back =
+        Object.entries(stageDates).sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))[0]?.[0] ?? "Interview";
+      await tx.query("update pipeline_entry set stage = $2, stage_dates = $3::jsonb where id = $1", [
+        entry.id,
+        back,
+        JSON.stringify(stageDates)
+      ]);
       changes.push(change("pipeline-entry", entry.id, "stage", entry.stage, back));
       notify.add(entry.memberId);
     }
     changes.push(change("crm-record", parts.id, "recordedAt", parts.at, null));
     const first = rows[0];
     return {
-      id: first?.id ?? parts.id, entry: first ? { ...first, stage: changes[0].after } : null, from: first ? IN_CRM : null,
-      changes, notify: [...notify],
+      id: first?.id ?? parts.id,
+      entry: first ? { ...first, stage: changes[0].after } : null,
+      from: first ? IN_CRM : null,
+      changes,
+      notify: [...notify]
     };
   });
 }

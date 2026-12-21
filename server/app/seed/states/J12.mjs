@@ -11,10 +11,27 @@ import { daysAgo } from "../builders/time.mjs";
 
 export const BRAM = "person-bram";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now),
   ...industries(),
   ...eliaJudged(now),
-  ...personRows([invented({ id: BRAM, firstName: "Bram", lastName: "Lievensdaele", headline: "Claims Manager, civil works", company: "Invented Mistrelle BV", title: "Claims Manager", languages: ["Dutch", "French", "English"], fetchedAt: daysAgo(now, 1) })]),
-  draft({ id: "draft-bram", personId: BRAM, needId: ELIA_NEED, text: "Dag Bram,\n\nIk ben Business Manager en ik zoek een Contract & Claim Manager voor een klant in de energiesector.\n\nLena Marivaux, Business Manager", language: "nl" }),
+  ...personRows([
+    invented({
+      id: BRAM,
+      firstName: "Bram",
+      lastName: "Lievensdaele",
+      headline: "Claims Manager, civil works",
+      company: "Invented Mistrelle BV",
+      title: "Claims Manager",
+      languages: ["Dutch", "French", "English"],
+      fetchedAt: daysAgo(now, 1)
+    })
+  ]),
+  draft({
+    id: "draft-bram",
+    personId: BRAM,
+    needId: ELIA_NEED,
+    text: "Dag Bram,\n\nIk ben Business Manager en ik zoek een Contract & Claim Manager voor een klant in de energiesector.\n\nLena Marivaux, Business Manager",
+    language: "nl"
+  })
 ];

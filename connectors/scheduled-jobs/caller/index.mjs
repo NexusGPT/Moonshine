@@ -37,7 +37,10 @@ export const NO_SECRET = `no secret yet: set ${SECRET_VAR} on the server or type
 export const SHORT_SECRET = `the secret is shorter than ${SECRET_MIN} characters: choose a longer one`;
 
 /** Same answer for every refusal of the secret, so a caller learns nothing from which one it was. */
-const UNAUTHENTICATED = { error: "unauthenticated", reason: `send the secret of this app in the header ${SECRET_HEADER}` };
+const UNAUTHENTICATED = {
+  error: "unauthenticated",
+  reason: `send the secret of this app in the header ${SECRET_HEADER}`
+};
 
 function sendJson(res, status, body, headers = {}) {
   if (res.headersSent) return;
@@ -58,7 +61,7 @@ export default function create({ env = process.env } = {}) {
   let run = null;
   const running = new Set();
 
-  const secret = (key) => keyFor({ typed: key ?? typed, env: env?.[SECRET_VAR] }).key;
+  const secret = key => keyFor({ typed: key ?? typed, env: env?.[SECRET_VAR] }).key;
 
   function allowed(req) {
     const want = secret();
@@ -72,13 +75,18 @@ export default function create({ env = process.env } = {}) {
     /* the body is not used: drain it so the connection is left clean */
     req.resume();
     const pathname = String(req.url || "").split("?")[0];
-    if (req.method !== "POST") return sendJson(res, 405, { error: "invalid", reason: "a job starts with a POST" }, { allow: "POST" });
-    if (typeof req.headers.origin === "string" && req.headers.origin !== "") return sendJson(res, 403, { error: "forbidden", reason: "a job is started by the scheduler, not from a page" });
+    if (req.method !== "POST")
+      return sendJson(res, 405, { error: "invalid", reason: "a job starts with a POST" }, { allow: "POST" });
+    if (typeof req.headers.origin === "string" && req.headers.origin !== "")
+      return sendJson(res, 403, { error: "forbidden", reason: "a job is started by the scheduler, not from a page" });
     if (!allowed(req)) return sendJson(res, 401, UNAUTHENTICATED);
-    if (!jobs) return sendJson(res, 503, { error: "unavailable", reason: "the scheduled jobs are not started on this server" });
+    if (!jobs)
+      return sendJson(res, 503, { error: "unavailable", reason: "the scheduled jobs are not started on this server" });
     const name = pathname.startsWith(PATH_PREFIX) ? pathname.slice(PATH_PREFIX.length) : "";
-    if (!JOB_NAME.test(name) || !jobs.has(name)) return sendJson(res, 404, { error: "not-found", reason: "no job of this name" });
-    if (running.has(name)) return sendJson(res, 409, { error: "conflict", reason: "this job still runs from an earlier call" });
+    if (!JOB_NAME.test(name) || !jobs.has(name))
+      return sendJson(res, 404, { error: "not-found", reason: "no job of this name" });
+    if (running.has(name))
+      return sendJson(res, 409, { error: "conflict", reason: "this job still runs from an earlier call" });
     running.add(name);
     try {
       const out = await run(name);
@@ -101,10 +109,10 @@ export default function create({ env = process.env } = {}) {
         if (!s) return { state: "failed", reason: NO_SECRET };
         if (s.length < SECRET_MIN) return { state: "failed", reason: SHORT_SECRET };
         return { state: "connected" };
-      },
+      }
     },
     start: async ({ jobs: list, run: fn }) => {
-      jobs = new Set(list.map((j) => j.name));
+      jobs = new Set(list.map(j => j.name));
       run = fn;
       return { running: [...jobs] };
     },
@@ -117,6 +125,6 @@ export default function create({ env = process.env } = {}) {
       typed = typeof key === "string" && key.trim() ? key.trim() : null;
     },
     handler,
-    pathPrefix: PATH_PREFIX,
+    pathPrefix: PATH_PREFIX
   };
 }

@@ -13,8 +13,12 @@ const FAKE_KEY = "sk_v1_" + "F".repeat(43); /* invented, the shape of a secret k
 const FAKE_PUB = "pk_v1_" + "P".repeat(60); /* invented, the shape of a public key */
 const PRODUCT = "00000000-0000-4000-8000-000000000001";
 const dir = mkdtempSync(path.join(tmpdir(), "ts-ac-lib-"));
-const keyFile = path.join(dir, "fake.key"), pubFile = path.join(dir, "fake-public.key"), wrongPubFile = path.join(dir, "wrong-public.key");
-writeFileSync(keyFile, FAKE_KEY + "\n"); writeFileSync(pubFile, FAKE_PUB + "\n"); writeFileSync(wrongPubFile, FAKE_KEY + "\n");
+const keyFile = path.join(dir, "fake.key"),
+  pubFile = path.join(dir, "fake-public.key"),
+  wrongPubFile = path.join(dir, "wrong-public.key");
+writeFileSync(keyFile, FAKE_KEY + "\n");
+writeFileSync(pubFile, FAKE_PUB + "\n");
+writeFileSync(wrongPubFile, FAKE_KEY + "\n");
 const NO_FILE = path.join(dir, "missing.key");
 const SENT = "Claims managers in Antwerp with 8 years in rail, FIDIC, Dutch";
 
@@ -27,41 +31,95 @@ function fake(env, answer) {
     calls.push({ path: p, auth: o.headers.authorization, body: JSON.parse(o.body) });
     return answer(p, calls.length);
   };
-  return { client: createClient({ env: { APP_AUTOCOMPLETE_KEY_FILE: NO_FILE, APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: NO_FILE, ...env }, fetch }), calls };
+  return {
+    client: createClient({
+      env: { APP_AUTOCOMPLETE_KEY_FILE: NO_FILE, APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: NO_FILE, ...env },
+      fetch
+    }),
+    calls
+  };
 }
 const ANSWER = { data: { input: [{ type: "location", text: "Antwerp", state: "completed", source: "identified" }] } };
-const ok = (p) => (p === TOKEN_PATH ? res(200, { access_token: "at_v1_fake", expires_at: Math.floor(Date.now() / 1000) + 600 }) : res(200, ANSWER));
+const ok = p =>
+  p === TOKEN_PATH
+    ? res(200, { access_token: "at_v1_fake", expires_at: Math.floor(Date.now() / 1000) + 600 })
+    : res(200, ANSWER);
 
 test("the public key wins over a secret key that is also set: one call, the secret key goes nowhere", async () => {
-  const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile, APP_AUTOCOMPLETE_KEY_FILE: keyFile, APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT }, ok);
+  const { client, calls } = fake(
+    {
+      APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile,
+      APP_AUTOCOMPLETE_KEY_FILE: keyFile,
+      APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT
+    },
+    ok
+  );
   await client.readSentence({ text: SENT });
-  assert.deepEqual(calls.map((c) => [c.path, c.auth]), [[SUGGEST_PATH, "Bearer " + FAKE_PUB]]);
+  assert.deepEqual(
+    calls.map(c => [c.path, c.auth]),
+    [[SUGGEST_PATH, "Bearer " + FAKE_PUB]]
+  );
 });
 
 test("a wrong kind of key in the public file is not sent as a public key: the secret key flow runs", async () => {
-  const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: wrongPubFile, APP_AUTOCOMPLETE_KEY_FILE: keyFile, APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT }, ok);
+  const { client, calls } = fake(
+    {
+      APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: wrongPubFile,
+      APP_AUTOCOMPLETE_KEY_FILE: keyFile,
+      APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT
+    },
+    ok
+  );
   await client.readSentence({ text: SENT });
-  assert.deepEqual(calls.map((c) => c.path), [TOKEN_PATH, SUGGEST_PATH]);
+  assert.deepEqual(
+    calls.map(c => c.path),
+    [TOKEN_PATH, SUGGEST_PATH]
+  );
   assert.equal(calls[1].auth, "Bearer at_v1_fake");
 });
 
 test("a refused public key: refused, one call, the key in no text and no log", async () => {
-  const logs = [], err = console.error;
+  const logs = [],
+    err = console.error;
   console.error = (...a) => logs.push(a.join(" "));
-  const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, () => res(401, { error: { code: "INVALID_KEY", message: "bad " + FAKE_PUB } }));
+  const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, () =>
+    res(401, { error: { code: "INVALID_KEY", message: "bad " + FAKE_PUB } })
+  );
   let e = null;
-  try { await client.readSentence({ text: SENT }); } catch (x) { e = x; } finally { console.error = err; }
+  try {
+    await client.readSentence({ text: SENT });
+  } catch (x) {
+    e = x;
+  } finally {
+    console.error = err;
+  }
   assert.equal(e?.code, "refused");
   assert.equal(calls.length, 1);
   assert.ok(!e.message.includes(FAKE_PUB));
-  assert.ok(logs.length > 0 && logs.every((l) => !l.includes(FAKE_PUB)));
+  assert.ok(logs.length > 0 && logs.every(l => !l.includes(FAKE_PUB)));
 });
 
 test("a failure whose text echoes the key: unavailable, the key scrubbed", async () => {
-  const err = console.error; console.error = () => {};
-  const client = createClient({ env: { APP_AUTOCOMPLETE_KEY_FILE: keyFile, APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: NO_FILE, APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT }, fetch: async () => { throw new Error("connect failed for " + FAKE_KEY); } });
+  const err = console.error;
+  console.error = () => {};
+  const client = createClient({
+    env: {
+      APP_AUTOCOMPLETE_KEY_FILE: keyFile,
+      APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: NO_FILE,
+      APP_AUTOCOMPLETE_PRODUCT_ID: PRODUCT
+    },
+    fetch: async () => {
+      throw new Error("connect failed for " + FAKE_KEY);
+    }
+  });
   let e = null;
-  try { await client.readSentence({ text: SENT }); } catch (x) { e = x; } finally { console.error = err; }
+  try {
+    await client.readSentence({ text: SENT });
+  } catch (x) {
+    e = x;
+  } finally {
+    console.error = err;
+  }
   assert.equal(e?.code, "unavailable");
   assert.ok(!e.message.includes(FAKE_KEY) && e.message.includes("[key]"), e.message);
   assert.equal(TIMEOUT_MS, 4000);
@@ -76,20 +134,45 @@ test("a seniority word is not a count of years; years, languages and places name
 
 test("the loop of the service's documentation: what was read before goes back, with one session and the typed language", async () => {
   const SESSION = "00000000-0000-4000-8000-000000000006";
-  const ANSWER2 = { data: { input: [
-    { type: "locations", text: "Antwerp", state: "completed", source: "identified" },
-    { type: "job_titles", text: "Claims managers", state: "completed", source: "identified" },
-    { type: "skills", text: "FIDIC", state: "need_confirmation", source: "identified" },
-    { type: "seniority", text: "{{SENIORITY_1}}", state: "completed", source: "selected" },
-  ] } };
+  const ANSWER2 = {
+    data: {
+      input: [
+        { type: "locations", text: "Antwerp", state: "completed", source: "identified" },
+        { type: "job_titles", text: "Claims managers", state: "completed", source: "identified" },
+        { type: "skills", text: "FIDIC", state: "need_confirmation", source: "identified" },
+        { type: "seniority", text: "{{SENIORITY_1}}", state: "completed", source: "selected" }
+      ]
+    }
+  };
   const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, () => res(200, ANSWER2));
-  const r = await client.readSentence({ text: SENT, identified: [{ type: "locations", value: "Antwerp" }, { type: "job_titles", value: 5 }, { type: "", value: "x" }, "junk"], session: SESSION, language: "fr-BE" });
-  assert.deepEqual(calls[0].body.data.identified_params, [{ type: "locations", value: "Antwerp" }], "malformed entries dropped");
+  const r = await client.readSentence({
+    text: SENT,
+    identified: [
+      { type: "locations", value: "Antwerp" },
+      { type: "job_titles", value: 5 },
+      { type: "", value: "x" },
+      "junk"
+    ],
+    session: SESSION,
+    language: "fr-BE"
+  });
+  assert.deepEqual(
+    calls[0].body.data.identified_params,
+    [{ type: "locations", value: "Antwerp" }],
+    "malformed entries dropped"
+  );
   assert.equal(calls[0].body.meta.session_id, SESSION);
   assert.equal(calls[0].body.meta.language, "fr-BE");
   assert.equal(r.session, SESSION);
-  assert.deepEqual(r.identified, [{ type: "locations", value: "Antwerp" }, { type: "job_titles", value: "Claims managers" }, { type: "skills", value: "FIDIC" }]);
-  assert.equal(r.fields.map((x) => `${x.type}:${x.text}:${x.unsure ? "unsure" : "sure"}`).join("|"), "locations:Antwerp:sure|job_titles:Claims managers:sure|skills:FIDIC:unsure");
+  assert.deepEqual(r.identified, [
+    { type: "locations", value: "Antwerp" },
+    { type: "job_titles", value: "Claims managers" },
+    { type: "skills", value: "FIDIC" }
+  ]);
+  assert.equal(
+    r.fields.map(x => `${x.type}:${x.text}:${x.unsure ? "unsure" : "sure"}`).join("|"),
+    "locations:Antwerp:sure|job_titles:Claims managers:sure|skills:FIDIC:unsure"
+  );
 });
 
 test("a session that is not a UUID and a language that is not a locale are not forwarded as given", async () => {
@@ -104,7 +187,11 @@ test("a text over 500 characters or not a text: invalid, no call", async () => {
   const { client, calls } = fake({ APP_AUTOCOMPLETE_PUBLIC_KEY_FILE: pubFile }, ok);
   for (const text of ["x".repeat(501), 7, "   "]) {
     let e = null;
-    try { await client.readSentence({ text }); } catch (x) { e = x; }
+    try {
+      await client.readSentence({ text });
+    } catch (x) {
+      e = x;
+    }
     assert.equal(e?.code, "invalid");
   }
   assert.equal(calls.length, 0);

@@ -16,7 +16,7 @@ const NOT_FOUND = Object.freeze({ success: false, statusCode: 404, message: "not
 
 export function recordedTool(file = FILE) {
   const r = JSON.parse(readFileSync(file, "utf8"));
-  const copy = (x) => JSON.parse(JSON.stringify(x));
+  const copy = x => JSON.parse(JSON.stringify(x));
   return {
     async execute({ action, input }) {
       if (action === ACTIONS.lookup) return copy(r.lookups?.[String(input?.query ?? "").toLowerCase()] ?? NONE);
@@ -26,6 +26,6 @@ export function recordedTool(file = FILE) {
     async fetchPicture(url) {
       const b = r.pictures?.[url];
       return typeof b === "string" ? Buffer.from(b, "base64") : null;
-    },
+    }
   };
 }

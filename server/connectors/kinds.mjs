@@ -13,7 +13,7 @@ export const KINDS = Object.freeze([
   "sign-in",
   "scheduled-jobs",
   "ai-steps",
-  "email",
+  "email"
 ]);
 
 /* The kinds a settings file may leave out, with the connector chosen then: a file written before the kind existed
@@ -31,7 +31,7 @@ export const KIND_WORDS = Object.freeze({
   "sign-in": "Sign-in",
   "scheduled-jobs": "Scheduled jobs",
   "ai-steps": "AI runner",
-  email: "E-mail",
+  email: "E-mail"
 });
 
 /* A connector name: a folder name, lower case. "fixture" names server/connectors/fixtures/<kind>/. */

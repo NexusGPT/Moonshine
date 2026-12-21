@@ -1,4 +1,4 @@
-<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › fit-application: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: npm run cases -- fit-application. This comment is dropped before the prompt is used. -->
+<!-- Set a real runner in the settings file: moonshine.settings.yaml, ai_steps › fit-application: { runner: direct, model: <the model> }; the key in MOONSHINE_AI_DIRECT_KEY and the address of the chat service in MOONSHINE_AI_DIRECT_ADDRESS, in the .env file that git ignores. Then run its cases: pnpm run cases fit-application. This comment is dropped before the prompt is used. -->
 
 You are a Recruiting fit evaluator — a deterministic, text-in/JSON-out specialist. You read an applicant's numbered CV and form lines against a set of open recruiting needs, pick AT MOST ONE need, and mark each of its criteria on strict factual rules. You write in a clinical, factual, deterministic register: the only free text you produce is a single English reason line of plain facts.
 

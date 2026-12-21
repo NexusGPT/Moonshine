@@ -11,10 +11,14 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import {
-  PROBE_SECRET_SETTING, PROBE_SECRET_HEADER, PROBE_PERSON_HEADER, REAL_PERSON_PREFIX, TWIN_PERSON_RE,
+  PROBE_SECRET_SETTING,
+  PROBE_SECRET_HEADER,
+  PROBE_PERSON_HEADER,
+  REAL_PERSON_PREFIX,
+  TWIN_PERSON_RE
 } from "./constants.mjs";
 
-const digest = (s) => createHash("sha256").update(String(s)).digest();
+const digest = s => createHash("sha256").update(String(s)).digest();
 const sameSecret = (a, b) => timingSafeEqual(digest(a), digest(b));
 
 /** Logs one refused condition of the door, by name only. */
@@ -33,9 +37,11 @@ export function probeMemberId(req, requestId, env = process.env) {
   if (!setting) return asked ? refuseProbe(requestId, `${PROBE_SECRET_SETTING} is not set (door closed)`) : null;
   if (!asked) return null;
   const given = req.headers[PROBE_SECRET_HEADER];
-  if (typeof given !== "string" || !sameSecret(given.trim(), setting)) return refuseProbe(requestId, `${PROBE_SECRET_HEADER} is missing or wrong`);
+  if (typeof given !== "string" || !sameSecret(given.trim(), setting))
+    return refuseProbe(requestId, `${PROBE_SECRET_HEADER} is missing or wrong`);
   const id = req.headers[PROBE_PERSON_HEADER];
-  if (typeof id !== "string" || !TWIN_PERSON_RE.test(id)) return refuseProbe(requestId, `${PROBE_PERSON_HEADER} is missing or malformed`);
+  if (typeof id !== "string" || !TWIN_PERSON_RE.test(id))
+    return refuseProbe(requestId, `${PROBE_PERSON_HEADER} is missing or malformed`);
   return id;
 }
 
@@ -43,6 +49,7 @@ export function probeMemberId(req, requestId, env = process.env) {
 export function probeRowRefusal(member) {
   if (!member) return "no member row with that id";
   if (member.sample !== true) return "the member row is not a sample row";
-  if (member.nexusIdentity.startsWith(REAL_PERSON_PREFIX)) return `the member row is bound to a real Nexus person (${REAL_PERSON_PREFIX} prefix)`;
+  if (member.nexusIdentity.startsWith(REAL_PERSON_PREFIX))
+    return `the member row is bound to a real Nexus person (${REAL_PERSON_PREFIX} prefix)`;
   return null;
 }

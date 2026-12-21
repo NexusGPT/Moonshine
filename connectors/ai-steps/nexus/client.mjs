@@ -4,7 +4,7 @@
    Every setting is read from the environment at call time (the app boots without any of them):
      NEXUS_BASE_URL     the address of the service (the part before /api)
      NEXUS_API_KEY      the key; a key typed in Connections wins (keyFor)
-     NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `npm run setup:nexus-ai`
+     NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `pnpm run setup:nexus-ai`
    callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.mjs. A message
    names a variable or a status, never a key or a value of the environment; a refusal adds the service's own message
    (serviceMessage), with the key and every long token masked. */
@@ -19,7 +19,7 @@ export const API_PATH = "/api/public/v1";
 export const PROVIDERS = Object.freeze(["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"]);
 
 /** The variable holding the task id of a step: NEXUS_TASK_ and the step name upper case, dashes to underscores. */
-export const taskVar = (step) => "NEXUS_TASK_" + String(step).toUpperCase().replace(/-/g, "_");
+export const taskVar = step => "NEXUS_TASK_" + String(step).toUpperCase().replace(/-/g, "_");
 
 /** A setting of the environment, trimmed; "" when it is not set. */
 export const settingOf = (env, name) => (typeof env?.[name] === "string" ? env[name].trim() : "");
@@ -28,7 +28,7 @@ export const settingOf = (env, name) => (typeof env?.[name] === "string" ? env[n
 export const urlOf = (base, p) => String(base).replace(/\/+$/, "") + API_PATH + p;
 
 /** The payload of an answer: `data` when present, else the body itself. */
-export const unwrap = (body) => (body && typeof body === "object" && "data" in body ? body.data : body);
+export const unwrap = body => (body && typeof body === "object" && "data" in body ? body.data : body);
 
 /** The code of a status the service answered. */
 export function codeOfStatus(status) {
@@ -42,7 +42,7 @@ export function codeOfStatus(status) {
     letter) replaced by [masked]. */
 export function masked(text, key = "") {
   const t = key ? String(text).split(key).join("[masked]") : String(text);
-  return t.replace(/[A-Za-z0-9_-]{20,}/g, (w) => (/\d/.test(w) && /[A-Za-z]/.test(w) ? "[masked]" : w));
+  return t.replace(/[A-Za-z0-9_-]{20,}/g, w => (/\d/.test(w) && /[A-Za-z]/.test(w) ? "[masked]" : w));
 }
 
 /** The service's own message in an answer's body: error.message (or message) of a JSON body, else the first 300
@@ -51,7 +51,10 @@ export function serviceMessage(text, key) {
   let said = "";
   try {
     const b = JSON.parse(text);
-    said = [b?.error?.message, b?.message, typeof b?.error === "string" ? b.error : ""].find((v) => typeof v === "string" && v.trim()) ?? "";
+    said =
+      [b?.error?.message, b?.message, typeof b?.error === "string" ? b.error : ""].find(
+        v => typeof v === "string" && v.trim()
+      ) ?? "";
   } catch {
     said = String(text ?? "").slice(0, 300);
   }
@@ -71,19 +74,29 @@ export async function callTasks({ base, key }, method, p, body, { timeoutMs = 12
       method,
       headers: { "api-key": key, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(timeoutMs)
     });
   } catch {
     throw new ConnectorError("unavailable", `the task API did not answer ${what}`);
   }
   const text = await res.text().catch(() => "");
-  if (!res.ok) throw Object.assign(new ConnectorError(codeOfStatus(res.status), withMessage(`the task API answered ${what} with status ${res.status}`, text, key)), { status: res.status });
+  if (!res.ok)
+    throw Object.assign(
+      new ConnectorError(
+        codeOfStatus(res.status),
+        withMessage(`the task API answered ${what} with status ${res.status}`, text, key)
+      ),
+      { status: res.status }
+    );
   let parsed;
   try {
     parsed = text ? JSON.parse(text) : {};
   } catch {
     throw new ConnectorError("refused", `the task API answered ${what} with a body that is not JSON`);
   }
-  if (parsed?.success === false) throw Object.assign(new ConnectorError("refused", withMessage(`the task API refused ${what}`, text, key)), { status: res.status });
+  if (parsed?.success === false)
+    throw Object.assign(new ConnectorError("refused", withMessage(`the task API refused ${what}`, text, key)), {
+      status: res.status
+    });
   return { status: res.status, body: parsed };
 }

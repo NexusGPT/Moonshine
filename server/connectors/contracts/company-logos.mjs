@@ -8,12 +8,17 @@ export default {
     find: {
       required: true,
       input: z.object({ company: z.string().min(1), site: z.string().nullable().optional() }).strict(),
-      output: z.object({
-        picture: z.object({ type: z.enum(["png", "svg", "webp", "jpg"]), base64: z.string().min(1) }).strict().nullable(),
-        via: z.string().min(1),
-      }).strict(),
+      output: z
+        .object({
+          picture: z
+            .object({ type: z.enum(["png", "svg", "webp", "jpg"]), base64: z.string().min(1) })
+            .strict()
+            .nullable(),
+          via: z.string().min(1)
+        })
+        .strict(),
       example: { company: "Brivane", site: null },
-      words: "the logo of one company (picture null when none is found); via: where it came from, in words",
-    },
-  },
+      words: "the logo of one company (picture null when none is found); via: where it came from, in words"
+    }
+  }
 };

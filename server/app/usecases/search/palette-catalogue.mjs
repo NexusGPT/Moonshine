@@ -12,7 +12,7 @@ export const GO_TO = [
   go("Needs", "G N", "needs", "Every open client need"),
   go("Campaigns", "G C", "campaigns", "Searches that run every morning"),
   go("Pipeline", "G L", "pipeline", "From kept to the client's yes"),
-  go("Outreach", "G O", "outreach", "Write and send, follow-ups due"),
+  go("Outreach", "G O", "outreach", "Write and send, follow-ups due")
 ];
 
 /** How many Go to and Do rows show when nothing is typed. */
@@ -28,7 +28,7 @@ export function commands({ toReview, kept }) {
     go(`Review ${toReview} people`, "Y N", "people", `Keep or skip the people ${productName()} found.`),
     go(`Contact the ${kept} kept people`, "", "outreach", `${productName()} drafts; you review and send.`),
     go("Calibrate the ranking", "", "calibration", `Tell ${productName()} what a good profile looks like.`),
-    go("Keyboard shortcuts", "?", "shortcuts", "Every key of the screen you are on."),
+    go("Keyboard shortcuts", "?", "shortcuts", "Every key of the screen you are on.")
   ];
 }
 
@@ -38,6 +38,6 @@ export function noResultChoices(text) {
   return [
     go(`Start a LinkedIn search for “${text}”`, "mod Enter", "need", "A new need from these words."),
     go(`Filter the People table by “${text}”`, "/", "people", "Keeps the words as a filter."),
-    go("Search CRM, the firm's base of candidates", "B", "review-queue", "Consultants and past candidates."),
+    go("Search CRM, the firm's base of candidates", "B", "review-queue", "Consultants and past candidates.")
   ];
 }

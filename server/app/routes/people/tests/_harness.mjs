@@ -21,7 +21,8 @@ const MIGRATE = path.resolve(HERE, "../../../migrations/run.mjs");
 export async function scratch(state, now) {
   const adminUrl = process.env.DATABASE_URL;
   if (!adminUrl) throw new Error("DATABASE_URL is not set: People tests need postgres://app@127.0.0.1:54329/app_test");
-  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname)) throw new Error("People tests run on the local Postgres only");
+  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname))
+    throw new Error("People tests run on the local Postgres only");
   const name = `zz_api_people_${process.pid}_${randomBytes(3).toString("hex")}`;
   const u = new URL(adminUrl);
   u.pathname = `/${name}`;
@@ -30,18 +31,27 @@ export async function scratch(state, now) {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
-  const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
+  const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+    env: { ...process.env, DATABASE_URL: url },
+    encoding: "utf8"
+  });
   if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
   const db = createDatabase({ connectionString: url, applicationName: "app-people-test" });
   await loadState(state, { db, now, env: { APP_TWIN: "1" } });
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES_PEOPLE, ROUTES_NOTES] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
-    db, name, base, report: router.report,
+    db,
+    name,
+    base,
+    report: router.report,
     async drop() {
-      await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+      await new Promise(resolve => {
+        server.closeAllConnections();
+        server.close(resolve);
+      });
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });
       await a.connect();
@@ -49,14 +59,21 @@ export async function scratch(state, now) {
       const left = await a.query("select count(*)::int as n from pg_database where datname = $1", [name]);
       await a.end();
       return left.rows[0].n;
-    },
+    }
   };
 }
 
 /** GET or POST as JSON, as a twin person (their Nexus identity). */
 export async function call(base, method, pathname, { as = "member-lena", body } = {}) {
-  const headers = { ...(as ? { "x-app-test-person": as } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) };
-  const res = await fetch(`${base}${pathname}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const headers = {
+    ...(as ? { "x-app-test-person": as } : {}),
+    ...(body === undefined ? {} : { "content-type": "application/json" })
+  };
+  const res = await fetch(`${base}${pathname}`, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
 }

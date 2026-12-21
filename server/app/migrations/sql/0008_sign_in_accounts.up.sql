@@ -1,7 +1,7 @@
 -- 0008 the local accounts: the four tables of the sign-in library Better Auth (user, session, account, verification;
 -- docs/DATA-MAP.md row account, question 5). The statements between the two marks below are the SQL the library's own
 -- command-line tool wrote for Postgres, unchanged:
---   npx auth@1.7.30 generate --config connectors/sign-in/local/cli-config.mjs --output <file>.sql --yes
+--   pnpm dlx auth@1.7.30 generate --config connectors/sign-in/local/cli-config.mjs --output <file>.sql --yes
 -- on an empty database, with the options of connectors/sign-in/local/lib/auth.mjs (the two server-owned fields
 -- "role" and "administrator" of "user"). The password is kept by the library as a salted hash in account."password".
 -- begin of the library's SQL

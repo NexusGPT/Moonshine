@@ -34,6 +34,7 @@ const SQL = `with ${NEW_SINCE_CTE}, ${LATEST_DECISION_CTE},
 export async function readCampaignRun(db, { memberId, runId }) {
   const { rows } = await db.query(SQL, [memberId, runId]);
   const r = rows[0];
-  if (!r) throw new CampaignRefusal("not-found", runId ? `no run has the id "${runId}"` : "no campaign has run yet", "runId");
+  if (!r)
+    throw new CampaignRefusal("not-found", runId ? `no run has the id "${runId}"` : "no campaign has run yet", "runId");
   return { run: r.run, campaign: r.campaign, people: r.people, toReview: r.toReview };
 }

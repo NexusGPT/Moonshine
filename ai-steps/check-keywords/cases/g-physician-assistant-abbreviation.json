@@ -11,33 +11,23 @@
     "terms": [
       {
         "term": "physician assistant",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "PA",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "chirurgie",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "wondzorg",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "nurse",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       }
     ]
   },

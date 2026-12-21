@@ -6,8 +6,6 @@
       "type": "string"
     }
   },
-  "required": [
-    "echo"
-  ],
+  "required": ["echo"],
   "additionalProperties": false
 }

@@ -3,4 +3,11 @@
 import base from "../../people-search/index.mjs";
 import { ConnectorError } from "../../../errors.mjs";
 
-export default { ...base, label: "Planted people-search (people-search-refuses-section)", search: async (q = {}) => { if (q.sections && q.sections.loc) throw new ConnectorError("invalid", "this search takes no location"); return base.search(q); } };
+export default {
+  ...base,
+  label: "Planted people-search (people-search-refuses-section)",
+  search: async (q = {}) => {
+    if (q.sections && q.sections.loc) throw new ConnectorError("invalid", "this search takes no location");
+    return base.search(q);
+  }
+};

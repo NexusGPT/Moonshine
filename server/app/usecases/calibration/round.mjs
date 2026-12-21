@@ -1,6 +1,6 @@
 // Where the member stands in the round of questions of one need. Pure: no database.
-import { buildQueue, latestAnswers, pairKey } from '../../domain/calibration/index.mjs';
-import { MIN_PEOPLE_TO_CALIBRATE } from './constants.mjs';
+import { buildQueue, latestAnswers, pairKey } from "../../domain/calibration/index.mjs";
+import { MIN_PEOPLE_TO_CALIBRATE } from "./constants.mjs";
 
 /**
  * In: the people of the need (personId + factorMarks) and the need's answers.
@@ -22,7 +22,18 @@ import { MIN_PEOPLE_TO_CALIBRATE } from './constants.mjs';
 export function roundOf({ people, answers, queue: fixed = null }) {
   const peopleCount = people.length;
   if (peopleCount < MIN_PEOPLE_TO_CALIBRATE) {
-    return { state: /** @type {const} */ ('few'), peopleCount, needed: 0, answered: 0, asked: 0, unsureCount: 0, total: 0, number: 0, current: null, pairs: [] };
+    return {
+      state: /** @type {const} */ ("few"),
+      peopleCount,
+      needed: 0,
+      answered: 0,
+      asked: 0,
+      unsureCount: 0,
+      total: 0,
+      number: 0,
+      current: null,
+      pairs: []
+    };
   }
   const queue = fixed ?? buildQueue({ people, answers });
   const latest = latestAnswers(answers);
@@ -40,26 +51,50 @@ export function roundOf({ people, answers, queue: fixed = null }) {
       return;
     }
     asked += 1;
-    if (a.pick !== 'unsure') answered += 1;
+    if (a.pick !== "unsure") answered += 1;
     // The stored pick names the stored person A; turn it to the queue's A and B.
-    const pick = a.pick === 'unsure' || a.personAId === p.personAId ? a.pick : a.pick === 'a' ? 'b' : 'a';
-    pairs.push({ number: pairs.length + 1, personAId: p.personAId, personBId: p.personBId, pick, extra: i >= queue.baseCount });
+    const pick = a.pick === "unsure" || a.personAId === p.personAId ? a.pick : a.pick === "a" ? "b" : "a";
+    pairs.push({
+      number: pairs.length + 1,
+      personAId: p.personAId,
+      personBId: p.personBId,
+      pick,
+      extra: i >= queue.baseCount
+    });
   });
-  const unsureCount = pairs.filter((p) => p.pick === 'unsure').length;
+  const unsureCount = pairs.filter(p => p.pick === "unsure").length;
   const total = Math.min(queue.pairs.length, needed + unsureCount);
   const done = answered >= needed || firstOpen === null;
   const current = done ? null : firstOpen;
-  if (current) pairs.push({ number: asked + 1, ...current, pick: null, extra: queue.pairs.findIndex((p) => p.personAId === current.personAId && p.personBId === current.personBId) >= queue.baseCount });
+  if (current)
+    pairs.push({
+      number: asked + 1,
+      ...current,
+      pick: null,
+      extra:
+        queue.pairs.findIndex(p => p.personAId === current.personAId && p.personBId === current.personBId) >=
+        queue.baseCount
+    });
   return {
-    state: /** @type {const} */ (done ? 'done' : 'question'),
-    peopleCount, needed, answered, asked, unsureCount, total,
+    state: /** @type {const} */ (done ? "done" : "question"),
+    peopleCount,
+    needed,
+    answered,
+    asked,
+    unsureCount,
+    total,
     number: done ? asked : asked + 1,
-    current, pairs,
+    current,
+    pairs
   };
 }
 
 /** True when the pair (either order) is one of the round's asked or current pairs. */
-export function isRoundPair(/** @type {ReturnType<typeof roundOf>} */ round, /** @type {string} */ x, /** @type {string} */ y) {
+export function isRoundPair(
+  /** @type {ReturnType<typeof roundOf>} */ round,
+  /** @type {string} */ x,
+  /** @type {string} */ y
+) {
   const key = pairKey(x, y);
-  return round.pairs.some((p) => pairKey(p.personAId, p.personBId) === key);
+  return round.pairs.some(p => pairKey(p.personAId, p.personBId) === key);
 }

@@ -33,14 +33,19 @@ const LOG = "[app:provider-keys]";
 /** The master secret: { secret: Buffer } | { error } | { none: true } (unset). Never logged. */
 export function masterSecret(env = process.env) {
   const raw = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";
-  if (!raw) return { none: true, error: `the keys cannot be kept on this server: the setting ${SECRET_VAR} is not set` };
+  if (!raw)
+    return { none: true, error: `the keys cannot be kept on this server: the setting ${SECRET_VAR} is not set` };
   const b = /^[A-Za-z0-9+/]+={0,2}$/.test(raw) ? Buffer.from(raw, "base64") : null;
-  if (!b || b.length !== SECRET_BYTES) return { error: `the keys cannot be kept on this server: the setting ${SECRET_VAR} is not ${SECRET_BYTES} bytes written in base64` };
+  if (!b || b.length !== SECRET_BYTES)
+    return {
+      error: `the keys cannot be kept on this server: the setting ${SECRET_VAR} is not ${SECRET_BYTES} bytes written in base64`
+    };
   return { secret: b };
 }
 
 export function seal(secret, provider, key) {
-  const n = randomBytes(NONCE_BYTES), c = createCipheriv("aes-256-gcm", secret, n);
+  const n = randomBytes(NONCE_BYTES),
+    c = createCipheriv("aes-256-gcm", secret, n);
   c.setAAD(Buffer.from(provider));
   const body = Buffer.concat([c.update(String(key), "utf8"), c.final()]);
   return { n: n.toString("base64"), t: c.getAuthTag().toString("base64"), c: body.toString("base64") };
@@ -48,31 +53,41 @@ export function seal(secret, provider, key) {
 /** The opened key, or null when the box does not open with this secret. */
 export function open(secret, provider, box) {
   try {
-    const n = Buffer.from(String(box.n), "base64"), t = Buffer.from(String(box.t), "base64");
+    const n = Buffer.from(String(box.n), "base64"),
+      t = Buffer.from(String(box.t), "base64");
     if (n.length !== NONCE_BYTES || t.length !== TAG_BYTES) return null;
     const d = createDecipheriv("aes-256-gcm", secret, n, { authTagLength: TAG_BYTES });
     d.setAAD(Buffer.from(provider));
     d.setAuthTag(t);
     return Buffer.concat([d.update(Buffer.from(box.c, "base64")), d.final()]).toString("utf8");
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /* ---- the database: the one the server's routes give; a caller with no database at hand (a job, the renidly page) uses the last one given
    (one per server); before any request gave one, the store opens its own on DATABASE_URL (only when APP_KEYS_SECRET is set). */
-let lastDb = null, ownDb = null;
-const useDb = (db) => {
-  if (db && typeof db.query === "function") { lastDb = db; return db; }
+let lastDb = null,
+  ownDb = null;
+const useDb = db => {
+  if (db && typeof db.query === "function") {
+    lastDb = db;
+    return db;
+  }
   if (lastDb) return lastDb;
   if (!ownDb && process.env.DATABASE_URL) ownDb = createDatabase({ connectionString: process.env.DATABASE_URL });
   return ownDb;
 };
-const usable = (db) => !!db && typeof db.query === "function" && db.configured !== false;
+const usable = db => !!db && typeof db.query === "function" && db.configured !== false;
 /* the sealed row, per database object: { at, value } */
 const kept = new WeakMap();
 const now = () => Date.now();
 
 /** Forget the kept row (tests; a write on this server does it itself). */
-export function forget(db) { if (db) kept.delete(db); else lastDb = null; }
+export function forget(db) {
+  if (db) kept.delete(db);
+  else lastDb = null;
+}
 
 /** The stored row ({} when none), read again after KEEP_MS. Throws on a database fault (the caller decides). */
 export async function readRow(db, { fresh = false } = {}) {
@@ -86,12 +101,14 @@ export async function readRow(db, { fresh = false } = {}) {
 
 /** Writes some top-level parts of the row (null deletes a part), in one statement; another part written at the same time is kept. */
 export async function writeParts(db, parts, by) {
-  const set = {}, drop = [];
-  for (const [k, v] of Object.entries(parts)) (v === null ? drop.push(k) : (set[k] = v));
+  const set = {},
+    drop = [];
+  for (const [k, v] of Object.entries(parts)) v === null ? drop.push(k) : (set[k] = v);
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $4)
      on conflict (key) do update set value = (app_state.value || excluded.value) - $3::text[], updated_at = now(), updated_by = excluded.updated_by`,
-    [STORE_KEY, JSON.stringify(set), drop, by == null ? null : String(by)]);
+    [STORE_KEY, JSON.stringify(set), drop, by == null ? null : String(by)]
+  );
   kept.delete(db);
 }
 
@@ -107,13 +124,18 @@ export function entryOf(row, provider) {
  *   from "typed": the key typed on the Connections page; "setting": fallback() gave it; "none": neither (key "").
  */
 export async function providerKey(provider, fallback = async () => "", db) {
-  const base = async () => { const key = String((await fallback()) || "").trim(); return { key, from: key ? "setting" : "none" }; };
+  const base = async () => {
+    const key = String((await fallback()) || "").trim();
+    return { key, from: key ? "setting" : "none" };
+  };
   const m = masterSecret();
   if (m.error) return base();
   db = useDb(db);
   if (!usable(db)) return base();
   let row;
-  try { row = await readRow(db); } catch (err) {
+  try {
+    row = await readRow(db);
+  } catch (err) {
     console.error(`${LOG} the stored keys could not be read (${err?.code ?? "fault"}): the server's settings are used`);
     return base();
   }
@@ -122,14 +144,19 @@ export async function providerKey(provider, fallback = async () => "", db) {
   const key = open(m.secret, provider, e.box);
   if (key === null) {
     console.error(`${LOG} the stored key of ${provider} does not open with this server's ${SECRET_VAR}`);
-    return { from: "typed", error: `the key of ${provider} typed on the Connections page cannot be opened on this server: its setting ${SECRET_VAR} is not the one the key was kept with. Nothing was sent.` };
+    return {
+      from: "typed",
+      error: `the key of ${provider} typed on the Connections page cannot be opened on this server: its setting ${SECRET_VAR} is not the one the key was kept with. Nothing was sent.`
+    };
   }
   return { key, from: "typed" };
 }
 
 /** The setting's provider of the people search (today's rule): "renidly" when absent or empty, "pdl", or null for any other value. */
 export function settingPeople(env = process.env) {
-  const v = String(env[VENDOR_VAR] ?? "").trim().toLowerCase();
+  const v = String(env[VENDOR_VAR] ?? "")
+    .trim()
+    .toLowerCase();
   if (!v || v === "renidly") return "renidly";
   return v === "pdl" ? "pdl" : null;
 }
@@ -138,26 +165,41 @@ export function settingPeople(env = process.env) {
 export async function peopleDefault(db, { asAbsent = false } = {}) {
   const setting = () => (asAbsent ? "renidly" : settingPeople());
   const m = masterSecret();
-  if (m.error) { if (db && typeof db.query === "function") lastDb = db; return setting(); }
+  if (m.error) {
+    if (db && typeof db.query === "function") lastDb = db;
+    return setting();
+  }
   db = useDb(db);
   if (!usable(db)) return setting();
   let row;
-  try { row = await readRow(db); } catch (err) { console.error(`${LOG} the stored default could not be read (${err?.code ?? "fault"}): the setting is used`); return setting(); }
-  const p = row.people, chosen = p && PEOPLE.includes(p.provider) ? p.provider : setting();
+  try {
+    row = await readRow(db);
+  } catch (err) {
+    console.error(`${LOG} the stored default could not be read (${err?.code ?? "fault"}): the setting is used`);
+    return setting();
+  }
+  const p = row.people,
+    chosen = p && PEOPLE.includes(p.provider) ? p.provider : setting();
   /* When neither has a usable key the choice stays, and the search answers the fault of its key (the list says the same). */
   if (chosen && unreadable(m.secret, row, chosen)) {
-    const other = PEOPLE.find((x) => x !== chosen);
+    const other = PEOPLE.find(x => x !== chosen);
     if (await usableKey(m.secret, row, other)) return other;
   }
   return chosen;
 }
 const SETTING_KEYS = {};
-export function registerSettingKey(provider, fn) { if (typeof fn === "function") SETTING_KEYS[provider] = fn; }
+export function registerSettingKey(provider, fn) {
+  if (typeof fn === "function") SETTING_KEYS[provider] = fn;
+}
 /** True when a search with this provider would have a key here: its typed key opens, or it has no typed key and its setting gives one. */
 export async function usableKey(secret, row, provider) {
   const box = row && row[provider] && row[provider].box;
   if (box) return !!(secret && open(secret, provider, box) !== null);
-  try { return !!String((await (SETTING_KEYS[provider] || (async () => ""))()) || "").trim(); } catch { return false; }
+  try {
+    return !!String((await (SETTING_KEYS[provider] || (async () => ""))()) || "").trim();
+  } catch {
+    return false;
+  }
 }
 export const BAD_VENDOR = `the setting ${VENDOR_VAR} is not a provider (it must be renidly, pdl or empty): the default is shown as with no setting, and a search answers a fault until the setting is fixed or a default is chosen here`;
 export async function listDefault(db) {
@@ -182,10 +224,18 @@ export async function keepKey(db, provider, key, by) {
   const m = masterSecret();
   if (m.error) return { error: m.error };
   const k = String(key);
-  await writeParts(db, { [provider]: { box: seal(m.secret, provider, k), last4: k.slice(-4), by: by ?? null, at: new Date().toISOString() } }, by);
+  await writeParts(
+    db,
+    {
+      [provider]: { box: seal(m.secret, provider, k), last4: k.slice(-4), by: by ?? null, at: new Date().toISOString() }
+    },
+    by
+  );
   return { ok: true };
 }
-export async function dropKey(db, provider, by) { await writeParts(db, { [provider]: null }, by); }
+export async function dropKey(db, provider, by) {
+  await writeParts(db, { [provider]: null }, by);
+}
 export async function keepDefault(db, provider, by) {
   await writeParts(db, { people: { provider, by: by ?? null, at: new Date().toISOString() } }, by);
 }

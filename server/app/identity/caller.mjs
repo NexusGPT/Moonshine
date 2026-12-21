@@ -15,7 +15,12 @@
 
 import { ApiError } from "../router.mjs";
 import {
-  EDGE_AUTH_VIA_HEADER, EDGE_USER_ID_HEADER, EDGE_USER_EMAIL_HEADER, EDGE_VIA_VALUES, VIA_SESSION, VIA_APP_TOKEN,
+  EDGE_AUTH_VIA_HEADER,
+  EDGE_USER_ID_HEADER,
+  EDGE_USER_EMAIL_HEADER,
+  EDGE_VIA_VALUES,
+  VIA_SESSION,
+  VIA_APP_TOKEN
 } from "./constants.mjs";
 import { readTwinPerson } from "./twin-session.mjs";
 import { findTwinIdentity } from "./twin-identities.mjs";
@@ -27,7 +32,7 @@ import { forwarded } from "../test-hooks/hooks.mjs";
 
 const bound = new Set();
 
-const one = (v) => (typeof v === "string" ? v.trim() : "");
+const one = v => (typeof v === "string" ? v.trim() : "");
 
 /** True on the twin when a request came through an edge: the test switch is on a hosted build. */
 export function twinOnHostedBuild(ctx) {
@@ -46,7 +51,14 @@ export async function resolveCaller(ctx) {
   // A started server: the sign-in connector of the settings is the only source of an identity; the test identity
   // (twin) only behind the four guards of test-opening.mjs.
   if (signInInUse()) {
-    if (ctx.twin === true && testIdentityOn() && fromThisMachine(ctx.req) && !forwarded(ctx.req) && readTwinPerson(ctx.req)) return twinCaller(ctx);
+    if (
+      ctx.twin === true &&
+      testIdentityOn() &&
+      fromThisMachine(ctx.req) &&
+      !forwarded(ctx.req) &&
+      readTwinPerson(ctx.req)
+    )
+      return twinCaller(ctx);
     const p = await sessionPerson(ctx.req);
     if (!p) return { via: null, userId: null, email: null, inGroup: false, probeMemberId: null };
     // The first request of an account with a database at hand: an invitation of its e-mail (a pending member row) becomes
@@ -59,7 +71,14 @@ export async function resolveCaller(ctx) {
     }
     // administrator: the sign-in connector's own word about this session's account (the first account of an installation),
     // read on the server from the session; no header and no body of a request can set it.
-    return { via: VIA_SESSION, userId: p.id, email: p.email, inGroup: true, probeMemberId: null, administrator: p.administrator === true };
+    return {
+      via: VIA_SESSION,
+      userId: p.id,
+      email: p.email,
+      inGroup: true,
+      probeMemberId: null,
+      administrator: p.administrator === true
+    };
   }
   // No sign-in connector handed over: an in-process router of a test (no start). The test's own headers.
   return legacyCaller(ctx);
@@ -67,25 +86,41 @@ export async function resolveCaller(ctx) {
 
 async function twinCaller(ctx) {
   if (twinOnHostedBuild(ctx)) {
-    console.error(`[identity] req=${ctx.requestId} APP_TWIN=1 on a request that came through the edge: identity refused`);
+    console.error(
+      `[identity] req=${ctx.requestId} APP_TWIN=1 on a request that came through the edge: identity refused`
+    );
     throw new ApiError("unavailable", "the test switch is on for a hosted build: identity is refused");
   }
   const id = readTwinPerson(ctx.req);
   if (!id) return { via: null, userId: null, email: null, inGroup: false, probeMemberId: null };
   const fixture = await findTwinIdentity(id);
-  return { via: VIA_SESSION, userId: id, email: fixture?.email ?? null, inGroup: fixture ? fixture.inGroup : true, probeMemberId: null };
+  return {
+    via: VIA_SESSION,
+    userId: id,
+    email: fixture?.email ?? null,
+    inGroup: fixture ? fixture.inGroup : true,
+    probeMemberId: null
+  };
 }
 
 async function legacyCaller(ctx) {
   if (ctx.twin === true) {
     if (twinOnHostedBuild(ctx)) {
-      console.error(`[identity] req=${ctx.requestId} APP_TWIN=1 on a request that came through the edge: identity refused`);
+      console.error(
+        `[identity] req=${ctx.requestId} APP_TWIN=1 on a request that came through the edge: identity refused`
+      );
       throw new ApiError("unavailable", "the test switch is on for a hosted build: identity is refused");
     }
     const id = readTwinPerson(ctx.req);
     if (!id) return { via: null, userId: null, email: null, inGroup: false, probeMemberId: null };
     const fixture = await findTwinIdentity(id);
-    return { via: VIA_SESSION, userId: id, email: fixture?.email ?? null, inGroup: fixture ? fixture.inGroup : true, probeMemberId: null };
+    return {
+      via: VIA_SESSION,
+      userId: id,
+      email: fixture?.email ?? null,
+      inGroup: fixture ? fixture.inGroup : true,
+      probeMemberId: null
+    };
   }
   const viaRaw = one(ctx.req.headers[EDGE_AUTH_VIA_HEADER]);
   const via = EDGE_VIA_VALUES.includes(viaRaw) ? viaRaw : null;

@@ -13,5 +13,5 @@ export const routes = [
   { method: "POST", path: "/api/actions/read-need", handler: action("read-need", readNeed) },
   { method: "POST", path: "/api/actions/add-criterion", handler: action("add-criterion", addCriterion) },
   { method: "POST", path: "/api/actions/update-criterion", handler: action("update-criterion", updateCriterion) },
-  { method: "POST", path: "/api/actions/remove-criterion", handler: action("remove-criterion", removeCriterion) },
+  { method: "POST", path: "/api/actions/remove-criterion", handler: action("remove-criterion", removeCriterion) }
 ];

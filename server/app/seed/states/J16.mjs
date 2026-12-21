@@ -10,10 +10,33 @@ import { daysAgo } from "../builders/time.mjs";
 
 export const ODILE = "person-odile";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now),
   ...eliaJudged(now),
-  ...personRows([invented({ id: ODILE, firstName: "Odile", lastName: "Vermeersch", headline: "Contract Manager, utilities", company: "Invented Calderwyn NV", title: "Contract Manager", languages: ["French", "Dutch"], fetchedAt: daysAgo(now, 1) })]),
-  draft({ id: "draft-matheo", personId: P.matheo, needId: ELIA_NEED, text: "Bonjour Mathéo,\n\nJe suis Business Manager et je cherche un Contract & Claim Manager pour un client du secteur de l'énergie.\n\nLena Marivaux, Business Manager", language: "fr" }),
-  draft({ id: "draft-odile", personId: ODILE, needId: ELIA_NEED, text: "Bonjour Odile,\n\nJe suis Business Manager et je cherche un Contract & Claim Manager pour un client du secteur de l'énergie.\n\nLena Marivaux, Business Manager", language: "fr" }),
+  ...personRows([
+    invented({
+      id: ODILE,
+      firstName: "Odile",
+      lastName: "Vermeersch",
+      headline: "Contract Manager, utilities",
+      company: "Invented Calderwyn NV",
+      title: "Contract Manager",
+      languages: ["French", "Dutch"],
+      fetchedAt: daysAgo(now, 1)
+    })
+  ]),
+  draft({
+    id: "draft-matheo",
+    personId: P.matheo,
+    needId: ELIA_NEED,
+    text: "Bonjour Mathéo,\n\nJe suis Business Manager et je cherche un Contract & Claim Manager pour un client du secteur de l'énergie.\n\nLena Marivaux, Business Manager",
+    language: "fr"
+  }),
+  draft({
+    id: "draft-odile",
+    personId: ODILE,
+    needId: ELIA_NEED,
+    text: "Bonjour Odile,\n\nJe suis Business Manager et je cherche un Contract & Claim Manager pour un client du secteur de l'énergie.\n\nLena Marivaux, Business Manager",
+    language: "fr"
+  })
 ];

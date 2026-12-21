@@ -21,26 +21,26 @@ export const LANGUAGE_NAMES = { en: "English", fr: "French", nl: "Dutch" };
 export const STEP_LABELS = [
   { number: 1, label: "first message", day: 1 },
   { number: 2, label: "day 3", day: 3 },
-  { number: 3, label: "day 7", day: 7 },
+  { number: 3, label: "day 7", day: 7 }
 ];
 
 export const SAY = {
   colleague: "a colleague wrote this calendar month",
-  doNotContact: (reason) => `Do not contact: ${reason}`,
-  saidNo: (day) => `Said no on ${day}: no message for ${SAID_NO_MONTHS} months`,
+  doNotContact: reason => `Do not contact: ${reason}`,
+  saidNo: day => `Said no on ${day}: no message for ${SAID_NO_MONTHS} months`,
   connectFirst: "Connect your LinkedIn first",
   expired: "Your LinkedIn connection has expired. Sign in again.",
   liveOff: "Not sent: every send is a dry run. Live sends are off until the installation switches them on",
   confirmNotYours: "Not sent: the confirm must come from the person who clicked",
   approveFirst: "Not sent: approve the draft first",
   alreadySent: "This draft was already sent",
-  creditsLeft: (n) => `${n} message credits left.`,
+  creditsLeft: n => `${n} message credits left.`,
   perSend: `${PER_SEND_MAX} at most per send`,
   onlyLinkedIn: "Not sent: Outreach sends LinkedIn messages only for now",
   needYours: "This need is not one of yours",
   noDraft: "No draft of yours with this id",
-  dryRunLine: WORDS.dryRunLine,
+  dryRunLine: WORDS.dryRunLine
 };
 
 /** SQL: a timestamptz as ISO UTC with Z, inside json_build_object (the db layer converts top-level columns only). */
-export const ISO = (x) => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const ISO = x => `to_char(${x} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;

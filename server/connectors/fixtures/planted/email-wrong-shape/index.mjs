@@ -2,4 +2,8 @@
    was given beside the id. Its contract test must fail and name send(). Never named in a settings file. */
 import base from "../../email/index.mjs";
 
-export default { ...base, label: "Planted e-mail (email-wrong-shape)", send: async ({ to }) => ({ id: "planted-1", to }) };
+export default {
+  ...base,
+  label: "Planted e-mail (email-wrong-shape)",
+  send: async ({ to }) => ({ id: "planted-1", to })
+};

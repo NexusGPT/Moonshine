@@ -19,8 +19,14 @@ const ON = { [BEHIND_EDGE_VAR]: "1" };
 
 test("the kind's contract tests all pass on sign-in/nexus", async () => {
   const results = await runContract("sign-in", "nexus");
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  assert.ok(results.some((r) => r.test === "connect-window" && r.ok), "connect-window ran");
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
+  assert.ok(
+    results.some(r => r.test === "connect-window" && r.ok),
+    "connect-window ran"
+  );
 });
 
 for (const c of RECORDED) {
@@ -30,7 +36,7 @@ for (const c of RECORDED) {
 }
 
 test("off the edge (the switch unset or not 1) the edge headers give nobody, and connect.test says why", async () => {
-  const signedIn = RECORDED.find((c) => c.person).headers;
+  const signedIn = RECORDED.find(c => c.person).headers;
   for (const env of [{}, { [BEHIND_EDGE_VAR]: "" }, { [BEHIND_EDGE_VAR]: "yes" }, { [BEHIND_EDGE_VAR]: "0" }]) {
     const c = create({ env });
     assert.equal(await c.sessionOf(signedIn), null, JSON.stringify(env));
@@ -47,15 +53,31 @@ test("behind the edge connect.test answers connected; a key given is not needed 
 
 test("sessionOf without headers answers null", async () => {
   assert.equal(await create({ env: ON }).sessionOf(undefined), null);
-  assert.equal(await create({ env: ON }).sessionOf({ "x-vibe-auth-via": ["session"], "x-vibe-user-id": ["u"], "x-vibe-user-email": ["a@example.test"] }), null);
+  assert.equal(
+    await create({ env: ON }).sessionOf({
+      "x-vibe-auth-via": ["session"],
+      "x-vibe-user-id": ["u"],
+      "x-vibe-user-email": ["a@example.test"]
+    }),
+    null
+  );
 });
 
 test("start: with the app's public address, a redirect to it and the page asked; else the form (which says where to sign in)", async () => {
   const env = { ...ON, APP_PUBLIC_URL: "https://moonshine.example.test/" };
-  assert.deepEqual(await create({ env }).start({ returnTo: "/app/ui/index.html?x=1" }), { kind: "redirect", url: "https://moonshine.example.test/app/ui/index.html?x=1" });
-  assert.deepEqual(await create({ env }).start({ returnTo: "//elsewhere.example.test/x" }), { kind: "redirect", url: "https://moonshine.example.test/" }, "never another site");
+  assert.deepEqual(await create({ env }).start({ returnTo: "/app/ui/index.html?x=1" }), {
+    kind: "redirect",
+    url: "https://moonshine.example.test/app/ui/index.html?x=1"
+  });
+  assert.deepEqual(
+    await create({ env }).start({ returnTo: "//elsewhere.example.test/x" }),
+    { kind: "redirect", url: "https://moonshine.example.test/" },
+    "never another site"
+  );
   assert.deepEqual(await create({ env: ON }).start({ returnTo: "/app/ui/index.html" }), { kind: "form" });
-  assert.deepEqual(await create({ env: { ...ON, APP_PUBLIC_URL: "not an address" } }).start({ returnTo: "/" }), { kind: "form" });
+  assert.deepEqual(await create({ env: { ...ON, APP_PUBLIC_URL: "not an address" } }).start({ returnTo: "/" }), {
+    kind: "form"
+  });
 });
 
 test("signIn never checks a password here: ok false with the reason in words", async () => {
@@ -78,14 +100,23 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "sign-in", name: "nexus", state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "sign-in",
+    name: "nexus",
+    state,
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 20));
 
 test("connect-window: the window draws through the kit, names no route, and asks for no key", async () => {
   const src = readFileSync(WIN, "utf8");

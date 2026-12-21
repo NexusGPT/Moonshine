@@ -8,33 +8,72 @@
      GET  /api/test-hooks/journal?kind=&since=&outside=1   -> { seq, calls: [{ seq, kind, name, fn, outside, args, at }] }
                                              (outside=1: only the calls that reach an outside service) */
 
-import { hooksOn, mayAnswer, now, setNow, jobNames, runJob, NoSuchJob, journalSeq, journalCalls } from "../../test-hooks/hooks.mjs";
+import {
+  hooksOn,
+  mayAnswer,
+  now,
+  setNow,
+  jobNames,
+  runJob,
+  NoSuchJob,
+  journalSeq,
+  journalCalls
+} from "../../test-hooks/hooks.mjs";
 
-const local = (handler) => async (ctx) => {
-  if (!mayAnswer(ctx.req)) return ctx.fail("forbidden", "the test opening answers only this machine, never a forwarded request");
+const local = handler => async ctx => {
+  if (!mayAnswer(ctx.req))
+    return ctx.fail("forbidden", "the test opening answers only this machine, never a forwarded request");
   return handler(ctx);
 };
 
-export const routes = hooksOn() ? [
-  { method: "GET", path: "/api/test-hooks", handler: local(async () => ({ clock: true, journal: true, now: now().toISOString(), jobs: jobNames(), seq: journalSeq() })) },
-  {
-    method: "POST",
-    path: "/api/test-hooks/clock",
-    handler: local(async (ctx) => {
-      const body = await ctx.readJson();
-      try { return { now: setNow(body.now ?? null).toISOString() }; } catch (e) { return ctx.fail("invalid", e.message, "now"); }
-    }),
-  },
-  {
-    method: "POST",
-    path: "/api/test-hooks/jobs/:name/run",
-    handler: local(async (ctx) => {
-      try { return await runJob(ctx.params.name); } catch (e) { if (e instanceof NoSuchJob) return ctx.fail("not-found", e.message, "name"); throw e; }
-    }),
-  },
-  {
-    method: "GET",
-    path: "/api/test-hooks/journal",
-    handler: local(async (ctx) => ({ seq: journalSeq(), calls: journalCalls({ kind: ctx.query.get("kind"), since: Number(ctx.query.get("since") ?? 0), outsideOnly: ctx.query.get("outside") === "1" }) })),
-  },
-] : [];
+export const routes = hooksOn()
+  ? [
+      {
+        method: "GET",
+        path: "/api/test-hooks",
+        handler: local(async () => ({
+          clock: true,
+          journal: true,
+          now: now().toISOString(),
+          jobs: jobNames(),
+          seq: journalSeq()
+        }))
+      },
+      {
+        method: "POST",
+        path: "/api/test-hooks/clock",
+        handler: local(async ctx => {
+          const body = await ctx.readJson();
+          try {
+            return { now: setNow(body.now ?? null).toISOString() };
+          } catch (e) {
+            return ctx.fail("invalid", e.message, "now");
+          }
+        })
+      },
+      {
+        method: "POST",
+        path: "/api/test-hooks/jobs/:name/run",
+        handler: local(async ctx => {
+          try {
+            return await runJob(ctx.params.name);
+          } catch (e) {
+            if (e instanceof NoSuchJob) return ctx.fail("not-found", e.message, "name");
+            throw e;
+          }
+        })
+      },
+      {
+        method: "GET",
+        path: "/api/test-hooks/journal",
+        handler: local(async ctx => ({
+          seq: journalSeq(),
+          calls: journalCalls({
+            kind: ctx.query.get("kind"),
+            since: Number(ctx.query.get("since") ?? 0),
+            outsideOnly: ctx.query.get("outside") === "1"
+          })
+        }))
+      }
+    ]
+  : [];

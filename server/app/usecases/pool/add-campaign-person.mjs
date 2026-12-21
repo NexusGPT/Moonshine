@@ -30,7 +30,8 @@ const SAMPLE_SQL = `select sample from person where id = $1`;
 export async function addCampaignPerson(tx, { memberId, input, now }) {
   const campaign = (await tx.query(CAMPAIGN_SQL, [input.campaignId, memberId])).rows[0];
   if (!campaign) throw new PoolRefusal("not-found", "this campaign does not exist", "campaignId");
-  if (!campaign.mine) throw new PoolRefusal("forbidden", "only the members of this campaign can add people to it", "campaignId");
+  if (!campaign.mine)
+    throw new PoolRefusal("forbidden", "only the members of this campaign can add people to it", "campaignId");
 
   const changes = [];
   const people = [];
@@ -38,18 +39,21 @@ export async function addCampaignPerson(tx, { memberId, input, now }) {
     const r = await resolvePoolPerson(tx, id, now);
     if (!r) throw new PoolRefusal("not-found", `nobody in the pool has the id ${id}`, "personIds");
     changes.push(...r.created);
-    if (!people.some((p) => p.personId === r.personId)) people.push(r);
+    if (!people.some(p => p.personId === r.personId)) people.push(r);
   }
 
   const added = [];
   const skipped = [];
   for (const p of people) {
-    const kinds = (await tx.query(SOURCES_SQL, [p.personId])).rows.map((x) => x.kind);
+    const kinds = (await tx.query(SOURCES_SQL, [p.personId])).rows.map(x => x.kind);
     const sourceKind = kinds.includes(input.sourceKind) ? input.sourceKind : (kinds[0] ?? input.sourceKind);
     const sample = (await tx.query(SAMPLE_SQL, [p.personId])).rows[0].sample;
     const id = `cp-${randomUUID()}`;
     const ins = await tx.query(INSERT_SQL, [id, input.campaignId, p.personId, sourceKind, now, sample]);
-    if (ins.rowCount === 0) { skipped.push(p.personId); continue; }
+    if (ins.rowCount === 0) {
+      skipped.push(p.personId);
+      continue;
+    }
     added.push({ personId: p.personId, sourceKind });
     changes.push({ record: "campaign-person", id, field: "sourceKind", before: null, after: sourceKind });
   }

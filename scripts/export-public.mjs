@@ -20,25 +20,71 @@ const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // The plan's export list (lane_dag.scan_scope.export_allow), plus VERSION: the server reads it at start.
 export const ALLOW = [
-  "server/**", "public/**", "src/**", "connectors/**", "ai-steps/**", "journeys/**", "journeys/steps.json", "journeys/passing.json", "sample/**", "brand/**",
-  "scan/**", "scripts/**", "docs/connectors/**", "docs/guides/**", "docs/ai-steps.md", "docs/CONTRACT.md", "docs/TESTS.md", "docs/assets/readme/**",
-  "README.md", "LICENSE", "CONTRIBUTING.md", "SECURITY.md", "package.json", "package-lock.json",
-  "moonshine.settings.yaml", ".github/**", ".gitignore", ".gitleaks.toml", "docker-compose.yml", "Dockerfile",
-  ".dockerignore", ".env.example", "playwright.config.mjs", "VERSION",
+  "server/**",
+  "public/**",
+  "src/**",
+  "connectors/**",
+  "ai-steps/**",
+  "journeys/**",
+  "journeys/steps.json",
+  "journeys/passing.json",
+  "sample/**",
+  "brand/**",
+  "scan/**",
+  "scripts/**",
+  "docs/connectors/**",
+  "docs/guides/**",
+  "docs/ai-steps.md",
+  "docs/CONTRACT.md",
+  "docs/TESTS.md",
+  "docs/assets/readme/**",
+  "README.md",
+  "LICENSE",
+  "CONTRIBUTING.md",
+  "SECURITY.md",
+  "package.json",
+  "pnpm-lock.yaml",
+  "moonshine.settings.yaml",
+  ".github/**",
+  ".gitignore",
+  ".gitleaks.toml",
+  "docker-compose.yml",
+  "Dockerfile",
+  ".dockerignore",
+  ".env.example",
+  "playwright.config.mjs",
+  "VERSION",
+  "AGENTS.md",
+  "CLAUDE.md",
+  "biome.json",
+  "tsconfig.json"
 ];
 
 // Never exported, even under an allowed folder: the cut's own tooling (docs/CUT.md, "After the count") and the
 // private documents of lane_dag.scan_scope.private_docs.
 export const DENY = [
-  "scripts/cut/**", "docs/plans/**", "docs/lanes/**", "docs/verify/**", "docs/surfaces/**", "design/**",
+  "scripts/cut/**",
+  "docs/plans/**",
+  "docs/lanes/**",
+  "docs/verify/**",
+  "docs/surfaces/**",
+  "design/**"
 ];
 
 // Build records by name, refused anywhere (the scan's class "build records"); the scan's own planted markers
 // under scan/fixtures/planted/ are the one exception: the scan's tests read them.
 const RECORD = [
-  /(^|\/)(boards|_review|_captures)\//, /(^|\/)(AGENTS|CONTRIBUTING-AGENTS|PROVENANCE)\.md$/, /(^|\/)llms\.txt$/,
-  /PROCESS-LOG/i, /dossier/i, /(^|\/)tracker[-_.]/i, /(^|\/)mn-[^/]*\.md$/, /(^|\/)live-prompts\.md$/,
-  /(^|\/)\.env($|\.)(?!example$)/,
+  // AGENTS.md at the root is the public rules of the code (it is on ALLOW); one in a folder is a build record.
+  /(^|\/)(boards|_review|_captures)\//,
+  /\/AGENTS\.md$/,
+  /(^|\/)(CONTRIBUTING-AGENTS|PROVENANCE)\.md$/,
+  /(^|\/)llms\.txt$/,
+  /PROCESS-LOG/i,
+  /dossier/i,
+  /(^|\/)tracker[-_.]/i,
+  /(^|\/)mn-[^/]*\.md$/,
+  /(^|\/)live-prompts\.md$/,
+  /(^|\/)\.env($|\.)(?!example$)/
 ];
 const PLANTED = "scan/fixtures/planted/";
 
@@ -46,8 +92,14 @@ const match = (glob, f) => (glob.endsWith("/**") ? f.startsWith(glob.slice(0, -2
 
 /** The files of `all` (repository paths) the export keeps, sorted. */
 export function selectFiles(all) {
-  return all.filter((f) => ALLOW.some((g) => match(g, f)) && !DENY.some((g) => match(g, f))
-    && (f.startsWith(PLANTED) || !RECORD.some((re) => re.test(f)))).sort();
+  return all
+    .filter(
+      f =>
+        ALLOW.some(g => match(g, f)) &&
+        !DENY.some(g => match(g, f)) &&
+        (f.startsWith(PLANTED) || !RECORD.some(re => re.test(f)))
+    )
+    .sort();
 }
 
 function run(cmd, args, opts = {}) {
@@ -60,18 +112,28 @@ function run(cmd, args, opts = {}) {
 }
 
 function main(argv) {
-  const opt = (n) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };
+  const opt = n => {
+    const i = argv.indexOf(n);
+    return i >= 0 ? argv[i + 1] : undefined;
+  };
   const repo = path.resolve(opt("--repo") || HERE);
   const ref = opt("--ref") || "HEAD";
   const out = opt("--out");
   const list = argv.includes("--list");
   if (!list && !out) {
-    console.log("usage: node scripts/export-public.mjs --out <folder> [--ref <commit>] [--repo <folder>]   (or --list)");
+    console.log(
+      "usage: node scripts/export-public.mjs --out <folder> [--ref <commit>] [--repo <folder>]   (or --list)"
+    );
     process.exit(2);
   }
-  const all = String(run("git", ["-C", repo, "ls-tree", "-r", "-z", "--name-only", ref])).split("\0").filter(Boolean);
+  const all = String(run("git", ["-C", repo, "ls-tree", "-r", "-z", "--name-only", ref]))
+    .split("\0")
+    .filter(Boolean);
   const files = selectFiles(all);
-  if (list) { process.stdout.write(files.map((f) => f + "\n").join("")); return; }
+  if (list) {
+    process.stdout.write(files.map(f => f + "\n").join(""));
+    return;
+  }
 
   const dest = path.resolve(out);
   if (existsSync(dest) && readdirSync(dest).length) {
@@ -82,14 +144,18 @@ function main(argv) {
   // git archive of the chosen paths (literal pathspecs), 500 paths per call
   const tar = [];
   for (let i = 0; i < files.length; i += 500) {
-    tar.push(run("git", ["-C", repo, "--literal-pathspecs", "archive", "--format=tar", ref, "--", ...files.slice(i, i + 500)]));
+    tar.push(
+      run("git", ["-C", repo, "--literal-pathspecs", "archive", "--format=tar", ref, "--", ...files.slice(i, i + 500)])
+    );
   }
   for (const t of tar) run("tar", ["-x", "-C", dest], { input: t });
 
   const who = ["-c", "user.name=Moonshine", "-c", "user.email=moonshine@example.invalid", "-c", "commit.gpgsign=false"];
   run("git", ["-C", dest, "init", "-q", "--initial-branch=main"]);
   run("git", ["-C", dest, ...who, "add", "-A"]);
-  const added = String(run("git", ["-C", dest, "ls-files", "-z"])).split("\0").filter(Boolean);
+  const added = String(run("git", ["-C", dest, "ls-files", "-z"]))
+    .split("\0")
+    .filter(Boolean);
   if (added.length !== files.length) {
     console.error(`export: ${files.length} files chosen, ${added.length} in the new tree (a .gitignore rule?)`);
     process.exit(1);

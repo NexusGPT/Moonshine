@@ -42,25 +42,47 @@ values ($1, $2, $3, $4, current_date, $5)
 returning to_char(effective_from, 'YYYY-MM-DD') as effective_from`;
 
 export async function createProfile(tx, nexusIdentity, input) {
-  const units = (await tx.query(FIRM_UNITS_SQL)).rows.map((r) => r.unit);
-  if (!units.includes(input.unit)) throw new SettingsRefusal("invalid", `unit: "${input.unit}" is not a unit of the firm`, "unit");
+  const units = (await tx.query(FIRM_UNITS_SQL)).rows.map(r => r.unit);
+  if (!units.includes(input.unit))
+    throw new SettingsRefusal("invalid", `unit: "${input.unit}" is not a unit of the firm`, "unit");
   const team = (await tx.query(TEAM_OF_UNIT_SQL, [input.unit])).rows[0];
-  if (!team) throw new SettingsRefusal("refused", `No team for the unit ${input.unit} yet. A partner creates it first.`, "unit");
+  if (!team)
+    throw new SettingsRefusal("refused", `No team for the unit ${input.unit} yet. A partner creates it first.`, "unit");
 
-  const member = memberSchema.parse({ id: `member-${randomUUID()}`, nexusIdentity, name: input.name, unit: input.unit, sample: false });
-  const inserted = await tx.query(INSERT_MEMBER_SQL, [member.id, member.nexusIdentity, member.name, member.unit, member.sample, IDENTITY_KIND]);
+  const member = memberSchema.parse({
+    id: `member-${randomUUID()}`,
+    nexusIdentity,
+    name: input.name,
+    unit: input.unit,
+    sample: false
+  });
+  const inserted = await tx.query(INSERT_MEMBER_SQL, [
+    member.id,
+    member.nexusIdentity,
+    member.name,
+    member.unit,
+    member.sample,
+    IDENTITY_KIND
+  ]);
   if (inserted.rows.length === 0) throw new SettingsRefusal("conflict", ALREADY_HAS_PROFILE);
 
   const memId = `mem-${randomUUID()}`;
   const mem = await tx.query(INSERT_MEMBERSHIP_SQL, [memId, member.id, team.id, NEW_PERSON_ROLE, false]);
-  membershipSchema.parse({ id: memId, memberId: member.id, teamId: team.id, role: NEW_PERSON_ROLE, effectiveFrom: mem.rows[0].effectiveFrom, sample: false });
+  membershipSchema.parse({
+    id: memId,
+    memberId: member.id,
+    teamId: team.id,
+    role: NEW_PERSON_ROLE,
+    effectiveFrom: mem.rows[0].effectiveFrom,
+    sample: false
+  });
 
   return {
     memberId: member.id,
     changes: [
       { record: "member", id: member.id, field: "name", before: null, after: member.name },
       { record: "member", id: member.id, field: "unit", before: null, after: member.unit },
-      { record: "membership", id: memId, field: "teamId", before: null, after: team.id },
-    ],
+      { record: "membership", id: memId, field: "teamId", before: null, after: team.id }
+    ]
   };
 }

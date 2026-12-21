@@ -16,7 +16,11 @@ const LOG = "[app:nexus]";
 export async function runTask(name, input, { schema, timeoutMs = 120000 } = {}, env = process.env) {
   const taskId = requireEnv(taskEnvVar(name), env);
   const label = `the AI task "${name}"`;
-  const body = await callNexus(`/skills/tasks/${encodeURIComponent(taskId)}/execute`, { method: "POST", body: { input }, timeoutMs, label }, env);
+  const body = await callNexus(
+    `/skills/tasks/${encodeURIComponent(taskId)}/execute`,
+    { method: "POST", body: { input }, timeoutMs, label },
+    env
+  );
   const data = unwrap(body);
   let output = data?.output ?? body?.output;
   if (output === undefined || output === null) {
@@ -34,9 +38,11 @@ export async function runTask(name, input, { schema, timeoutMs = 120000 } = {}, 
   if (!schema) return output;
   const checked = schema.safeParse(output);
   if (!checked.success) {
-    const issues = checked.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
+    const issues = checked.error.issues.map(i => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; ");
     console.error(`${LOG} ${label}: the output is outside its schema: ${issues}`);
-    throw new NexusAdapterError("internal", `The output of ${label} is outside its schema: ${issues}`, { nexusBody: body });
+    throw new NexusAdapterError("internal", `The output of ${label} is outside its schema: ${issues}`, {
+      nexusBody: body
+    });
   }
   return checked.data;
 }

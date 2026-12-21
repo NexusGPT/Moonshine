@@ -22,18 +22,20 @@ async function caller(ctx) {
 function readSentence(ctx, raw) {
   const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const s = b.sentence;
-  if (typeof s !== "string" || !s.trim()) ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
-  if (s.trim().length > WRITE_SENTENCE_MAX) ctx.fail("invalid", `sentence is at most ${WRITE_SENTENCE_MAX} characters`, "sentence");
+  if (typeof s !== "string" || !s.trim())
+    ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
+  if (s.trim().length > WRITE_SENTENCE_MAX)
+    ctx.fail("invalid", `sentence is at most ${WRITE_SENTENCE_MAX} characters`, "sentence");
   return s.trim();
 }
 
-const off = (reason) => ({ available: false, reason });
+const off = reason => ({ available: false, reason });
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/write-search",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const sentence = readSentence(ctx, await ctx.readJson());
       const r = await needSearch(sentence, null, WRITE_SEARCH_TIMING.timeoutMs);
@@ -43,8 +45,18 @@ export const routes = [
       }
       const fields = searchToFields(r.search, { required: SENTENCE_REQUIRED_GROUPS });
       const c = r.check;
-      console.log(`${LOG} req=${ctx.requestId} write-search: ${r.outcome} fields=${Object.keys(fields).length} groups=${fields.key ? fields.key.groups.length : 0} ms=${r.ms} check=${c.outcome} dropped=${c.dropped} added=${c.added} ms=${c.ms}`);
-      return { available: true, search: r.search, fields, notes: r.search ? r.search.notes : [], ms: r.ms, check: c, sample: r.sample };
-    },
-  },
+      console.log(
+        `${LOG} req=${ctx.requestId} write-search: ${r.outcome} fields=${Object.keys(fields).length} groups=${fields.key ? fields.key.groups.length : 0} ms=${r.ms} check=${c.outcome} dropped=${c.dropped} added=${c.added} ms=${c.ms}`
+      );
+      return {
+        available: true,
+        search: r.search,
+        fields,
+        notes: r.search ? r.search.notes : [],
+        ms: r.ms,
+        check: c,
+        sample: r.sample
+      };
+    }
+  }
 ];

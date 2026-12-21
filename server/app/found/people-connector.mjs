@@ -32,17 +32,31 @@ import { estimate, DEPTH_MIN } from "../similar/levels.mjs";
     through the database it is given. Any other name (fixture, sample, a test folder) is used as the settings write it. */
 export const MANAGED = Object.freeze(["renidly", "pdl"]);
 /** A typed key that cannot be opened here (another server's APP_KEYS_SECRET): the search answers this fault and makes no call. */
-export class KeyFault extends Error { constructor(m) { super(m); this.name = "KeyFault"; } }
+export class KeyFault extends Error {
+  constructor(m) {
+    super(m);
+    this.name = "KeyFault";
+  }
+}
 
-const loaded = new Map(), byDb = new WeakMap();
+const loaded = new Map(),
+  byDb = new WeakMap();
 const load = (cache, name, deps) => {
-  if (!cache.has(name)) cache.set(name, loadConnector("people-search", name, deps).catch((e) => { cache.delete(name); throw e; }));
+  if (!cache.has(name))
+    cache.set(
+      name,
+      loadConnector("people-search", name, deps).catch(e => {
+        cache.delete(name);
+        throw e;
+      })
+    );
   return cache.get(name);
 };
 /** check false: a typed key that cannot be opened does not throw (the status names the provider; it calls nothing). */
 export async function peopleConnector({ settings, db, check = true } = {}) {
   const s = settings || loadSettings();
-  let name = s.connectors["people-search"], c;
+  let name = s.connectors["people-search"],
+    c;
   if (MANAGED.includes(name) && db && typeof db.query === "function") {
     const { peopleDefault, providerKey } = await import("../adapters/providers/store.mjs");
     const chosen = await peopleDefault(db);
@@ -51,7 +65,11 @@ export async function peopleConnector({ settings, db, check = true } = {}) {
     if (k.error && check) throw new KeyFault(k.error);
     if (!byDb.has(db)) byDb.set(db, new Map());
     c = await load(byDb.get(db), name, { settings: s, db });
-  } else c = await load(loaded, name, { settings: s, ...(db && typeof db.query === "function" ? { db } : {}) }); /* with the database, a key typed on Connections reaches the connector at its next call */
+  } else
+    c = await load(loaded, name, {
+      settings: s,
+      ...(db && typeof db.query === "function" ? { db } : {})
+    }); /* with the database, a key typed on Connections reaches the connector at its next call */
   return { name: c.name, label: c.label, connector: counted(c.name, c.connector) };
 }
 /** Tests only. */
@@ -59,61 +77,110 @@ export const forgetPeopleConnector = () => loaded.clear();
 
 /* Every call of a connector function through the door is counted, by connector and function: what was asked (and so paid) is known
    whatever the connector. The tests read it; nothing else does. */
-const CALLS = new Map(), wrapped = new WeakMap();
+const CALLS = new Map(),
+  wrapped = new WeakMap();
 export const connectorCalls = (name, fn) => CALLS.get(`${name}.${fn}`) || 0;
 export const forgetConnectorCalls = () => CALLS.clear();
 /** Tests only: plant a function of a connector (a slow profile read, an answer out of credits); impl null: the connector has no such
     function; plantForTests() takes every plant out. */
 const PLANTED = new Map();
-export const plantForTests = (name, fn, impl) => { if (!name) PLANTED.clear(); else PLANTED.set(`${name}.${fn}`, impl); };
+export const plantForTests = (name, fn, impl) => {
+  if (!name) PLANTED.clear();
+  else PLANTED.set(`${name}.${fn}`, impl);
+};
 function counted(name, conn) {
   if (!wrapped.has(conn)) {
     /* the target is an empty object, so a frozen connector's own properties set no rule on what the door answers */
-    wrapped.set(conn, new Proxy({}, {
-      get(_, k) {
-        const key = `${name}.${String(k)}`, v = PLANTED.has(key) ? PLANTED.get(key) : conn[k];
-        if (typeof v !== "function") return v === null ? undefined : v;
-        return (...a) => { CALLS.set(key, (CALLS.get(key) || 0) + 1); return v.apply(conn, a); };
-      },
-      has: (_, k) => (PLANTED.has(`${name}.${String(k)}`) ? PLANTED.get(`${name}.${String(k)}`) !== null : k in conn),
-      ownKeys: () => Reflect.ownKeys(conn),
-      getOwnPropertyDescriptor: (_, k) => (k in conn ? { value: conn[k], enumerable: true, configurable: true, writable: true } : undefined),
-    }));
+    wrapped.set(
+      conn,
+      new Proxy(
+        {},
+        {
+          get(_, k) {
+            const key = `${name}.${String(k)}`,
+              v = PLANTED.has(key) ? PLANTED.get(key) : conn[k];
+            if (typeof v !== "function") return v === null ? undefined : v;
+            return (...a) => {
+              CALLS.set(key, (CALLS.get(key) || 0) + 1);
+              return v.apply(conn, a);
+            };
+          },
+          has: (_, k) =>
+            PLANTED.has(`${name}.${String(k)}`) ? PLANTED.get(`${name}.${String(k)}`) !== null : k in conn,
+          ownKeys: () => Reflect.ownKeys(conn),
+          getOwnPropertyDescriptor: (_, k) =>
+            k in conn ? { value: conn[k], enumerable: true, configurable: true, writable: true } : undefined
+        }
+      )
+    );
   }
   return wrapped.get(conn);
 }
 
-const texts = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim()) : []);
-const uniq = (xs) => { const seen = new Set(); return xs.filter((x) => { const k = x.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; }); };
+const texts = v => (Array.isArray(v) ? v.filter(x => typeof x === "string" && x.trim()).map(x => x.trim()) : []);
+const uniq = xs => {
+  const seen = new Set();
+  return xs.filter(x => {
+    const k = x.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+};
 /* The criteria lists that fill a section beside the section's own field. */
 const EXTRA = { ind: "industries", loc: "locations", lang: "languages" };
 
 export function queryOf(c) {
-  const crit = c && typeof c === "object" ? c : {}, F = crit.fields && typeof crit.fields === "object" ? crit.fields : {};
-  const inc = (id) => texts(F[id] && F[id].inc);
+  const crit = c && typeof c === "object" ? c : {},
+    F = crit.fields && typeof crit.fields === "object" ? crit.fields : {};
+  const inc = id => texts(F[id] && F[id].inc);
   const sections = {};
-  for (const s of SECTIONS) { const v = uniq([...inc(s), ...texts(crit[EXTRA[s]])]); if (v.length) sections[s] = v; }
+  for (const s of SECTIONS) {
+    const v = uniq([...inc(s), ...texts(crit[EXTRA[s]])]);
+    if (v.length) sections[s] = v;
+  }
   const groups = F.key && Array.isArray(F.key.groups) ? F.key.groups.flatMap(texts) : [];
-  const words = uniq([...texts(crit.titles), ...inc("titles"), ...texts(crit.skills), ...inc("skills"), ...texts(crit.keywords), ...inc("key"), ...groups,
-    ...texts(crit.companies), ...inc("comp")]);
+  const words = uniq([
+    ...texts(crit.titles),
+    ...inc("titles"),
+    ...texts(crit.skills),
+    ...inc("skills"),
+    ...texts(crit.keywords),
+    ...inc("key"),
+    ...groups,
+    ...texts(crit.companies),
+    ...inc("comp")
+  ]);
   return words.length ? { sections, keywords: words.join(" ") } : { sections };
 }
-export const isEmpty = (q) => !q.keywords && !Object.keys(q.sections).length;
+export const isEmpty = q => !q.keywords && !Object.keys(q.sections).length;
 const LISTS = ["titles", "skills", "locations", "companies", "languages", "industries", "keywords"];
 export function hasCriteria(c) {
-  const x = c && typeof c === "object" ? c : {}, F = x.fields && typeof x.fields === "object" ? x.fields : {};
-  const any = (v) => Array.isArray(v) && v.length > 0;
-  const bounds = (r) => Array.isArray(r) && ((Number(r[0]) > 0) || r[1] != null);
-  return LISTS.some((k) => any(x[k])) || Number(x.yearsMin) > 0 || Object.values(F).some((f) => f && (any(f.inc) || bounds(f.range) || any(f.groups)));
+  const x = c && typeof c === "object" ? c : {},
+    F = x.fields && typeof x.fields === "object" ? x.fields : {};
+  const any = v => Array.isArray(v) && v.length > 0;
+  const bounds = r => Array.isArray(r) && (Number(r[0]) > 0 || r[1] != null);
+  return (
+    LISTS.some(k => any(x[k])) ||
+    Number(x.yearsMin) > 0 ||
+    Object.values(F).some(f => f && (any(f.inc) || bounds(f.range) || any(f.groups)))
+  );
 }
 
-export const byCriteria = (c) => typeof c.connector.searchCriteria === "function";
+export const byCriteria = c => typeof c.connector.searchCriteria === "function";
 export async function searchPageOf(c, { criteria, query, page = 1, criteriaFirst = true, ...run }) {
   if (criteriaFirst && byCriteria(c)) return c.connector.searchCriteria({ criteria, page, ...run });
   return c.connector.search({ ...(query || queryOf(criteria)), page, ...run });
 }
 
-const leftOutLine = (x) => x && typeof x.label === "string" && x.label && Number.isInteger(x.notMet) && x.notMet >= 0 && Number.isInteger(x.notShown) && x.notShown >= 0;
+const leftOutLine = x =>
+  x &&
+  typeof x.label === "string" &&
+  x.label &&
+  Number.isInteger(x.notMet) &&
+  x.notMet >= 0 &&
+  Number.isInteger(x.notShown) &&
+  x.notShown >= 0;
 export function addLeftOut(a, b) {
   const m = new Map();
   for (const x of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])].filter(leftOutLine)) {
@@ -128,32 +195,51 @@ export function addLeftOut(a, b) {
 const holds = (schema, v) => v != null && schema.safeParse(v).success;
 function fitOf(f) {
   if (!f || typeof f !== "object") return null;
-  const score = holds(FIT.shape.score, f.score) ? f.score : null, reason = holds(FIT.shape.reason, f.reason) ? f.reason : null;
-  const checks = (Array.isArray(f.checks) ? f.checks : []).filter((c) => c && typeof c === "object")
-    .map((c) => ({ field: c.field, label: c.label, verdict: c.verdict, evidence: c.evidence ?? null })).filter((c) => fitCheck.safeParse(c).success).slice(0, LIMITS.checks);
+  const score = holds(FIT.shape.score, f.score) ? f.score : null,
+    reason = holds(FIT.shape.reason, f.reason) ? f.reason : null;
+  const checks = (Array.isArray(f.checks) ? f.checks : [])
+    .filter(c => c && typeof c === "object")
+    .map(c => ({ field: c.field, label: c.label, verdict: c.verdict, evidence: c.evidence ?? null }))
+    .filter(c => fitCheck.safeParse(c).success)
+    .slice(0, LIMITS.checks);
   return score == null && reason == null && !checks.length ? null : { score, reason, checks };
 }
 
 export function personOf(raw, source) {
   const r = raw && typeof raw === "object" ? raw : {};
   const positions = Array.isArray(r.positions) ? r.positions : [];
-  const now = positions.find((p) => p && p.to == null) || null;
-  const fit = fitOf(r.fit), S = rawPerson.shape, D = S.positions.element.shape.description;
+  const now = positions.find(p => p && p.to == null) || null;
+  const fit = fitOf(r.fit),
+    S = rawPerson.shape,
+    D = S.positions.element.shape.description;
   return {
-    id: r.id, name: r.name, headline: r.headline ?? null, title: now ? now.title : null, company: now ? now.company ?? null : null,
-    location: r.location ?? null, url: r.url ?? null,
-    linkedin: r.url ?? null, /* url stays too: similar.mjs's contact rules read it */
+    id: r.id,
+    name: r.name,
+    headline: r.headline ?? null,
+    title: now ? now.title : null,
+    company: now ? (now.company ?? null) : null,
+    location: r.location ?? null,
+    url: r.url ?? null,
+    linkedin: r.url ?? null /* url stays too: similar.mjs's contact rules read it */,
     skills: Array.isArray(r.skills) ? r.skills : [],
-    languages: Array.isArray(r.languages) ? r.languages.map((l) => l.name) : [],
-    languagesLevel: Array.isArray(r.languages) ? r.languages.map((l) => ({ name: l.name, level: l.level ?? null })) : [],
-    experience: positions.map((p) => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null, current: p.to == null,
-      ...(holds(D, p.description) ? { summary: p.description } : {}) })),
-    education: Array.isArray(r.education) ? r.education.map((e) => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null })) : [],
+    languages: Array.isArray(r.languages) ? r.languages.map(l => l.name) : [],
+    languagesLevel: Array.isArray(r.languages) ? r.languages.map(l => ({ name: l.name, level: l.level ?? null })) : [],
+    experience: positions.map(p => ({
+      title: p.title,
+      company: p.company ?? null,
+      from: p.from ?? null,
+      to: p.to ?? null,
+      current: p.to == null,
+      ...(holds(D, p.description) ? { summary: p.description } : {})
+    })),
+    education: Array.isArray(r.education)
+      ? r.education.map(e => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null }))
+      : [],
     ...(holds(S.picture, r.picture) ? { picture: r.picture } : {}),
     ...(holds(S.summary, r.summary) ? { summary: r.summary } : {}),
     ...(holds(S.totalYears, r.totalYears) ? { years: r.totalYears } : {}),
     ...(fit ? { fit } : {}),
-    source,
+    source
   };
 }
 
@@ -164,15 +250,20 @@ const WORDS = {
   "rate-limited": ["unavailable", "The people search asks to wait before the next search. Try again in a minute."],
   busy: ["unavailable", "The people search is busy. Try again in a minute."],
   "not-found": ["not-found", "The people search does not know this person."],
-  invalid: ["invalid", "The people search cannot read these criteria."],
+  invalid: ["invalid", "The people search cannot read these criteria."]
 };
 /** Out of credits has its own sentence, for every connector: a refusal whose own words name credits (renidly and pdl say "no credits left").
     The connector's words are only read for that one word, never shown. */
-export const OUT_OF_CREDITS = "The people search has no credits left. The people already read are kept. Add credits, then press Continue.";
+export const OUT_OF_CREDITS =
+  "The people search has no credits left. The people already read are kept. Add credits, then press Continue.";
 export function failOf(err) {
   if (err && err.name === "KeyFault") return { code: "unavailable", message: err.message };
-  if (err && err.name === "ConnectorError" && err.code === "refused" && /credit/i.test(String(err.message || ""))) return { code: "refused", message: OUT_OF_CREDITS, outOfCredits: true };
-  const w = WORDS[err && err.name === "ConnectorError" ? err.code : ""] || ["unavailable", "The people search could not answer. Try again."];
+  if (err && err.name === "ConnectorError" && err.code === "refused" && /credit/i.test(String(err.message || "")))
+    return { code: "refused", message: OUT_OF_CREDITS, outOfCredits: true };
+  const w = WORDS[err && err.name === "ConnectorError" ? err.code : ""] || [
+    "unavailable",
+    "The people search could not answer. Try again."
+  ];
   return { code: w[0], message: w[1] };
 }
 
@@ -186,7 +277,11 @@ export async function costOf(c, action) {
     likely calls, and the hard stop ceilingOf(max), which grows with the cap) times the connector's cost of one similar call.
     A connector that answers no cost (no cost(), or no amount): likely, ceiling and unit null. Throws SimilarInputError on a refused input. */
 export async function similarCostOf(c, { seeds, depth = DEPTH_MIN, max } = {}) {
-  const calls = estimate({ seeds: (Array.isArray(seeds) ? seeds : []).map((s) => (s && s.id != null ? { entityId: s.id } : s)), depth, max });
+  const calls = estimate({
+    seeds: (Array.isArray(seeds) ? seeds : []).map(s => (s && s.id != null ? { entityId: s.id } : s)),
+    depth,
+    max
+  });
   const { amount, unit } = await costOf(c, "similar");
   if (!Number.isFinite(amount)) return { likely: null, ceiling: null, unit: null };
   return { likely: calls.likely * amount, ceiling: calls.ceiling * amount, unit };

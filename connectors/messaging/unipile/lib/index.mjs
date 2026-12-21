@@ -21,14 +21,18 @@ import { sendEmail as email } from "./send-email.mjs";
 /** A core record (or a list or an object holding records) with the adapter's own name of the account id beside the core's. */
 export function fromCore(v, depth = 0) {
   if (depth > 4 || v === null || typeof v !== "object") return v;
-  if (Array.isArray(v)) return v.map((x) => fromCore(x, depth + 1));
+  if (Array.isArray(v)) return v.map(x => fromCore(x, depth + 1));
   if (Object.getPrototypeOf(v) !== Object.prototype) return v;
   const out = {};
   for (const [k, x] of Object.entries(v)) out[k] = fromCore(x, depth + 1);
-  if (Object.hasOwn(v, "messagingAccountId") && !Object.hasOwn(v, "unipileAccountId")) out.unipileAccountId = v.messagingAccountId;
+  if (Object.hasOwn(v, "messagingAccountId") && !Object.hasOwn(v, "unipileAccountId"))
+    out.unipileAccountId = v.messagingAccountId;
   return out;
 }
-const core = (fn) => (...args) => fn(...args.map((a) => fromCore(a)));
+const core =
+  fn =>
+  (...args) =>
+    fn(...args.map(a => fromCore(a)));
 
 export const requestSignInLink = core(signInLink);
 export const readAccountStates = core(accountStates);

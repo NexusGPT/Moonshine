@@ -10,47 +10,27 @@
     "terms": [
       {
         "term": "UX designer",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "user experience designer",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "designer",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "product owner",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "verzekeringen",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "Figma",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       }
     ]
   },

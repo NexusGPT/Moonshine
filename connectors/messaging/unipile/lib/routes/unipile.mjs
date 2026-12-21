@@ -37,9 +37,17 @@ export const DEFAULT_KEY_FILE = "~/.app-secrets/unipile.key";
 export const KEY_HEADER = "X-API-KEY";
 export const PROVIDERS = Object.freeze({ LINKEDIN: "linkedin" });
 export const LINK_MINUTES = 30;
-const PAGE = 100, MAX_PAGES = 20, TIMEOUT_MS = 20000;
+const PAGE = 100,
+  MAX_PAGES = 20,
+  TIMEOUT_MS = 20000;
 const LOG = "[app:v3-unipile]";
-const STATUS = Object.freeze({ running: "connected", disconnected: "stopped", errored: "out of date", degraded: "out of date", partial: "out of date" });
+const STATUS = Object.freeze({
+  running: "connected",
+  disconnected: "stopped",
+  errored: "out of date",
+  degraded: "out of date",
+  partial: "out of date"
+});
 
 async function person(ctx) {
   const c = await resolveCaller(ctx);
@@ -48,17 +56,26 @@ async function person(ctx) {
   return { id: String(c.userId) };
 }
 
-const filePath = (p) => (p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p);
+const filePath = p => (p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p);
 
 /** The base address and the key, read at call time. 503 names the missing key; nothing is fetched before. */
 export async function settings(ctx, env = process.env) {
   const rawBase = typeof env[BASE_VAR] === "string" && env[BASE_VAR].trim() ? env[BASE_VAR].trim() : DEFAULT_BASE;
   const base = rawBase.replace(/\/+$/, "");
-  if (!/^https?:\/\//i.test(base)) ctx.fail("unavailable", `LinkedIn through Unipile is not set up on this server: the setting ${BASE_VAR} is not an http(s) address`);
-  const named = typeof env[KEY_FILE_VAR] === "string" && env[KEY_FILE_VAR].trim() ? env[KEY_FILE_VAR].trim() : DEFAULT_KEY_FILE;
+  if (!/^https?:\/\//i.test(base))
+    ctx.fail(
+      "unavailable",
+      `LinkedIn through Unipile is not set up on this server: the setting ${BASE_VAR} is not an http(s) address`
+    );
+  const named =
+    typeof env[KEY_FILE_VAR] === "string" && env[KEY_FILE_VAR].trim() ? env[KEY_FILE_VAR].trim() : DEFAULT_KEY_FILE;
   const today = async () => {
     let k = "";
-    try { k = (await readFile(filePath(named), "utf8")).trim(); } catch { k = ""; }
+    try {
+      k = (await readFile(filePath(named), "utf8")).trim();
+    } catch {
+      k = "";
+    }
     if (!k && typeof env[KEY_VAR] === "string") k = env[KEY_VAR].trim();
     return k;
   };
@@ -66,55 +83,89 @@ export async function settings(ctx, env = process.env) {
   const typed = env === process.env ? await providerKey("unipile", today, ctx.db) : { key: await today() };
   if (typed.error) ctx.fail("unavailable", `LinkedIn through Unipile cannot use its key: ${typed.error}`);
   const key = typed.key;
-  if (!key) ctx.fail("unavailable", `LinkedIn through Unipile has no key on this server: the file named by ${KEY_FILE_VAR} is missing or empty and ${KEY_VAR} is not set`);
+  if (!key)
+    ctx.fail(
+      "unavailable",
+      `LinkedIn through Unipile has no key on this server: the file named by ${KEY_FILE_VAR} is missing or empty and ${KEY_VAR} is not set`
+    );
   return { base, key };
 }
 
 const LINK_RE = /https?:\/\/[^\s"']*unipile\.com\/[^\s"']*/gi;
 function scrubber(secrets) {
-  const live = secrets.filter((s) => typeof s === "string" && s.length >= 4);
-  return (text) => { let out = String(text ?? ""); for (const s of live) out = out.split(s).join("[hidden]"); return out.replace(LINK_RE, "[unipile address]"); };
+  const live = secrets.filter(s => typeof s === "string" && s.length >= 4);
+  return text => {
+    let out = String(text ?? "");
+    for (const s of live) out = out.split(s).join("[hidden]");
+    return out.replace(LINK_RE, "[unipile address]");
+  };
 }
 function reason(body, text) {
   if (body && typeof body === "object") {
-    const parts = [body.type, body.title, body.detail, body.message, body.error?.message].filter((p) => typeof p === "string" && p.trim());
+    const parts = [body.type, body.title, body.detail, body.message, body.error?.message].filter(
+      p => typeof p === "string" && p.trim()
+    );
     if (parts.length) return parts.join(": ");
   }
-  return String(text ?? "").trim().slice(0, 300) || null;
+  return (
+    String(text ?? "")
+      .trim()
+      .slice(0, 300) || null
+  );
 }
 
 /** One request to Unipile v2. Returns the parsed JSON object, or fails the request with a scrubbed reason. */
 async function v2(ctx, s, method, route, { query, json, label }) {
   const scrub = scrubber([s.key]);
   const url = new URL(s.base + route);
-  for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
+  for (const [k, v] of Object.entries(query ?? {}))
+    if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   const headers = { [KEY_HEADER]: s.key, accept: "application/json" };
   if (json !== undefined) headers["content-type"] = "application/json";
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   let res, text;
   try {
-    res = await fetch(url, { method, headers, body: json === undefined ? undefined : JSON.stringify(json), redirect: "error", /* provider-keys F1 */ signal: ctrl.signal });
+    res = await fetch(url, {
+      method,
+      headers,
+      body: json === undefined ? undefined : JSON.stringify(json),
+      redirect: "error",
+      /* provider-keys F1 */ signal: ctrl.signal
+    });
     text = await res.text();
   } catch (err) {
-    const why = ctrl.signal.aborted ? `no answer within ${TIMEOUT_MS} ms` : scrub(err?.cause?.message ?? err?.message ?? err);
+    const why = ctrl.signal.aborted
+      ? `no answer within ${TIMEOUT_MS} ms`
+      : scrub(err?.cause?.message ?? err?.message ?? err);
     console.error(`${LOG} req=${ctx.requestId} ${label}: Unipile unreachable: ${why}`);
     ctx.fail("unavailable", `Unipile could not be reached for ${label}: ${why}`);
   } finally {
     clearTimeout(timer);
   }
   let body = null;
-  try { body = text ? JSON.parse(text) : null; } catch { body = null; }
+  try {
+    body = text ? JSON.parse(text) : null;
+  } catch {
+    body = null;
+  }
   if (!res.ok) {
     const why = scrub(reason(body, text) ?? `status ${res.status} with an empty body`);
     console.error(`${LOG} req=${ctx.requestId} ${label}: Unipile answered ${res.status}: ${why}`);
-    ctx.fail(res.status === 401 || res.status >= 500 ? "unavailable" : "refused", `Unipile refused ${label} (${res.status}): ${why}`);
+    ctx.fail(
+      res.status === 401 || res.status >= 500 ? "unavailable" : "refused",
+      `Unipile refused ${label} (${res.status}): ${why}`
+    );
   }
-  if (!body || typeof body !== "object") ctx.fail("internal", `Unipile answered ${label} with a body that is not a JSON object`);
+  if (!body || typeof body !== "object")
+    ctx.fail("internal", `Unipile answered ${label} with a body that is not a JSON object`);
   return body;
 }
 
-const iso = (v) => { const ms = Date.parse(String(v ?? "")); return Number.isNaN(ms) ? null : new Date(ms).toISOString(); };
+const iso = v => {
+  const ms = Date.parse(String(v ?? ""));
+  return Number.isNaN(ms) ? null : new Date(ms).toISOString();
+};
 
 /** One v2 Account -> what the screen shows. Nothing else of the account leaves this function. */
 export function mapAccount(a) {
@@ -124,7 +175,7 @@ export function mapAccount(a) {
     provider: typeof a?.provider === "string" ? a.provider.toUpperCase() : null,
     name: typeof a?.name === "string" ? a.name : null,
     status: STATUS[st] ?? "unknown",
-    since: iso(a?.created_at),
+    since: iso(a?.created_at)
   };
 }
 
@@ -135,8 +186,15 @@ function redirectOf(ctx, env = process.env) {
   const set = typeof env[REDIRECT_VAR] === "string" ? env[REDIRECT_VAR].trim() : "";
   if (set) return set;
   const h = ctx.req?.headers ?? {};
-  const host = String(h["x-forwarded-host"] ?? h.host ?? "").split(",")[0].trim() || "localhost:5173";
-  const proto = !LOCAL_HOST.test(host) ? "https" : String(h["x-forwarded-proto"] ?? "").split(",")[0].trim() || (ctx.url?.protocol ? ctx.url.protocol.replace(":", "") : "http");
+  const host =
+    String(h["x-forwarded-host"] ?? h.host ?? "")
+      .split(",")[0]
+      .trim() || "localhost:5173";
+  const proto = !LOCAL_HOST.test(host)
+    ? "https"
+    : String(h["x-forwarded-proto"] ?? "")
+        .split(",")[0]
+        .trim() || (ctx.url?.protocol ? ctx.url.protocol.replace(":", "") : "http");
   return `${proto}://${host}/app/ui/index.html?view=o01-connections`;
 }
 
@@ -144,32 +202,39 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/unipile/accounts",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await person(ctx);
       const s = await settings(ctx);
       const out = [];
       for (let page = 0; page < MAX_PAGES; page++) {
-        const body = await v2(ctx, s, "GET", "/accounts/", { query: { limit: PAGE, offset: page * PAGE }, label: "the account list" });
+        const body = await v2(ctx, s, "GET", "/accounts/", {
+          query: { limit: PAGE, offset: page * PAGE },
+          label: "the account list"
+        });
         if (!Array.isArray(body.data)) ctx.fail("internal", "Unipile answered the account list without data");
-        out.push(...body.data.map(mapAccount).filter((a) => a.id));
+        out.push(...body.data.map(mapAccount).filter(a => a.id));
         if (body.has_more !== true || body.data.length === 0) break;
       }
       return { accounts: out };
-    },
+    }
   },
   {
     method: "POST",
     path: "/api/v3/unipile/connect",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await person(ctx);
       const b = await ctx.readJson();
       const provider = PROVIDERS[String(b?.provider ?? "")];
       if (!provider) ctx.fail("invalid", `provider must be one of ${Object.keys(PROVIDERS).join(", ")}`, "provider");
       const s = await settings(ctx);
       const expiresAt = new Date(Date.now() + LINK_MINUTES * 60000).toISOString();
-      const body = await v2(ctx, s, "POST", "/auth/link", { json: { providers: [provider], expires_on: expiresAt, redirect_uri: redirectOf(ctx) }, label: "the LinkedIn sign-in link" });
-      if (typeof body.link !== "string" || !/^https:\/\//.test(body.link)) ctx.fail("internal", "Unipile answered the LinkedIn sign-in link without a link");
+      const body = await v2(ctx, s, "POST", "/auth/link", {
+        json: { providers: [provider], expires_on: expiresAt, redirect_uri: redirectOf(ctx) },
+        label: "the LinkedIn sign-in link"
+      });
+      if (typeof body.link !== "string" || !/^https:\/\//.test(body.link))
+        ctx.fail("internal", "Unipile answered the LinkedIn sign-in link without a link");
       return { url: body.link, expiresAt };
-    },
-  },
+    }
+  }
 ];

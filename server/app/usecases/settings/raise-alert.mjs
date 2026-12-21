@@ -17,14 +17,21 @@ import { isoSeconds } from "./clock.mjs";
 
 export async function raiseAlert(db, input, { publish, timeZone = DEFAULT_TIME_ZONE }) {
   const alert = alertSchema.parse({
-    id: input.id ?? `alert-${randomUUID()}`, memberId: input.memberId, kind: input.kind, target: input.target,
-    read: false, at: isoSeconds(Date.parse(input.at)), sample: input.sample ?? false,
+    id: input.id ?? `alert-${randomUUID()}`,
+    memberId: input.memberId,
+    kind: input.kind,
+    target: input.target,
+    read: false,
+    at: isoSeconds(Date.parse(input.at)),
+    sample: input.sample ?? false
   });
-  const choice = await db.transaction(async (tx) => {
-    const { rows } = await tx.query("select alerts, quiet_hours from preference where member_id = $1", [alert.memberId]);
+  const choice = await db.transaction(async tx => {
+    const { rows } = await tx.query("select alerts, quiet_hours from preference where member_id = $1", [
+      alert.memberId
+    ]);
     await tx.query(
       "insert into alert (id, member_id, kind, target, read, at, sample) values ($1, $2, $3, $4, $5, $6, $7)",
-      [alert.id, alert.memberId, alert.kind, JSON.stringify(alert.target), alert.read, alert.at, alert.sample],
+      [alert.id, alert.memberId, alert.kind, JSON.stringify(alert.target), alert.read, alert.at, alert.sample]
     );
     return rows[0] ?? { alerts: DEFAULT_PREFERENCE.alerts, quietHours: DEFAULT_PREFERENCE.quietHours };
   });

@@ -11,7 +11,7 @@ export async function listBench({ db }, args) {
   try {
     const { rows } = await db.query(
       `select ${COLUMNS} from crm_record where kind = 'consultant' and lower(btrim(unit)) = lower($1) order by bench_end asc nulls last, name, id`,
-      [unit],
+      [unit]
     );
     return rows.map(toPerson);
   } catch (e) {

@@ -8,10 +8,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const APP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
-const read = (rel) => readFileSync(path.join(APP, rel), "utf8");
+const read = rel => readFileSync(path.join(APP, rel), "utf8");
 
 test("no People read names the table screen_change or the assistant's city filter", () => {
-  for (const rel of ["usecases/people/sql.mjs", "usecases/people/sql-candidate.mjs", "usecases/people/read-statement.mjs", "usecases/people/read-people.mjs"]) {
+  for (const rel of [
+    "usecases/people/sql.mjs",
+    "usecases/people/sql-candidate.mjs",
+    "usecases/people/read-statement.mjs",
+    "usecases/people/read-people.mjs"
+  ]) {
     const src = read(rel);
     assert.doesNotMatch(src, /screen_change/, `${rel} reads screen_change`);
     assert.doesNotMatch(src, /CITY_KEEP|APPLIED_CHANGE|appliedChange/, `${rel} keeps the assistant's city filter`);

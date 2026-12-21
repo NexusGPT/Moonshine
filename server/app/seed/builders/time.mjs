@@ -1,7 +1,7 @@
 /* Times of a state, all derived from one `now` (UTC). */
 
 /** ISO UTC with Z, seconds precision. */
-export const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
+export const iso = d => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
 export const plusMinutes = (now, m) => iso(new Date(now).getTime() + m * 60_000);
 export const daysAgo = (now, d) => plusMinutes(now, -d * 1440);
 /** Today (UTC date of now) at hh:mm UTC, never later than one minute before now. */
@@ -17,4 +17,4 @@ export function monthStart(now) {
   return iso(Math.min(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1, 0, 1), d.getTime()));
 }
 /** YYYY-MM-DD of a moment. */
-export const dayOf = (t) => iso(t).slice(0, 10);
+export const dayOf = t => iso(t).slice(0, 10);

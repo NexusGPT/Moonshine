@@ -22,7 +22,12 @@ const NO_ANSWER = "the database did not answer: check DATABASE_URL and that the 
 export default function create({ env = process.env, db = null } = {}) {
   let own = null;
   if (!db && env?.DATABASE_URL) {
-    own = new pg.Pool({ connectionString: env.DATABASE_URL, max: 2, connectionTimeoutMillis: 5_000, application_name: "scheduled-jobs-timer" });
+    own = new pg.Pool({
+      connectionString: env.DATABASE_URL,
+      max: 2,
+      connectionTimeoutMillis: 5_000,
+      application_name: "scheduled-jobs-timer"
+    });
     own.on("error", () => {}); // an idle connection that drops: the next statement opens another
   }
   const database = db ?? own;
@@ -38,14 +43,14 @@ export default function create({ env = process.env, db = null } = {}) {
         } catch {
           return { state: "failed", reason: NO_ANSWER };
         }
-      },
+      }
     },
-    start: (input) => timer.start(input),
+    start: input => timer.start(input),
     stop: () => timer.stop(),
     async close() {
       await timer.stop();
       if (own) await own.end();
       own = null;
-    },
+    }
   };
 }

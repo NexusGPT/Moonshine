@@ -65,4 +65,4 @@ When send() throws, the invitation is still made: the Team screen says the e-mai
 
 ## Prove it
 
-`npm run test:connector -- email <name>` prints one line per test, then `all pass` and the settings line to set. A connector with no key (off, or smtp before its password) answers `not-connected` to the contract run's send(): that line fails by design, and every other line passes. `node --test server/connectors/contract-tests/email.test.mjs` runs the kind's tests on the fixture and on the planted connector `server/connectors/fixtures/planted/email-wrong-shape/`.
+`pnpm run test:connector email <name>` prints one line per test, then `all pass` and the settings line to set. A connector with no key (off, or smtp before its password) answers `not-connected` to the contract run's send(): that line fails by design, and every other line passes. `node --test server/connectors/contract-tests/email.test.mjs` runs the kind's tests on the fixture and on the planted connector `server/connectors/fixtures/planted/email-wrong-shape/`.

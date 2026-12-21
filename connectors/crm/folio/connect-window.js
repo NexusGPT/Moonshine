@@ -4,7 +4,8 @@
 export default function mount(kit, ctx) {
   const frame = kit.frame({ title: "Connect Folio", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
   const words = document.createElement("p");
-  words.textContent = "Without a key, Folio answers from recorded invented replies and nothing leaves this machine. Type the key of your Folio to use it.";
+  words.textContent =
+    "Without a key, Folio answers from recorded invented replies and nothing leaves this machine. Type the key of your Folio to use it.";
   const key = kit.keyBox({ label: "Key of Folio", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

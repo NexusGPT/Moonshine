@@ -7,28 +7,46 @@ import fs from "node:fs";
 import path from "node:path";
 import vm from "node:vm";
 import { fileURLToPath } from "node:url";
+import { declarationsAfter } from "../../../scripts/lib/source-text.mjs";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function picker() {
   const win = { O01PLACES: [] };
-  const ctx = vm.createContext({ window: win, document: { addEventListener() {}, createElement: () => ({ setAttribute() {}, addEventListener() {}, style: {} }), body: { appendChild() {} } }, addEventListener() {}, setTimeout });
-  vm.runInContext(fs.readFileSync(path.join(HERE, "place-pick.js"), "utf8"), ctx);
+  const ctx = vm.createContext({
+    window: win,
+    document: {
+      addEventListener() {},
+      createElement: () => ({ setAttribute() {}, addEventListener() {}, style: {} }),
+      body: { appendChild() {} }
+    },
+    addEventListener() {},
+    setTimeout
+  });
+  vm.runInContext(scriptOf(path.join(HERE, "place-pick.js")), ctx);
   return win.O01PK;
 }
-const field = (value, exact) => ({ value, hasAttribute: (n) => exact && n === "data-o01pk-exact" });
+const field = (value, exact) => ({ value, hasAttribute: n => exact && n === "data-o01pk-exact" });
 
 test("a picked place is one value; typed text is cut at each comma or semicolon", () => {
   const PK = picker();
   assert.deepEqual(JSON.parse(JSON.stringify(PK.valuesOf(field("Ghent, Belgium", true)))), ["Ghent, Belgium"]);
-  assert.deepEqual(JSON.parse(JSON.stringify(PK.valuesOf(field("Ghent, Lyon; Bonn ", false)))), ["Ghent", "Lyon", "Bonn"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(PK.valuesOf(field("Ghent, Lyon; Bonn ", false)))), [
+    "Ghent",
+    "Lyon",
+    "Bonn"
+  ]);
   assert.deepEqual(JSON.parse(JSON.stringify(PK.valuesOf(field("  ", false)))), []);
 });
 
 test("every screen's Enter on a criteria field reads the picker's values, so New search's confirm view keeps a picked place whole too", () => {
   for (const f of ["screen.js", "screen-searches.js"]) {
     const src = fs.readFileSync(path.join(HERE, f), "utf8");
-    const enter = src.split("\n").filter((l) => /if \(e\.key !== "Enter"\) return; e\.preventDefault\(\); const vs = /.test(l));
+    const enter = declarationsAfter(src, "vs", ['if (e.key !== "Enter") return;', "e.preventDefault();"]);
     assert.ok(enter.length >= 1, `${f}: the criteria field's Enter`);
-    assert.ok(enter.every((l) => l.includes("window.O01PK.valuesOf(t)")), `${f}: a picked place is kept whole`);
+    assert.ok(
+      enter.every(l => l.includes("O01PK.valuesOf(t)")),
+      `${f}: a picked place is kept whole`
+    );
   }
 });

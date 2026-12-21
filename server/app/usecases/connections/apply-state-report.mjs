@@ -23,22 +23,38 @@ const EVENT_SQL = `insert into connection_event (id, connection_id, kind, reason
  * @param {{ publish: Function }} ports
  */
 export async function applyStateReport(db, report, { publish }) {
-  const { connectionId = null, messagingAccountId = null, storeAccountId = null, state, reason = null, at, expectMemberId = null } = report;
-  const result = await db.transaction(async (tx) => {
+  const {
+    connectionId = null,
+    messagingAccountId = null,
+    storeAccountId = null,
+    state,
+    reason = null,
+    at,
+    expectMemberId = null
+  } = report;
+  const result = await db.transaction(async tx => {
     const rows = connectionId
       ? (await tx.query(LOCK_BY_ID, [connectionId])).rows
       : (await tx.query(LOCK_BY_ACCOUNT, [messagingAccountId])).rows;
-    if (expectMemberId !== null && rows.some((r) => r.memberId !== expectMemberId)) return { rows, changed: [], refused: true };
+    if (expectMemberId !== null && rows.some(r => r.memberId !== expectMemberId))
+      return { rows, changed: [], refused: true };
     const changed = [];
     for (const row of rows) {
       await tx.query(UPDATE_SQL, [row.id, state, storeAccountId, at]);
       if (row.state === state) continue;
       const eventId = `cev-${randomUUID()}`;
-      await tx.query(EVENT_SQL, [eventId, row.id, state === "connected" ? "connected" : "stopped", state === "connected" ? null : reason, at]);
+      await tx.query(EVENT_SQL, [
+        eventId,
+        row.id,
+        state === "connected" ? "connected" : "stopped",
+        state === "connected" ? null : reason,
+        at
+      ]);
       changed.push({ connectionId: row.id, memberId: row.memberId, before: row.state, after: state, eventId });
     }
     return { rows, changed, refused: false };
   });
-  for (const c of result.changed) publish(c.memberId, { event: "connection.changed", payload: { connectionId: c.connectionId, state: c.after } });
+  for (const c of result.changed)
+    publish(c.memberId, { event: "connection.changed", payload: { connectionId: c.connectionId, state: c.after } });
   return result;
 }

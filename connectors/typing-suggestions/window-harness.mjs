@@ -12,9 +12,14 @@ import { JSDOM } from "jsdom";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 
-export async function mountWindow(file, { state = {}, answers = {}, kind = "typing-suggestions", name = path.basename(path.dirname(file)) } = {}) {
+export async function mountWindow(
+  file,
+  { state = {}, answers = {}, kind = "typing-suggestions", name = path.basename(path.dirname(file)) } = {}
+) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [], urls = [], done = [];
+  const calls = [],
+    urls = [],
+    done = [];
   dom.window.fetch = async (url, init) => {
     urls.push(url);
     const p = String(url).split("/").pop();
@@ -23,15 +28,23 @@ export async function mountWindow(file, { state = {}, answers = {}, kind = "typi
   };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(file).href);
-  dom.window.ConnectKit.open(mod, { kind, name, state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, { kind, name, state, brand: { colour: "#336699" }, done: a => done.push(a) });
   const doc = dom.window.document;
-  const settle = () => new Promise((ok) => setTimeout(ok, 0));
+  const settle = () => new Promise(ok => setTimeout(ok, 0));
   return {
-    doc, calls, urls, done,
+    doc,
+    calls,
+    urls,
+    done,
     text: () => doc.body.textContent,
     keyBoxes: doc.querySelectorAll(".ck-key").length,
-    typeKey: (v) => { doc.querySelector(".ck-key").value = v; },
-    pressTest: async () => { doc.querySelector(".ck-test").click(); for (let i = 0; i < 5; i++) await settle(); },
-    close: () => doc.querySelector(".ck-close").click(),
+    typeKey: v => {
+      doc.querySelector(".ck-key").value = v;
+    },
+    pressTest: async () => {
+      doc.querySelector(".ck-test").click();
+      for (let i = 0; i < 5; i++) await settle();
+    },
+    close: () => doc.querySelector(".ck-close").click()
   };
 }

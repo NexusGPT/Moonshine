@@ -51,10 +51,12 @@ export const READ_TRIES = 5;
 /** The replies left out, kept on the cursor's row so a person can see them: the last ones only. */
 export const LEFT_MAX = 50;
 const LOG = "[app:schedule] messaging events:";
-export const UNREAD = "A reply came that could not be read here: open the conversation on the network to read it, and stop the person if they ask.";
+export const UNREAD =
+  "A reply came that could not be read here: open the conversation on the network to read it, and stop the person if they ask.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
-const CONNECTION_SQL = "select id, member_id from connection where provider_account_id = $1 order by (product = 'LinkedIn') desc, id limit 1";
+const CONNECTION_SQL =
+  "select id, member_id from connection where provider_account_id = $1 order by (product = 'LinkedIn') desc, id limit 1";
 const PEOPLE_SQL = `select id from person where ${handleSql("profile_url")} = $1 order by id limit 2`;
 const PERSON_ID_SQL = "select 1 from person where id = $1";
 
@@ -68,21 +70,44 @@ async function senderOf(db, handle, docs, e, now) {
   if (rows.length > 1) return { why: "two people have its LinkedIn handle" };
   /* the identities at this handle, one per id: each person of the documents with it now, and each id a run record joined a campaign
      at it, only while the documents give that id no other handle now (an id that has another handle now is someone else) */
-  const { people, runs } = await docs(), ids = new Set();
+  const { people, runs } = await docs(),
+    ids = new Set();
   for (const [id, p] of people) if (!p.twice && handleOf(p) === handle) ids.add(id);
-  for (const seq of Object.keys(runs).filter(safeKey)) for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) {
-    if (handleOfValue(own(own(own(runs, seq), id), "to")) !== handle) continue;
-    const p = people.get(id), current = p && !p.twice ? handleOf(p) : null;
-    if (current && current !== handle) return { why: "the person who joined a campaign at its LinkedIn handle has another handle in the documents now" };
-    ids.add(id);
-  }
-  if (ids.size !== 1) return { why: ids.size ? "two people have its LinkedIn handle" : "no one known has its LinkedIn handle" };
+  for (const seq of Object.keys(runs).filter(safeKey))
+    for (const id of Object.keys(own(runs, seq) ?? {}).filter(safeKey)) {
+      if (handleOfValue(own(own(own(runs, seq), id), "to")) !== handle) continue;
+      const p = people.get(id),
+        current = p && !p.twice ? handleOf(p) : null;
+      if (current && current !== handle)
+        return {
+          why: "the person who joined a campaign at its LinkedIn handle has another handle in the documents now"
+        };
+      ids.add(id);
+    }
+  if (ids.size !== 1)
+    return { why: ids.size ? "two people have its LinkedIn handle" : "no one known has its LinkedIn handle" };
   const [id] = ids;
   if (people.get(id)?.twice) return { why: "two people share the id of the person at its LinkedIn handle" };
-  if ((await db.query(PERSON_ID_SQL, [id])).rows.length) return { why: "a person of another LinkedIn handle has the id of the person at it" };
+  if ((await db.query(PERSON_ID_SQL, [id])).rows.length)
+    return { why: "a person of another LinkedIn handle has the id of the person at it" };
   const name = str(e.from?.name).split(/\s+/);
-  return { id, newPerson: { id, firstName: name[0] ?? "", lastName: name.slice(1).join(" "), headline: null,
-    location: null, profileUrl: e.from.profileUrl, languages: [], experiences: [], education: [], notice: null, fetchedAt: now.toISOString(), sample: false } };
+  return {
+    id,
+    newPerson: {
+      id,
+      firstName: name[0] ?? "",
+      lastName: name.slice(1).join(" "),
+      headline: null,
+      location: null,
+      profileUrl: e.from.profileUrl,
+      languages: [],
+      experiences: [],
+      education: [],
+      notice: null,
+      fetchedAt: now.toISOString(),
+      sample: false
+    }
+  };
 }
 
 /** One reply: { written, refused } or { left: why }. An error of the Inbox's own (a reply it refuses) leaves the reply out. */
@@ -94,10 +119,20 @@ async function reply(db, publish, e, docs, now) {
   const who = await senderOf(db, handle, docs, e, now);
   if (who.why) return { left: who.why };
   try {
-    const r = await receiveMessage({ db, publish }, {
-      connectionId: conn.id, providerMessageId: e.messageId, channel: "LinkedIn", text: e.text, at: e.at,
-      personId: who.id, newPerson: who.newPerson, sourceKind: null, sample: false,
-    });
+    const r = await receiveMessage(
+      { db, publish },
+      {
+        connectionId: conn.id,
+        providerMessageId: e.messageId,
+        channel: "LinkedIn",
+        text: e.text,
+        at: e.at,
+        personId: who.id,
+        newPerson: who.newPerson,
+        sourceKind: null,
+        sample: false
+      }
+    );
     await keepServiceThread(db, r.threadId, { threadId: e.threadId, accountId: e.accountId });
     if (e.optOut) await closeThread({ db, publish }, { memberId: conn.memberId, threadId: r.threadId, refused: true });
     return { written: r.written, refused: e.optOut };
@@ -114,35 +149,43 @@ const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) ? o[k] 
     (sequence-campaigns.mjs). How many records were stopped. */
 async function saidNo(db, messaging, handle) {
   if (!handle) return 0;
-  let stopped = 0, out = [];
-  await updateDoc(db, KEY, (V) => {
+  let stopped = 0,
+    out = [];
+  await updateDoc(db, KEY, V => {
     const runs = own(inner(V), "runs") ?? {};
-    stopped = 0; out = [];
+    stopped = 0;
+    out = [];
     for (const seq of Object.keys(runs).filter(safeKey)) {
-      const people = own(runs, seq), campaign = own(own(people, CAMPAIGN), "campaign");
+      const people = own(runs, seq),
+        campaign = own(own(people, CAMPAIGN), "campaign");
       for (const id of Object.keys(people ?? {}).filter(safeKey)) {
         const r = own(people, id);
         if (!r || r.stopped === "said no" || handleOfValue(r.to) !== handle) continue;
-        r.stopped = "said no"; stopped++;
-        if (typeof r.enrolment === "string" && typeof campaign === "string") out.push({ seq, id, campaign, enrolment: r.enrolment });
+        r.stopped = "said no";
+        stopped++;
+        if (typeof r.enrolment === "string" && typeof campaign === "string")
+          out.push({ seq, id, campaign, enrolment: r.enrolment });
       }
     }
     return stopped ? V : null;
   });
-  if (typeof messaging.removePerson === "function") for (const x of out) await messaging.removePerson({ campaignId: x.campaign, personId: x.enrolment });
+  if (typeof messaging.removePerson === "function")
+    for (const x of out) await messaging.removePerson({ campaignId: x.campaign, personId: x.enrolment });
   return stopped;
 }
 /** The campaign's moves of one page on the run records of x.sequences, in one write: the number of people it named. */
 async function moved(db, events) {
   if (!events.length) return 0;
   let named = 0;
-  await updateDoc(db, KEY, (V) => {
-    const D = inner(V), runs = own(D, "runs") ?? {};
+  await updateDoc(db, KEY, V => {
+    const D = inner(V),
+      runs = own(D, "runs") ?? {};
     named = 0;
     for (const e of events) {
-      const seq = Object.keys(runs).find((k) => safeKey(k) && own(own(runs, k), CAMPAIGN)?.campaign === e.campaignId);
-      const people = seq && own(runs, seq), person = people && Object.keys(people).find((k) => safeKey(k) && own(people, k)?.enrolment === e.personId);
-      const s = person && (Array.isArray(D.list) ? D.list : []).find((x) => x && x.id === seq);
+      const seq = Object.keys(runs).find(k => safeKey(k) && own(own(runs, k), CAMPAIGN)?.campaign === e.campaignId);
+      const people = seq && own(runs, seq),
+        person = people && Object.keys(people).find(k => safeKey(k) && own(people, k)?.enrolment === e.personId);
+      const s = person && (Array.isArray(D.list) ? D.list : []).find(x => x && x.id === seq);
       if (!s) continue;
       named++;
       applyMove(s, own(people, person), e);
@@ -158,16 +201,23 @@ async function moved(db, events) {
  * @returns {Promise<{ ok: boolean, note: string }>}
  */
 export async function runMessagingEvents({ db, messaging, publish = streamPublish, now = new Date() }) {
-  if (typeof messaging?.events !== "function") return { ok: true, note: "the messaging connector has no events to read" };
+  if (typeof messaging?.events !== "function")
+    return { ok: true, note: "the messaging connector has no events to read" };
   const kept = await readDoc(db, CURSOR_KEY);
   let after = typeof kept?.value?.after === "string" ? kept.value.after : undefined;
   const tries = kept?.value?.tries && typeof kept.value.tries === "object" ? kept.value.tries : {};
   const n = { replies: 0, refused: 0, accounts: 0, people: 0, left: 0, other: 0, unread: 0 };
-  if (typeof messaging.readSignInLink === "function") n.accounts += await resumeSignIns(db, messaging, { publish, now });
+  if (typeof messaging.readSignInLink === "function")
+    n.accounts += await resumeSignIns(db, messaging, { publish, now });
   /* the sequences' people and run records, read once a run and only when a reply needs them */
   let read = null;
-  const docs = () => (read ??= (async () => ({ people: await peopleOf(db), runs: own(inner((await readDoc(db, KEY))?.value), "runs") ?? {} }))());
-  const wasLeft = Array.isArray(kept?.value?.left) ? kept.value.left : [], leftOut = [];
+  const docs = () =>
+    (read ??= (async () => ({
+      people: await peopleOf(db),
+      runs: own(inner((await readDoc(db, KEY))?.value), "runs") ?? {}
+    }))());
+  const wasLeft = Array.isArray(kept?.value?.left) ? kept.value.left : [],
+    leftOut = [];
   const leave = (e, why) => {
     n.left++;
     leftOut.push({ id: e.id, at: e.at, threadId: e.threadId ?? null, accountId: e.accountId ?? null, why });
@@ -175,21 +225,36 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
   };
   for (let page = 0; page < PAGES; page++) {
     const got = await messaging.events(after ? { after } : {});
-    const moves = got.events.filter((e) => e.type === "campaign-person"), named = await moved(db, moves);
-    n.people += named; n.other += moves.length - named;
+    const moves = got.events.filter(e => e.type === "campaign-person"),
+      named = await moved(db, moves);
+    n.people += named;
+    n.other += moves.length - named;
     let stop = null;
     for (const [i, e] of got.events.entries()) {
       if (e.type === "reply-unread") {
         const t = (Object.hasOwn(tries, e.id) ? Number(tries[e.id]) || 0 : 0) + 1;
-        if (t < READ_TRIES) { stop = { i, tries: { [e.id]: t } }; n.unread++; break; }
+        if (t < READ_TRIES) {
+          stop = { i, tries: { [e.id]: t } };
+          n.unread++;
+          break;
+        }
         const r = await reply(db, publish, { ...e, text: UNREAD, optOut: false }, docs, now);
         if (r.left) leave(e, r.left);
         if (r.written) n.replies++;
         continue;
       }
       if (e.type === "account") {
-        if (e.linkId && e.state === "connected") n.accounts += (await linkUsed(db, { linkId: e.linkId, accountId: e.accountId, at: e.at }, { publish }))?.changed.length ?? 0;
-        n.accounts += (await applyStateReport(db, { messagingAccountId: e.accountId, state: e.state, reason: e.reason, at: e.at }, { publish })).changed.length;
+        if (e.linkId && e.state === "connected")
+          n.accounts +=
+            (await linkUsed(db, { linkId: e.linkId, accountId: e.accountId, at: e.at }, { publish }))?.changed.length ??
+            0;
+        n.accounts += (
+          await applyStateReport(
+            db,
+            { messagingAccountId: e.accountId, state: e.state, reason: e.reason, at: e.at },
+            { publish }
+          )
+        ).changed.length;
       } else if (e.type === "reply") {
         if (e.optOut) await saidNo(db, messaging, handleOfValue(e.from?.profileUrl));
         const r = await reply(db, publish, e, docs, now);
@@ -202,10 +267,22 @@ export async function runMessagingEvents({ db, messaging, publish = streamPublis
     const next = !stop ? got.after : stop.i > 0 ? got.events[stop.i - 1].id : after;
     if ((next && next !== after) || stop) {
       after = next || after;
-      const left = [...wasLeft.filter((x) => !leftOut.some((y) => y.id === x?.id)), ...leftOut].slice(-LEFT_MAX);
-      await db.query(PUT, [CURSOR_KEY, JSON.stringify({ after: after ?? null, at: now.toISOString(), ...(stop ? { tries: stop.tries } : {}), ...(left.length ? { left } : {}) }), JOB_WRITER]);
+      const left = [...wasLeft.filter(x => !leftOut.some(y => y.id === x?.id)), ...leftOut].slice(-LEFT_MAX);
+      await db.query(PUT, [
+        CURSOR_KEY,
+        JSON.stringify({
+          after: after ?? null,
+          at: now.toISOString(),
+          ...(stop ? { tries: stop.tries } : {}),
+          ...(left.length ? { left } : {})
+        }),
+        JOB_WRITER
+      ]);
     }
     if (stop || !got.more) break;
   }
-  return { ok: true, note: `${n.replies} replies in the Inbox (${n.refused} asked not to be contacted), ${n.accounts} accounts changed, ${n.people} people of campaigns moved; left as they are: ${n.left} replies of no one known, ${n.other} other events${n.unread ? `; a reply not read yet: read again at the next tick` : ""}` };
+  return {
+    ok: true,
+    note: `${n.replies} replies in the Inbox (${n.refused} asked not to be contacted), ${n.accounts} accounts changed, ${n.people} people of campaigns moved; left as they are: ${n.left} replies of no one known, ${n.other} other events${n.unread ? `; a reply not read yet: read again at the next tick` : ""}`
+  };
 }

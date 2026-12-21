@@ -32,7 +32,15 @@ import { resolveCaller } from "../../identity/caller.mjs";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/errors.mjs";
 import { MAX_PAGE, SOON_DAYS } from "../../../../src/contracts/crm-connector.mjs";
-import { readNeeds, readNeed, readPeople, readPerson, readHistory, readClients, readTeam } from "../../../../src/contracts/crm-connector.mjs";
+import {
+  readNeeds,
+  readNeed,
+  readPeople,
+  readPerson,
+  readHistory,
+  readClients,
+  readTeam
+} from "../../../../src/contracts/crm-connector.mjs";
 import { needKey, personKey } from "../../../../src/contracts/crm-connector.mjs";
 
 const MODE_REAL = "real";
@@ -42,7 +50,7 @@ const BASE = "/api/v3/crm";
 export const REASONS = Object.freeze({
   notWired: "no CRM is connected",
   failed: "The CRM did not answer",
-  notFound: "The CRM does not hold this record",
+  notFound: "The CRM does not hold this record"
 });
 /** A missing setting of the firm's tool client: its message names variables only, so the screen may show it. */
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;
@@ -61,13 +69,15 @@ function listRequest(ctx, b, choice) {
   const out = {};
   if (choice) {
     const [field, values] = choice;
-    if (!values.includes(b[field])) ctx.fail("invalid", `${field} is ${values.map((v) => `"${v}"`).join(" or ")}`, field);
+    if (!values.includes(b[field])) ctx.fail("invalid", `${field} is ${values.map(v => `"${v}"`).join(" or ")}`, field);
     out[field] = b[field];
   }
   if (b.q !== undefined && b.q !== null && typeof b.q !== "string") ctx.fail("invalid", "q is a text", "q");
-  if (typeof b.q === "string" && b.q.length > CRM_LIMITS.qChars) ctx.fail("invalid", `q is at most ${CRM_LIMITS.qChars} characters`, "q");
+  if (typeof b.q === "string" && b.q.length > CRM_LIMITS.qChars)
+    ctx.fail("invalid", `q is at most ${CRM_LIMITS.qChars} characters`, "q");
   const page = b.page === undefined || b.page === null ? 1 : b.page;
-  if (!Number.isInteger(page) || page < 1 || page > CRM_LIMITS.maxPage) ctx.fail("invalid", `page is a whole number from 1 to ${CRM_LIMITS.maxPage}`, "page");
+  if (!Number.isInteger(page) || page < 1 || page > CRM_LIMITS.maxPage)
+    ctx.fail("invalid", `page is a whole number from 1 to ${CRM_LIMITS.maxPage}`, "page");
   out.q = typeof b.q === "string" && b.q.trim() ? b.q.trim() : null;
   out.page = page;
   return out;
@@ -78,7 +88,8 @@ function peopleRequest(ctx, b) {
   const out = listRequest(ctx, b, ["kind", ["candidates", "bench", "soon", "bench-soon"]]);
   if (out.kind !== "soon" && out.kind !== "bench-soon") return out;
   const w = b.withinDays === undefined || b.withinDays === null ? SOON_DAYS.default : b.withinDays;
-  if (!Number.isInteger(w) || w < SOON_DAYS.min || w > SOON_DAYS.max) ctx.fail("invalid", `withinDays is a whole number from ${SOON_DAYS.min} to ${SOON_DAYS.max}`, "withinDays");
+  if (!Number.isInteger(w) || w < SOON_DAYS.min || w > SOON_DAYS.max)
+    ctx.fail("invalid", `withinDays is a whole number from ${SOON_DAYS.min} to ${SOON_DAYS.max}`, "withinDays");
   return { ...out, withinDays: w };
 }
 
@@ -86,7 +97,10 @@ function peopleRequest(ctx, b) {
     start (CRM_MODE="real", src/contracts/crm-connector.mjs); any other start has none: available false, "no CRM is connected". */
 function source() {
   const mode = MODE_REAL;
-  const execute = crmMode() === "real" ? wiredCrmExecute() : null; /* only the firm's real-CRM start asks a live CRM: no call otherwise */
+  const execute =
+    crmMode() === "real"
+      ? wiredCrmExecute()
+      : null; /* only the firm's real-CRM start asks a live CRM: no call otherwise */
   if (!execute) return { mode, stop: { mode, available: false, reason: REASONS.notWired } };
   return { mode, deps: { execute, now: () => new Date() } };
 }
@@ -99,9 +113,12 @@ async function guarded(ctx, name, mode, run) {
     if (e instanceof CrmAdapterError && e.code === "invalid") ctx.fail("invalid", e.message, e.field ?? null);
     const code = e instanceof CrmAdapterError ? e.code : "internal";
     console.error(`${LOG} req=${ctx.requestId} ${name}: not available (${code})`);
-    const reason = code === "not-found" ? REASONS.notFound
-      : code === "unavailable" && NOT_SET_UP_RE.test(e.message) ? e.message
-      : REASONS.failed;
+    const reason =
+      code === "not-found"
+        ? REASONS.notFound
+        : code === "unavailable" && NOT_SET_UP_RE.test(e.message)
+          ? e.message
+          : REASONS.failed;
     return { mode, available: false, reason };
   }
 }
@@ -111,13 +128,13 @@ function dataRoute(method, sub, name, read) {
   return {
     method,
     path: `${BASE}/${sub}`,
-    handler: async (ctx) => {
+    handler: async ctx => {
       const who = await caller(ctx);
       const req = method === "POST" ? await read.request(ctx, await ctx.readJson()) : read.request(ctx);
       const s = source();
       if (s.stop) return s.stop;
       return guarded(ctx, name, s.mode, () => read.run(s.deps, req, who));
-    },
+    }
   };
 }
 
@@ -137,38 +154,38 @@ export const routes = [
   {
     method: "GET",
     path: BASE,
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const s = source();
       return s.stop ?? { mode: s.mode, available: true, reason: null };
-    },
+    }
   },
   dataRoute("POST", "needs", "needs", {
     request: (ctx, b) => listRequest(ctx, b, ["state", ["open", "all"]]),
-    run: async (deps, req) => readNeeds(deps, req),
+    run: async (deps, req) => readNeeds(deps, req)
   }),
   dataRoute("GET", "need", "need", {
-    request: (ctx) => idOf(ctx, needKey),
-    run: async (deps, id) => ({ need: await readNeed(deps, id) }),
+    request: ctx => idOf(ctx, needKey),
+    run: async (deps, id) => ({ need: await readNeed(deps, id) })
   }),
   dataRoute("POST", "people", "people", {
     request: (ctx, b) => peopleRequest(ctx, b),
-    run: async (deps, req) => readPeople(deps, req),
+    run: async (deps, req) => readPeople(deps, req)
   }),
   dataRoute("GET", "person", "person", {
-    request: (ctx) => idOf(ctx, personKey),
-    run: async (deps, id) => ({ person: await readPerson(deps, id) }),
+    request: ctx => idOf(ctx, personKey),
+    run: async (deps, id) => ({ person: await readPerson(deps, id) })
   }),
   dataRoute("GET", "history", "history", {
-    request: (ctx) => idOf(ctx, personKey),
-    run: async (deps, id) => ({ history: await readHistory(deps, id) }),
+    request: ctx => idOf(ctx, personKey),
+    run: async (deps, id) => ({ history: await readHistory(deps, id) })
   }),
   dataRoute("POST", "clients", "clients", {
     request: (ctx, b) => listRequest(ctx, b, null),
-    run: async (deps, req) => readClients(deps, req),
+    run: async (deps, req) => readClients(deps, req)
   }),
   dataRoute("GET", "team", "team", {
     request: () => null,
-    run: async (deps, _req, who) => readTeam(deps, { callerEmail: who.email ?? null }),
-  }),
+    run: async (deps, _req, who) => readTeam(deps, { callerEmail: who.email ?? null })
+  })
 ];

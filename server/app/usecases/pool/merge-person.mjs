@@ -27,38 +27,60 @@ const INSERT_SQL = `insert into person_merge (id, winner_person_id, merged_perso
   values ($1, $2, $3, $4, $5, $6, false, $7)`;
 
 export async function mergePerson(tx, { memberId, input, now }) {
-  const bad = input.factsKept.filter((f) => !MERGE_FACTS.includes(f));
+  const bad = input.factsKept.filter(f => !MERGE_FACTS.includes(f));
   if (bad.length) throw new PoolRefusal("invalid", `unknown fact: ${bad.join(", ")}`, "factsKept");
-  if (input.winnerPersonId === input.mergedPersonId) throw new PoolRefusal("invalid", "a merge needs two different records", "mergedPersonId");
+  if (input.winnerPersonId === input.mergedPersonId)
+    throw new PoolRefusal("invalid", "a merge needs two different records", "mergedPersonId");
 
   const already = (await tx.query(TAKEN_SQL, [input.mergedPersonId, input.winnerPersonId])).rows[0];
-  if (already) throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
+  if (already)
+    throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
   const winner = await resolvePoolPerson(tx, input.winnerPersonId, now);
-  if (!winner) throw new PoolRefusal("not-found", `nobody in the pool has the id ${input.winnerPersonId}`, "winnerPersonId");
+  if (!winner)
+    throw new PoolRefusal("not-found", `nobody in the pool has the id ${input.winnerPersonId}`, "winnerPersonId");
   const merged = await resolvePoolPerson(tx, input.mergedPersonId, now);
-  if (!merged) throw new PoolRefusal("not-found", `nobody in the pool has the id ${input.mergedPersonId}`, "mergedPersonId");
-  if (winner.personId === merged.personId) throw new PoolRefusal("conflict", "these two records are already one person", "mergedPersonId");
+  if (!merged)
+    throw new PoolRefusal("not-found", `nobody in the pool has the id ${input.mergedPersonId}`, "mergedPersonId");
+  if (winner.personId === merged.personId)
+    throw new PoolRefusal("conflict", "these two records are already one person", "mergedPersonId");
 
-  if (winner.crmId && merged.crmId) throw new PoolRefusal("refused", "both records are CRM records: merge them in CRM", "mergedPersonId");
-  if (merged.crmId) throw new PoolRefusal("refused", "CRM is the record of truth: keep the CRM record and merge the other into it", "winnerPersonId");
+  if (winner.crmId && merged.crmId)
+    throw new PoolRefusal("refused", "both records are CRM records: merge them in CRM", "mergedPersonId");
+  if (merged.crmId)
+    throw new PoolRefusal(
+      "refused",
+      "CRM is the record of truth: keep the CRM record and merge the other into it",
+      "winnerPersonId"
+    );
   if (winner.crmId) {
-    const locked = input.factsKept.filter((f) => CRM_FACTS.includes(f));
-    if (locked.length) throw new PoolRefusal("refused", `CRM wins for ${locked.join(", ")}: this fact comes from CRM`, "factsKept");
+    const locked = input.factsKept.filter(f => CRM_FACTS.includes(f));
+    if (locked.length)
+      throw new PoolRefusal("refused", `CRM wins for ${locked.join(", ")}: this fact comes from CRM`, "factsKept");
   }
 
   const taken = (await tx.query(TAKEN_SQL, [merged.personId, winner.personId])).rows[0];
-  if (taken) throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
+  if (taken)
+    throw new PoolRefusal("conflict", "one of these records is already merged into another person", "mergedPersonId");
 
   const sample = (await tx.query(SAMPLE_SQL, [[winner.personId, merged.personId]])).rows[0].sample ?? true;
   const mergeId = `merge-${randomUUID()}`;
   const factsKept = [...new Set(input.factsKept)];
-  await tx.query(INSERT_SQL, [mergeId, winner.personId, merged.personId, JSON.stringify(factsKept), memberId, now, sample]);
+  await tx.query(INSERT_SQL, [
+    mergeId,
+    winner.personId,
+    merged.personId,
+    JSON.stringify(factsKept),
+    memberId,
+    now,
+    sample
+  ]);
   return {
     mergeId,
     changes: [
-      ...winner.created, ...merged.created,
+      ...winner.created,
+      ...merged.created,
       { record: "person-merge", id: mergeId, field: "mergedPersonId", before: null, after: merged.personId },
-      { record: "person-merge", id: mergeId, field: "winnerPersonId", before: null, after: winner.personId },
-    ],
+      { record: "person-merge", id: mergeId, field: "winnerPersonId", before: null, after: winner.personId }
+    ]
   };
 }

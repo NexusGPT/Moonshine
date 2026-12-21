@@ -18,13 +18,19 @@ export async function createNeed({ db, memberId, input, publish, now }) {
   const clientId = input.clientId ?? null;
   const { rows } = await db.query(CHECK_SQL, [memberId, clientId, input.clientText]);
   const check = rows[0];
-  if (clientId !== null && check.clients === 0) throw new NeedActionError("not-found", `no client has the id "${clientId}"`, "clientId");
+  if (clientId !== null && check.clients === 0)
+    throw new NeedActionError("not-found", `no client has the id "${clientId}"`, "clientId");
   if (check.duplicate) throw new NeedActionError("conflict", DUPLICATE_MESSAGE, "clientText");
   const id = `need-${randomUUID()}`;
   const at = isoNow(now);
-  await db.transaction((tx) => tx.query(INSERT_SQL, [id, input.clientText, clientId, check.unit ?? null, memberId, at]));
+  await db.transaction(tx => tx.query(INSERT_SQL, [id, input.clientText, clientId, check.unit ?? null, memberId, at]));
   return actionDone({
-    action: "create-need", at, record: "need", id, memberId, publish,
-    changes: [change("need", id, "clientText", null, input.clientText), change("need", id, "clientId", null, clientId)],
+    action: "create-need",
+    at,
+    record: "need",
+    id,
+    memberId,
+    publish,
+    changes: [change("need", id, "clientText", null, input.clientText), change("need", id, "clientId", null, clientId)]
   });
 }

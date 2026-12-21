@@ -13,7 +13,8 @@ async function handler(ctx) {
   const raw = ctx.query.get("q") ?? "";
   if (raw.length > MAX_QUERY) ctx.fail("invalid", `the search text holds at most ${MAX_QUERY} characters`, "q");
   const scopeParam = ctx.query.get("scope");
-  if (scopeParam !== null && !PALETTE_SCOPES.includes(scopeParam)) ctx.fail("invalid", `scope is one of ${PALETTE_SCOPES.join(", ")}`, "scope");
+  if (scopeParam !== null && !PALETTE_SCOPES.includes(scopeParam))
+    ctx.fail("invalid", `scope is one of ${PALETTE_SCOPES.join(", ")}`, "scope");
   const { text, scope } = readQuery(raw, scopeParam ?? undefined);
   const data = await searchPalette({ db: ctx.db, memberId, text, scope });
   return screenRead(ctx, "palette", paletteReadSchema, data);

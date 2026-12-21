@@ -6,7 +6,10 @@
    the route file passes the real lazy import of server/app/seed/index.mjs. */
 
 import {
-  twinSignInRequestSchema, twinSignInResponseSchema, twinResetRequestSchema, twinResetResponseSchema,
+  twinSignInRequestSchema,
+  twinSignInResponseSchema,
+  twinResetRequestSchema,
+  twinResetResponseSchema
 } from "../../../src/contracts/index.mjs";
 import { ApiError } from "../router.mjs";
 import { TWIN_PATHS, ACCESS_MEMBER, ACCESS_NO_ACCESS, SEED_MODULE } from "./constants.mjs";
@@ -50,10 +53,19 @@ export function createTwinRoutes({ importSeed }) {
     let memberId = null;
     if (person.inGroup) {
       const { member } = await readPersonByIdentity(ctx.db, person.id);
-      if (!member) ctx.fail("not-found", `no member row with Nexus identity ${person.id}: load a state with POST ${TWIN_PATHS.reset} first`, "identity");
+      if (!member)
+        ctx.fail(
+          "not-found",
+          `no member row with Nexus identity ${person.id}: load a state with POST ${TWIN_PATHS.reset} first`,
+          "identity"
+        );
       memberId = member.id;
     }
-    const body = twinSignInResponseSchema.parse({ identity: person.id, access: person.inGroup ? ACCESS_MEMBER : ACCESS_NO_ACCESS, memberId });
+    const body = twinSignInResponseSchema.parse({
+      identity: person.id,
+      access: person.inGroup ? ACCESS_MEMBER : ACCESS_NO_ACCESS,
+      memberId
+    });
     ctx.res.setHeader("set-cookie", twinSessionCookie(person.id));
     return body;
   }
@@ -78,6 +90,6 @@ export function createTwinRoutes({ importSeed }) {
   return [
     { method: "GET", path: TWIN_PATHS.identities, handler: identities, twin: true },
     { method: "POST", path: TWIN_PATHS.signIn, handler: signIn, twin: true },
-    { method: "POST", path: TWIN_PATHS.reset, handler: reset, twin: true },
+    { method: "POST", path: TWIN_PATHS.reset, handler: reset, twin: true }
   ];
 }

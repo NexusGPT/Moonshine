@@ -22,10 +22,11 @@ import { personOfHeaders } from "./lib/edge.mjs";
 export const BEHIND_EDGE_VAR = "MOONSHINE_BEHIND_NEXUS_EDGE";
 /** The app's public address (server/app/usecases/connections/constants.mjs PUBLIC_URL_VAR). */
 export const PUBLIC_URL_VAR = "APP_PUBLIC_URL";
-export const PASSWORD_REASON = "this copy is hosted on Nexus: sign in through Nexus at this app's own address; no password is checked here";
+export const PASSWORD_REASON =
+  "this copy is hosted on Nexus: sign in through Nexus at this app's own address; no password is checked here";
 export const OFF_EDGE_REASON = `this copy is not marked as behind the Nexus edge: set ${BEHIND_EDGE_VAR}=1 on a copy every request of which comes through the edge, then restart`;
 
-const behindEdge = (env) => String(env?.[BEHIND_EDGE_VAR] ?? "").trim() === "1";
+const behindEdge = env => String(env?.[BEHIND_EDGE_VAR] ?? "").trim() === "1";
 
 /** The public address as an origin, or null when unset or not an http(s) address. */
 function publicOrigin(env) {
@@ -46,14 +47,18 @@ export default function create({ env = process.env } = {}) {
     connect: {
       async test() {
         return behindEdge(env) ? { state: "connected" } : { state: "failed", reason: OFF_EDGE_REASON };
-      },
+      }
     },
 
     async start({ returnTo }) {
       const origin = publicOrigin(env);
       if (!origin) return { kind: "form" };
       let url;
-      try { url = new URL(String(returnTo ?? "/"), origin); } catch { url = null; }
+      try {
+        url = new URL(String(returnTo ?? "/"), origin);
+      } catch {
+        url = null;
+      }
       // Never another site: a returnTo such as "//elsewhere" resolves to another origin and is dropped.
       return { kind: "redirect", url: url && url.origin === origin ? url.href : origin + "/" };
     },
@@ -70,6 +75,6 @@ export default function create({ env = process.env } = {}) {
       if (!behindEdge(env)) return null;
       const p = personOfHeaders(nodeHeaders);
       return p ? { ...p, administrator: false } : null;
-    },
+    }
   };
 }

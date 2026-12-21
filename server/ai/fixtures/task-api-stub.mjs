@@ -26,19 +26,56 @@ import http from "node:http";
 
 const API = "/api/public/v1";
 const PROVIDERS = ["OPEN_AI", "ANTHROPIC", "GOOGLE_AI", "KIMI", "JEV"];
-const REASONING = ["minimal", "low", "medium", "high", "xhigh", "max", "fast", "detailed", "extended", "dynamic", "none"];
-const CREATE_FIELDS = ["name", "kind", "description", "modelName", "modelProvider", "customModelId", "prompt", "temperature", "reasoningLevel", "inputFormat", "outputFormat", "multimodal", "allowDuplicate", "fewShots", "generation"];
-const GENERATION_FIELDS = ["multimodal", "prompt", "expectedInput", "jsonInputSchema", "expectedOutput", "jsonOutputSchema", "documentTemplateId"];
+const REASONING = [
+  "minimal",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+  "fast",
+  "detailed",
+  "extended",
+  "dynamic",
+  "none"
+];
+const CREATE_FIELDS = [
+  "name",
+  "kind",
+  "description",
+  "modelName",
+  "modelProvider",
+  "customModelId",
+  "prompt",
+  "temperature",
+  "reasoningLevel",
+  "inputFormat",
+  "outputFormat",
+  "multimodal",
+  "allowDuplicate",
+  "fewShots",
+  "generation"
+];
+const GENERATION_FIELDS = [
+  "multimodal",
+  "prompt",
+  "expectedInput",
+  "jsonInputSchema",
+  "expectedOutput",
+  "jsonOutputSchema",
+  "documentTemplateId"
+];
 
-const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const isText = (v) => typeof v === "string" && v.trim() !== "";
+const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const isText = v => typeof v === "string" && v.trim() !== "";
 
 /** The first fault of a modelOverride, or null. */
 function overrideFault(o) {
   if (!isMap(o)) return "modelOverride must be an object";
   if (!isText(o.modelName)) return "modelOverride.modelName is required";
   if (!PROVIDERS.includes(o.modelProvider)) return `modelOverride.modelProvider must be one of ${PROVIDERS.join(", ")}`;
-  if (o.reasoningLevel !== undefined && !REASONING.includes(o.reasoningLevel)) return "modelOverride.reasoningLevel is not a known level";
+  if (o.reasoningLevel !== undefined && !REASONING.includes(o.reasoningLevel))
+    return "modelOverride.reasoningLevel is not a known level";
   return null;
 }
 
@@ -46,8 +83,10 @@ function overrideFault(o) {
 function mapFault(name, m) {
   if (m === undefined) return null;
   if (!isMap(m)) return `generation.${name} must be an object`;
-  if (m.type === "object" && isMap(m.properties)) return `generation.${name} is a flat map of fields, not a schema with type and properties`;
-  for (const [k, node] of Object.entries(m)) if (!isMap(node)) return `generation.${name}.${k} must be a JSON Schema node`;
+  if (m.type === "object" && isMap(m.properties))
+    return `generation.${name} is a flat map of fields, not a schema with type and properties`;
+  for (const [k, node] of Object.entries(m))
+    if (!isMap(node)) return `generation.${name}.${k} must be a JSON Schema node`;
   return null;
 }
 
@@ -55,7 +94,10 @@ function mapFault(name, m) {
 function pointed(format, ref) {
   if (typeof ref !== "string" || !ref.startsWith("#/")) return undefined;
   let at = format;
-  for (const part of ref.slice(2).split("/").map((p) => decodeURIComponent(p).replace(/~1/g, "/").replace(/~0/g, "~"))) {
+  for (const part of ref
+    .slice(2)
+    .split("/")
+    .map(p => decodeURIComponent(p).replace(/~1/g, "/").replace(/~0/g, "~"))) {
     if (!isMap(at) || !Object.hasOwn(at, part)) return undefined;
     at = at[part];
   }
@@ -71,7 +113,7 @@ export const MAX_ALTERNATIVES = 12;
 
 /** The alternative forms of one format (a flat map of fields): the branches of every anyOf and oneOf, added up. */
 export function alternativesOf(format) {
-  const visit = (node) => {
+  const visit = node => {
     if (Array.isArray(node)) return node.reduce((n, x) => n + visit(x), 0);
     if (!isMap(node)) return 0;
     let n = 0;
@@ -90,9 +132,12 @@ export function alternativesOf(format) {
 export function formatFault(name, format) {
   if (!isMap(format)) return null;
   let fault = null;
-  const visit = (node) => {
+  const visit = node => {
     if (fault) return;
-    if (Array.isArray(node)) { node.forEach(visit); return; }
+    if (Array.isArray(node)) {
+      node.forEach(visit);
+      return;
+    }
     if (!isMap(node)) return;
     if ("$ref" in node && !isMap(pointed(format, node.$ref))) {
       fault = `${name} references "${node.$ref}", which does not resolve to a definition in the schema. Define it under a top-level "$defs" beside a top-level "properties" object, or replace the reference with the schema it stands for.`;
@@ -109,29 +154,42 @@ export function formatFault(name, format) {
     }
   };
   Object.values(format).forEach(visit);
-  if (!fault && alternativesOf(format) > MAX_ALTERNATIVES) fault = "the model's provider rejected this request (HTTP 400): The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.";
+  if (!fault && alternativesOf(format) > MAX_ALTERNATIVES)
+    fault =
+      "the model's provider rejected this request (HTTP 400): The compiled grammar is too large, which would cause performance issues. Simplify your tool schemas or reduce the number of strict tools.";
   return fault;
 }
 
-const generationFault = (g) => (isMap(g) ? formatFault("jsonInputSchema", g.jsonInputSchema) ?? formatFault("jsonOutputSchema", g.jsonOutputSchema) : null);
+const generationFault = g =>
+  isMap(g)
+    ? (formatFault("jsonInputSchema", g.jsonInputSchema) ?? formatFault("jsonOutputSchema", g.jsonOutputSchema))
+    : null;
 
 /** The first fault of a creation body, or null. */
 function createFault(b) {
   if (!isMap(b)) return "the body must be an object";
-  const extra = Object.keys(b).filter((k) => !CREATE_FIELDS.includes(k));
+  const extra = Object.keys(b).filter(k => !CREATE_FIELDS.includes(k));
   if (extra.length) return `unknown fields: ${extra.join(", ")}`;
   if (!isText(b.name)) return "name is required";
   if (!isText(b.modelName)) return "modelName is required";
   if (!PROVIDERS.includes(b.modelProvider)) return `modelProvider must be one of ${PROVIDERS.join(", ")}`;
-  if (b.kind !== undefined && !["GENERATIVE", "DECISION"].includes(b.kind)) return "kind must be GENERATIVE or DECISION";
+  if (b.kind !== undefined && !["GENERATIVE", "DECISION"].includes(b.kind))
+    return "kind must be GENERATIVE or DECISION";
   if (b.prompt !== undefined && typeof b.prompt !== "string") return "prompt must be a text";
-  if (b.inputFormat !== undefined && !["text", "json"].includes(b.inputFormat)) return "inputFormat must be text or json";
-  if (b.outputFormat !== undefined && !["text", "json", "template"].includes(b.outputFormat)) return "outputFormat must be text, json or template";
-  if (b.reasoningLevel !== undefined && !REASONING.includes(b.reasoningLevel)) return "reasoningLevel is not a known level";
+  if (b.inputFormat !== undefined && !["text", "json"].includes(b.inputFormat))
+    return "inputFormat must be text or json";
+  if (b.outputFormat !== undefined && !["text", "json", "template"].includes(b.outputFormat))
+    return "outputFormat must be text, json or template";
+  if (b.reasoningLevel !== undefined && !REASONING.includes(b.reasoningLevel))
+    return "reasoningLevel is not a known level";
   if (!isMap(b.generation)) return "generation is required";
-  const gextra = Object.keys(b.generation).filter((k) => !GENERATION_FIELDS.includes(k));
+  const gextra = Object.keys(b.generation).filter(k => !GENERATION_FIELDS.includes(k));
   if (gextra.length) return `unknown fields in generation: ${gextra.join(", ")}`;
-  return mapFault("jsonInputSchema", b.generation.jsonInputSchema) ?? mapFault("jsonOutputSchema", b.generation.jsonOutputSchema) ?? generationFault(b.generation);
+  return (
+    mapFault("jsonInputSchema", b.generation.jsonInputSchema) ??
+    mapFault("jsonOutputSchema", b.generation.jsonOutputSchema) ??
+    generationFault(b.generation)
+  );
 }
 
 export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} } = {}) {
@@ -139,27 +197,39 @@ export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} }
   const created = [];
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", (c) => { raw += c; });
+    req.on("data", c => {
+      raw += c;
+    });
     req.on("end", () => {
       let body = null;
-      try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
+      try {
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        body = raw;
+      }
       calls.push({ method: req.method, path: req.url, body });
-      const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+      const send = (code, obj) => {
+        res.writeHead(code, { "content-type": "application/json" });
+        res.end(JSON.stringify(obj));
+      };
       const fail = (code, error, message) => send(code, { success: false, error: { code: error, message } });
       const url = new URL(req.url || "/", "http://127.0.0.1");
       if (!url.pathname.startsWith(API + "/")) return fail(404, "NOT_FOUND", "no such address");
       const key = req.headers["api-key"];
-      if (!isText(key) || (keys && !keys.includes(key))) return fail(401, "UNAUTHORIZED", "a valid key is required in the header api-key");
+      if (!isText(key) || (keys && !keys.includes(key)))
+        return fail(401, "UNAUTHORIZED", "a valid key is required in the header api-key");
       const p = url.pathname.slice(API.length);
       const run = /^\/skills\/tasks\/([^/]+)\/execute$/.exec(p);
       if (run && req.method === "POST") {
         const id = decodeURIComponent(run[1]);
-        const task = Object.hasOwn(tasks, id) ? tasks[id] : created.find((t) => t.id === id)?.body;
+        const task = Object.hasOwn(tasks, id) ? tasks[id] : created.find(t => t.id === id)?.body;
         if (!Object.hasOwn(answers, id) && !task) return fail(404, "NOT_FOUND", "no such task");
         if (!isMap(body) || !("input" in body)) return fail(400, "BAD_REQUEST", "input is required");
-        const extra = Object.keys(body).filter((k) => k !== "input" && k !== "modelOverride");
+        const extra = Object.keys(body).filter(k => k !== "input" && k !== "modelOverride");
         if (extra.length) return fail(400, "BAD_REQUEST", `unknown fields: ${extra.join(", ")}`);
-        const fault = (body.modelOverride === undefined ? null : overrideFault(body.modelOverride)) ?? generationFault(task?.generation);
+        const fault =
+          (body.modelOverride === undefined ? null : overrideFault(body.modelOverride)) ??
+          generationFault(task?.generation);
         if (fault) return fail(400, "BAD_REQUEST", fault);
         return send(200, { success: true, data: { output: Object.hasOwn(answers, id) ? answers[id] : {} } });
       }
@@ -172,16 +242,20 @@ export async function startTaskApiStub({ answers = {}, keys = null, tasks = {} }
       }
       if (p === "/skills/tasks" && req.method === "GET") {
         const limit = Number(url.searchParams.get("limit") ?? 20);
-        return send(200, { success: true, data: created.slice(0, limit).map((t) => ({ id: t.id, name: t.body.name })) });
+        return send(200, { success: true, data: created.slice(0, limit).map(t => ({ id: t.id, name: t.body.name })) });
       }
       return fail(404, "NOT_FOUND", "no such address");
     });
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     calls,
     created,
-    close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
+    close: () =>
+      new Promise(r => {
+        server.closeAllConnections();
+        server.close(r);
+      })
   };
 }

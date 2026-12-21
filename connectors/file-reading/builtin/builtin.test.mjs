@@ -18,14 +18,14 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
-const b64 = (name) => readFileSync(path.join(HERE, "testfiles", name)).toString("base64");
+const b64 = name => readFileSync(path.join(HERE, "testfiles", name)).toString("base64");
 const connector = async () => {
   const mod = await import(pathToFileURL(path.join(HERE, "index.mjs")).href);
   return typeof mod.default === "function" ? mod.default({ env: {} }) : mod.default;
 };
 /** Asserts that `p` throws ConnectorError "invalid" with the given reason (the seed's code). */
 async function refuses(p, reason) {
-  await assert.rejects(p, (e) => {
+  await assert.rejects(p, e => {
     assert.equal(e.name, "ConnectorError");
     assert.equal(e.code, "invalid");
     assert.equal(e.reason, reason);
@@ -34,7 +34,8 @@ async function refuses(p, reason) {
 }
 
 test("the committed test files are the ones testfiles/make.mjs makes", () => {
-  for (const [name, make] of Object.entries(FILES)) assert.ok(make().equals(readFileSync(path.join(HERE, "testfiles", name))), name);
+  for (const [name, make] of Object.entries(FILES))
+    assert.ok(make().equals(readFileSync(path.join(HERE, "testfiles", name))), name);
 });
 
 test("a PDF answers its known text, page by page, and its number of pages", async () => {
@@ -51,20 +52,37 @@ test("a Word file answers its known text and no pages", async () => {
 
 test("a text file answers its text and no pages", async () => {
   const c = await connector();
-  const out = await c.read({ name: "invented.txt", type: "txt", base64: Buffer.from("Invented line one.\nInvented line two.").toString("base64") });
+  const out = await c.read({
+    name: "invented.txt",
+    type: "txt",
+    base64: Buffer.from("Invented line one.\nInvented line two.").toString("base64")
+  });
   assert.deepEqual(out, { text: "Invented line one.\nInvented line two.", pages: null });
 });
 
 test("a scanned PDF (pictures only, no text) answers needs-ocr, as the seed does with OCR off", async () => {
   const c = await connector();
-  await refuses(c.read({ name: "invented-scanned.pdf", type: "pdf", base64: b64("invented-scanned.pdf") }), "needs-ocr");
+  await refuses(
+    c.read({ name: "invented-scanned.pdf", type: "pdf", base64: b64("invented-scanned.pdf") }),
+    "needs-ocr"
+  );
 });
 
 test("the refusals: empty, not the type it says, wrong shape", async () => {
   const c = await connector();
   await refuses(c.read({ name: "invented.pdf", type: "pdf", base64: "" }), "empty");
-  await refuses(c.read({ name: "invented.pdf", type: "pdf", base64: Buffer.from("not a PDF at all, invented").toString("base64") }), "unreadable");
-  await refuses(c.read({ name: "invented.docx", type: "docx", base64: Buffer.from("not a Word file, invented").toString("base64") }), "unreadable");
+  await refuses(
+    c.read({ name: "invented.pdf", type: "pdf", base64: Buffer.from("not a PDF at all, invented").toString("base64") }),
+    "unreadable"
+  );
+  await refuses(
+    c.read({
+      name: "invented.docx",
+      type: "docx",
+      base64: Buffer.from("not a Word file, invented").toString("base64")
+    }),
+    "unreadable"
+  );
   await refuses(c.read({ name: "invented.pdf", type: "docx", base64: b64("invented-resume.pdf") }), "unreadable");
   await refuses(c.read({ name: "invented.odt", type: "odt", base64: "aW52ZW50ZWQ=" }), "unsupported");
   await refuses(c.read({ name: "invented.pdf", type: "pdf" }), "bad-request");
@@ -73,14 +91,20 @@ test("the refusals: empty, not the type it says, wrong shape", async () => {
 test("a file over the size limit is refused before it is read", async () => {
   const { MAX_BYTES } = await import(pathToFileURL(path.join(HERE, "index.mjs")).href);
   const c = await connector();
-  await refuses(c.read({ name: "invented.txt", type: "txt", base64: Buffer.alloc(MAX_BYTES + 1, 65).toString("base64") }), "too-big");
+  await refuses(
+    c.read({ name: "invented.txt", type: "txt", base64: Buffer.alloc(MAX_BYTES + 1, 65).toString("base64") }),
+    "too-big"
+  );
 });
 
 test("nothing leaves the machine while reading: no fetch is made", async () => {
   const c = await connector();
   const real = globalThis.fetch;
   const sent = [];
-  globalThis.fetch = async (u) => { sent.push(String(u)); throw new Error("no call leaves"); };
+  globalThis.fetch = async u => {
+    sent.push(String(u));
+    throw new Error("no call leaves");
+  };
   try {
     await c.read({ name: "invented-resume.pdf", type: "pdf", base64: b64("invented-resume.pdf") });
     await c.read({ name: "invented-resume.docx", type: "docx", base64: b64("invented-resume.docx") });
@@ -108,23 +132,35 @@ test("the README names each library and its licence, as installed", () => {
   }
 });
 
-test("the kind's contract tests all pass (npm run test:connector -- file-reading builtin)", async () => {
+test("the kind's contract tests all pass (pnpm run test:connector file-reading builtin)", async () => {
   const results = await runContract("file-reading", "builtin");
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  assert.ok(results.some((r) => r.test === "connect-window" && r.ok));
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
+  assert.ok(results.some(r => r.test === "connect-window" && r.ok));
 });
 
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "file-reading", name: "builtin", state: { state: "not-connected" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "file-reading",
+    name: "builtin",
+    state: { state: "not-connected" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise(r => setTimeout(r, 20));
 
 test("the window is built from the kit: no key box (none is needed), one Test button, a darkened and blurred backdrop", async () => {
   const src = readFileSync(WIN, "utf8");
@@ -150,7 +186,10 @@ test("the window answers failed with the reason after a test that fails", async 
   const { doc, done } = await render({ state: "failed", reason: "the PDF reader did not load" });
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the PDF reader did not load");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: the PDF reader did not load"
+  );
   assert.deepEqual(done, [{ result: "failed", reason: "the PDF reader did not load" }]);
 });
 

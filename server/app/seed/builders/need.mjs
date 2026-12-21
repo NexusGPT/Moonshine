@@ -19,10 +19,39 @@ Deadline to submit: 11 December. Maximum two profiles per supplier.`;
 export const NEED_DEADLINE = "2026-12-11";
 
 export const CRITERIA = [
-  { key: "studies", text: "Master, technical, commercial or legal", priority: "must-have", factor: "studies", origin: "stated", quote: "Master in a technical, commercial or legal field, or equivalent by experience" },
-  { key: "experience", text: "5 years in contract or claim management", priority: "must-have", factor: "experience", origin: "stated", quote: "At least five years of experience in contract management, claim management, commercial project management or procurement-related work" },
-  { key: "languages", text: "Speaks French and Dutch", priority: "nice-to-have", factor: "languages", origin: "assumed", quote: null },
-  { key: "location", text: "Lives in Belgium", priority: "nice-to-have", factor: "location", origin: "assumed", quote: null },
+  {
+    key: "studies",
+    text: "Master, technical, commercial or legal",
+    priority: "must-have",
+    factor: "studies",
+    origin: "stated",
+    quote: "Master in a technical, commercial or legal field, or equivalent by experience"
+  },
+  {
+    key: "experience",
+    text: "5 years in contract or claim management",
+    priority: "must-have",
+    factor: "experience",
+    origin: "stated",
+    quote:
+      "At least five years of experience in contract management, claim management, commercial project management or procurement-related work"
+  },
+  {
+    key: "languages",
+    text: "Speaks French and Dutch",
+    priority: "nice-to-have",
+    factor: "languages",
+    origin: "assumed",
+    quote: null
+  },
+  {
+    key: "location",
+    text: "Lives in Belgium",
+    priority: "nice-to-have",
+    factor: "location",
+    origin: "assumed",
+    quote: null
+  }
 ];
 
 export const criterionId = (needId, key) => `${needId}-crit-${key}`;
@@ -31,12 +60,29 @@ export const criterionId = (needId, key) => `${needId}-crit-${key}`;
 export function eliaNeed({ id, ownerMemberId, createdAt, status = "open" }) {
   return [
     row("need", {
-      id, clientText: NEED_TEXT, clientId: ELIA_CLIENT_ID, unit: "Projects unit", ownerMemberId, deadline: NEED_DEADLINE,
-      status, decider: null, createdAt, sample: true,
+      id,
+      clientText: NEED_TEXT,
+      clientId: ELIA_CLIENT_ID,
+      unit: "Projects unit",
+      ownerMemberId,
+      deadline: NEED_DEADLINE,
+      status,
+      decider: null,
+      createdAt,
+      sample: true
     }),
-    ...CRITERIA.map((c) => row("criterion", {
-      id: criterionId(id, c.key), needId: id, text: c.text, priority: c.priority, factor: c.factor, origin: c.origin,
-      quote: c.quote, confirmedByClient: c.origin === "stated", sample: true,
-    })),
+    ...CRITERIA.map(c =>
+      row("criterion", {
+        id: criterionId(id, c.key),
+        needId: id,
+        text: c.text,
+        priority: c.priority,
+        factor: c.factor,
+        origin: c.origin,
+        quote: c.quote,
+        confirmedByClient: c.origin === "stated",
+        sample: true
+      })
+    )
   ];
 }

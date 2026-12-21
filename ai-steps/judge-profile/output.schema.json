@@ -4,12 +4,7 @@
   "description": "A status per criterion, up to 5 traits, 8 factor marks in the fixed order and a reason line. Every criterion id of the input is marked exactly once (the app checks it).",
   "type": "object",
   "additionalProperties": false,
-  "required": [
-    "marks",
-    "traits",
-    "factorMarks",
-    "reasonLine"
-  ],
+  "required": ["marks", "traits", "factorMarks", "reasonLine"],
   "properties": {
     "marks": {
       "type": "array",
@@ -18,22 +13,14 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "criterionId",
-              "status",
-              "profileLine"
-            ],
+            "required": ["criterionId", "status", "profileLine"],
             "properties": {
               "criterionId": {
                 "type": "string",
                 "minLength": 1
               },
               "status": {
-                "enum": [
-                  "met",
-                  "likely",
-                  "not met"
-                ]
+                "enum": ["met", "likely", "not met"]
               },
               "profileLine": {
                 "type": "string",
@@ -45,11 +32,7 @@
           {
             "type": "object",
             "additionalProperties": false,
-            "required": [
-              "criterionId",
-              "status",
-              "profileLine"
-            ],
+            "required": ["criterionId", "status", "profileLine"],
             "properties": {
               "criterionId": {
                 "type": "string",
@@ -72,10 +55,7 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": [
-          "trait",
-          "basisLine"
-        ],
+        "required": ["trait", "basisLine"],
         "properties": {
           "trait": {
             "type": "string",
@@ -101,11 +81,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "experience"
@@ -125,11 +101,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "experience"
@@ -149,11 +121,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "studies"
@@ -173,11 +141,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "studies"
@@ -197,11 +161,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "languages"
@@ -221,11 +181,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "languages"
@@ -245,11 +201,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "location"
@@ -269,11 +221,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "location"
@@ -293,11 +241,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "certifications"
@@ -317,11 +261,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "certifications"
@@ -341,11 +281,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "sector"
@@ -365,11 +301,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "sector"
@@ -389,11 +321,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "seniority"
@@ -413,11 +341,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "seniority"
@@ -437,11 +361,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "availability"
@@ -461,11 +381,7 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": [
-                "factor",
-                "mark",
-                "basisLine"
-              ],
+              "required": ["factor", "mark", "basisLine"],
               "properties": {
                 "factor": {
                   "const": "availability"

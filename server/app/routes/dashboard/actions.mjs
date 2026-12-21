@@ -14,5 +14,5 @@ export const routes = [
   actionRoute("remove-dashboard-tile", removeDashboardTile),
   actionRoute("start-review-session", startReviewSession),
   actionRoute("end-review-session", endReviewSession),
-  actionRoute("save-team-decision", saveTeamDecision),
+  actionRoute("save-team-decision", saveTeamDecision)
 ];

@@ -24,10 +24,14 @@ const MEMBER_ROW_SQL = `insert into campaign_member (id, campaign_id, member_id,
 
 async function joinCampaign(tx, memberId, campaignId, state) {
   const rowId = `${campaignId}-member-${memberId}`;
-  const ins = await tx.query(`insert into campaign_member (id, campaign_id, member_id, is_owner, sample) values ($1, $2, $3, false, false)
-    on conflict (campaign_id, member_id) do nothing`, [rowId, campaignId, memberId]);
+  const ins = await tx.query(
+    `insert into campaign_member (id, campaign_id, member_id, is_owner, sample) values ($1, $2, $3, false, false)
+    on conflict (campaign_id, member_id) do nothing`,
+    [rowId, campaignId, memberId]
+  );
   const changes = [{ record: "campaign", id: campaignId, field: "state", before: state, after: state }];
-  if (ins.rowCount) changes.push({ record: "campaign-member", id: rowId, field: "memberId", before: null, after: memberId });
+  if (ins.rowCount)
+    changes.push({ record: "campaign-member", id: rowId, field: "memberId", before: null, after: memberId });
   return { campaignId, changes };
 }
 
@@ -40,9 +44,9 @@ export async function startCampaign(tx, { memberId, input, now }) {
   const team = (await tx.query(TEAM_SQL, [memberId, input.teamId])).rows[0];
   if (!team) throw new CampaignRefusal("not-found", `no team has the id "${input.teamId}"`, "teamId");
   if (!team.mine) throw new CampaignRefusal("forbidden", "a campaign is started for your own team", "teamId");
-  const others = [...new Set(input.memberIds)].filter((id) => id !== memberId);
-  const known = new Set((await tx.query(MEMBERS_SQL, [others])).rows.map((r) => r.id));
-  const unknown = others.filter((id) => !known.has(id));
+  const others = [...new Set(input.memberIds)].filter(id => id !== memberId);
+  const known = new Set((await tx.query(MEMBERS_SQL, [others])).rows.map(r => r.id));
+  const unknown = others.filter(id => !known.has(id));
   if (unknown.length) throw new CampaignRefusal("invalid", `unknown member: ${unknown.join(", ")}`, "memberIds");
   const id = `camp-${randomUUID()}`;
   await tx.query(CAMPAIGN_SQL, [id, input.needId, input.teamId, input.schedule.trim(), input.poolFirst, now]);

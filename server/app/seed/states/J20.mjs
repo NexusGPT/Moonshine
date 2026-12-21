@@ -6,9 +6,20 @@ import { eliaJudged } from "../builders/judged.mjs";
 import { eliaCampaign, inject } from "./J3.mjs";
 import { todayAt } from "../builders/time.mjs";
 
-const FIVE = [["Hanne", "Doorselaere"], ["Quentin", "Malvoisin"], ["Lies", "Ottergem"], ["Rayan", "Belkacemi-Wouters"], ["Fien", "Moerzeke"]];
+const FIVE = [
+  ["Hanne", "Doorselaere"],
+  ["Quentin", "Malvoisin"],
+  ["Lies", "Ottergem"],
+  ["Rayan", "Belkacemi-Wouters"],
+  ["Fien", "Moerzeke"]
+];
 
-export const build = (now) => {
+export const build = now => {
   const runAt = new Date(todayAt(now, "07:30"));
-  return [...journeyBase(now), ...eliaJudged(now), ...eliaCampaign(now), ...inject(runAt, { runId: "camp-hollisant-run-0830", people: FIVE })];
+  return [
+    ...journeyBase(now),
+    ...eliaJudged(now),
+    ...eliaCampaign(now),
+    ...inject(runAt, { runId: "camp-hollisant-run-0830", people: FIVE })
+  ];
 };

@@ -16,15 +16,38 @@ export async function sendInMail(input, env = process.env) {
   const account = accountFor(memberId, accounts, "LinkedIn Recruiter");
   requireText(text, "the InMail");
   requireText(subject, "the InMail subject");
-  if (typeof attendeeProviderId !== "string" || attendeeProviderId === "") throw new UnipileAdapterError("invalid", "Not sent: the person is required");
+  if (typeof attendeeProviderId !== "string" || attendeeProviderId === "")
+    throw new UnipileAdapterError("invalid", "Not sent: the person is required");
 
-  const dry = gateSend({ mode, confirm }, { channel: "InMail", connectionId: account.id, target: attendeeProviderId, text, subject }, env);
+  const dry = gateSend(
+    { mode, confirm },
+    { channel: "InMail", connectionId: account.id, target: attendeeProviderId, text, subject },
+    env
+  );
   if (dry) return dry;
 
-  const answer = await callUnipile("/api/v1/chats", {
-    method: "POST",
-    form: { account_id: account.unipileAccountId, text, subject, attendees_ids: [attendeeProviderId], linkedin: { api: "recruiter" } },
-    label: "an InMail",
-  }, env);
-  return { sent: true, mode: "live", channel: "InMail", connectionId: account.id, target: attendeeProviderId, unipileId: answer.message_id ?? null, unipileChatId: answer.chat_id ?? null };
+  const answer = await callUnipile(
+    "/api/v1/chats",
+    {
+      method: "POST",
+      form: {
+        account_id: account.unipileAccountId,
+        text,
+        subject,
+        attendees_ids: [attendeeProviderId],
+        linkedin: { api: "recruiter" }
+      },
+      label: "an InMail"
+    },
+    env
+  );
+  return {
+    sent: true,
+    mode: "live",
+    channel: "InMail",
+    connectionId: account.id,
+    target: attendeeProviderId,
+    unipileId: answer.message_id ?? null,
+    unipileChatId: answer.chat_id ?? null
+  };
 }

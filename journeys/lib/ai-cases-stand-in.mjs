@@ -1,5 +1,5 @@
 /* A local AI provider on 127.0.0.1 that answers an AI step's cases right: the common chat interface, as aiStandIn
-   (journeys/lib/stand-ins.mjs), for a test that runs `npm run cases` through a real runner.
+   (journeys/lib/stand-ins.mjs), for a test that runs `pnpm run cases` through a real runner.
 
      aiCasesStandIn({ key, model, cases, answers })
         POST /v1/chat/completions   { model, messages }: the direct runner's user message is JSON { step, input }
@@ -14,13 +14,18 @@ import { createServer } from "node:http";
 import { isDeepStrictEqual } from "node:util";
 import { listenLocal } from "./stand-ins.mjs";
 
-const keyOf = (req) => String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+const keyOf = req => String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
 
 /** The { step, input } of the last user message that holds one, or null. */
 function askOf(json) {
   for (const m of [...(json?.messages ?? [])].reverse()) {
     if (m?.role !== "user" || typeof m.content !== "string") continue;
-    try { const j = JSON.parse(m.content); if (j && typeof j.step === "string") return j; } catch { /* a plain text message */ }
+    try {
+      const j = JSON.parse(m.content);
+      if (j && typeof j.step === "string") return j;
+    } catch {
+      /* a plain text message */
+    }
   }
   return null;
 }
@@ -29,31 +34,65 @@ export async function aiCasesStandIn({ key = null, model = "invented-model", cas
   const calls = [];
   const sockets = new Set();
   const answer = (req, json) => {
-    if (key && keyOf(req) !== key) return { status: 401, body: { error: { message: "invalid key", type: "invalid_request_error" } } };
+    if (key && keyOf(req) !== key)
+      return { status: 401, body: { error: { message: "invalid key", type: "invalid_request_error" } } };
     const ask = askOf(json);
-    const hit = ask ? (cases[ask.step] ?? []).find((c) => isDeepStrictEqual(c.input, ask.input)) : null;
+    const hit = ask ? (cases[ask.step] ?? []).find(c => isDeepStrictEqual(c.input, ask.input)) : null;
     const out = hit ? hit.expected : ask && ask.step in answers ? answers[ask.step] : undefined;
-    if (out === undefined) return { status: 404, body: { error: { message: `the stand-in has no invented answer for step ${ask?.step ?? "(none named)"}` } } };
+    if (out === undefined)
+      return {
+        status: 404,
+        body: { error: { message: `the stand-in has no invented answer for step ${ask?.step ?? "(none named)"}` } }
+      };
     const content = JSON.stringify(out);
-    return { status: 200, body: { id: `chatcmpl-invented-${Date.now()}`, object: "chat.completion", created: Math.floor(Date.now() / 1000), model,
-      choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }] }, note: { step: ask.step, case: hit ? "case" : "answer" } };
+    return {
+      status: 200,
+      body: {
+        id: `chatcmpl-invented-${Date.now()}`,
+        object: "chat.completion",
+        created: Math.floor(Date.now() / 1000),
+        model,
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }]
+      },
+      note: { step: ask.step, case: hit ? "case" : "answer" }
+    };
   };
   const server = createServer((req, res) => {
     const parts = [];
-    req.on("data", (c) => parts.push(c));
+    req.on("data", c => parts.push(c));
     req.on("end", () => {
       let json = null;
-      try { json = JSON.parse(Buffer.concat(parts).toString("utf8") || "null"); } catch { json = null; }
+      try {
+        json = JSON.parse(Buffer.concat(parts).toString("utf8") || "null");
+      } catch {
+        json = null;
+      }
       const path = new URL(req.url, "http://127.0.0.1").pathname;
-      const out = req.method === "GET" && path === "/v1/models" ? { status: 200, body: { object: "list", data: [{ id: model, object: "model" }] } }
-        : req.method === "POST" && path === "/v1/chat/completions" ? answer(req, json)
-        : { status: 404, body: { error: { message: "the stand-in answers POST /v1/chat/completions and GET /v1/models" } } };
-      calls.push({ kind: "ai", method: req.method, path, status: out.status, model: json?.model ?? null, ...(out.note ?? {}) });
+      const out =
+        req.method === "GET" && path === "/v1/models"
+          ? { status: 200, body: { object: "list", data: [{ id: model, object: "model" }] } }
+          : req.method === "POST" && path === "/v1/chat/completions"
+            ? answer(req, json)
+            : {
+                status: 404,
+                body: { error: { message: "the stand-in answers POST /v1/chat/completions and GET /v1/models" } }
+              };
+      calls.push({
+        kind: "ai",
+        method: req.method,
+        path,
+        status: out.status,
+        model: json?.model ?? null,
+        ...(out.note ?? {})
+      });
       res.writeHead(out.status, { "content-type": "application/json" });
       res.end(JSON.stringify(out.body));
     });
   });
-  server.on("connection", (s) => { sockets.add(s); s.on("close", () => sockets.delete(s)); });
+  server.on("connection", s => {
+    sockets.add(s);
+    s.on("close", () => sockets.delete(s));
+  });
   const port = await listenLocal(server);
   server.unref();
   let running = true;
@@ -61,7 +100,7 @@ export async function aiCasesStandIn({ key = null, model = "invented-model", cas
     if (!running) return;
     running = false;
     for (const s of sockets) s.destroy();
-    await new Promise((r) => server.close(r));
+    await new Promise(r => server.close(r));
   };
-  return { url: `http://127.0.0.1:${port}`, model, calls: () => calls.map((c) => ({ ...c })), stop };
+  return { url: `http://127.0.0.1:${port}`, model, calls: () => calls.map(c => ({ ...c })), stop };
 }

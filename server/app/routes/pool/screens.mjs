@@ -6,7 +6,12 @@
 
 import { requireRole } from "../../identity/index.mjs";
 import { SOURCE_KINDS } from "../../../../src/contracts/index.mjs";
-import { poolReadSchema, poolMergeReadSchema, POOL_TABS, POOL_REF_KINDS } from "../../../../src/contracts/screens/api-pool.mjs";
+import {
+  poolReadSchema,
+  poolMergeReadSchema,
+  POOL_TABS,
+  POOL_REF_KINDS
+} from "../../../../src/contracts/screens/api-pool.mjs";
 import { readPool } from "../../usecases/pool/read-pool.mjs";
 import { readPoolMerge } from "../../usecases/pool/read-pool-merge.mjs";
 
@@ -15,7 +20,9 @@ const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 function checked(ctx, schema, envelope) {
   const r = schema.safeParse(envelope);
   if (!r.success) {
-    console.error(`[pool] ${envelope.screen} answer outside its contract: ${JSON.stringify(r.error.issues.slice(0, 3))}`);
+    console.error(
+      `[pool] ${envelope.screen} answer outside its contract: ${JSON.stringify(r.error.issues.slice(0, 3))}`
+    );
     ctx.fail("internal", `the ${envelope.screen} read is outside its contract`);
   }
   return r.data;
@@ -34,7 +41,7 @@ async function poolRead(ctx) {
   const me = await requireRole(ctx, "member");
   if (!me) return;
   const sources = ctx.query.getAll("source");
-  const unknown = sources.filter((s) => !SOURCE_KINDS.includes(s));
+  const unknown = sources.filter(s => !SOURCE_KINDS.includes(s));
   if (unknown.length) ctx.fail("invalid", `unknown source: ${unknown.join(", ")}`, "source");
   const tab = ctx.query.get("tab") ?? "all";
   if (!POOL_TABS.includes(tab)) ctx.fail("invalid", `tab must be one of ${POOL_TABS.join(", ")}`, "tab");
@@ -56,5 +63,5 @@ async function poolMergeRead(ctx) {
 
 export const routes = [
   { method: "GET", path: "/api/screens/pool", handler: poolRead },
-  { method: "GET", path: "/api/screens/pool-merge", handler: poolMergeRead },
+  { method: "GET", path: "/api/screens/pool-merge", handler: poolMergeRead }
 ];

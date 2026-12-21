@@ -58,49 +58,88 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
   const alertsOwed = [];
   const jobs = [];
   for (const r of rows) {
-    if (r.stepText === null) { stops.push({ r, reason: "done" }); continue; }
-    if (r.saidNo) { stops.push({ r, reason: "refused" }); continue; }
-    if (r.rule) { skipped.push({ enrolmentId: r.id, reason: `Do not contact: ${r.rule.reason}` }); continue; }
-    if (r.draftId) { if (!r.alerted) alertsOwed.push({ r, draftId: r.draftId }); continue; }
-    if (r.stepText.trim() === "") { failed.push({ enrolmentId: r.id, reason: `step ${r.currentStep} has no text` }); continue; }
+    if (r.stepText === null) {
+      stops.push({ r, reason: "done" });
+      continue;
+    }
+    if (r.saidNo) {
+      stops.push({ r, reason: "refused" });
+      continue;
+    }
+    if (r.rule) {
+      skipped.push({ enrolmentId: r.id, reason: `Do not contact: ${r.rule.reason}` });
+      continue;
+    }
+    if (r.draftId) {
+      if (!r.alerted) alertsOwed.push({ r, draftId: r.draftId });
+      continue;
+    }
+    if (r.stepText.trim() === "") {
+      failed.push({ enrolmentId: r.id, reason: `step ${r.currentStep} has no text` });
+      continue;
+    }
     jobs.push(r);
   }
 
   const today = at.slice(0, 10);
-  const answers = await Promise.all(jobs.map(async (r) => {
-    const language = personLanguage(r.languages, r.ownerLanguage ?? "en").language;
-    try {
-      const a = await writeMessage({
-        language, step: r.currentStep, channel: r.channel,
-        template: { case: r.firstCase ?? DEFAULT_CASE_WITH_NEED, text: r.stepText },
-        person: { firstName: r.firstName, lastName: r.lastName, headline: r.headline ?? null, currentRole: r.currentRole ?? null, currentCompany: r.currentCompany ?? null },
-        role: null, sector: null, // their source needs a database column that waits for the owner
-        criteria: r.criteria, signature: r.signature ?? "", today,
-      });
-      if (a.language !== language) throw new Error(`the AI task "write-message" answered in ${a.language}; it was asked for ${language}`);
-      return { ok: true, text: withSignature(a.text, r.signature ?? ""), sample: a.sample === true };
-    } catch (err) {
-      return { ok: false, reason: err.message };
-    }
-  }));
+  const answers = await Promise.all(
+    jobs.map(async r => {
+      const language = personLanguage(r.languages, r.ownerLanguage ?? "en").language;
+      try {
+        const a = await writeMessage({
+          language,
+          step: r.currentStep,
+          channel: r.channel,
+          template: { case: r.firstCase ?? DEFAULT_CASE_WITH_NEED, text: r.stepText },
+          person: {
+            firstName: r.firstName,
+            lastName: r.lastName,
+            headline: r.headline ?? null,
+            currentRole: r.currentRole ?? null,
+            currentCompany: r.currentCompany ?? null
+          },
+          role: null,
+          sector: null, // their source needs a database column that waits for the owner
+          criteria: r.criteria,
+          signature: r.signature ?? "",
+          today
+        });
+        if (a.language !== language)
+          throw new Error(`the AI task "write-message" answered in ${a.language}; it was asked for ${language}`);
+        return { ok: true, text: withSignature(a.text, r.signature ?? ""), sample: a.sample === true };
+      } catch (err) {
+        return { ok: false, reason: err.message };
+      }
+    })
+  );
 
   const changes = [];
   const written = [];
-  await db.transaction(async (tx) => {
+  await db.transaction(async tx => {
     for (const [i, r] of jobs.entries()) {
       const a = answers[i];
-      if (!a.ok) { failed.push({ enrolmentId: r.id, reason: a.reason }); continue; }
+      if (!a.ok) {
+        failed.push({ enrolmentId: r.id, reason: a.reason });
+        continue;
+      }
       const id = IDS.followUp(r.id, r.currentStep);
-      const ins = await tx.query(`insert into message_draft (id, person_id, need_id, step, channel, text, status, template_id, sample)
-        values ($1, $2, $3, $4, $5, $6, 'draft', null, $7) on conflict (id) do nothing returning id`, [id, r.personId, r.needId, r.currentStep, r.channel, a.text, a.sample]);
+      const ins = await tx.query(
+        `insert into message_draft (id, person_id, need_id, step, channel, text, status, template_id, sample)
+        values ($1, $2, $3, $4, $5, $6, 'draft', null, $7) on conflict (id) do nothing returning id`,
+        [id, r.personId, r.needId, r.currentStep, r.channel, a.text, a.sample]
+      );
       if (ins.rowCount === 0) continue;
       changes.push({ record: "message-draft", id, field: "text", before: null, after: a.text });
       written.push({ draftId: id, enrolmentId: r.id, personId: r.personId, memberId: r.ownerMemberId });
       alertsOwed.push({ r, draftId: id });
     }
     for (const { r, reason } of stops) {
-      const up = await tx.query("update sequence_enrolment set stopped = $2, next_due_at = null where id = $1 and stopped is null", [r.id, reason]);
-      if (up.rowCount) changes.push({ record: "sequence-enrolment", id: r.id, field: "stopped", before: null, after: reason });
+      const up = await tx.query(
+        "update sequence_enrolment set stopped = $2, next_due_at = null where id = $1 and stopped is null",
+        [r.id, reason]
+      );
+      if (up.rowCount)
+        changes.push({ record: "sequence-enrolment", id: r.id, field: "stopped", before: null, after: reason });
     }
   });
   for (const f of failed) log(`[app:sequences] tick ${at} enrolment ${f.enrolmentId} not written: ${f.reason}`);
@@ -108,7 +147,11 @@ export async function tick(db, { at }, { writeMessage, publish, log = console.er
   for (const { r, draftId } of alertsOwed) {
     const id = IDS.alert(r.id, r.currentStep);
     try {
-      await raiseAlert(db, { id, memberId: r.ownerMemberId, kind: "follow-up due", target: { record: "message-draft", id: draftId }, at }, { publish });
+      await raiseAlert(
+        db,
+        { id, memberId: r.ownerMemberId, kind: "follow-up due", target: { record: "message-draft", id: draftId }, at },
+        { publish }
+      );
       changes.push({ record: "alert", id, field: "kind", before: null, after: "follow-up due" });
     } catch (err) {
       failed.push({ enrolmentId: r.id, reason: `alert not written: ${err.message}` });

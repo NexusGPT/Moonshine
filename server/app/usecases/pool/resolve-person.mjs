@@ -26,7 +26,7 @@ const INSERT_PERSON = `insert into person (id, first_name, last_name, headline, 
 const INSERT_SOURCE = `insert into source (id, person_id, thread_id, kind, detail, at, sample)
   values ($1, $2, null, 'CRM', $3, $4, true) on conflict (id) do nothing`;
 
-export const crmPersonId = (crmId) => `person-crm-${crmId}`;
+export const crmPersonId = crmId => `person-crm-${crmId}`;
 
 /** Split a CRM name at its first space: "Aurélie Nguyên-Lefèvre" -> "Aurélie", "Nguyên-Lefèvre". */
 export function splitName(name) {
@@ -63,7 +63,7 @@ export async function resolvePoolPerson(tx, id, now) {
     crmId: crm.id,
     created: [
       { record: "person", id: personId, field: "id", before: null, after: personId },
-      { record: "source", id: sourceId, field: "kind", before: null, after: "CRM" },
-    ],
+      { record: "source", id: sourceId, field: "kind", before: null, after: "CRM" }
+    ]
   };
 }

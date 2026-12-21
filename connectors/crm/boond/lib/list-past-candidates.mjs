@@ -12,9 +12,18 @@ import { MAX_ROWS } from "./constants.mjs";
 /** @param {{ execute: any }} deps @param {{ text: string }} args */
 export async function listPastCandidates(deps, args) {
   const text = args?.text;
-  if (typeof text !== "string") throw new CrmAdapterError("invalid", "text must be a text (empty for the latest past candidates).", { field: "text" });
-  const input = { keywordsType: "fullName", returnMoreData: "previousAction", sort: "updateDate", order: "desc", maxResults: MAX_ROWS };
+  if (typeof text !== "string")
+    throw new CrmAdapterError("invalid", "text must be a text (empty for the latest past candidates).", {
+      field: "text"
+    });
+  const input = {
+    keywordsType: "fullName",
+    returnMoreData: "previousAction",
+    sort: "updateDate",
+    order: "desc",
+    maxResults: MAX_ROWS
+  };
   if (text.trim()) input.keywords = text.trim();
   const { data, included } = await callCrm(deps, "searchCandidates", input);
-  return (Array.isArray(data) ? data : []).map((r) => toPerson(r, "candidate", included)).sort(byLastInterview);
+  return (Array.isArray(data) ? data : []).map(r => toPerson(r, "candidate", included)).sort(byLastInterview);
 }

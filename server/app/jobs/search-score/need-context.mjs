@@ -1,4 +1,3 @@
-
 const NEED_CONTEXT_SQL = `select n.id, n.client_text, n.unit,
   coalesce((select json_agg(json_build_object('id', c.id, 'text', c.text, 'priority', c.priority, 'factor', c.factor) order by c.id)
     from criterion c where c.need_id = n.id), '[]'::json) as criteria,
@@ -11,7 +10,10 @@ const NEED_CONTEXT_SQL = `select n.id, n.client_text, n.unit,
 
 /** The need's title for the judge task: the first non-empty line of the client's text, at most 120 characters. */
 export function needTitleOf(clientText) {
-  const line = String(clientText ?? "").split(/\r?\n/).map((l) => l.trim()).find((l) => l.length > 0);
+  const line = String(clientText ?? "")
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .find(l => l.length > 0);
   return line ? line.slice(0, 120) : "Need";
 }
 
@@ -26,6 +28,6 @@ export async function loadNeedContext(db, needId) {
     criteria: r.criteria,
     factorLevels: r.factorLevels,
     clients: r.clients,
-    broughtBack: r.broughtBack,
+    broughtBack: r.broughtBack
   };
 }

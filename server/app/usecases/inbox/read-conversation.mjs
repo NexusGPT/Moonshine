@@ -24,6 +24,12 @@ select json_build_object(
 
 /** @param {{ db: { query: Function } }} ports @param {{ memberId: string, now: string, limits: object, personId: string }} input */
 export async function readConversation({ db }, { memberId, now, limits, personId }) {
-  const { rows } = await db.query(CONVERSATION_SQL, [memberId, now, limits.silenceCount, limits.noBlockMonths, personId]);
+  const { rows } = await db.query(CONVERSATION_SQL, [
+    memberId,
+    now,
+    limits.silenceCount,
+    limits.noBlockMonths,
+    personId
+  ]);
   return rows[0].data;
 }

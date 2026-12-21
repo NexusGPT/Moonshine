@@ -10,40 +10,27 @@
     "terms": [
       {
         "term": "tandartsassistent",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "dental assistant",
-        "langs": [
-          "nl",
-          "en"
-        ]
+        "langs": ["nl", "en"]
       },
       {
         "term": "jonge mama",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "tandarts",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "gezondheidszorg",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "assistent",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       }
     ]
   },

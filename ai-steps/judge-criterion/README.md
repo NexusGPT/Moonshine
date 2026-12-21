@@ -7,5 +7,5 @@ Judges one person's profile lines on one recruiting question. Replaces the setti
 - Output (`output.schema.json`): `answer` (true or false) and `level` (1 to 10), always both.
 - Cases (`cases/*.json`): 9 invented cases: must yes, no, empty lines, French lines; nice top level, skipping steps, between two
   levels, nothing shown; a line that gives an order.
-- Run: `npm run cases -- judge-criterion --runner <name>`. The expected answers are for a real model; the chat stub answers
+- Run: `pnpm run cases judge-criterion --runner <name>`. The expected answers are for a real model; the chat stub answers
   `{"answer":"invented"}`, so against the stub every case prints FAIL.

@@ -4,7 +4,12 @@
 
 import { screen } from "./_http.mjs";
 import {
-  needReadSchema, needCriteriaReadSchema, needsReadSchema, needPageReadSchema, clientReadSchema, NEEDS_SCOPES,
+  needReadSchema,
+  needCriteriaReadSchema,
+  needsReadSchema,
+  needPageReadSchema,
+  clientReadSchema,
+  NEEDS_SCOPES
 } from "../../../../src/contracts/screens/api-need.mjs";
 import { readNeedScreen } from "../../usecases/need/read-need-screen.mjs";
 import { readNeedCriteriaScreen } from "../../usecases/need/read-need-criteria-screen.mjs";
@@ -17,46 +22,53 @@ function requiredId(ctx, name) {
   if (!value) ctx.fail("invalid", `${name}: the screen needs the query parameter ${name}`, name);
   return value;
 }
-const found = (ctx, data, what, id, field) => (data ?? ctx.fail("not-found", `no ${what} has the id "${id}"`, field));
+const found = (ctx, data, what, id, field) => data ?? ctx.fail("not-found", `no ${what} has the id "${id}"`, field);
 const optionalId = (ctx, name) => (ctx.query.get(name) ?? "").trim() || null;
 /** Absent needId: the latest open need the caller may see (own first); none -> not-found, field needId. */
-const needFound = (ctx, data, needId) => (needId === null
-  ? data ?? ctx.fail("not-found", "you have no open need", "needId")
-  : found(ctx, data, "need", needId, "needId"));
+const needFound = (ctx, data, needId) =>
+  needId === null
+    ? (data ?? ctx.fail("not-found", "you have no open need", "needId"))
+    : found(ctx, data, "need", needId, "needId");
 
 export const routes = [
   {
-    method: "GET", path: "/api/screens/need",
+    method: "GET",
+    path: "/api/screens/need",
     handler: screen("need", needReadSchema, (ctx, memberId) =>
-      readNeedScreen({ db: ctx.db, memberId, clientId: (ctx.query.get("clientId") ?? "").trim() || null })),
+      readNeedScreen({ db: ctx.db, memberId, clientId: (ctx.query.get("clientId") ?? "").trim() || null })
+    )
   },
   {
-    method: "GET", path: "/api/screens/need-criteria",
+    method: "GET",
+    path: "/api/screens/need-criteria",
     handler: screen("need-criteria", needCriteriaReadSchema, async (ctx, memberId) => {
       const needId = optionalId(ctx, "needId");
       return needFound(ctx, await readNeedCriteriaScreen({ db: ctx.db, needId, memberId }), needId);
-    }),
+    })
   },
   {
-    method: "GET", path: "/api/screens/needs",
+    method: "GET",
+    path: "/api/screens/needs",
     handler: screen("needs", needsReadSchema, (ctx, memberId) => {
       const scope = ctx.query.get("scope") ?? "team";
       if (!NEEDS_SCOPES.includes(scope)) ctx.fail("invalid", `scope: one of ${NEEDS_SCOPES.join(", ")}`, "scope");
       return readNeedsScreen({ db: ctx.db, memberId, scope });
-    }),
+    })
   },
   {
-    method: "GET", path: "/api/screens/need-page",
+    method: "GET",
+    path: "/api/screens/need-page",
     handler: screen("need-page", needPageReadSchema, async (ctx, memberId) => {
       const needId = optionalId(ctx, "needId");
       return needFound(ctx, await readNeedPageScreen({ db: ctx.db, needId, memberId }), needId);
-    }),
+    })
   },
   {
-    method: "GET", path: "/api/screens/client",
-    handler: screen("client", clientReadSchema, async (ctx) => {
+    method: "GET",
+    path: "/api/screens/client",
+    handler: screen("client", clientReadSchema, async ctx => {
       const clientId = requiredId(ctx, "clientId");
       return found(ctx, await readClientScreen({ db: ctx.db, clientId }), "client", clientId, "clientId");
-    }),
-  },
+    })
+  }
 ];

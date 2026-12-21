@@ -9,10 +9,15 @@ import { STAGES } from "../../../../src/contracts/index.mjs";
 
 export const TITLE_MAX_CHARS = 120;
 const NUMBER_WORDS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-const LIMIT_RE = /\b(?:maximum(?:\s+of)?|at\s+most|max\.?|up\s+to)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:profiles?|candidates?|cvs?)\b/i;
+const LIMIT_RE =
+  /\b(?:maximum(?:\s+of)?|at\s+most|max\.?|up\s+to)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:profiles?|candidates?|cvs?)\b/i;
 
 export function titleOf(clientText, clientName) {
-  const line = String(clientText ?? "").split(/\r?\n/).map((l) => l.trim()).find((l) => l !== "") ?? "";
+  const line =
+    String(clientText ?? "")
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .find(l => l !== "") ?? "";
   const head = line.length > TITLE_MAX_CHARS ? `${line.slice(0, TITLE_MAX_CHARS - 1).trimEnd()}…` : line;
   if (!clientName) return head;
   return head ? `${head}, ${clientName}` : clientName;
@@ -31,7 +36,7 @@ export function limitOf(clientText) {
 
 export function stageCountsOf(raw) {
   const by = raw && typeof raw === "object" ? raw : {};
-  return Object.fromEntries(STAGES.map((s) => [s, Number(by[s] ?? 0)]));
+  return Object.fromEntries(STAGES.map(s => [s, Number(by[s] ?? 0)]));
 }
 
 export const clientRef = (id, name, unit) => (id && name ? { id, name, unit: unit ?? null } : null);
@@ -51,6 +56,6 @@ export function needHeadOf(r) {
     status: r.status,
     decider: r.decider,
     createdAt: r.createdAt,
-    sample: r.sample,
+    sample: r.sample
   };
 }

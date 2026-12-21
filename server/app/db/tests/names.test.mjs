@@ -11,7 +11,7 @@ function keysOf(schema) {
   const def = schema?._def;
   if (!def) return [];
   if (schema.shape) return Object.keys(schema.shape);
-  if (def.options) return [...def.options.values?.() ?? def.options].flatMap(keysOf);
+  if (def.options) return [...(def.options.values?.() ?? def.options)].flatMap(keysOf);
   return keysOf(def.schema ?? def.innerType ?? def.left ?? null).concat(def.right ? keysOf(def.right) : []);
 }
 
@@ -22,7 +22,7 @@ test("the contract has fields to check", () => {
 });
 
 test("every contract field survives camel -> snake -> camel", () => {
-  const broken = [...fields].filter((k) => camelKey(snakeKey(k)) !== k);
+  const broken = [...fields].filter(k => camelKey(snakeKey(k)) !== k);
   assert.deepEqual(broken, []);
 });
 
@@ -37,10 +37,19 @@ test("a message's provider_message_id is read back as providerMessageId, a field
   assert.equal(camelKey("provider_message_id"), "providerMessageId");
   assert.equal(snakeKey("providerMessageId"), "provider_message_id");
   assert.ok(fields.has("providerMessageId"), "the contract's message has the field providerMessageId");
-  assert.deepEqual([...fields].filter((k) => /unipile/i.test(k) && k !== "unipileAccountId"), []);
+  assert.deepEqual(
+    [...fields].filter(k => /unipile/i.test(k) && k !== "unipileAccountId"),
+    []
+  );
 });
 
 test("rows and wire objects rename top-level keys only", () => {
-  assert.deepEqual(rowToWire({ owner_member_id: "b1", weekly_targets: { interview_count: 5 } }), { ownerMemberId: "b1", weeklyTargets: { interview_count: 5 } });
-  assert.deepEqual(wireToColumns({ needId: "n1", sample: true }), { columns: ["need_id", "sample"], values: ["n1", true] });
+  assert.deepEqual(rowToWire({ owner_member_id: "b1", weekly_targets: { interview_count: 5 } }), {
+    ownerMemberId: "b1",
+    weeklyTargets: { interview_count: 5 }
+  });
+  assert.deepEqual(wireToColumns({ needId: "n1", sample: true }), {
+    columns: ["need_id", "sample"],
+    values: ["n1", true]
+  });
 });

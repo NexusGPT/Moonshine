@@ -12,13 +12,16 @@ import { UnipileAdapterError } from "./errors.mjs";
 import { accountById } from "./ownership.mjs";
 import { toIsoTime } from "./time.mjs";
 
-export const threadDraftSchema = threadSchema.pick({ connectionId: true, channel: true }).extend({
-  unipileChatId: z.string().min(1),
-  attendeeProviderId: z.string().nullable(),
-  title: z.string().nullable(),
-  lastAt: z.string().datetime().nullable(),
-  unreadCount: z.number().int().nonnegative(),
-}).strict();
+export const threadDraftSchema = threadSchema
+  .pick({ connectionId: true, channel: true })
+  .extend({
+    unipileChatId: z.string().min(1),
+    attendeeProviderId: z.string().nullable(),
+    title: z.string().nullable(),
+    lastAt: z.string().datetime().nullable(),
+    unreadCount: z.number().int().nonnegative()
+  })
+  .strict();
 
 /**
  * @param {{ memberId: string, accounts: object[], connectionId: string, cursor?: string|null }} input
@@ -26,14 +29,21 @@ export const threadDraftSchema = threadSchema.pick({ connectionId: true, channel
  */
 export async function listThreads({ memberId, accounts, connectionId, cursor = null } = {}, env = process.env) {
   const account = accountById(memberId, accounts, connectionId);
-  if (account.provider !== "linkedin") throw new UnipileAdapterError("invalid", "Chats are read from a LinkedIn account; mail is read with listEmails");
-  const answer = await callUnipile("/api/v1/chats", {
-    query: { account_id: account.unipileAccountId, limit: PAGE_SIZE, cursor: cursor ?? undefined },
-    label: `the chats of your ${account.product} account`,
-  }, env);
-  if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
-  const threads = answer.items.map((chat) => {
-    if (chat.account_id !== account.unipileAccountId) throw new UnipileAdapterError("internal", "Unipile answered a chat of another account");
+  if (account.provider !== "linkedin")
+    throw new UnipileAdapterError("invalid", "Chats are read from a LinkedIn account; mail is read with listEmails");
+  const answer = await callUnipile(
+    "/api/v1/chats",
+    {
+      query: { account_id: account.unipileAccountId, limit: PAGE_SIZE, cursor: cursor ?? undefined },
+      label: `the chats of your ${account.product} account`
+    },
+    env
+  );
+  if (!Array.isArray(answer.items))
+    throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
+  const threads = answer.items.map(chat => {
+    if (chat.account_id !== account.unipileAccountId)
+      throw new UnipileAdapterError("internal", "Unipile answered a chat of another account");
     return threadDraftSchema.parse({
       connectionId: account.id,
       channel: chat.content_type === "inmail" ? "InMail" : "LinkedIn",
@@ -41,7 +51,7 @@ export async function listThreads({ memberId, accounts, connectionId, cursor = n
       attendeeProviderId: typeof chat.attendee_provider_id === "string" ? chat.attendee_provider_id : null,
       title: typeof chat.name === "string" ? chat.name : null,
       lastAt: chat.timestamp ? toIsoTime(chat.timestamp) : null,
-      unreadCount: Number.isInteger(chat.unread_count) ? chat.unread_count : 0,
+      unreadCount: Number.isInteger(chat.unread_count) ? chat.unread_count : 0
     });
   });
   return { threads, cursor: typeof answer.cursor === "string" ? answer.cursor : null };

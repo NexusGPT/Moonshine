@@ -11,7 +11,7 @@ import { readInput, refuse, stamp } from "./_http.mjs";
 import { ACTIONS } from "../../../../src/contracts/index.mjs";
 
 const NAME = "tick-sequence-enrolment";
-const digest = (v) => createHash("sha256").update(String(v)).digest();
+const digest = v => createHash("sha256").update(String(v)).digest();
 
 /** Constant-time: both sides hashed to 32 bytes, so the length of the secret leaks nothing either. */
 export function secretMatches(given, expected) {
@@ -21,19 +21,25 @@ export function secretMatches(given, expected) {
 
 async function handler(ctx) {
   const expected = process.env[TICK_SECRET_VAR];
-  if (typeof expected !== "string" || expected.trim() === "") return refuse(ctx, NAME, { code: "unavailable", message: SAY.tickUnset, field: null });
-  if (!secretMatches(ctx.req.headers[TICK_SECRET_HEADER], expected)) return refuse(ctx, NAME, { code: "unauthenticated", message: SAY.tickRefused, field: null });
+  if (typeof expected !== "string" || expected.trim() === "")
+    return refuse(ctx, NAME, { code: "unavailable", message: SAY.tickUnset, field: null });
+  if (!secretMatches(ctx.req.headers[TICK_SECRET_HEADER], expected))
+    return refuse(ctx, NAME, { code: "unauthenticated", message: SAY.tickRefused, field: null });
   const input = await readInput(ctx, NAME);
   if (!input) return undefined;
   try {
     const out = await tick(ctx.db, input, {
-      writeMessage: (i) => writeMessageStep(i),
+      writeMessage: i => writeMessageStep(i),
       publish,
-      log: (line) => console.error(`${line} req=${ctx.requestId}`),
+      log: line => console.error(`${line} req=${ctx.requestId}`)
     });
     const screens = [...ACTIONS[NAME].screens];
     for (const w of out.written) {
-      try { publish(w.memberId, { event: "record.changed", payload: { record: "message-draft", id: w.draftId, screens } }); } catch (e) { console.error(`[app:sequences] tick ${w.draftId} not published: ${e.message}`); }
+      try {
+        publish(w.memberId, { event: "record.changed", payload: { record: "message-draft", id: w.draftId, screens } });
+      } catch (e) {
+        console.error(`[app:sequences] tick ${w.draftId} not published: ${e.message}`);
+      }
     }
     return { ok: true, action: NAME, at: stamp(), changes: out.changes, undoId: null, screens };
   } catch (err) {

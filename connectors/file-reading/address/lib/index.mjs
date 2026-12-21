@@ -17,7 +17,19 @@ export const TOKEN_VAR = "APP_FILE_PARSER_TOKEN";
 export const TIMEOUT_MS = 35000;
 export const OCR = "off";
 /** The service's refusal codes (its ERRORS), each answered as it comes. */
-export const SERVICE_CODES = Object.freeze(["empty", "bad-request", "not-found", "too-big", "unsupported", "needs-ocr", "unreadable", "busy", "internal", "ocr-failed", "timeout"]);
+export const SERVICE_CODES = Object.freeze([
+  "empty",
+  "bad-request",
+  "not-found",
+  "too-big",
+  "unsupported",
+  "needs-ocr",
+  "unreadable",
+  "busy",
+  "internal",
+  "ocr-failed",
+  "timeout"
+]);
 /** The codes of this door itself. */
 export const OWN_CODES = Object.freeze(["not-set", "refused", "late", "unreachable", "malformed"]);
 /** The statuses of the edge's own refusal of the token. */
@@ -26,7 +38,10 @@ const LOG = "[file-parser-client]";
 
 /** A line of the log: the code and numbers. */
 function parserLog(code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
   console.log(`${LOG} parse: ${/^[a-z-]{1,20}$/.test(code) ? code : "malformed"}${extra}`);
 }
 
@@ -36,7 +51,11 @@ export function parserSettings(env = process.env) {
   const token = typeof env[TOKEN_VAR] === "string" ? env[TOKEN_VAR].trim() : "";
   if (!raw || !token) return null;
   let u;
-  try { u = new URL(raw); } catch { return null; }
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
   if (u.protocol !== "https:" && u.protocol !== "http:") return null;
   return { url: raw.replace(/\/+$/, ""), token };
 }
@@ -54,7 +73,15 @@ export function extensionName(name) {
 function resultOf(body) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
   const { markdown, format, characters, ocr } = body;
-  if (typeof markdown !== "string" || typeof format !== "string" || !format || !Number.isInteger(characters) || characters < 0 || typeof ocr !== "boolean") return null;
+  if (
+    typeof markdown !== "string" ||
+    typeof format !== "string" ||
+    !format ||
+    !Number.isInteger(characters) ||
+    characters < 0 ||
+    typeof ocr !== "boolean"
+  )
+    return null;
   return { text: markdown, format, characters, ocr };
 }
 
@@ -66,7 +93,10 @@ export async function parseFile({ bytes, name } = {}, deps = {}) {
   const { env = process.env, fetch: send = globalThis.fetch, timeoutMs = TIMEOUT_MS } = deps;
   const started = performance.now();
   const size = Buffer.isBuffer(bytes) ? bytes.length : 0;
-  const out = (code, counts = {}) => { parserLog(code, { ...counts, ms: performance.now() - started, bytes: size }); return { ok: false, code }; };
+  const out = (code, counts = {}) => {
+    parserLog(code, { ...counts, ms: performance.now() - started, bytes: size });
+    return { ok: false, code };
+  };
   const settings = parserSettings(env);
   if (!settings) return out("not-set");
   if (!size) return out("empty"); /* the service's own code for no bytes, answered without a call */
@@ -79,9 +109,10 @@ export async function parseFile({ bytes, name } = {}, deps = {}) {
   let status, text;
   try {
     const res = await send(`${settings.url}/v1/parse?${query}`, {
-      method: "POST", signal: ctrl.signal,
+      method: "POST",
+      signal: ctrl.signal,
       headers: { "X-Vibe-App-Token": settings.token, "content-type": "application/octet-stream" },
-      body: bytes,
+      body: bytes
     });
     status = res.status;
     text = await res.text();
@@ -92,14 +123,19 @@ export async function parseFile({ bytes, name } = {}, deps = {}) {
   }
   if (EDGE_REFUSALS.includes(status)) return out("refused", { status });
   let body = null;
-  try { body = JSON.parse(text); } catch { return out("malformed", { status }); }
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return out("malformed", { status });
+  }
   if (status === 200) {
     const r = resultOf(body);
     if (!r) return out("malformed", { status });
     parserLog("ok", { status, ms: performance.now() - started, bytes: size, characters: r.characters });
     return { ok: true, ...r };
   }
-  const code = body && typeof body === "object" && body.error && typeof body.error === "object" ? body.error.code : null;
+  const code =
+    body && typeof body === "object" && body.error && typeof body.error === "object" ? body.error.code : null;
   if (typeof code === "string" && SERVICE_CODES.includes(code)) return out(code, { status });
   return out("malformed", { status });
 }

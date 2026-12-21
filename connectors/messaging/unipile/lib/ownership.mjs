@@ -10,7 +10,8 @@ import { UnipileAdapterError } from "./errors.mjs";
 import { productName } from "../../../../server/settings/load.mjs";
 
 function requireMember(memberId) {
-  if (typeof memberId !== "string" || memberId.trim() === "") throw new UnipileAdapterError("invalid", "A member id is required");
+  if (typeof memberId !== "string" || memberId.trim() === "")
+    throw new UnipileAdapterError("invalid", "A member id is required");
   return memberId;
 }
 
@@ -18,11 +19,18 @@ function requireMember(memberId) {
 export function ownAccounts(memberId, accounts) {
   requireMember(memberId);
   if (!Array.isArray(accounts)) throw new UnipileAdapterError("invalid", "The member's account rows are required");
-  return accounts.map((row) => {
+  return accounts.map(row => {
     const parsed = connectionSchema.safeParse(accountIdOfOldName(row));
-    if (!parsed.success) throw new UnipileAdapterError("invalid", `An account row is not a connection: ${parsed.error.issues[0]?.message ?? "bad shape"}`);
+    if (!parsed.success)
+      throw new UnipileAdapterError(
+        "invalid",
+        `An account row is not a connection: ${parsed.error.issues[0]?.message ?? "bad shape"}`
+      );
     if (parsed.data.memberId !== memberId) {
-      throw new UnipileAdapterError("forbidden", `This account belongs to another member; ${productName()} uses only your own accounts`);
+      throw new UnipileAdapterError(
+        "forbidden",
+        `This account belongs to another member; ${productName()} uses only your own accounts`
+      );
     }
     /* the core names the account id messagingAccountId; this adapter calls it unipileAccountId */
     return { ...parsed.data, unipileAccountId: parsed.data.messagingAccountId };
@@ -31,7 +39,7 @@ export function ownAccounts(memberId, accounts) {
 
 /** The member's connected account of `product` that Unipile knows (has an account id). */
 export function accountFor(memberId, accounts, product) {
-  const own = ownAccounts(memberId, accounts).filter((a) => a.product === product && a.unipileAccountId);
+  const own = ownAccounts(memberId, accounts).filter(a => a.product === product && a.unipileAccountId);
   if (own.length === 0) {
     if (product === "LinkedIn Recruiter") throw new UnipileAdapterError("refused", NO_RECRUITER_SEAT);
     throw new UnipileAdapterError("refused", `No ${product} account is connected on your account`);
@@ -42,7 +50,7 @@ export function accountFor(memberId, accounts, product) {
 /** The member's own account with this connection id. */
 export function accountById(memberId, accounts, connectionId) {
   const own = ownAccounts(memberId, accounts);
-  const hit = own.find((a) => a.id === connectionId);
+  const hit = own.find(a => a.id === connectionId);
   if (!hit) throw new UnipileAdapterError("forbidden", "This account is not one of your accounts");
   if (!hit.unipileAccountId) throw new UnipileAdapterError("refused", `Your ${hit.product} account is not connected`);
   return hit;

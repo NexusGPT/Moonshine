@@ -29,8 +29,9 @@ export const TEAM_ACCOUNTS_SQL = `select p.id, d.value as doc
   where left(w.key, ${OWN.length}) = '${OWN}' and right(w.key, 4) = '/who'
   order by p.id`;
 
-const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
-const on = (a, real) => !!a && typeof a === "object" && CONNECTED.has(a.state) && !a.paused && (!real || a.real === true);
+const inner = v => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
+const on = (a, real) =>
+  !!a && typeof a === "object" && CONNECTED.has(a.state) && !a.paused && (!real || a.real === true);
 
 /** One member's two states from the member's own document. */
 export function statesOf(value) {
@@ -41,14 +42,24 @@ export function statesOf(value) {
 export const MEMBER_ROWS_SQL = `select c.member_id,
     bool_or(c.product = 'LinkedIn' and c.state = 'connected') as network, bool_or(c.product = 'Outlook' and c.state = 'connected') as email
   from connection c join member b on b.id = c.member_id where not c.sample group by c.member_id order by c.member_id`;
-const noTable = (e) => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
 export async function readTeamAccounts(db) {
   await ensureState(db);
-  let rows = [], mem = [];
-  try { rows = (await db.query(TEAM_ACCOUNTS_SQL)).rows; } catch (e) { if (!noTable(e)) throw e; }
-  try { mem = (await db.query(MEMBER_ROWS_SQL)).rows; } catch (e) { if (!noTable(e)) throw e; }
-  const people = {}, members = {};
+  let rows = [],
+    mem = [];
+  try {
+    rows = (await db.query(TEAM_ACCOUNTS_SQL)).rows;
+  } catch (e) {
+    if (!noTable(e)) throw e;
+  }
+  try {
+    mem = (await db.query(MEMBER_ROWS_SQL)).rows;
+  } catch (e) {
+    if (!noTable(e)) throw e;
+  }
+  const people = {},
+    members = {};
   for (const r of rows) people[r.id] = statesOf(r.doc);
   for (const m of mem) members[m.memberId] = { network: m.network === true, email: m.email === true };
   return { people, members };

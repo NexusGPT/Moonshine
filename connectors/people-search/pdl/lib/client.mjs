@@ -18,8 +18,13 @@ export const TIMEOUT_MS = 25000;
 export function baseOf(value) {
   const raw = (typeof value === "string" && value.trim() ? value.trim() : VENDOR_BASE).replace(/\/+$/, "");
   let u;
-  try { u = new URL(raw); } catch { throw new ConnectorError("invalid", `${BASE_VAR} is not a web address`); }
-  const local = (u.protocol === "http:" || u.protocol === "https:") && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname);
+  try {
+    u = new URL(raw);
+  } catch {
+    throw new ConnectorError("invalid", `${BASE_VAR} is not a web address`);
+  }
+  const local =
+    (u.protocol === "http:" || u.protocol === "https:") && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname);
   if (!local && !(u.protocol === "https:" && u.hostname === new URL(VENDOR_BASE).hostname)) {
     throw new ConnectorError("invalid", `${BASE_VAR} must be the vendor's address or an address on 127.0.0.1`);
   }
@@ -29,7 +34,8 @@ export function baseOf(value) {
 export function refusalOf(status, json) {
   const type = typeof json?.error?.type === "string" ? json.error.type : "no error type";
   const words = `the people search answered ${status} (${type})`;
-  if (status === 402 || /credit|maximum|quota/i.test(type)) return new ConnectorError("refused", `${words}: no credits left`);
+  if (status === 402 || /credit|maximum|quota/i.test(type))
+    return new ConnectorError("refused", `${words}: no credits left`);
   if (status === 401 || status === 403) return new ConnectorError("refused", `${words}: the key was refused`);
   if (status === 429) return new ConnectorError("rate-limited", words);
   if (status >= 500) return new ConnectorError("unavailable", words);
@@ -40,19 +46,32 @@ export function transportOf({ base, key }) {
   return async ({ method, path, query, body }) => {
     const url = new URL(base + path);
     for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, v);
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    const ctrl = new AbortController(),
+      timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
       const res = await fetch(url, {
-        method, redirect: "error", signal: ctrl.signal,
-        headers: { "X-Api-Key": key, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}),
+        method,
+        redirect: "error",
+        signal: ctrl.signal,
+        headers: {
+          "X-Api-Key": key,
+          accept: "application/json",
+          ...(body ? { "content-type": "application/json" } : {})
+        },
+        ...(body ? { body: JSON.stringify(body) } : {})
       });
       const text = await res.text();
       let json = null;
-      try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
       return { status: res.status, json };
     } catch (e) {
-      const why = ctrl.signal.aborted ? `no answer within ${TIMEOUT_MS / 1000} seconds` : `the address could not be reached (${e?.cause?.code ?? "network"})`;
+      const why = ctrl.signal.aborted
+        ? `no answer within ${TIMEOUT_MS / 1000} seconds`
+        : `the address could not be reached (${e?.cause?.code ?? "network"})`;
       throw new ConnectorError("unavailable", `the people search: ${why}`);
     } finally {
       clearTimeout(timer);

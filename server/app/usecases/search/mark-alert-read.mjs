@@ -10,7 +10,10 @@ update alert a set read = true from old where a.id = old.id
 returning a.id, old.read as before`;
 
 export async function markAlertRead({ db, memberId, alertId }) {
-  const rows = await db.transaction(async (tx) => (await tx.query(MARK_READ_SQL, [alertId, memberId])).rows);
+  const rows = await db.transaction(async tx => (await tx.query(MARK_READ_SQL, [alertId, memberId])).rows);
   if (rows.length === 0) return { found: false };
-  return { found: true, change: { record: "alert", id: rows[0].id, field: "read", before: rows[0].before, after: true } };
+  return {
+    found: true,
+    change: { record: "alert", id: rows[0].id, field: "read", before: rows[0].before, after: true }
+  };
 }

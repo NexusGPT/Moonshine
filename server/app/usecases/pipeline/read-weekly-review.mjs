@@ -48,11 +48,13 @@ export async function readWeeklyReview({ db, me, scope, now, sessionId }) {
   const { rows } = await db.query(SQL, [...cardParams({ me, scope, now, needId: null }), sessionId ?? null]);
   const r = rows[0];
   if (r.unknownSession) return null;
-  const reviewed = r.queue.filter((c) => c.reviewed).length;
+  const reviewed = r.queue.filter(c => c.reviewed).length;
   return {
-    scope, session: r.session, queue: r.queue,
-    current: r.queue.find((c) => !c.reviewed)?.entryId ?? null,
+    scope,
+    session: r.session,
+    queue: r.queue,
+    current: r.queue.find(c => !c.reviewed)?.entryId ?? null,
     progress: { reviewed, total: r.queue.length, label: `${reviewed} of ${r.queue.length} reviewed` },
-    summary: r.summary,
+    summary: r.summary
   };
 }

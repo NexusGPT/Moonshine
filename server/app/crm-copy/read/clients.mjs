@@ -1,18 +1,25 @@
 /* POST /api/v3/copy/clients (PLAN.md 1.4): the list of all clients, with the counts of each. The counts leave out lines CRM no longer lists. */
 
-import { COMPANY_STATE, OPEN_OPPORTUNITY_STATES, POSITIONING_SENT, ACTION_TYPE, coded } from "../../../../src/contracts/crm-connector.mjs";
+import {
+  COMPANY_STATE,
+  OPEN_OPPORTUNITY_STATES,
+  POSITIONING_SENT,
+  ACTION_TYPE,
+  coded
+} from "../../../../src/contracts/crm-connector.mjs";
 import { params, namesOf, personRef, todayIso, Invalid } from "./common.mjs";
 import { text } from "../../../../src/contracts/crm-connector.mjs";
 import { GO_STATES } from "./client-parts.mjs";
 import { readCurve, relationshipOf, placesOf } from "./relationship.mjs";
 
-const OPEN = `(${OPEN_OPPORTUNITY_STATES.map((n) => Number(n)).join(", ")})`;
+const OPEN = `(${OPEN_OPPORTUNITY_STATES.map(n => Number(n)).join(", ")})`;
 const SORTS = {
-  name: (d) => `c.name_search ${d}, c.crm_id`,
-  relationship: (d, rel) => `(select t.place from unnest(${rel.ids}::text[], ${rel.places}::int[]) t(id, place) where t.id = c.crm_id) ${d} nulls last, c.name_search, c.crm_id`,
-  lastContact: (d) => `a.last_contact ${d} nulls last, c.name_search, c.crm_id`,
-  openNeeds: (d) => `coalesce(o.open_needs, 0) ${d}, c.name_search, c.crm_id`,
-  proposals: (d) => `coalesce(g.n, 0) ${d}, c.name_search, c.crm_id`,
+  name: d => `c.name_search ${d}, c.crm_id`,
+  relationship: (d, rel) =>
+    `(select t.place from unnest(${rel.ids}::text[], ${rel.places}::int[]) t(id, place) where t.id = c.crm_id) ${d} nulls last, c.name_search, c.crm_id`,
+  lastContact: d => `a.last_contact ${d} nulls last, c.name_search, c.crm_id`,
+  openNeeds: d => `coalesce(o.open_needs, 0) ${d}, c.name_search, c.crm_id`,
+  proposals: d => `coalesce(g.n, 0) ${d}, c.name_search, c.crm_id`
 };
 
 /* The limit of that request becomes CLIENTS_REST_MAX; everything else of the request stays as checked. */
@@ -27,11 +34,15 @@ export function clientsRest(body, req) {
 
 /** { total, offset, limit, clients } for a checked request (requests.mjs parseClients). */
 export async function readClients(db, req) {
-  const P = params(), c = [];
-  const curve = await readCurve(db), active = placesOf(curve);
-  const levelCondition = (Q) => {
-    const hit = Q.add(active.filter((r) => req.levels.includes(r.level)).map((r) => r.id));
-    return req.levels.includes("none") ? `(c.crm_id = any(${hit}::text[]) or c.crm_id <> all(${Q.add(active.map((r) => r.id))}::text[]))` : `c.crm_id = any(${hit}::text[])`;
+  const P = params(),
+    c = [];
+  const curve = await readCurve(db),
+    active = placesOf(curve);
+  const levelCondition = Q => {
+    const hit = Q.add(active.filter(r => req.levels.includes(r.level)).map(r => r.id));
+    return req.levels.includes("none")
+      ? `(c.crm_id = any(${hit}::text[]) or c.crm_id <> all(${Q.add(active.map(r => r.id))}::text[]))`
+      : `c.crm_id = any(${hit}::text[])`;
   };
   if (req.levels.length) c.push(levelCondition(P));
   for (const w of req.words) c.push(`c.name_search like ${P.add(`%${w}%`)}`);
@@ -39,7 +50,9 @@ export async function readClients(db, req) {
   if (req.owners.length) c.push(`c.main_manager_id = any(${P.add(req.owners)}::text[])`);
   if (req.withOpenNeeds) c.push("coalesce(o.open_needs, 0) > 0");
   const where = c.length ? c.join(" and ") : "true";
-  const sent = P.add(POSITIONING_SENT), go = P.add(GO_STATES), today = P.add(todayIso());
+  const sent = P.add(POSITIONING_SENT),
+    go = P.add(GO_STATES),
+    today = P.add(todayIso());
   const sql = `select c.crm_id, c.name, c.state, c.town, c.expertise_area, c.domain, c.main_manager_id, c.removed_at,
       coalesce(k.n, 0) as contacts, coalesce(o.needs, 0) as needs, coalesce(o.open_needs, 0) as open_needs, coalesce(g.n, 0) as proposals, coalesce(g.sent, 0) as sent, coalesce(g.accepted, 0) as accepted, coalesce(g.placed_now, 0) as placed_now,
       a.last_contact, a.last_type, a.last_kind,
@@ -55,25 +68,55 @@ export async function readClients(db, req) {
                  union all select o4.company_id, a4.action_date, a4.type_of, a4.about_kind, a4.crm_id from crm_action a4 join crm_opportunity o4 on o4.crm_id = a4.about_id
                    where a4.about_kind = 'opportunity' and a4.removed_at is null and o4.company_id is not null) x
                order by x.company_id, x.action_date desc nulls last, x.crm_id desc) a on a.company_id = c.crm_id
-    where ${where} order by ${SORTS[req.sort](req.dir === "desc" ? "desc" : "asc", req.sort === "relationship" ? { ids: P.add(active.map((r) => r.id)), places: P.add(active.map((r) => r.place)) } : null)} limit ${P.add(req.limit)} offset ${P.add(req.offset)}`;
+    where ${where} order by ${SORTS[req.sort](req.dir === "desc" ? "desc" : "asc", req.sort === "relationship" ? { ids: P.add(active.map(r => r.id)), places: P.add(active.map(r => r.place)) } : null)} limit ${P.add(req.limit)} offset ${P.add(req.offset)}`;
   const { rows } = await db.query(sql, P.list);
   let total = rows[0]?.total ?? 0;
-  if (!rows.length && req.offset > 0) { /* a page past the end: the total is still the filter's */
-    const Q = params(), d = [];
+  if (!rows.length && req.offset > 0) {
+    /* a page past the end: the total is still the filter's */
+    const Q = params(),
+      d = [];
     for (const w of req.words) d.push(`c.name_search like ${Q.add(`%${w}%`)}`);
     if (req.states.length) d.push(`c.state = any(${Q.add(req.states)}::int[])`);
     if (req.owners.length) d.push(`c.main_manager_id = any(${Q.add(req.owners)}::text[])`);
     if (req.levels.length) d.push(levelCondition(Q));
-    const open = req.withOpenNeeds ? ` and exists (select 1 from crm_opportunity x where x.company_id = c.crm_id and x.removed_at is null and x.state in ${OPEN})` : "";
-    total = (await db.query(`select count(*) as n from crm_company c where ${d.length ? d.join(" and ") : "true"}${open}`, Q.list)).rows[0].n;
+    const open = req.withOpenNeeds
+      ? ` and exists (select 1 from crm_opportunity x where x.company_id = c.crm_id and x.removed_at is null and x.state in ${OPEN})`
+      : "";
+    total = (
+      await db.query(
+        `select count(*) as n from crm_company c where ${d.length ? d.join(" and ") : "true"}${open}`,
+        Q.list
+      )
+    ).rows[0].n;
   }
-  const names = await namesOf(db, rows.map((r) => r.mainManagerId));
+  const names = await namesOf(
+    db,
+    rows.map(r => r.mainManagerId)
+  );
   return {
-    total, offset: req.offset, limit: req.limit,
-    clients: rows.map((r) => ({
-      id: `company:${r.crmId}`, crmNumber: r.crmId, name: r.name, state: coded(COMPANY_STATE, r.state), town: text(r.town), sector: text(r.expertiseArea), domain: text(r.domain),
-      owner: personRef(names, r.mainManagerId), contacts: r.contacts, needs: r.needs, openNeeds: r.openNeeds, proposals: r.proposals, lastContact: r.lastContact ?? null, removedAt: r.removedAt ?? null,
-      lastContactType: r.lastContact ? coded(ACTION_TYPE[r.lastKind] ?? {}, r.lastType) : null, sent: r.sent, accepted: r.accepted, placedNow: r.placedNow, relationship: relationshipOf(curve, r.crmId),
-    })),
+    total,
+    offset: req.offset,
+    limit: req.limit,
+    clients: rows.map(r => ({
+      id: `company:${r.crmId}`,
+      crmNumber: r.crmId,
+      name: r.name,
+      state: coded(COMPANY_STATE, r.state),
+      town: text(r.town),
+      sector: text(r.expertiseArea),
+      domain: text(r.domain),
+      owner: personRef(names, r.mainManagerId),
+      contacts: r.contacts,
+      needs: r.needs,
+      openNeeds: r.openNeeds,
+      proposals: r.proposals,
+      lastContact: r.lastContact ?? null,
+      removedAt: r.removedAt ?? null,
+      lastContactType: r.lastContact ? coded(ACTION_TYPE[r.lastKind] ?? {}, r.lastType) : null,
+      sent: r.sent,
+      accepted: r.accepted,
+      placedNow: r.placedNow,
+      relationship: relationshipOf(curve, r.crmId)
+    }))
   };
 }

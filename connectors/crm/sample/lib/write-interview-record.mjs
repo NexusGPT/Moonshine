@@ -34,20 +34,34 @@ export async function writeInterviewRecord({ db, now }, args) {
       const current = await tx.query(`select ${COLUMNS} from crm_record where id = $1 for update`, [personId]);
       if (current.rows.length) {
         const row = current.rows[0];
-        await tx.query("update crm_record set interview_notes = $2, recorded_at = $3, last_interview = $4 where id = $1", [personId, notes, recordedAt, day]);
-        return { id: personId, at: recordedAt, created: false, prev: { lastInterview: row.lastInterview ?? null, interviewNotes: row.interviewNotes ?? null, recordedAt: row.recordedAt ?? null } };
+        await tx.query(
+          "update crm_record set interview_notes = $2, recorded_at = $3, last_interview = $4 where id = $1",
+          [personId, notes, recordedAt, day]
+        );
+        return {
+          id: personId,
+          at: recordedAt,
+          created: false,
+          prev: {
+            lastInterview: row.lastInterview ?? null,
+            interviewNotes: row.interviewNotes ?? null,
+            recordedAt: row.recordedAt ?? null
+          }
+        };
       }
 
       const person = await tx.query("select first_name, last_name from person where id = $1", [personId]);
-      if (!person.rows.length) throw new CrmAdapterError("not-found", "This person does not exist.", { field: "personId" });
+      if (!person.rows.length)
+        throw new CrmAdapterError("not-found", "This person does not exist.", { field: "personId" });
       const p = person.rows[0];
       const name = `${String(p.firstName).trim()} ${String(p.lastName).trim()}`.trim();
       const inserted = await tx.query(
         `insert into crm_record (id, kind, name, unit, bench_end, last_interview, interview_notes, recorded_at, sample)
          values ($1, 'past candidate', $2, $3, null, $4, $5, $6, true) on conflict (id) do nothing returning id`,
-        [personId, name, need.rows[0].unit ?? null, day, notes, recordedAt],
+        [personId, name, need.rows[0].unit ?? null, day, notes, recordedAt]
       );
-      if (!inserted.rows.length) throw new CrmAdapterError("conflict", "Another record of this person was just made. Try again.");
+      if (!inserted.rows.length)
+        throw new CrmAdapterError("conflict", "Another record of this person was just made. Try again.");
       return { id: personId, at: recordedAt, created: true, prev: null };
     });
     return crmWriteResultSchema.parse({ recordId: encodeRecordId(parts), recordedAt, sample: true });

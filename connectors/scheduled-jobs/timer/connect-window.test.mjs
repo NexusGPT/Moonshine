@@ -16,14 +16,23 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "scheduled-jobs", name: "timer", state: { state: "not-connected" }, brand: {}, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "scheduled-jobs",
+    name: "timer",
+    state: { state: "not-connected" },
+    brand: {},
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise(r => setTimeout(r, 20));
 
 test("the window says no key is needed, has no key box, and its backdrop darkens and blurs", async () => {
   const { doc } = await render({ state: "connected" });

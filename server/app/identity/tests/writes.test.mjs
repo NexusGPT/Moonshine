@@ -29,14 +29,23 @@ const PASSWORD = "Invented-pass-7714!";
 let adminUrl, name, url, db, raw, server, base, port, local, lead, teamId;
 
 async function send(method, p, { headers = {}, body, raw: rawBody } = {}) {
-  const r = await fetch(base + p, { method, headers, body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body)) });
+  const r = await fetch(base + p, {
+    method,
+    headers,
+    body: rawBody ?? (body === undefined ? undefined : JSON.stringify(body))
+  });
   const text = await r.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = text; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie() };
 }
-const sessionPair = (setCookie) => setCookie.map((s) => s.split(";")[0]).find((p) => /session_token=/.test(p)) ?? null;
-const invited = async (email) => (await raw.query("select count(*)::int as n from member where identity = $1", [email])).rows[0].n;
+const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
+const invited = async email =>
+  (await raw.query("select count(*)::int as n from member where identity = $1", [email])).rows[0].n;
 
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
@@ -57,7 +66,7 @@ before(async () => {
   await raw.connect();
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   port = server.address().port;
   base = `http://127.0.0.1:${port}`;
   const appEnv = { DATABASE_URL: url, PORT: String(port) };
@@ -66,17 +75,27 @@ before(async () => {
   const app = await createAppRouter({ db, twin: false });
   handleApi = createRequestHandler({ app, signIn: local, productName: "Invented Product", env: appEnv });
   const own = { origin: base, "content-type": "application/json" };
-  const up = await send("POST", "/api/auth/sign-up/email", { headers: own, body: { email: "lena.writes@example.com", password: PASSWORD, name: "Lena Writes" } });
+  const up = await send("POST", "/api/auth/sign-up/email", {
+    headers: own,
+    body: { email: "lena.writes@example.com", password: PASSWORD, name: "Lena Writes" }
+  });
   assert.equal(up.status, 200, JSON.stringify(up.body));
   lead = sessionPair(up.setCookie);
-  const team = await send("POST", "/api/welcome/first-team", { headers: { ...own, cookie: lead }, body: { teamName: "Invented Team" } });
+  const team = await send("POST", "/api/welcome/first-team", {
+    headers: { ...own, cookie: lead },
+    body: { teamName: "Invented Team" }
+  });
   assert.equal(team.status, 200, JSON.stringify(team.body));
   teamId = team.body.teamId;
 });
 
 after(async () => {
   useSignIn(null);
-  if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+  if (server)
+    await new Promise(ok => {
+      server.closeAllConnections?.();
+      server.close(ok);
+    });
   await local?.close?.();
   if (raw) await raw.end();
   if (db) await db.close();
@@ -86,20 +105,42 @@ after(async () => {
   await admin.end();
 });
 
-const invite = (email, headers, opts = {}) => send("POST", "/api/actions/add-member", { headers: { cookie: lead, ...headers }, body: { name: "Invented Person", email, teamId, industries: [] }, ...opts });
+const invite = (email, headers, opts = {}) =>
+  send("POST", "/api/actions/add-member", {
+    headers: { cookie: lead, ...headers },
+    body: { name: "Invented Person", email, teamId, industries: [] },
+    ...opts
+  });
 
 test("the four ways of the reading are refused with 403 and write nothing", async () => {
   const ways = [
-    ["another site", "evil.one@example.com", { origin: "https://evil.example.com", "content-type": "application/json" }],
-    ["another port of this machine", "evil.two@example.com", { origin: `http://localhost:${port === 5173 ? 5174 : 5173}`, "content-type": "application/json" }],
-    ["no Origin, a cross-site fetch header", "evil.three@example.com", { "sec-fetch-site": "cross-site", "content-type": "application/json" }],
+    [
+      "another site",
+      "evil.one@example.com",
+      { origin: "https://evil.example.com", "content-type": "application/json" }
+    ],
+    [
+      "another port of this machine",
+      "evil.two@example.com",
+      { origin: `http://localhost:${port === 5173 ? 5174 : 5173}`, "content-type": "application/json" }
+    ],
+    [
+      "no Origin, a cross-site fetch header",
+      "evil.three@example.com",
+      { "sec-fetch-site": "cross-site", "content-type": "application/json" }
+    ],
     ["text/plain from the app's own page", "evil.four@example.com", { origin: base, "content-type": "text/plain" }],
-    ["a foreign Referer only", "evil.five@example.com", { referer: "https://evil.example.com/page", "content-type": "application/json" }],
+    [
+      "a foreign Referer only",
+      "evil.five@example.com",
+      { referer: "https://evil.example.com/page", "content-type": "application/json" }
+    ]
   ];
   const wrong = [];
   for (const [why, email, headers] of ways) {
     const r = await invite(email, headers);
-    if (r.status !== 403 || (await invited(email)) !== 0) wrong.push(`${why}: ${r.status}, written ${await invited(email)}`);
+    if (r.status !== 403 || (await invited(email)) !== 0)
+      wrong.push(`${why}: ${r.status}, written ${await invited(email)}`);
   }
   assert.deepEqual(wrong, []);
 });
@@ -107,16 +148,26 @@ test("the four ways of the reading are refused with 403 and write nothing", asyn
 test("the app's own page is accepted: its Origin, or with no Origin its Referer", async () => {
   const a = await invite("own.origin@example.com", { origin: base, "content-type": "application/json" });
   assert.equal(a.status, 200, JSON.stringify(a.body));
-  const b = await invite("own.referer@example.com", { referer: `${base}/app/ui/index.html`, "content-type": "application/json; charset=utf-8" });
+  const b = await invite("own.referer@example.com", {
+    referer: `${base}/app/ui/index.html`,
+    "content-type": "application/json; charset=utf-8"
+  });
   assert.equal(b.status, 200, JSON.stringify(b.body));
-  const c = await invite("own.localhost@example.com", { origin: `http://localhost:${port}`, "content-type": "application/json" });
+  const c = await invite("own.localhost@example.com", {
+    origin: `http://localhost:${port}`,
+    "content-type": "application/json"
+  });
   assert.equal(c.status, 200, "the app's other default name");
 });
 
 function routeFiles(dir) {
   const out = [];
   let names = [];
-  try { names = readdirSync(dir); } catch { return out; }
+  try {
+    names = readdirSync(dir);
+  } catch {
+    return out;
+  }
   for (const n of names) {
     const p = path.join(dir, n);
     if (statSync(p).isDirectory()) out.push(...routeFiles(p));
@@ -125,20 +176,32 @@ function routeFiles(dir) {
   return out;
 }
 
-test("every route that changes something refuses a foreign Origin, with the lead's session", { timeout: 300_000 }, async () => {
+test("every route that changes something refuses a foreign Origin, with the lead's session", {
+  timeout: 300_000
+}, async () => {
   const writes = [];
   for (const f of DEFAULT_ROUTE_ROOTS.flatMap(routeFiles)) {
     let mod;
-    try { mod = await import(pathToFileURL(f).href); } catch { continue; }
-    for (const r of Array.isArray(mod.routes) ? mod.routes : []) if (!r.twin && !["GET", "HEAD", "OPTIONS"].includes(r.method)) writes.push(r);
+    try {
+      mod = await import(pathToFileURL(f).href);
+    } catch {
+      continue;
+    }
+    for (const r of Array.isArray(mod.routes) ? mod.routes : [])
+      if (!r.twin && !["GET", "HEAD", "OPTIONS"].includes(r.method)) writes.push(r);
   }
   assert.ok(writes.length > 50, `${writes.length} routes that change something`);
   const accepted = [];
   for (const r of writes) {
     const p = r.path.replace(/:([A-Za-z0-9_]+)/g, "zz-$1");
-    const res = await send(r.method, p, { headers: { cookie: lead, origin: "https://evil.example.com", "content-type": "application/json" }, body: {} });
+    const res = await send(r.method, p, {
+      headers: { cookie: lead, origin: "https://evil.example.com", "content-type": "application/json" },
+      body: {}
+    });
     if (res.status !== 403) accepted.push(`${r.method} ${r.path}: ${res.status}`);
   }
-  console.log(`routes that change something: ${writes.length}; refusing a foreign Origin: ${writes.length - accepted.length}`);
+  console.log(
+    `routes that change something: ${writes.length}; refusing a foreign Origin: ${writes.length - accepted.length}`
+  );
   assert.deepEqual(accepted, [], `${accepted.length} of ${writes.length} accept a foreign Origin`);
 });

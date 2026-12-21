@@ -27,12 +27,19 @@ export const DEFAULT_PREFERENCE = Object.freeze({
   language: "en",
   sendingHours: Object.freeze({ from: "09:00", to: "18:00" }),
   weeklyTargets: Object.freeze({ interviews: 5 }),
-  alerts: Object.freeze(Object.fromEntries(ALERT_KINDS.map((k) => [k, true]))),
-  quietHours: null,
+  alerts: Object.freeze(Object.fromEntries(ALERT_KINDS.map(k => [k, true]))),
+  quietHours: null
 });
 
 /** The fields a save may change (the input of action save-preference), in screen order. */
-export const PREFERENCE_FIELDS = Object.freeze(["signature", "language", "sendingHours", "weeklyTargets", "alerts", "quietHours"]);
+export const PREFERENCE_FIELDS = Object.freeze([
+  "signature",
+  "language",
+  "sendingHours",
+  "weeklyTargets",
+  "alerts",
+  "quietHours"
+]);
 
 /** The three first sign-in steps (onboarding-step.step). */
 export const ONBOARDING_STEPS = Object.freeze([1, 2, 3]);

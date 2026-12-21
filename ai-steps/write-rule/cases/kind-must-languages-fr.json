@@ -19,18 +19,10 @@
               "kind": "calc",
               "measure": "flag",
               "key": null,
-              "secs": [
-                "lang"
-              ],
+              "secs": ["lang"],
               "groups": [
                 {
-                  "words": [
-                    "dutch",
-                    "nederlands",
-                    "neerlandais",
-                    "flemish",
-                    "vlaams"
-                  ],
+                  "words": ["dutch", "nederlands", "neerlandais", "flemish", "vlaams"],
                   "not": null
                 }
               ],
@@ -57,16 +49,10 @@
               "kind": "calc",
               "measure": "flag",
               "key": null,
-              "secs": [
-                "lang"
-              ],
+              "secs": ["lang"],
               "groups": [
                 {
-                  "words": [
-                    "english",
-                    "engels",
-                    "anglais"
-                  ],
+                  "words": ["english", "engels", "anglais"],
                   "not": null
                 }
               ],

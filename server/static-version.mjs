@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 
 /** The version of a content: the first 10 hex characters of its sha1. */
-export const versionOfContent = (buf) => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
+export const versionOfContent = buf => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
 
 /** A version lookup that hashes each file once and keeps the result while its size and change time
     stay the same. `fs` gives statSync and readFileSync. Answers null for a missing file or a folder. */
@@ -25,7 +25,12 @@ export function createVersioner(fs) {
   let hashed = 0;
   function versionOf(file) {
     let st;
-    try { st = fs.statSync(file); } catch { known.delete(file); return null; }
+    try {
+      st = fs.statSync(file);
+    } catch {
+      known.delete(file);
+      return null;
+    }
     if (!st.isFile()) return null;
     const hit = known.get(file);
     if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return hit.v;
@@ -45,7 +50,11 @@ export function localFileOf(address, pagePath, root) {
   if (!address || /[?#]/.test(address)) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(address) || address.startsWith("//")) return null;
   let pathname;
-  try { pathname = new URL(address, "http://x" + pagePath).pathname; } catch { return null; }
+  try {
+    pathname = new URL(address, "http://x" + pagePath).pathname;
+  } catch {
+    return null;
+  }
   return path.join(root, pathname);
 }
 
@@ -56,8 +65,8 @@ const EXT = { script: ".js", link: ".css" };
 /** The page with each local script (.js) and stylesheet (.css) address versioned.
     html: a latin1 string of the page bytes; pagePath: the request path of the page (for example
     "/app/ui/index.html"); root: the folder files are served from; versionOf(file) -> string|null. */
-export function versionHtml(html, { pagePath, root, versionOf }) {
-  return html.replace(TAG, (tag, name) => {
+export function versionHtml(html, { pagePath, root, versionOf, readText }) {
+  const versioned = html.replace(TAG, (tag, name) => {
     const kind = name.toLowerCase();
     return tag.replace(ATTR[kind], (whole, lead, quote, address) => {
       if (!address.toLowerCase().endsWith(EXT[kind])) return whole;
@@ -66,6 +75,52 @@ export function versionHtml(html, { pagePath, root, versionOf }) {
       return v ? `${lead}${quote}${address}?v=${v}${quote}` : whole;
     });
   });
+  const first = MODULE_TAG.exec(html);
+  if (!readText || !first) return versioned;
+  const entries = [...html.matchAll(new RegExp(MODULE_TAG.source, "gi"))]
+    .map(t => ATTR.script.exec(t[0]))
+    .map(m => m && localFileOf(m[3], pagePath, root))
+    .filter(Boolean);
+  const imports = importMapOf(entries, { root, versionOf, readText });
+  if (!Object.keys(imports).length) return versioned;
+  const map = `<script type="importmap">${JSON.stringify({ imports })}</script>\n`;
+  const at = MODULE_TAG.exec(versioned).index;
+  return versioned.slice(0, at) + map + versioned.slice(at);
+}
+
+const MODULE_TAG = /<script\b[^>]*\btype\s*=\s*["']module["'][^>]*>/i;
+const IMPORTS =
+  /^\s*(?:import|export)\s[^'"]*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']|\bimport\(\s*["']([^"']+)["']\s*\)/gm;
+
+/** The import map of a page's module scripts: every module they reach through a local import, mapped to its versioned
+    address. A module's own imports name plain addresses ("./words.js"), which the page's ?v= does not reach; the map,
+    in the page that is never cached, gives each one its version, so a push never mixes old and new modules. */
+export function importMapOf(entries, { root, versionOf, readText }) {
+  const imports = {};
+  const seen = new Set();
+  const queue = [...entries];
+  while (queue.length) {
+    const file = queue.shift();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    let text;
+    try {
+      text = readText(file);
+    } catch {
+      continue;
+    }
+    for (const m of text.matchAll(IMPORTS)) {
+      const spec = m[1] ?? m[2] ?? m[3];
+      if (!spec.startsWith(".")) continue;
+      const target = path.resolve(path.dirname(file), spec);
+      const v = versionOf(target);
+      if (!v) continue;
+      const url = "/" + path.relative(root, target).split(path.sep).join("/");
+      imports[url] = `${url}?v=${v}`;
+      queue.push(target);
+    }
+  }
+  return imports;
 }
 
 /** Whether a resolved file is a screen page this module versions: an .html file under <root>/app/. */
@@ -75,4 +130,5 @@ export const isScreenPage = (file, root) => {
 };
 
 /** The bytes to send for a screen page: the page bytes with the addresses versioned. */
-export const versionPageBytes = (bytes, opts) => Buffer.from(versionHtml(Buffer.from(bytes).toString("latin1"), opts), "latin1");
+export const versionPageBytes = (bytes, opts) =>
+  Buffer.from(versionHtml(Buffer.from(bytes).toString("latin1"), opts), "latin1");

@@ -9,7 +9,7 @@ import { toNeedLine } from "./map-need.mjs";
 /** @param {{ execute: any }} deps @param {{ state: 'open'|'all', q: string|null, page: number }} req */
 export async function readNeeds(deps, { state, q, page }) {
   const base = { sort: "creationDate", order: "desc", page, maxResults: MAX_ROWS, ...(q ? { keywords: q } : {}) };
-  const asks = state === "open" ? OPEN_OPPORTUNITY_STATES.map((s) => ({ ...base, opportunityStates: s })) : [base];
+  const asks = state === "open" ? OPEN_OPPORTUNITY_STATES.map(s => ({ ...base, opportunityStates: s })) : [base];
   const answers = [];
   for (const input of asks) answers.push(await callCrm(deps, "searchOpportunities", input));
   let total = 0;

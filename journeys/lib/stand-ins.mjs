@@ -19,29 +19,40 @@
 
 import { createServer } from "node:http";
 
-export const BLOCKED_PORTS = new Set([1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110, 111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532, 540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000, 6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080]);
+export const BLOCKED_PORTS = new Set([
+  1, 7, 9, 11, 13, 15, 17, 19, 20, 21, 22, 23, 25, 37, 42, 43, 53, 69, 77, 79, 87, 95, 101, 102, 103, 104, 109, 110,
+  111, 113, 115, 117, 119, 123, 135, 137, 139, 143, 161, 179, 389, 427, 465, 512, 513, 514, 515, 526, 530, 531, 532,
+  540, 548, 554, 556, 563, 587, 601, 636, 989, 990, 993, 995, 1719, 1720, 1723, 2049, 3659, 4045, 5060, 5061, 6000,
+  6566, 6665, 6666, 6667, 6668, 6669, 6697, 10080
+]);
 
 /** Listens `server` on 127.0.0.1: on `port` when given, else on a free port that no browser refuses. */
 export async function listenLocal(server, port = 0) {
   for (let i = 0; i < 20; i += 1) {
     await new Promise((resolve, reject) => {
-      const onError = (e) => { server.off("listening", onListening); reject(e); };
-      const onListening = () => { server.off("error", onError); resolve(); };
+      const onError = e => {
+        server.off("listening", onListening);
+        reject(e);
+      };
+      const onListening = () => {
+        server.off("error", onError);
+        resolve();
+      };
       server.once("error", onError);
       server.once("listening", onListening);
       server.listen(port, "127.0.0.1");
     });
     const got = server.address().port;
     if (port || !BLOCKED_PORTS.has(got)) return got;
-    await new Promise((r) => server.close(r));
+    await new Promise(r => server.close(r));
   }
   throw new Error("stand-in: no free port outside the blocked list after 20 tries");
 }
 
 function readBody(req) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const parts = [];
-    req.on("data", (c) => parts.push(c));
+    req.on("data", c => parts.push(c));
     req.on("end", () => resolve(Buffer.concat(parts).toString("utf8")));
   });
 }
@@ -51,7 +62,7 @@ const send = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-const keyOf = (req) => String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+const keyOf = req => String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
 
 /** One stand-in: a handler (req, body) -> { status, body, note }, a listener that can stop and start. */
 async function makeStandIn(kind, handle) {
@@ -60,40 +71,74 @@ async function makeStandIn(kind, handle) {
   const server = createServer(async (req, res) => {
     const raw = await readBody(req);
     let json = null;
-    try { json = raw ? JSON.parse(raw) : null; } catch { json = null; }
+    try {
+      json = raw ? JSON.parse(raw) : null;
+    } catch {
+      json = null;
+    }
     const url = new URL(req.url, "http://127.0.0.1");
     const out = await handle({ req, url, json });
-    calls.push({ kind, method: req.method, path: url.pathname, status: out.status, at: new Date().toISOString(), ...(out.note ?? {}) });
+    calls.push({
+      kind,
+      method: req.method,
+      path: url.pathname,
+      status: out.status,
+      at: new Date().toISOString(),
+      ...(out.note ?? {})
+    });
     send(res, out.status, out.body);
   });
-  server.on("connection", (s) => { sockets.add(s); s.on("close", () => sockets.delete(s)); });
+  server.on("connection", s => {
+    sockets.add(s);
+    s.on("close", () => sockets.delete(s));
+  });
   const port = await listenLocal(server);
   let running = true;
   const stop = async () => {
     if (!running) return;
     running = false;
     for (const s of sockets) s.destroy();
-    await new Promise((r) => server.close(r));
+    await new Promise(r => server.close(r));
   };
   const start = async () => {
     if (running) return;
     await listenLocal(server, port);
     running = true;
   };
-  return { url: `http://127.0.0.1:${port}`, calls: () => calls.map((c) => ({ ...c })), stop, start, running: () => running };
+  return {
+    url: `http://127.0.0.1:${port}`,
+    calls: () => calls.map(c => ({ ...c })),
+    stop,
+    start,
+    running: () => running
+  };
 }
 
 /** L4: a local AI provider speaking the common chat interface, answering from fixed invented answers. */
 export async function aiStandIn({ key = null, model = "invented-model", answers = {} } = {}) {
   const names = Object.keys(answers);
   const s = await makeStandIn("ai", ({ req, url, json }) => {
-    if (req.method === "GET" && url.pathname === "/v1/models") return { status: 200, body: { object: "list", data: [{ id: model, object: "model" }] } };
-    if (req.method !== "POST" || url.pathname !== "/v1/chat/completions") return { status: 404, body: { error: { message: "the stand-in answers POST /v1/chat/completions and GET /v1/models" } } };
-    const text = (json?.messages ?? []).map((m) => (typeof m.content === "string" ? m.content : JSON.stringify(m.content))).join("\n");
-    const step = json?.metadata?.step ?? names.find((n) => text.includes(n)) ?? (/AI step ([a-z0-9-]+)/.exec(text)?.[1] ?? null);
+    if (req.method === "GET" && url.pathname === "/v1/models")
+      return { status: 200, body: { object: "list", data: [{ id: model, object: "model" }] } };
+    if (req.method !== "POST" || url.pathname !== "/v1/chat/completions")
+      return {
+        status: 404,
+        body: { error: { message: "the stand-in answers POST /v1/chat/completions and GET /v1/models" } }
+      };
+    const text = (json?.messages ?? [])
+      .map(m => (typeof m.content === "string" ? m.content : JSON.stringify(m.content)))
+      .join("\n");
+    const step =
+      json?.metadata?.step ?? names.find(n => text.includes(n)) ?? /AI step ([a-z0-9-]+)/.exec(text)?.[1] ?? null;
     const note = { step, model: json?.model ?? null };
-    if (key && keyOf(req) !== key) return { status: 401, body: { error: { message: "invalid key", type: "invalid_request_error" } }, note };
-    if (!step || !(step in answers)) return { status: 404, body: { error: { message: `the stand-in has no invented answer for step ${step ?? "(none named)"}` } }, note };
+    if (key && keyOf(req) !== key)
+      return { status: 401, body: { error: { message: "invalid key", type: "invalid_request_error" } }, note };
+    if (!step || !(step in answers))
+      return {
+        status: 404,
+        body: { error: { message: `the stand-in has no invented answer for step ${step ?? "(none named)"}` } },
+        note
+      };
     const content = JSON.stringify(answers[step]);
     return {
       status: 200,
@@ -104,8 +149,12 @@ export async function aiStandIn({ key = null, model = "invented-model", answers 
         created: Math.floor(Date.now() / 1000),
         model,
         choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
-        usage: { prompt_tokens: text.length, completion_tokens: content.length, total_tokens: text.length + content.length },
-      },
+        usage: {
+          prompt_tokens: text.length,
+          completion_tokens: content.length,
+          total_tokens: text.length + content.length
+        }
+      }
     };
   });
   return { ...s, model };
@@ -114,7 +163,7 @@ export async function aiStandIn({ key = null, model = "invented-model", answers 
 const listOf = (items, url, base) => {
   const id = url.pathname.slice(base.length + 1);
   if (!id) return { status: 200, body: { items, next: null } };
-  const one = items.find((x) => String(x.id) === decodeURIComponent(id));
+  const one = items.find(x => String(x.id) === decodeURIComponent(id));
   return one ? { status: 200, body: one } : { status: 404, body: { error: "not-found" } };
 };
 
@@ -125,9 +174,15 @@ export async function serviceStandIn(kind, options = {}) {
   if (kind === "crm") {
     const { key = null, people = [], needs = [], clients = [] } = options;
     return makeStandIn("crm", ({ req, url }) => {
-      if (key && keyOf(req) !== key) return { status: 401, body: { error: "refused: the key is missing or wrong" }, note: { authorized: false } };
-      for (const [base, items] of [["/people", people], ["/needs", needs], ["/clients", clients]]) {
-        if (url.pathname === base || url.pathname.startsWith(`${base}/`)) return { ...listOf(items, url, base), note: { authorized: true } };
+      if (key && keyOf(req) !== key)
+        return { status: 401, body: { error: "refused: the key is missing or wrong" }, note: { authorized: false } };
+      for (const [base, items] of [
+        ["/people", people],
+        ["/needs", needs],
+        ["/clients", clients]
+      ]) {
+        if (url.pathname === base || url.pathname.startsWith(`${base}/`))
+          return { ...listOf(items, url, base), note: { authorized: true } };
       }
       return { status: 404, body: { error: "not-found" }, note: { authorized: true } };
     });
@@ -136,7 +191,8 @@ export async function serviceStandIn(kind, options = {}) {
     const { accounts = [{ id: "invented-account-1", label: "Invented account", state: "connected" }] } = options;
     let n = 0;
     return makeStandIn("messaging", ({ req, url, json }) => {
-      if (req.method === "GET" && url.pathname === "/status") return { status: 200, body: { state: "connected", accounts } };
+      if (req.method === "GET" && url.pathname === "/status")
+        return { status: 200, body: { state: "connected", accounts } };
       if (req.method === "POST" && url.pathname === "/messages") {
         n += 1;
         return { status: 200, body: { id: `invented-message-${n}`, accepted: true }, note: { to: json?.to ?? null } };

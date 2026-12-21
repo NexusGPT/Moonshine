@@ -29,11 +29,34 @@ import { fileURLToPath } from "node:url";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { mapNeedSearch } from "./_ai-need-search.mjs";
 import { searchToFields } from "./_ai-search-fields.mjs";
-import { CORE_CHECK_TIMING, CORE_CHECK_STEP, checkOf, coreTerms, coreTermsWithLangs, hasSpecialty, specialtyOf, readCheck, applyCheck } from "./_ai-core-check.mjs";
-import { readNeedOutputSchema, judgeProfileOutputSchema, marksCoverCriteria } from "../../../../src/contracts/index.mjs";
+import {
+  CORE_CHECK_TIMING,
+  CORE_CHECK_STEP,
+  checkOf,
+  coreTerms,
+  coreTermsWithLangs,
+  hasSpecialty,
+  specialtyOf,
+  readCheck,
+  applyCheck
+} from "./_ai-core-check.mjs";
+import {
+  readNeedOutputSchema,
+  judgeProfileOutputSchema,
+  marksCoverCriteria
+} from "../../../../src/contracts/index.mjs";
 import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-outreach.mjs";
 import {
-  askStep, stepReason, checkText, checkJson, readNeedInput, mapReadNeed, scorePersonInput, mapScorePerson, writeMessageInput, mapWriteMessage,
+  askStep,
+  stepReason,
+  checkText,
+  checkJson,
+  readNeedInput,
+  mapReadNeed,
+  scorePersonInput,
+  mapScorePerson,
+  writeMessageInput,
+  mapWriteMessage
 } from "./_ai-map.mjs";
 import { productName } from "../../../settings/load.mjs";
 
@@ -60,7 +83,10 @@ async function run(ctx, step, input, schema) {
   }
   const checked = schema.safeParse(got.output);
   if (!checked.success) {
-    const issues = checked.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "output"}: ${i.message}`).join("; ");
+    const issues = checked.error.issues
+      .slice(0, 3)
+      .map(i => `${i.path.join(".") || "output"}: ${i.message}`)
+      .join("; ");
     console.error(`[app:v3-ai] req=${ctx.requestId} ${step}: the output is outside its schema: ${issues}`);
     ctx.fail("unavailable", `the AI step ${step} answered something ${productName()} cannot read`);
   }
@@ -84,14 +110,21 @@ function loadLanguageLists(file) {
   vm.createContext(box);
   vm.runInContext(readFileSync(file, "utf8"), box, { timeout: 5000 });
   /* Array.from: a list of this realm, not of the lists file's context. */
-  const values = (k) => Array.from(box.window.O01LISTS?.[k]?.values ?? [], (x) => (typeof x === "string" ? x : x?.v)).filter((x) => typeof x === "string" && x);
+  const values = k =>
+    Array.from(box.window.O01LISTS?.[k]?.values ?? [], x => (typeof x === "string" ? x : x?.v)).filter(
+      x => typeof x === "string" && x
+    );
   const lists = { languages: values("lang"), levels: values("lang_level") };
   if (!lists.languages.length || lists.levels.length !== 5) throw new Error("no language list or not five levels");
   return lists;
 }
 let LANGUAGE_LISTS = null;
-try { LANGUAGE_LISTS = loadLanguageLists(LISTS_FILE); } catch (err) {
-  console.error(`${SEARCH_LOG}: the app's language lists could not be read (${err?.code ?? err?.name ?? "error"}); read-need answers search null`);
+try {
+  LANGUAGE_LISTS = loadLanguageLists(LISTS_FILE);
+} catch (err) {
+  console.error(
+    `${SEARCH_LOG}: the app's language lists could not be read (${err?.code ?? err?.name ?? "error"}); read-need answers search null`
+  );
 }
 export const languageLists = () => LANGUAGE_LISTS;
 
@@ -108,10 +141,15 @@ async function coreCheck(rawOut, search, text, leftMs) {
   const specialty = specialtyOf(rawOut);
   if (!hasSpecialty(specialty)) return { search, check: checkOf("no-specialty"), sample: false };
   if (leftMs < CORE_CHECK_TIMING.minLeftMs) return { search, check: checkOf("late"), sample: false };
-  const limit = Math.min(CORE_CHECK_TIMING.timeoutMs, leftMs - CORE_CHECK_TIMING.marginMs), t1 = Date.now();
+  const limit = Math.min(CORE_CHECK_TIMING.timeoutMs, leftMs - CORE_CHECK_TIMING.marginMs),
+    t1 = Date.now();
   const ms = () => Date.now() - t1;
   try {
-    const { output, sample } = await askStep(CORE_CHECK_STEP, { text, specialty, terms: coreTermsWithLangs(search) }, limit);
+    const { output, sample } = await askStep(
+      CORE_CHECK_STEP,
+      { text, specialty, terms: coreTermsWithLangs(search) },
+      limit
+    );
     const reading = readCheck(output, terms, text);
     if (reading.fault) return { search, check: checkOf("shape", { ms: ms() }), sample: false };
     const applied = applyCheck(search, terms, reading);
@@ -124,7 +162,8 @@ async function coreCheck(rawOut, search, text, leftMs) {
 function cutText(msg, text) {
   let t = String(msg ?? "");
   const forms = [text, text.trim(), JSON.stringify(text).slice(1, -1), JSON.stringify(text.trim()).slice(1, -1)];
-  for (const f of [...new Set(forms)].filter((x) => x.length > 0).sort((a, b) => b.length - a.length)) t = t.split(f).join("[text]");
+  for (const f of [...new Set(forms)].filter(x => x.length > 0).sort((a, b) => b.length - a.length))
+    t = t.split(f).join("[text]");
   return t;
 }
 
@@ -135,25 +174,59 @@ function cutText(msg, text) {
     Never throws, never waits longer than `limitMs` (default SEARCH_TIMING.timeoutMs). */
 export async function needSearch(text, title, limitMs = SEARCH_TIMING.timeoutMs) {
   const t0 = Date.now();
-  const done = (search, outcome, reason = null, check = checkIdle(), sample = false) => { const ms = Date.now() - t0;
-    return { search, reason, outcome, ms, check, sample, line: `${SEARCH_LOG}: ${outcome} ms=${ms} check=${check.outcome} dropped=${check.dropped} added=${check.added} ms=${check.ms}` }; };
-  if (!LANGUAGE_LISTS) return done(null, "skipped lists-unreadable", "the app's language list could not be read on this server");
+  const done = (search, outcome, reason = null, check = checkIdle(), sample = false) => {
+    const ms = Date.now() - t0;
+    return {
+      search,
+      reason,
+      outcome,
+      ms,
+      check,
+      sample,
+      line: `${SEARCH_LOG}: ${outcome} ms=${ms} check=${check.outcome} dropped=${check.dropped} added=${check.added} ms=${check.ms}`
+    };
+  };
+  if (!LANGUAGE_LISTS)
+    return done(null, "skipped lists-unreadable", "the app's language list could not be read on this server");
   let got;
   try {
     got = await askStep(NEED_SEARCH_STEP, { text, title, languageList: LANGUAGE_LISTS.languages }, limitMs);
   } catch (err) {
     if (err?.timedOut) return done(null, "failed late", stepReason(err, NEED_SEARCH_STEP, limitMs));
-    return done(null, `failed ${err?.name === "StepError" ? "not-ready" : err?.code ?? "error"}`,
-      err?.name === "StepError" ? stepReason(err, NEED_SEARCH_STEP, limitMs) : `${SEARCH_TASK} failed: ${cutText(err?.message ?? err, text)}`);
+    return done(
+      null,
+      `failed ${err?.name === "StepError" ? "not-ready" : (err?.code ?? "error")}`,
+      err?.name === "StepError"
+        ? stepReason(err, NEED_SEARCH_STEP, limitMs)
+        : `${SEARCH_TASK} failed: ${cutText(err?.message ?? err, text)}`
+    );
   }
   const out = got.output;
   const m = mapNeedSearch(out, text, LANGUAGE_LISTS);
-  if (m.fault) return done(null, `failed shape (${m.fault})`, `${SEARCH_TASK} answered something that is not its declared form: ${m.fault}`);
-  const d = Object.entries(m.dropped).filter(([, n]) => n > 0).map(([k, n]) => `${k}=${n}`).join(",") || "none";
+  if (m.fault)
+    return done(
+      null,
+      `failed shape (${m.fault})`,
+      `${SEARCH_TASK} answered something that is not its declared form: ${m.fault}`
+    );
+  const d =
+    Object.entries(m.dropped)
+      .filter(([, n]) => n > 0)
+      .map(([k, n]) => `${k}=${n}`)
+      .join(",") || "none";
   if (!m.search) return done(null, `ok noSearch dropped=${d}`, null, checkIdle(), got.sample);
   const c = await coreCheck(out, m.search, text, limitMs - (Date.now() - t0));
   const s = c.search;
-  return { ...done(s, `ok location=${s.location.length} languages=${s.languages.length} keywords=${s.keywords.length} years=${s.years ? 1 : 0} dropped=${d}`, null, c.check, got.sample || c.sample), writerSample: got.sample };
+  return {
+    ...done(
+      s,
+      `ok location=${s.location.length} languages=${s.languages.length} keywords=${s.keywords.length} years=${s.years ? 1 : 0} dropped=${d}`,
+      null,
+      c.check,
+      got.sample || c.sample
+    ),
+    writerSample: got.sample
+  };
 }
 
 async function body(ctx) {
@@ -165,7 +238,7 @@ export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/read-need",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await body(ctx);
       const bad = checkText(b);
@@ -180,13 +253,22 @@ export const routes = [
          name is searchFields: `fields` is already read-need's own answer (location, jobTitles, years, ...) and stays as it is. */
       const s = await searching;
       console.error(s.line.replace(`${SEARCH_LOG}:`, `${SEARCH_LOG}: req=${ctx.requestId}`));
-      return { ...answer, search: s.search, searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }), check: s.check, sample: got.sample || s.sample, criteriaSample: got.sample, writerSample: s.writerSample ?? s.sample, searchSample: s.sample }; /* searchSample: the search's own step (or its check) answered a canned sample */
-    },
+      return {
+        ...answer,
+        search: s.search,
+        searchFields: searchToFields(s.search, { required: NEED_REQUIRED_GROUPS }),
+        check: s.check,
+        sample: got.sample || s.sample,
+        criteriaSample: got.sample,
+        writerSample: s.writerSample ?? s.sample,
+        searchSample: s.sample
+      }; /* searchSample: the search's own step (or its check) answered a canned sample */
+    }
   },
   {
     method: "POST",
     path: "/api/v3/ai/score-person",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await body(ctx);
       const bad = checkJson(b, "person", "object") || checkJson(b, "criteria", "array");
@@ -194,22 +276,30 @@ export const routes = [
       const input = scorePersonInput(b, today());
       if (!input.criteria.length) ctx.fail("invalid", "criteria needs at least one criterion with a name", "criteria");
       const { output, sample } = await run(ctx, "judge-profile", input, judgeProfileOutputSchema);
-      if (!marksCoverCriteria(input, output)) ctx.fail("unavailable", "the AI step judge-profile did not mark every criterion once");
+      if (!marksCoverCriteria(input, output))
+        ctx.fail("unavailable", "the AI step judge-profile did not mark every criterion once");
       return { ...mapScorePerson(output, input, b.criteria), sample };
-    },
+    }
   },
   {
     method: "POST",
     path: "/api/v3/ai/write-message",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await body(ctx);
       const bad = checkJson(b, "person", "object");
       if (bad) ctx.fail("invalid", bad.message, bad.field);
-      if (b.need != null && JSON.stringify(b.need).length > 60000) ctx.fail("invalid", "need is at most 60000 characters as JSON", "need");
-      if (b.language != null && !WRITE_LANGUAGES.includes(b.language)) ctx.fail("invalid", 'language is "en", "fr" or "nl"', "language");
-      const { output, sample } = await run(ctx, "write-message", writeMessageInput(b, today()), writeMessageOutputSchema);
+      if (b.need != null && JSON.stringify(b.need).length > 60000)
+        ctx.fail("invalid", "need is at most 60000 characters as JSON", "need");
+      if (b.language != null && !WRITE_LANGUAGES.includes(b.language))
+        ctx.fail("invalid", 'language is "en", "fr" or "nl"', "language");
+      const { output, sample } = await run(
+        ctx,
+        "write-message",
+        writeMessageInput(b, today()),
+        writeMessageOutputSchema
+      );
       return { ...mapWriteMessage(output), sample };
-    },
-  },
+    }
+  }
 ];

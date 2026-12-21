@@ -11,15 +11,23 @@ import { WRITE_STEP } from "./constants.mjs";
 
 const RUNNER = { run: stepRunner };
 /** Tests only: answer every step through `fn(step, input)` -> { output, sample }; no argument puts runStep back. */
-export function useStepRunner(fn) { RUNNER.run = fn || stepRunner; }
+export function useStepRunner(fn) {
+  RUNNER.run = fn || stepRunner;
+}
 
 export async function writeMessageStep(input) {
   let got;
   try {
     got = await RUNNER.run(WRITE_STEP, input);
   } catch (e) {
-    if (e?.name === "StepError") throw new OutreachError("unavailable", `The AI step "${WRITE_STEP}" is not ready on this server: ${String(e.message).replace(/^AI step [a-z0-9-]+: /, "")}`, null);
-    if (e?.code === "refused") throw new OutreachError("refused", `The AI step "${WRITE_STEP}" refused the request`, null);
+    if (e?.name === "StepError")
+      throw new OutreachError(
+        "unavailable",
+        `The AI step "${WRITE_STEP}" is not ready on this server: ${String(e.message).replace(/^AI step [a-z0-9-]+: /, "")}`,
+        null
+      );
+    if (e?.code === "refused")
+      throw new OutreachError("refused", `The AI step "${WRITE_STEP}" refused the request`, null);
     throw new OutreachError("unavailable", `The AI step "${WRITE_STEP}" could not be reached`, null);
   }
   const p = writeMessageOutputSchema.safeParse(got?.output);

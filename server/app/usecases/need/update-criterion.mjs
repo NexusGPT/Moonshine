@@ -11,13 +11,21 @@ export async function updateCriterion({ db, memberId, input, publish, now }) {
   const after = {
     text: input.text === undefined ? before.text : input.text.trim(),
     priority: input.priority ?? before.priority,
-    confirmedByClient: input.confirmedByClient ?? before.confirmedByClient,
+    confirmedByClient: input.confirmedByClient ?? before.confirmedByClient
   };
   const changes = Object.keys(after)
-    .filter((k) => after[k] !== before[k])
-    .map((k) => change("criterion", before.id, k, before[k], after[k]));
+    .filter(k => after[k] !== before[k])
+    .map(k => change("criterion", before.id, k, before[k], after[k]));
   if (changes.length) {
-    await db.transaction((tx) => tx.query(UPDATE_SQL, [before.id, after.text, after.priority, after.confirmedByClient]));
+    await db.transaction(tx => tx.query(UPDATE_SQL, [before.id, after.text, after.priority, after.confirmedByClient]));
   }
-  return actionDone({ action: "update-criterion", at: isoNow(now), record: "criterion", id: before.id, changes, memberId, publish });
+  return actionDone({
+    action: "update-criterion",
+    at: isoNow(now),
+    record: "criterion",
+    id: before.id,
+    changes,
+    memberId,
+    publish
+  });
 }

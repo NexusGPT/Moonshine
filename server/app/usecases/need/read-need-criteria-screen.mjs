@@ -9,13 +9,14 @@
 import { NEED_FROM, NEED_HEAD_COLUMNS, ISO, TARGET_NEED, VISIBLE_NEEDS } from "./sql-fragments.mjs";
 import { needHeadOf, titleOf } from "./derive.mjs";
 
-export const CLIENT_NOTES_JSON = (clientIdExpr) => `(select coalesce(json_agg(json_build_object('id', nt.id,
+export const CLIENT_NOTES_JSON = clientIdExpr => `(select coalesce(json_agg(json_build_object('id', nt.id,
      'author', json_build_object('id', nt.author_id, 'name', coalesce(au.name, nt.author_id)), 'text', nt.text,
      'mentions', nt.mentions, 'at', ${ISO("nt.at")}, 'sample', nt.sample) order by nt.at desc, nt.id), '[]'::json)
      from note nt left join member au on au.id = nt.author_id
      where nt.subject->>'kind' = 'client' and nt.subject->>'id' = ${clientIdExpr})`;
 
-export const CLIENT_PIPELINE = (clientIdExpr) => `pipeline_entry p join need cn on cn.id = p.need_id where cn.client_id = ${clientIdExpr}`;
+export const CLIENT_PIPELINE = clientIdExpr =>
+  `pipeline_entry p join need cn on cn.id = p.need_id where cn.client_id = ${clientIdExpr}`;
 
 export const NEED_CRITERIA_SQL = `with ${VISIBLE_NEEDS} select ${NEED_HEAD_COLUMNS},
   (select coalesce(json_agg(json_build_object('id', cr.id, 'text', cr.text, 'priority', cr.priority, 'factor', cr.factor,
@@ -39,13 +40,19 @@ export async function readNeedCriteriaScreen({ db, needId, memberId }) {
   return {
     need: head,
     criteria: r.criteria,
-    pastCriteria: r.pastCriteria.map((c) => ({
-      needId: c.needId, needTitle: titleOf(c.needText, head.client?.name ?? null), needCreatedAt: c.needCreatedAt,
-      text: c.text, priority: c.priority, factor: c.factor,
+    pastCriteria: r.pastCriteria.map(c => ({
+      needId: c.needId,
+      needTitle: titleOf(c.needText, head.client?.name ?? null),
+      needCreatedAt: c.needCreatedAt,
+      text: c.text,
+      priority: c.priority,
+      factor: c.factor
     })),
     history: {
-      pastNeeds: r.pastNeeds, presented: r.presented, accepted: r.accepted,
-      notes: r.notes.map(({ mentions: _m, ...n }) => n),
-    },
+      pastNeeds: r.pastNeeds,
+      presented: r.presented,
+      accepted: r.accepted,
+      notes: r.notes.map(({ mentions: _m, ...n }) => n)
+    }
   };
 }

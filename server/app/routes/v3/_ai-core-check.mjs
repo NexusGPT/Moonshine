@@ -35,29 +35,49 @@ export const CORE_TERMS_MAX = KEY_GROUP_WORDS_MAX;
 export const NOT_OFFERED = Object.freeze(["not_written", "protected"]);
 export const WIDER_CONCEPT = "Wider terms";
 const LANGS = Object.freeze(["fr", "nl", "en"]);
-const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const clean = (v) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
-const keyOf = (t) => clean(t).toLowerCase();
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const clean = v => (typeof v === "string" ? v.trim().replace(/\s+/g, " ") : "");
+const keyOf = t => clean(t).toLowerCase();
 
 /** The check's `check` value before or without a call: numbers only. */
-export const checkOf = (outcome, n = {}) => ({ outcome, dropped: n.dropped || 0, added: n.added || 0, offered: n.offered || 0, ignored: n.ignored || 0, ms: n.ms || 0 });
+export const checkOf = (outcome, n = {}) => ({
+  outcome,
+  dropped: n.dropped || 0,
+  added: n.added || 0,
+  offered: n.offered || 0,
+  ignored: n.ignored || 0,
+  ms: n.ms || 0
+});
 
 /** The distinct terms of the search's first group, in the order met over fr, nl, en, at most CORE_TERMS_MAX; [] when there is none. */
 export function coreTerms(search) {
   const g = search && Array.isArray(search.keywords) ? search.keywords[0] : null;
   if (!isObj(g)) return [];
-  const out = [], seen = new Set();
-  for (const l of LANGS) for (const t of Array.isArray(g[l]) ? g[l] : []) { const c = clean(t), k = c.toLowerCase(); if (c && !seen.has(k)) { seen.add(k); out.push(c); } }
+  const out = [],
+    seen = new Set();
+  for (const l of LANGS)
+    for (const t of Array.isArray(g[l]) ? g[l] : []) {
+      const c = clean(t),
+        k = c.toLowerCase();
+      if (c && !seen.has(k)) {
+        seen.add(k);
+        out.push(c);
+      }
+    }
   return out.slice(0, CORE_TERMS_MAX);
 }
 
 /** The distinct core terms with the lists of the first group that hold each: [{ term, langs }] (the task's input). */
 export function coreTermsWithLangs(search) {
-  const g = search.keywords[0], terms = coreTerms(search);
-  return terms.map((term) => ({ term, langs: LANGS.filter((l) => (Array.isArray(g[l]) ? g[l] : []).some((x) => keyOf(x) === keyOf(term))) }));
+  const g = search.keywords[0],
+    terms = coreTerms(search);
+  return terms.map(term => ({
+    term,
+    langs: LANGS.filter(l => (Array.isArray(g[l]) ? g[l] : []).some(x => keyOf(x) === keyOf(term)))
+  }));
 }
 /** True when the specialty has a text in at least one language (else the check is not called: no-specialty). */
-export const hasSpecialty = (sp) => !!(sp && (sp.fr || sp.nl || sp.en));
+export const hasSpecialty = sp => !!(sp && (sp.fr || sp.nl || sp.en));
 
 /** The writer's raw plan.mainFunction as { fr, nl, en }: a missing or non-text language is "". */
 export function specialtyOf(rawOut) {
@@ -76,29 +96,59 @@ export function readCheck(answer, terms, text) {
   if (!Array.isArray(answer.verdicts)) return { fault: "verdicts is not a list" };
   if (answer.add !== undefined && !Array.isArray(answer.add)) return { fault: "add is not a list" };
   let ignored = 0;
-  const sent = new Set(terms.map(keyOf)), seen = new Map(); /* key -> [{ keep, reason }] */
+  const sent = new Set(terms.map(keyOf)),
+    seen = new Map(); /* key -> [{ keep, reason }] */
   for (const v of answer.verdicts) {
-    if (!isObj(v) || typeof v.term !== "string") { ignored += 1; continue; }
+    if (!isObj(v) || typeof v.term !== "string") {
+      ignored += 1;
+      continue;
+    }
     const k = keyOf(v.term);
-    if (!sent.has(k)) { ignored += 1; continue; }
+    if (!sent.has(k)) {
+      ignored += 1;
+      continue;
+    }
     if (!seen.has(k)) seen.set(k, []);
     const reason = typeof v.reason === "string" ? v.reason.trim() : "";
-    if (typeof v.keep === "boolean" && v.keep !== (reason === "ok")) ignored += 1; /* keep and reason disagree: keep is trusted, counted */
+    if (typeof v.keep === "boolean" && v.keep !== (reason === "ok"))
+      ignored += 1; /* keep and reason disagree: keep is trusted, counted */
     seen.get(k).push({ keep: v.keep, reason });
   }
   const drop = new Map();
   for (const [k, vs] of seen) {
-    if (vs.some((x) => typeof x.keep !== "boolean")) continue; /* a keep that is not true or false keeps the term */
-    if (vs.some((x) => x.keep !== vs[0].keep)) continue; /* two verdicts that differ: kept */
-    if (vs[0].keep === false) drop.set(k, vs.some((x) => NOT_OFFERED.includes(x.reason)) ? vs.find((x) => NOT_OFFERED.includes(x.reason)).reason : vs[0].reason);
+    if (vs.some(x => typeof x.keep !== "boolean")) continue; /* a keep that is not true or false keeps the term */
+    if (vs.some(x => x.keep !== vs[0].keep)) continue; /* two verdicts that differ: kept */
+    if (vs[0].keep === false)
+      drop.set(
+        k,
+        vs.some(x => NOT_OFFERED.includes(x.reason))
+          ? vs.find(x => NOT_OFFERED.includes(x.reason)).reason
+          : vs[0].reason
+      );
   }
-  const hay = loose(text), add = [], taken = new Set(sent);
+  const hay = loose(text),
+    add = [],
+    taken = new Set(sent);
   for (const a of answer.add || []) {
-    const term = isObj(a) ? clean(a.term) : "", k = term.toLowerCase(), from = isObj(a) ? loose(a.from) : "";
-    const ok = term && LANGS.includes(a.lang) && term.split(" ").length <= ADD_WORDS_MAX && term.length <= KEY_WORD_CHARS_MAX
-      && !taken.has(k) && from && hay.includes(from) && !protectedTraitOf(term) && add.length < ADD_MAX;
-    if (!ok) { ignored += 1; continue; }
-    taken.add(k); add.push({ term, lang: a.lang });
+    const term = isObj(a) ? clean(a.term) : "",
+      k = term.toLowerCase(),
+      from = isObj(a) ? loose(a.from) : "";
+    const ok =
+      term &&
+      LANGS.includes(a.lang) &&
+      term.split(" ").length <= ADD_WORDS_MAX &&
+      term.length <= KEY_WORD_CHARS_MAX &&
+      !taken.has(k) &&
+      from &&
+      hay.includes(from) &&
+      !protectedTraitOf(term) &&
+      add.length < ADD_MAX;
+    if (!ok) {
+      ignored += 1;
+      continue;
+    }
+    taken.add(k);
+    add.push({ term, lang: a.lang });
   }
   return { drop, add, ignored };
 }
@@ -109,23 +159,28 @@ export function readCheck(answer, terms, text) {
  */
 export function applyCheck(search, terms, reading) {
   const { drop, add, ignored } = reading;
-  if (terms.length && terms.every((t) => drop.has(keyOf(t)))) return { search, check: checkOf("dropped-all", { ignored }) };
+  if (terms.length && terms.every(t => drop.has(keyOf(t))))
+    return { search, check: checkOf("dropped-all", { ignored }) };
   const core = search.keywords[0];
-  const first = { ...core }, wider = { concept: WIDER_CONCEPT, fr: [], nl: [], en: [], from: "", offered: true };
+  const first = { ...core },
+    wider = { concept: WIDER_CONCEPT, fr: [], nl: [], en: [], from: "", offered: true };
   let offered = 0;
   const offeredKeys = new Set();
   for (const l of LANGS) {
     const list = Array.isArray(core[l]) ? core[l] : [];
-    first[l] = list.filter((t) => !drop.has(keyOf(t)));
+    first[l] = list.filter(t => !drop.has(keyOf(t)));
     for (const t of list) {
       const r = drop.get(keyOf(t));
       if (r === undefined || NOT_OFFERED.includes(r)) continue;
-      if (!wider[l].some((x) => keyOf(x) === keyOf(t))) wider[l].push(t);
+      if (!wider[l].some(x => keyOf(x) === keyOf(t))) wider[l].push(t);
       offeredKeys.add(keyOf(t));
     }
   }
   offered = offeredKeys.size;
   for (const a of add) first[a.lang] = [...first[a.lang], a.term];
   const keywords = [first, ...search.keywords.slice(1), ...(offered ? [wider] : [])];
-  return { search: { ...search, keywords }, check: checkOf("ok", { dropped: drop.size, added: add.length, offered, ignored }) };
+  return {
+    search: { ...search, keywords },
+    check: checkOf("ok", { dropped: drop.size, added: add.length, offered, ignored })
+  };
 }

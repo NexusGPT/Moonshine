@@ -49,7 +49,13 @@ import { toIsoTime } from "./lib/time.mjs";
 
 /* The channels as [id, label] pairs: plain words, not the connector's label (the service-names rule of
    scripts/check-policies.mjs reads each `label:` written in this file as the name of a service). */
-export const CHANNELS = Object.freeze([["email", "E-mail"], ["linkedin", "LinkedIn messages"], ["invitation", "Invitations"]].map(([id, label]) => Object.freeze({ id, label })));
+export const CHANNELS = Object.freeze(
+  [
+    ["email", "E-mail"],
+    ["linkedin", "LinkedIn messages"],
+    ["invitation", "Invitations"]
+  ].map(([id, label]) => Object.freeze({ id, label }))
+);
 const MAIL_TYPES = new Set(["OUTLOOK", "GOOGLE_OAUTH", "GOOGLE", "MAIL", "IMAP"]);
 const TYPES = { email: MAIL_TYPES, linkedin: new Set(["LINKEDIN"]), invitation: new Set(["LINKEDIN"]) };
 /* the most pages of mails or chats a reply check reads before it gives up (unavailable): the caller then holds its step */
@@ -64,7 +70,8 @@ const NO_KEY = `no key: type it on Connections or set ${KEY_VAR} on the server`;
 /** An error of the adapter -> the connector's error words. */
 function connectorError(e) {
   if (e instanceof ConnectorError) return e;
-  if (!(e instanceof UnipileAdapterError)) return new ConnectorError("unavailable", "the messaging service could not be read");
+  if (!(e instanceof UnipileAdapterError))
+    return new ConnectorError("unavailable", "the messaging service could not be read");
   const s = e.vendorStatus;
   if (s === 429) return new ConnectorError("rate-limited", e.message);
   if (s === 401 || s === 403) return new ConnectorError("refused", e.message);
@@ -80,12 +87,16 @@ export default function create({ env = process.env } = {}) {
     const dsn = unipileSettingDsn(env);
     if (!dsn) return { reason: NO_DSN };
     if (typeof typedKey === "string" && typedKey.trim()) return { dsn, key: typedKey.trim() };
-    const kept = env === process.env ? await providerKey("unipile", () => unipileSettingKey(env)) : { key: await unipileSettingKey(env) };
+    const kept =
+      env === process.env
+        ? await providerKey("unipile", () => unipileSettingKey(env))
+        : { key: await unipileSettingKey(env) };
     if (kept?.error) return { reason: `the kept key cannot be used: ${kept.error}` };
     return kept?.key ? { dsn, key: kept.key } : { reason: NO_KEY };
   }
   /** One call of lib/client.mjs with these settings only (never process.env again); `what` names the call in its messages. */
-  const call = (s, path, { what, ...opts }) => callUnipile(path, { ...opts, label: what }, { [DSN_VAR]: s.dsn, [KEY_VAR]: s.key });
+  const call = (s, path, { what, ...opts }) =>
+    callUnipile(path, { ...opts, label: what }, { [DSN_VAR]: s.dsn, [KEY_VAR]: s.key });
 
   async function connected() {
     const s = await settings();
@@ -95,22 +106,29 @@ export default function create({ env = process.env } = {}) {
 
   async function accounts(s) {
     const answer = await call(s, "/api/v1/accounts", { query: { limit: PAGE_SIZE }, what: "the account list" });
-    if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
-    return answer.items.filter((a) => a && typeof a.id === "string");
+    if (!Array.isArray(answer.items))
+      throw new UnipileAdapterError("internal", "Unipile answered the account list without a list");
+    return answer.items.filter(a => a && typeof a.id === "string");
   }
 
   /** The account that sends on this channel: the one named, else the only one (those whose sources are all OK first). Never a guess. */
   async function senderFor(s, channel, named) {
-    const fit = (await accounts(s)).filter((a) => TYPES[channel].has(String(a.type ?? "").toUpperCase()));
+    const fit = (await accounts(s)).filter(a => TYPES[channel].has(String(a.type ?? "").toUpperCase()));
     const what = channel === "email" ? "mail" : "LinkedIn";
     if (named !== undefined) {
-      const a = fit.find((x) => x.id === named);
+      const a = fit.find(x => x.id === named);
       if (!a) throw new ConnectorError("invalid", `the account named is not a ${what} account signed in here`);
       return a;
     }
-    const ok = fit.filter((a) => Array.isArray(a.sources) && a.sources.length > 0 && a.sources.every((x) => x?.status === "OK"));
+    const ok = fit.filter(
+      a => Array.isArray(a.sources) && a.sources.length > 0 && a.sources.every(x => x?.status === "OK")
+    );
     const pick = ok.length ? ok : fit;
-    if (pick.length > 1) throw new ConnectorError("refused", `${pick.length} ${what} accounts are signed in: name the account to send from`);
+    if (pick.length > 1)
+      throw new ConnectorError(
+        "refused",
+        `${pick.length} ${what} accounts are signed in: name the account to send from`
+      );
     if (!pick.length) throw new ConnectorError("not-connected", `no ${what} account is signed in: open Connections`);
     return pick[0];
   }
@@ -120,8 +138,12 @@ export default function create({ env = process.env } = {}) {
   async function repliedIn(s, chatId, since) {
     let cursor;
     for (let page = 0; page < REPLY_PAGES; page++) {
-      const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chatId)}/messages`, { query: { limit: PAGE_SIZE, cursor }, what: "the messages of one chat" });
-      if (!Array.isArray(msgs.items)) throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
+      const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chatId)}/messages`, {
+        query: { limit: PAGE_SIZE, cursor },
+        what: "the messages of one chat"
+      });
+      if (!Array.isArray(msgs.items))
+        throw new UnipileAdapterError("internal", "Unipile answered the messages without a list");
       for (const m of msgs.items) {
         if (!m) continue;
         if (!after(m.timestamp, since)) return false;
@@ -130,43 +152,68 @@ export default function create({ env = process.env } = {}) {
       if (!msgs.cursor) return false;
       cursor = msgs.cursor;
     }
-    throw new UnipileAdapterError("unavailable", `more than ${REPLY_PAGES} pages of one chat to read for a reply check`);
+    throw new UnipileAdapterError(
+      "unavailable",
+      `more than ${REPLY_PAGES} pages of one chat to read for a reply check`
+    );
   }
 
   /** The person `to` names: a profile link is looked up with the account; anything else is the provider's id already. */
   async function personFor(s, account, to) {
     const m = PROFILE_RE.exec(to);
     if (!m) return { id: to, connected: null };
-    const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, { query: { account_id: account.id }, what: "a LinkedIn profile" });
-    if (typeof p.provider_id !== "string" || !p.provider_id) throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
+    const p = await call(s, `/api/v1/users/${encodeURIComponent(decodeURIComponent(m[2]))}`, {
+      query: { account_id: account.id },
+      what: "a LinkedIn profile"
+    });
+    if (typeof p.provider_id !== "string" || !p.provider_id)
+      throw new UnipileAdapterError("internal", "Unipile answered the profile without an id");
     /* a profile that leaves out its relationship (network_distance, is_relationship): not known (null); one that states it and
        leaves out invitation has none waiting, as the provider's documented profile answer does */
     const relation = typeof p.network_distance === "string" || typeof p.is_relationship === "boolean";
-    return { id: p.provider_id, connected: relation ? p.network_distance === "FIRST_DEGREE" || p.is_relationship === true : null,
-      invited: relation ? p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" : null };
+    return {
+      id: p.provider_id,
+      connected: relation ? p.network_distance === "FIRST_DEGREE" || p.is_relationship === true : null,
+      invited: relation ? p.invitation?.type === "SENT" && p.invitation?.status === "PENDING" : null
+    };
   }
 
   async function chatThreads(s, account) {
-    const answer = await call(s, "/api/v1/chats", { query: { account_id: account.id, limit: PAGE_SIZE }, what: "the chats" });
-    if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
+    const answer = await call(s, "/api/v1/chats", {
+      query: { account_id: account.id, limit: PAGE_SIZE },
+      what: "the chats"
+    });
+    if (!Array.isArray(answer.items))
+      throw new UnipileAdapterError("internal", "Unipile answered the chats without a list");
     const out = [];
     for (const chat of answer.items) {
       if (!chat || typeof chat.id !== "string" || chat.account_id !== account.id) continue;
-      const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chat.id)}/messages`, { query: { limit: 1 }, what: "the last message of a chat" });
+      const msgs = await call(s, `/api/v1/chats/${encodeURIComponent(chat.id)}/messages`, {
+        query: { limit: 1 },
+        what: "the last message of a chat"
+      });
       const last = Array.isArray(msgs.items) ? msgs.items[0] : null;
       out.push({
         id: chat.id,
-        with: [chat.name, chat.attendee_provider_id].find((v) => typeof v === "string" && v.trim()) ?? "someone",
+        with: [chat.name, chat.attendee_provider_id].find(v => typeof v === "string" && v.trim()) ?? "someone",
         channel: "linkedin",
-        last: { at: toIsoTime(last?.timestamp ?? chat.timestamp), from: last?.is_sender ? "me" : "them", text: typeof last?.text === "string" ? last.text : "" },
+        last: {
+          at: toIsoTime(last?.timestamp ?? chat.timestamp),
+          from: last?.is_sender ? "me" : "them",
+          text: typeof last?.text === "string" ? last.text : ""
+        }
       });
     }
     return out;
   }
 
   async function mailThreads(s, account) {
-    const answer = await call(s, "/api/v1/emails", { query: { account_id: account.id, limit: PAGE_SIZE }, what: "the mails" });
-    if (!Array.isArray(answer.items)) throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
+    const answer = await call(s, "/api/v1/emails", {
+      query: { account_id: account.id, limit: PAGE_SIZE },
+      what: "the mails"
+    });
+    if (!Array.isArray(answer.items))
+      throw new UnipileAdapterError("internal", "Unipile answered the mails without a list");
     const newest = new Map();
     for (const m of answer.items) {
       if (!m || m.account_id !== account.id) continue;
@@ -179,9 +226,9 @@ export default function create({ env = process.env } = {}) {
       const other = sent ? (Array.isArray(m.to_attendees) ? m.to_attendees[0] : null) : m.from_attendee;
       return {
         id: `mail:${key}`,
-        with: [other?.display_name, other?.identifier].find((v) => typeof v === "string" && v.trim()) ?? "someone",
+        with: [other?.display_name, other?.identifier].find(v => typeof v === "string" && v.trim()) ?? "someone",
         channel: "email",
-        last: { at, from: sent ? "me" : "them", text: typeof m.body_plain === "string" ? m.body_plain : "" },
+        last: { at, from: sent ? "me" : "them", text: typeof m.body_plain === "string" ? m.body_plain : "" }
       };
     });
   }
@@ -195,7 +242,9 @@ export default function create({ env = process.env } = {}) {
         if (s.reason) return { state: "failed", reason: s.reason };
         try {
           const list = await accounts(s);
-          return list.length ? { state: "connected" } : { state: "failed", reason: "the key works, but no messaging account is signed in yet: press Sign in" };
+          return list.length
+            ? { state: "connected" }
+            : { state: "failed", reason: "the key works, but no messaging account is signed in yet: press Sign in" };
         } catch (e) {
           return { state: "failed", reason: connectorError(e).message };
         }
@@ -206,24 +255,34 @@ export default function create({ env = process.env } = {}) {
         try {
           const answer = await call(s, "/api/v1/hosted/accounts/link", {
             method: "POST",
-            json: { type: "create", providers: ["LINKEDIN", "OUTLOOK"], api_url: baseUrl(s.dsn), expiresOn: expiresAt, name: "messaging" },
-            what: "the sign-in link",
+            json: {
+              type: "create",
+              providers: ["LINKEDIN", "OUTLOOK"],
+              api_url: baseUrl(s.dsn),
+              expiresOn: expiresAt,
+              name: "messaging"
+            },
+            what: "the sign-in link"
           });
-          if (typeof answer.url !== "string" || !/^https:\/\//.test(answer.url)) throw new UnipileAdapterError("internal", "Unipile answered the sign-in link without a link");
+          if (typeof answer.url !== "string" || !/^https:\/\//.test(answer.url))
+            throw new UnipileAdapterError("internal", "Unipile answered the sign-in link without a link");
           return { url: answer.url, expiresAt };
         } catch (e) {
           throw connectorError(e);
         }
-      },
+      }
     },
 
     async send(input) {
       const { channel, to, text, account } = input ?? {};
-      if (!TYPES[channel]) throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
+      if (!TYPES[channel])
+        throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a send needs a person to send to");
       if (typeof text !== "string" || !text.trim()) throw new ConnectorError("invalid", "a send needs a text");
-      if (channel === "email" && !EMAIL_RE.test(to)) throw new ConnectorError("invalid", "an e-mail needs a valid address");
-      if (account !== undefined && (typeof account !== "string" || !account.trim())) throw new ConnectorError("invalid", "an account is named by its id");
+      if (channel === "email" && !EMAIL_RE.test(to))
+        throw new ConnectorError("invalid", "an e-mail needs a valid address");
+      if (account !== undefined && (typeof account !== "string" || !account.trim()))
+        throw new ConnectorError("invalid", "an account is named by its id");
       if (!liveSendsOn(env)) return { id: `dry-run-${randomUUID()}`, state: "dry-run" };
 
       const s = await connected();
@@ -233,23 +292,40 @@ export default function create({ env = process.env } = {}) {
           const subject = text.trim().split("\n")[0].slice(0, 80);
           const answer = await call(s, "/api/v1/emails", {
             method: "POST",
-            form: { account_id: from.id, to: JSON.stringify([{ display_name: to, identifier: to }]), subject, body: text },
-            what: "an email",
+            form: {
+              account_id: from.id,
+              to: JSON.stringify([{ display_name: to, identifier: to }]),
+              subject,
+              body: text
+            },
+            what: "an email"
           });
           const id = answer.provider_id ?? answer.tracking_id;
-          if (typeof id !== "string" || !id) throw new UnipileAdapterError("internal", "Unipile answered the e-mail without an id");
+          if (typeof id !== "string" || !id)
+            throw new UnipileAdapterError("internal", "Unipile answered the e-mail without an id");
           return { id, state: "sent" };
         }
         const who = await personFor(s, from, to);
         if (channel === "invitation") {
-          const answer = await call(s, "/api/v1/users/invite", { method: "POST", json: { provider_id: who.id, account_id: from.id, message: text }, what: "a LinkedIn invitation" });
-          if (typeof answer.invitation_id !== "string" || !answer.invitation_id) throw new UnipileAdapterError("internal", "Unipile answered the invitation without an id");
+          const answer = await call(s, "/api/v1/users/invite", {
+            method: "POST",
+            json: { provider_id: who.id, account_id: from.id, message: text },
+            what: "a LinkedIn invitation"
+          });
+          if (typeof answer.invitation_id !== "string" || !answer.invitation_id)
+            throw new UnipileAdapterError("internal", "Unipile answered the invitation without an id");
           return { id: answer.invitation_id, state: "sent" };
         }
-        if (who.connected === false) throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept");
-        const answer = await call(s, "/api/v1/chats", { method: "POST", form: { account_id: from.id, text, attendees_ids: [who.id] }, what: "a LinkedIn message" });
+        if (who.connected === false)
+          throw new ConnectorError("not-yet", "not connected on LinkedIn yet: a message can go once they accept");
+        const answer = await call(s, "/api/v1/chats", {
+          method: "POST",
+          form: { account_id: from.id, text, attendees_ids: [who.id] },
+          what: "a LinkedIn message"
+        });
         const id = answer.message_id ?? answer.chat_id;
-        if (typeof id !== "string" || !id) throw new UnipileAdapterError("internal", "Unipile answered the message without an id");
+        if (typeof id !== "string" || !id)
+          throw new UnipileAdapterError("internal", "Unipile answered the message without an id");
         return { id, state: "sent" };
       } catch (e) {
         throw connectorError(e);
@@ -257,21 +333,22 @@ export default function create({ env = process.env } = {}) {
     },
 
     async listThreads({ since } = {}) {
-      if (since !== undefined && (typeof since !== "string" || !ISO_RE.test(since))) throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
+      if (since !== undefined && (typeof since !== "string" || !ISO_RE.test(since)))
+        throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
       const s = await settings();
       if (s.reason) return { threads: [] };
       try {
         const threads = [];
         for (const a of await accounts(s)) {
           const type = String(a.type ?? "").toUpperCase();
-          if (TYPES.linkedin.has(type)) threads.push(...await chatThreads(s, a));
-          else if (MAIL_TYPES.has(type)) threads.push(...await mailThreads(s, a));
+          if (TYPES.linkedin.has(type)) threads.push(...(await chatThreads(s, a)));
+          else if (MAIL_TYPES.has(type)) threads.push(...(await mailThreads(s, a)));
         }
         const from = since ? Date.parse(since) : null;
         return {
           threads: threads
-            .filter((t) => from === null || Date.parse(t.last.at) >= from)
-            .sort((x, y) => Date.parse(y.last.at) - Date.parse(x.last.at)),
+            .filter(t => from === null || Date.parse(t.last.at) >= from)
+            .sort((x, y) => Date.parse(y.last.at) - Date.parse(x.last.at))
         };
       } catch (e) {
         throw connectorError(e);
@@ -279,7 +356,7 @@ export default function create({ env = process.env } = {}) {
     },
 
     async channels() {
-      return CHANNELS.map((c) => ({ ...c }));
+      return CHANNELS.map(c => ({ ...c }));
     },
 
     async live() {
@@ -288,11 +365,15 @@ export default function create({ env = process.env } = {}) {
 
     async connectedWith(input) {
       const { to, account } = input ?? {};
-      if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a connection check needs a person");
+      if (typeof to !== "string" || !to.trim())
+        throw new ConnectorError("invalid", "a connection check needs a person");
       const s = await connected();
       try {
         const who = await personFor(s, await senderFor(s, "linkedin", account), to);
-        return { connected: who.connected === true, ...(who.connected !== null && typeof who.invited === "boolean" ? { invited: who.invited } : {}) }; /* invited only when known */
+        return {
+          connected: who.connected === true,
+          ...(who.connected !== null && typeof who.invited === "boolean" ? { invited: who.invited } : {})
+        }; /* invited only when known */
       } catch (e) {
         throw connectorError(e);
       }
@@ -300,22 +381,37 @@ export default function create({ env = process.env } = {}) {
 
     async repliedSince(input) {
       const { channel, to, since, account } = input ?? {};
-      if (!TYPES[channel]) throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
+      if (!TYPES[channel])
+        throw new ConnectorError("invalid", `the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`);
       if (typeof to !== "string" || !to.trim()) throw new ConnectorError("invalid", "a reply check needs a person");
-      if (typeof since !== "string" || !ISO_RE.test(since)) throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
+      if (typeof since !== "string" || !ISO_RE.test(since))
+        throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
       const s = await connected();
       try {
         const from = await senderFor(s, channel, account);
         const who = channel === "email" ? null : await personFor(s, from, to);
         let cursor;
         for (let page = 0; page < REPLY_PAGES; page++) {
-          const list = channel === "email"
-            ? await call(s, "/api/v1/emails", { query: { account_id: from.id, from: to, after: since, limit: PAGE_SIZE, cursor }, what: "the mails of one person" })
-            : await call(s, "/api/v1/chats", { query: { account_id: from.id, after: since, limit: PAGE_SIZE, cursor }, what: "the chats since a time" });
+          const list =
+            channel === "email"
+              ? await call(s, "/api/v1/emails", {
+                  query: { account_id: from.id, from: to, after: since, limit: PAGE_SIZE, cursor },
+                  what: "the mails of one person"
+                })
+              : await call(s, "/api/v1/chats", {
+                  query: { account_id: from.id, after: since, limit: PAGE_SIZE, cursor },
+                  what: "the chats since a time"
+                });
           if (!Array.isArray(list.items)) throw new UnipileAdapterError("internal", "Unipile answered without a list");
           for (const x of list.items) {
             if (channel === "email") {
-              if (String(x?.from_attendee?.identifier ?? "").trim().toLowerCase() === to.trim().toLowerCase() && after(x.date, since)) return { replied: true };
+              if (
+                String(x?.from_attendee?.identifier ?? "")
+                  .trim()
+                  .toLowerCase() === to.trim().toLowerCase() &&
+                after(x.date, since)
+              )
+                return { replied: true };
               continue;
             }
             if (x?.attendee_provider_id !== who.id || typeof x.id !== "string") continue;
@@ -328,6 +424,6 @@ export default function create({ env = process.env } = {}) {
       } catch (e) {
         throw connectorError(e);
       }
-    },
+    }
   };
 }

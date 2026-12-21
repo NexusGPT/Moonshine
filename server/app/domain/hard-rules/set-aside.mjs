@@ -1,7 +1,7 @@
 // The hard rules applied to one person for one need. Only these two rules set a person aside;
 // a warning mark never does (ranking/warnings/*).
-import { worksAtClient } from './works-at-client.mjs';
-import { mustHaveContradicted } from './must-have-contradicted.mjs';
+import { worksAtClient } from "./works-at-client.mjs";
+import { mustHaveContradicted } from "./must-have-contradicted.mjs";
 
 /**
  * In: the person (id, experiences, marks), the need's criteria, the client list, and the ids of the
@@ -20,8 +20,8 @@ import { mustHaveContradicted } from './must-have-contradicted.mjs';
 export const setAside = ({ person, criteria, clients, broughtBack }) => {
   const hits = [
     worksAtClient({ experiences: person.experiences, clients }),
-    mustHaveContradicted({ criteria, marks: person.marks }),
-  ].filter((h) => h !== null);
+    mustHaveContradicted({ criteria, marks: person.marks })
+  ].filter(h => h !== null);
   const returned = new Set(broughtBack).has(person.id);
   if (hits.length === 0 || returned) return { setAside: false, broughtBack: returned, hits };
   return { setAside: true, rule: hits[0].rule, reason: hits[0].reason, hits };

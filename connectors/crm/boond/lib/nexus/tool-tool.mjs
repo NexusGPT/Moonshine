@@ -20,22 +20,49 @@ const SAFE_ACTION_RE = /^[A-Za-z][A-Za-z0-9_.:-]{0,79}$/;
 
 /** The outcome classes a log line or an error may name. */
 export const FIRM_TOOL_CLASSES = Object.freeze([
-  "not-set-up", "unreachable", "http-error", "not-found", "refused", "rate-limited", "envelope-not-success", "result-text", "result-missing", "result-os-error",
+  "not-set-up",
+  "unreachable",
+  "http-error",
+  "not-found",
+  "refused",
+  "rate-limited",
+  "envelope-not-success",
+  "result-text",
+  "result-missing",
+  "result-os-error"
 ]);
 
 /** The error of a call the tool endpoint refused for pace (its HTTP 429): code `unavailable`, `rateLimited` true, a fixed message. */
 export function rateLimitedError() {
-  return Object.assign(new NexusAdapterError("unavailable", "The firm's tool refused this call for pace (rate-limited): wait, then ask again"), { rateLimited: true, toolStatus: 429 });
+  return Object.assign(
+    new NexusAdapterError(
+      "unavailable",
+      "The firm's tool refused this call for pace (rate-limited): wait, then ask again"
+    ),
+    { rateLimited: true, toolStatus: 429 }
+  );
 }
 
 /** The class a log line names and the error executeFirmTool throws when the tool endpoint answered `toolStatus` (a number)
     inside a Nexus failure of HTTP `nexusStatus`. The error carries `toolStatus`; no body text. Nothing is logged here. */
 export function toolStatusFailure(toolStatus, action, nexusStatus = 502) {
   let cls, err;
-  if (toolStatus === 404) { cls = "not-found"; err = new NexusAdapterError("not-found", "The firm's tool does not hold this record"); }
-  else if (toolStatus === 401 || toolStatus === 403) { cls = "refused"; err = new NexusAdapterError("refused", "The firm's tool refused this action"); }
-  else if (toolStatus === 429) { cls = "rate-limited"; err = rateLimitedError(); }
-  else { cls = "http-error"; err = new NexusAdapterError("unavailable", `The firm's tool did not answer the action ${action} (http-error ${Number(nexusStatus) || 502})`); }
+  if (toolStatus === 404) {
+    cls = "not-found";
+    err = new NexusAdapterError("not-found", "The firm's tool does not hold this record");
+  } else if (toolStatus === 401 || toolStatus === 403) {
+    cls = "refused";
+    err = new NexusAdapterError("refused", "The firm's tool refused this action");
+  } else if (toolStatus === 429) {
+    cls = "rate-limited";
+    err = rateLimitedError();
+  } else {
+    cls = "http-error";
+    err = new NexusAdapterError(
+      "unavailable",
+      `The firm's tool did not answer the action ${action} (http-error ${Number(nexusStatus) || 502})`
+    );
+  }
   err.toolStatus = toolStatus;
   return { cls, err };
 }
@@ -43,35 +70,78 @@ export function toolStatusFailure(toolStatus, action, nexusStatus = 502) {
 /** Logs "<action>: <class>" and returns the unavailable error. `action` already passed SAFE_ACTION_RE. */
 const fail = (action, cls, message) => {
   console.error(`${LOG} ${action}: ${cls}`);
-  return new NexusAdapterError("unavailable", message ?? `The firm's tool did not answer the action ${action} (${cls})`);
+  return new NexusAdapterError(
+    "unavailable",
+    message ?? `The firm's tool did not answer the action ${action} (${cls})`
+  );
 };
 
 /** The tool endpoint's HTTP status inside a Nexus failure body, or null. Only the number leaves this function. */
 export function toolEndpointStatus(body) {
   const err = body && typeof body === "object" ? body.error : null;
-  if (!err || typeof err !== "object" || err.code !== "EXTERNAL_TOOL_EXECUTION_FAILED" || typeof err.message !== "string") return null;
+  if (
+    !err ||
+    typeof err !== "object" ||
+    err.code !== "EXTERNAL_TOOL_EXECUTION_FAILED" ||
+    typeof err.message !== "string"
+  )
+    return null;
   const m = /Tool endpoint responded with HTTP (\d{3})\b/.exec(err.message);
   return m ? Number(m[1]) : null;
 }
 
-export async function executeFirmTool({ toolId, action, input = {}, credentialId } = {}, { timeoutMs = 60000 } = {}, env = process.env) {
-  if (typeof action !== "string" || !SAFE_ACTION_RE.test(action)) throw new NexusAdapterError("invalid", "A tool action key is required");
-  if (SEND_ACTION_RE.test(action)) throw new NexusAdapterError("refused", `Not sent: dry run. The action "${action}" sends to a person and every send is a dry run`);
-  if (typeof toolId !== "string" || !toolId.trim()) throw fail(action, "not-set-up", "The firm's tool is not set up: no tool id");
-  if (typeof credentialId !== "string" || !credentialId.trim()) throw fail(action, "not-set-up", "The firm's tool is not set up: no credential id");
+export async function executeFirmTool(
+  { toolId, action, input = {}, credentialId } = {},
+  { timeoutMs = 60000 } = {},
+  env = process.env
+) {
+  if (typeof action !== "string" || !SAFE_ACTION_RE.test(action))
+    throw new NexusAdapterError("invalid", "A tool action key is required");
+  if (SEND_ACTION_RE.test(action))
+    throw new NexusAdapterError(
+      "refused",
+      `Not sent: dry run. The action "${action}" sends to a person and every send is a dry run`
+    );
+  if (typeof toolId !== "string" || !toolId.trim())
+    throw fail(action, "not-set-up", "The firm's tool is not set up: no tool id");
+  if (typeof credentialId !== "string" || !credentialId.trim())
+    throw fail(action, "not-set-up", "The firm's tool is not set up: no credential id");
 
   let body;
   try {
-    body = await callFirmNexus(`/tools/${encodeURIComponent(toolId)}/execute`, { method: "POST", body: { action, input, credentialId }, timeoutMs, label: `the firm's tool action "${action}"`, quiet: true }, env);
+    body = await callFirmNexus(
+      `/tools/${encodeURIComponent(toolId)}/execute`,
+      {
+        method: "POST",
+        body: { action, input, credentialId },
+        timeoutMs,
+        label: `the firm's tool action "${action}"`,
+        quiet: true
+      },
+      env
+    );
   } catch (e) {
     const m = String(e?.message ?? "");
-    if (/^The firm's Nexus is not set up/.test(m) || /^Nexus is not configured: the environment variable [A-Z0-9_]+ is not set$/.test(m)) {
+    if (
+      /^The firm's Nexus is not set up/.test(m) ||
+      /^Nexus is not configured: the environment variable [A-Z0-9_]+ is not set$/.test(m)
+    ) {
       throw fail(action, "not-set-up", m); /* names a variable, never a value */
     }
     const toolStatus = toolEndpointStatus(e?.nexusBody);
-    if (toolStatus !== null) { const { cls, err } = toolStatusFailure(toolStatus, action, e?.nexusStatus); console.error(`${LOG} ${action}: ${cls}`); throw err; }
-    if (e?.nexusBody && typeof e.nexusBody === "object" && e.nexusBody.success === false) throw fail(action, "envelope-not-success");
-    if (e?.nexusStatus) throw fail(action, "http-error", `The firm's tool did not answer the action ${action} (http-error ${e.nexusStatus})`);
+    if (toolStatus !== null) {
+      const { cls, err } = toolStatusFailure(toolStatus, action, e?.nexusStatus);
+      console.error(`${LOG} ${action}: ${cls}`);
+      throw err;
+    }
+    if (e?.nexusBody && typeof e.nexusBody === "object" && e.nexusBody.success === false)
+      throw fail(action, "envelope-not-success");
+    if (e?.nexusStatus)
+      throw fail(
+        action,
+        "http-error",
+        `The firm's tool did not answer the action ${action} (http-error ${e.nexusStatus})`
+      );
     throw fail(action, "unreachable");
   }
   const data = unwrap(body);
@@ -79,6 +149,6 @@ export async function executeFirmTool({ toolId, action, input = {}, credentialId
   const result = data.result;
   if (typeof result === "string") throw fail(action, "result-text");
   if (result === undefined || result === null) throw fail(action, "result-missing");
-  if (Array.isArray(result?.os) && result.os.some((o) => o?.k === "error")) throw fail(action, "result-os-error");
+  if (Array.isArray(result?.os) && result.os.some(o => o?.k === "error")) throw fail(action, "result-os-error");
   return result;
 }

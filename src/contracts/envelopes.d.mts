@@ -6,7 +6,7 @@ export const ERROR_STATUS: {
     readonly invalid: 400;
     readonly unauthenticated: 401;
     readonly forbidden: 403;
-    readonly 'not-found': 404;
+    readonly "not-found": 404;
     readonly conflict: 409;
     readonly refused: 422;
     readonly unavailable: 503;
@@ -185,7 +185,7 @@ export const sendConfirmSchema: z.ZodObject<{
 }, z.core.$strict>;
 /** The closed list of actions a click or the assistant may run. Name = `<verb>-<record>`. */
 export const ACTIONS: {
-    'create-need': {
+    "create-need": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -195,7 +195,7 @@ export const ACTIONS: {
             clientId: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
     };
-    'read-need': {
+    "read-need": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -204,7 +204,7 @@ export const ACTIONS: {
             needId: z.ZodString;
         }, z.core.$strict>;
     };
-    'update-need': {
+    "update-need": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -221,7 +221,7 @@ export const ACTIONS: {
             ownerMemberId: z.ZodOptional<z.ZodString>;
         }, z.core.$strict>;
     };
-    'add-criterion': {
+    "add-criterion": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -235,7 +235,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'update-criterion': {
+    "update-criterion": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -250,7 +250,7 @@ export const ACTIONS: {
             confirmedByClient: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strict>;
     };
-    'remove-criterion': {
+    "remove-criterion": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -259,7 +259,7 @@ export const ACTIONS: {
             criterionId: z.ZodString;
         }, z.core.$strict>;
     };
-    'start-search-job': {
+    "start-search-job": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -268,7 +268,7 @@ export const ACTIONS: {
             needId: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-decision': {
+    "save-decision": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -285,7 +285,7 @@ export const ACTIONS: {
             reason: z.ZodString;
         }, z.core.$strict>], "kind">;
     };
-    'bring-back-ruled-out': {
+    "bring-back-ruled-out": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -295,7 +295,7 @@ export const ACTIONS: {
             why: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-pair-answer': {
+    "save-pair-answer": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -311,7 +311,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'set-factor-level': {
+    "set-factor-level": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -336,7 +336,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'start-campaign': {
+    "start-campaign": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -349,7 +349,7 @@ export const ACTIONS: {
             memberIds: z.ZodArray<z.ZodString>;
         }, z.core.$strict>;
     };
-    'pause-campaign': {
+    "pause-campaign": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -358,7 +358,7 @@ export const ACTIONS: {
             campaignId: z.ZodString;
         }, z.core.$strict>;
     };
-    'resume-campaign': {
+    "resume-campaign": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -367,7 +367,7 @@ export const ACTIONS: {
             campaignId: z.ZodString;
         }, z.core.$strict>;
     };
-    'start-campaign-run': {
+    "start-campaign-run": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -376,7 +376,7 @@ export const ACTIONS: {
             campaignId: z.ZodString;
         }, z.core.$strict>;
     };
-    'add-campaign-person': {
+    "add-campaign-person": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -395,7 +395,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'move-pipeline-entry': {
+    "move-pipeline-entry": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -414,7 +414,7 @@ export const ACTIONS: {
             interviewAt: z.ZodOptional<z.ZodNullable<z.ZodString>>;
         }, z.core.$strict>;
     };
-    'write-crm-record': {
+    "write-crm-record": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -425,7 +425,7 @@ export const ACTIONS: {
             notes: z.ZodString;
         }, z.core.$strict>;
     };
-    'undo-crm-record': {
+    "undo-crm-record": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -434,7 +434,7 @@ export const ACTIONS: {
             recordId: z.ZodString;
         }, z.core.$strict>;
     };
-    'take-application': {
+    "take-application": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -443,7 +443,7 @@ export const ACTIONS: {
             applicationId: z.ZodString;
         }, z.core.$strict>;
     };
-    'take-thread': {
+    "take-thread": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -452,7 +452,7 @@ export const ACTIONS: {
             threadId: z.ZodString;
         }, z.core.$strict>;
     };
-    'close-thread': {
+    "close-thread": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -462,7 +462,7 @@ export const ACTIONS: {
             refused: z.ZodBoolean;
         }, z.core.$strict>;
     };
-    'reply-message': {
+    "reply-message": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -473,7 +473,7 @@ export const ACTIONS: {
             key: z.ZodString;
         }, z.core.$strict>;
     };
-    'write-message-draft': {
+    "write-message-draft": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -489,7 +489,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'approve-message-draft': {
+    "approve-message-draft": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -498,7 +498,7 @@ export const ACTIONS: {
             draftIds: z.ZodArray<z.ZodString>;
         }, z.core.$strict>;
     };
-    'send-message': {
+    "send-message": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -516,7 +516,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'save-sequence-step': {
+    "save-sequence-step": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -534,7 +534,7 @@ export const ACTIONS: {
             stopRule: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
     };
-    'publish-sequence': {
+    "publish-sequence": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -543,7 +543,7 @@ export const ACTIONS: {
             sequenceId: z.ZodString;
         }, z.core.$strict>;
     };
-    'pause-sequence': {
+    "pause-sequence": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -552,7 +552,7 @@ export const ACTIONS: {
             sequenceId: z.ZodString;
         }, z.core.$strict>;
     };
-    'tick-sequence-enrolment': {
+    "tick-sequence-enrolment": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -561,7 +561,7 @@ export const ACTIONS: {
             at: z.ZodString;
         }, z.core.$strict>;
     };
-    'connect-connection': {
+    "connect-connection": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -574,7 +574,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'test-connection': {
+    "test-connection": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -583,7 +583,7 @@ export const ACTIONS: {
             connectionId: z.ZodString;
         }, z.core.$strict>;
     };
-    'disconnect-connection': {
+    "disconnect-connection": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -592,7 +592,7 @@ export const ACTIONS: {
             connectionId: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-dashboard-tile': {
+    "save-dashboard-tile": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -611,7 +611,7 @@ export const ACTIONS: {
             position: z.ZodNumber;
         }, z.core.$strict>;
     };
-    'remove-dashboard-tile': {
+    "remove-dashboard-tile": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -620,7 +620,7 @@ export const ACTIONS: {
             tileId: z.ZodString;
         }, z.core.$strict>;
     };
-    'start-review-session': {
+    "start-review-session": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -637,7 +637,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'end-review-session': {
+    "end-review-session": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -646,7 +646,7 @@ export const ACTIONS: {
             reviewSessionId: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-team-decision': {
+    "save-team-decision": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -662,7 +662,7 @@ export const ACTIONS: {
             reviewSessionId: z.ZodString;
         }, z.core.$strict>;
     };
-    'add-note': {
+    "add-note": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -680,7 +680,7 @@ export const ACTIONS: {
             mentions: z.ZodArray<z.ZodString>;
         }, z.core.$strict>;
     };
-    'add-rule-of-contact': {
+    "add-rule-of-contact": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -701,7 +701,7 @@ export const ACTIONS: {
             teamId: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
     };
-    'remove-rule-of-contact': {
+    "remove-rule-of-contact": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -710,7 +710,7 @@ export const ACTIONS: {
             ruleId: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-preference': {
+    "save-preference": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -743,7 +743,7 @@ export const ACTIONS: {
             }, z.core.$strip>>>;
         }, z.core.$strict>;
     };
-    'read-alert': {
+    "read-alert": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -752,7 +752,7 @@ export const ACTIONS: {
             alertId: z.ZodString;
         }, z.core.$strict>;
     };
-    'remind-alert': {
+    "remind-alert": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -769,7 +769,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'save-saved-view': {
+    "save-saved-view": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -803,7 +803,7 @@ export const ACTIONS: {
             }, z.core.$strip>;
         }, z.core.$strict>;
     };
-    'delete-saved-view': {
+    "delete-saved-view": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -812,7 +812,7 @@ export const ACTIONS: {
             viewId: z.ZodString;
         }, z.core.$strict>;
     };
-    'merge-person': {
+    "merge-person": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -823,7 +823,7 @@ export const ACTIONS: {
             factsKept: z.ZodArray<z.ZodString>;
         }, z.core.$strict>;
     };
-    'undo-person-merge': {
+    "undo-person-merge": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -832,7 +832,7 @@ export const ACTIONS: {
             personMergeId: z.ZodString;
         }, z.core.$strict>;
     };
-    'move-membership': {
+    "move-membership": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -847,7 +847,7 @@ export const ACTIONS: {
             effectiveFrom: z.ZodString;
         }, z.core.$strict>;
     };
-    'save-member-industry': {
+    "save-member-industry": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -858,7 +858,7 @@ export const ACTIONS: {
             focus: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
     };
-    'create-team': {
+    "create-team": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -869,7 +869,7 @@ export const ACTIONS: {
             partnerId: z.ZodNullable<z.ZodString>;
         }, z.core.$strict>;
     };
-    'add-client': {
+    "add-client": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -881,7 +881,7 @@ export const ACTIONS: {
             ownClient: z.ZodBoolean;
         }, z.core.$strict>;
     };
-    'remove-client': {
+    "remove-client": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -890,7 +890,7 @@ export const ACTIONS: {
             clientId: z.ZodString;
         }, z.core.$strict>;
     };
-    'set-onboarding-step': {
+    "set-onboarding-step": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -904,7 +904,7 @@ export const ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    'upload-document': {
+    "upload-document": {
         record: string;
         screens: readonly string[];
         undoable: boolean;
@@ -1792,37 +1792,37 @@ export const CRM_UNDO_MINUTES: 5;
 export function crmUndoAllowed(recordedAt: string, now: string): boolean;
 /** Each figure shown in more than one place. Computed at read from its table; never stored as a count. */
 export const SHARED_NUMBERS: {
-    readonly 'stage-count': {
+    readonly "stage-count": {
         readonly from: "pipeline_entry";
         readonly lane: "api-pipeline";
         readonly definition: "Rows of pipeline_entry with stage S inside the scope (one need, one member, one team or all). The board, the funnel, Home and the Needs cards all count these rows.";
     };
-    readonly 'new-people': {
+    readonly "new-people": {
         readonly from: "campaign_person, decision";
         readonly lane: "api-campaigns";
         readonly definition: "For a campaign with a need: rows of campaign_person of that campaign whose person has no decision row for that need. For a campaign with no need: the people taken into it by its last run.";
     };
-    readonly 'run-new-people': {
+    readonly "run-new-people": {
         readonly from: "campaign_run";
         readonly lane: "api-campaigns";
         readonly definition: "campaign_run.newPeople of one run: the people that run found that were in no campaign_person row of the campaign before it. Written once by the run.";
     };
-    readonly 'last-contact': {
+    readonly "last-contact": {
         readonly from: "message, thread";
         readonly lane: "api-people";
         readonly definition: "The latest message.at over every thread of the person, either direction, any send mode. Never stored on person. No message: none.";
     };
-    readonly 'credits-left': {
+    readonly "credits-left": {
         readonly from: "connection";
         readonly lane: "api-connections";
         readonly definition: "connection.inmailCreditsLeft of the sending LinkedIn Recruiter connection, the count LinkedIn gave at its last sync. Moonshine never counts it down itself. Unknown: null.";
     };
-    readonly 'interviews-this-week': {
+    readonly "interviews-this-week": {
         readonly from: "pipeline_entry, preference";
         readonly lane: "api-pipeline";
         readonly definition: "Rows of pipeline_entry of the member with interviewAt in the current week (Monday 00:00 to Sunday 24:00 in the person's time zone), shown against preference.weeklyTargets.interviews (default 5).";
     };
-    readonly 'replies-waiting': {
+    readonly "replies-waiting": {
         readonly from: "thread, message";
         readonly lane: "api-inbox";
         readonly definition: "Threads owned by the member, status open, whose latest message has direction in.";
@@ -1831,4 +1831,4 @@ export const SHARED_NUMBERS: {
 export function escapeHtml(text: string): string;
 export type JsonValue = import("./base.mjs").JsonValue;
 export type ActionNameKey = keyof typeof ACTIONS;
-import { z } from 'zod';
+import { z } from "zod";

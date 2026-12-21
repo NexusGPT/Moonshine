@@ -9,16 +9,27 @@ import { callCrm } from "./call.mjs";
 import { toPerson, unitOf, byBenchEnd } from "./map.mjs";
 import { MAX_ROWS, RESOURCE_STATE_BENCH } from "./constants.mjs";
 
-const norm = (s) => String(s).trim().toLowerCase();
+const norm = s => String(s).trim().toLowerCase();
 
 /** @param {{ execute: any, units?: Record<string, Record<string, number>> }} deps @param {{ unit: string }} args */
 export async function listBench(deps, args) {
   const unit = filled(args?.unit, "unit");
   const named = Object.entries(deps.units ?? {}).find(([name]) => norm(name) === norm(unit));
   const perimeter = named ? named[1] : {};
-  const { data, included } = await callCrm(deps, "searchResources", { resourceStates: RESOURCE_STATE_BENCH, maxResults: MAX_ROWS, ...perimeter });
+  const { data, included } = await callCrm(deps, "searchResources", {
+    resourceStates: RESOURCE_STATE_BENCH,
+    maxResults: MAX_ROWS,
+    ...perimeter
+  });
   const rows = Array.isArray(data) ? data : [];
-  const kept = named ? rows : rows.filter((r) => { const u = unitOf(r, included); return u !== null && norm(u) === norm(unit); });
+  const kept = named
+    ? rows
+    : rows.filter(r => {
+        const u = unitOf(r, included);
+        return u !== null && norm(u) === norm(unit);
+      });
   const label = named ? named[0] : null;
-  return kept.map((r) => toPerson(r, "resource", included, { unit: label ?? unitOf(r, included), lastInterview: null })).sort(byBenchEnd);
+  return kept
+    .map(r => toPerson(r, "resource", included, { unit: label ?? unitOf(r, included), lastInterview: null }))
+    .sort(byBenchEnd);
 }

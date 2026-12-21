@@ -27,12 +27,16 @@ import { ERROR_CODES } from "../../connectors/errors.mjs";
      A ConnectorError answers its word; any other throw "unavailable"; an answer outside the contract "malformed".
      The answer { ok: true, text, format: <type>, characters: <code points of text>, ocr: false }. */
 export const READ_TYPES = Object.freeze(["pdf", "docx"]);
-const codeOf = (e) => (typeof e?.code === "string" && Object.hasOwn(ERROR_CODES, e.code) ? e.code : "unavailable");
+const codeOf = e => (typeof e?.code === "string" && Object.hasOwn(ERROR_CODES, e.code) ? e.code : "unavailable");
 
 /** Reads bytes of `type` through the connector: { ok: true, text } or { ok: false, code }. */
 async function readThrough(connector, type, bytes) {
   let r;
-  try { r = await connector.read({ name: `file.${type}`, type, base64: bytes.toString("base64") }); } catch (e) { return { ok: false, code: codeOf(e) }; }
+  try {
+    r = await connector.read({ name: `file.${type}`, type, base64: bytes.toString("base64") });
+  } catch (e) {
+    return { ok: false, code: codeOf(e) };
+  }
   const out = (await contractOf("file-reading")).functions.read.output.safeParse(r);
   return out.success ? { ok: true, text: out.data.text } : { ok: false, code: "malformed" };
 }
@@ -47,7 +51,7 @@ export function readerParse(connector) {
   };
 }
 /** The options of fileText for a file-reading connector: { parse, ready: true }. */
-export const readerOptions = (connector) => ({ parse: readerParse(connector), ready: true });
+export const readerOptions = connector => ({ parse: readerParse(connector), ready: true });
 /** The options of fileText for the file-reading connector of the settings (registry.mjs, as the server's start loaded it). */
 export async function settingsReaderOptions() {
   return readerOptions((await currentConnectors(loadSettings()))["file-reading"].connector);
@@ -57,7 +61,8 @@ export async function settingsReaderOptions() {
     { ok: true, text } or { ok: false, code }: "unsupported" for another type or bytes that are not a Word file (no call). */
 export async function wordText(connector, { name, base64 } = {}) {
   const bytes = typeof base64 === "string" ? Buffer.from(base64, "base64") : null;
-  if (!/\.docx$/i.test(String(name ?? "")) || !bytes || !hasSignature("docx", bytes)) return { ok: false, code: "unsupported" };
+  if (!/\.docx$/i.test(String(name ?? "")) || !bytes || !hasSignature("docx", bytes))
+    return { ok: false, code: "unsupported" };
   return readThrough(connector, "docx", bytes);
 }
 
@@ -68,7 +73,10 @@ const LOG = "[person-file-text]";
 
 /** A line of the log: a route, a code and numbers. */
 export function textLog(code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
   console.log(`${LOG} text: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`);
 }
 
@@ -85,7 +93,15 @@ export function cutText(text, max = MAX_CHARS) {
 function keptAnswer(v) {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   const { text, format, characters, ocr, cut, at } = v;
-  if (typeof text !== "string" || typeof format !== "string" || !Number.isInteger(characters) || typeof ocr !== "boolean" || typeof cut !== "boolean" || typeof at !== "string") return null;
+  if (
+    typeof text !== "string" ||
+    typeof format !== "string" ||
+    !Number.isInteger(characters) ||
+    typeof ocr !== "boolean" ||
+    typeof cut !== "boolean" ||
+    typeof at !== "string"
+  )
+    return null;
   return { available: true, text, format, characters, ocr, cut, at };
 }
 
@@ -97,7 +113,9 @@ const STATE_SQL = `select exists (select 1 from app_state where key = $1) as hel
 /** { held, person, kept } of a file id; held false when no record or no table. ONE statement. */
 export async function readTextState(db, id) {
   try {
-    const { rows: [r] } = await db.query(STATE_SQL, [FILE_PREFIX + id, PREFIX + id]);
+    const {
+      rows: [r]
+    } = await db.query(STATE_SQL, [FILE_PREFIX + id, PREFIX + id]);
     return { held: r.held === true, person: r.person ?? null, kept: r.kept ?? null };
   } catch (e) {
     if (e?.pgCode === NO_TABLE || e?.code === NO_TABLE) return { held: false, person: null, kept: null };
@@ -137,9 +155,22 @@ async function run(db, id, { parse, ready, now }) {
   }
   const { text, cut } = cutText(r.text);
   const at = now().toISOString();
-  const saved = await saveFileText(db, { file: id, person: s.person, at, format: r.format, characters: r.characters, ocr: r.ocr, cut, text });
+  const saved = await saveFileText(db, {
+    file: id,
+    person: s.person,
+    at,
+    format: r.format,
+    characters: r.characters,
+    ocr: r.ocr,
+    cut,
+    text
+  });
   if (!saved) return { refused: "not-found" }; /* the file was removed or hidden while it was read */
-  return { code: "parsed", answer: { available: true, text, format: r.format, characters: r.characters, ocr: r.ocr, cut, at }, counts: { calls: 1, characters: r.characters, cut: cut ? 1 : 0 } };
+  return {
+    code: "parsed",
+    answer: { available: true, text, format: r.format, characters: r.characters, ocr: r.ocr, cut, at },
+    counts: { calls: 1, characters: r.characters, cut: cut ? 1 : 0 }
+  };
 }
 
 /**
@@ -149,7 +180,10 @@ async function run(db, id, { parse, ready, now }) {
  */
 export function fileText(db, id, { parse, ready, now = () => new Date() }) {
   let byId = flights.get(db);
-  if (!byId) { byId = new Map(); flights.set(db, byId); }
+  if (!byId) {
+    byId = new Map();
+    flights.set(db, byId);
+  }
   const current = byId.get(id);
   if (current) return current;
   const p = run(db, id, { parse, ready, now }).finally(() => byId.delete(id));

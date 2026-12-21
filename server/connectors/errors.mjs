@@ -15,12 +15,13 @@ export const ERROR_CODES = Object.freeze({
   "not-yet": "the person cannot get this yet (on a network: not a connection): the same send may work later",
   "not-found": "no record with this id",
   invalid: "the input does not have the contract's shape",
-  "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off",
+  "needs-ocr": "the file holds pictures of pages and no text: reading it needs OCR, which is off"
 });
 
 export class ConnectorError extends Error {
   constructor(code, message) {
-    if (!Object.hasOwn(ERROR_CODES, code)) throw new TypeError(`ConnectorError: ${code} is not an error word of server/connectors/errors.mjs`);
+    if (!Object.hasOwn(ERROR_CODES, code))
+      throw new TypeError(`ConnectorError: ${code} is not an error word of server/connectors/errors.mjs`);
     super(message || ERROR_CODES[code]);
     this.name = "ConnectorError";
     this.code = code;

@@ -98,4 +98,4 @@ A run (`server/app/routes/v3/people-run.mjs`) reads pages until next is null, it
 
 ## Prove it
 
-`npm run test:connector -- people-search <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/people-search/` is the smallest connector that passes: copy it to start.
+`pnpm run test:connector people-search <name>` prints one line per test, then `all pass` and the settings line to set. The fixture `server/connectors/fixtures/people-search/` is the smallest connector that passes: copy it to start.

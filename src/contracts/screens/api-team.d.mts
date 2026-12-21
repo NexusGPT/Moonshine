@@ -1038,7 +1038,7 @@ export const changeRoleInputSchema: z.ZodObject<{
 }, z.core.$strict>;
 /** The names of the lane's own actions, outside ACTIONS until the contracts part adds them. */
 export const TEAM_LANE_ACTIONS: {
-    readonly 'add-member': {
+    readonly "add-member": {
         readonly record: "member";
         readonly screens: readonly ["team", "member"];
         readonly undoable: true;
@@ -1055,7 +1055,7 @@ export const TEAM_LANE_ACTIONS: {
             }>>;
         }, z.core.$strict>;
     };
-    readonly 'withdraw-invitation': {
+    readonly "withdraw-invitation": {
         readonly record: "member";
         readonly screens: readonly ["team", "member"];
         readonly undoable: false;
@@ -1064,7 +1064,7 @@ export const TEAM_LANE_ACTIONS: {
             memberId: z.ZodString;
         }, z.core.$strict>;
     };
-    readonly 'remove-member': {
+    readonly "remove-member": {
         readonly record: "member";
         readonly screens: readonly ["team", "member"];
         readonly undoable: false;
@@ -1073,7 +1073,7 @@ export const TEAM_LANE_ACTIONS: {
             memberId: z.ZodString;
         }, z.core.$strict>;
     };
-    readonly 'change-role': {
+    readonly "change-role": {
         readonly record: "membership";
         readonly screens: readonly ["team", "member"];
         readonly undoable: false;
@@ -1086,7 +1086,7 @@ export const TEAM_LANE_ACTIONS: {
             }>;
         }, z.core.$strict>;
     };
-    readonly 'update-client': {
+    readonly "update-client": {
         readonly record: "client";
         readonly screens: readonly ["client", "team", "rules"];
         readonly undoable: true;
@@ -1099,4 +1099,4 @@ export const TEAM_LANE_ACTIONS: {
         }, z.core.$strict>;
     };
 };
-import { z } from 'zod';
+import { z } from "zod";

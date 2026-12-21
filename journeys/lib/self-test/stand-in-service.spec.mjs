@@ -7,11 +7,16 @@ import { test, expect, step } from "../journey.mjs";
 const KEY = "invented-key-SELF-crm1";
 const PEOPLE = [
   { id: "s1", name: "Ines Vandaal", email: "ines.vandaal@example.com" },
-  { id: "s2", name: "Quillon Varga", email: "quillon.varga@example.com" },
+  { id: "s2", name: "Quillon Varga", email: "quillon.varga@example.com" }
 ];
 
 const reach = async (url, init) => {
-  try { const r = await fetch(url, { ...init, signal: AbortSignal.timeout(3000) }); return r.status; } catch { return "no answer"; }
+  try {
+    const r = await fetch(url, { ...init, signal: AbortSignal.timeout(3000) });
+    return r.status;
+  } catch {
+    return "no answer";
+  }
 };
 
 test("self-test L5: stand-in outside services", async ({ app }) => {
@@ -26,10 +31,16 @@ test("self-test L5: stand-in outside services", async ({ app }) => {
     expect(await reach(`${crm.url}/people`), "self-test L5: no key, refused").toBe(401);
     const res = await fetch(`${crm.url}/people`, { headers: { authorization: KEY } });
     expect(res.status, "self-test L5: with its key, answered").toBe(200);
-    expect((await res.json()).items.map((p) => p.name), "self-test L5: the invented people given").toEqual(PEOPLE.map((p) => p.name));
+    expect(
+      (await res.json()).items.map(p => p.name),
+      "self-test L5: the invented people given"
+    ).toEqual(PEOPLE.map(p => p.name));
     const bearer = await fetch(`${crm.url}/people/s2`, { headers: { authorization: `Bearer ${KEY}` } });
     expect((await bearer.json()).name, "self-test L5: one person by id, key as a bearer").toBe("Quillon Varga");
-    expect(crm.calls().map((c) => c.status), "self-test L5: the CRM stand-in lists what it was asked").toEqual([401, 200, 200]);
+    expect(
+      crm.calls().map(c => c.status),
+      "self-test L5: the CRM stand-in lists what it was asked"
+    ).toEqual([401, 200, 200]);
     expect(JSON.stringify(crm.calls()).includes(KEY), "self-test L5: the list never holds the key").toBe(false);
   });
   await step("SELF#3", "a messaging stand-in can be told to stop and start, on the same address", async () => {
@@ -41,13 +52,21 @@ test("self-test L5: stand-in outside services", async ({ app }) => {
     expect(same.url, "self-test L5: the same kind in the same test is the same stand-in").toBe(msg.url);
     await same.start();
     expect(await reach(`${msg.url}/status`), "self-test L5: started again, it answers").toBe(200);
-    const sent = await fetch(`${msg.url}/messages`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ to: "ines.vandaal@example.com", text: "invented message" }) });
+    const sent = await fetch(`${msg.url}/messages`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ to: "ines.vandaal@example.com", text: "invented message" })
+    });
     expect(sent.status, "self-test L5: a send is accepted").toBe(200);
-    expect(msg.calls().filter((c) => c.path === "/messages").length, "self-test L5: the send is listed").toBe(1);
+    expect(msg.calls().filter(c => c.path === "/messages").length, "self-test L5: the send is listed").toBe(1);
   });
   await step("SELF#4", "an unknown kind is refused with the kinds it has", async () => {
     let said = "";
-    try { await app.standIn.service("invented-kind", {}); } catch (e) { said = String(e.message); }
+    try {
+      await app.standIn.service("invented-kind", {});
+    } catch (e) {
+      said = String(e.message);
+    }
     expect(said, "self-test L5: an unknown kind is named in the refusal").toMatch(/invented-kind.*crm.*messaging/);
   });
 });

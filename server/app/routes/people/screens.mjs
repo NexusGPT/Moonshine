@@ -9,14 +9,26 @@
 import { requireRole } from "../../identity/index.mjs";
 import { ERROR_STATUS } from "../../../../src/contracts/index.mjs";
 import {
-  peopleReadSchema, peopleBoardReadSchema, peopleSplitReadSchema, peopleViewsReadSchema, peekReadSchema, candidateReadSchema,
-  candidateExperienceReadSchema, candidateActivityReadSchema, candidateNotesReadSchema, BOARD_GROUPS,
+  peopleReadSchema,
+  peopleBoardReadSchema,
+  peopleSplitReadSchema,
+  peopleViewsReadSchema,
+  peekReadSchema,
+  candidateReadSchema,
+  candidateExperienceReadSchema,
+  candidateActivityReadSchema,
+  candidateNotesReadSchema,
+  BOARD_GROUPS
 } from "../../../../src/contracts/screens/api-people.mjs";
 import { readPeople } from "../../usecases/people/read-people.mjs";
 import { readPeopleBoard } from "../../usecases/people/read-people-board.mjs";
 import { readPeopleViews } from "../../usecases/people/read-people-views.mjs";
 import { readCandidate, readPeek, readPeopleSplit } from "../../usecases/people/read-candidate.mjs";
-import { readCandidateExperience, readCandidateActivity, readCandidateNotes } from "../../usecases/people/read-candidate-tabs.mjs";
+import {
+  readCandidateExperience,
+  readCandidateActivity,
+  readCandidateNotes
+} from "../../usecases/people/read-candidate-tabs.mjs";
 import { PeopleRefusal } from "../../usecases/people/refusal.mjs";
 
 const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -46,7 +58,7 @@ function screen(id, schema, read, { needsPerson = false } = {}) {
         ctx.fail("internal", `the ${id} read is outside its contract`);
       }
       return r.data;
-    },
+    }
   };
 }
 
@@ -63,7 +75,11 @@ export const routes = [
   screen("people-views", peopleViewsReadSchema, (ctx, a) => readPeopleViews(ctx.db, a)),
   screen("peek", peekReadSchema, (ctx, a) => readPeek(ctx.db, a), { needsPerson: true }),
   screen("candidate", candidateReadSchema, (ctx, a) => readCandidate(ctx.db, a), { needsPerson: true }),
-  screen("candidate-experience", candidateExperienceReadSchema, (ctx, a) => readCandidateExperience(ctx.db, a), { needsPerson: true }),
-  screen("candidate-activity", candidateActivityReadSchema, (ctx, a) => readCandidateActivity(ctx.db, a), { needsPerson: true }),
-  screen("candidate-notes", candidateNotesReadSchema, (ctx, a) => readCandidateNotes(ctx.db, a), { needsPerson: true }),
+  screen("candidate-experience", candidateExperienceReadSchema, (ctx, a) => readCandidateExperience(ctx.db, a), {
+    needsPerson: true
+  }),
+  screen("candidate-activity", candidateActivityReadSchema, (ctx, a) => readCandidateActivity(ctx.db, a), {
+    needsPerson: true
+  }),
+  screen("candidate-notes", candidateNotesReadSchema, (ctx, a) => readCandidateNotes(ctx.db, a), { needsPerson: true })
 ];

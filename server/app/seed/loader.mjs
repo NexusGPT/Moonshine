@@ -19,7 +19,7 @@ export function buildState(name, now = new Date()) {
 export async function emptyAppTables(tx) {
   const tables = await appTables(tx);
   if (tables.length === 0) throw new SeedError(`no ${productName()} table in this database: run the migrations first`);
-  await tx.query(`truncate ${tables.map((t) => `"${t}"`).join(", ")}`);
+  await tx.query(`truncate ${tables.map(t => `"${t}"`).join(", ")}`);
   return tables;
 }
 
@@ -32,7 +32,7 @@ export async function loadState(name, { db, now = new Date(), env = process.env 
   if (env.APP_TWIN !== "1") throw new SeedError("refused: a named state loads only on the test twin (APP_TWIN=1)");
   if (!db?.transaction) throw new SeedError("loadState needs { db } from server/app/db");
   const prepared = prepareRows(buildState(name, now));
-  await db.transaction(async (tx) => {
+  await db.transaction(async tx => {
     await emptyAppTables(tx);
     await insertPrepared(tx, prepared);
   });

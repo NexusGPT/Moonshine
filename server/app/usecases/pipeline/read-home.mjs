@@ -108,16 +108,22 @@ export async function readHome({ db, me, now }) {
   const teamId = me.team?.id ?? null;
   const { rows } = await db.query(SQL, [me.member.id, teamId ? "team" : "me", teamId, now]);
   const r = rows[0];
-  const steps = [1, 2, 3].map((step) => ({ step, status: r.steps[String(step)] ?? "open" }));
+  const steps = [1, 2, 3].map(step => ({ step, status: r.steps[String(step)] ?? "open" }));
   const partner = me.role === "partner" && teamId !== null;
   return {
-    me: { memberId: r.me.memberId, name: r.me.name, firstName: r.me.name.split(/\s+/)[0], role: me.role ?? null, teamId },
+    me: {
+      memberId: r.me.memberId,
+      name: r.me.name,
+      firstName: r.me.name.split(/\s+/)[0],
+      role: me.role ?? null,
+      teamId
+    },
     newPeople: { total: r.campaigns.reduce((n, c) => n + c.count, 0), campaigns: r.campaigns },
     repliesWaiting: r.repliesWaiting,
     replyFirst: r.replyFirst ?? null,
     keptNames: r.keptNames,
     interviews: { count: r.interviews, target: r.target, label: `${r.interviews} of ${r.target}` },
-    stageCounts: STAGES.map((stage) => ({ stage, count: r.stageCounts[stage] ?? 0 })),
+    stageCounts: STAGES.map(stage => ({ stage, count: r.stageCounts[stage] ?? 0 })),
     stuck: r.stuck,
     openNeeds: r.openNeeds,
     keptNotContacted: r.keptNotContacted,
@@ -125,16 +131,22 @@ export async function readHome({ db, me, now }) {
     accounts: { connected: r.accConnected, total: r.accTotal, lastTestAt: r.accLastTest },
     warnings: r.warnings,
     setup: {
-      open: steps.some((s) => s.status !== "done"), steps,
-      accountsMissing: PRODUCTS.filter((p) => !r.productsConnected.includes(p)),
+      open: steps.some(s => s.status !== "done"),
+      steps,
+      accountsMissing: PRODUCTS.filter(p => !r.productsConnected.includes(p))
     },
     notices: r.notices,
     unreadAlerts: r.unreadAlerts,
-    team: partner ? {
-      teamId,
-      decisionsWaiting: r.decisionsWaiting, decisionsLabel: `${plural(r.decisionsWaiting, "decision waits", "decisions wait")} for the team`,
-      underPace: r.underPace, underPaceLabel: `${plural(r.underPace.length, "member", "members")} under the day's pace`,
-      accountsStopped: r.teamStopped, accountsStoppedLabel: `${plural(r.teamStopped, "account", "accounts")} stopped in the team`,
-    } : null,
+    team: partner
+      ? {
+          teamId,
+          decisionsWaiting: r.decisionsWaiting,
+          decisionsLabel: `${plural(r.decisionsWaiting, "decision waits", "decisions wait")} for the team`,
+          underPace: r.underPace,
+          underPaceLabel: `${plural(r.underPace.length, "member", "members")} under the day's pace`,
+          accountsStopped: r.teamStopped,
+          accountsStoppedLabel: `${plural(r.teamStopped, "account", "accounts")} stopped in the team`
+        }
+      : null
   };
 }

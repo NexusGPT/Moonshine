@@ -19,14 +19,38 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 const ROSTER = JSON.parse(readFileSync(path.join(ROOT, "sample/roster.json"), "utf8")).people;
 const TODAY = () => new Date("2026-12-09T09:00:00Z");
-const ids = (list) => list.map((x) => x.id).sort();
-const rejectsCode = (p, code) => assert.rejects(p, (e) => { assert.equal(e.code, code, e.message); return true; });
+const ids = list => list.map(x => x.id).sort();
+const rejectsCode = (p, code) =>
+  assert.rejects(p, e => {
+    assert.equal(e.code, code, e.message);
+    return true;
+  });
 
 test("the kind's contract tests all pass, the Connect window included", async () => {
   const results = await runContract("crm", "sample");
-  assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-  for (const t of ["loads", "listNeeds", "getNeed", "listPeople", "getPerson", "listClients", "views", "viewPeople", "not-found", "private-part", "connect-test", "connect-window", "window-calls"]) {
-    assert.ok(results.some((r) => r.test === t), `test ${t} ran`);
+  assert.deepEqual(
+    results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+    []
+  );
+  for (const t of [
+    "loads",
+    "listNeeds",
+    "getNeed",
+    "listPeople",
+    "getPerson",
+    "listClients",
+    "views",
+    "viewPeople",
+    "not-found",
+    "private-part",
+    "connect-test",
+    "connect-window",
+    "window-calls"
+  ]) {
+    assert.ok(
+      results.some(r => r.test === t),
+      `test ${t} ran`
+    );
   }
 });
 
@@ -42,7 +66,7 @@ test("listPeople answers the 10 people of sample/roster.json, with their names, 
   assert.equal(next, null);
   assert.deepEqual(ids(items), ids(ROSTER));
   for (const r of ROSTER) {
-    const p = items.find((x) => x.id === r.id);
+    const p = items.find(x => x.id === r.id);
     assert.deepEqual([p.name, p.headline, p.email, p.location], [r.name, r.headline, r.email, r.location]);
     assert.equal(p.positions[0].company, r.company, `${r.id}: the current job is at the roster's company`);
   }
@@ -72,11 +96,15 @@ test("listNeeds answers the open needs by default and every need with state all;
   const c = createSample({ now: TODAY });
   const open = (await c.listNeeds({})).items;
   const all = (await c.listNeeds({ state: "all" })).items;
-  assert.ok(open.length >= 3 && open.every((n) => n.state === "open"));
-  assert.ok(all.length > open.length && all.some((n) => n.state === "won") && all.some((n) => n.state === "lost"));
+  assert.ok(open.length >= 3 && open.every(n => n.state === "open"));
+  assert.ok(all.length > open.length && all.some(n => n.state === "won") && all.some(n => n.state === "lost"));
   const clients = (await c.listClients({})).items;
-  for (const n of all) assert.ok(clients.some((k) => k.id === n.client.id && k.name === n.client.name), `${n.id}: client ${n.client.id}`);
-  assert.ok(clients.some((k) => k.own) && clients.some((k) => !k.own));
+  for (const n of all)
+    assert.ok(
+      clients.some(k => k.id === n.client.id && k.name === n.client.name),
+      `${n.id}: client ${n.client.id}`
+    );
+  assert.ok(clients.some(k => k.own) && clients.some(k => !k.own));
   assert.deepEqual(await c.getNeed({ id: all[0].id }), all[0]);
   await rejectsCode(c.getNeed({ id: "no-such-need" }), "not-found");
   await rejectsCode(c.listNeeds({ state: "half" }), "invalid");
@@ -86,7 +114,7 @@ test("getPerson carries the CRM history: positionings and actions, newest first;
   const c = createSample({ now: TODAY });
   const p = await c.getPerson({ id: "roster-1" });
   assert.ok(p.history.length >= 2);
-  assert.ok(p.history.some((h) => h.kind === "positioning") && p.history.some((h) => h.kind === "call"));
+  assert.ok(p.history.some(h => h.kind === "positioning") && p.history.some(h => h.kind === "call"));
   for (let i = 1; i < p.history.length; i += 1) assert.ok(p.history[i - 1].at >= p.history[i].at, "newest first");
   await rejectsCode(c.getPerson({ id: "no-such-person" }), "not-found");
   await rejectsCode(c.getPerson({}), "invalid");
@@ -94,8 +122,11 @@ test("getPerson carries the CRM history: positionings and actions, newest first;
 
 test("views() answers the five views of question 28, and viewPeople narrows the people of each on a given day", async () => {
   const c = createSample({ now: TODAY });
-  assert.deepEqual((await c.views({})).map((v) => v.label), ["Consultants", "On the bench", "Free within 60 days", "In a need", "Not contacted"]);
-  const of = async (id) => ids((await c.viewPeople({ id })).items);
+  assert.deepEqual(
+    (await c.views({})).map(v => v.label),
+    ["Consultants", "On the bench", "Free within 60 days", "In a need", "Not contacted"]
+  );
+  const of = async id => ids((await c.viewPeople({ id })).items);
   assert.deepEqual(await of("consultants"), ["roster-1", "roster-2", "roster-3", "roster-4", "roster-5", "roster-6"]);
   assert.deepEqual(await of("bench"), ["roster-1", "roster-2"]);
   assert.deepEqual(await of("free-60"), ["roster-3", "roster-4"]);
@@ -104,30 +135,48 @@ test("views() answers the five views of question 28, and viewPeople narrows the 
   await rejectsCode(c.viewPeople({ id: "no-such-view" }), "not-found");
   // A later day: the bench grows, the window of 60 days moves.
   const later = createSample({ now: () => new Date("2027-01-26T09:00:00Z") });
-  assert.deepEqual(ids((await later.viewPeople({ id: "bench" })).items), ["roster-1", "roster-2", "roster-3", "roster-4"]);
+  assert.deepEqual(ids((await later.viewPeople({ id: "bench" })).items), [
+    "roster-1",
+    "roster-2",
+    "roster-3",
+    "roster-4"
+  ]);
   assert.deepEqual(ids((await later.viewPeople({ id: "free-60" })).items), ["roster-5"]);
 });
 
 test("writeInterviewRecord keeps the record in memory: getPerson shows it, another instance does not, undo inside 5 minutes only", async () => {
   let clock = Date.parse("2026-12-09T10:00:00Z");
   const c = createSample({ now: () => new Date(clock) });
-  const w = await c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "  Invented notes: steady, ready in January.  " });
+  const w = await c.writeInterviewRecord({
+    personId: "roster-2",
+    needId: "need-brivane-1",
+    notes: "  Invented notes: steady, ready in January.  "
+  });
   assert.deepEqual(Object.keys(w).sort(), ["recordId", "recordedAt", "sample"]);
   assert.equal(w.sample, true);
   assert.equal(w.recordedAt, "2026-12-09T10:00:00.000Z");
   const h = (await c.getPerson({ id: "roster-2" })).history[0];
   assert.deepEqual(h, { at: w.recordedAt, kind: "interview", text: "Invented notes: steady, ready in January." });
   const other = createSample({ now: () => new Date(clock) });
-  assert.ok(!(await other.getPerson({ id: "roster-2" })).history.some((x) => x.kind === "interview"), "nothing is written to a file");
+  assert.ok(
+    !(await other.getPerson({ id: "roster-2" })).history.some(x => x.kind === "interview"),
+    "nothing is written to a file"
+  );
   clock += 5 * 60_000;
   assert.deepEqual(await c.undoRecord(w.recordId), { ok: true });
-  assert.ok(!(await c.getPerson({ id: "roster-2" })).history.some((x) => x.kind === "interview"));
+  assert.ok(!(await c.getPerson({ id: "roster-2" })).history.some(x => x.kind === "interview"));
   assert.equal((await c.undoRecord(w.recordId)).error.code, "not-found");
   const late = await c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "Kept." });
   clock += 5 * 60_000 + 1000;
   assert.equal((await c.undoRecord(late.recordId)).error.code, "refused");
-  await rejectsCode(c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "   " }), "invalid");
-  await rejectsCode(c.writeInterviewRecord({ personId: "no-such-person", needId: "need-brivane-1", notes: "x" }), "not-found");
+  await rejectsCode(
+    c.writeInterviewRecord({ personId: "roster-2", needId: "need-brivane-1", notes: "   " }),
+    "invalid"
+  );
+  await rejectsCode(
+    c.writeInterviewRecord({ personId: "no-such-person", needId: "need-brivane-1", notes: "x" }),
+    "not-found"
+  );
   await rejectsCode(c.writeInterviewRecord({ personId: "roster-2", needId: "no-such-need", notes: "x" }), "not-found");
 });
 
@@ -142,7 +191,7 @@ test("connect.test answers connected when the files read, failed with a reason w
 
 test("the data files are invented: e-mails on example.test, no protected field, no picture", () => {
   const dir = path.join(HERE, "data");
-  const files = readdirSync(dir).filter((n) => n.endsWith(".json"));
+  const files = readdirSync(dir).filter(n => n.endsWith(".json"));
   assert.deepEqual(files.sort(), ["actions.json", "clients.json", "people.json", "positionings.json"]);
   for (const f of files) {
     const json = JSON.parse(readFileSync(path.join(dir, f), "utf8"));
@@ -179,10 +228,21 @@ async function mountWindow(answer) {
   const frame = mount(kit, {
     state: { state: "not-connected", last4: null },
     brand: { name: "Moonshine", colour: "#123456", accent: "#654321" },
-    call: async (p, body) => { calls.push([p, body]); return answer; },
-    done: (a) => done.push(a),
+    call: async (p, body) => {
+      calls.push([p, body]);
+      return answer;
+    },
+    done: a => done.push(a)
   });
-  return { dom, frame, done, calls, restore: () => { globalThis.document = prev; } };
+  return {
+    dom,
+    frame,
+    done,
+    calls,
+    restore: () => {
+      globalThis.document = prev;
+    }
+  };
 }
 
 test("the Connect window: Test answers connected, or failed with the reason; the close button answers closed", async () => {
@@ -193,21 +253,27 @@ test("the Connect window: Test answers connected, or failed with the reason; the
     assert.equal(doc.querySelectorAll("button.ck-test").length, 1, "one main button");
     assert.match(doc.body.textContent, /invented/i, "the window says the data is invented");
     doc.querySelector("button.ck-test").click();
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise(r => setTimeout(r, 10));
     assert.deepEqual(ok.calls, [["test", {}]]);
     assert.deepEqual(ok.done, [{ result: "connected" }]);
-  } finally { ok.restore(); }
+  } finally {
+    ok.restore();
+  }
 
   const bad = await mountWindow({ state: "failed", reason: "the sample files did not read" });
   try {
     bad.dom.window.document.querySelector("button.ck-test").click();
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise(r => setTimeout(r, 10));
     assert.deepEqual(bad.done, [{ result: "failed", reason: "the sample files did not read" }]);
-  } finally { bad.restore(); }
+  } finally {
+    bad.restore();
+  }
 
   const shut = await mountWindow({ state: "connected" });
   try {
     shut.dom.window.document.querySelector("button.ck-close").click();
     assert.deepEqual(shut.done, [{ result: "closed" }]);
-  } finally { shut.restore(); }
+  } finally {
+    shut.restore();
+  }
 });

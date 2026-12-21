@@ -7,10 +7,15 @@ export const LISTEN_VAR = "MOONSHINE_LISTEN";
 export const LOOPBACK = "127.0.0.1";
 
 export function listenPlan(env = process.env, port) {
-  const wide = String(env[LISTEN_VAR] ?? "").trim().toLowerCase() === "all";
+  const wide =
+    String(env[LISTEN_VAR] ?? "")
+      .trim()
+      .toLowerCase() === "all";
   if (wide) return { wide: true, host: undefined, ports: [...new Set([Number(port), 3000, 8080])] };
   return { wide: false, host: LOOPBACK, ports: [Number(port)] };
 }
 
-export const wideLine = (plan) => `[server] LISTENING ON EVERY INTERFACE (${LISTEN_VAR}=all), ports ${plan.ports.join(", ")}: anyone who reaches this machine reaches this app. Unset ${LISTEN_VAR} to listen on ${LOOPBACK} only.`;
-export const narrowLine = (plan) => `[server] listening on ${LOOPBACK}:${plan.ports[0]} only (set ${LISTEN_VAR}=all for every interface)`;
+export const wideLine = plan =>
+  `[server] LISTENING ON EVERY INTERFACE (${LISTEN_VAR}=all), ports ${plan.ports.join(", ")}: anyone who reaches this machine reaches this app. Unset ${LISTEN_VAR} to listen on ${LOOPBACK} only.`;
+export const narrowLine = plan =>
+  `[server] listening on ${LOOPBACK}:${plan.ports[0]} only (set ${LISTEN_VAR}=all for every interface)`;

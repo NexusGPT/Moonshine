@@ -6,13 +6,13 @@ import { journeyBase } from "./common.mjs";
 import { teamPipeline } from "./J11.mjs";
 import { LENA, RUBEN, JORIS, SASKIA, HELENE } from "../builders/identities.mjs";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now, {
     [LENA]: { preference: { interviews: 0 } },
     [RUBEN]: { preference: { interviews: 5 } },
     [JORIS]: { preference: { interviews: 0 } },
     [SASKIA]: { preference: { interviews: 0 }, connections: { "LinkedIn Recruiter": "stopped" } },
-    [HELENE]: { preference: { interviews: 0 } },
+    [HELENE]: { preference: { interviews: 0 } }
   }),
-  ...teamPipeline(now),
+  ...teamPipeline(now)
 ];

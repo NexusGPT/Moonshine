@@ -13,11 +13,20 @@ export function toHistoryLine(raw, kind) {
   const row = checked(raw, "action");
   const a = row.attributes;
   const type = coded(ACTION_TYPE[kind], a.typeOf);
-  return { date: isoDay(a.startDate) ?? isoDay(a.creationDate), type: type && type.label === null ? { code: type.code, label: OTHER_ACTION } : type, text: text(a.text), mine: false };
+  return {
+    date: isoDay(a.startDate) ?? isoDay(a.creationDate),
+    type: type && type.label === null ? { code: type.code, label: OTHER_ACTION } : type,
+    text: text(a.text),
+    mine: false
+  };
 }
 
 /** The history of one person, newest first, at most 50 lines. */
-export const historyOf = (rows, kind) => rows.map((r) => toHistoryLine(r, kind)).sort((x, y) => (y.date ?? "").localeCompare(x.date ?? "")).slice(0, MAX_HISTORY);
+export const historyOf = (rows, kind) =>
+  rows
+    .map(r => toHistoryLine(r, kind))
+    .sort((x, y) => (y.date ?? "").localeCompare(x.date ?? ""))
+    .slice(0, MAX_HISTORY);
 
 /** ClientLine: { id, name, state, isClient, picture, area, town }. */
 export function toClientLine(raw) {
@@ -31,6 +40,6 @@ export function toClientLine(raw) {
     isClient: state !== null && state.code === CLIENT_COMPANY_STATE,
     picture: text(a.thumbnail),
     area: text(a.expertiseArea),
-    town: text(a.town),
+    town: text(a.town)
   };
 }

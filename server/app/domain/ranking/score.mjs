@@ -1,6 +1,6 @@
 // The score of one person for one need, from the AI's factor marks and the need's factor levels.
-import { FACTORS, LEVELS } from '../../../../src/contracts/index.mjs';
-import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from './constants.mjs';
+import { FACTORS, LEVELS } from "../../../../src/contracts/index.mjs";
+import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from "./constants.mjs";
 
 /**
  * @typedef {{ factor: string, mark: number | null }} FactorMark
@@ -16,11 +16,12 @@ import { LEVEL_WEIGHTS, UNSET_FACTOR_LEVEL, FACTOR_MARK_MAX } from './constants.
  * @param {FactorLevel | undefined} row
  * @returns {{ level: string, weight: number }}
  */
-export const factorWeight = (row) => {
+export const factorWeight = row => {
   if (row === undefined) return { level: UNSET_FACTOR_LEVEL, weight: LEVEL_WEIGHTS[UNSET_FACTOR_LEVEL] };
-  if (!LEVELS.includes(/** @type {any} */ (row.importance))) throw new TypeError(`unknown level "${row.importance}" for factor ${row.factor}`);
-  if (row.importance === 'Ignored') return { level: 'Ignored', weight: 0 };
-  if (row.setBy === 'model') return { level: row.importance, weight: row.weight };
+  if (!LEVELS.includes(/** @type {any} */ (row.importance)))
+    throw new TypeError(`unknown level "${row.importance}" for factor ${row.factor}`);
+  if (row.importance === "Ignored") return { level: "Ignored", weight: 0 };
+  if (row.setBy === "model") return { level: row.importance, weight: row.weight };
   return { level: row.importance, weight: LEVEL_WEIGHTS[/** @type {keyof typeof LEVEL_WEIGHTS} */ (row.importance)] };
 };
 
@@ -33,14 +34,14 @@ export const factorWeight = (row) => {
  * @param {{ factorMarks: FactorMark[], factorLevels: FactorLevel[] }} input
  */
 export const scorePerson = ({ factorMarks, factorLevels }) => {
-  const levelOf = new Map(factorLevels.map((r) => [r.factor, r]));
-  const markOf = new Map(factorMarks.map((m) => [m.factor, m.mark]));
+  const levelOf = new Map(factorLevels.map(r => [r.factor, r]));
+  const markOf = new Map(factorMarks.map(m => [m.factor, m.mark]));
   let num = 0;
   let den = 0;
-  const factors = FACTORS.map((factor) => {
+  const factors = FACTORS.map(factor => {
     const { level, weight } = factorWeight(levelOf.get(factor));
     const mark = markOf.has(factor) ? /** @type {number | null} */ (markOf.get(factor)) : null;
-    if (level !== 'Ignored' && typeof mark === 'number') {
+    if (level !== "Ignored" && typeof mark === "number") {
       num += weight * (mark / FACTOR_MARK_MAX);
       den += weight;
     }

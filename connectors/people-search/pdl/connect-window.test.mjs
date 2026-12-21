@@ -15,14 +15,23 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected", last4: "inv9" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "people-search", name: "pdl", state, brand: { colour: "#5b4bdb" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "people-search",
+    name: "pdl",
+    state,
+    brand: { colour: "#5b4bdb" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 20));
 
 test("the window uses the kit only and names no route", () => {
   const src = readFileSync(WIN, "utf8");
@@ -45,7 +54,9 @@ test("Test posts the typed key to the connector's own test and answers connected
   doc.querySelector(".ck-key").value = "invented-typed-key";
   doc.querySelector(".ck-test").click();
   await tick();
-  assert.deepEqual(calls, [{ url: "/api/v3/connections/people-search/pdl/test", method: "POST", body: { key: "invented-typed-key" } }]);
+  assert.deepEqual(calls, [
+    { url: "/api/v3/connections/people-search/pdl/test", method: "POST", body: { key: "invented-typed-key" } }
+  ]);
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
@@ -54,7 +65,10 @@ test("a failed test shows the reason and answers failed with the reason", async 
   const { doc, done } = await render({ state: "failed", reason: "the people search refused the key" });
   doc.querySelector(".ck-test").click();
   await tick();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the people search refused the key");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: the people search refused the key"
+  );
   assert.deepEqual(done, [{ result: "failed", reason: "the people search refused the key" }]);
 });
 

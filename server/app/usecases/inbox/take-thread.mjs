@@ -12,7 +12,7 @@ export async function takeThread({ db, publish }, { memberId, threadId }) {
         where t.id = $1 and t.owner_member_id is null and c.id = t.connection_id and c.member_id = $2 returning t.id)
      select (select count(*)::int from won) as won, t.owner_member_id, c.member_id as account_member_id
        from thread t left join connection c on c.id = t.connection_id where t.id = $1`,
-    [threadId, memberId],
+    [threadId, memberId]
   );
   if (rows.length === 0) throw new InboxError("not-found", `no thread ${threadId}`, "threadId");
   const r = rows[0];
@@ -21,8 +21,15 @@ export async function takeThread({ db, publish }, { memberId, threadId }) {
     return { changes: [{ record: "thread", id: threadId, field: "ownerMemberId", before: null, after: memberId }] };
   }
   if (r.accountMemberId !== memberId) throw new InboxError("forbidden", NOT_YOURS_THREAD, "threadId");
-  const now = await db.query("select t.owner_member_id, b.name from thread t left join member b on b.id = t.owner_member_id where t.id = $1", [threadId]);
+  const now = await db.query(
+    "select t.owner_member_id, b.name from thread t left join member b on b.id = t.owner_member_id where t.id = $1",
+    [threadId]
+  );
   const owner = now.rows[0];
   if (owner?.ownerMemberId === memberId) return { changes: [] };
-  throw new InboxError("conflict", `${TAKEN_BY_COLLEAGUE} Taken by ${owner?.name ?? owner?.ownerMemberId}.`, "threadId");
+  throw new InboxError(
+    "conflict",
+    `${TAKEN_BY_COLLEAGUE} Taken by ${owner?.name ?? owner?.ownerMemberId}.`,
+    "threadId"
+  );
 }

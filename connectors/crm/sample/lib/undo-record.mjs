@@ -31,13 +31,22 @@ export async function undoRecord({ db, now }, recordId) {
         return { ok: false, error: new CrmAdapterError("not-found", GONE, { field: "recordId" }).toApiError() };
       }
       if (!crmUndoAllowed(parts.at, at)) {
-        return { ok: false, error: new CrmAdapterError("refused", `A CRM record can be undone for ${CRM_UNDO_MINUTES} minutes only.`).toApiError() };
+        return {
+          ok: false,
+          error: new CrmAdapterError(
+            "refused",
+            `A CRM record can be undone for ${CRM_UNDO_MINUTES} minutes only.`
+          ).toApiError()
+        };
       }
       if (parts.created) {
         await tx.query("delete from crm_record where id = $1", [parts.id]);
       } else {
         const p = /** @type {NonNullable<typeof parts.prev>} */ (parts.prev);
-        await tx.query("update crm_record set interview_notes = $2, recorded_at = $3, last_interview = $4 where id = $1", [parts.id, p.interviewNotes, p.recordedAt, p.lastInterview]);
+        await tx.query(
+          "update crm_record set interview_notes = $2, recorded_at = $3, last_interview = $4 where id = $1",
+          [parts.id, p.interviewNotes, p.recordedAt, p.lastInterview]
+        );
       }
       return { ok: true };
     });

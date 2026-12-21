@@ -9,8 +9,9 @@ import { readStep } from "../../../server/ai/step.mjs";
 function check(schema, v, at = "$") {
   const bad = [];
   const types = schema.type === undefined ? null : [].concat(schema.type);
-  const typeOf = (x) => (x === null ? "null" : Array.isArray(x) ? "array" : Number.isInteger(x) ? "integer" : typeof x);
-  if (types && !types.some((t) => t === typeOf(v) || (t === "number" && typeof v === "number"))) return [`${at}: type ${typeOf(v)}`];
+  const typeOf = x => (x === null ? "null" : Array.isArray(x) ? "array" : Number.isInteger(x) ? "integer" : typeof x);
+  if (types && !types.some(t => t === typeOf(v) || (t === "number" && typeof v === "number")))
+    return [`${at}: type ${typeOf(v)}`];
   if (schema.enum && !schema.enum.includes(v)) bad.push(`${at}: not in enum`);
   if (typeof v === "string") {
     if (schema.minLength !== undefined && v.length < schema.minLength) bad.push(`${at}: too short`);
@@ -29,7 +30,7 @@ function check(schema, v, at = "$") {
 }
 
 const step = readStep("write-message");
-const words = (t) => t.split(/\s+/).filter(Boolean).length;
+const words = t => t.split(/\s+/).filter(Boolean).length;
 
 test("the folder reads: prompt, two formats, at least 6 cases", () => {
   assert.ok(step.prompt.length > 1000);
@@ -39,16 +40,36 @@ test("the folder reads: prompt, two formats, at least 6 cases", () => {
 });
 
 test("the formats name the fields of the prompt", () => {
-  for (const k of ["template", "step", "language", "channel", "person", "role", "sector", "criteria", "signature", "today"]) assert.ok(step.inputSchema.properties?.[k], `input.${k}`);
+  for (const k of [
+    "template",
+    "step",
+    "language",
+    "channel",
+    "person",
+    "role",
+    "sector",
+    "criteria",
+    "signature",
+    "today"
+  ])
+    assert.ok(step.inputSchema.properties?.[k], `input.${k}`);
   assert.deepEqual([...step.outputSchema.required].sort(), ["language", "subject", "text"]);
 });
 
 test("the cases span the languages, channels, steps and template cases the screens send", () => {
-  const ins = step.cases.map((c) => c.input);
-  for (const l of ["nl", "en", "fr"]) assert.ok(ins.some((i) => i.language === l), `language ${l}`);
-  for (const ch of ["LinkedIn", "InMail", "email"]) assert.ok(ins.some((i) => i.channel === ch), `channel ${ch}`);
-  assert.ok(ins.some((i) => i.step === 1) && ins.some((i) => i.step >= 2), "first message and follow-up");
-  assert.ok(new Set(ins.map((i) => i.template.case)).size >= 3, "three template cases");
+  const ins = step.cases.map(c => c.input);
+  for (const l of ["nl", "en", "fr"])
+    assert.ok(
+      ins.some(i => i.language === l),
+      `language ${l}`
+    );
+  for (const ch of ["LinkedIn", "InMail", "email"])
+    assert.ok(
+      ins.some(i => i.channel === ch),
+      `channel ${ch}`
+    );
+  assert.ok(ins.some(i => i.step === 1) && ins.some(i => i.step >= 2), "first message and follow-up");
+  assert.ok(new Set(ins.map(i => i.template.case)).size >= 3, "three template cases");
 });
 
 for (const c of step.cases) {
@@ -60,7 +81,10 @@ for (const c of step.cases) {
     assert.ok(!/[{}]/.test(e.text) && !/[{}]/.test(e.subject ?? ""), "no brace");
     if (i.signature) assert.ok(!e.text.includes(i.signature.split("\n")[0]), "no signature in the text");
     if (i.channel === "LinkedIn") assert.equal(e.subject, null);
-    else { const n = words(e.subject ?? ""); assert.ok(n >= 3 && n <= 9, `subject of ${n} words`); }
+    else {
+      const n = words(e.subject ?? "");
+      assert.ok(n >= 3 && n <= 9, `subject of ${n} words`);
+    }
     const limit = i.step === 1 ? (i.channel === "email" ? 120 : 90) : 50;
     assert.ok(words(e.text) <= limit, `${words(e.text)} words over ${limit}`);
   });

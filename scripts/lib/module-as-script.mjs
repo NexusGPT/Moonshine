@@ -1,0 +1,55 @@
+/* The app's files are ES modules that main.js starts in order. Many tests run one of them against a fake window
+   holding what it depends on, as they did when the files were classic scripts. This turns a module's text into a
+   script for vm.runInContext with the same meaning: what the module imports is looked up on the context's
+   `window` when it is used, what it exports is written to that window, `shared` is the window itself, and the
+   script ends by calling the module's start(), as main.js does. */
+import { readFileSync } from "node:fs";
+
+export function moduleAsScript(source) {
+  if (!/^export function start\(\)/m.test(source)) return source; // a classic script (lists.js, a copied library) runs as it is
+  const exported = [];
+  const renamed = [];
+  const imported = [];
+  let s = source.replace(/^import \{([^}]*)\} from "[^"]+";\n/gm, (_match, names) => {
+    imported.push(
+      ...names
+        .split(",")
+        .map(n => n.trim())
+        .filter(n => n && n !== "shared")
+    );
+    return "";
+  });
+  s = s.replace(/^export let ([^;]+);\n/gm, (_match, names) => {
+    exported.push(...names.split(",").map(n => n.trim()));
+    return "";
+  });
+  s = s.replace(/^export \{ (\w+) as (\w+) \};\n/gm, (_match, local, name) => {
+    renamed.push([local, name]);
+    return "";
+  });
+  s = s.replace(/^export function start\(\)/m, "function start()");
+  const own = [...imported, ...exported]
+    .map(n => `if (!(${JSON.stringify(n)} in window)) window.${n} = undefined;`)
+    .join("\n");
+  const back = renamed.map(([local, name]) => `window.${name} = ${local};`).join("\n");
+  return `if (!("shared" in window)) window.shared = window;\n${own}\nwith (window) {\n${s}\nstart();\n${back}\n}\n`;
+}
+
+/** The script of an app file at a path. */
+export const scriptOf = file => moduleAsScript(readFileSync(file, "utf8"));
+
+/** The names an app module imports or exports, from its text. */
+export const importedNames = source =>
+  [...source.matchAll(/^(?:import \{([^}]*)\} from "[^"]+"|export let ([^;]+));$/gm)].flatMap(m =>
+    (m[1] ?? m[2])
+      .split(",")
+      .map(n => n.trim())
+      .filter(n => n && n !== "shared")
+  );
+
+/** A piece cut from app modules (their texts given), run as moduleAsScript runs a whole file: each name they import is
+    read on the context's window when used (undefined when the test did not put it there). */
+export const withImports = (sources, code) =>
+  `${[...new Set([].concat(sources).flatMap(importedNames))]
+    .map(n => `if (!(${JSON.stringify(n)} in window)) window.${n} = undefined;`)
+    .join("\n")}\nif (!("shared" in window)) window.shared = window;\nwith (window) {\n${code}\n}\n`;

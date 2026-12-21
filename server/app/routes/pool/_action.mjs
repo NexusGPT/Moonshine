@@ -39,21 +39,29 @@ export const actionRoute = (action, run) => ({
     const now = nowIso();
     let out;
     try {
-      out = await ctx.db.transaction((tx) => run(tx, { memberId: me.member.id, input: parsed.data, now }));
+      out = await ctx.db.transaction(tx => run(tx, { memberId: me.member.id, input: parsed.data, now }));
     } catch (e) {
       if (e instanceof PoolRefusal) return refuse(ctx, action, e.code, e.message, e.field);
       throw e;
     }
     const result = actionResultSchema.parse({
-      ok: true, action, at: now, changes: out.changes, undoId: out.undoId ?? null, screens: [...ACTIONS[action].screens],
+      ok: true,
+      action,
+      at: now,
+      changes: out.changes,
+      undoId: out.undoId ?? null,
+      screens: [...ACTIONS[action].screens]
     });
     if (out.event) {
       try {
-        publish(me.member.id, { event: "record.changed", payload: { ...out.event, screens: [...ACTIONS[action].screens] } });
+        publish(me.member.id, {
+          event: "record.changed",
+          payload: { ...out.event, screens: [...ACTIONS[action].screens] }
+        });
       } catch (e) {
         console.error(`[pool] ${action}: the stream event was not published: ${e.message}`);
       }
     }
     return result;
-  },
+  }
 });

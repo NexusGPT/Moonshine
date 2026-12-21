@@ -46,15 +46,16 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   if (ids.length > PER_SEND_MAX) throw new OutreachError("refused", SAY.perSend, "draftIds");
 
   const { rows: accounts } = await db.query(ACCOUNTS_SQL, [memberId]);
-  const line = accounts.find((a) => a.product === "LinkedIn") ?? null;
+  const line = accounts.find(a => a.product === "LinkedIn") ?? null;
   const problem = accountProblem(line, SAY);
   if (problem) throw new OutreachError("refused", problem, null);
-  const recruiter = accounts.find((a) => a.product === "LinkedIn Recruiter");
+  const recruiter = accounts.find(a => a.product === "LinkedIn Recruiter");
   const credits = recruiter?.inmailCreditsLeft ?? null;
-  if (credits !== null && credits < ids.length) throw new OutreachError("refused", SAY.creditsLeft(credits), "draftIds");
+  if (credits !== null && credits < ids.length)
+    throw new OutreachError("refused", SAY.creditsLeft(credits), "draftIds");
 
   const { rows } = await db.query(DRAFTS_SQL, [memberId, ids, teamId, monthsBefore(now, SAID_NO_MONTHS), line.id]);
-  const missing = ids.find((id) => !rows.some((r) => r.id === id));
+  const missing = ids.find(id => !rows.some(r => r.id === id));
   if (missing) throw new OutreachError("not-found", `${SAY.noDraft}: ${missing}`, "draftIds");
   for (const r of rows) {
     const who = `${r.firstName} ${r.lastName}`;
@@ -70,7 +71,11 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   for (const r of rows) {
     try {
       const answer = await send({ channel: r.channel, to: r.profileUrl ?? r.personId, text: r.text });
-      answered.push({ r, mode: answer.state === "sent" ? "live" : "dry run", ref: answer.state === "sent" ? answer.id : null });
+      answered.push({
+        r,
+        mode: answer.state === "sent" ? "live" : "dry run",
+        ref: answer.state === "sent" ? answer.id : null
+      });
     } catch (err) {
       failure = err;
       break;
@@ -80,30 +85,50 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
   const at = now.toISOString();
   const changes = [];
   const events = [];
-  if (answered.length) await db.transaction(async (tx) => {
-    for (const { r, mode, ref } of answered) {
-      let threadId = r.threadId;
-      if (!threadId) {
-        threadId = `thread-${randomUUID()}`;
-        await tx.query("insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ($1, $2, $3, 'LinkedIn', $4, $5, 'waiting', false)",
-          [threadId, line.id, r.personId, r.sourceKind ?? null, memberId]);
-        changes.push({ record: "thread", id: threadId, field: "status", before: null, after: "waiting" });
-      }
-      const messageId = `msg-${randomUUID()}`;
-      await tx.query("insert into message (id, connection_id, thread_id, text, at, sample, direction, send_mode, provider_message_id) values ($1, $2, $3, $4, $5, false, 'out', $6, $7)",
-        [messageId, line.id, threadId, r.text, at, mode, ref]);
-      changes.push({ record: "message", id: messageId, field: "sendMode", before: null, after: mode });
-      await tx.query("update message_draft set status = 'sent' where id = $1", [r.id]);
-      changes.push({ record: "message-draft", id: r.id, field: "status", before: r.status, after: "sent" });
-      events.push({ event: "message.sent", payload: { threadId, messageId, sendMode: mode } });
+  if (answered.length)
+    await db.transaction(async tx => {
+      for (const { r, mode, ref } of answered) {
+        let threadId = r.threadId;
+        if (!threadId) {
+          threadId = `thread-${randomUUID()}`;
+          await tx.query(
+            "insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ($1, $2, $3, 'LinkedIn', $4, $5, 'waiting', false)",
+            [threadId, line.id, r.personId, r.sourceKind ?? null, memberId]
+          );
+          changes.push({ record: "thread", id: threadId, field: "status", before: null, after: "waiting" });
+        }
+        const messageId = `msg-${randomUUID()}`;
+        await tx.query(
+          "insert into message (id, connection_id, thread_id, text, at, sample, direction, send_mode, provider_message_id) values ($1, $2, $3, $4, $5, false, 'out', $6, $7)",
+          [messageId, line.id, threadId, r.text, at, mode, ref]
+        );
+        changes.push({ record: "message", id: messageId, field: "sendMode", before: null, after: mode });
+        await tx.query("update message_draft set status = 'sent' where id = $1", [r.id]);
+        changes.push({ record: "message-draft", id: r.id, field: "status", before: r.status, after: "sent" });
+        events.push({ event: "message.sent", payload: { threadId, messageId, sendMode: mode } });
 
-      const moved = await moveToContacted(tx, r, memberId, at);
-      if (moved) {
-        changes.push({ record: "pipeline-entry", id: moved.entryId, field: "stage", before: moved.from, after: "Contacted" });
-        events.push({ event: "pipeline-entry.moved", payload: { entryId: moved.entryId, needId: r.needId, personId: r.personId, from: moved.from, to: "Contacted" } });
+        const moved = await moveToContacted(tx, r, memberId, at);
+        if (moved) {
+          changes.push({
+            record: "pipeline-entry",
+            id: moved.entryId,
+            field: "stage",
+            before: moved.from,
+            after: "Contacted"
+          });
+          events.push({
+            event: "pipeline-entry.moved",
+            payload: {
+              entryId: moved.entryId,
+              needId: r.needId,
+              personId: r.personId,
+              from: moved.from,
+              to: "Contacted"
+            }
+          });
+        }
       }
-    }
-  });
+    });
   if (failure) throw sendError(failure);
   return { changes, events, sentAt: at };
 }
@@ -112,11 +137,16 @@ export async function sendDrafts(db, input, { memberId, teamId, now, send }) {
 async function moveToContacted(tx, r, memberId, at) {
   if (r.entryId && r.stage !== "Sourced") return null;
   if (r.entryId) {
-    await tx.query("update pipeline_entry set stage = 'Contacted', stage_dates = stage_dates || $2::jsonb where id = $1", [r.entryId, JSON.stringify({ Contacted: at })]);
+    await tx.query(
+      "update pipeline_entry set stage = 'Contacted', stage_dates = stage_dates || $2::jsonb where id = $1",
+      [r.entryId, JSON.stringify({ Contacted: at })]
+    );
     return { entryId: r.entryId, from: "Sourced" };
   }
   const entryId = `entry-${randomUUID()}`;
-  await tx.query("insert into pipeline_entry (id, person_id, need_id, member_id, stage, stage_dates, interview_at, notes, sample) values ($1, $2, $3, $4, 'Contacted', $5::jsonb, null, null, false)",
-    [entryId, r.personId, r.needId, memberId, JSON.stringify({ Contacted: at })]);
+  await tx.query(
+    "insert into pipeline_entry (id, person_id, need_id, member_id, stage, stage_dates, interview_at, notes, sample) values ($1, $2, $3, $4, 'Contacted', $5::jsonb, null, null, false)",
+    [entryId, r.personId, r.needId, memberId, JSON.stringify({ Contacted: at })]
+  );
   return { entryId, from: null };
 }

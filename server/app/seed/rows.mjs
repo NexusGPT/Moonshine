@@ -9,7 +9,7 @@ const SCHEMAS = { ...RECORD_SCHEMAS, ...TECHNICAL_SCHEMAS };
 /** Two record names are other names of one table (docs/CONTRACT.md). */
 const TABLE_OF = { "conversation-message": "message", "connection-test": "connection_event" };
 
-export const tableOf = (record) => TABLE_OF[record] ?? record.replaceAll("-", "_");
+export const tableOf = record => TABLE_OF[record] ?? record.replaceAll("-", "_");
 
 export class SeedError extends Error {
   constructor(message) {
@@ -35,10 +35,13 @@ export function prepareRows(rows) {
     const parsed = schema.safeParse(value);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      throw new SeedError(`row ${record} ${value?.id ?? "(no id)"} refused by its schema: ${first.path.join(".")} ${first.message}`);
+      throw new SeedError(
+        `row ${record} ${value?.id ?? "(no id)"} refused by its schema: ${first.path.join(".")} ${first.message}`
+      );
     }
-    const extra = Object.keys(value).filter((k) => !(k in parsed.data));
-    if (extra.length) throw new SeedError(`row ${record} ${value.id} has keys its schema does not know: ${extra.join(", ")}`);
+    const extra = Object.keys(value).filter(k => !(k in parsed.data));
+    if (extra.length)
+      throw new SeedError(`row ${record} ${value.id} has keys its schema does not know: ${extra.join(", ")}`);
     const table = tableOf(record);
     const key = `${table}:${value.id}`;
     if (seen.has(key)) throw new SeedError(`id given twice: ${key}`);
@@ -47,19 +50,23 @@ export function prepareRows(rows) {
     byTable.get(table).push(parsed.data);
   }
   const tables = [...byTable].map(([table, list]) => ({ table, rows: list }));
-  const counts = Object.fromEntries(tables.map((t) => [t.table, t.rows.length]));
+  const counts = Object.fromEntries(tables.map(t => [t.table, t.rows.length]));
   return { tables, counts };
 }
 
 /** The Moonshine tables of the database: every table of schema public except the migrations ledger. */
 export async function appTables(tx) {
-  const r = await tx.query("select tablename from pg_tables where schemaname = 'public' and tablename <> 'app_migration' order by 1");
-  return r.rows.map((x) => x.tablename);
+  const r = await tx.query(
+    "select tablename from pg_tables where schemaname = 'public' and tablename <> 'app_migration' order by 1"
+  );
+  return r.rows.map(x => x.tablename);
 }
 
 /** jsonb columns per table, read from the live schema (a JS array must reach jsonb as JSON text). */
 async function jsonbColumns(tx) {
-  const r = await tx.query("select table_name, column_name from information_schema.columns where table_schema = 'public' and data_type = 'jsonb'");
+  const r = await tx.query(
+    "select table_name, column_name from information_schema.columns where table_schema = 'public' and data_type = 'jsonb'"
+  );
   const out = new Set();
   for (const x of r.rows) out.add(`${x.tableName}.${x.columnName}`);
   return out;
@@ -74,12 +81,12 @@ const CHUNK = 200;
 export async function onlyMissing(tx, prepared) {
   const tables = [];
   for (const { table, rows } of prepared.tables) {
-    const r = await tx.query(`select id from "${table}" where id = any($1::text[])`, [rows.map((x) => x.id)]);
-    const present = new Set(r.rows.map((x) => x.id));
-    const missing = rows.filter((x) => !present.has(x.id));
+    const r = await tx.query(`select id from "${table}" where id = any($1::text[])`, [rows.map(x => x.id)]);
+    const present = new Set(r.rows.map(x => x.id));
+    const missing = rows.filter(x => !present.has(x.id));
     if (missing.length) tables.push({ table, rows: missing });
   }
-  return { tables, counts: Object.fromEntries(tables.map((t) => [t.table, t.rows.length])) };
+  return { tables, counts: Object.fromEntries(tables.map(t => [t.table, t.rows.length])) };
 }
 
 /** Inserts the prepared tables in order, a few multi-row statements per table. */
@@ -95,7 +102,7 @@ export async function insertPrepared(tx, prepared) {
     for (let i = 0; i < rows.length; i += CHUNK) {
       const chunk = rows.slice(i, i + CHUNK);
       const params = [];
-      const tuples = chunk.map((value) => {
+      const tuples = chunk.map(value => {
         const marks = keys.map((k, j) => {
           const v = value[k];
           params.push(jsonb.has(`${table}.${columns[j]}`) && v !== null ? JSON.stringify(v) : v);
@@ -107,7 +114,10 @@ export async function insertPrepared(tx, prepared) {
         }
         return `(${marks.join(", ")})`;
       });
-      await tx.query(`insert into "${table}" (${columns.map((c) => `"${c}"`).join(", ")}) values ${tuples.join(", ")}`, params);
+      await tx.query(
+        `insert into "${table}" (${columns.map(c => `"${c}"`).join(", ")}) values ${tuples.join(", ")}`,
+        params
+      );
     }
   }
 }

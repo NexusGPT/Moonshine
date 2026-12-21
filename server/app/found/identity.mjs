@@ -14,7 +14,9 @@ export const VENDOR = /^[a-z][a-z0-9-]{0,19}$/;
 export function handleOfValue(v) {
   if (typeof v !== "string" || !v.trim()) return null;
   const t = v.trim();
-  if (/^https?:\/\//i.test(t) || /\//.test(t)) { if (!LI.test(t)) return null; }
+  if (/^https?:\/\//i.test(t) || /\//.test(t)) {
+    if (!LI.test(t)) return null;
+  }
   const k = excludeKeys([t])[0];
   return k && !/[\s/]/.test(k) ? k : null;
 }
@@ -22,13 +24,18 @@ export function handleOfValue(v) {
 /** The same handle in SQL, of an address column: the address in lower case first, then the part after linkedin.com/in/, so an address
     written with capitals ("https://www.LinkedIn.com/in/Ines") is the same person. Every SQL comparison by LinkedIn handle uses it.
     shortcut: an address stored percent-encoded is not decoded here (handleOfValue decodes it); decode it in SQL if such addresses appear. */
-export const handleSql = (col) => `substring(lower(${col}) from 'linkedin\\.com/in/([^/?#]+)')`;
+export const handleSql = col => `substring(lower(${col}) from 'linkedin\\.com/in/([^/?#]+)')`;
 
 /** The handle of a mapped person: its `handle` field, else its `linkedin` address, else its `url` (the people-search door's person) when
     that is a LinkedIn address; null when none gives one. */
 export function handleOf(p) {
   if (!p || typeof p !== "object") return null;
-  return handleOfValue(p.handle) ?? handleOfValue(p.linkedin) ?? handleOfValue(p.linkedin_url) ?? (typeof p.url === "string" && LI.test(p.url) ? handleOfValue(p.url) : null);
+  return (
+    handleOfValue(p.handle) ??
+    handleOfValue(p.linkedin) ??
+    handleOfValue(p.linkedin_url) ??
+    (typeof p.url === "string" && LI.test(p.url) ? handleOfValue(p.url) : null)
+  );
 }
 
 /** The vendor's id of a person, as text; the page's "pdl-" mark is removed for the pdl vendor (screen-searches.js svcId). */

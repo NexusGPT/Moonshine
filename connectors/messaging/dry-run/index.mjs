@@ -25,17 +25,19 @@ import { DRY_RUN_TEXT } from "../../../server/connectors/contracts/messaging.mjs
    `label: "..."` of an index.mjs as the name of an outside service, and these labels are plain words of the screens.
    The ids are the page's (public/app/ui/words.js reads "network" and "email"); a label written as a phrase ("a ...", "an ...")
    is read by the page as no name, so the screens draw their neutral words. */
-export const CHANNELS = Object.freeze([
-  ["network", "a network message"],
-  ["invitation", "an invitation"],
-  ["paid", "a paid message"],
-  ["email", "an e-mail"],
-].map(([id, label]) => Object.freeze({ id, label })));
+export const CHANNELS = Object.freeze(
+  [
+    ["network", "a network message"],
+    ["invitation", "an invitation"],
+    ["paid", "a paid message"],
+    ["email", "an e-mail"]
+  ].map(([id, label]) => Object.freeze({ id, label }))
+);
 /* the channels that carry a subject */
 const WITH_SUBJECT = new Set(["paid", "email"]);
 const KEEP = 500;
 
-const filled = (v) => typeof v === "string" && v.trim() !== "";
+const filled = v => typeof v === "string" && v.trim() !== "";
 
 export default function create() {
   const kept = [];
@@ -45,7 +47,11 @@ export default function create() {
 
     async send(input) {
       const { channel, to, text, subject } = input && typeof input === "object" ? input : {};
-      if (!CHANNELS.some((c) => c.id === channel)) throw new ConnectorError("invalid", `Not sent: the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
+      if (!CHANNELS.some(c => c.id === channel))
+        throw new ConnectorError(
+          "invalid",
+          `Not sent: the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`
+        );
       if (!filled(to)) throw new ConnectorError("invalid", "Not sent: the address is empty");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
       const record = {
@@ -57,7 +63,7 @@ export default function create() {
         text,
         subject: WITH_SUBJECT.has(channel) && filled(subject) ? subject : null,
         at: new Date().toISOString(),
-        words: DRY_RUN_TEXT,
+        words: DRY_RUN_TEXT
       };
       kept.push(record);
       if (kept.length > KEEP) kept.splice(0, kept.length - KEEP);
@@ -67,7 +73,7 @@ export default function create() {
     listThreads: async () => ({ threads: [] }),
     repliedSince: async () => ({ replied: false }),
     connectedWith: async () => ({ connected: false }),
-    channels: async () => CHANNELS.map((c) => ({ ...c })),
-    records: () => kept.map((r) => ({ ...r })),
+    channels: async () => CHANNELS.map(c => ({ ...c })),
+    records: () => kept.map(r => ({ ...r }))
   };
 }

@@ -13,7 +13,7 @@ import { ACCESS_MEMBER, ACCESS_FIRST_SIGN_IN } from "../../identity/index.mjs";
 export const ME_CTE = `with me as (${PERSON_SQL})`;
 
 /** Access of the caller from the `me` columns of a read row (null row or null member id: no member row). */
-export const accessOf = (row) => (row && row.memberId && row.teamId !== null ? ACCESS_MEMBER : ACCESS_FIRST_SIGN_IN);
+export const accessOf = row => (row && row.memberId && row.teamId !== null ? ACCESS_MEMBER : ACCESS_FIRST_SIGN_IN);
 
 /** The person block (contract personBlockSchema) from the columns every read selects. */
 export function personBlock(row) {
@@ -25,7 +25,7 @@ export function personBlock(row) {
     team: row.teamId === null ? null : { id: row.teamId, name: row.teamName },
     partner: row.partnerId ? { id: row.partnerId, name: row.partnerName } : null,
     industries: row.industries,
-    sample: row.memberSample,
+    sample: row.memberSample
   };
 }
 

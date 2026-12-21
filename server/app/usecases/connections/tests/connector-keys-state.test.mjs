@@ -12,14 +12,32 @@ const { createAppRouter } = await import(pathToFileURL(path.join(here, "../../..
 const { KEYS_DOC } = await import(pathToFileURL(path.join(here, "../connector-keys.mjs")).href);
 
 const servers = [];
-after(async () => { for (const s of servers) await new Promise((ok) => s.close(ok)); });
+after(async () => {
+  for (const s of servers) await new Promise(ok => s.close(ok));
+});
 
 test("the state route answers 403 for the key document of the connectors, and never its value", async () => {
   assert.equal(KEYS_DOC, "@server/connector-keys");
-  const rows = new Map([[KEYS_DOC, { "crm/fixture": { box: { n: "inv", t: "inv", c: "inv-sealed" }, last4: "5521", by: "u-inv-admin", at: "2026-12-09T10:00:00.000Z" } }]]);
-  const router = await createAppRouter({ db: fakeDb(rows), twin: false, roots: [path.join(here, "../../../routes/v3")] });
+  const rows = new Map([
+    [
+      KEYS_DOC,
+      {
+        "crm/fixture": {
+          box: { n: "inv", t: "inv", c: "inv-sealed" },
+          last4: "5521",
+          by: "u-inv-admin",
+          at: "2026-12-09T10:00:00.000Z"
+        }
+      }
+    ]
+  ]);
+  const router = await createAppRouter({
+    db: fakeDb(rows),
+    twin: false,
+    roots: [path.join(here, "../../../routes/v3")]
+  });
   const s = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
   servers.push(s);
   const base = `http://127.0.0.1:${s.address().port}`;
   const h = { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-inv-admin" };

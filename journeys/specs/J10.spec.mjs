@@ -33,9 +33,18 @@ const LOC = {
   "manual:keywords": "[data-s-kexpr]", // the keyword box: screen.js:583, drive-search.mjs:77
   "manual:keywordWarn": ".o01sl-stop", // the note / warning on ignored words: drive-search.mjs:77
   "manual:run": ".o01sheet [data-s-run]", // "Run search" of the open sheet, not the box behind it (screen.js:350)
-  "manual:spotlights": '[data-s-sec="spot"]', // the Spotlights section: screen.js (data-s-sec), data.js:185
+  "manual:spotlights": '[data-s-sec="spot"]' // the Spotlights section: screen.js (data-s-sec), data.js:185
 };
-const FIELD = { industries: '[data-s-grp="ind"]', locations: '[data-s-grp="loc"]', languages: '[data-s-grp="lang"]', titles: '[data-s-grp="titles"]', seniority: '[data-s-grp="level"]', years: '[data-s-grp="years"]', keywords: '[data-s-grp="key"]', spotlights: '[data-s-grp="spot"]' }; // drive-search.mjs:57-77, data.js:179-185
+const FIELD = {
+  industries: '[data-s-grp="ind"]',
+  locations: '[data-s-grp="loc"]',
+  languages: '[data-s-grp="lang"]',
+  titles: '[data-s-grp="titles"]',
+  seniority: '[data-s-grp="level"]',
+  years: '[data-s-grp="years"]',
+  keywords: '[data-s-grp="key"]',
+  spotlights: '[data-s-grp="spot"]'
+}; // drive-search.mjs:57-77, data.js:179-185
 const sel = (page, key) => page.locator(LOC[key]);
 const inSummary = (page, text) => sel(page, "manual:summary").filter({ hasText: text }).first();
 const SECTION = { languages: "cand", seniority: "cand" }; // a field outside "Most used" sits in a folded section (data.js groups, sec)
@@ -51,10 +60,23 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
   const n1 = ids.next();
   let picked = ""; // the suggested job title added at J10#1
   await plant.doc("x.needs", [
-    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: 10, people: [], invented: true },
+    {
+      id: n1,
+      need: "Data engineer",
+      client: "Brivane Group",
+      clientTeam: "Data platform",
+      critOK: { at: "1 December 2026" },
+      state: "searching",
+      found: 10,
+      people: [],
+      invented: true
+    }
   ]);
   await plant.doc("x.ui", { open: 0 });
-  const runDocs = async () => Number((await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n);
+  const runDocs = async () =>
+    Number(
+      (await plant.sql("select count(*)::int as n from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'"))[0].n
+    );
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
 
   await step("J10#1", async () => {
@@ -67,10 +89,25 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect(sel(page, "search:wayManual"), M).toBeVisible();
     await sel(page, "search:wayManual").click(); // the way "Select manually"
     await expect(sel(page, "manual:section"), M).toHaveCount(7); // the fields in 7 sections
-    await expect(sel(page, "manual:summaryHead").filter({ hasText: /^Your search/ }).first(), M).toBeVisible();
+    await expect(
+      sel(page, "manual:summaryHead")
+        .filter({ hasText: /^Your search/ })
+        .first(),
+      M
+    ).toBeVisible();
     await expect(sel(page, "manual:sources"), M).toHaveCount(2); // the two sources
-    await expect(sel(page, "manual:tag").or(page.getByText(/Searched on the people search/i)).first(), M).toBeVisible(); // job titles marked "Searched on the people search"
-    await expect(sel(page, "manual:tag").filter({ hasText: /Searched in / }).first(), M).toBeVisible(); // the tag names the people search: "Searched in <its name>" (screen.js:561)
+    await expect(
+      sel(page, "manual:tag")
+        .or(page.getByText(/Searched on the people search/i))
+        .first(),
+      M
+    ).toBeVisible(); // job titles marked "Searched on the people search"
+    await expect(
+      sel(page, "manual:tag")
+        .filter({ hasText: /Searched in / })
+        .first(),
+      M
+    ).toBeVisible(); // the tag names the people search: "Searched in <its name>" (screen.js:561)
     const sug = sel(page, "manual:suggestion").first(); // the first title the open field, Job titles, suggests
     await expect(sug, M).toBeVisible();
     picked = (await sug.getAttribute("data-s-sug")) ?? "";
@@ -143,7 +180,13 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect(page.locator(".o01op.on"), M).toHaveCount(0); // absent before
     await sel(page, "manual:seniorFind").fill("sen");
     await page.keyboard.press("Enter"); // Enter ticks the first match (drive-search.mjs:75)
-    await expect(page.locator(".o01op.on").filter({ hasText: /Senior/i }).first(), M).toBeVisible();
+    await expect(
+      page
+        .locator(".o01op.on")
+        .filter({ hasText: /Senior/i })
+        .first(),
+      M
+    ).toBeVisible();
   });
 
   await step("J10#7", async () => {
@@ -187,20 +230,40 @@ test("J10: search by hand with every field", async ({ page, app, ids, plant }) =
     await expect(inSummary(page, "Open to work"), M).toBeVisible();
     await sel(page, "manual:run").first().click();
     // "Run search" opens the criteria of the new search with "Run the search" (signed J9.6, the same flow for every way)
-    const runIt = page.locator("#view button").filter({ hasText: /^\s*(Run the search|Confirm and search)\s*$/ }).first();
+    const runIt = page
+      .locator("#view button")
+      .filter({ hasText: /^\s*(Run the search|Confirm and search)\s*$/ })
+      .first();
     await expect(runIt, M).toBeVisible();
     await runIt.click();
     await expect.poll(runDocs, { message: M, timeout: 20000 }).toBe(before + 1); // one click, one run
     expect(await runDocs(), M).toBe(before + 1);
     await page.reload();
-    await expect(page.locator("#top").getByText(/Data engineer/).first(), M).toBeVisible(); // reload check: the stored search of the need, its crumb "Needs > Data engineer > Searches" (the page now opens the search itself)
+    await expect(
+      page
+        .locator("#top")
+        .getByText(/Data engineer/)
+        .first(),
+      M
+    ).toBeVisible(); // reload check: the stored search of the need, its crumb "Needs > Data engineer > Searches" (the page now opens the search itself)
     const mine = async () => {
       const doc = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
       const searches = Array.isArray(doc) ? doc : Array.isArray(doc?.d) ? doc.d : []; // the page stores its documents as { v, d } (plant.mjs)
-      return JSON.stringify(searches.find((s) => JSON.stringify(s).includes(picked)) ?? {}); // the new search, wherever the list keeps it
+      return JSON.stringify(searches.find(s => JSON.stringify(s).includes(picked)) ?? {}); // the new search, wherever the list keeps it
     };
-    for (const v of [picked, "Software", "Ghent", "Dutch", "Analytics engineer", "Senior", "head of data", "Open to work"]) {
-      await expect.poll(async () => (await mine()).toLowerCase(), { message: `${M} (the stored search holds ${v})` }).toContain(v.toLowerCase()); // read until the page's write has landed; as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
+    for (const v of [
+      picked,
+      "Software",
+      "Ghent",
+      "Dutch",
+      "Analytics engineer",
+      "Senior",
+      "head of data",
+      "Open to work"
+    ]) {
+      await expect
+        .poll(async () => (await mine()).toLowerCase(), { message: `${M} (the stored search holds ${v})` })
+        .toContain(v.toLowerCase()); // read until the page's write has landed; as typed: "ghent" is kept in the case it was typed; "Dagster" is not kept: J10#8 replaced that expression by "head of data"
     }
     const runs = await plant.sql("select key from app_state where key ~ '^@server/people-run\\.[a-z0-9-]+$'");
     expect(runs.length, M).toBe(before + 1);

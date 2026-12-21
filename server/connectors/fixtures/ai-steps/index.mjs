@@ -11,10 +11,13 @@ export function createFixtureRunner({ chat = createChatStub() } = {}) {
     run: async ({ step, prompt, input, model }) => {
       const answer = await chat.complete({
         model: model ?? "fixture-model",
-        messages: [{ role: "system", content: prompt }, { role: "user", content: JSON.stringify({ step, input }) }],
+        messages: [
+          { role: "system", content: prompt },
+          { role: "user", content: JSON.stringify({ step, input }) }
+        ]
       });
       return { output: JSON.parse(answer.content), sample: false };
-    },
+    }
   };
 }
 

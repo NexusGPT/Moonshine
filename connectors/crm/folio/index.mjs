@@ -26,7 +26,11 @@ const NEED_STATE = { active: "open", signed: "won", dropped: "lost", archived: "
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
 function input(fn, value) {
   const r = F[fn].input.safeParse(value ?? {});
-  if (!r.success) throw new ConnectorError("invalid", `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim());
+  if (!r.success)
+    throw new ConnectorError(
+      "invalid",
+      `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim()
+    );
   return r.data;
 }
 
@@ -37,13 +41,15 @@ export function isoDay(day) {
 }
 
 /** Seconds since 1970 -> YYYY-MM-DDThh:mm (UTC). */
-const isoTime = (ts) => new Date(ts * 1000).toISOString().slice(0, 16);
+const isoTime = ts => new Date(ts * 1000).toISOString().slice(0, 16);
 
 const loadReplies = () => JSON.parse(readFileSync(path.join(HERE, "recorded/replies.json"), "utf8")).replies;
 
 /** The key of a recorded reply: method, path and the query without q (the connector filters names itself). */
 function replyKey(route, query) {
-  const q = Object.entries(query).filter(([k, v]) => k !== "q" && v != null).sort(([a], [b]) => a.localeCompare(b));
+  const q = Object.entries(query)
+    .filter(([k, v]) => k !== "q" && v != null)
+    .sort(([a], [b]) => a.localeCompare(b));
   return `GET ${route}${q.length ? "?" + new URLSearchParams(q).toString() : ""}`;
 }
 
@@ -77,7 +83,10 @@ export function createFolio({ base = null, key = null, fetch = globalThis.fetch,
     for (const [k, v] of Object.entries(query)) if (v != null) url.searchParams.set(k, v);
     let res;
     try {
-      res = await fetch(url, { headers: { authorization: `Bearer ${useKey}`, accept: "application/json" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      res = await fetch(url, {
+        headers: { authorization: `Bearer ${useKey}`, accept: "application/json" },
+        signal: AbortSignal.timeout(TIMEOUT_MS)
+      });
     } catch {
       throw new ConnectorError("unavailable");
     }
@@ -97,24 +106,31 @@ export function createFolio({ base = null, key = null, fetch = globalThis.fetch,
     email: c.mail ?? null,
     location: c.city ?? null,
     skills: c.tags ?? [],
-    positions: (c.jobs ?? []).map((j) => ({ title: j.role, company: j.employer ?? null, from: isoDay(j.start), to: isoDay(j.end) })),
-    history: timeline.map((t) => ({ at: isoTime(t.ts), kind: t.type, text: t.body ?? "" })).sort((a, b) => b.at.localeCompare(a.at)),
+    positions: (c.jobs ?? []).map(j => ({
+      title: j.role,
+      company: j.employer ?? null,
+      from: isoDay(j.start),
+      to: isoDay(j.end)
+    })),
+    history: timeline
+      .map(t => ({ at: isoTime(t.ts), kind: t.type, text: t.body ?? "" }))
+      .sort((a, b) => b.at.localeCompare(a.at))
   });
-  const client = (o) => ({ id: o.handle, name: o.name, site: o.website ?? null, own: o.isHouseAccount === true });
+  const client = o => ({ id: o.handle, name: o.name, site: o.website ?? null, own: o.isHouseAccount === true });
 
   const orgNames = new Map();
   async function orgName(ref) {
     if (!orgNames.has(ref)) orgNames.set(ref, (await get(`/v2/organisations/${encodeURIComponent(ref)}`)).data.name);
     return orgNames.get(ref);
   }
-  const need = async (d) => ({
+  const need = async d => ({
     id: d.handle,
     title: d.subject,
     client: d.orgRef ? { id: d.orgRef, name: await orgName(d.orgRef) } : null,
     state: NEED_STATE[d.status] ?? "closed",
     openedOn: isoDay(d.created),
     owner: d.manager ?? null,
-    description: d.brief ?? null,
+    description: d.brief ?? null
   });
 
   return {
@@ -132,7 +148,7 @@ export function createFolio({ base = null, key = null, fetch = globalThis.fetch,
         } catch (e) {
           return { state: "failed", reason: e.message };
         }
-      },
+      }
     },
 
     async listNeeds(args) {
@@ -150,7 +166,7 @@ export function createFolio({ base = null, key = null, fetch = globalThis.fetch,
       const { query, after } = input("listPeople", args);
       const r = await get("/v2/contacts", { q: query, cursor: after });
       const words = (query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-      const items = r.data.map((c) => person(c)).filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+      const items = r.data.map(c => person(c)).filter(p => words.every(w => p.name.toLowerCase().includes(w)));
       return { items, next: r.paging?.next_cursor ?? null };
     },
 
@@ -168,7 +184,7 @@ export function createFolio({ base = null, key = null, fetch = globalThis.fetch,
     },
 
     /* The mode in use: "live" (address and key set) or "recorded". */
-    mode: () => (live() ? "live" : "recorded"),
+    mode: () => (live() ? "live" : "recorded")
   };
 }
 

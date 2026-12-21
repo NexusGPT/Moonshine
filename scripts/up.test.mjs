@@ -18,7 +18,12 @@ const scratch = () => mkdtempSync(path.join(tmpdir(), "ms-start-test-"));
 
 /* Runs up.mjs with PATH = one scratch folder (only what the test put there), from a scratch working folder. */
 function runUp(binDir, args = []) {
-  return spawnSync(process.execPath, [UP, ...args], { cwd: scratch(), env: { PATH: binDir, HOME: binDir }, encoding: "utf8", timeout: 20_000 });
+  return spawnSync(process.execPath, [UP, ...args], {
+    cwd: scratch(),
+    env: { PATH: binDir, HOME: binDir },
+    encoding: "utf8",
+    timeout: 20_000
+  });
 }
 
 test("with no container runtime it names the tool it needs and exits 1, and writes no .env", () => {
@@ -34,7 +39,10 @@ test("with no container runtime it names the tool it needs and exits 1, and writ
 test("with a container tool that does not answer it says to start it and exits 1", () => {
   const bin = scratch();
   // A stand-in docker: answers its version, fails every other command (a stopped daemon).
-  writeFileSync(path.join(bin, "docker"), "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'Docker version 0.0.0-stand-in'; exit 0; fi\nexit 1\n");
+  writeFileSync(
+    path.join(bin, "docker"),
+    '#!/bin/sh\nif [ "$1" = "--version" ]; then echo \'Docker version 0.0.0-stand-in\'; exit 0; fi\nexit 1\n'
+  );
   chmodSync(path.join(bin, "docker"), 0o755);
   const r = runUp(bin);
   assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -47,7 +55,12 @@ test("the secrets are made once into the env file, in the right shape, and kept 
   const first = ensureEnv(file);
   assert.equal(first.created, true);
   assert.deepEqual([...first.added].sort(), [...SECRET_NAMES].sort());
-  const vars = Object.fromEntries(readFileSync(file, "utf8").split("\n").filter((l) => /^[A-Z_]+=/.test(l)).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+  const vars = Object.fromEntries(
+    readFileSync(file, "utf8")
+      .split("\n")
+      .filter(l => /^[A-Z_]+=/.test(l))
+      .map(l => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])
+  );
   assert.ok(vars.BETTER_AUTH_SECRET.length >= 32, "the app secret: at least 32 characters");
   assert.equal(Buffer.from(vars.APP_KEYS_SECRET, "base64").length, 32, "the keys secret: 32 bytes in base64");
   assert.match(vars.POSTGRES_PASSWORD, /^[0-9a-f]{32,}$/, "the database password: url-safe");
@@ -66,15 +79,17 @@ test("an env file with some names already set keeps them and adds only the missi
   const file = path.join(dir, ".env");
   writeFileSync(file, "BETTER_AUTH_SECRET=invented-kept-secret-" + "k".repeat(20) + "\n");
   const r = ensureEnv(file);
-  assert.deepEqual([...r.added].sort(), SECRET_NAMES.filter((n) => n !== "BETTER_AUTH_SECRET").sort());
+  assert.deepEqual([...r.added].sort(), SECRET_NAMES.filter(n => n !== "BETTER_AUTH_SECRET").sort());
   assert.match(readFileSync(file, "utf8"), /^BETTER_AUTH_SECRET=invented-kept-secret-k+$/m);
   rmSync(dir, { recursive: true, force: true });
 });
 
 test("the arguments: --settings, --port, --name, --down; defaults otherwise", () => {
   assert.deepEqual(parseArgs([]), { settings: "moonshine.settings.yaml", port: 4000, name: "moonshine", down: false });
-  assert.deepEqual(parseArgs(["--settings", "server/connectors/fixtures/settings.yaml", "--port", "6981", "--name", "ms-start-t1"]),
-    { settings: "server/connectors/fixtures/settings.yaml", port: 6981, name: "ms-start-t1", down: false });
+  assert.deepEqual(
+    parseArgs(["--settings", "server/connectors/fixtures/settings.yaml", "--port", "6981", "--name", "ms-start-t1"]),
+    { settings: "server/connectors/fixtures/settings.yaml", port: 6981, name: "ms-start-t1", down: false }
+  );
   assert.equal(parseArgs(["--down"]).down, true);
   assert.throws(() => parseArgs(["--port", "x"]), /port/);
 });
@@ -82,7 +97,7 @@ test("the arguments: --settings, --port, --name, --down; defaults otherwise", ()
 test("the sign-in of a settings file is read without a package (a fresh machine has none)", () => {
   assert.equal(signInOf(readFileSync(path.join(ROOT, "server/connectors/fixtures/settings.yaml"), "utf8")), "fixture");
   assert.equal(signInOf(readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8")), "local");
-  assert.equal(signInOf("connectors:\n  sign-in: \"local\"   # a comment\n"), "local");
+  assert.equal(signInOf('connectors:\n  sign-in: "local"   # a comment\n'), "local");
   const src = readFileSync(UP, "utf8");
   assert.equal(/from\s+["'](?!node:)/.test(src), false, "up.mjs imports Node's own modules only");
 });
@@ -105,7 +120,9 @@ test("docker-compose.yml: the app and a Postgres, the app on this machine only, 
 test("the env file is ignored by git and by the image; .env.example names the secrets with no value", () => {
   const r = spawnSync("git", ["-C", ROOT, "check-ignore", "-q", ".env"]);
   assert.equal(r.status, 0, ".env is git-ignored");
-  const ignore = readFileSync(path.join(ROOT, ".dockerignore"), "utf8").split("\n").map((l) => l.trim());
+  const ignore = readFileSync(path.join(ROOT, ".dockerignore"), "utf8")
+    .split("\n")
+    .map(l => l.trim());
   assert.ok(ignore.includes(".env") && ignore.includes(".git"));
   const example = readFileSync(path.join(ROOT, ".env.example"), "utf8");
   for (const n of SECRET_NAMES) assert.match(example, new RegExp(`^${n}=$`, "m"));

@@ -18,20 +18,29 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected", last4: "invented4d2e" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
   const saved = globalThis.document;
   globalThis.document = dom.window.document;
   try {
-    dom.window.ConnectKit.open(mod, { kind: "crm", name: NAME, state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+    dom.window.ConnectKit.open(mod, {
+      kind: "crm",
+      name: NAME,
+      state,
+      brand: { colour: "#336699" },
+      done: a => done.push(a)
+    });
   } finally {
     globalThis.document = saved;
   }
   return { doc: dom.window.document, calls, done };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise(r => setTimeout(r, 20));
 
 test("the window is short, uses the kit only and names no route", () => {
   const src = readFileSync(WIN, "utf8");
@@ -56,7 +65,9 @@ test("Test posts the typed key to the connector's own route and answers connecte
   doc.querySelector(".ck-key").value = "invented-key-5555";
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.deepEqual(calls, [{ url: `/api/v3/connections/crm/${NAME}/test`, method: "POST", body: { key: "invented-key-5555" } }]);
+  assert.deepEqual(calls, [
+    { url: `/api/v3/connections/crm/${NAME}/test`, method: "POST", body: { key: "invented-key-5555" } }
+  ]);
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
@@ -65,7 +76,10 @@ test("a failed test shows the reason and answers failed with that reason", async
   const { doc, done } = await render({ state: "failed", reason: "the CRM tool is not set up on the server" });
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the CRM tool is not set up on the server");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: the CRM tool is not set up on the server"
+  );
   assert.deepEqual(done, [{ result: "failed", reason: "the CRM tool is not set up on the server" }]);
 });
 

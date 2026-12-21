@@ -1,11 +1,11 @@
 # Test settings (invented data): the sign-in connector is the contract's fixture (a test part).
 #
-# Restart to apply: the app reads this file when it starts (npm run up).
+# Restart to apply: the app reads this file when it starts (pnpm run up).
 # Check it: node server/settings/check.mjs
-# Run the cases of an AI step after you change its runner or model: npm run cases -- <step>
+# Run the cases of an AI step after you change its runner or model: pnpm run cases <step>
 #
 # No secret goes in this file. A key comes from the environment or from the Connections screen.
-# Another file can be used: MOONSHINE_SETTINGS=<path> npm run up
+# Another file can be used: MOONSHINE_SETTINGS=<path> pnpm run up
 
 product:
   name: Moonshine

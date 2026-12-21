@@ -11,7 +11,7 @@ export const STATE_MAP = Object.freeze([
   ["ERROR", "out of date"],
   ["STOPPED", "out of date"],
   ["CONNECTING", "out of date"],
-  ["OK", "connected"],
+  ["OK", "connected"]
 ]);
 
 /**
@@ -27,11 +27,19 @@ export function mapAccountState(account, product) {
       return { state: "not connected", vendorStatus: null, reason: "No Recruiter seat found on this LinkedIn account" };
     }
   }
-  const statuses = Array.isArray(account.sources) ? account.sources.map((s) => s?.status).filter((s) => typeof s === "string") : [];
-  if (statuses.length === 0) return { state: "out of date", vendorStatus: null, reason: "Unipile reports no running source for this account" };
+  const statuses = Array.isArray(account.sources)
+    ? account.sources.map(s => s?.status).filter(s => typeof s === "string")
+    : [];
+  if (statuses.length === 0)
+    return { state: "out of date", vendorStatus: null, reason: "Unipile reports no running source for this account" };
   for (const [vendor, state] of STATE_MAP) {
-    if (statuses.includes(vendor)) return { state, vendorStatus: vendor, reason: state === "connected" ? null : `Unipile reports ${vendor}` };
+    if (statuses.includes(vendor))
+      return { state, vendorStatus: vendor, reason: state === "connected" ? null : `Unipile reports ${vendor}` };
   }
-  const unknown = statuses.find((s) => !STATE_MAP.some(([v]) => v === s));
-  return { state: "out of date", vendorStatus: unknown ?? null, reason: `Unipile reports an unknown status ${unknown}` };
+  const unknown = statuses.find(s => !STATE_MAP.some(([v]) => v === s));
+  return {
+    state: "out of date",
+    vendorStatus: unknown ?? null,
+    reason: `Unipile reports an unknown status ${unknown}`
+  };
 }

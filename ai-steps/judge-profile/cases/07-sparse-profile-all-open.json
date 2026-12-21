@@ -17,9 +17,7 @@
         "factor": "location"
       }
     ],
-    "profileLines": [
-      "headline: Compliance consultant, open to new missions"
-    ]
+    "profileLines": ["headline: Compliance consultant, open to new missions"]
   },
   "expected": {
     "marks": [

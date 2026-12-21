@@ -2,7 +2,11 @@
    (public/app/_kit/connect-kit.js). ctx: { state, brand, call(path, body), done(answer) }.
    It answers once: connected, failed with the reason in words, or closed. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the company pages for logos", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect the company pages for logos",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const key = kit.keyBox({ label: "Key of the tool", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
