@@ -27,7 +27,7 @@ Some rules came in after the code they judge. The findings that were there that 
 4. `unknown` only where outside data arrives, parsed with zod in the same function.
 5. The types in `src/contracts/` are the types the code uses: a route or screen imports the type it answers, so the check sees when the two drift.
 6. A stored document has one zod schema, and every read and write goes through it.
-7. A route parses its body where it reads it: `const body = Body.parse(await ctx.readJson())`. The schema is exported so the screen and the tests use the same one.
+7. A route parses its body where it reads it: `const body = await bodyOf(ctx, Body)` (`server/app/routes/_body.mjs`), or a contract action's `parseActionInput`. The schema is exported so the screen and the tests use the same one.
 
 ## Tests
 

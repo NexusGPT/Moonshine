@@ -15,6 +15,8 @@
    mapped onto the request (shapeSampleReading, shapeSampleFit) and answers 200 with sample true. No request body is logged. */
 
 import { resolveCaller } from "../../identity/caller.mjs";
+import { z } from "zod";
+import { bodyOf } from "../_body.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 
 export const INBOX_LIMITS = Object.freeze({
@@ -60,7 +62,6 @@ const ACTIONS = [
 const today = () => new Date().toISOString().slice(0, 10);
 const str = v => (typeof v === "string" ? v.trim() : "");
 const isObj = v => v && typeof v === "object" && !Array.isArray(v);
-const bad = (field, message) => ({ field, message });
 
 async function caller(ctx) {
   const c = await resolveCaller(ctx);
@@ -71,31 +72,111 @@ async function caller(ctx) {
 /* ---- read-reply ---- */
 
 /** The request of a reply, checked: null or { field, message }. */
-export function checkReplyBody(b) {
-  const L = INBOX_LIMITS;
-  if (typeof b.reply !== "string") return bad("reply", "reply is a text (it may be empty)");
-  if (b.reply.length > L.textChars) return bad("reply", `reply is at most ${L.textChars} characters`);
-  const thread = b.thread ?? [];
-  if (!Array.isArray(thread) || thread.length > L.thread)
-    return bad("thread", `thread is a list of at most ${L.thread} messages`);
-  if (
-    thread.some(
-      m =>
-        !isObj(m) || (m.from !== "us" && m.from !== "them") || typeof m.text !== "string" || m.text.length > L.textChars
+const IL = INBOX_LIMITS;
+const filledText = error => z.string({ error }).refine(v => v.trim() !== "", { error });
+const NEED = "each need has an id and a title";
+const THREAD_LIST = `thread is a list of at most ${IL.thread} messages`;
+const THREAD_ITEM = 'each message of thread has from ("us" or "them") and a text';
+const NEEDS_LIST = `needs is a list of at most ${IL.needs} needs`;
+const FILES = `files is a list of at most ${IL.files} labels`;
+const LINES = `lines is a list of at most ${IL.lines} texts of at most ${IL.lineChars} characters`;
+const FIT_NEEDS = `needs is a list of at most ${IL.fitNeeds} needs`;
+const CRITERIA = `each need has 1 to ${IL.criteria} criteria`;
+const CRITERION = 'each criterion has an id and a kind, "must" or "nice"';
+const QUESTION = `each criterion has a question of 1 to ${IL.questionChars} characters`;
+const LEVELS = "a nice-to-have has 2 to 11 level texts";
+const LEVEL = "each level has s, a whole number from 1 to 10, and a text t";
+
+/** A reply to read: the reply, the thread before it, the needs it may be about. */
+const replyBodySchema = z.looseObject({
+  kind: z.literal("reply"),
+  reply: z
+    .string({ error: "reply is a text (it may be empty)" })
+    .max(IL.textChars, { error: `reply is at most ${IL.textChars} characters` }),
+  thread: z
+    .array(
+      z.looseObject(
+        {
+          from: z.enum(["us", "them"], { error: THREAD_ITEM }),
+          text: z.string({ error: THREAD_ITEM }).max(IL.textChars, { error: THREAD_ITEM })
+        },
+        { error: THREAD_ITEM }
+      ),
+      { error: THREAD_LIST }
     )
-  )
-    return bad("thread", 'each message of thread has from ("us" or "them") and a text');
-  const needs = b.needs ?? [];
-  if (!Array.isArray(needs) || needs.length > L.needs)
-    return bad("needs", `needs is a list of at most ${L.needs} needs`);
-  if (needs.some(n => !isObj(n) || !str(n.id) || !str(n.title))) return bad("needs", "each need has an id and a title");
-  const files = b.files ?? [];
-  if (!Array.isArray(files) || files.length > L.files || files.some(f => typeof f !== "string" || f.length > 200))
-    return bad("files", `files is a list of at most ${L.files} labels`);
-  if (b.channel != null && (typeof b.channel !== "string" || b.channel.length > 40))
-    return bad("channel", "channel is a short text");
-  return null;
-}
+    .max(IL.thread, { error: THREAD_LIST })
+    .nullish(),
+  needs: z
+    .array(z.looseObject({ id: filledText(NEED), title: filledText(NEED) }, { error: NEED }), { error: NEEDS_LIST })
+    .max(IL.needs, { error: NEEDS_LIST })
+    .nullish(),
+  files: z
+    .array(z.string({ error: FILES }).max(200, { error: FILES }), { error: FILES })
+    .max(IL.files, { error: FILES })
+    .nullish(),
+  channel: z.string({ error: "channel is a short text" }).max(40, { error: "channel is a short text" }).nullish()
+});
+
+/** An application to fit: the lines of the person and the needs to fit them to, with their criteria. */
+const applicationBodySchema = z.looseObject({
+  kind: z.literal("application"),
+  lines: z
+    .array(z.string({ error: LINES }).max(IL.lineChars, { error: LINES }), { error: LINES })
+    .max(IL.lines, { error: LINES }),
+  needs: z
+    .array(
+      z.looseObject(
+        {
+          id: filledText(NEED),
+          title: filledText(NEED),
+          criteria: z
+            .array(
+              z
+                .looseObject(
+                  {
+                    id: filledText(CRITERION),
+                    kind: z.enum(["must", "nice"], { error: CRITERION }),
+                    question: filledText(QUESTION).max(IL.questionChars, { error: QUESTION }),
+                    levels: z
+                      .array(
+                        z.looseObject(
+                          {
+                            s: z.int({ error: LEVEL }).min(1, { error: LEVEL }).max(10, { error: LEVEL }),
+                            t: filledText(LEVEL).max(IL.levelTextChars, { error: LEVEL })
+                          },
+                          { error: LEVEL }
+                        ),
+                        { error: LEVELS }
+                      )
+                      .max(IL.levels, { error: LEVELS })
+                      .nullish()
+                  },
+                  { error: CRITERION }
+                )
+                // a nice-to-have is fitted on its levels: it needs two of them
+                .refine(c => c.kind !== "nice" || (c.levels ?? []).length >= 2, { error: LEVELS, path: ["levels"] }),
+              { error: CRITERIA }
+            )
+            .min(1, { error: CRITERIA })
+            .max(IL.criteria, { error: CRITERIA })
+        },
+        { error: NEED }
+      ),
+      { error: FIT_NEEDS }
+    )
+    .max(IL.fitNeeds, { error: FIT_NEEDS })
+    .refine(needs => needs.reduce((all, n) => all + n.criteria.length, 0) <= IL.allCriteria, {
+      error: `at most ${IL.allCriteria} criteria over all needs`
+    })
+});
+
+/** The body of the inbox route: a reply to read, or an application to fit. */
+export const inboxBodySchema = z.custom(isObj, { error: "the body is an object" }).pipe(
+  z.discriminatedUnion("kind", [replyBodySchema, applicationBodySchema], {
+    error: 'kind is "reply" or "application"'
+  })
+);
+/** @typedef {z.infer<typeof inboxBodySchema>} InboxBody */
 
 /** The step's input: only these six fields. */
 export function readReplyInput(b, day) {
@@ -130,41 +211,6 @@ export function mapReading(out, input) {
 /* ---- fit-application ---- */
 
 /** The request of an application, checked: null or { field, message }. */
-export function checkApplicationBody(b) {
-  const L = INBOX_LIMITS;
-  if (
-    !Array.isArray(b.lines) ||
-    b.lines.length > L.lines ||
-    b.lines.some(x => typeof x !== "string" || x.length > L.lineChars)
-  )
-    return bad("lines", `lines is a list of at most ${L.lines} texts of at most ${L.lineChars} characters`);
-  if (!Array.isArray(b.needs) || b.needs.length > L.fitNeeds)
-    return bad("needs", `needs is a list of at most ${L.fitNeeds} needs`);
-  let all = 0;
-  for (const n of b.needs) {
-    if (!isObj(n) || !str(n.id) || !str(n.title)) return bad("needs", "each need has an id and a title");
-    if (!Array.isArray(n.criteria) || !n.criteria.length || n.criteria.length > L.criteria)
-      return bad("needs", `each need has 1 to ${L.criteria} criteria`);
-    all += n.criteria.length;
-    for (const c of n.criteria) {
-      if (!isObj(c) || !str(c.id) || (c.kind !== "must" && c.kind !== "nice"))
-        return bad("needs", 'each criterion has an id and a kind, "must" or "nice"');
-      if (!str(c.question) || c.question.length > L.questionChars)
-        return bad("needs", `each criterion has a question of 1 to ${L.questionChars} characters`);
-      const levels = c.levels ?? [];
-      if (!Array.isArray(levels) || levels.length > L.levels || (c.kind === "nice" && levels.length < 2))
-        return bad("needs", "a nice-to-have has 2 to 11 level texts");
-      if (
-        levels.some(
-          l => !isObj(l) || !Number.isInteger(l.s) || l.s < 1 || l.s > 10 || !str(l.t) || l.t.length > L.levelTextChars
-        )
-      )
-        return bad("needs", "each level has s, a whole number from 1 to 10, and a text t");
-    }
-  }
-  if (all > L.allCriteria) return bad("needs", `at most ${L.allCriteria} criteria over all needs`);
-  return null;
-}
 
 /** The step's input: only lines (numbered "1. ..."), needs and today. */
 export function fitApplicationInput(b, day) {
@@ -269,11 +315,8 @@ export const routes = [
     path: "/api/v3/ai/inbox",
     handler: async ctx => {
       await caller(ctx);
-      const b = await ctx.readJson();
-      if (!isObj(b)) ctx.fail("invalid", "the body is an object");
+      const b = await bodyOf(ctx, inboxBodySchema);
       if (b.kind === "reply") {
-        const no = checkReplyBody(b);
-        if (no) ctx.fail("invalid", no.message, no.field);
         const input = readReplyInput(b, today());
         const { output, sample } = await ask(ctx, "read-reply", input);
         let m = mapReading(output, input);
@@ -282,8 +325,6 @@ export const routes = [
         return { kind: "reply", reading: m.reading, sample };
       }
       if (b.kind === "application") {
-        const no = checkApplicationBody(b);
-        if (no) ctx.fail("invalid", no.message, no.field);
         const input = fitApplicationInput(b, today());
         const { output, sample } = await ask(ctx, "fit-application", input);
         let m = mapFit(output, input);
@@ -296,7 +337,6 @@ export const routes = [
         if (m.fault) refuse(ctx, "fit-application", m.fault);
         return { kind: "application", ...m.answer, sample };
       }
-      ctx.fail("invalid", 'kind is "reply" or "application"', "kind");
     }
   }
 ];

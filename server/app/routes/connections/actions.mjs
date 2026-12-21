@@ -5,8 +5,7 @@ import { requestSignIn, testConnection } from "../../usecases/connections/index.
 import { deps, ports } from "./_deps.mjs";
 import { requireMember, actionFailed, isoNow, originOf } from "./_http.mjs";
 
-function inputOf(ctx, action, body) {
-  const parsed = parseActionInput(action, body);
+function inputOf(ctx, action, parsed) {
   if (parsed.success) return parsed.data;
   const issue = parsed.error.issues[0];
   ctx.json(400, {
@@ -35,7 +34,7 @@ export const routes = [
       const action = "connect-connection";
       const me = await requireMember(ctx);
       if (!me) return;
-      const input = inputOf(ctx, action, await ctx.readJson());
+      const input = inputOf(ctx, action, parseActionInput(action, await ctx.readJson()));
       if (!input) return;
       try {
         const r = await requestSignIn(
@@ -79,7 +78,7 @@ export const routes = [
       const action = "test-connection";
       const me = await requireMember(ctx);
       if (!me) return;
-      const input = inputOf(ctx, action, await ctx.readJson());
+      const input = inputOf(ctx, action, parseActionInput(action, await ctx.readJson()));
       if (!input) return;
       try {
         const r = await testConnection(

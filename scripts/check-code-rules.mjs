@@ -27,6 +27,19 @@ const withoutRenames = text => text.replace(/\b(?:import|export)\s*(?:type\s*)?\
 const commentsOf = text => (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join("\n");
 
 /** The rules: id, what it says, the files it reads, and the number of findings in one file's text. */
+/** The body reads of a route's text that no zod parse takes in the same statement or the 7 lines after it.
+    @param {string} t */
+function unparsedReads(t) {
+  const lines = t.split("\n");
+  return lines.reduce((n, l, i) => {
+    const reads = count(l, /\breadJson\(\)/g);
+    const parsed = /\bbodyOf\(|\bparseActionInput\(|\bparseWith\(|\.safeParse\(|\.parse\(/.test(
+      lines.slice(i, i + 8).join("\n")
+    );
+    return n + (parsed ? 0 : reads);
+  }, 0);
+}
+
 export const RULES = [
   {
     id: "no-casts",
@@ -51,9 +64,11 @@ export const RULES = [
   },
   {
     id: "route-body-parsed",
-    says: "a route parses its request body with a zod schema where it reads it: Schema.parse(await ctx.readJson())",
+    says: "a route parses its request body with a zod schema where it reads it: await bodyOf(ctx, Body) (server/app/routes/_body.mjs)",
     applies: isRoute,
-    count: t => count(t, /\breadJson\(\)/g) - count(t, /\.parse\(\s*await\s+ctx\.readJson\(\)\s*\)/g)
+    // a read counts as parsed when a zod parse takes it in the same statement or the few lines after (a contract
+    // action's parseActionInput, a schema's parse or safeParse, bodyOf, the CRM copy's parseWith)
+    count: t => unparsedReads(t)
   },
   {
     id: "file-lines",

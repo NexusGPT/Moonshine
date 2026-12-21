@@ -16,7 +16,9 @@
    would create; it starts no message, no sequence and no send, so a person marked "Do not contact" is written as any other.
    Who may call: a signed-in person or the app's own token, else 401 (as state.mjs and crm.mjs). */
 
+import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf } from "../_body.mjs";
 import { crmMode } from "../../../../src/contracts/crm-connector.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
@@ -57,43 +59,57 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
+/** @param {unknown} v @returns {v is Record<string, unknown>} */
 const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+/** @param {unknown} v */
 const filledText = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
 
-/** The body checked, or ctx.fail("invalid", ..., field). */
-function checkBody(ctx, b) {
-  if (!isObj(b)) ctx.fail("invalid", "the body is an object", null);
-  if (!KINDS.includes(b.kind)) ctx.fail("invalid", `kind is ${KINDS.map(k => `"${k}"`).join(" or ")}`, "kind");
-  if (
-    !isObj(b.person) ||
-    (typeof b.person.id !== "string" && typeof b.person.id !== "number") ||
-    String(b.person.id).trim() === ""
+const PERSON = "person is an object with an id";
+const FIELDS = "fields is an object with at least one field";
+const LEFT = "leftOut is a list of field keys";
+/** @param {{ leftOut?: string[] | null, fields: Record<string, unknown> }} b */
+const overlap = b => (b.leftOut ?? []).filter(k => Object.hasOwn(b.fields, k));
+
+/** The body of a write to the CRM: the kind of record, the person, the fields to write and the keys left out. */
+export const crmWriteBodySchema = z
+  .object(
+    {
+      kind: z.enum(KINDS, { error: `kind is ${KINDS.map(k => `"${k}"`).join(" or ")}` }),
+      person: z.custom(
+        p => isObj(p) && (typeof p.id === "string" || typeof p.id === "number") && String(p.id).trim() !== "",
+        { error: PERSON }
+      ),
+      fields: z
+        .record(z.string(), z.unknown(), { error: FIELDS })
+        .refine(f => Object.keys(f).length > 0, { error: FIELDS, abort: true })
+        .refine(f => Object.keys(f).every(k => KEY.test(k)), {
+          error: "a field key is 1 to 40 letters, digits or underscores"
+        }),
+      leftOut: z.array(z.string({ error: LEFT }).regex(KEY, { error: LEFT }), { error: LEFT }).nullish()
+    },
+    { error: "the body is an object" }
   )
-    ctx.fail("invalid", "person is an object with an id", "person");
-  if (!isObj(b.fields) || Object.keys(b.fields).length === 0)
-    ctx.fail("invalid", "fields is an object with at least one field", "fields");
-  if (!Object.keys(b.fields).every(k => KEY.test(k)))
-    ctx.fail("invalid", "a field key is 1 to 40 letters, digits or underscores", "fields");
-  const left = b.leftOut === undefined || b.leftOut === null ? [] : b.leftOut;
-  if (!Array.isArray(left) || !left.every(k => typeof k === "string" && KEY.test(k)))
-    ctx.fail("invalid", "leftOut is a list of field keys", "leftOut");
-  const both = left.filter(k => Object.prototype.hasOwnProperty.call(b.fields, k));
-  if (both.length) ctx.fail("invalid", `a field left out is not sent: ${both.join(", ")}`, "leftOut");
-  const fields = Object.fromEntries(
-    Object.entries(b.fields)
-      .filter(([, v]) => filledText(v))
-      .map(([k, v]) => [k, v.trim().slice(0, 500)])
-  );
-  const name = filledText(b.fields.name) ?? filledText(b.person.name);
-  return {
-    kind: b.kind,
-    personId: String(b.person.id).trim(),
-    name,
-    fields,
-    n: Object.keys(b.fields).length,
-    left: left.length
-  };
-}
+  .refine(b => overlap(b).length === 0, {
+    error: iss => `a field left out is not sent: ${overlap(iss.input).join(", ")}`,
+    path: ["leftOut"]
+  })
+  .transform(b => {
+    const left = b.leftOut ?? [];
+    return {
+      kind: b.kind,
+      personId: String(b.person.id).trim(),
+      name: filledText(b.fields.name) ?? filledText(b.person.name),
+      fields: Object.fromEntries(
+        Object.entries(b.fields).flatMap(([k, v]) => {
+          const t = filledText(v);
+          return t ? [[k, t.slice(0, 500)]] : [];
+        })
+      ),
+      n: Object.keys(b.fields).length,
+      left: left.length
+    };
+  });
+/** @typedef {z.infer<typeof crmWriteBodySchema>} CrmWriteBody */
 
 export const routes = [
   {
@@ -110,7 +126,7 @@ export const routes = [
     path: PATH,
     handler: async ctx => {
       await caller(ctx);
-      const req = checkBody(ctx, await ctx.readJson());
+      const req = await bodyOf(ctx, crmWriteBodySchema);
       if (req.kind !== "candidate") {
         console.info(
           `${LOG} req=${ctx.requestId} ${req.kind}: ${req.n} fields, not written (only a candidate record is written)`

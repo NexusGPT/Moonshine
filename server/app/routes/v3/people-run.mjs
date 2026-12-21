@@ -42,6 +42,9 @@
 
 import { randomUUID } from "node:crypto";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf } from "../_body.mjs";
+import * as bodies from "./_people-search-bodies.mjs";
+export { RUN_MAX_LIMIT, PERSON_IDS_MAX } from "./_people-search-bodies.mjs";
 import { criteriaOf, keywordsCutOf, recordUsage, logSafe, ask, connectorOf } from "./people-search.mjs";
 import {
   queryOf,
@@ -66,17 +69,8 @@ export const RUN_PREFIX = "@server/people-run.";
 import { productName } from "../../../settings/load.mjs";
 export const RUN_PAGES = 5;
 export const TICK_RUNS = 5;
-/** The most people one run takes when the request names no max, and the highest max a request may name (docs/CONSTANTS.md row 18). */
+/** The most people one run takes when the request names no max (docs/CONSTANTS.md row 18). */
 export const RUN_MAX_DEFAULT = 100;
-export const RUN_MAX_LIMIT = 10000; /* The screens read the same number: window.O01RUNMAX in public/app/ui/screen-search-read.js */
-/** The max of a request body: { max: null } when absent, the whole number of 1 to RUN_MAX_LIMIT, else { error }. */
-export function maxOf(b) {
-  const m = b ? b.max : undefined;
-  if (m === undefined || m === null) return { max: null };
-  if (typeof m !== "number" || !Number.isInteger(m) || m < 1 || m > RUN_MAX_LIMIT)
-    return { error: `max is the most people this run takes: a whole number from 1 to ${RUN_MAX_LIMIT}` };
-  return { max: m };
-}
 export { OUT_OF_CREDITS };
 export const COUNT_UNKNOWN = "The count is not asked: on this people search a count would be a paid search.";
 /** The person route's answer to contact: true (it reads no e-mail and no phone, whatever the connector), and the contact route's refusal on
@@ -85,8 +79,6 @@ export const NO_CONTACT = "This people search reads no e-mail and no phone: only
 export const PLACE_ONLY = "No job title, skill, keyword or company: these people are not ranked.";
 /** The largest people document, in characters of JSON (under the 1 MB limit of a state document, with room to spare). */
 export const DOC_MAX = 900000;
-/** The most people of one full-record request (docs/CONSTANTS.md row 21). */
-export const PERSON_IDS_MAX = 50;
 const ID_RE = /^[a-z0-9-]{8,64}$/;
 const LOG = "[app:v3-people-run]";
 
@@ -490,17 +482,15 @@ export const routes = [
     path: "/api/v3/people-search/run",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      const mx = maxOf(b);
-      if (mx.error) ctx.fail("invalid", mx.error, "max");
+      const b = await bodyOf(ctx, bodies.runBodySchema);
       const pc = await connectorOf(ctx);
       if (b.runId !== undefined) {
         const was = await ownRun(ctx, who, b.runId);
         /* another request advances it now: the run as it stands, nothing asked (the screen asks again) */
         const run = await leased(ctx.db, b.runId);
         if (!run) return answerOf(b.runId, was, [], was.taken || 0);
-        if (mx.max != null && mx.max > run.max) {
-          run.max = mx.max;
+        if (b.max != null && b.max > run.max) {
+          run.max = b.max;
           if (run.status === "done" && run.next != null) run.status = "running";
         }
         const from = run.taken || 0;
@@ -549,7 +539,7 @@ export const routes = [
         taken: 0,
         total: null,
         found: null,
-        max: mx.max ?? RUN_MAX_DEFAULT,
+        max: b.max ?? RUN_MAX_DEFAULT,
         pages: 0,
         docs: [],
         ids: [],
@@ -595,7 +585,7 @@ export const routes = [
     path: "/api/v3/people-search/run/stop",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
+      const b = await bodyOf(ctx, bodies.runStopBodySchema);
       const run = await ownRun(ctx, who, b.runId);
       if (run.status === "running") {
         run.status = "stopped";
@@ -611,7 +601,7 @@ export const routes = [
     path: "/api/v3/people-search/count",
     handler: async ctx => {
       await caller(ctx);
-      const { c } = criteriaOf((await ctx.readJson()) || {});
+      const { c } = criteriaOf(await bodyOf(ctx, bodies.countBodySchema));
       const query = queryOf(c);
       const pc = await connectorOf(ctx);
       if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(query))
@@ -649,10 +639,8 @@ export const routes = [
     path: "/api/v3/people-search/person",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      const ids = typeof b.id === "string" ? [b.id] : Array.isArray(b.ids) ? b.ids : null;
-      if (!ids || !ids.length || ids.length > PERSON_IDS_MAX || ids.some(x => typeof x !== "string" || !x))
-        ctx.fail("invalid", `give id, or ids: 1 to ${PERSON_IDS_MAX} ids of people of the run`, "ids");
+      const b = await bodyOf(ctx, bodies.runPeopleBodySchema);
+      const { ids } = b;
       const run = await ownRun(ctx, who, b.runId);
       const held = new Set(run.ids || []);
       if (ids.some(x => !held.has(x))) ctx.fail("not-found", "this person is not in this run");
@@ -708,8 +696,7 @@ export const routes = [
     path: "/api/v3/people-search/contact",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      if (typeof b.id !== "string" || !b.id) ctx.fail("invalid", "give the id of one person of the run", "id");
+      const b = await bodyOf(ctx, bodies.runPersonBodySchema);
       const run = await ownRun(ctx, who, b.runId);
       if (!(run.ids || []).includes(b.id)) ctx.fail("not-found", "this person is not in this run");
       const pc = await connectorOf(ctx);
