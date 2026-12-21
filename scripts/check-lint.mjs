@@ -30,8 +30,8 @@ if (report.summary?.diagnosticsNotPrinted) {
 }
 const counts = {};
 for (const d of report.diagnostics ?? []) {
-  const file = d.location?.path?.file;
-  if (!file || d.severity === "information") continue;
+  const file = typeof d.location?.path === "string" ? d.location.path : d.location?.path?.file;
+  if (!file || d.severity === "info" || d.severity === "information") continue;
   const group = d.category ?? "lint";
   counts[group] ??= {};
   counts[group][file] = (counts[group][file] ?? 0) + 1;

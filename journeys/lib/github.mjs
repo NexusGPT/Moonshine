@@ -21,6 +21,7 @@
      pnpm run journeys                 the journey runner's own tests (node --test journeys/lib/*.test.mjs): the
                                       browser run of the journeys is the run that opened this pull request;
      pnpm run test:all                skipped: the same, for every test file (the stand-in's checks must end in two minutes);
+     check-types, check-lint          skipped: the same, for the whole-repository type check and lint;
      the gitleaks steps               a local scan of the lines the branch adds, with key-shaped patterns and the
                                       allow-list of the branch's .gitleaks.toml (paths and regexes).
    Answers { remoteUrl, url, pullRequest(branch), publicFile(path), stop() }:

@@ -22,7 +22,8 @@ export const STEPS = { "read-need": "read-need", "score-person": "judge-profile"
 export const SEARCH_STEP = "write-keywords";
 export const CORE_CHECK_STEP = "check-keywords";
 
-const wait = ms => new Promise(ok => setTimeout(ok, ms).unref?.());
+// a held timer: the test waits on this answer, and askStep's own time limit is unref'd, so nothing else keeps node running
+const wait = ms => new Promise(ok => setTimeout(ok, ms));
 
 async function answer(fake, step, input) {
   const seen = { step, input, body: { input } };
