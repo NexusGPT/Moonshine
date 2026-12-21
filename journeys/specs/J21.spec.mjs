@@ -452,7 +452,8 @@ test("J21: Work one need on its page, design 6A", async ({ page, app, ids, plant
     const weights = n => Object.fromEntries((n?.cr?.so ?? []).map(id => [id, Number(n.cr.S?.w?.[id] ?? 0)]));
     const before = weights(await needsDoc());
     await hit(page.locator(sel("calibrate")), m, "click");
-    await expect(page.locator("[data-review-count]"), m).toHaveText("0 of 6 reviewed");
+    // the seven people J21#4's search finds: the engineers who speak Dutch (Ysolde Vantreck's title, Planning data engineer, is one)
+    await expect(page.locator("[data-review-count]"), m).toHaveText("0 of 7 reviewed");
     await hit(page.locator('[data-review="compare"]'), m, "click");
     const cards = page.locator(sel("card"));
     await expect(cards, m + " (two full profiles side by side)").toHaveCount(2);

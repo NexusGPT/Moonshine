@@ -10,7 +10,7 @@
         "lastName": "Vantreck",
         "short": "Ysolde Vantreck",
         "initials": "YV",
-        "headline": "Planner",
+        "headline": "Planning data engineer",
         "location": "Ghent, Belgium",
         "picture": null,
         "img": null,
@@ -18,32 +18,41 @@
         "contact": {
           "email": "ysolde.vantreck@example.test"
         },
-        "summary": "Planner at Brivane with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the nightly and scheduled loads, and keeps the data warehouse and its monitoring.",
+        "summary": "Planner turned data engineer at Brivane. Six years building the pipelines that bring the plant's schedules, costs and site reports together, in SQL and Python, and keeps the warehouse the engineers read every morning.",
         "positions": [
+          {
+            "title": "Planning data engineer",
+            "company": "Brivane",
+            "industry": "Construction",
+            "from": 2023,
+            "to": "now",
+            "location": "Ghent, Belgium",
+            "description": "Builds and runs the pipelines that load the plant's schedules, costs and site reports into the warehouse, in SQL and Python; keeps the nightly and scheduled loads and their monitoring."
+          },
           {
             "title": "Planner",
             "company": "Brivane",
-            "industry": "Civil engineering",
+            "industry": "Construction",
             "from": 2021,
-            "to": "now",
+            "to": 2023,
             "location": "Ghent, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
+            "description": "Planned the plant's works; moved the project schedules into one database and wrote the SQL and Python loads that refresh them every night."
           },
           {
-            "title": "Planning data analyst",
-            "company": "Lumenhal",
+            "title": "Junior planner",
+            "company": "Talmerei",
             "industry": "Construction",
             "from": 2017,
             "to": 2021,
             "location": "Ghent, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "description": "Kept the schedules of the building projects; from 2020, loaded the schedule data into a database."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
-            "field": "Applied computer science",
-            "school": "Technical college of Ghent",
+            "field": "Civil engineering",
+            "school": "Invented school of engineering, Ghent",
             "from": 2012,
             "to": 2017
           }
@@ -63,10 +72,19 @@
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting", "Project data"],
+        "skills": [
+          "SQL",
+          "Python",
+          "Data pipelines",
+          "Data warehouse",
+          "Scheduling",
+          "Planning",
+          "Critical path",
+          "Site coordination"
+        ],
         "source": "Invented sample person",
         "years_total": 9,
-        "current": "Planner at Brivane",
+        "current": "Planning data engineer at Brivane",
         "score": 99
       },
       "search": "Sample people search, exact title",
@@ -80,7 +98,7 @@
         "lastName": "Halbeck",
         "short": "Corwin Halbeck",
         "initials": "CH",
-        "headline": "Site engineer",
+        "headline": "Site data engineer",
         "location": "Antwerp, Belgium",
         "picture": null,
         "img": null,
@@ -88,34 +106,43 @@
         "contact": {
           "email": "corwin.halbeck@example.test"
         },
-        "summary": "Site engineer at Lumenhal with 7 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and keeps the data warehouse and its monitoring.",
+        "summary": "Site engineer who moved to the data side at Lumenhal. Builds the pipelines and the scheduled loads behind the sites' cost and progress reports, in SQL and Python.",
         "positions": [
           {
-            "title": "Site engineer",
+            "title": "Site data engineer",
             "company": "Lumenhal",
-            "industry": "Civil engineering",
+            "industry": "Construction",
             "from": 2022,
             "to": "now",
             "location": "Antwerp, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
+            "description": "Builds the pipelines and the scheduled loads that fill the sites' warehouse, in SQL and Python, and their monitoring."
           },
           {
-            "title": "Site data lead",
-            "company": "Ostrelle",
+            "title": "Site engineer",
+            "company": "Lumenhal",
             "industry": "Construction",
             "from": 2019,
-            "to": 2022,
+            "to": 2021,
             "location": "Antwerp, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "description": "Ran building sites; from 2020 wrote the SQL and Python loads that bring the site reports into one database."
+          },
+          {
+            "title": "Field engineer",
+            "company": "Kadenwyck",
+            "industry": "Construction",
+            "from": 2015,
+            "to": 2019,
+            "location": "Antwerp, Belgium",
+            "description": "Site measurements and the daily reports."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
-            "field": "Civil engineering",
-            "school": "Technical college of Antwerp",
-            "from": 2014,
-            "to": 2019
+            "field": "Construction engineering",
+            "school": "Invented institute of technology, Antwerp",
+            "from": 2010,
+            "to": 2015
           }
         ],
         "languages": [
@@ -125,14 +152,23 @@
           },
           {
             "nameText": "English",
-            "level": "FULL_PROFESSIONAL"
+            "level": "PROFESSIONAL_WORKING"
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting"],
+        "skills": [
+          "SQL",
+          "Python",
+          "Data pipelines",
+          "Reporting",
+          "Site supervision",
+          "Concrete works",
+          "Safety rules",
+          "Scheduling"
+        ],
         "source": "Invented sample person",
-        "years_total": 7,
-        "current": "Site engineer at Lumenhal",
+        "years_total": 11,
+        "current": "Site data engineer at Lumenhal",
         "score": 88
       },
       "search": "Sample people search, exact title",
@@ -146,7 +182,7 @@
         "lastName": "Brustor",
         "short": "Neliah Brustor",
         "initials": "NB",
-        "headline": "Cost engineer",
+        "headline": "Cost data engineer",
         "location": "Brussels, Belgium",
         "picture": null,
         "img": null,
@@ -154,40 +190,53 @@
         "contact": {
           "email": "neliah.brustor@example.test"
         },
-        "summary": "Cost engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Runs the scheduled loads and keeps the data warehouse and its monitoring.",
+        "summary": "Cost engineer at Ostrelle who builds the pipelines of the project costs. Six years loading the cost figures of every project into one warehouse, in SQL; runs the weekly loads.",
         "positions": [
+          {
+            "title": "Cost data engineer",
+            "company": "Ostrelle",
+            "industry": "Construction",
+            "from": 2023,
+            "to": "now",
+            "location": "Brussels, Belgium",
+            "description": "Builds the pipelines that load the project costs into the warehouse, in SQL; runs the weekly scheduled loads of the project data and their monitoring."
+          },
           {
             "title": "Cost engineer",
             "company": "Ostrelle",
-            "industry": "Civil engineering",
-            "from": 2022,
-            "to": "now",
+            "industry": "Construction",
+            "from": 2020,
+            "to": 2023,
             "location": "Brussels, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
+            "description": "Cost control of the projects; moved every project's figures into one database with SQL loads."
           },
           {
-            "title": "Cost data analyst",
-            "company": "Talmerei",
+            "title": "Estimator",
+            "company": "Ibervane",
             "industry": "Construction",
-            "from": 2018,
-            "to": 2022,
+            "from": 2016,
+            "to": 2019,
             "location": "Brussels, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "description": "Estimates for tenders."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
-            "field": "Applied computer science",
-            "school": "Technical college of Brussels",
-            "from": 2013,
-            "to": 2018
+            "field": "Economics",
+            "school": "Invented business school, Brussels",
+            "from": 2011,
+            "to": 2016
           }
         ],
         "languages": [
           {
-            "nameText": "Dutch",
+            "nameText": "French",
             "level": "NATIVE_OR_BILINGUAL"
+          },
+          {
+            "nameText": "Dutch",
+            "level": "FULL_PROFESSIONAL"
           },
           {
             "nameText": "English",
@@ -195,10 +244,10 @@
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines"],
+        "skills": ["SQL", "Data pipelines", "Data warehouse", "Cost control", "Estimating", "Budgets", "Contracts"],
         "source": "Invented sample person",
-        "years_total": 8,
-        "current": "Cost engineer at Ostrelle",
+        "years_total": 10,
+        "current": "Cost data engineer at Ostrelle",
         "score": 90
       },
       "search": "Sample people search, exact title",
@@ -212,7 +261,7 @@
         "lastName": "Quellmar",
         "short": "Tobiah Quellmar",
         "initials": "TQ",
-        "headline": "Project manager",
+        "headline": "Project data lead",
         "location": "Leuven, Belgium",
         "picture": null,
         "img": null,
@@ -220,34 +269,43 @@
         "contact": {
           "email": "tobiah.quellmar@example.test"
         },
-        "summary": "Project manager at Talmerei with 11 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Keeps the data warehouse of the site reports and its scheduled loads.",
+        "summary": "Project manager who now leads the project reports at Talmerei. Builds the reports from the project data with SQL and Python and schedules the jobs that refresh them.",
         "positions": [
+          {
+            "title": "Project data lead",
+            "company": "Talmerei",
+            "industry": "Construction",
+            "from": 2022,
+            "to": "now",
+            "location": "Leuven, Belgium",
+            "description": "Leads the project reports of Talmerei: SQL queries and Python scripts, and the scheduled data jobs and nightly loads that refresh the site reports."
+          },
           {
             "title": "Project manager",
             "company": "Talmerei",
-            "industry": "Civil engineering",
-            "from": 2020,
-            "to": "now",
+            "industry": "Construction",
+            "from": 2018,
+            "to": 2022,
             "location": "Leuven, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
+            "description": "Ran road and building projects; wrote the SQL and the Python scripts behind the monthly reports."
           },
           {
-            "title": "Reporting analyst",
-            "company": "Sorrelune",
+            "title": "Site engineer",
+            "company": "Lumenhal",
             "industry": "Construction",
-            "from": 2015,
-            "to": 2020,
+            "from": 2012,
+            "to": 2018,
             "location": "Leuven, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "description": "Site works and the weekly site reports."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
             "field": "Civil engineering",
-            "school": "Technical college of Leuven",
-            "from": 2010,
-            "to": 2015
+            "school": "Invented school of engineering, Leuven",
+            "from": 2007,
+            "to": 2012
           }
         ],
         "languages": [
@@ -260,15 +318,15 @@
             "level": "FULL_PROFESSIONAL"
           },
           {
-            "nameText": "French",
-            "level": "PROFESSIONAL_WORKING"
+            "nameText": "German",
+            "level": "LIMITED_WORKING"
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting", "Project data"],
+        "skills": ["SQL", "Python", "Reporting", "Project management", "Planning", "Contracts", "Team leading"],
         "source": "Invented sample person",
-        "years_total": 11,
-        "current": "Project manager at Talmerei",
+        "years_total": 14,
+        "current": "Project data lead at Talmerei",
         "score": 82
       },
       "search": "Sample people search, exact title",
@@ -282,7 +340,7 @@
         "lastName": "Ondervel",
         "short": "Saskia Ondervel",
         "initials": "SO",
-        "headline": "Contract manager",
+        "headline": "Contract data analyst",
         "location": "Liege, Belgium",
         "picture": null,
         "img": null,
@@ -290,33 +348,196 @@
         "contact": {
           "email": "saskia.ondervel@example.test"
         },
-        "summary": "Contract manager at Sorrelune with 10 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly loads.",
+        "summary": "Contract manager turned contract data analyst at Sorrelune. Reports on the contracts and claims of the building projects from SQL queries.",
         "positions": [
+          {
+            "title": "Contract data analyst",
+            "company": "Sorrelune",
+            "industry": "Engineering Services",
+            "from": 2024,
+            "to": "now",
+            "location": "Liege, Belgium",
+            "description": "Reports on the contracts and claims of the projects from SQL queries, with the monitoring of the claims; a few scheduled jobs refresh them."
+          },
           {
             "title": "Contract manager",
             "company": "Sorrelune",
-            "industry": "Civil engineering",
-            "from": 2021,
-            "to": "now",
+            "industry": "Engineering Services",
+            "from": 2022,
+            "to": 2024,
             "location": "Liege, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
+            "description": "Contracts and claims of the building projects; kept their figures in one database."
           },
           {
-            "title": "Contract data analyst",
-            "company": "Kadenwyck",
+            "title": "Legal adviser",
+            "company": "Brivane",
             "industry": "Construction",
             "from": 2016,
-            "to": 2021,
+            "to": 2022,
             "location": "Liege, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "description": "Contracts and disputes of the engineering projects."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
-            "field": "Applied computer science",
-            "school": "Technical college of Liege",
+            "field": "Law",
+            "school": "Invented law school, Liege",
             "from": 2011,
+            "to": 2016
+          }
+        ],
+        "languages": [
+          {
+            "nameText": "French",
+            "level": "NATIVE_OR_BILINGUAL"
+          },
+          {
+            "nameText": "English",
+            "level": "FULL_PROFESSIONAL"
+          }
+        ],
+        "certifications": [],
+        "skills": ["SQL", "Reporting", "Contracts", "Claims", "Negotiation", "Tenders"],
+        "source": "Invented sample person",
+        "years_total": 10,
+        "current": "Contract data analyst at Sorrelune",
+        "score": 64
+      },
+      "search": "Sample people search, exact title",
+      "at": "2026-12-07T07:00:00.000Z",
+      "by": "Sample people search"
+    },
+    "sample-6": {
+      "person": {
+        "name": "Elric Mavendor",
+        "firstName": "Elric",
+        "lastName": "Mavendor",
+        "short": "Elric Mavendor",
+        "initials": "EM",
+        "headline": "Scheduling data analyst",
+        "location": "Namur, Belgium",
+        "picture": null,
+        "img": null,
+        "open_to_work": false,
+        "contact": {
+          "email": "elric.mavendor@example.test"
+        },
+        "summary": "Planning engineer who reports on the project schedules at Kadenwyck, with SQL and Python. Some of the work is on construction projects.",
+        "positions": [
+          {
+            "title": "Scheduling data analyst",
+            "company": "Kadenwyck",
+            "industry": "Construction",
+            "from": 2023,
+            "to": "now",
+            "location": "Namur, Belgium",
+            "description": "Reports on the schedules of the projects from SQL queries and Python scripts, with the monitoring of delays; a few of the scripts are scheduled."
+          },
+          {
+            "title": "Planning engineer",
+            "company": "Kadenwyck",
+            "industry": "Construction",
+            "from": 2020,
+            "to": 2023,
+            "location": "Namur, Belgium",
+            "description": "Planned the works of industrial plants; wrote SQL and Python to report on the schedules."
+          },
+          {
+            "title": "Planner",
+            "company": "Ostrelle",
+            "industry": "Construction",
+            "from": 2017,
+            "to": 2020,
+            "location": "Namur, Belgium",
+            "description": "Kept the schedules of the works."
+          }
+        ],
+        "education": [
+          {
+            "degree": "Bachelor's degree",
+            "field": "Construction",
+            "school": "Invented polytechnic, Namur",
+            "from": 2014,
+            "to": 2017
+          }
+        ],
+        "languages": [
+          {
+            "nameText": "French",
+            "level": "NATIVE_OR_BILINGUAL"
+          },
+          {
+            "nameText": "Dutch",
+            "level": "PROFESSIONAL_WORKING"
+          },
+          {
+            "nameText": "English",
+            "level": "PROFESSIONAL_WORKING"
+          }
+        ],
+        "certifications": [],
+        "skills": ["SQL", "Python", "Reporting", "Planning", "Scheduling", "Critical path", "Risk"],
+        "source": "Invented sample person",
+        "years_total": 9,
+        "current": "Scheduling data analyst at Kadenwyck",
+        "score": 61
+      },
+      "search": "Sample people search, exact title",
+      "at": "2026-12-07T07:00:00.000Z",
+      "by": "Sample people search"
+    },
+    "sample-7": {
+      "person": {
+        "name": "Liora Penhallow",
+        "firstName": "Liora",
+        "lastName": "Penhallow",
+        "short": "Liora Penhallow",
+        "initials": "LP",
+        "headline": "Reporting analyst",
+        "location": "Mechelen, Belgium",
+        "picture": null,
+        "img": null,
+        "open_to_work": false,
+        "contact": {
+          "email": "liora.penhallow@example.test"
+        },
+        "summary": "Quantity surveyor who now builds the cost reports at Ibervane, in spreadsheets and SQL.",
+        "positions": [
+          {
+            "title": "Reporting analyst",
+            "company": "Ibervane",
+            "industry": "Construction",
+            "from": 2023,
+            "to": "now",
+            "location": "Mechelen, Belgium",
+            "description": "Builds the cost reports of the projects in spreadsheets and SQL queries, and the monitoring of the budgets."
+          },
+          {
+            "title": "Quantity surveyor",
+            "company": "Ibervane",
+            "industry": "Construction",
+            "from": 2019,
+            "to": 2023,
+            "location": "Mechelen, Belgium",
+            "description": "Measured and priced the works of office buildings."
+          },
+          {
+            "title": "Assistant surveyor",
+            "company": "Sorrelune",
+            "industry": "Construction",
+            "from": 2016,
+            "to": 2019,
+            "location": "Mechelen, Belgium",
+            "description": "Measurements for the quantity surveyors."
+          }
+        ],
+        "education": [
+          {
+            "degree": "Bachelor's degree",
+            "field": "Quantity surveying",
+            "school": "Invented polytechnic, Mechelen",
+            "from": 2013,
             "to": 2016
           }
         ],
@@ -331,146 +552,10 @@
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting"],
+        "skills": ["SQL", "Reporting", "Spreadsheets", "Estimating", "Measurement", "Cost control", "Budgets"],
         "source": "Invented sample person",
         "years_total": 10,
-        "current": "Contract manager at Sorrelune",
-        "score": 64
-      },
-      "search": "Sample people search, exact title",
-      "at": "2026-12-07T07:00:00.000Z",
-      "by": "Sample people search"
-    },
-    "sample-6": {
-      "person": {
-        "name": "Elric Mavendor",
-        "firstName": "Elric",
-        "lastName": "Mavendor",
-        "short": "Elric Mavendor",
-        "initials": "EM",
-        "headline": "Planning engineer",
-        "location": "Namur, Belgium",
-        "picture": null,
-        "img": null,
-        "open_to_work": false,
-        "contact": {
-          "email": "elric.mavendor@example.test"
-        },
-        "summary": "Planning engineer at Kadenwyck with 6 years on engineering projects. Keeps the project data in order and builds the reports the site teams read. Writes scheduled scripts for the weekly loads.",
-        "positions": [
-          {
-            "title": "Planning engineer",
-            "company": "Kadenwyck",
-            "industry": "Civil engineering",
-            "from": 2023,
-            "to": "now",
-            "location": "Namur, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
-          },
-          {
-            "title": "Scheduling analyst",
-            "company": "Ibervane",
-            "industry": "Construction",
-            "from": 2020,
-            "to": 2023,
-            "location": "Namur, Belgium",
-            "description": "Kept the project data and the weekly reports."
-          }
-        ],
-        "education": [
-          {
-            "degree": "Master's degree",
-            "field": "Civil engineering",
-            "school": "Technical college of Namur",
-            "from": 2015,
-            "to": 2020
-          }
-        ],
-        "languages": [
-          {
-            "nameText": "Dutch",
-            "level": "NATIVE_OR_BILINGUAL"
-          },
-          {
-            "nameText": "English",
-            "level": "FULL_PROFESSIONAL"
-          }
-        ],
-        "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines"],
-        "source": "Invented sample person",
-        "years_total": 6,
-        "current": "Planning engineer at Kadenwyck",
-        "score": 61
-      },
-      "search": "Sample people search, exact title",
-      "at": "2026-12-07T07:00:00.000Z",
-      "by": "Sample people search"
-    },
-    "sample-7": {
-      "person": {
-        "name": "Liora Penhallow",
-        "firstName": "Liora",
-        "lastName": "Penhallow",
-        "short": "Liora Penhallow",
-        "initials": "LP",
-        "headline": "Quantity surveyor",
-        "location": "Mechelen, Belgium",
-        "picture": null,
-        "img": null,
-        "open_to_work": false,
-        "contact": {
-          "email": "liora.penhallow@example.test"
-        },
-        "summary": "Quantity surveyor at Ibervane with 12 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
-        "positions": [
-          {
-            "title": "Quantity surveyor",
-            "company": "Ibervane",
-            "industry": "Civil engineering",
-            "from": 2020,
-            "to": "now",
-            "location": "Mechelen, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
-          },
-          {
-            "title": "Survey data clerk",
-            "company": "Ibervane",
-            "industry": "Construction",
-            "from": 2014,
-            "to": 2020,
-            "location": "Mechelen, Belgium",
-            "description": "Kept the project data and the weekly reports."
-          }
-        ],
-        "education": [
-          {
-            "degree": "Master's degree",
-            "field": "Applied computer science",
-            "school": "Technical college of Mechelen",
-            "from": 2009,
-            "to": 2014
-          }
-        ],
-        "languages": [
-          {
-            "nameText": "Dutch",
-            "level": "NATIVE_OR_BILINGUAL"
-          },
-          {
-            "nameText": "English",
-            "level": "FULL_PROFESSIONAL"
-          },
-          {
-            "nameText": "French",
-            "level": "PROFESSIONAL_WORKING"
-          }
-        ],
-        "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting", "Project data"],
-        "source": "Invented sample person",
-        "years_total": 12,
-        "current": "Quantity surveyor at Ibervane",
+        "current": "Reporting analyst at Ibervane",
         "score": 46
       },
       "search": "Sample people search, exact title",
@@ -484,7 +569,7 @@
         "lastName": "Feltrane",
         "short": "Dariusz Feltrane",
         "initials": "DF",
-        "headline": "Design engineer",
+        "headline": "BIM data coordinator",
         "location": "Bruges, Belgium",
         "picture": null,
         "img": null,
@@ -492,164 +577,41 @@
         "contact": {
           "email": "dariusz.feltrane@example.test"
         },
-        "summary": "Design engineer at Brivane with 5 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
+        "summary": "Design engineer who now keeps the data of the building models at Brivane, with SQL and Python. Looking for a data role on engineering projects.",
         "positions": [
+          {
+            "title": "BIM data coordinator",
+            "company": "Brivane",
+            "industry": "Engineering Services",
+            "from": 2024,
+            "to": "now",
+            "location": "Bruges, Belgium",
+            "description": "Keeps the data of the building models in order; writes SQL and Python to check it and export it to the project teams, with the monitoring of model changes."
+          },
           {
             "title": "Design engineer",
             "company": "Brivane",
-            "industry": "Civil engineering",
-            "from": 2023,
-            "to": "now",
-            "location": "Bruges, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
-          },
-          {
-            "title": "Model data assistant",
-            "company": "Lumenhal",
-            "industry": "Construction",
+            "industry": "Engineering Services",
             "from": 2021,
-            "to": 2023,
+            "to": 2024,
             "location": "Bruges, Belgium",
-            "description": "Kept the project data and the weekly reports."
-          }
-        ],
-        "education": [
-          {
-            "degree": "Master's degree",
-            "field": "Civil engineering",
-            "school": "Technical college of Bruges",
-            "from": 2016,
-            "to": 2021
-          }
-        ],
-        "languages": [
-          {
-            "nameText": "Dutch",
-            "level": "NATIVE_OR_BILINGUAL"
+            "description": "Structural design of bridges; wrote Python scripts and SQL queries for the calculations."
           },
           {
-            "nameText": "English",
-            "level": "FULL_PROFESSIONAL"
-          }
-        ],
-        "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting"],
-        "source": "Invented sample person",
-        "years_total": 5,
-        "current": "Design engineer at Brivane",
-        "score": 43
-      },
-      "search": "Sample people search, exact title",
-      "at": "2026-12-07T07:00:00.000Z",
-      "by": "Sample people search"
-    },
-    "sample-9": {
-      "person": {
-        "name": "Amaya Corvellin",
-        "firstName": "Amaya",
-        "lastName": "Corvellin",
-        "short": "Amaya Corvellin",
-        "initials": "AC",
-        "headline": "Tender manager",
-        "location": "Hasselt, Belgium",
-        "picture": null,
-        "img": null,
-        "open_to_work": false,
-        "contact": {
-          "email": "amaya.corvellin@example.test"
-        },
-        "summary": "Tender manager at Lumenhal with 9 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
-        "positions": [
-          {
-            "title": "Tender manager",
-            "company": "Lumenhal",
-            "industry": "Civil engineering",
-            "from": 2021,
-            "to": "now",
-            "location": "Hasselt, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
-          },
-          {
-            "title": "Bid data analyst",
-            "company": "Ostrelle",
-            "industry": "Construction",
-            "from": 2017,
-            "to": 2021,
-            "location": "Hasselt, Belgium",
-            "description": "Kept the project data and the weekly reports."
-          }
-        ],
-        "education": [
-          {
-            "degree": "Master's degree",
-            "field": "Applied computer science",
-            "school": "Technical college of Hasselt",
-            "from": 2012,
-            "to": 2017
-          }
-        ],
-        "languages": [
-          {
-            "nameText": "Dutch",
-            "level": "NATIVE_OR_BILINGUAL"
-          },
-          {
-            "nameText": "English",
-            "level": "FULL_PROFESSIONAL"
-          }
-        ],
-        "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines"],
-        "source": "Invented sample person",
-        "years_total": 9,
-        "current": "Tender manager at Lumenhal",
-        "score": 45
-      },
-      "search": "Sample people search, exact title",
-      "at": "2026-12-07T07:00:00.000Z",
-      "by": "Sample people search"
-    },
-    "sample-10": {
-      "person": {
-        "name": "Bram Tolvaneer",
-        "firstName": "Bram",
-        "lastName": "Tolvaneer",
-        "short": "Bram Tolvaneer",
-        "initials": "BT",
-        "headline": "Safety engineer",
-        "location": "Mons, Belgium",
-        "picture": null,
-        "img": null,
-        "open_to_work": false,
-        "contact": {
-          "email": "bram.tolvaneer@example.test"
-        },
-        "summary": "Safety engineer at Ostrelle with 8 years on engineering projects. Keeps the project data in order and builds the reports the site teams read.",
-        "positions": [
-          {
-            "title": "Safety engineer",
-            "company": "Ostrelle",
-            "industry": "Civil engineering",
-            "from": 2022,
-            "to": "now",
-            "location": "Mons, Belgium",
-            "description": "Moved the project figures into one database; wrote the loads that refresh them every night."
-          },
-          {
-            "title": "Safety data clerk",
-            "company": "Talmerei",
+            "title": "Draughtsman",
+            "company": "Kadenwyck",
             "industry": "Construction",
             "from": 2018,
-            "to": 2022,
-            "location": "Mons, Belgium",
-            "description": "Kept the project data and the weekly reports."
+            "to": 2021,
+            "location": "Bruges, Belgium",
+            "description": "Drawings of the structures."
           }
         ],
         "education": [
           {
             "degree": "Master's degree",
-            "field": "Civil engineering",
-            "school": "Technical college of Mons",
+            "field": "Structural engineering",
+            "school": "Invented school of engineering, Bruges",
             "from": 2013,
             "to": 2018
           }
@@ -665,14 +627,168 @@
           },
           {
             "nameText": "French",
+            "level": "LIMITED_WORKING"
+          }
+        ],
+        "certifications": [],
+        "skills": ["SQL", "Python", "Building information models", "Structural design", "Drawings", "Calculations"],
+        "source": "Invented sample person",
+        "years_total": 8,
+        "current": "BIM data coordinator at Brivane",
+        "score": 43
+      },
+      "search": "Sample people search, exact title",
+      "at": "2026-12-07T07:00:00.000Z",
+      "by": "Sample people search"
+    },
+    "sample-9": {
+      "person": {
+        "name": "Amaya Corvellin",
+        "firstName": "Amaya",
+        "lastName": "Corvellin",
+        "short": "Amaya Corvellin",
+        "initials": "AC",
+        "headline": "Tender data analyst",
+        "location": "Hasselt, Belgium",
+        "picture": null,
+        "img": null,
+        "open_to_work": false,
+        "contact": {
+          "email": "amaya.corvellin@example.test"
+        },
+        "summary": "Tender manager who started on the data of the tenders this year at Lumenhal: loads the figures into a database with SQL and reports on them.",
+        "positions": [
+          {
+            "title": "Tender data analyst",
+            "company": "Lumenhal",
+            "industry": "Construction",
+            "from": 2026,
+            "to": "now",
+            "location": "Hasselt, Belgium",
+            "description": "Since this year, loads the tender figures into a database with SQL and reports on them."
+          },
+          {
+            "title": "Tender manager",
+            "company": "Lumenhal",
+            "industry": "Construction",
+            "from": 2017,
+            "to": 2026,
+            "location": "Hasselt, Belgium",
+            "description": "Priced and won the tenders of the building projects."
+          },
+          {
+            "title": "Sales engineer",
+            "company": "Talmerei",
+            "industry": "Construction",
+            "from": 2012,
+            "to": 2017,
+            "location": "Hasselt, Belgium",
+            "description": "Sold the engineering services."
+          }
+        ],
+        "education": [
+          {
+            "degree": "Master's degree",
+            "field": "Business engineering",
+            "school": "Invented business school, Hasselt",
+            "from": 2007,
+            "to": 2012
+          }
+        ],
+        "languages": [
+          {
+            "nameText": "Dutch",
+            "level": "NATIVE_OR_BILINGUAL"
+          },
+          {
+            "nameText": "English",
+            "level": "FULL_PROFESSIONAL"
+          },
+          {
+            "nameText": "German",
             "level": "PROFESSIONAL_WORKING"
           }
         ],
         "certifications": [],
-        "skills": ["SQL", "Python", "Data pipelines", "Reporting", "Project data"],
+        "skills": ["SQL", "Reporting", "Tenders", "Estimating", "Negotiation", "Client relations"],
         "source": "Invented sample person",
-        "years_total": 8,
-        "current": "Safety engineer at Ostrelle",
+        "years_total": 14,
+        "current": "Tender data analyst at Lumenhal",
+        "score": 45
+      },
+      "search": "Sample people search, exact title",
+      "at": "2026-12-07T07:00:00.000Z",
+      "by": "Sample people search"
+    },
+    "sample-10": {
+      "person": {
+        "name": "Bram Tolvaneer",
+        "firstName": "Bram",
+        "lastName": "Tolvaneer",
+        "short": "Bram Tolvaneer",
+        "initials": "BT",
+        "headline": "Safety data analyst",
+        "location": "Mons, Belgium",
+        "picture": null,
+        "img": null,
+        "open_to_work": false,
+        "contact": {
+          "email": "bram.tolvaneer@example.test"
+        },
+        "summary": "Safety engineer who keeps the safety figures of the sites at Ostrelle in one dashboard. Less than a year of data work.",
+        "positions": [
+          {
+            "title": "Safety data analyst",
+            "company": "Ostrelle",
+            "industry": "Construction",
+            "from": 2026,
+            "to": "now",
+            "location": "Mons, Belgium",
+            "description": "Since this year, keeps the safety figures of the sites in one dashboard for their monitoring, with a first load built by the IT team."
+          },
+          {
+            "title": "Safety engineer",
+            "company": "Ostrelle",
+            "industry": "Construction",
+            "from": 2020,
+            "to": 2026,
+            "location": "Mons, Belgium",
+            "description": "Safety of the building sites; kept the safety figures in spreadsheets."
+          },
+          {
+            "title": "Prevention adviser",
+            "company": "Ibervane",
+            "industry": "Construction",
+            "from": 2015,
+            "to": 2020,
+            "location": "Mons, Belgium",
+            "description": "Prevention plans and the training of the site teams."
+          }
+        ],
+        "education": [
+          {
+            "degree": "Bachelor's degree",
+            "field": "Safety engineering",
+            "school": "Invented institute of technology, Mons",
+            "from": 2012,
+            "to": 2015
+          }
+        ],
+        "languages": [
+          {
+            "nameText": "French",
+            "level": "NATIVE_OR_BILINGUAL"
+          },
+          {
+            "nameText": "English",
+            "level": "PROFESSIONAL_WORKING"
+          }
+        ],
+        "certifications": [],
+        "skills": ["Reporting", "Dashboards", "Spreadsheets", "Safety rules", "Site supervision", "Risk", "Training"],
+        "source": "Invented sample person",
+        "years_total": 11,
+        "current": "Safety data analyst at Ostrelle",
         "score": 45
       },
       "search": "Sample people search, exact title",

@@ -295,7 +295,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
       "J1: expected: the found fields marked in the text; the name of the need filled"
     ).toHaveCount(0);
     // the open requests of the sample CRM (sample/crm/requests.json, written by the start into the CRM copy): one line [data-s-req] each (screen-newneed.js reqRows)
-    for (const title of ["Senior data engineer", "Site works manager"]) {
+    for (const title of ["Data engineer", "Site works manager"]) {
       await expect(
         page.locator("[data-s-req]").filter({ hasText: title }),
         "J1: expected: the found fields marked in the text; the name of the need filled"

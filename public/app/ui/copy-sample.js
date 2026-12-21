@@ -25,130 +25,161 @@ export function start() {
         "roster-1",
         "Ysolde",
         "Vantreck",
-        "Planner",
+        "Planning data engineer",
         "Ghent",
         "resource",
-        ["planning", "rail works", "scheduling software"],
+        ["SQL", "Python", "Data pipelines", "Data warehouse"],
         "2026-11-20",
         1,
         [
-          ["Planner", "Brivane", "2021-03-01", null],
-          ["Junior planner", "Ostrelle", "2018-09-01", "2021-02-28"]
+          ["Planning data engineer", "Brivane", "2023-09-01", null],
+          ["Planner", "Brivane", "2021-03-01", "2023-08-31"],
+          ["Junior planner", "Talmerei", "2017-09-01", "2021-02-01"]
         ]
       ],
       [
         "roster-2",
         "Corwin",
         "Halbeck",
-        "Site engineer",
+        "Site data engineer",
         "Antwerp",
         "resource",
-        ["site supervision", "concrete", "tunnels"],
+        ["SQL", "Python", "Data pipelines", "Reporting"],
         "2026-12-01",
         2,
-        [["Site engineer", "Lumenhal", "2020-01-06", null]]
+        [
+          ["Site data engineer", "Lumenhal", "2022-01-01", null],
+          ["Site engineer", "Lumenhal", "2019-06-01", "2021-12-31"],
+          ["Field engineer", "Kadenwyck", "2015-10-01", "2019-05-01"]
+        ]
       ],
       [
         "roster-3",
         "Neliah",
         "Brustor",
-        "Cost engineer",
+        "Cost data engineer",
         "Brussels",
         "resource",
-        ["cost control", "estimating", "hospitals"],
+        ["SQL", "Data pipelines", "Data warehouse", "Cost control"],
         "2026-12-30",
         2,
         [
-          ["Cost engineer", "Ostrelle", "2019-05-01", null],
-          ["Estimator", "Talmerei", "2016-02-01", "2019-04-30"]
+          ["Cost data engineer", "Ostrelle", "2023-03-01", null],
+          ["Cost engineer", "Ostrelle", "2020-01-01", "2023-02-28"],
+          ["Estimator", "Ibervane", "2016-02-01", "2019-12-01"]
         ]
       ],
       [
         "roster-4",
         "Tobiah",
         "Quellmar",
-        "Project manager",
+        "Project data lead",
         "Leuven",
         "resource",
-        ["project management", "water works", "contracts"],
+        ["SQL", "Python", "Reporting", "Project management"],
         "2027-01-25",
         2,
-        [["Project manager", "Talmerei", "2017-10-01", null]]
+        [
+          ["Project data lead", "Talmerei", "2022-05-01", null],
+          ["Project manager", "Talmerei", "2018-04-01", "2022-04-30"],
+          ["Site engineer", "Lumenhal", "2012-09-01", "2018-03-01"]
+        ]
       ],
       [
         "roster-5",
         "Saskia",
         "Ondervel",
-        "Contract manager",
+        "Contract data analyst",
         "Liege",
         "resource",
-        ["contract management", "claims", "tenders"],
+        ["SQL", "Reporting", "Contracts", "Claims"],
         "2027-03-15",
         2,
-        [["Contract manager", "Sorrelune", "2022-01-10", null]]
+        [
+          ["Contract data analyst", "Sorrelune", "2024-02-01", null],
+          ["Contract manager", "Sorrelune", "2022-02-01", "2024-01-31"],
+          ["Legal adviser", "Brivane", "2016-05-01", "2022-01-01"]
+        ]
       ],
       [
         "roster-6",
         "Elric",
         "Mavendor",
-        "Planning engineer",
+        "Scheduling data analyst",
         "Namur",
         "resource",
-        ["planning", "industrial plants"],
+        ["SQL", "Python", "Reporting", "Planning"],
         null,
         1,
-        [["Planning engineer", "Kadenwyck", "2023-04-03", null]]
+        [
+          ["Scheduling data analyst", "Kadenwyck", "2023-06-01", null],
+          ["Planning engineer", "Kadenwyck", "2020-09-01", "2023-05-31"],
+          ["Planner", "Ostrelle", "2017-01-01", "2020-08-01"]
+        ]
       ],
       [
         "roster-7",
         "Liora",
         "Penhallow",
-        "Quantity surveyor",
+        "Reporting analyst",
         "Mechelen",
         "candidate",
-        ["quantity surveying", "offices", "measurement"],
+        ["SQL", "Reporting", "Spreadsheets", "Estimating"],
         null,
         1,
-        [["Quantity surveyor", "Ibervane", "2020-09-01", null]]
+        [
+          ["Reporting analyst", "Ibervane", "2023-10-01", null],
+          ["Quantity surveyor", "Ibervane", "2019-11-01", "2023-09-30"],
+          ["Assistant surveyor", "Sorrelune", "2016-09-01", "2019-10-01"]
+        ]
       ],
       [
         "roster-8",
         "Dariusz",
         "Feltrane",
-        "Design engineer",
+        "BIM data coordinator",
         "Bruges",
         "candidate",
-        ["structural design", "bridges"],
+        ["SQL", "Python", "Building information models", "Structural design"],
         null,
         2,
         [
-          ["Design engineer", "Brivane", "2026-08-01", null],
-          ["Design engineer", "Lumenhal", "2019-01-07", "2026-07-31"]
+          ["BIM data coordinator", "Brivane", "2024-04-01", null],
+          ["Design engineer", "Brivane", "2021-07-01", "2024-03-31"],
+          ["Draughtsman", "Kadenwyck", "2018-09-01", "2021-06-01"]
         ]
       ],
       [
         "roster-9",
         "Amaya",
         "Corvellin",
-        "Tender manager",
+        "Tender data analyst",
         "Hasselt",
         "candidate",
-        ["tenders", "pricing"],
+        ["SQL", "Reporting", "Tenders", "Estimating"],
         null,
         0,
-        [["Tender manager", "Lumenhal", "2021-05-03", null]]
+        [
+          ["Tender data analyst", "Lumenhal", "2026-03-01", null],
+          ["Tender manager", "Lumenhal", "2017-03-01", "2026-02-28"],
+          ["Sales engineer", "Talmerei", "2012-10-01", "2017-02-01"]
+        ]
       ],
       [
         "roster-10",
         "Bram",
         "Tolvaneer",
-        "Safety engineer",
+        "Safety data analyst",
         "Mons",
         "candidate",
-        ["safety", "food plants", "audits"],
+        ["Reporting", "Dashboards", "Spreadsheets", "Safety rules"],
         null,
         0,
-        [["Safety engineer", "Ostrelle", "2022-02-14", null]]
+        [
+          ["Safety data analyst", "Ostrelle", "2026-02-01", null],
+          ["Safety engineer", "Ostrelle", "2020-05-01", "2026-01-31"],
+          ["Prevention adviser", "Ibervane", "2015-03-01", "2020-04-01"]
+        ]
       ]
     ].map(([rid, first, last, title, town, kind, skills, free, code, jobs], i) => ({
       id: kind + ":" + rid,
@@ -211,7 +242,7 @@ export function start() {
             "oskarn.telbrisse@brivane.example.test"
           ]
         ],
-        [["need-brivane-1", "REQ-0001", "Senior data engineer", "sample-contact-1", "Lyon", "2026-11-02"]]
+        [["need-brivane-1", "REQ-0001", "Data engineer", "sample-contact-1", "Belgium", "2026-11-02"]]
       ],
       [
         "client-lumenhal",
