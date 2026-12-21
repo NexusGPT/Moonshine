@@ -79,34 +79,18 @@ export function sizesOf(vals) {
   return { exact, near, none };
 }
 
-/* the countries' English names, from the runtime's own region names (no list kept here): read on the places asked, never on a person's */
-let COUNTRIES = null;
-const isCountry = (v) => {
-  const fold = (t) => String(t).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-  if (!COUNTRIES) {
-    const names = new Intl.DisplayNames(["en"], { type: "region" }), L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    COUNTRIES = new Set([...L].flatMap((a) => [...L].map((b) => { try { const n = names.of(a + b); return n && n !== a + b ? fold(n) : null; } catch { return null; } })).filter(Boolean));
-  }
-  return COUNTRIES.has(fold(v));
-};
-const PLACE_REASON = {
-  area: "asked as the town's own name: a town of the area under another name is not found",
-  town: (town) => `other places named ${town} may appear`,
-};
-/** The places of a search as the service checks them: it looks for a place's words, whole and together, in where a person lives (its
-    locations.ts and requirements.ts), and a profile writes "Town, Region, Country".
-      - "Town, Region" ("Portland, Maine") and "Town, Region, Country" go whole: the profile holds those words together;
-      - "Town, Country" ("Birmingham, United Kingdom", "Antwerp Area, Belgium") goes as the town, named approximate: other places named
-        so may appear. The connector reads no person's place: what the service returns is shown, and nothing paid for is hidden.
-        Once the service's check allows a region between a town and its country (and knows their other names), such a place can go whole.
+const PLACE_REASON = { area: "asked as the town's own name: a town of the area under another name is not found" };
+/** The places of a search as the service checks them: it looks for each part of a place, as whole words and in the order
+    written, in where a person lives, with other words allowed between them (its locations.ts), and a profile writes
+    "Town, Region, Country". So every place goes whole: "Town, Country" ("Birmingham, United Kingdom") finds "Birmingham,
+    England, United Kingdom" and not "Birmingham, Alabama, United States".
       - "Greater" and "Area" go from a part ("Antwerp Area" -> Antwerp), and a part that is only "Metropolitan", named approximate.
     -> [{ value, send, approx: [reasons] }], one a place (send: what the service gets). */
 export function placesOf(values) {
   return values.map((value) => {
     const parts = String(value).split(",").map((x) => x.trim()).filter((x) => x && !/^metropolitan$/i.test(x));
     const bare = parts.map((x) => x.replace(/^greater\s+/i, "").replace(/\s+(metropolitan\s+)?area$/i, "").trim() || x);
-    const town = bare.length === 2 && isCountry(bare[1]), send = town ? bare[0] : bare.join(", ");
-    return { value, send, approx: [...(bare.some((x, i) => x !== parts[i]) ? [PLACE_REASON.area] : []), ...(town ? [PLACE_REASON.town(send)] : [])] };
+    return { value, send: bare.join(", "), approx: bare.some((x, i) => x !== parts[i]) ? [PLACE_REASON.area] : [] };
   });
 }
 
