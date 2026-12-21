@@ -1,7 +1,7 @@
 /* Moonshine version on the Juicebox structure, in the Moonshine look. One version per screen.
    Screens: o01-home (dashboard, no chat box) · o01-search (start of a search: sentence box, six checks, four other ways). */
 import { AppStore } from "./store.js";
-import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
+import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
 import { O01LOGO, O01ME, O01MODE, O01SNAME, O01X } from "./data.js";
 import { O01COPY } from "./copy.js";
@@ -100,7 +100,7 @@ export function start() {
             "People to review",
             sumOf(ns, "new"),
             "sparkles",
-            `in ${ns.filter(n => n.new).length} needs`,
+            `in ${plural(ns.filter(n => n.new).length, "need")}`,
             [2, 5, 3, 6, 4, 8],
             "o01-people"
           ],
@@ -167,7 +167,7 @@ export function start() {
         prev = add(tot.slice(Math.max(0, from - rc), from)),
         d = prev ? Math.round(((now - prev) / prev) * 100) : 0;
       return `<div class="card o01card" style="--i:4"><div class="mh"><h3>People selected per week</h3><span class="sp"></span><span class="o01lg"><i class="a"></i>${APPSERVICE.searchHead}<i class="b"></i>CRM</span></div>
-      <div class="o01big"><b class="num">${now}</b><span>in the last ${days} days</span><span class="pill t-good">${K.ic("trending-up")}${d > 0 ? "+" : ""}${d}%</span><span class="muted">${prev} in the ${days} days before</span></div>
+      <div class="o01big"><b class="num">${now}</b><span>in the last ${days} days</span>${prev ? `<span class="pill ${d < 0 ? "t-mute" : "t-good"}">${K.ic(d < 0 ? "trending-down" : "trending-up")}${d > 0 ? "+" : ""}${d}%</span>` : ""}<span class="muted">${prev} in the ${days} days before</span></div>
       <div class="o01bars">${tot.map((t, i) => `<div class="o01bar ${i >= from ? "on" : ""}" style="--i:${i};--h:${(t / mx).toFixed(3)}" data-tip="Week of ${w.labels[i]}: ${w.linkedin[i]} from ${APPSERVICE.search}, ${w.app[i]} from the CRM"><div class="well"><span class="v num">${t}</span><span class="col"><i class="b" style="flex:${w.app[i]}"></i><i class="a" style="flex:${w.linkedin[i]}"></i></span></div><span class="x">${w.labels[i]}</span></div>`).join("")}</div></div>`;
     }
     function funnel(K, X) {
@@ -179,7 +179,7 @@ export function start() {
         f = X.funnel.map(([l, v, icn], i) => [l, sumC(K, ns, i), icn]);
       const layers = ns.map(n => ({ col: n.col, v: cnts(K, n) })),
         leg = [...new Map(ns.map(n => [n.client, n.col])).entries()];
-      return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3><span class="muted">${ns.length} open needs</span><span class="sp"></span><span class="o01leg">${leg.map(([c, col]) => `<span><i style="background:${F.paint(col)}"></i>${K.esc(c)}</span>`).join("")}</span></div>
+      return `<div class="card o01card" style="--i:5"><div class="mh"><h3>Outreach funnel</h3><span class="muted">${plural(ns.length, "open need")}</span><span class="sp"></span><span class="o01leg">${leg.map(([c, col]) => `<span><i style="background:${F.paint(col)}"></i>${K.esc(c)}</span>`).join("")}</span></div>
       <div class="o01flow home">${F.svg(layers, { h: 130, glow: true })}<div class="o01fcs">${f.map(([l, v, icn], i) => F.col(K, APPWORDS.short(i), icn, v, i ? f[i - 1][1] : 0, `data-go="o01-people" data-arg="step=${APPWORDS.KEYS[i].toLowerCase()}" style="--w:${f[0][1] ? Math.min(1, v / f[0][1]).toFixed(3) : 0}"`)).join("")}</div></div>
       <div class="o01ft">${K.ic("info")}A percent is the share of the step before</div></div>`;
     }

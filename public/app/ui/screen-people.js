@@ -12,7 +12,7 @@
    The open person, the panel width, removed people, CRM adds, sequence adds and merge decisions live in AppStore "ui.people",
    by person id. */
 import { APPBOOT, AppStore } from "./store.js";
-import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
+import { APPBRAND, APPSERVICE, APPWORDS, plural } from "./words.js";
 import { O01CLOCK, O01LOGO, O01MODE } from "./data.js";
 import { O01COPY } from "./copy.js";
 import { O01TABLE } from "./screen-table.js";
@@ -49,7 +49,6 @@ export function start() {
     const pid = id => (typeof id === "number" ? id : +String(id).split("-")[0]);
     const uniq = a => [...new Set(a)];
     const hsh = s => [...String(s)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7);
-    const plural = (n, w, ws) => `${n} ${n === 1 ? w : ws || w + "s"}`;
     const faces = (K, ps, sz, mx) =>
       K.faces
         ? K.faces(ps, sz, mx)
