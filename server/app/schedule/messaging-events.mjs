@@ -38,7 +38,7 @@ import { closeThread } from "../usecases/inbox/close-thread.mjs";
 import { keepServiceThread } from "../usecases/inbox/reply-message.mjs";
 import { applyStateReport } from "../usecases/connections/apply-state-report.mjs";
 import { linkUsed, resumeSignIns } from "../usecases/connections/request-sign-in.mjs";
-import { handleOf, handleOfValue } from "../found/identity.mjs";
+import { handleOf, handleOfValue, handleSql } from "../found/identity.mjs";
 import { publish as streamPublish } from "../stream/index.mjs";
 import { updateDoc } from "./docs.mjs";
 import { KEY, inner, sentOf, peopleOf, str } from "./sequences.mjs";
@@ -55,8 +55,7 @@ export const UNREAD = "A reply came that could not be read here: open the conver
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 const CONNECTION_SQL = "select id, member_id from connection where provider_account_id = $1 order by (product = 'LinkedIn') desc, id limit 1";
-/* shortcut: the handle is compared as stored, lower case; an address stored percent-encoded is not decoded here */
-const PEOPLE_SQL = "select id from person where lower(substring(profile_url from 'linkedin\\.com/in/([^/?#]+)')) = $1 order by id limit 2";
+const PEOPLE_SQL = `select id from person where ${handleSql("profile_url")} = $1 order by id limit 2`;
 const PERSON_ID_SQL = "select 1 from person where id = $1";
 
 /** Who a reply at this handle comes from: the one person row at it; with none, the one person of the sequences' documents at it, or

@@ -18,17 +18,17 @@ import messaging from "../../../connectors/contracts/messaging.mjs";
 import { ruleSql, saidNoSql, blockOf } from "../outreach/block-sql.mjs";
 import { SAY, SAID_NO_MONTHS } from "../outreach/constants.mjs";
 import { monthsBefore } from "../outreach/language.mjs";
+import { handleSql } from "../../found/identity.mjs";
 
 /** The app_state row that keeps a conversation's thread at the messaging service: SERVICE_THREAD + the conversation's id. A key
     starting "@" never reaches the screens' state (routes/v3/state.mjs). */
 export const SERVICE_THREAD = "@server/messaging-thread.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
-const HANDLE = (col) => `lower(substring(${col} from 'linkedin\\.com/in/([^/?#]+)'))`;
 /* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
 const threadSql = (crm) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
-    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${HANDLE("b.linkedin_url")} = ${HANDLE("p.profile_url")})` : "false"} as crm_do_not_contact
+    ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact
   from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
 const LOG = "[app:inbox]";
 

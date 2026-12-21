@@ -70,3 +70,30 @@ describe("reply-message on a database: who may be answered", () => {
     assert.deepEqual(rows.map((r) => [r.direction, r.sendMode, r.text]), [["in", null, "Invented: happy to talk."], ["out", "live", "Invented answer."]]);
   });
 });
+
+describe("a LinkedIn address written with capitals is the same person, in every check", () => {
+  let s;
+  before(async () => {
+    s = await scratch();
+    await s.db.query("insert into connection (id, member_id, provider, product, provider_account_id, state, sample) values ('conn-zz-li', $1, 'linkedin', 'LinkedIn', 'acc_zz', 'connected', false)", [LENA]);
+    await s.db.query("insert into crm_person (id, kind, crm_id, first_name, last_name, linkedin_url, do_not_contact) values ('candidate:zz-cap', 'candidate', 'zz-cap', 'Invented', 'Capitals', 'https://www.LinkedIn.com/in/Ines', true)");
+  });
+  after(async () => { if (s) assert.equal(await s.drop(), 0, "0 scratch databases left"); });
+
+  it("the CRM marks https://www.LinkedIn.com/in/Ines Do not contact: an answer to https://www.linkedin.com/in/ines is refused, 0 connector calls", async () => {
+    await s.db.query("insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample) values ('person-zz-cap', 'Ines', 'Invented', null, null, 'https://www.linkedin.com/in/ines', '[]', '[]', '[]', null, $1, false)", [NOW.toISOString()]);
+    await s.db.query("insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ('thr-zz-cap', 'conn-zz-li', 'person-zz-cap', 'LinkedIn', null, $1, 'open', false)", [LENA]);
+    await keepServiceThread(s.db, "thr-zz-cap", { threadId: "thr_svc_cap", accountId: "acc_zz" });
+    const asked = [];
+    await assert.rejects(replyMessage({ db: s.db, publish: () => {}, messaging: { reply: async (x) => { asked.push(x); return { id: "msg_svc_cap", state: "sent" }; } } },
+      { memberId: LENA, teamId: null, threadId: "thr-zz-cap", text: "Invented answer.", key: "reply-invented-key-cap", now: NOW }), (e) => e.code === "refused" && /CRM marks this person Do not contact/.test(e.message));
+    assert.equal(asked.length, 0);
+  });
+
+  it("the rules of contact every sequence step reads (contactRules) refuse the same person", async () => {
+    const { contactRules } = await import("../../../routes/v3/similar.mjs");
+    const { refusal } = await contactRules(s.db, NOW);
+    assert.equal(await refusal({ url: "https://www.linkedin.com/in/ines" }), "marked do not contact in the CRM", "a capitalised CRM address blocks");
+    assert.equal(await refusal({ url: "https://www.linkedin.com/in/someone-else-invented" }), null);
+  });
+});

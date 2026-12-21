@@ -10,7 +10,7 @@
    Writes only found_person (under the store's lock). Never logs. */
 
 import { ensureFoundSchema } from "./schema.mjs";
-import { handleOfValue } from "./identity.mjs";
+import { handleOfValue, handleSql } from "./identity.mjs";
 import { STORE_LOCK, LOCK_WAIT_MS } from "./store.mjs";
 
 /** The handle expression of the CRM person `b`, cut out of ALLOWED_SQL (similar.mjs) with matchLinkSql (person-linkedin.mjs) inside.
@@ -19,10 +19,9 @@ export function crmHandleSql({ ALLOWED_SQL, matchLinkSql }, withState = true) {
   if (typeof ALLOWED_SQL !== "function" || typeof matchLinkSql !== "function") throw new TypeError("linkCrm needs ALLOWED_SQL of similar.mjs and matchLinkSql of person-linkedin.mjs");
   const all = ALLOWED_SQL(true, withState);
   const inner = withState ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url";
-  const tail = " from 'linkedin\\.com/in/([^/?#]+)'))";
-  const at = all.indexOf(`lower(substring(${inner}${tail}`);
-  if (at < 0) throw new Error("the CRM link comparison of similar.mjs ALLOWED_SQL was not found");
-  return all.slice(at, at + `lower(substring(${inner}${tail}`.length);
+  const want = handleSql(inner);
+  if (!all.includes(want)) throw new Error("the CRM link comparison of similar.mjs ALLOWED_SQL was not found");
+  return want;
 }
 
 /** The CRM link of person `b`, by matchLinkSql, checked to be the one inside ALLOWED_SQL (the find-similar route's basis). */

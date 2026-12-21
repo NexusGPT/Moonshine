@@ -19,6 +19,11 @@ export function handleOfValue(v) {
   return k && !/[\s/]/.test(k) ? k : null;
 }
 
+/** The same handle in SQL, of an address column: the address in lower case first, then the part after linkedin.com/in/, so an address
+    written with capitals ("https://www.LinkedIn.com/in/Ines") is the same person. Every SQL comparison by LinkedIn handle uses it.
+    shortcut: an address stored percent-encoded is not decoded here (handleOfValue decodes it); decode it in SQL if such addresses appear. */
+export const handleSql = (col) => `substring(lower(${col}) from 'linkedin\\.com/in/([^/?#]+)')`;
+
 /** The handle of a mapped person: its `handle` field, else its `linkedin` address, else its `url` (the people-search door's person) when
     that is a LinkedIn address; null when none gives one. */
 export function handleOf(p) {
