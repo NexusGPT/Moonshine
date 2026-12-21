@@ -158,7 +158,7 @@ test('that the decision model (public/app/ui/decide.js) ends a role still open (
 
   say(
     atClock(MAR27, () => D.part(total, open, { now: "soon" }).v) === 7 &&
-      atClock(MAR27, () => D.part(total, open, { now: new RealDate(NaN) }).v) === 7,
+      atClock(MAR27, () => D.part(total, open, { now: new Date(NaN) }).v) === 7,
     'a caller date that is no date ("soon", an invalid Date): the clock (7 years)'
   );
 
