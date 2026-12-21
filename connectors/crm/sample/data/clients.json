@@ -10,11 +10,11 @@
       "requests": [
         {
           "id": "need-brivane-1",
-          "title": "Senior data engineer",
+          "title": "Data engineer",
           "state": "open",
           "openedOn": "2026-11-02",
           "owner": "Ines Vandaal",
-          "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English."
+          "description": "Data engineer for the plant data team in Ghent. Builds and runs the data pipelines that bring the plants' costs, schedules and site reports together. SQL and a data language such as Python, three years of experience or more. Dutch and English."
         },
         {
           "id": "need-brivane-2",

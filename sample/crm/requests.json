@@ -4,13 +4,13 @@
     {
       "crmId": "need-brivane-1",
       "reference": "REQ-0001",
-      "title": "Senior data engineer",
+      "title": "Data engineer",
       "state": 5,
       "companyId": "client-brivane",
       "contactId": "sample-contact-1",
-      "place": "Lyon",
+      "place": "Ghent",
       "expertiseArea": "Data and software",
-      "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English."
+      "description": "Data engineer for the plant data team in Ghent. Builds and runs the data pipelines that bring the plants' costs, schedules and site reports together. SQL and a data language such as Python, three years of experience or more. Dutch and English."
     },
     {
       "crmId": "need-lumenhal-1",

@@ -6,7 +6,7 @@
       "name": "Ysolde Vantreck",
       "firstName": "Ysolde",
       "lastName": "Vantreck",
-      "headline": "Planner",
+      "headline": "Planning data engineer",
       "company": "Brivane",
       "location": "Ghent",
       "email": "ysolde.vantreck@example.test"
@@ -16,7 +16,7 @@
       "name": "Corwin Halbeck",
       "firstName": "Corwin",
       "lastName": "Halbeck",
-      "headline": "Site engineer",
+      "headline": "Site data engineer",
       "company": "Lumenhal",
       "location": "Antwerp",
       "email": "corwin.halbeck@example.test"
@@ -26,7 +26,7 @@
       "name": "Neliah Brustor",
       "firstName": "Neliah",
       "lastName": "Brustor",
-      "headline": "Cost engineer",
+      "headline": "Cost data engineer",
       "company": "Ostrelle",
       "location": "Brussels",
       "email": "neliah.brustor@example.test"
@@ -36,7 +36,7 @@
       "name": "Tobiah Quellmar",
       "firstName": "Tobiah",
       "lastName": "Quellmar",
-      "headline": "Project manager",
+      "headline": "Project data lead",
       "company": "Talmerei",
       "location": "Leuven",
       "email": "tobiah.quellmar@example.test"
@@ -46,7 +46,7 @@
       "name": "Saskia Ondervel",
       "firstName": "Saskia",
       "lastName": "Ondervel",
-      "headline": "Contract manager",
+      "headline": "Contract data analyst",
       "company": "Sorrelune",
       "location": "Liege",
       "email": "saskia.ondervel@example.test"
@@ -56,7 +56,7 @@
       "name": "Elric Mavendor",
       "firstName": "Elric",
       "lastName": "Mavendor",
-      "headline": "Planning engineer",
+      "headline": "Scheduling data analyst",
       "company": "Kadenwyck",
       "location": "Namur",
       "email": "elric.mavendor@example.test"
@@ -66,7 +66,7 @@
       "name": "Liora Penhallow",
       "firstName": "Liora",
       "lastName": "Penhallow",
-      "headline": "Quantity surveyor",
+      "headline": "Reporting analyst",
       "company": "Ibervane",
       "location": "Mechelen",
       "email": "liora.penhallow@example.test"
@@ -76,7 +76,7 @@
       "name": "Dariusz Feltrane",
       "firstName": "Dariusz",
       "lastName": "Feltrane",
-      "headline": "Design engineer",
+      "headline": "BIM data coordinator",
       "company": "Brivane",
       "location": "Bruges",
       "email": "dariusz.feltrane@example.test"
@@ -86,7 +86,7 @@
       "name": "Amaya Corvellin",
       "firstName": "Amaya",
       "lastName": "Corvellin",
-      "headline": "Tender manager",
+      "headline": "Tender data analyst",
       "company": "Lumenhal",
       "location": "Hasselt",
       "email": "amaya.corvellin@example.test"
@@ -96,7 +96,7 @@
       "name": "Bram Tolvaneer",
       "firstName": "Bram",
       "lastName": "Tolvaneer",
-      "headline": "Safety engineer",
+      "headline": "Safety data analyst",
       "company": "Ostrelle",
       "location": "Mons",
       "email": "bram.tolvaneer@example.test"

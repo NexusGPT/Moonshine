@@ -3,12 +3,24 @@
   "people": {
     "roster-1": {
       "country": "Belgium",
-      "since": "2021-03-01",
-      "past": [{ "title": "Junior planner", "company": "Talmerei", "from": "2017-09-01", "to": "2021-02-01" }],
+      "since": "2023-09-01",
+      "past": [
+        { "title": "Planner", "company": "Brivane", "from": "2021-03-01", "to": "2023-08-31" },
+        { "title": "Junior planner", "company": "Talmerei", "from": "2017-09-01", "to": "2021-02-01" }
+      ],
       "education": [
         { "school": "Invented school of engineering, Ghent", "degree": "Master", "field": "Civil engineering" }
       ],
-      "skills": ["planning", "scheduling", "critical path", "site coordination"],
+      "skills": [
+        "SQL",
+        "Python",
+        "Data pipelines",
+        "Data warehouse",
+        "Scheduling",
+        "Planning",
+        "Critical path",
+        "Site coordination"
+      ],
       "speaks": [
         ["Dutch", "Native or bilingual proficiency"],
         ["English", "Full professional proficiency"],
@@ -25,8 +37,11 @@
     },
     "roster-2": {
       "country": "Belgium",
-      "since": "2019-06-01",
-      "past": [{ "title": "Field engineer", "company": "Kadenwyck", "from": "2015-10-01", "to": "2019-05-01" }],
+      "since": "2022-01-01",
+      "past": [
+        { "title": "Site engineer", "company": "Lumenhal", "from": "2019-06-01", "to": "2021-12-31" },
+        { "title": "Field engineer", "company": "Kadenwyck", "from": "2015-10-01", "to": "2019-05-01" }
+      ],
       "education": [
         {
           "school": "Invented institute of technology, Antwerp",
@@ -34,7 +49,16 @@
           "field": "Construction engineering"
         }
       ],
-      "skills": ["site supervision", "concrete works", "safety rules", "scheduling"],
+      "skills": [
+        "SQL",
+        "Python",
+        "Data pipelines",
+        "Reporting",
+        "Site supervision",
+        "Concrete works",
+        "Safety rules",
+        "Scheduling"
+      ],
       "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Professional working proficiency"]],
       "facets": {
         "ind": ["Construction", "Building Construction"],
@@ -47,10 +71,13 @@
     },
     "roster-3": {
       "country": "Belgium",
-      "since": "2020-01-01",
-      "past": [{ "title": "Estimator", "company": "Ibervane", "from": "2016-02-01", "to": "2019-12-01" }],
+      "since": "2023-03-01",
+      "past": [
+        { "title": "Cost engineer", "company": "Ostrelle", "from": "2020-01-01", "to": "2023-02-28" },
+        { "title": "Estimator", "company": "Ibervane", "from": "2016-02-01", "to": "2019-12-01" }
+      ],
       "education": [{ "school": "Invented business school, Brussels", "degree": "Master", "field": "Economics" }],
-      "skills": ["cost control", "estimating", "budgets", "contracts"],
+      "skills": ["SQL", "Data pipelines", "Data warehouse", "Cost control", "Estimating", "Budgets", "Contracts"],
       "speaks": [
         ["French", "Native or bilingual proficiency"],
         ["Dutch", "Full professional proficiency"],
@@ -67,12 +94,15 @@
     },
     "roster-4": {
       "country": "Belgium",
-      "since": "2018-04-01",
-      "past": [{ "title": "Site engineer", "company": "Lumenhal", "from": "2012-09-01", "to": "2018-03-01" }],
+      "since": "2022-05-01",
+      "past": [
+        { "title": "Project manager", "company": "Talmerei", "from": "2018-04-01", "to": "2022-04-30" },
+        { "title": "Site engineer", "company": "Lumenhal", "from": "2012-09-01", "to": "2018-03-01" }
+      ],
       "education": [
         { "school": "Invented school of engineering, Leuven", "degree": "Master", "field": "Civil engineering" }
       ],
-      "skills": ["project management", "planning", "contracts", "team leading"],
+      "skills": ["SQL", "Python", "Reporting", "Project management", "Planning", "Contracts", "Team leading"],
       "speaks": [
         ["Dutch", "Native or bilingual proficiency"],
         ["English", "Full professional proficiency"],
@@ -89,10 +119,13 @@
     },
     "roster-5": {
       "country": "Belgium",
-      "since": "2022-02-01",
-      "past": [{ "title": "Legal adviser", "company": "Brivane", "from": "2016-05-01", "to": "2022-01-01" }],
+      "since": "2024-02-01",
+      "past": [
+        { "title": "Contract manager", "company": "Sorrelune", "from": "2022-02-01", "to": "2024-01-31" },
+        { "title": "Legal adviser", "company": "Brivane", "from": "2016-05-01", "to": "2022-01-01" }
+      ],
       "education": [{ "school": "Invented law school, Liege", "degree": "Master", "field": "Law" }],
-      "skills": ["contracts", "claims", "negotiation", "tenders"],
+      "skills": ["SQL", "Reporting", "Contracts", "Claims", "Negotiation", "Tenders"],
       "speaks": [["French", "Native or bilingual proficiency"], ["English", "Full professional proficiency"]],
       "facets": {
         "ind": ["Engineering Services"],
@@ -105,10 +138,13 @@
     },
     "roster-6": {
       "country": "Belgium",
-      "since": "2020-09-01",
-      "past": [{ "title": "Planner", "company": "Ostrelle", "from": "2017-01-01", "to": "2020-08-01" }],
+      "since": "2023-06-01",
+      "past": [
+        { "title": "Planning engineer", "company": "Kadenwyck", "from": "2020-09-01", "to": "2023-05-31" },
+        { "title": "Planner", "company": "Ostrelle", "from": "2017-01-01", "to": "2020-08-01" }
+      ],
       "education": [{ "school": "Invented polytechnic, Namur", "degree": "Bachelor", "field": "Construction" }],
-      "skills": ["planning", "scheduling", "critical path", "risk"],
+      "skills": ["SQL", "Python", "Reporting", "Planning", "Scheduling", "Critical path", "Risk"],
       "speaks": [
         ["French", "Native or bilingual proficiency"],
         ["Dutch", "Professional working proficiency"],
@@ -125,12 +161,15 @@
     },
     "roster-7": {
       "country": "Belgium",
-      "since": "2019-11-01",
-      "past": [{ "title": "Assistant surveyor", "company": "Sorrelune", "from": "2016-09-01", "to": "2019-10-01" }],
+      "since": "2023-10-01",
+      "past": [
+        { "title": "Quantity surveyor", "company": "Ibervane", "from": "2019-11-01", "to": "2023-09-30" },
+        { "title": "Assistant surveyor", "company": "Sorrelune", "from": "2016-09-01", "to": "2019-10-01" }
+      ],
       "education": [
         { "school": "Invented polytechnic, Mechelen", "degree": "Bachelor", "field": "Quantity surveying" }
       ],
-      "skills": ["estimating", "measurement", "cost control", "budgets"],
+      "skills": ["SQL", "Reporting", "Spreadsheets", "Estimating", "Measurement", "Cost control", "Budgets"],
       "speaks": [["Dutch", "Native or bilingual proficiency"], ["English", "Full professional proficiency"]],
       "facets": {
         "ind": ["Construction", "Building Construction"],
@@ -143,12 +182,15 @@
     },
     "roster-8": {
       "country": "Belgium",
-      "since": "2021-07-01",
-      "past": [{ "title": "Draughtsman", "company": "Kadenwyck", "from": "2018-09-01", "to": "2021-06-01" }],
+      "since": "2024-04-01",
+      "past": [
+        { "title": "Design engineer", "company": "Brivane", "from": "2021-07-01", "to": "2024-03-31" },
+        { "title": "Draughtsman", "company": "Kadenwyck", "from": "2018-09-01", "to": "2021-06-01" }
+      ],
       "education": [
         { "school": "Invented school of engineering, Bruges", "degree": "Master", "field": "Structural engineering" }
       ],
-      "skills": ["structural design", "drawings", "calculations", "building information models"],
+      "skills": ["SQL", "Python", "Building information models", "Structural design", "Drawings", "Calculations"],
       "speaks": [
         ["Dutch", "Native or bilingual proficiency"],
         ["English", "Full professional proficiency"],
@@ -165,12 +207,15 @@
     },
     "roster-9": {
       "country": "Belgium",
-      "since": "2017-03-01",
-      "past": [{ "title": "Sales engineer", "company": "Talmerei", "from": "2012-10-01", "to": "2017-02-01" }],
+      "since": "2026-03-01",
+      "past": [
+        { "title": "Tender manager", "company": "Lumenhal", "from": "2017-03-01", "to": "2026-02-28" },
+        { "title": "Sales engineer", "company": "Talmerei", "from": "2012-10-01", "to": "2017-02-01" }
+      ],
       "education": [
         { "school": "Invented business school, Hasselt", "degree": "Master", "field": "Business engineering" }
       ],
-      "skills": ["tenders", "estimating", "negotiation", "client relations"],
+      "skills": ["SQL", "Reporting", "Tenders", "Estimating", "Negotiation", "Client relations"],
       "speaks": [
         ["Dutch", "Native or bilingual proficiency"],
         ["English", "Full professional proficiency"],
@@ -187,12 +232,15 @@
     },
     "roster-10": {
       "country": "Belgium",
-      "since": "2020-05-01",
-      "past": [{ "title": "Prevention adviser", "company": "Ibervane", "from": "2015-03-01", "to": "2020-04-01" }],
+      "since": "2026-02-01",
+      "past": [
+        { "title": "Safety engineer", "company": "Ostrelle", "from": "2020-05-01", "to": "2026-01-31" },
+        { "title": "Prevention adviser", "company": "Ibervane", "from": "2015-03-01", "to": "2020-04-01" }
+      ],
       "education": [
         { "school": "Invented institute of technology, Mons", "degree": "Bachelor", "field": "Safety engineering" }
       ],
-      "skills": ["safety rules", "site supervision", "risk", "training"],
+      "skills": ["Reporting", "Dashboards", "Spreadsheets", "Safety rules", "Site supervision", "Risk", "Training"],
       "speaks": [["French", "Native or bilingual proficiency"], ["English", "Professional working proficiency"]],
       "facets": {
         "ind": ["Construction", "Building Construction"],
