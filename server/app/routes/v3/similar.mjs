@@ -37,7 +37,9 @@
    Who may call: a signed-in person of the app's group. Log: counts, codes and the run id only; never a name or an address. */
 
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf, objectOf } from "../_body.mjs";
 import { SAID_NO_MONTHS } from "../../usecases/outreach/constants.mjs";
 import { contactRules as teamRules } from "../../rules/contact-rules.mjs";
 import { chunks } from "./people-run.mjs";
@@ -80,38 +82,6 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return c;
 }
-const idList = (ctx, v, field, most) => {
-  if (!Array.isArray(v) || v.length > most || v.some(x => typeof x !== "string" || !x.trim() || x.length > 300))
-    return null;
-  return [...new Set(v.map(x => x.trim()))];
-};
-function seedsOf(ctx, b) {
-  const ids = Array.isArray(b.seeds) ? b.seeds.map(s => (s && typeof s === "object" ? s.id : null)) : null;
-  const out = ids && ids.length ? idList(ctx, ids, "seeds", SEEDS_MAX) : null;
-  if (!out)
-    ctx.fail("invalid", `give 1 to ${SEEDS_MAX} seeds, each { id } of a person found by the people search`, "seeds");
-  return out;
-}
-/** The levels of a run (DEPTH_MIN to DEPTH_MAX of server/app/similar/levels.mjs); none given: one level, the seeds' own similar people. */
-function depthOf(ctx, b) {
-  if (b.depth == null) return DEPTH_MIN;
-  if (!Number.isInteger(b.depth) || b.depth < DEPTH_MIN || b.depth > DEPTH_MAX)
-    ctx.fail("invalid", `depth must be a whole number from ${DEPTH_MIN} to ${DEPTH_MAX}`, "depth");
-  return b.depth;
-}
-/** The filter of a run, lower case: { countries, towns, languages } (each a list, maybe empty). */
-function filterOf(ctx, b) {
-  const f = b.filter == null ? {} : b.filter,
-    out = {};
-  if (typeof f !== "object" || Array.isArray(f))
-    ctx.fail("invalid", "filter must be { countries, towns, languages }", "filter");
-  for (const k of ["countries", "towns", "languages"]) {
-    const v = f[k] == null ? [] : idList(ctx, f[k], "filter", 50);
-    if (!v) ctx.fail("invalid", `filter.${k} must be a list of texts`, "filter");
-    out[k] = [...new Set(v.map(x => x.toLowerCase()))];
-  }
-  return out;
-}
 const holds = (text, word) =>
   new RegExp(`(^|[^\\p{L}])${word.replace(/[.*+?^$()|[\]{}\\]/g, "\\$&")}($|[^\\p{L}])`, "iu").test(text);
 /** A language without its script ("Chinese - Simplified" is Chinese): a profile lists the language, never its script, so the script cannot
@@ -153,11 +123,77 @@ export const placesOf = f =>
   f.towns.length && f.countries.length
     ? f.towns.flatMap(t => f.countries.map(c => `${t}, ${c}`))
     : [...f.towns, ...f.countries];
-function maxOf(ctx, b) {
-  if (!Number.isInteger(b.max) || b.max < 1 || b.max > MAX_PROFILES)
-    ctx.fail("invalid", `max must be a whole number from 1 to ${MAX_PROFILES}`, "max");
-  return b.max;
-}
+/* ---- the bodies of the estimate and the run ---- */
+
+/** A list of ids (each a text of 1 to 300 characters), trimmed and once each. */
+const idListOf = (most, error) =>
+  z
+    .array(
+      z
+        .string({ error })
+        .refine(x => x.trim() !== "", { error })
+        .max(300, { error }),
+      { error }
+    )
+    .max(most, { error })
+    .transform(v => [...new Set(v.map(x => x.trim()))]);
+const idsOk = (v, most) => v == null || (Array.isArray(v) && idListOf(most, "").safeParse(v).success);
+const SEEDS = `give 1 to ${SEEDS_MAX} seeds, each { id } of a person found by the people search`;
+const MAX = `max must be a whole number from 1 to ${MAX_PROFILES}`;
+const DEPTH = `depth must be a whole number from ${DEPTH_MIN} to ${DEPTH_MAX}`;
+const NO_FILTER = { countries: [], towns: [], languages: [] };
+const lowerOnce = v => [...new Set((v ?? []).map(x => x.trim().toLowerCase()))];
+
+const bodyFields = {
+  seeds: z
+    .array(z.unknown(), { error: SEEDS })
+    .min(1, { error: SEEDS })
+    .transform(seeds => seeds.map(x => (x && typeof x === "object" ? x.id : null)))
+    .pipe(idListOf(SEEDS_MAX, SEEDS)),
+  max: z.int({ error: MAX }).min(1, { error: MAX }).max(MAX_PROFILES, { error: MAX }),
+  depth: z
+    .int({ error: DEPTH })
+    .min(DEPTH_MIN, { error: DEPTH })
+    .max(DEPTH_MAX, { error: DEPTH })
+    .nullish()
+    .transform(d => d ?? DEPTH_MIN),
+  /* the run's filter, lower case: { countries, towns, languages } (each a list, maybe empty); its places at most PLACES_MAX */
+  filter: z
+    .looseObject({}, { error: "filter must be { countries, towns, languages }" })
+    .refine(f => idsOk(f.countries, 50), { error: "filter.countries must be a list of texts" })
+    .refine(f => idsOk(f.towns, 50), { error: "filter.towns must be a list of texts" })
+    .refine(f => idsOk(f.languages, 50), { error: "filter.languages must be a list of texts" })
+    .transform(f => ({
+      countries: lowerOnce(f.countries),
+      towns: lowerOnce(f.towns),
+      languages: lowerOnce(f.languages)
+    }))
+    .refine(f => placesOf(f).length <= PLACES_MAX, { error: TOO_MANY_PLACES })
+    .nullish()
+    .transform(f => f ?? NO_FILTER)
+};
+
+/** The body of the estimate: what the run would be asked, so it refuses what the run refuses, in the same words. */
+export const similarEstimateBodySchema = z.preprocess(
+  objectOf,
+  z.object({ seeds: bodyFields.seeds, max: bodyFields.max, filter: bodyFields.filter, depth: bodyFields.depth })
+);
+/** @typedef {z.infer<typeof similarEstimateBodySchema>} SimilarEstimateBody */
+
+/** The body of a run: the need it is for, its seeds, its limits, its filter and the people it leaves out. */
+export const similarRunBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    need: z
+      .string({ error: "need must be the id of the need this search is for" })
+      .regex(NEED_RE, { error: "need must be the id of the need this search is for" }),
+    ...bodyFields,
+    exclude: idListOf(10000, "exclude must be a list of ids")
+      .nullish()
+      .transform(e => e ?? [])
+  })
+);
+/** @typedef {z.infer<typeof similarRunBodySchema>} SimilarRunBody */
 
 /* ---- the rules of contact ---- */
 /* The one comparison of a person and an address: their LinkedIn handles, lower case (found/link.mjs cuts the CRM's out of ALLOWED_SQL). */
@@ -489,15 +525,10 @@ export const routes = [
     path: "/api/v3/similar/estimate",
     handler: async ctx => {
       await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      const seeds = seedsOf(ctx, b),
-        max = maxOf(ctx, b);
-      /* the run's filter, when the screen gives it: what the run would refuse, the estimate refuses in the same words */
-      if (b.filter != null && placesOf(filterOf(ctx, b)).length > PLACES_MAX)
-        ctx.fail("invalid", TOO_MANY_PLACES, "filter");
+      const { seeds, max, depth } = await bodyOf(ctx, similarEstimateBodySchema);
       const pc = await connectorOf(ctx),
         on = typeof pc.connector.similar === "function";
-      const c = await similarCostOf(pc, { seeds: seeds.map(id => ({ id })), depth: depthOf(ctx, b), max });
+      const c = await similarCostOf(pc, { seeds: seeds.map(id => ({ id })), depth, max });
       return {
         likely: c.likely,
         ceiling: c.ceiling,
@@ -514,16 +545,8 @@ export const routes = [
     path: "/api/v3/similar/run",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      if (typeof b.need !== "string" || !NEED_RE.test(b.need))
-        ctx.fail("invalid", "need must be the id of the need this search is for", "need");
-      const seeds = seedsOf(ctx, b),
-        max = maxOf(ctx, b),
-        depth = depthOf(ctx, b),
-        filter = filterOf(ctx, b);
-      if (placesOf(filter).length > PLACES_MAX) ctx.fail("invalid", TOO_MANY_PLACES, "filter");
-      const exclude = b.exclude == null ? [] : idList(ctx, b.exclude, "exclude", 10000);
-      if (!exclude) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
+      const b = await bodyOf(ctx, similarRunBodySchema);
+      const { seeds, max, depth, filter, exclude } = b;
       const pc = await connectorOf(ctx);
       if (typeof pc.connector.similar !== "function") return { available: false, reason: NO_SIMILAR };
       const id = randomUUID(),

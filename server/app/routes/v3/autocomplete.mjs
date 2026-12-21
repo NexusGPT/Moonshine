@@ -22,7 +22,9 @@
    A POST: a call may start a paid outside call. Who may call: signed-in people, as the people search. No key reaches this
    file, an answer or the browser: the connector keeps it. The connector's own words are logged; a person reads ours. */
 
+import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf, objectOf } from "../_body.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 
@@ -37,6 +39,38 @@ async function caller(ctx) {
 }
 
 const connectorOf = async () => (await currentConnectors(loadSettings()))[KIND];
+
+const SENTENCE = "give the typed sentence as text";
+const LONG = `the sentence is longer than ${TEXT_MAX} characters`;
+/** The body of a sentence: its text with each run of spaces made one, trimmed (1 to TEXT_MAX characters); what the previous
+    answer returned (identified, session) and the browser's language pass on when they have their type, and are left out otherwise. */
+export const sentenceBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({
+    text: z
+      .string({ error: SENTENCE })
+      .transform(t => t.replace(/\s+/g, " ").trim())
+      .pipe(z.string().min(1, { error: SENTENCE }).max(TEXT_MAX, { error: LONG })),
+    identified: z.array(z.unknown()).catch([]),
+    session: z.string().optional().catch(undefined),
+    language: z.string().optional().catch(undefined)
+  })
+);
+/** @typedef {z.infer<typeof sentenceBodySchema>} SentenceBody */
+const FIELD = "name the field being typed";
+const TEXT = `give the typed text as text, up to ${TEXT_MAX} characters`;
+/** The body of a suggestion: the field being typed (trimmed, 1 to 40 characters) and its text (up to TEXT_MAX characters). */
+export const suggestBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({
+    field: z
+      .string({ error: FIELD })
+      .trim()
+      .pipe(z.string().min(1, { error: FIELD }).max(40, { error: FIELD })),
+    text: z.string({ error: TEXT }).max(TEXT_MAX, { error: TEXT })
+  })
+);
+/** @typedef {z.infer<typeof suggestBodySchema>} SuggestBody */
 
 /** A connector's failure -> the route's own words (its message goes to the log only). */
 function failed(ctx, e, what) {
@@ -55,20 +89,17 @@ export const routes = [
     path: "/api/v3/autocomplete",
     handler: async ctx => {
       await caller(ctx);
-      const b = await ctx.readJson();
-      const text = typeof b?.text === "string" ? b.text.replace(/\s+/g, " ").trim() : "";
-      if (!text) ctx.fail("invalid", "give the typed sentence as text", "text");
-      if (text.length > TEXT_MAX) ctx.fail("invalid", `the sentence is longer than ${TEXT_MAX} characters`, "text");
+      const b = await bodyOf(ctx, sentenceBodySchema);
       const { name, connector } = await connectorOf();
       if (typeof connector.readSentence !== "function")
         return { source: name, live: false, fields: [], identified: [] };
       let r;
       try {
         r = await connector.readSentence({
-          text,
-          identified: Array.isArray(b?.identified) ? b.identified : [],
-          ...(typeof b?.session === "string" ? { session: b.session } : {}),
-          ...(typeof b?.language === "string" ? { language: b.language } : {})
+          text: b.text,
+          identified: b.identified,
+          ...(b.session === undefined ? {} : { session: b.session }),
+          ...(b.language === undefined ? {} : { language: b.language })
         });
       } catch (e) {
         if (e?.code === "not-connected")
@@ -90,14 +121,10 @@ export const routes = [
     path: "/api/v3/autocomplete/suggest",
     handler: async ctx => {
       await caller(ctx);
-      const b = await ctx.readJson();
-      const field = typeof b?.field === "string" ? b.field.trim() : "";
-      if (!field || field.length > 40) ctx.fail("invalid", "name the field being typed", "field");
-      if (typeof b?.text !== "string" || b.text.length > TEXT_MAX)
-        ctx.fail("invalid", `give the typed text as text, up to ${TEXT_MAX} characters`, "text");
+      const { field, text } = await bodyOf(ctx, suggestBodySchema);
       const { connector } = await connectorOf();
       try {
-        const r = await connector.suggest({ field, text: b.text });
+        const r = await connector.suggest({ field, text });
         return {
           suggestions: Array.isArray(r?.suggestions)
             ? r.suggestions.filter(s => typeof s === "string" && s).slice(0, 10)

@@ -30,8 +30,20 @@
 import { resolveCaller } from "../../identity/caller.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 import { productName } from "../../../settings/load.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 
 const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
+const BASE = "base is the version the page read: a text, or null";
+/** The body of a write: the value (any JSON but none) and the base, the version the page read (none on an older page). */
+export const stateBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({
+    value: z.unknown().refine(v => v !== undefined, { error: "value is required" }),
+    base: z.string({ error: BASE }).nullish()
+  })
+);
+/** @typedef {z.infer<typeof stateBodySchema>} StateBody */
 /* The page's store.js sends gen (its code's generation, store.js GEN) with every PUT. A PUT of a GUARDED key (the list of needs and the
    documents that point at needs by place) that carries a base (every page since the two-writers change does) and no gen, or one below MIN_GEN, is
    refused 426 upgrade-required and writes nothing: the older store.js keeps the key unsaved and tries again every 5 s until the tab is reloaded.
@@ -294,10 +306,7 @@ export const routes = [
         ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
       loaderOnly(ctx, key);
       const pre = scopeOf(ctx);
-      const body = await ctx.readJson();
-      if (!body || body.value === undefined) ctx.fail("invalid", "value is required", "value");
-      if (body.base !== undefined && body.base !== null && typeof body.base !== "string")
-        ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
+      const body = await bodyOf(ctx, stateBodySchema);
       if (refuseOld(key, body)) {
         ctx.json(426, {
           error: {

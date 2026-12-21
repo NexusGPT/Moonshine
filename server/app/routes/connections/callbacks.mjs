@@ -79,7 +79,7 @@ export const routes = [
       const connectionId = text(ctx.query.get("c"));
       if (!connectionId) return ctx.fail("invalid", "The callback address names no account", "c");
       requireToken(ctx, "notify", connectionId);
-      const { status, account_id: accountId, name } = await bodyOf(ctx, signInReportSchema);
+      const { account_id: accountId, name } = await bodyOf(ctx, signInReportSchema);
       try {
         const r = await applyStateReport(
           ctx.db,

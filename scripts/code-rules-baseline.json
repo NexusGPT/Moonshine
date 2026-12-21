@@ -62,7 +62,7 @@
     "server/app/routes/v3/ai-reasons.test.mjs": 871,
     "server/app/routes/v3/boot.test.mjs": 26,
     "server/app/routes/v3/crm-copy.test.mjs": 129,
-    "server/app/routes/v3/people-search.mjs": 943,
+    "server/app/routes/v3/people-search.mjs": 942,
     "server/app/routes/v3/people-search.test.mjs": 1151,
     "server/app/schedule/sequences.test.mjs": 1182,
     "src/contracts/envelopes.d.mts": 1035,
@@ -349,16 +349,6 @@
     "public/app/ui/shell.js": 22,
     "public/app/ui/team-list.js": 1,
     "public/app/welcome/welcome.js": 6
-  },
-  "route-body-parsed": {
-    "server/app/routes/inbox/incoming.mjs": 1,
-    "server/app/routes/test-hooks/hooks.mjs": 1,
-    "server/app/routes/v3/autocomplete.mjs": 2,
-    "server/app/routes/v3/people-run.mjs": 5,
-    "server/app/routes/v3/people-search.mjs": 1,
-    "server/app/routes/v3/person-full.mjs": 1,
-    "server/app/routes/v3/similar.mjs": 2,
-    "server/app/routes/v3/state.mjs": 1
   },
   "sync-requests": {
     "public/app/ui/data.js": 2,
