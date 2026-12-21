@@ -24,7 +24,7 @@ export const ALLOW = [
   "scan/**", "scripts/**", "docs/connectors/**", "docs/guides/**", "docs/ai-steps.md", "docs/CONTRACT.md", "docs/TESTS.md", "docs/assets/readme/**",
   "README.md", "LICENSE", "CONTRIBUTING.md", "SECURITY.md", "package.json", "pnpm-lock.yaml",
   "moonshine.settings.yaml", ".github/**", ".gitignore", ".gitleaks.toml", "docker-compose.yml", "Dockerfile",
-  ".dockerignore", ".env.example", "playwright.config.mjs", "VERSION",
+  ".dockerignore", ".env.example", "playwright.config.mjs", "VERSION", "AGENTS.md", "CLAUDE.md", "biome.json", "tsconfig.json",
 ];
 
 // Never exported, even under an allowed folder: the cut's own tooling (docs/CUT.md, "After the count") and the
@@ -36,7 +36,8 @@ export const DENY = [
 // Build records by name, refused anywhere (the scan's class "build records"); the scan's own planted markers
 // under scan/fixtures/planted/ are the one exception: the scan's tests read them.
 const RECORD = [
-  /(^|\/)(boards|_review|_captures)\//, /(^|\/)(AGENTS|CONTRIBUTING-AGENTS|PROVENANCE)\.md$/, /(^|\/)llms\.txt$/,
+  // AGENTS.md at the root is the public rules of the code (it is on ALLOW); one in a folder is a build record.
+  /(^|\/)(boards|_review|_captures)\//, /\/AGENTS\.md$/, /(^|\/)(CONTRIBUTING-AGENTS|PROVENANCE)\.md$/, /(^|\/)llms\.txt$/,
   /PROCESS-LOG/i, /dossier/i, /(^|\/)tracker[-_.]/i, /(^|\/)mn-[^/]*\.md$/, /(^|\/)live-prompts\.md$/,
   /(^|\/)\.env($|\.)(?!example$)/,
 ];

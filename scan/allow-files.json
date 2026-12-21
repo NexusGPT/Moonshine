@@ -180,6 +180,13 @@
         "firm role words"
       ],
       "reason": "The value lists of this people search's own filters, as its public documentation gives them. The seniority list holds a value that is also a role word."
+    },
+    {
+      "file": "AGENTS.md",
+      "classes": [
+        "build records"
+      ],
+      "reason": "The repository's own rules of how the code is written, for people and coding agents, written for the public. Not a record of how the app was built; an AGENTS.md anywhere else is still refused."
     }
   ]
 }
