@@ -17,6 +17,7 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 
 import { O01TLIST } from "./team-list.js";
+import { answerOf } from "./read-ahead.js";
 
 export let O01RTEAM, O01TEAM, O01TMENTER, O01TMFIT;
 
@@ -148,9 +149,7 @@ export function start() {
       (FIRST = (() => {
         const out = { daysBetweenContacts: 30, contactOwnClientsPeople: false };
         try {
-          const x = new window.XMLHttpRequest();
-          x.open("GET", "/api/v3/rules/contact", false);
-          x.send();
+          const x = answerOf("/api/v3/rules/contact");
           if (x.status === 200) {
             const a = JSON.parse(x.responseText) || {};
             if (Number.isInteger(a.daysBetweenContacts) && a.daysBetweenContacts >= 0)
