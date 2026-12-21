@@ -12,7 +12,8 @@
       so no person's refusals are counted for it. Each answer is written on its entry at once. An outage, a rate limit or a missing key
       stops the tick: the rest wait for the next one. A refusal of one person (the service refused their address) stops nobody else: that
       entry is asked again after BACKOFF_MS, doubled each time, and parked with its reason after PARK_AFTER refusals.
-   3. The list. Each entry sent keeps the list it went to (the connector's listOf(): a fingerprint of the key, never the key). When the
+   3. The list. Each entry sent keeps the list it went to: the list its own send answered (the key that send used), else the connector's
+      listOf() at the tick's start (a fingerprint of the key, never the key). When the
       key changes (test to live, another team), the list is another one: each person sent is sent again to the new list, once (the
       service keeps an entry already there as it is, and asks no credits for it). A parked entry stays parked.
    Nothing is ever taken off the list, neither here nor at the service. */
@@ -71,8 +72,10 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
   if (!stop && due.length && typeof messaging.connect?.test === "function" && (await messaging.connect.test({}))?.state !== "connected") stop = "key";
   for (const [h, e] of stop ? [] : due.slice(0, PER_TICK)) {
     try {
-      await messaging.optOut({ person: `https://www.linkedin.com/in/${h}` });
-      entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null, ...(list != null ? { list } : {}) };
+      const sent = await messaging.optOut({ person: `https://www.linkedin.com/in/${h}` });
+      /* the list this very send went to (the key it used), else the one named at the tick's start */
+      const went = typeof sent?.list === "string" && sent.list ? sent.list : list;
+      entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null, ...(went != null ? { list: went } : {}) };
       added++;
     } catch (err) {
       if (err?.name !== "ConnectorError") throw err;

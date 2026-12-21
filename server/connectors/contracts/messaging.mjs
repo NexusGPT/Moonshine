@@ -103,7 +103,8 @@ export default {
     optOut: {
       required: false,
       input: z.object({ person: z.string().min(1).max(300) }).strict(),
-      output: z.object({ id }).strict(),
+      /* list: the list this very send went to, as listOf() names lists (the key it used), when the connector has lists */
+      output: z.object({ id, list: z.string().min(6).max(64).regex(/^[0-9a-f]+$/).optional() }).strict(),
       example: { person: "https://www.linkedin.com/in/invented-person" },
       words: `optional: a person, by their profile address, on the team's own do-not-contact list at the service: this team's list only, never another company's; asked again, the entry already there; it sends nothing, so it goes with real sending off; the core never takes anyone off it${KEYLESS}`,
     },

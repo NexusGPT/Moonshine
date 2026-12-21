@@ -21,8 +21,9 @@
      live()                        -> { live }: true only while the live switch APP_LIVE_SENDS is exactly "on" (no request).
      reply({ account, threadId, text, key }) -> { id, state }: one message into a thread of the member's own account
                                      (POST /messages with thread_id), key as its Idempotency-Key; gated and checked as send() is.
-     optOut({ person })            -> { id }: the person on the team's own do-not-contact list at the service (POST /opt-outs): the
-                                     list of this key's team only; an entry already there answers as it is. It sends nothing, so it
+     optOut({ person })            -> { id, list }: the person on the team's own do-not-contact list at the service (POST /opt-outs):
+                                     the list of this key's team only (list: the fingerprint of the key this send used, as listOf()
+                                     names it); an entry already there answers as it is. It sends nothing, so it
                                      goes with real sending off. Nothing here takes anyone off the list.
      listOf()                      -> { id }: the list optOut() writes to now: the first 12 hex characters of the key's sha256, never
                                      the key; no request. Another key (test to live, another team) is another list.
@@ -103,6 +104,8 @@ const PERSON_OF = {
 };
 
 const filled = (v) => typeof v === "string" && v.trim() !== "";
+/** The do-not-contact list a key writes to: the first 12 hex characters of its sha256, never the key. */
+const listId = (k) => createHash("sha256").update(k).digest("hex").slice(0, 12);
 /** A send that did not go: real sending is off. */
 const dryRun = () => ({ id: `dry-run-${randomUUID()}`, state: "dry-run" });
 const enc = encodeURIComponent;
@@ -269,16 +272,19 @@ export default function create({ settings = null, env = process.env, db = null, 
        is, so asking again is safe; it sends nothing, so it is not behind the live switch. Only a LinkedIn profile address is asked. */
     async optOut({ person } = {}) {
       if (!filled(person) || !PROFILE.test(person.trim())) throw new ConnectorError("invalid", "a do-not-contact entry names a LinkedIn profile address (linkedin.com/in/...)");
-      const r = await call("POST", "/opt-outs", { person: person.trim() });
+      /* the key is read once for this send, so the list it names is the one the entry went to, even if the key changes meanwhile */
+      const k = await keyNow();
+      if (!k) throw new ConnectorError("not-connected", NO_KEY);
+      const r = await call("POST", "/opt-outs", { person: person.trim() }, { key: k });
       if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the do-not-contact entry without an id");
-      return { id: r.id };
+      return { id: r.id, list: listId(k) };
     },
 
     /* the list optOut() writes to: the key's team's, named by a fingerprint of the key (never the key); no request */
     async listOf() {
       const k = await keyNow();
       if (!k) throw new ConnectorError("not-connected", NO_KEY);
-      return { id: createHash("sha256").update(k).digest("hex").slice(0, 12) };
+      return { id: listId(k) };
     },
 
     async listThreads({ since } = {}) {

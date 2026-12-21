@@ -72,11 +72,12 @@ test("optOut: the person on the team's own do-not-contact list by their profile 
   routes({ "POST /opt-outs": (c) => [201, { id: "opt_1", person: c.body.person, source: "manual", created_at: "2026-12-21T10:00:00.000Z" }] });
   const off = create({ settings: {}, env: env() });
   const out = await off.optOut({ person: TO });
-  assert.deepEqual(out, { id: "opt_1" });
+  const { createHash } = await import("node:crypto");
+  assert.deepEqual(out, { id: "opt_1", list: createHash("sha256").update(KEY).digest("hex").slice(0, 12) }, "the list of the key this very send used");
   assert.ok(contract.functions.optOut.output.safeParse(out).success);
   assert.deepEqual(calls.map((c) => [c.method, c.path, c.body]), [["POST", "/opt-outs", { person: TO }]]);
   routes({ "POST /opt-outs": () => [200, { id: "opt_1", person: TO, source: "manual", created_at: "2026-12-21T10:00:00.000Z" }] });
-  assert.deepEqual(await off.optOut({ person: TO }), { id: "opt_1" }, "already there: the same entry");
+  assert.equal((await off.optOut({ person: TO })).id, "opt_1", "already there: the same entry");
 });
 
 test("optOut: an address that is not a LinkedIn profile is refused with no request; the service's errors are the contract's words", async () => {

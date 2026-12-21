@@ -146,3 +146,19 @@ test("a person sent again to a new key's list and refused there waits for their 
   assert.equal(c.asked.length, 3, "asked again once its wait passed");
 });
 
+test("the key changes between two sends of one tick: each entry keeps the list its own send went to, as the connector answers it", async () => {
+  const db = rows({ people: [at("a-invented"), at("b-invented")] });
+  let used = "aaaaaaaaaaaa";
+  const c = connector();
+  c.listOf = async () => ({ id: "aaaaaaaaaaaa" });
+  const send = c.optOut;
+  c.optOut = async (input) => { const r = await send(input); const out = { ...r, list: used }; used = "bbbbbbbbbbbb"; return out; };
+  await runOptOuts({ db, messaging: c, now: NOW });
+  const E = db.state.get(KEY).entries;
+  assert.deepEqual([E["a-invented"].list, E["b-invented"].list], ["aaaaaaaaaaaa", "bbbbbbbbbbbb"], "the list of the key each send used");
+  c.asked.length = 0;
+  c.listOf = async () => ({ id: "bbbbbbbbbbbb" });
+  await runOptOuts({ db, messaging: c, now: later(1) });
+  assert.deepEqual(c.asked, [at("a-invented")], "only the one that went to the old list is sent again");
+});
+
