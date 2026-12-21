@@ -62,4 +62,20 @@ describe("opt-outs on a database: who said no", () => {
     assert.ok(asked.includes(at("rule-lifted-invented")), "the firm rule's no, though the rule was taken off");
   });
 
+  it("closing a conversation as said no is one write with its outbox entry: when the entry cannot be written, the conversation is not closed", async () => {
+    await s.db.query(
+      "insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample) values ('p-atomic', 'Invented', 'Atomic', null, null, $1, '[]', '[]', '[]', null, $2, false)",
+      [at("atomic-invented"), NOW.toISOString()]);
+    await s.db.query("insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample) values ('t-atomic', 'conn-zz', 'p-atomic', 'LinkedIn', null, $1, 'open', false)", [LENA]);
+    await s.db.query(`create function zz_outbox_fails() returns trigger language plpgsql as $f$ begin raise exception 'invented: the outbox cannot be written'; end $f$`);
+    await s.db.query("create trigger zz_outbox_fails before insert or update on app_state for each row when (new.key = '@server/opt-outs') execute function zz_outbox_fails()");
+    try {
+      await assert.rejects(closeThread({ db: s.db, publish: () => {} }, { memberId: LENA, threadId: "t-atomic", refused: true }));
+      const { rows } = await s.db.query("select status from thread where id = 't-atomic'");
+      assert.equal(rows[0].status, "open", "nothing written: the no and its outbox entry go together");
+    } finally {
+      await s.db.query("drop trigger zz_outbox_fails on app_state");
+      await s.db.query("drop function zz_outbox_fails()");
+    }
+  });
 });
