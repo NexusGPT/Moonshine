@@ -22,7 +22,7 @@
    cost()        not offered: the rate per person is in the account's agreement with the service, which the connector does
                  not know (a search holds credits_reserved and gives back all but credits_charged).
    Every request that uses credits sends a new Idempotency-Key (a UUID); a brief outage is sent once more with the same key
-   (lib/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
+   (connectors/_lib/prism-client/call.mjs). The error codes of the service become the contract's error words there, with the service's references.
 
    The paid switch: APP_PRISM_LIVE, read at each call. "1" lets search(), searchCriteria(), getProfile() and similar() call the service;
    any other value (absent, empty, "0", "false") calls nothing and answers the typed not-connected error that says how to switch it on.
@@ -31,7 +31,8 @@
    one the registry hands as typedKey) wins over the
    server's setting: the file named by APP_PRISM_KEY_FILE (default ~/.app-secrets/prism.key, the key alone), else
    APP_PRISM_API_KEY, else MOONSHINE_KEY_PEOPLE_SEARCH_PRISM. It goes in the Authorization header only (Bearer): never in an
-   answer, an error text or a log. A redirect is refused (lib/call.mjs).
+   answer, an error text or a log. A redirect is refused (connectors/_lib/prism-client/call.mjs). The key's setting and the
+   service's address are shared with the messaging connector "prism" (connectors/_lib/prism-client/config.mjs).
    APP_PRISM_BASE: the service's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
    Loaded without settings (the kind's contract tests: npm run test:connector -- people-search prism), it answers from its
@@ -43,23 +44,18 @@
    descriptions and the search's own judgment (match score and reason, the requirements and preferences it checked) as the
    contract's fit; the e-mail, the intent band and the feedback are dropped before anything is answered or stored. */
 
-import { readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
-import { homedir } from "node:os";
-import path from "node:path";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { keyFor } from "../../../server/connectors/keys.mjs";
-import { prismCall } from "./lib/call.mjs";
+import { prismCall } from "../../_lib/prism-client/call.mjs";
+import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { toPerson } from "./lib/person.mjs";
 import { bodyOf, criteriaBody, leftOutOf } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
-export const KEY_VAR = "APP_PRISM_API_KEY";
-export const KEY_FILE_VAR = "APP_PRISM_KEY_FILE";
+export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
 export const LIVE_VAR = "APP_PRISM_LIVE";
 export const SWITCH_OFF = `the paid switch of this people search is off on this server: set ${LIVE_VAR} to 1 to let a search spend credits; no request was sent`;
-export const BASE_VAR = "APP_PRISM_BASE";
-export const BASE = "https://tryprism.com/api/v1";
 export const PAGE_VAR = "APP_PRISM_PAGE_SIZE";
 /** People a page when APP_PRISM_PAGE_SIZE names none: the service's own default (each person returned is charged). */
 export const PAGE = 25;
@@ -75,16 +71,6 @@ export const PERSON_ID = /^per_[0-9a-f]{24}$/;
 export const EXCLUDE_MAX = 1000;
 /** The cursor of a next page: the id of the search before (a UUID), with ".<n>" when the n pages up to it were empty. */
 const CURSOR = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\.([1-9]))?$/i;
-const ENV_KEY_VAR = "MOONSHINE_KEY_PEOPLE_SEARCH_PRISM";
-
-/** The server's setting of the key: the file named by APP_PRISM_KEY_FILE, else APP_PRISM_API_KEY; "" when neither. Never logged. */
-export function settingKey(env) {
-  const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/prism.key";
-  const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
-  let key = "";
-  try { key = readFileSync(file, "utf8").trim(); } catch { key = ""; }
-  return key || String(env[KEY_VAR] ?? "").trim() || String(env[ENV_KEY_VAR] ?? "").trim();
-}
 
 /** The key typed on the Connections screen: read again from the core's key store when a database is given (a key typed after
     the start is used from the next call on), else the one the registry handed at load; "" when none. */
@@ -107,7 +93,7 @@ export default async function create({ settings = null, env = process.env, db = 
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
   const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
     prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
-  /* a failed search is thrown by lib/call.mjs */
+  /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */
   const peopleOf = (r) => {
     if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
     if (!Array.isArray(r.results)) throw new ConnectorError("unavailable", "the people search answered without a list of people");

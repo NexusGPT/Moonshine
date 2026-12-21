@@ -1,8 +1,9 @@
-/* One call to the people search Prism, on its own: no core file, no log.
+/* One call to Prism, on its own: no core file, no log. The people search and the messaging connectors "prism" both call
+   through it; `who` names the service in every sentence ("the people search" unless the caller names another).
    <method> <base><route>, the key in the header Authorization (Bearer) only, a JSON body when one is given, and the
    Idempotency-Key header when one is given (every request that uses credits sends one). A redirect is refused: the request
    is made with redirect "manual" and any 3xx answer throws, so the key is never sent to the address a redirect names.
-   prismCall({ base, key, method, route, body, idem, fetch, timeoutMs }) -> the parsed answer, or throws ConnectorError.
+   prismCall({ base, key, method, route, body, idem, fetch, timeoutMs, who }) -> the parsed answer, or throws ConnectorError.
 
    Every error of the service is { error: { code, message, request_id, param?, details? } }: the code is read, never the
    message (CODES below). A code the page does not name is read by its HTTP status. A search that answers status "failed" is an
@@ -16,7 +17,7 @@
    may still run at the service); a 402 never.
    No error text holds the key, the body or a person. */
 
-import { ConnectorError } from "../../../../server/connectors/errors.mjs";
+import { ConnectorError } from "../../../server/connectors/errors.mjs";
 
 export const TIMEOUT_MS = 25000;
 /** The answers of a brief outage, sent once more with the same key. */
@@ -34,22 +35,22 @@ const waitWords = (s) => (s == null ? "wait a moment and try again" : `wait ${s}
     Only insufficient_credits names credits: the core shows its out-of-credits sentence for a refusal that does
     (server/app/found/people-connector.mjs failOf), and the two monthly limits are not fixed by adding credits. */
 export const CODES = Object.freeze({
-  invalid_json: ["refused", () => "the people search could not read this request"],
-  invalid_request: ["refused", () => "the people search refused this search: a field of it is missing or invalid"],
-  unauthorized: ["refused", () => "the people search refused the key: it is wrong or revoked"],
-  insufficient_credits: ["refused", () => "the people search has no credits left for this: ask for fewer people, or add credits"],
-  spending_limit_reached: ["refused", () => "this search could pass the account's monthly spending limit at the people search: ask for fewer people, or wait for the next month"],
-  monthly_cap_reached: ["refused", () => "the account's monthly cap at the people search is reached: paid searches open again on the 1st of the month (UTC), or contact the people search to raise it"],
-  account_disabled: ["refused", () => "the account at the people search is switched off: contact the people search"],
-  not_found: ["not-found", () => "no person or search with this id at the people search"],
-  method_not_allowed: ["unavailable", () => "the people search does not take this request"],
-  idempotency_key_reused: ["refused", () => "the people search refused a repeated request key"],
+  invalid_json: ["refused", (s, who) => `${who} could not read this request`],
+  invalid_request: ["refused", (s, who) => `${who} refused this search: a field of it is missing or invalid`],
+  unauthorized: ["refused", (s, who) => `${who} refused the key: it is wrong or revoked`],
+  insufficient_credits: ["refused", (s, who) => `${who} has no credits left for this: ask for fewer people, or add credits`],
+  spending_limit_reached: ["refused", (s, who) => `this search could pass the account's monthly spending limit at ${who}: ask for fewer people, or wait for the next month`],
+  monthly_cap_reached: ["refused", (s, who) => `the account's monthly cap at ${who} is reached: paid searches open again on the 1st of the month (UTC), or contact ${who} to raise it`],
+  account_disabled: ["refused", (s, who) => `the account at ${who} is switched off: contact ${who}`],
+  not_found: ["not-found", (s, who) => `no person or search with this id at ${who}`],
+  method_not_allowed: ["unavailable", (s, who) => `${who} does not take this request`],
+  idempotency_key_reused: ["refused", (s, who) => `${who} refused a repeated request key`],
   /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or
      charged, so a run waits and asks the same page again (server/connectors/errors.mjs); another status is read by its status */
-  rate_limited: ["busy", (s) => `too many requests to the people search: ${waitWords(s)}`, 429],
-  search_running: ["busy", (s) => `a search of this chain is still running at the people search: ${waitWords(s)} once it is done`, 409],
-  too_many_running: ["busy", (s) => `too many searches are running on the account: ${waitWords(s)} once one is done`, 429],
-  internal_error: ["unavailable", () => "the people search failed on its side: try again later"],
+  rate_limited: ["busy", (s, who) => `too many requests to ${who}: ${waitWords(s)}`, 429],
+  search_running: ["busy", (s, who) => `a search of this chain is still running at ${who}: ${waitWords(s)} once it is done`, 409],
+  too_many_running: ["busy", (s, who) => `too many searches are running on the account: ${waitWords(s)} once one is done`, 429],
+  internal_error: ["unavailable", (s, who) => `${who} failed on its side: try again later`],
 });
 
 function byStatus(status) {
@@ -80,10 +81,10 @@ function errorOf(word, sentence, { requestId, param, details, failure, wait }) {
   return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
 }
 
-export async function prismCall({ base, key, method = "GET", route, body, idem, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS }) {
+export async function prismCall({ base, key, method = "GET", route, body, idem, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS, who = "the people search" }) {
   if (!key) throw new ConnectorError("not-connected");
   let url;
-  try { url = new URL(String(base).replace(/\/+$/, "") + route); } catch { throw new ConnectorError("unavailable", "the address of the people search on this server is not a web address"); }
+  try { url = new URL(String(base).replace(/\/+$/, "") + route); } catch { throw new ConnectorError("unavailable", `the address of ${who} on this server is not a web address`); }
   const headers = { authorization: `Bearer ${key}`, accept: "application/json" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (idem) headers["idempotency-key"] = idem;
@@ -93,11 +94,11 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
     try {
       let res;
       try { res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); } catch {
-        if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `the people search did not answer within ${timeoutMs / 1000} seconds`);
+        if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `${who} did not answer within ${timeoutMs / 1000} seconds`);
         return { dropped: true };
       }
       if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
-        throw new ConnectorError("refused", "the people search answered with a redirect: the key is never sent to another address");
+        throw new ConnectorError("refused", `${who} answered with a redirect: the key is never sent to another address`);
       }
       /* a body cut off after its status keeps that status (a 402 is never sent again) */
       let text = null;
@@ -108,18 +109,18 @@ export async function prismCall({ base, key, method = "GET", route, body, idem, 
   const brief = (g) => g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");
   let got = await once();
   if (brief(got)) got = await once();
-  if (got.dropped) throw new ConnectorError("unavailable", "the people search could not be reached");
+  if (got.dropped) throw new ConnectorError("unavailable", `${who} could not be reached`);
   const { res, parsed } = got, requestId = requestIdOf(res, parsed);
   if (res.ok) {
-    if (!parsed || typeof parsed !== "object") throw errorOf("unavailable", "the people search answered something that is not JSON", { requestId });
+    if (!parsed || typeof parsed !== "object") throw errorOf("unavailable", `${who} answered something that is not JSON`, { requestId });
     /* a search's failure only: the messaging connector's sends answer their own status, read by that connector */
-    if (parsed.status === "failed" && route.startsWith("/searches")) throw errorOf("unavailable", "the search failed at the people search", { requestId, failure: parsed.failure });
+    if (parsed.status === "failed" && route.startsWith("/searches")) throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parsed.failure });
     return parsed;
   }
   const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};
   const code = typeof err.code === "string" ? err.code : null;
   const known = code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
   const word = known ? known[0] : byStatus(res.status);
-  const sentence = known ? known[1](retryAfter(res)) : word === "rate-limited" ? `the people search asks to ${waitWords(retryAfter(res))}` : `the people search answered ${res.status}`;
+  const sentence = known ? known[1](retryAfter(res), who) : word === "rate-limited" ? `${who} asks to ${waitWords(retryAfter(res))}` : `${who} answered ${res.status}`;
   throw errorOf(word, sentence, { requestId, param: err.param, details: err.details, wait: retryAfter(res) });
 }

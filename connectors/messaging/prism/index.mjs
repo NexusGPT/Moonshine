@@ -49,15 +49,16 @@
                                      for a key the server's setting already gives.
 
    The key: one typed on this connector's card (the registry's `key`), else the one typed on the people search "prism", else
-   the server's setting the people search reads (connectors/people-search/prism/index.mjs settingKey): one key serves both.
-   Every request goes through the people search's own call (lib/call.mjs there: the key in the Authorization header only,
-   no redirect, a brief outage sent once more with the same Idempotency-Key). Loaded without settings (the kind's contract
+   the server's setting the people search reads (connectors/_lib/prism-client/config.mjs settingKey): one key serves both.
+   Every request goes through the call both connectors share (connectors/_lib/prism-client/call.mjs: the key in the
+   Authorization header only, no redirect, a brief outage sent once more with the same Idempotency-Key), its sentences
+   naming the messaging service. Loaded without settings (the kind's contract
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
 
 import { randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
-import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../people-search/prism/index.mjs";
-import { prismCall } from "../../people-search/prism/lib/call.mjs";
+import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
+import { prismCall } from "../../_lib/prism-client/call.mjs";
 
 export const LIVE_VAR = "APP_LIVE_SENDS";
 /** Items asked a page (the service's most), and the pages read of one list to find one item. */
@@ -114,17 +115,15 @@ export default function create({ settings = null, env = process.env, db = null, 
     }
     return settingKey(env) || null;
   }
-  /* one request; the people search's sentences name the messaging service here, and its busy is rate-limited (the
-     messaging contract has no busy) */
+  /* one request; its sentences name the messaging service, and its busy is rate-limited (the messaging contract has no busy) */
   async function call(method, route, body, { idem, key: k } = {}) {
     const use = k || (await keyNow());
     if (!use) throw new ConnectorError("not-connected", NO_KEY);
     try {
-      return await prismCall({ base, key: use, method, route, body, idem });
+      return await prismCall({ base, key: use, method, route, body, idem, who: "the messaging service" });
     } catch (e) {
-      if (!(e instanceof ConnectorError)) throw e;
-      const code = e.code === "busy" ? "rate-limited" : e.code;
-      throw Object.assign(new ConnectorError(code, e.message.replaceAll("the people search", "the messaging service")), { ...e, code });
+      if (!(e instanceof ConnectorError) || e.code !== "busy") throw e;
+      throw Object.assign(new ConnectorError("rate-limited", e.message), { ...e, code: "rate-limited" });
     }
   }
 

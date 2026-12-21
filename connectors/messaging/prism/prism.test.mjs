@@ -97,6 +97,21 @@ test("live: an address that is not a LinkedIn profile, or another channel, is re
   assert.equal(calls.length, 0);
 });
 
+test("one Prism client for both connectors, in connectors/_lib: neither imports the other's folder, and the client names the service it is told", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["./index.mjs", "../../people-search/prism/index.mjs"]) {
+    const imports = [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bfrom\s+"([^"]+)"/g)].map((m) => m[1]);
+    assert.ok(imports.includes("../../_lib/prism-client/call.mjs"), `${f} calls through the shared client`);
+    assert.deepEqual(imports.filter((x) => /\/(people-search|messaging)\//.test(x)), [], `${f} imports nothing of another connector's folder`);
+  }
+  const { prismCall } = await import("../../_lib/prism-client/call.mjs");
+  const refuse = async () => new Response(JSON.stringify({ error: { code: "unauthorized", message: "bad key" } }), { status: 401 });
+  await assert.rejects(prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/accounts", fetch: refuse, who: "the messaging service" }),
+    (e) => e.code === "refused" && e.message === "the messaging service refused the key: it is wrong or revoked");
+  await assert.rejects(prismCall({ base: "http://127.0.0.1:9", key: KEY, route: "/balance", fetch: refuse }),
+    (e) => e.message === "the people search refused the key: it is wrong or revoked");
+});
+
 test("errors: the service's refusals become the contract's words, naming the messaging service", async () => {
   const hello = { channel: "network", to: TO, text: "Invented hello.", account: "acc_1" };
   routes({ "GET /accounts/acc_1": () => [401, { error: { code: "unauthorized", message: "bad key", request_id: "req_1" } }] });
