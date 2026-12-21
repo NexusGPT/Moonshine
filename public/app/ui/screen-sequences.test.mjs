@@ -61,3 +61,25 @@ test("when the messaging connection runs each sequence as a campaign: an invitat
   assert.deepEqual(js(C.fit([{ ch: "out", d: 0, b: "Mail." }])).map((x) => x.ch), ["msg"], "never an empty sequence");
   assert.equal(plain.fit(ready), ready, "the own setup keeps the steps as they are");
 });
+
+test("with no sequence open (the New sequence sheet) nothing is locked: a click there never throws when each sequence runs as a campaign", () => {
+  for (const C of [sequences(true, true), sequences(true, false)]) assert.equal(C.locked(undefined), false);
+});
+
+test("the guide says dry run only when the messaging connection sends dry runs", () => {
+  const Kg = { ...K, ic: () => "" }, s = (people) => ({ fresh: true, ready: "Open to work", people, steps: [{ ch: "inv", ok: true }, { ch: "msg", ok: true }] });
+  assert.match(sequences(false).guide(Kg, s(0)), /Then it starts, in dry run/);
+  assert.match(sequences(false).guide(Kg, s(1)), /1 people, dry run/);
+  for (const live of [true, null]) {
+    const g = [0, 1].map((n) => sequences(live).guide(Kg, s(n))).join(" ");
+    assert.doesNotMatch(g, /dry run/, `live ${live}`);
+    assert.match(g, /Then it starts</);
+  }
+});
+
+test("the sending hours say Weekdays only while the rule Weekdays only is on", () => {
+  const Q = sequences(true);
+  assert.equal(Q.hours({}), "Weekdays, 09:00 to 17:00, Brussels time", "the rule's own default is on");
+  assert.equal(Q.hours({ rules: [true, true, true, false] }), "Weekdays, 09:00 to 17:00, Brussels time");
+  assert.equal(Q.hours({ rules: [true, false, true, false] }), "Every day, 09:00 to 17:00, Brussels time");
+});

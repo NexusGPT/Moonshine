@@ -26,7 +26,7 @@
      with no note) and messages only, no approval before each send, and the steps of a started sequence stay as they are. */
   const CMP = () => !!(window.APPSERVICE && window.APPSERVICE.campaigns);
   const kindsAt = i => CMP() ? (i ? ["msg"] : ["inv", "msg"]) : CHK;
-  const locked = s => CMP() && s.state !== "draft";
+  const locked = s => CMP() && !!s && s.state !== "draft"; /* no sequence open (the New sequence sheet): nothing is locked */
   const fitSteps = steps => { if (!CMP()) return steps; const f = steps.filter((x, i) => kindsAt(i ? 1 : 0).includes(x.ch) || (x.ch === "inv" && !i)).filter((x, i) => x.ch === "msg" || !i).map(x => x.ch === "inv" ? { ...x, b: "" } : x); return f.length ? f : [{ ch: "msg", d: 0, b: "Hello {first}, ", subj: "" }]; };
   const LOCKED = "A started sequence keeps its steps: duplicate it to change them";
   const VARS = [["first", "First name"], ["company", "Current company"], ["role", "Current role"], ["title", "Title of the need"], ["sector", "Sector of the client"], ["me", "Your first name"]];
@@ -133,6 +133,7 @@
     firstStep: () => firstStep(), /* what the screen says of step 1 once people are added */
     kinds: i => kindsAt(i), locked: s => locked(s), fit: steps => fitSteps(steps), /* the campaign mode's step kinds, locked steps, a new sequence's steps */
     done: (run, s, done) => doneLine(run, s, done), /* a person's steps done, from their records */
+    guide: (K, s) => guide(K, s), hours: s => hoursOf(s), /* a new sequence's guide, its sending hours */
   };
 
   /* ---------- state of the screen ---------- */
@@ -193,12 +194,15 @@
   /* the screen says "dry run" of a step to come only when the messaging connection sends dry runs (its live(), read at the start:
      words.js APPSERVICE.live false); sending for real, or not known: queued, the next run sends it */
   const dryRuns = () => !!window.APPSERVICE && window.APPSERVICE.live === false;
+  const dryNote = () => dryRuns() ? ", dry run" : "";
   const firstStep = () => dryRuns() ? `Step 1 goes ${plan(0).day.toLowerCase()} from ${plan(0).t} in dry run. Nothing is sent.` : `Queued: the next run sends step 1, ${plan(0).day.toLowerCase()} from ${plan(0).t}.`;
   /* a person's steps done, from their records: "dry run" only when every one of them was a dry run */
   const doneLine = (R, s, done) => { const n = s.steps.length, dr = Object.values(R.steps).every(x => x && x.dry === true) ? ", dry run" : "", at = Math.min(done, n - 1);
     return done >= n ? { at: n - 1, done: n, st: `Every step done${dr}`, tone: "good", ic: "check-check", next: "" } : { at, done, st: `Step ${done} done${dr}`, tone: "ink", ic: dr ? "flask-conical" : "check", next: s.steps[at].cond ? "When accepted" : `Day ${dayAt(s, at)}` }; };
   /* a rule of a sequence, each with its own default when the saved list is short (server/app/schedule/sequences.mjs ruleOn) */
   const ruleAt = (s, k) => Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : [true, true, true, false][k];
+  /* the sending hours of a sequence, as its rule "Weekdays only" has them */
+  const hoursOf = s => `${ruleAt(s, 1) ? "Weekdays" : "Every day"}, ${WIN[0]} to ${WIN[1]}, Brussels time`;
 
   /* what a person's run says, in words: who stopped it ("replied": the sequences job, on a reply), or why its next step waits (held,
      written by the sequences job, server/app/schedule/sequences.mjs: its own words, escaped) */
@@ -224,14 +228,14 @@
   function overview(K) {
     const S = Q.seqs.filter(s => s.state !== "draft" && s.state !== "archived" && !nCl(K, s)), sum = k => S.reduce((a, s) => a + s[k], 0), ppl = sum("people"), sent = sum("sent"), rep = sum("replied");
     const past = [6, 9, 4, 0, 0, 11, 8], next = [9, 7, 12, 5, 0, 0, 10], lab = ["27", "28", "29", "30", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], v = [...past, ...next], mx = Math.max(...v), W = 22, G = 10, H = 74;
-    const bars = v.map((x, i) => { const h = x ? Math.max(4, x / mx * H) : 2, X = i * (W + G); return `<g data-tip="${x} ${i < 7 ? "sent, dry run" : "planned"} · ${lab[i]} ${i < 4 ? "Nov" : "Dec"}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : lab[i]}</text></g>`; }).join("");
+    const bars = v.map((x, i) => { const h = x ? Math.max(4, x / mx * H) : 2, X = i * (W + G); return `<g data-tip="${x} ${i < 7 ? `sent${dryNote()}` : "planned"} · ${lab[i]} ${i < 4 ? "Nov" : "Dec"}"><rect x="${X}" y="${H - h}" width="${W}" height="${h}" rx="4" class="${i < 7 ? "p" : i === 7 ? "t" : "f"} ${x ? "" : "z"}"/><text x="${X + W / 2}" y="${H + 15}" class="${i === 7 ? "on" : ""}">${i === 7 ? "Today" : lab[i]}</text></g>`; }).join("");
     const k = (ic, l, n, x, t = "") => `<div class="o01sq-k"><span class="tile sm t-soft">${K.ic(ic)}</span><div><small>${l}</small><b class="num">${n}</b>${x ? `<em class="${t}">${x}</em>` : ""}</div></div>`;
     return `<section class="card o01sq-ov"><div class="o01sq-ks">
         ${k("users", "People", ppl, `in ${S.length} sequences`)}
-        ${k("send", "Steps sent", sent, "in 30 days, dry run")}
+        ${k("send", "Steps sent", sent, `in 30 days${dryNote()}`)}
         ${k("reply", K.esc(AW.stage(3)), rep, `${Math.round(rep / Math.max(1, ppl) * 100)}% of the people`, "up")}
         ${k("clock", "Due " + plan(0).day.toLowerCase(), 9, "next at " + plan(0).at)}</div>
-      <div class="o01sq-chart"><div class="o01sq-ch-h"><b>Steps per day</b><span class="sp"></span><span class="o01sq-lg"><i class="p"></i>Sent, dry run</span><span class="o01sq-lg"><i class="f"></i>Planned</span></div>
+      <div class="o01sq-chart"><div class="o01sq-ch-h"><b>Steps per day</b><span class="sp"></span><span class="o01sq-lg"><i class="p"></i>Sent${dryNote()}</span><span class="o01sq-lg"><i class="f"></i>Planned</span></div>
         <svg viewBox="0 0 ${v.length * (W + G) - G} ${H + 20}" preserveAspectRatio="none" class="o01sq-svg">${bars}</svg></div>
       <div class="o01sq-lim"><b>Your limits this week</b>
         ${[["user-plus", "Invitations", 38, 100], ["mail-plus", "Paid message credits", 112, 150], ["mail", `${window.APPSERVICE.emailHead}, per day`, 12, 150]].map(([ic, l, a, b]) => `<div class="o01sq-lr"><span>${K.ic(ic)}${l}</span><b class="num">${a}<small> of ${b}</small></b><i><u style="width:${a / b * 100}%"></u></i></div>`).join("")}</div></section>`;
@@ -265,7 +269,7 @@
     const n = s.steps.length, c = s.steps.filter(x => x.ok).length, added = s.people > 0;
     const part = (i, t, d, done, now) => `<div class="o01sq-gp ${done ? "done" : ""} ${now ? "now" : ""}"><i>${K.ic(done ? "check" : i)}</i><div><b>${t}</b><small>${d}</small></div></div>`;
     const next = c < n ? `<button class="btn pri sm" data-sq-step="${s.steps.findIndex(x => !x.ok)}">Check step ${s.steps.findIndex(x => !x.ok) + 1}${K.ic("arrow-right")}</button>` : added ? "" : `<button class="btn pri sm" data-sq-addp>${K.ic("user-plus")}Add people</button>`;
-    return `<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people, dry run` : "Then it starts, in dry run", added, c === n && !added)}<span class="sp"></span>${next}</section>`;
+    return `<section class="o01sq-guide">${part("layout-template", "Pick a start", `From "${K.esc(s.ready)}"`, true)}<span class="ln"></span>${part("eye", "Check each step", `${c} of ${n} checked`, c === n, c < n)}<span class="ln"></span>${part("user-plus", "Add people", added ? `${s.people} people${dryNote()}` : `Then it starts${dryRuns() ? ", in dry run" : ""}`, added, c === n && !added)}<span class="sp"></span>${next}</section>`;
   }
   function head(K, s) {
     const n = needOf(K, s);
@@ -275,14 +279,14 @@
   }
   function tabs(K, s) {
     return `<div class="o01sq-tabs"><div class="tabs"><button class="tab ${Q.tab === "steps" ? "on" : ""}" data-sq-tab="steps">Steps<span class="cnt">${s.steps.length}</span></button><button class="tab ${Q.tab === "people" ? "on" : ""}" data-sq-tab="people">People<span class="cnt">${s.people}</span></button><button class="tab ${Q.tab === "results" ? "on" : ""}" data-sq-tab="results">Results<span class="cnt">${Object.values(Q.D.runs[s.id] || {}).reduce((a, r) => a + Object.keys(r.steps || {}).length, 0)}</span></button></div>
-      <span class="sp"></span><span class="o01sq-rule">${K.ic("octagon-x")}Stops on a reply</span><span class="o01sq-rule">${K.ic("calendar-clock")}Weekdays, ${WIN[0]} to ${WIN[1]}, Brussels time</span></div>`;
+      <span class="sp"></span><span class="o01sq-rule">${K.ic("octagon-x")}Stops on a reply</span><span class="o01sq-rule">${K.ic("calendar-clock")}${hoursOf(s)}</span></div>`;
   }
   function timeline(K, s) {
     const v0 = vals(K, s, null);
     return `<div class="o01sq-tl">${s.steps.map((x, i) => `
       ${i ? `<div class="o01sq-wait"><span class="o01sq-wp">${K.ic("hourglass")}Wait <b class="num">${x.d} days</b>${x.cond ? `<em>${K.esc(x.cond.toLowerCase())}</em>` : ""}</span></div>` : ""}
       <article class="o01sq-st ${x.ok ? "ok" : ""}" data-sq-step="${i}"><div class="o01sq-sn" data-tip="Day ${dayAt(s, i)} · ${CH[x.ch].l}">${K.ic(CH[x.ch].ic)}</div>
-        <div class="o01sq-sc"><header>${chIc(K, x.ch, "md")}<div class="t"><b>${CH[x.ch].l}</b><small>Day ${dayAt(s, i)} · ${i ? "sent at " + WIN[0] : `sent when a person is added, on weekdays from ${WIN[0]} to ${WIN[1]}`}</small></div><span class="sp"></span>
+        <div class="o01sq-sc"><header>${chIc(K, x.ch, "md")}<div class="t"><b>${CH[x.ch].l}</b><small>Day ${dayAt(s, i)} · ${i ? "sent at " + WIN[0] : `sent when a person is added, ${ruleAt(s, 1) ? "on weekdays" : "every day"} from ${WIN[0]} to ${WIN[1]}`}</small></div><span class="sp"></span>
           ${s.people && !s.fresh ? `<span class="o01sq-sx num"><b>${Math.max(0, s.people - i * 3)}</b> sent<i></i><b>${i === 0 && x.ch === "inv" ? Math.round(s.people * .6) : Math.max(0, Math.round(s.replied / s.steps.length) + (i === 1 ? 1 : 0))}</b> ${i === 0 && x.ch === "inv" ? "accepted" : "replied"}</span>` : x.ok ? `<span class="pill t-good">${K.ic("check")}Checked</span>` : s.fresh ? `<span class="pill t-warn">${K.ic("eye")}To check</span>` : ""}
           <button class="btn sm" data-sq-prev="${i}">${K.ic("eye")}Preview</button><button class="btn sm" data-sq-step="${i}">${K.ic("pencil")}Edit</button></header>
           ${x.subj ? `<p class="o01sq-subj"><small>Subject</small>${rich(K, x.subj)}</p>` : ""}<div class="o01sq-body">${rich(K, x.b)}</div></div></article>`).join("")}
