@@ -74,7 +74,10 @@ const entrance = p =>
     ENTRANCE
   );
 
-test("J31: Welcome, sign in and sign out", async ({ page, app, repoCopy }) => {
+/** The fixtures this test uses. The runner's app and repoCopy reach a test untyped: partL2 and the first step check them.
+    @typedef {{ page: Page, app?: unknown, repoCopy?: unknown }} Fixtures */
+
+test("J31: Welcome, sign in and sign out", /** @param {Fixtures} f */ async ({ page, app, repoCopy }) => {
   test.setTimeout(240_000);
   const L2 = partL2(app);
   const st = { base: "", teamId: "", code: "" };
