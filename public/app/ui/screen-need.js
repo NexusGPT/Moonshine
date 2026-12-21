@@ -149,10 +149,6 @@ export function start() {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? `${+m[3]} ${MONS[+m[2] - 1]} ${m[1]}` : "";
     };
-    const copyDay = v => {
-      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
-      return m ? `${+m[3]} ${MONS[+m[2] - 1]} ${m[1]}` : "";
-    };
     const startOf = b => (b ? (b.start ? dayOf(b.start) || String(b.start) : b.startText || "Not stated") : "");
     const sinceOf = p => {
       const y = /^(\d{4})/.exec(String((p && p.bo && p.bo.since) || ""));
@@ -527,8 +523,8 @@ export function start() {
         t: l.title || "",
         c: (l.client && l.client.name) || "",
         team: l.team && !NOTEAM.test(l.team) ? String(l.team) : "",
-        d: copyDay(l.received),
-        ad: copyDay(l.answerDue),
+        d: dayOf(l.received),
+        ad: dayOf(l.answerDue),
         place: l.place || null
       };
     };
@@ -952,6 +948,8 @@ export function start() {
 
     /* ---------------- one need ---------------- */
     const Q = {
+      tab: "",
+      tabAuto: false,
       step: null,
       open: false,
       person: null,
@@ -3502,7 +3500,7 @@ export function start() {
       v == null
         ? ""
         : CL[k][2]
-          ? copyDay(v) || String(v)
+          ? dayOf(v) || String(v)
           : k === "contact" && typeof v === "object"
             ? v.name || ""
             : String(v);
@@ -4255,6 +4253,7 @@ export function start() {
       if (!nw) return false;
       Q.scroll[Q.tab] = sc ? sc.scrollTop : 0;
       Q.tab = t;
+      Q.tabAuto = false;
       foldView(
         root,
         t === "searches" && NSX() && NSX().fold()
@@ -4928,19 +4927,20 @@ export function start() {
           Q.scroll = Q.scroll || {};
           Q.cnt = Q.cnt || {};
           Q.rq = Q.rq || { st: "idle", list: [], q: "", shown: [] };
+          const filled = peopleCount(n) > 0 || peopleComing(X, n);
           if (Q.tabNeed !== nk) {
             Q.tabNeed = nk;
-            Q.tab = TABS.some(x => x[0] === ut)
-              ? ut
-              : peopleCount(n) > 0 || peopleComing(X, n)
-                ? "people"
-                : "brief"; /* a need with people, or with people on their way from a run, opens on its ranked table; an empty need on its Brief, the ways to start */
+            /* a need with people, or with people on their way from a run, opens on its ranked table; an empty need on its Brief, the ways to start.
+             A tab the page picks (not the address's, not a click) follows the need until the person picks one: tabAuto */
+            Q.tabAuto = !TABS.some(x => x[0] === ut);
+            Q.tab = !Q.tabAuto ? ut : filled ? "people" : "brief";
             Q.scroll = {};
             Q.filled = null;
             Q.undo = null;
             Q.viewer = false;
             Q.rq = { st: "idle", list: [], q: "", shown: [] };
           } else if (!TABS.some(x => x[0] === Q.tab)) Q.tab = "brief";
+          else if (Q.tabAuto && Q.tab === "brief" && filled) Q.tab = "people"; /* people came after it */
         }
         if (!(Q.ncEl && Q.ncEl.isConnected) && O01CW)
           Object.assign(CWN(), { st: "edit", props: [], reason: "" }); /* a new visit: nothing open by itself */
