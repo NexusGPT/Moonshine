@@ -716,6 +716,30 @@ test("a person the rules of contact refuse, or with a {variable} with no value, 
   assert.equal(runOf(db, "roster-3").held, "no value for {first}");
 });
 
+test("a person the campaign does not take is held with the campaign's own reason: said no stops them for good; another campaign is asked again a day later; any other refusal waits until the sequence or the person changes", async () => {
+  const p = (n, extra = {}) => ({ ...YSOLDE, id: `roster-${n}`, linkedin: `https://www.linkedin.com/in/inv-skip-${n}`, ...extra });
+  const people = [p(1), p(2), p(3), p(4)], why = { 1: "said-no", 2: "in-another-campaign", 3: "text-refused", 4: "some-new-reason" };
+  const db = campaignWorld({}, {}, people), S = service();
+  S.addPeople = async (x) => { S.asked.push(["addPeople", x]); return { added: [], skipped: x.people.map((y) => ({ person: y.person, reason: why[y.person.slice(-1)] })) }; };
+  const asked = () => S.asked.filter(([fn]) => fn === "addPeople").flatMap(([, x]) => x.people.map((y) => y.person.slice(-1)));
+  await run(db, S);
+  assert.deepEqual(asked(), ["1", "2", "3", "4"]);
+  assert.deepEqual([runOf(db, "roster-1").stopped, runOf(db, "roster-1").held], ["said no", undefined], "said no: stopped, as the screen draws it");
+  assert.equal(runOf(db, "roster-2").held, "in another campaign of the team: asked again once a day");
+  assert.equal(runOf(db, "roster-3").held, "the campaign refused the text filled in for them: change the sequence's words");
+  assert.equal(runOf(db, "roster-4").held, "the campaign did not take them (some-new-reason): asked again once a day");
+  S.asked.length = 0;
+  await run(db, S);
+  assert.deepEqual(asked(), [], "the same day, nobody is asked again");
+  S.asked.length = 0;
+  await run(db, S, new Date(WEDNESDAY.getTime() + 864e5));
+  assert.deepEqual(asked(), ["2", "4"], "a day later, only the refusals that can change by themselves; said no never");
+  S.asked.length = 0;
+  const d = db.doc("data").d; d.people.find((x) => x.id === "roster-3").firstName = "Ysoldé";
+  await run(db, S, new Date(WEDNESDAY.getTime() + 2 * 864e5));
+  assert.deepEqual(asked(), ["2", "3", "4"], "the person's values changed: asked again");
+});
+
 test("a campaign stays on the account it was started from: another owner, the owner's account signed in again as another, or disconnected, pauses it and adds nobody", async () => {
   const second = { ...YSOLDE, id: "roster-2", linkedin: "https://www.linkedin.com/in/inv-second-person" };
   const OTHER = { "user-2": { id: "member-2", name: "Joris Malden", accounts: [{ ...LINE("LinkedIn", "acc-li-2"), memberId: "member-2" }] } };

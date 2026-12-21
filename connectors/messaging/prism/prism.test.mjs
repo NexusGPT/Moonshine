@@ -112,6 +112,14 @@ test("one Prism client for both connectors, in connectors/_lib: neither imports 
     (e) => e.message === "the people search refused the key: it is wrong or revoked");
 });
 
+test("addPeople: the service's reasons for not adding someone become the contract's words; a reason it adds later goes as it is", async () => {
+  const reasons = ["recipient_opted_out", "in_another_campaign", "missing_variables", "text_refused", "invalid_person", "brand_new_reason"];
+  const people = reasons.map((r) => `https://www.linkedin.com/in/inv-${r.replaceAll("_", "-")}`);
+  routes({ "POST /campaigns/cmp_1/people": () => [201, { added: [], skipped: people.map((person, i) => ({ person, reason: reasons[i] })) }] });
+  const out = await live().addPeople({ campaignId: "cmp_1", people: people.map((person) => ({ person })) });
+  assert.deepEqual(out.skipped.map((x) => x.reason), ["said-no", "in-another-campaign", "missing-values", "text-refused", "not-a-profile", "brand_new_reason"]);
+});
+
 test("errors: the service's refusals become the contract's words, naming the messaging service", async () => {
   const hello = { channel: "network", to: TO, text: "Invented hello.", account: "acc_1" };
   routes({ "GET /accounts/acc_1": () => [401, { error: { code: "unauthorized", message: "bad key", request_id: "req_1" } }] });

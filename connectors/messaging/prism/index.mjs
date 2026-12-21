@@ -84,6 +84,10 @@ const STATE_OF = {
   disconnected: ["not connected", "the account was removed at the messaging service"],
 };
 const NO_KEY = `no key: type the key on Connections, or set ${KEY_VAR} on the server`;
+/* the service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
+   a reason it adds later goes as it is */
+const SKIP_OF = { recipient_opted_out: "said-no", opted_out: "said-no", in_another_campaign: "in-another-campaign", missing_variables: "missing-values",
+  text_refused: "text-refused", invalid_person: "not-a-profile", already_in_campaign: "already-in" };
 /* a person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
    or ended for another reason */
 const PERSON_OF = {
@@ -332,11 +336,11 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!live()) return dryRun();
       const r = await call("POST", `/campaigns/${enc(campaignId)}/people`, { people: ok.map((p) => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) })) });
       const added = list({ data: r.added }).map((a) => ({ id: a.id, person: a.person }));
-      const skipped = list({ data: r.skipped }).map((x) => ({ person: x.person, reason: x.reason }));
+      const skipped = list({ data: r.skipped }).map((x) => ({ person: x.person, reason: SKIP_OF[x.reason] ?? x.reason }));
       /* asked again after an answer that was lost: the people it took then are read back, with their ids */
-      if (skipped.some((x) => x.reason === "already_in_campaign")) {
+      if (skipped.some((x) => x.reason === "already-in")) {
         for (const x of await every(`/campaigns/${enc(campaignId)}/people`)) {
-          const k = skipped.findIndex((y) => y.reason === "already_in_campaign" && y.person === x?.person);
+          const k = skipped.findIndex((y) => y.reason === "already-in" && y.person === x?.person);
           if (k >= 0 && filled(x.id)) { added.push({ id: x.id, person: x.person }); skipped.splice(k, 1); }
         }
       }

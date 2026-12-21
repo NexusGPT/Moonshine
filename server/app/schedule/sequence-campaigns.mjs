@@ -20,7 +20,9 @@
         asked, and the campaign tagged with its sequence), a paused campaign is resumed, and each person wanted who is not in
         it at all joins with the values of the steps' {variables}; one who ended in it (finished, replied, said no, taken
         out) never joins again. A person stays out, held with why, who was reached by this sequence through the own setup,
-        contacted by another sequence in 90 days, or lacks a value.
+        contacted by another sequence in 90 days, or lacks a value. One the campaign did not take is held with its own reason
+        (SKIPPED): one who said no is stopped for good; a refusal that can change by itself is asked again a day later; any
+        other waits until the sequence or the person's values change.
    Right before a campaign starts, resumes or takes people, the sequence, its need and its owner's account are read again.
    The campaign's record, runs[<sequence>][CAMPAIGN] (the server's own: a page never writes runs, routes/v3/state.mjs, and
    CAMPAIGN is no person id), keeps its id, the owner and account it was asked from, the connector that made it (by) and
@@ -46,6 +48,19 @@ const ZONE = "Europe/Brussels";
 const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 const NOT_TAKEN = { out: "an e-mail", inm: "a paid message" };
 const OFF = "real sending is off: the campaign starts once it is on";
+const DAY_MS = 864e5;
+/* why the campaign did not take a person (addPeople's skipped reason, the contract's words: docs/connectors/messaging.md):
+   its own plain words; stop: they said no, so they are stopped and never asked again; again: it can change by itself, so they
+   are asked again a day later. Any other reason waits until the sequence or the person changes (the run keeps it on their
+   record as refused, with what it was asked from). A reason not named here is asked again a day later, with its words. */
+const SKIPPED = {
+  "said-no": { stop: "said no" },
+  "in-another-campaign": { why: "in another campaign of the team: asked again once a day", again: true },
+  "missing-values": { why: "the campaign found a value of the steps' {variables} empty for them" },
+  "text-refused": { why: "the campaign refused the text filled in for them: change the sequence's words" },
+  "not-a-profile": { why: "the campaign could not read their profile link" },
+  "already-in": { why: "the campaign says they are in it already" },
+};
 const CLIENT_SQL = `select c.name from crm_opportunity o join crm_company c on c.crm_id = o.company_id and c.removed_at is null
   where o.crm_id = $1 and o.removed_at is null`;
 const LOG = "[app:schedule] sequences as campaigns:";
@@ -285,11 +300,14 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
        90 days, with the values of the steps' {variables} */
     const used = [...new Set(h.steps.flatMap((x) => (x.text ?? "").match(/\{\w+\}/g) ?? []))].map((v) => v.slice(1, -1));
     const sector = await sectorOf(db, h.need), joining = [];
+    /* what a join is asked from: a refusal kept with it waits until the sequence or the person's values change */
+    const askedOf = (to, variables) => keyOf(madeFrom(s), to, variables);
+    const refusedOf = (r, to, variables) => { const f = own(r, "refused"); return f && f.of === askedOf(to, variables) && (!f.again || now - Date.parse(f.at) < DAY_MS) ? f.why : null; };
     for (const w of going) {
-      const values = valuesOf(w.p, h.need, sector, h.owner), missing = used.filter((k) => !values[k]);
+      const values = valuesOf(w.p, h.need, sector, h.owner), missing = used.filter((k) => !values[k]), variables = Object.fromEntries(used.map((k) => [k, values[k]]));
       const x = reachedBy(runOf(w.id)) ? "already contacted by this sequence" : ruleOn(s, 2) && contactedElsewhere(D0, { seq, person: w.id, to: w.to }, now) ? ELSEWHERE
-        : missing.length ? `no value for ${missing.map((k) => `{${k}}`).join(", ")}` : null;
-      if (x) hold(w.id, x); else joining.push({ ...w, variables: Object.fromEntries(used.map((k) => [k, values[k]])) });
+        : missing.length ? `no value for ${missing.map((k) => `{${k}}`).join(", ")}` : refusedOf(runOf(w.id), w.to, variables);
+      if (x) hold(w.id, x); else joining.push({ ...w, variables });
     }
     await save(db, s.id, holds);
     holds.clear();
@@ -344,8 +362,12 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
       const r = await messaging.addPeople({ campaignId: rec.campaign, people: go.map(({ to, variables }) => ({ person: to, ...(Object.keys(variables).length ? { variables } : {}) })) });
       for (const j of go) {
         const a = (r.added ?? []).find((x) => handleOfValue(x.person) === handleOfValue(j.to));
-        if (a) { holds.set(j.id, { enrolment: a.id ?? null, to: j.to, joinedOn: now.toISOString(), held: null }); n.joined++; }
-        else { const k = (r.skipped ?? []).find((x) => handleOfValue(x.person) === handleOfValue(j.to)); console.log(`${LOG} ${seq} ${j.id} not taken: ${k?.reason ?? "no answer"}`); hold(j.id, "the campaign did not take them"); }
+        if (a) { holds.set(j.id, { enrolment: a.id ?? null, to: j.to, joinedOn: now.toISOString(), held: null, refused: null }); n.joined++; continue; }
+        const k = (r.skipped ?? []).find((x) => handleOfValue(x.person) === handleOfValue(j.to)), m = Object.hasOwn(SKIPPED, k?.reason ?? "") ? SKIPPED[k.reason] : null;
+        console.log(`${LOG} ${seq} ${j.id} not taken: ${k?.reason ?? "no answer"}`);
+        if (m?.stop) { holds.set(j.id, { stopped: m.stop, held: null, refused: null }); n.held++; continue; }
+        const why = m?.why ?? `the campaign did not take them${k?.reason ? ` (${String(k.reason).slice(0, 80)})` : ""}: asked again once a day`;
+        holds.set(j.id, { held: why, refused: { why, at: now.toISOString(), of: askedOf(j.to, j.variables), ...(m && !m.again ? {} : { again: true }) } }); n.held++;
       }
     }
     return save(db, seq, holds);
