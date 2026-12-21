@@ -19,7 +19,8 @@
    { v: 3, source, userId, startedAt, at, criteria, query, exclude, next, status: running|done|stopped|failed, taken, total, found, max,
    pages, docs, ids, error, idle, budgetStop?, reason?, by?, notSearched?, filtered?, leftOutBy?, waits?, retryAt? }. Each page is asked
    with the key "page-<runId>-<pages read>" (RUN_PARTS key): the same until that page is read, so a page whose answer was lost, or
-   whose search was still running when its reading failed, is asked again with the same key and paid once. by "criteria": the run started on a connector with
+   whose search was still running when its reading failed, is asked again with the same key and paid once. A page that waits keeps its
+   size (pageSize) for its retries, so the same key always goes with the same body; it is let go once the page is read. by "criteria": the run started on a connector with
    searchCriteria() and reads its pages through it (searchPageOf), from the criteria; otherwise through search() and the query.
    next is what the connector named: a page number or its own cursor text, kept here, so a run goes on after a restart and each run
    on its own chain. Each page is asked with exclude, the ids the run holds or was given to leave out, and size, the room left (the
@@ -214,14 +215,16 @@ async function advance(ctx, pc, run, pages, id) {
        asked, until it is read. An answer that was lost, or a search still running when its reading failed, is answered by the same key
        with the same search, so the page is paid once. A run never written is never asked again (its press is answered by the click key). */
     const key = `page-${id}-${run.pages || 0}`;
+    /* the page's size as it was first asked, on its retries too: the same key with another body (max raised meanwhile) is refused */
+    const size = Number.isInteger(run.pageSize) ? run.pageSize : run.max - run.taken;
     let r;
-    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size: run.max - run.taken, key }); } catch (err) {
+    try { r = await searchPageOf(pc, { criteria: run.criteria, query: run.query, page: run.next, criteriaFirst: run.by === "criteria", exclude: [...seen], size, key }); } catch (err) {
       const f = failOf(err), busy = err?.name === "ConnectorError" && err.code === "busy";
       console.error(`${LOG} run=${id} page ${run.next} answered ${busy ? "busy" : f.code}`);
-      if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) { run.retryAt = new Date(Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)).toISOString(); break; }
+      if (busy && (run.waits = (run.waits || 0) + 1) < RUN_WAITS) { run.pageSize = size; run.retryAt = new Date(Date.now() + (Number.isFinite(err.retryAfter) && err.retryAfter >= 0 ? err.retryAfter * 1000 : WAIT.busyMs)).toISOString(); break; }
       run.status = "failed"; run.error = busy ? BUSY_END : f.message; if (f.outOfCredits) run.outOfCredits = true; break;
     }
-    delete run.waits; delete run.retryAt;
+    delete run.waits; delete run.retryAt; delete run.pageSize;
     try { await recordUsage(ctx.db, { at: new Date(t0).toISOString(), userId: run.userId, vendor: pc.name, size: r.people.length, profiles: r.people.length, total: r.total, status: 200, ms: Date.now() - t0 }); }
     catch (err) { console.error(`${LOG} run=${id} usage record not written: ${logSafe(err?.message ?? err)}`); }
     run.pages = (run.pages || 0) + 1;

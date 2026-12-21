@@ -202,3 +202,19 @@ test("a page whose search is still running when its reading fails stays the run'
     assert.equal(asks[0].idem, asks[1].idem, "the same key: the service answers the search it started, never a second one");
   } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
 });
+
+test("a page whose reading failed keeps its body for its retries: with max raised meanwhile, the retry asks the same size with the same key, so the service answers the same search", async () => {
+  const page = S.recorded("search-page1.json"), running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.script.push({ status: 202, body: running }, { drop: true }, { drop: true });
+  const wait = RUN.WAIT.busyMs; RUN.WAIT.busyMs = 0;
+  try {
+    const a = await startRun({ max: 3 });
+    assert.equal(a.status, "running");
+    S.script.push({ status: 200, body: page });
+    await call("POST", "/api/v3/people-search/run", { runId: a.runId, max: 10 });
+    const [p1, p2] = posts();
+    assert.deepEqual([p2.idem, p2.body], [p1.idem, p1.body], "the same key with the same body: never a key the service refuses as reused");
+    assert.equal((await kept(a.runId)).pageSize, undefined, "the page's size is let go once the page is read");
+  } finally { RUN.WAIT.busyMs = wait; S.script.length = 0; }
+});
+
