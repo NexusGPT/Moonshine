@@ -72,7 +72,10 @@ export const needTextSchema = z
 /** A field an AI step takes whole: an object or a list, at most LIMITS.jsonChars characters as JSON. */
 export function jsonFieldSchema(field, kind) {
   const required = `${field} is required (${kind === "array" ? "a list" : "an object"})`;
-  const whole = kind === "array" ? z.array(z.unknown(), { error: required }) : z.record(z.string(), z.unknown(), { error: required });
+  const whole =
+    kind === "array"
+      ? z.array(z.unknown(), { error: required })
+      : z.record(z.string(), z.unknown(), { error: required });
   return whole.refine(v => JSON.stringify(v).length <= LIMITS.jsonChars, {
     error: `${field} is at most ${LIMITS.jsonChars} characters as JSON`
   });

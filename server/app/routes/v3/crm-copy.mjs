@@ -115,7 +115,11 @@ export const logosBodySchema = z
 export const fileTextBodySchema = z.preprocess(
   objectOf,
   z.object({
-    id: z.unknown().optional().transform(parseFileId).refine(Boolean, { error: "id is the 16 hex characters of a kept file" })
+    id: z
+      .unknown()
+      .optional()
+      .transform(parseFileId)
+      .refine(Boolean, { error: "id is the 16 hex characters of a kept file" })
   })
 );
 

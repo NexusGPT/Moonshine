@@ -249,7 +249,9 @@ export const writeMessageBodySchema = z.preprocess(
     person: jsonFieldSchema("person", "object"),
     need: z
       .unknown()
-      .refine(n => n == null || JSON.stringify(n).length <= 60000, { error: "need is at most 60000 characters as JSON" })
+      .refine(n => n == null || JSON.stringify(n).length <= 60000, {
+        error: "need is at most 60000 characters as JSON"
+      })
       .optional(),
     language: z.enum(WRITE_LANGUAGES, { error: 'language is "en", "fr" or "nl"' }).nullish()
   })

@@ -24,11 +24,21 @@ test("bodyOf answers the parsed body, or fails invalid with the schema's message
   const S = z.object({ name: z.string({ error: "name is a text" }) });
   assert.deepEqual(await bodyOf(ctxOf({ name: "Ada" }), S), { name: "Ada" });
   assert.deepEqual(await refusal(S, { name: 7 }), ["invalid", "name is a text", "name"]);
-  const N = z.object({ need: z.object({ title: z.string({ error: "a title" }), list: z.array(z.string({ error: "a text" })) }) });
+  const N = z.object({
+    need: z.object({ title: z.string({ error: "a title" }), list: z.array(z.string({ error: "a text" })) })
+  });
   assert.deepEqual(await refusal(N, { need: { title: 1, list: [] } }), ["invalid", "a title", "need.title"]);
-  assert.deepEqual(await refusal(N, { need: { title: "t", list: ["a", 2] } }), ["invalid", "a text", "need.list"], "the field stops at the list");
+  assert.deepEqual(
+    await refusal(N, { need: { title: "t", list: ["a", 2] } }),
+    ["invalid", "a text", "need.list"],
+    "the field stops at the list"
+  );
   const K = z.strictObject({ key: z.string().optional() }, { error: "send the key alone" });
-  assert.deepEqual(await refusal(K, { key: "k", url: "x", at: 1 }), ["invalid", "send the key alone", "url"], "an unknown key names itself");
+  assert.deepEqual(
+    await refusal(K, { key: "k", url: "x", at: 1 }),
+    ["invalid", "send the key alone", "url"],
+    "an unknown key names itself"
+  );
 });
 
 test("objectOf reads a body that is not an object as an empty object", () => {

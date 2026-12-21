@@ -63,10 +63,12 @@ async function caller(ctx) {
 /** The body of read-search: the sentence as typed (it is cut out of the answer as typed, trimmed and escaped). */
 export const readSearchBodySchema = z.preprocess(
   objectOf,
-  z.object({ sentence: z
-  .string({ error: "sentence is required: a text of 1 to 1000 characters" })
-  .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
-  .refine(s => s.trim().length <= SENTENCE_MAX, { error: `sentence is at most ${SENTENCE_MAX} characters` }) })
+  z.object({
+    sentence: z
+      .string({ error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim().length <= SENTENCE_MAX, { error: `sentence is at most ${SENTENCE_MAX} characters` })
+  })
 );
 /** @typedef {z.infer<typeof readSearchBodySchema>} ReadSearchBody */
 

@@ -171,13 +171,11 @@ const applicationBodySchema = z.looseObject({
 });
 
 /** The body of the inbox route: a reply to read, or an application to fit. */
-export const inboxBodySchema = z
-  .custom(isObj, { error: "the body is an object" })
-  .pipe(
-    z.discriminatedUnion("kind", [replyBodySchema, applicationBodySchema], {
-      error: 'kind is "reply" or "application"'
-    })
-  );
+export const inboxBodySchema = z.custom(isObj, { error: "the body is an object" }).pipe(
+  z.discriminatedUnion("kind", [replyBodySchema, applicationBodySchema], {
+    error: 'kind is "reply" or "application"'
+  })
+);
 /** @typedef {z.infer<typeof inboxBodySchema>} InboxBody */
 
 /** The step's input: only these six fields. */

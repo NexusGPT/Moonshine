@@ -26,9 +26,12 @@ export const writeSearchBodySchema = z.preprocess(
   objectOf,
   z.object({
     sentence: z
-  .string({ error: "sentence is required: a text of 1 to 1000 characters" })
-  .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
-  .refine(s => s.trim().length <= WRITE_SENTENCE_MAX, { error: `sentence is at most ${WRITE_SENTENCE_MAX} characters` }).transform(s => s.trim())
+      .string({ error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim().length <= WRITE_SENTENCE_MAX, {
+        error: `sentence is at most ${WRITE_SENTENCE_MAX} characters`
+      })
+      .transform(s => s.trim())
   })
 );
 /** @typedef {z.infer<typeof writeSearchBodySchema>} WriteSearchBody */

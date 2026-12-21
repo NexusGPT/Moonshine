@@ -59,7 +59,9 @@ export const RULES = [
       const lines = t.split("\n");
       return lines.reduce((n, l, i) => {
         const reads = count(l, /\breadJson\(\)/g);
-        const parsed = /\bbodyOf\(|\bparseActionInput\(|\bparseWith\(|\.safeParse\(|\.parse\(/.test(lines.slice(i, i + 8).join("\n"));
+        const parsed = /\bbodyOf\(|\bparseActionInput\(|\bparseWith\(|\.safeParse\(|\.parse\(/.test(
+          lines.slice(i, i + 8).join("\n")
+        );
         return n + (parsed ? 0 : reads);
       }, 0);
     }
