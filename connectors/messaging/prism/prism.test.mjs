@@ -157,6 +157,19 @@ test("signInLink and readSignInLink: the member's name, the account to sign in a
   assert.deepEqual(await c.readSignInLink({ id: "cnl_1" }), { state: "used", accountId: "acc_7" });
 });
 
+test("events: an account signed in through a sign-in link names that link (its connect_link_id), so the core finds the member's row after a restart", async () => {
+  routes({
+    "GET /events": () => [200, { data: [
+      { id: "evt_5", type: "account.connected", created_at: "2026-12-18T10:05:00.000Z", data: { id: "acc_9", connect_link_id: "cnl_4", name: "member-lena" } },
+      { id: "evt_6", type: "account.connected", created_at: "2026-12-18T10:06:00.000Z", data: { id: "acc_8" } },
+    ], has_more: false }],
+    "GET /accounts/acc_9": () => [200, ACC("acc_9")], "GET /accounts/acc_8": () => [200, ACC("acc_8")],
+  });
+  const out = await live().events({});
+  assert.ok(contract.functions.events.output.safeParse(out).success, JSON.stringify(out));
+  assert.deepEqual(out.events.map((e) => [e.type, e.accountId, e.state, e.linkId ?? null]), [["account", "acc_9", "connected", "cnl_4"], ["account", "acc_8", "connected", null]]);
+});
+
 test("events: a reply with its sender's address, an account's state now, anything else as other; the cursor goes on", async () => {
   const thread = (last) => [200, { id: "thr_1", account_id: "acc_1", participant: { name: "Ines Vandaal", profile_url: "https://www.linkedin.com/in/ACoAAinvented", member_id: "ACoAAinvented", person: "ines-vandaal-invented" },
     last_message: last, updated_at: "2026-12-18T10:00:00.000Z" }];

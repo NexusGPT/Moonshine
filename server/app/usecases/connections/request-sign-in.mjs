@@ -10,7 +10,12 @@
    messaging.mjs): no variable of Unipile and no public address are needed, as no address is called back. The link is the connector's, named
    with the member (and the row's account, to sign it in again); after the answer it is read every POLL_MS until it is
    used or expires, and a used link stores its account on the row and marks it connected (apply-state-report.mjs), as
-   the callback does. That watch is `watched` of the answer: it never throws. */
+   the callback does. That watch is `watched` of the answer: it never throws.
+   The watch lives in memory only, so the link's id is also kept on the server until it is used or expires (PENDING_KEY:
+   { <link id>: { connectionId, memberId, expiresAt } }, no URL). A sign-in finished while the server restarted is still
+   applied: by the messaging events job, which reads each kept link once a run (resumeSignIns) and applies an account event
+   that names its link (linkUsed); and by the next press of Connect, which reads the row's kept links first, so a used one
+   gives the row its account and the new link signs that account in again instead of making a second one. */
 
 import { randomUUID } from "node:crypto";
 import { LINE_OF, LOG, NOTIFY_PATH, PUBLIC_URL_VAR } from "./constants.mjs";
@@ -26,6 +31,13 @@ export const POLL_MS = 5000;
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms).unref());
 
 const OWN_ROWS_SQL = "select * from connection where member_id = $1 order by id";
+const ROW_SQL = "select * from connection where id = $1";
+export const PENDING_KEY = "@server/sign-in-links";
+const PENDING_READ = "select value, updated_at::text as at from app_state where key = $1";
+const PENDING_ADD = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'sign-in')
+  on conflict (key) do update set value = app_state.value || excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
+const PENDING_DROP = "update app_state set value = value - $2::text, updated_at = now() where key = $1";
+const stamp = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const INSERT_SQL = `insert into connection (id, member_id, provider, product, provider_account_id, state, last_sync_at, last_test_at,
   recruiter_contract, inmail_credits_left, sample) values ($1, $2, $3, $4, null, 'not connected', null, null, null, null, false)
   returning *`;
@@ -56,8 +68,12 @@ export async function requestSignIn(db, { memberId, product, origin, now = new D
   if (created) publish(memberId, { event: "connection.changed", payload: { connectionId: row.id, state: row.state } });
 
   if (hosted) {
-    const kind = row.messagingAccountId ? "reconnect" : "create";
-    const link = await hosted.signInLink({ member: memberId, ...(row.messagingAccountId ? { accountId: row.messagingAccountId } : {}) });
+    /* a link of this row used while no watch ran (a restart): its account first, so this link signs it in again */
+    await resumeSignIns(db, hosted, { publish, now, connectionId: row.id });
+    const cur = (await db.query(ROW_SQL, [row.id])).rows[0] ?? row;
+    const kind = cur.messagingAccountId ? "reconnect" : "create";
+    const link = await hosted.signInLink({ member: memberId, ...(cur.messagingAccountId ? { accountId: cur.messagingAccountId } : {}) });
+    await db.query(PENDING_ADD, [PENDING_KEY, JSON.stringify({ [link.id]: { connectionId: row.id, memberId, expiresAt: link.expiresAt } })]);
     const watched = watchLink(db, { hosted, link, row, now, wait }, publish)
       .catch((err) => { console.error(`${LOG} sign-in link connection=${row.id}: ${err?.code ?? err?.name ?? "error"}`); return null; });
     return { connectionId: row.id, created, link: { url: link.url, expiresAt: link.expiresAt, kind, product }, watched };
@@ -75,20 +91,55 @@ export async function requestSignIn(db, { memberId, product, origin, now = new D
   return { connectionId: row.id, created, link };
 }
 
+/** A used link: its row takes the account and is connected, and the link is no longer kept. */
+async function connectRow(db, { linkId, connectionId, memberId, accountId, at }, publish) {
+  const out = await applyStateReport(db, { connectionId, storeAccountId: accountId, state: "connected", reason: null, at, expectMemberId: memberId }, { publish });
+  await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
+  return out;
+}
+async function pendingLinks(db) {
+  const v = (await db.query(PENDING_READ, [PENDING_KEY])).rows[0]?.value;
+  return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+}
+
+/** An account event that names the link it was signed in with: that link's row is connected. Null when no kept link has the id. */
+export async function linkUsed(db, { linkId, accountId, at }, { publish }) {
+  const p = (await pendingLinks(db))[linkId];
+  return p ? connectRow(db, { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId, at }, publish) : null;
+}
+
+/** The kept links (of one row, when connectionId is given), each read once: a used one is applied, an expired or unknown one
+    is let go, a pending one stays. A read that fails leaves it for the next time. Answers the rows connected; never throws. */
+export async function resumeSignIns(db, hosted, { publish, now = new Date(), connectionId = null }) {
+  let n = 0;
+  try {
+    for (const [linkId, p] of Object.entries(await pendingLinks(db))) {
+      if (connectionId && p?.connectionId !== connectionId) continue;
+      let read;
+      try { read = await hosted.readSignInLink({ id: linkId }); } catch (err) { if (err?.code !== "not-found") continue; read = { state: "expired" }; }
+      if (read.state === "used" && read.accountId) n += (await connectRow(db, { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId: read.accountId, at: stamp(now) }, publish)).changed.length;
+      else if (read.state === "expired" || !(Date.parse(p?.expiresAt) > now.getTime())) await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
+    }
+  } catch (err) {
+    console.error(`${LOG} kept sign-in links: ${err?.code ?? err?.name ?? "error"}`);
+  }
+  return n;
+}
+
 /** Reads the link until it is used (the row takes its account and is connected) or expires; a read that fails is tried again. */
 async function watchLink(db, { hosted, link, row, now, wait }, publish) {
   const tries = Math.max(1, Math.ceil((Date.parse(link.expiresAt) - now.getTime()) / POLL_MS) + 1 || 1);
+  const done = () => db.query(PENDING_DROP, [PENDING_KEY, link.id]).then(() => null);
   for (let i = 0; i < tries; i++) {
     await wait(POLL_MS);
     let read;
     try { read = await hosted.readSignInLink({ id: link.id }); } catch (err) {
-      if (err?.code === "not-found") return null;
+      if (err?.code === "not-found") return done();
       continue;
     }
-    if (read.state === "expired") return null;
+    if (read.state === "expired") return done();
     if (read.state !== "used" || !read.accountId) continue;
-    const at = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
-    return applyStateReport(db, { connectionId: row.id, storeAccountId: read.accountId, state: "connected", reason: null, at, expectMemberId: row.memberId }, { publish });
+    return connectRow(db, { linkId: link.id, connectionId: row.id, memberId: row.memberId, accountId: read.accountId, at: stamp(new Date()) }, publish);
   }
   return null;
 }

@@ -27,7 +27,7 @@ export const event = z.discriminatedUnion("type", [
   z.object({ id, at: isoTime, type: z.literal("reply"), accountId: id, threadId: id, messageId: id,
     from: z.object({ name: z.string().nullable(), profileUrl: z.string().nullable() }).strict(), text: z.string(), optOut: z.boolean() }).strict(),
   z.object({ id, at: isoTime, type: z.literal("account"), accountId: id,
-    state: z.enum(["connected", "not connected", "stopped", "out of date"]), reason: z.string().nullable() }).strict(),
+    state: z.enum(["connected", "not connected", "stopped", "out of date"]), reason: z.string().nullable(), linkId: id.optional() }).strict(),
   z.object({ id, at: isoTime, type: z.literal("reply-unread"), accountId: id, threadId: id, messageId: id,
     from: z.object({ name: z.string().nullable(), profileUrl: z.string().nullable() }).strict() }).strict(),
   z.object({ id, at: isoTime, type: z.literal("campaign-person"), campaignId: id, personId: id, done: z.number().int().min(0),

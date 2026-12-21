@@ -4,7 +4,7 @@ export { readConnections } from "./read-connections.mjs";
 export { readConnectSignin } from "./read-connect-signin.mjs";
 export { readConnectionsTeam } from "./read-connections-team.mjs";
 export { readConnectionHistory } from "./read-connection-history.mjs";
-export { requestSignIn, signsInItself } from "./request-sign-in.mjs";
+export { requestSignIn, signsInItself, resumeSignIns, linkUsed } from "./request-sign-in.mjs";
 export { applyStateReport } from "./apply-state-report.mjs";
 export { testConnection } from "./test-connection.mjs";
 export { startHourlyTest, hourlyTestJob } from "./hourly-test-job.mjs";

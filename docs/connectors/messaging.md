@@ -76,7 +76,7 @@ optional: one page of what happened after the event `after`, oldest first; `afte
 
 - input: `{ after: text (optional) }`
 - answer: `{ events: array of event, after: text or null, more: true or false }`
-- an event: `{ id, at, type: "reply", accountId, threadId, messageId, from: { name, profileUrl }, text, optOut }`, `{ id, at, type: "account", accountId, state, reason }` (state: one of the connection states), `{ id, at, type: "reply-unread", accountId, threadId, messageId, from }` (a reply named but not read yet: ask again), `{ id, at, type: "campaign-person", campaignId, personId, done, state, reason }` (done: the steps that went; state: going, replied or ended) or `{ id, at, type: "other", name }`.
+- an event: `{ id, at, type: "reply", accountId, threadId, messageId, from: { name, profileUrl }, text, optOut }`, `{ id, at, type: "account", accountId, state, reason, linkId? }` (state: one of the connection states; linkId: the id of the sign-in link the account was signed in with, when it came through one, so the app connects the member's row even after a restart), `{ id, at, type: "reply-unread", accountId, threadId, messageId, from }` (a reply named but not read yet: ask again), `{ id, at, type: "campaign-person", campaignId, personId, done, state, reason }` (done: the steps that went; state: going, replied or ended) or `{ id, at, type: "other", name }`.
 
 ### Campaigns (optional)
 

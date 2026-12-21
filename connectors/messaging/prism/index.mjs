@@ -24,7 +24,8 @@
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
                                      (a cursor the service no longer keeps: from the oldest event it keeps).
                                      A reply is read from its thread (GET /threads/{id}, else its messages); an account event
-                                     reads the account's status now (GET /accounts/{id}); a person of a campaign moved reads
+                                     reads the account's status now (GET /accounts/{id}), with the sign-in link it came
+                                     through as linkId (its connect_link_id); a person of a campaign moved reads
                                      them (GET /campaigns/{id}/people/{id}): the steps done (the step they are on, and it too
                                      once its send went) and where they stand; any other event is { type: "other" }.
      ensureClient, ensureRole, startCampaign, addPeople, setCampaignStatus, removePerson: one request each (POST /clients,
@@ -187,7 +188,8 @@ export default function create({ settings = null, env = process.env, db = null, 
     }
     if (ACCOUNT_EVENTS.has(e.type) && filled(d.id)) {
       const [state, reason] = await accountState(d.id, e.type);
-      return { ...head, type: "account", accountId: d.id, state, reason };
+      /* signed in through a sign-in link: the link's id, so the core finds the member's row even after a restart */
+      return { ...head, type: "account", accountId: d.id, state, reason, ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {}) };
     }
     if (e.type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
       const one = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch((err) => { if (err?.code === "not-found") return null; throw err; });
