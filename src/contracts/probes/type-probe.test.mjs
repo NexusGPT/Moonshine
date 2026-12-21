@@ -14,7 +14,7 @@ const tsc = `${root}node_modules/typescript/bin/tsc`;
 const probe = fileURLToPath(new URL('./type-probe.ts', import.meta.url));
 
 test('the type probe: every illegal state of type-probe.ts is refused by tsc, every legal one types', () => {
-  assert.ok(existsSync(tsc), 'the pinned typescript is installed (npm ci)');
+  assert.ok(existsSync(tsc), 'the pinned typescript is installed (pnpm install --frozen-lockfile)');
   const r = spawnSync(process.execPath, [tsc, '--noEmit', '--strict', '--skipLibCheck', '--module', 'nodenext', '--moduleResolution', 'nodenext',
     '--target', 'es2022', '--allowImportingTsExtensions', probe], { cwd: root, encoding: 'utf8' });
   assert.equal(r.status, 0, `tsc on type-probe.ts:\n${r.stdout}${r.stderr}`);

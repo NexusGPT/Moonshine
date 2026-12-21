@@ -202,7 +202,7 @@ describe("connect.test", () => {
 });
 
 describe("the kind's contract tests", () => {
-  it("npm run test:connector -- scheduled-jobs caller: every test passes, connect-window and window-calls included", async () => {
+  it("pnpm run test:connector -- scheduled-jobs caller: every test passes, connect-window and window-calls included", async () => {
     const results = await runContract("scheduled-jobs", "caller");
     assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
     for (const t of ["loads", "start", "stop", "connect-test", "connect-window", "window-calls"]) assert.ok(results.some((r) => r.test === t && r.ok), t);

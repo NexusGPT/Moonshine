@@ -14,7 +14,7 @@ The screens draw the mark through `public/app/_kit/brand.js` (the same drawing);
 2. In `moonshine.settings.yaml`, under `product:`, set `name:` (your agency's name), `logo:` (the file's path, for
    example `logo: brand/my-agency-logo.svg`) and `colour:` (a colour as `#` and six hex digits).
 3. Check the file: `node server/settings/check.mjs`.
-4. Restart to apply (npm run up). The settings are read once, at the start.
+4. Restart to apply (pnpm run up). The settings are read once, at the start.
 
 The name is the page title and stands beside the logo on every screen; the colour is the screens' accent; with no
 logo set, the screens show the Jar.

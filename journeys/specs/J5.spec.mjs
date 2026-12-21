@@ -98,7 +98,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const files = git(copy, ["diff", "--stat", "--name-only"]).stdout.split("\n").filter(Boolean);
     expect(files.length > 0 && files.every((f) => f === "moonshine.settings.yaml" || f.startsWith("brand/")), msg).toBe(true);
     expect(files.some((f) => /\.(mjs|js|ts|json)$/.test(f)), msg).toBe(false);
-    // brand/README.md "restart to apply" does not exist today (finding 17 of HANDOFF.md); the start command is package.json scripts.up (npm run up).
+    // brand/README.md "restart to apply" does not exist today (finding 17 of HANDOFF.md); the start command is package.json scripts.up (pnpm run up).
     const brandReadme = path.join(copy, "brand", "README.md");
     expect(existsSync(brandReadme), msg).toBe(true);
     const start = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(readFileSync(brandReadme, "utf8"));

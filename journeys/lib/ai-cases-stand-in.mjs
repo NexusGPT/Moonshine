@@ -1,5 +1,5 @@
 /* A local AI provider on 127.0.0.1 that answers an AI step's cases right: the common chat interface, as aiStandIn
-   (journeys/lib/stand-ins.mjs), for a test that runs `npm run cases` through a real runner.
+   (journeys/lib/stand-ins.mjs), for a test that runs `pnpm run cases` through a real runner.
 
      aiCasesStandIn({ key, model, cases, answers })
         POST /v1/chat/completions   { model, messages }: the direct runner's user message is JSON { step, input }

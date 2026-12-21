@@ -11,4 +11,4 @@ Reads one person's profile, as lines of text, against the criteria of one need. 
 
 A JSON schema cannot say that every criterion id is marked exactly once, that a copied line is a whole input line, or that a text is at most 4 or 20 words. The app checks the first (`marksCoverCriteria`); the cases hold all three.
 
-Check: `node scripts/cases.mjs --check-folder judge-profile`; run: `npm run cases -- judge-profile --runner direct`.
+Check: `node scripts/cases.mjs --check-folder judge-profile`; run: `pnpm run cases -- judge-profile --runner direct`.

@@ -131,10 +131,10 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   await step("J4#5", async () => {
     const msg = "J4: expected: pass or fail per case, then a total such as \"18 of 18 pass\"";
     expect(typeof app.standIn?.ai, `J4#5: needs the runner part L4: ${L4}`).toBe("function");
-    // moonshine.settings.yaml line 5 today: "Run the cases of an AI step after you change its runner or model: npm run cases -- <step>". Real output (scripts/cases.mjs:34-54): "pass  case <name>" or
+    // moonshine.settings.yaml line 5 today: "Run the cases of an AI step after you change its runner or model: pnpm run cases -- <step>". Real output (scripts/cases.mjs:34-54): "pass  case <name>" or
     // "FAIL  case <name>: ..." per case, then "<n> of <m> pass"; the canned runner prints "case <name>: replayed, not run" and the sentence of server/ai/step.test.mjs:33.
     const headLine = readFileSync(settingsFile, "utf8").split("\n").find((l) => /run the cases/i.test(l)) ?? "";
-    const found = /(npm run [^\n]*)/.exec(headLine);
+    const found = /(pnpm run [^\n]*)/.exec(headLine);
     expect(found, msg).toBeTruthy();
     const command = found[1].replace(/<step>/g, "write-keywords").trim();
     const n = caseFiles().length;
@@ -155,11 +155,11 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   await step("J4#6", async () => {
     const msg = "J4: expected: the terminal prints the app's address";
     expect(typeof app.startCopy, `J4#6: needs the runner part L2: ${L2}`).toBe("function");
-    // head comment of moonshine.settings.yaml line 3: "Restart to apply: ... (npm run up)"
+    // head comment of moonshine.settings.yaml line 3: "Restart to apply: ... (pnpm run up)"
     const head = readFileSync(settingsFile, "utf8").split("\n").filter((l) => l.startsWith("#")).join("\n");
     const start = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(head);
     expect(start, msg).toBeTruthy();
-    // npm run up hands the copy's .env to the app it starts (scripts/up.mjs, --env-file .env); the runner's start reads .env.local only, so the step hands it the same names
+    // pnpm run up hands the copy's .env to the app it starts (scripts/up.mjs, --env-file .env); the runner's start reads .env.local only, so the step hands it the same names
     const dotEnv = parseEnv(readFileSync(path.join(copy, ".env"), "utf8"));
     expect(Object.keys(dotEnv).sort(), msg).toEqual([st.keyVar, st.urlVar].sort());
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml"), env: dotEnv });

@@ -5,7 +5,7 @@
      L1 app.restart()                         the run's app stopped and started again on the same address and
                                                scratch database; returns { url, pid } when it answers again
                                                (through the runner's control address, JOURNEYS_CONTROL_URL)
-     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with npm run up
+     L2 app.startCopy(copyDir, { settings, databaseUrl? })   the copy's .env reaches the app, as with pnpm run up
                                                a second app from a copy, with that settings file (MOONSHINE_SETTINGS),
                                                on its own new scratch database with the app's database steps applied
                                                (or on `databaseUrl` when given); { url, databaseUrl, pid, logFile, stop() }.
@@ -128,9 +128,9 @@ export async function buildApp({ env = process.env, context = null, browser = nu
     mkdirSync(logDir, { recursive: true });
     const logFile = path.join(logDir, `${tag}-${n}.log`);
     const port = await safePort();
-    // The copy's .env, as npm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
+    // The copy's .env, as pnpm run up hands it to the app it starts (scripts/up.mjs: the secret that seals a key typed on
     // Connections, a connector's key or address): the start's own database and port win, the caller's env wins over it.
-    // As npm run up on a first start, the secrets missing from it are made into it first (scripts/up.mjs ensureEnv).
+    // As pnpm run up on a first start, the secrets missing from it are made into it first (scripts/up.mjs ensureEnv).
     const dotEnvFile = path.join(root, ".env");
     ensureEnv(dotEnvFile);
     const dotEnv = parseEnv(readFileSync(dotEnvFile, "utf8"));

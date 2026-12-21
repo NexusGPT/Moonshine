@@ -19,16 +19,16 @@ Check a folder without running anything: `node scripts/cases.mjs --check-folder 
 2. Run the step's cases:
 
    ```bash
-   npm run cases -- <step>
+   pnpm run cases -- <step>
    ```
 
 3. Read one line per case, `pass` or `FAIL` with the expected and the answered output, then `<n> of <m> pass`. The command exits 1 when one case fails.
 
 ## The runner
 
-The settings file names the runner of each step under `ai_steps:`. Today every step uses `canned`: it calls no model and replays the step's own cases. With `canned`, `npm run cases` runs nothing and says so, one line per case. An answer from `canned` for an input that is not a case is a sample answer, and the screen labels it as one. The runners `nexus` and `direct` in `connectors/ai-steps/` call a model and need your own key: `npm run cases -- <step> --runner direct`.
+The settings file names the runner of each step under `ai_steps:`. Today every step uses `canned`: it calls no model and replays the step's own cases. With `canned`, `pnpm run cases` runs nothing and says so, one line per case. An answer from `canned` for an input that is not a case is a sample answer, and the screen labels it as one. The runners `nexus` and `direct` in `connectors/ai-steps/` call a model and need your own key: `pnpm run cases -- <step> --runner direct`.
 
 ## Rules
 
-- No input format carries a person's age, gender, origin, religion, health or family situation. `node server/connectors/lint-inputs.mjs ai-steps` checks it, and `npm run cases` stops on one.
+- No input format carries a person's age, gender, origin, religion, health or family situation. `node server/connectors/lint-inputs.mjs ai-steps` checks it, and `pnpm run cases` stops on one.
 - A case holds invented data only.

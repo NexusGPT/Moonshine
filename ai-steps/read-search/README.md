@@ -17,7 +17,7 @@ Each `expected` was run through `checkAnswer` of `server/app/routes/v3/_ai-read-
 
 ## Run
 
-- `npm run cases -- read-search` (the runner of the settings; with `--runner <name>` another one).
+- `pnpm run cases -- read-search` (the runner of the settings; with `--runner <name>` another one).
 - A real model is needed to judge the prompt itself; the stub answers a fixed text and every case reads FAIL against it.
 
 ## Note on the name `origin`

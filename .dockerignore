@@ -5,4 +5,5 @@
 .git
 .runs
 dist
+node_modules
 *.log

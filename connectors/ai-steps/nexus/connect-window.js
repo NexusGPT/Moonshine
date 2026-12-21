@@ -4,7 +4,7 @@
 export default function mount(kit, ctx) {
   const frame = kit.frame({ title: "Connect Nexus AI tasks", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
   const how = frame.body.ownerDocument.createElement("p");
-  how.textContent = "Each AI step runs as one Nexus AI task. Make the twelve tasks once with npm run setup:nexus-ai, then set the lines it prints and restart.";
+  how.textContent = "Each AI step runs as one Nexus AI task. Make the twelve tasks once with pnpm run setup:nexus-ai, then set the lines it prints and restart.";
   const key = kit.keyBox({ label: "Key of the Nexus task API", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

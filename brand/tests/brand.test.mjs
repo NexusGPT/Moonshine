@@ -116,7 +116,7 @@ test("with no boot answer and no server: the product's own name and its whole lo
 
 test("brand/README.md tells a builder where the logo goes and to restart to apply", () => {
   const md = read("brand/README.md");
-  assert.match(md, /restart to apply[^(\n]*\(npm run up\)/i);
+  assert.match(md, /restart to apply[^(\n]*\(pnpm run up\)/i);
   assert.match(md, /product\.logo|logo:/);
 });
 

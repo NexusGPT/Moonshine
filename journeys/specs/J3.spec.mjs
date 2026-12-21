@@ -29,7 +29,7 @@ const firstCommand = (text) => {
   const span = /`([^`\n]+)`/.exec(text);
   return span ? span[1].trim() : "";
 };
-const isCommand = (c) => /^(npm|npx|node|bash|sh|make|docker|podman)\b/.test(c);
+const isCommand = (c) => /^(pnpm|node|bash|sh|make|docker|podman)\b/.test(c);
 const walk = (root) => {
   const out = [];
   const go = (dir) => {
@@ -76,7 +76,7 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
 
   await step("J3#3", async () => {
     const msg = "J3: expected: every check passes on her machine";
-    // The command is read from README > "Prove it" (rule T13). The real command exists today: package.json scripts.test = node --test 'server/**/*.test.mjs' 'connectors/**/*.test.mjs' (npm test);
+    // The command is read from README > "Prove it" (rule T13). The real command exists today: package.json scripts.test = node --test 'server/**/*.test.mjs' 'connectors/**/*.test.mjs' (pnpm test);
     // the README of ce4503f does not name it (finding 2 of HANDOFF.md).
     const command = firstCommand(section(readFileSync(path.join(copy, "README.md"), "utf8"), /^prove it$/i));
     expect(isCommand(command), msg).toBe(true);

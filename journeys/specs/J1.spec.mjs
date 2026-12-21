@@ -46,7 +46,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
     const oneCommand = firstCommand(runText);
     const oneTool = /container runtime|docker|podman/i.test(runText);
     expect(
-      found.every(Boolean) && /^(npm|npx|node|bash|sh|make|docker|podman)\b/.test(oneCommand) && oneTool,
+      found.every(Boolean) && /^(pnpm|node|bash|sh|make|docker|podman)\b/.test(oneCommand) && oneTool,
       "J1: expected: the README answers what it is, how to run it, how to prove it, where things are, what it does not do, what is not built",
     ).toBe(true);
     state.command = oneCommand;
@@ -54,7 +54,7 @@ test("J1: start it alone on my machine", async ({ page, app, ids, repoCopy }) =>
 
   await step("J1#2", async () => {
     expect(typeof app.startCopy, `J1#2: needs the runner part L2: ${L2_WORDS}`).toBe("function");
-    // The command is read from README > "Run it" (rule T13). The real start command exists today: package.json scripts.up = "node server/server.mjs" (npm run up); the README of ce4503f
+    // The command is read from README > "Run it" (rule T13). The real start command exists today: package.json scripts.up = "node server/server.mjs" (pnpm run up); the README of ce4503f
     // does not name it (finding 1 of HANDOFF.md), so the step reads nothing and fails with the row's message until the README does.
     const command = firstCommand(section(readme(), /^run it$/i));
     // before the command: no address answers (T6)

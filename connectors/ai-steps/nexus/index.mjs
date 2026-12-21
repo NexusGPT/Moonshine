@@ -1,5 +1,5 @@
 /* The Nexus AI runner: it runs one AI step as one Nexus AI task. The task of each step is made once from the step's
-   folder by `npm run setup:nexus-ai` (setup.mjs), which prints the NEXUS_TASK_<STEP> lines to set; then run() sends
+   folder by `pnpm run setup:nexus-ai` (setup.mjs), which prints the NEXUS_TASK_<STEP> lines to set; then run() sends
    only the input: POST <NEXUS_BASE_URL>/api/public/v1/skills/tasks/<id>/execute { input }, header "api-key" (the
    stand-in: server/ai/fixtures/task-api-stub.mjs), and answers the task's output with sample: false. A model named
    for the step in the settings file (ai_steps.<step>.model) goes in modelOverride { modelName, modelProvider }, the
@@ -28,7 +28,7 @@ export function outputOf(body) {
   return out;
 }
 
-/** Loaded with no settings (the kind's contract tests: npm run test:connector -- ai-steps <name>), the runner answers
+/** Loaded with no settings (the kind's contract tests: pnpm run test:connector -- ai-steps <name>), the runner answers
     from the request's own cases, the first one when none has this input, and no call leaves the machine. */
 function recordedAnswer({ input, cases }) {
   const hit = cases.find((c) => isDeepStrictEqual(c.input, input)) ?? cases[0];
@@ -78,7 +78,7 @@ export default function create({ settings, own = {}, env = process.env } = {}) {
       const key = need(KEY_VAR);
       const base = need(BASE_VAR);
       const id = settingOf(env, taskVar(step));
-      if (!id) throw new ConnectorError("not-connected", `no Nexus task for the step ${step}: set ${taskVar(step)} (npm run setup:nexus-ai prints it)`);
+      if (!id) throw new ConnectorError("not-connected", `no Nexus task for the step ${step}: set ${taskVar(step)} (pnpm run setup:nexus-ai prints it)`);
       const sent = { input, ...(model ? { modelOverride: modelOverrideOf(model, own) } : {}) };
       const { body } = await callTasks({ base, key }, "POST", `/skills/tasks/${encodeURIComponent(id)}/execute`, sent, { what: `the step ${step}` });
       return { output: outputOf(body), sample: false };

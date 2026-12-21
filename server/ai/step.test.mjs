@@ -1,4 +1,4 @@
-/* The AI step contract: the step folder, the canned runner, npm run cases, and the protected-attribute lint.
+/* The AI step contract: the step folder, the canned runner, pnpm run cases, and the protected-attribute lint.
    Every step and case here is invented test data (server/ai/fixtures/). */
 
 import { test } from "node:test";

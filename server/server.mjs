@@ -306,7 +306,7 @@ async function handler(req, res) {
       `<!doctype html><meta charset="utf-8"><title>${APP.name}</title>
        <body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
        <div style="text-align:center"><h1>${APP.name}</h1>
-       <p>UI bundle not built yet — run <code>npm run build</code>. API is live at <code>/api/healthz</code> (v${VERSION}).</p>
+       <p>UI bundle not built yet — run <code>pnpm run build</code>. API is live at <code>/api/healthz</code> (v${VERSION}).</p>
        </div></body>`, "text/html");
   }
   try {

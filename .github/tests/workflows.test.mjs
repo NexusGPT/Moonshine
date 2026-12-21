@@ -43,12 +43,12 @@ test("the checks of J3.6 are each a job: build, server tests, click tests, contr
   }
 });
 
-test("every command of the workflow exists: npm scripts, node files, the gitleaks config", () => {
+test("every command of the workflow exists: package scripts, node files, the gitleaks config", () => {
   const scripts = JSON.parse(readFileSync(path.join(REPO, "package.json"), "utf8")).scripts;
   for (const { f, y } of docs) {
     for (const s of steps(y)) {
       if (!s.run) continue;
-      for (const m of s.run.matchAll(/npm run ([\w:-]+)/g)) assert.ok(scripts[m[1]], `${f}: npm run ${m[1]}`);
+      for (const m of s.run.matchAll(/pnpm run ([\w:-]+)/g)) assert.ok(scripts[m[1]], `${f}: pnpm run ${m[1]}`);
       for (const m of s.run.matchAll(/(?:^|\s)node (?:--test )?((?:\.github\/|scripts\/|server\/|journeys\/)[\w./-]+\.m?js)/g)) assert.ok(existsSync(path.join(REPO, m[1])), `${f}: node ${m[1]}`);
       if (/gitleaks /.test(s.run)) assert.match(s.run, /--config \.gitleaks\.toml/, `${f}: gitleaks reads .gitleaks.toml`);
     }

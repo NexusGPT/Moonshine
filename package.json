@@ -4,6 +4,7 @@
   "description": "Moonshine: an open recruiting app. Every outside service sits behind a connector chosen in moonshine.settings.yaml; every AI step is a folder of files.",
   "license": "MIT",
   "private": true,
+  "packageManager": "pnpm@10.8.1",
   "type": "module",
   "engines": {
     "node": ">=22"

@@ -92,12 +92,12 @@ async function test() {
   try {
     await pdfLib();
   } catch {
-    return { state: "failed", reason: "the PDF reader did not load: run npm install" };
+    return { state: "failed", reason: "the PDF reader did not load: run pnpm install" };
   }
   try {
     await wordLib();
   } catch {
-    return { state: "failed", reason: "the Word reader did not load: run npm install" };
+    return { state: "failed", reason: "the Word reader did not load: run pnpm install" };
   }
   return { state: "connected" };
 }

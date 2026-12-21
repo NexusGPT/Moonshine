@@ -16,8 +16,9 @@
    files beside it) with node_modules linked to this repository's, in an environment without DATABASE_URL and
    without any name ending in KEY, TOKEN or SECRET. Commands that would reach outside this machine are answered by
    the stand-in instead:
-     npm ci, npx playwright install   skipped: the packages and the browser are already on this machine;
-     npm run journeys                 the journey runner's own tests (node --test journeys/lib/*.test.mjs): the
+     corepack enable, pnpm install,
+     pnpm exec playwright install   skipped: the packages and the browser are already on this machine;
+     pnpm run journeys                 the journey runner's own tests (node --test journeys/lib/*.test.mjs): the
                                       browser run of the journeys is the run that opened this pull request;
      the gitleaks steps               a local scan of the lines the branch adds, with key-shaped patterns and the
                                       allow-list of the branch's .gitleaks.toml (paths and regexes).
@@ -88,9 +89,10 @@ export function workflowJobs(text) {
 
 /** What the stand-in does for one command of a job: { skip } or { command }. */
 export function standInCommand(command) {
-  if (/^npm ci\b/.test(command)) return { skip: "the packages are linked from this machine" };
-  if (/^npx playwright install\b/.test(command)) return { skip: "the browser is on this machine" };
-  if (/^npm run journeys\b/.test(command)) return { command: "node --test journeys/lib/*.test.mjs" };
+  if (/^corepack enable\b/.test(command)) return { skip: "pnpm is already on this machine" };
+  if (/^pnpm install\b/.test(command)) return { skip: "the packages are linked from this machine" };
+  if (/^pnpm exec playwright install\b/.test(command)) return { skip: "the browser is on this machine" };
+  if (/^pnpm run journeys\b/.test(command)) return { command: "node --test journeys/lib/*.test.mjs" };
   if (/\bcurl\b/.test(command)) return { skip: "no web request from the stand-in" };
   if (/\bgitleaks\b/.test(command)) return { local: "secret-scan" };
   return { command };

@@ -1,4 +1,4 @@
-// Type-level probe: each illegal state below must NOT compile. `npx tsc -b` fails if one becomes legal
+// Type-level probe: each illegal state below must NOT compile. `pnpm exec tsc -b` fails if one becomes legal
 // (the @ts-expect-error line is then unused). Checked by tsc as part of the root tree.
 import type { Decision, PipelineEntry, Message, ScreenChange, ActionInput, ConnectionEvent, Application } from '../types.ts';
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* npm run cases -- <step> [--runner <name>]
+/* pnpm run cases -- <step> [--runner <name>]
    Runs the cases of an AI step (ai-steps/<step>/cases/*.json, or a fixture step of server/ai/fixtures/) through the
    runner the settings name for that step (--runner overrides). The input format is linted first: a protected
    field stops it (exit 1).
@@ -71,7 +71,7 @@ function checkFolder(which) {
 const name = args.find((a) => !a.startsWith("--") && args[args.indexOf(a) - 1] !== "--runner");
 const ri = args.indexOf("--runner");
 const override = ri >= 0 ? args[ri + 1] : undefined;
-if (!name) { console.log("usage: npm run cases -- <step> [--runner <name>]"); process.exit(2); }
+if (!name) { console.log("usage: pnpm run cases -- <step> [--runner <name>]"); process.exit(2); }
 
 const ENV_FILE = path.join(ROOT, ".env");
 if (existsSync(ENV_FILE)) {

@@ -7,4 +7,4 @@ Reads one reply a person wrote to a recruiter's message and answers its kind, th
 - `cases/*.json`: 15 invented cases, every kind at least once, with the edge rules: stop wins, a machine reply beats first_contact, a question beats interest, a month named alone gives the 1st, the current month gives null, an order to the system has no effect, a plain yes with two open needs gives need_id null.
 - `cases/cases.test.mjs`: `node --test ai-steps/read-reply/cases/cases.test.mjs` checks every case against both schemas, the kind to action table, the need, date and text rules, and that names are invented.
 
-Run the cases: `npm run cases -- read-reply` (the canned runner replays them; a model runner compares each answer with `expected`).
+Run the cases: `pnpm run cases -- read-reply` (the canned runner replays them; a model runner compares each answer with `expected`).

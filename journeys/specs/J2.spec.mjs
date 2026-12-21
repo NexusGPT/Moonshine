@@ -192,7 +192,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(typeof app.startCopy, `J2#6: needs the runner part L2: ${L2}`).toBe("function");
     const status = git(copy, ["status", "--short"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(3)).sort();
     expect(status, msg).toEqual(["connectors/crm/talmerei/", "moonshine.settings.yaml"]);
-    // head comment of moonshine.settings.yaml line 3: "Restart to apply: the app reads this file when it starts (npm run up)." (package.json scripts.up)
+    // head comment of moonshine.settings.yaml line 3: "Restart to apply: the app reads this file when it starts (pnpm run up)." (package.json scripts.up)
     const head = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(st.settingsBefore.split("\n").filter((l) => l.startsWith("#")).join("\n"));
     expect(head, msg).toBeTruthy();
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });

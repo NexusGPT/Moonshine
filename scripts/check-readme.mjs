@@ -3,9 +3,9 @@
    Checks that the README tells the truth about this repository:
      1. headings: the six required "## " headings are there, in this order, with these words;
         "How it is put together" and "Make it yours" sit between "Prove it" and "Where things are";
-     2. commands: every command of a code block, and every inline command (npm, node), exists:
-        "npm run <name>" and "npm test" need that script in package.json, "node <file>" needs the file,
-        "npm install" needs package.json; a command of an outside tool is accepted only when its tool is
+     2. commands: every command of a code block, and every inline command (pnpm, node), exists:
+        "pnpm run <name>" and "pnpm test" need that script in package.json, "node <file>" needs the file,
+        "pnpm install" needs package.json; a command of an outside tool is accepted only when its tool is
         in OUTSIDE_TOOLS below (it is printed, not run);
      3. paths: every repository path the README names (a link target or an inline code span that is a path)
         exists; a part written <like-this> stands for one folder or file name and needs one match;
@@ -81,17 +81,18 @@ for (const l of codeLines) {
   const c = l.replace(/^\$\s*/, "").trim();
   if (c && !c.startsWith("#")) commands.push(c);
 }
-for (const m of proseText.matchAll(/`((?:npm|node|npx)\s[^`\n]+)`/g)) commands.push(m[1].trim());
+for (const m of proseText.matchAll(/`((?:pnpm|node)\s[^`\n]+)`/g)) commands.push(m[1].trim());
 function checkCommand(c) {
   const words = c.split(/\s+/);
   while (words.length && /^[A-Z_][A-Z0-9_]*=/.test(words[0])) words.shift();
   const [tool, a, b] = words;
   if (!tool) return [false, "an empty command"];
-  if (tool === "npm") {
+  if (tool === "pnpm") {
     if (a === "run") return [Object.hasOwn(scripts, b ?? ""), `package script "${b}"`];
     if (a === "test" || a === "start") return [Object.hasOwn(scripts, a), `package script "${a}"`];
-    if (a === "install" || a === "ci") return [existsSync(path.join(ROOT, "package.json")), "package.json"];
-    return [false, `npm ${a}: not a known npm command here`];
+    if (a === "install") return [existsSync(path.join(ROOT, "package.json")), "package.json"];
+    if (a === "exec" || a === "dlx") return [true, `pnpm ${a} ${b}, not run`];
+    return [false, `pnpm ${a}: not a known pnpm command here`];
   }
   if (tool === "node") {
     const file = words.slice(1).find((w) => !w.startsWith("-"));
@@ -129,7 +130,7 @@ const paths = new Set();
 for (const m of proseText.matchAll(/\]\(([^)\s]+)\)/g)) if (looksLikePath(m[1]) || /\.\w+$/.test(m[1])) paths.add(m[1]);
 for (const m of proseText.matchAll(/`([^`\n]+)`/g)) {
   const s = m[1].trim();
-  if (/^(npm|node|npx|git|curl|createdb|psql)\s/.test(s) || /^[A-Z_]+=/.test(s)) continue;
+  if (/^(pnpm|node|git|curl|createdb|psql)\s/.test(s) || /^[A-Z_]+=/.test(s)) continue;
   if (/^https?:/.test(s) || /^\/api\//.test(s) || /^[a-z-]+:\s/.test(s)) continue;
   if (looksLikePath(s)) paths.add(s);
 }

@@ -36,7 +36,7 @@ its task's own model. Restart to apply.
 
 ## Make the tasks
 
-`npm run setup:nexus-ai` makes one task per step folder of `ai-steps/` and prints the lines to set. The model comes
+`pnpm run setup:nexus-ai` makes one task per step folder of `ai-steps/` and prints the lines to set. The model comes
 from `--model-name <name> --model-provider <provider>`, else from the settings above; without it the command stops in
 words. A step whose `NEXUS_TASK_<STEP>` is set is kept. Each creation body:
 
@@ -46,7 +46,7 @@ words. A step whose `NEXUS_TASK_<STEP>` is set is kept. Each creation body:
 - `generation: { jsonInputSchema, jsonOutputSchema }`: the `properties` of the step's `input.schema.json` and
   `output.schema.json`, as a flat map of fields with every nested level kept.
 
-`npm run setup:nexus-ai -- --dry-run` sends nothing and prints each body's field names and sizes (never the key).
+`pnpm run setup:nexus-ai -- --dry-run` sends nothing and prints each body's field names and sizes (never the key).
 
 ## Test it
 

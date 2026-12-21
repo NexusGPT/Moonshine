@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* npm run test:connector -- <kind> <name>
+/* pnpm run test:connector -- <kind> <name>
    Runs the contract tests of the kind (server/connectors/contract-tests/run.mjs) on the connector
    connectors/<kind>/<name>/ ("fixture": server/connectors/fixtures/<kind>/; a name with a slash: that folder).
    Prints one line per test (pass, or FAIL with the function and the expected shape), then "all pass" and the
@@ -10,7 +10,7 @@ import { runContract } from "../server/connectors/contract-tests/run.mjs";
 
 const [kind, name] = process.argv.slice(2);
 if (!KINDS.includes(kind) || !name) {
-  console.log(`usage: npm run test:connector -- <kind> <name>   (kinds: ${KINDS.join(", ")})`);
+  console.log(`usage: pnpm run test:connector -- <kind> <name>   (kinds: ${KINDS.join(", ")})`);
   process.exit(2);
 }
 const results = await runContract(kind, name);

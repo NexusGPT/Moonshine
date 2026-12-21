@@ -46,8 +46,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
       - name: the settings file is valid
         run: node server/settings/check.mjs
       - name: the nine connectors load
@@ -77,9 +77,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm test
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
       - name: the database tests of the sequences job, the schedule route, the people search run, the rules of contact, the Inbox reply, the opt-outs job and the found store through the app's database
         # named on the step too: the journeys' copy of the checks (journeys/lib/github.mjs) passes a step's own env, not the workflow's
         env:
@@ -106,11 +106,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps chromium
-      # The journeys that pass whole (journeys/passing.json); a run of all of them is npm run journeys.
-      - run: npm run journeys -- --passing
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      # The journeys that pass whole (journeys/passing.json); a run of all of them is pnpm run journeys.
+      - run: pnpm run journeys -- --passing
 
   contracts:
     name: contract tests (${{ matrix.kind }})
@@ -137,8 +137,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
       - name: every connector of the kind, and its fixture
         env:
           KIND: ${{ matrix.kind }}
@@ -159,12 +159,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
       - name: the step's folder, its input format and its cases (canned runner, no key)
         env:
           STEP: ${{ matrix.step }}
-        run: npm run cases -- "$STEP"
+        run: pnpm run cases -- "$STEP"
 
   markers:
     name: private-marker scan
@@ -176,8 +176,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
       - name: every class at 0 (the public patterns, and the invented test patterns for the firm classes)
         env:
           MS_FIRM_PATTERNS: scan/fixtures/test-firm-patterns.json

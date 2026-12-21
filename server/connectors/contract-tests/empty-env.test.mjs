@@ -1,5 +1,5 @@
 /* The contract run loads a connector with an empty environment: a key and an address in the shell (invented here, shaped as a
-   real key) never make `npm run test:connector` call a live service. Every outside request is counted through fetch. */
+   real key) never make `pnpm run test:connector` call a live service. Every outside request is counted through fetch. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "./run.mjs";

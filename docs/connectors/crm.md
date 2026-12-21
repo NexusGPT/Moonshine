@@ -106,4 +106,4 @@ A function throws `ConnectorError(code)` (`server/connectors/errors.mjs`) with o
 
 ## Prove it
 
-`npm run test:connector -- crm <name>` prints one line per test, then `all pass` and the settings line to set. It loads the connector with an empty environment and no key: it runs on the recorded replies, whatever the shell holds. `node scripts/check-invented.mjs connectors/crm/<name>` checks that every name in the folder's JSON files is in `sample/invented-names.json`. The fixture `server/connectors/fixtures/crm/` is the smallest connector that passes: copy it to start.
+`pnpm run test:connector -- crm <name>` prints one line per test, then `all pass` and the settings line to set. It loads the connector with an empty environment and no key: it runs on the recorded replies, whatever the shell holds. `node scripts/check-invented.mjs connectors/crm/<name>` checks that every name in the folder's JSON files is in `sample/invented-names.json`. The fixture `server/connectors/fixtures/crm/` is the smallest connector that passes: copy it to start.

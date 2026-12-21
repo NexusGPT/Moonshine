@@ -22,7 +22,7 @@ const HERE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ALLOW = [
   "server/**", "public/**", "src/**", "connectors/**", "ai-steps/**", "journeys/**", "journeys/steps.json", "journeys/passing.json", "sample/**", "brand/**",
   "scan/**", "scripts/**", "docs/connectors/**", "docs/guides/**", "docs/ai-steps.md", "docs/CONTRACT.md", "docs/TESTS.md", "docs/assets/readme/**",
-  "README.md", "LICENSE", "CONTRIBUTING.md", "SECURITY.md", "package.json", "package-lock.json",
+  "README.md", "LICENSE", "CONTRIBUTING.md", "SECURITY.md", "package.json", "pnpm-lock.yaml",
   "moonshine.settings.yaml", ".github/**", ".gitignore", ".gitleaks.toml", "docker-compose.yml", "Dockerfile",
   ".dockerignore", ".env.example", "playwright.config.mjs", "VERSION",
 ];

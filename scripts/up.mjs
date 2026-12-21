@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* The one-command start: `npm run up` (or `node scripts/up.mjs`).
+/* The one-command start: `pnpm run up` (or `node scripts/up.mjs`).
      1. checks the container tool (Docker, else Podman): none, or one that does not answer, is one line and exit 1;
      2. on the first start, makes the secrets into .env (git-ignored, never printed): the app's session secret
         (BETTER_AUTH_SECRET), the keys secret (APP_KEYS_SECRET), the database password and the app's DATABASE_URL;
@@ -63,7 +63,7 @@ export function ensureEnv(file) {
   if (!have.DATABASE_URL) made.DATABASE_URL = `postgres://${DB_USER}:${have.POSTGRES_PASSWORD || made.POSTGRES_PASSWORD}@db:5432/${DB_NAME}`;
   const lines = Object.entries(made).map(([k, v]) => `${k}=${v}`);
   if (created) {
-    writeFileSync(file, ["# Made by npm run up on the first start. Never commit this file (git ignores it); never share it.", ...lines, ""].join("\n"), { mode: 0o600 });
+    writeFileSync(file, ["# Made by pnpm run up on the first start. Never commit this file (git ignores it); never share it.", ...lines, ""].join("\n"), { mode: 0o600 });
   } else if (lines.length) {
     const text = readFileSync(file, "utf8");
     appendFileSync(file, (text.endsWith("\n") || text === "" ? "" : "\n") + lines.join("\n") + "\n");
@@ -169,11 +169,11 @@ async function main(argv) {
 
   const t = containerTool();
   if (!t) {
-    say("Moonshine needs a container runtime: Docker (https://docs.docker.com/get-docker/) or Podman. Install one, start it, and run npm run up again.");
+    say("Moonshine needs a container runtime: Docker (https://docs.docker.com/get-docker/) or Podman. Install one, start it, and run pnpm run up again.");
     process.exit(1);
   }
   if (!t.answers) {
-    say(`${t.label} is installed but does not answer: start ${t.label} and run npm run up again.`);
+    say(`${t.label} is installed but does not answer: start ${t.label} and run pnpm run up again.`);
     process.exit(1);
   }
 
@@ -231,7 +231,7 @@ async function main(argv) {
 
   const first = await answers(`${base}/`);
   if (first !== 200) { say(`app: its first page answers ${first || "nothing"}, not 200`); process.exit(1); }
-  say(`To stop it: npm run up -- --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
+  say(`To stop it: pnpm run up -- --down${o.name === "moonshine" ? "" : ` --name ${o.name}`}`);
   say(openLine(o.port));
 }
 

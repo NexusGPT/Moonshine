@@ -10,4 +10,4 @@ Turns one job description into the first LinkedIn search of a need: place, langu
 | `cases/*.json` | 8 invented cases: a chat line, a Dutch procurement block, a mixed client email, no role, an instruction inside the text, a protected wish, a bilingual text with a language outside the list, a mobile developer in Ghent with two languages |
 
 Every `from` of a case's expected output is copied from its input text; every keyword term has at most 3 words; every language is a member of `languageList`. People and companies are invented (sample/invented-names.json).
-Run: `npm run cases -- write-keywords`.
+Run: `pnpm run cases -- write-keywords`.

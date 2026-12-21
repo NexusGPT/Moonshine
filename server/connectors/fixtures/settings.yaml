@@ -1,7 +1,7 @@
 # The fixture settings (invented test data): the fixture connector of each of the ten kinds.
 # The app starts on it with MOONSHINE_SETTINGS=server/connectors/fixtures/settings.yaml, and so does the
 # journey runner, so every lane proves itself before the sample connectors exist.
-# Restart to apply. Run the cases: npm run cases -- <step>
+# Restart to apply. Run the cases: pnpm run cases -- <step>
 
 product:
   name: Test Agency

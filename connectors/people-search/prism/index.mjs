@@ -40,7 +40,7 @@
    service's address are shared with the messaging connector "prism" (connectors/_lib/prism-client/config.mjs).
    APP_PRISM_BASE: the service's address (default BASE); the tests point it at a stand-in on 127.0.0.1.
 
-   Loaded without settings (the kind's contract tests: npm run test:connector -- people-search prism), it answers from its
+   Loaded without settings (the kind's contract tests: pnpm run test:connector -- people-search prism), it answers from its
    recorded replies (recorded/: invented data written by hand in the service's shape) and never calls out. The server
    always loads it with its settings, so it calls the service.
 

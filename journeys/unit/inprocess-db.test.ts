@@ -1,7 +1,7 @@
 /* Unit tests for the in-process-database predicate (scripts/inprocess-db.mjs) — the
    precheck step that keeps a second source of truth off the app container.
 
-   Runs under node's own test runner (`npm test`) — no browser, no build.
+   Runs under node's own test runner (`pnpm test`) — no browser, no build.
 
    The case that decides whether this gate is usable at all is "devDependencies are
    exempt": a PGLite dev twin for credential-free local parity is explicitly permitted,

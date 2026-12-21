@@ -4,7 +4,7 @@
    Every setting is read from the environment at call time (the app boots without any of them):
      NEXUS_BASE_URL     the address of the service (the part before /api)
      NEXUS_API_KEY      the key; a key typed in Connections wins (keyFor)
-     NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `npm run setup:nexus-ai`
+     NEXUS_TASK_<STEP>  the id of the task of one step (taskVar), printed by `pnpm run setup:nexus-ai`
    callTasks() answers the parsed body or throws ConnectorError with a word of server/connectors/errors.mjs. A message
    names a variable or a status, never a key or a value of the environment; a refusal adds the service's own message
    (serviceMessage), with the key and every long token masked. */

@@ -223,7 +223,7 @@ test("the window shows a key box with the last 4 characters only, the Test butto
   assert.ok(!doc.body.innerHTML.includes("invented9xyz"));
   assert.equal(doc.querySelectorAll("button.ck-test").length, 1);
   assert.equal(doc.querySelector(".ck-state").textContent, "Not connected yet");
-  assert.match(doc.body.textContent, /npm run setup:nexus-ai/);
+  assert.match(doc.body.textContent, /pnpm run setup:nexus-ai/);
   assert.match(doc.querySelector("[data-ck-veil]").getAttribute("style"), /backdrop-filter:blur/);
 });
 
@@ -478,7 +478,7 @@ test("the set-up without a key stops in words before any call", async () => {
 });
 
 /* ---- the cases of a step on the stand-in ---- */
-test("cases-on-stub runs npm run cases of a step on the Nexus runner against the stand-in: one line per case and a total", async () => {
+test("cases-on-stub runs pnpm run cases of a step on the Nexus runner against the stand-in: one line per case and a total", async () => {
   const r = await runNode(["connectors/ai-steps/nexus/cases-on-stub.mjs", "fixture-echo"], {});
   const lines = r.out.trim().split("\n");
   const caseLines = lines.filter((l) => /^(pass|FAIL) {2}case /.test(l));
