@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.mjs";
 import contract, { LIMITS } from "../../../server/connectors/contracts/people-search.mjs";
 import { failOf } from "../../../server/app/found/people-connector.mjs";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE } from "./index.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR, PAGE, EXCLUDE_MAX, BASE, SEARCH_TIMEOUT_MS } from "./index.mjs";
 import { photoOf } from "./lib/person.mjs";
 import { startStandIn } from "./recorded/stand-in.mjs";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.mjs";
@@ -131,6 +131,22 @@ test("a brief outage is sent once more with the same key: a 502, 503 or 504, a d
   S.script.push({ status: 402, truncate: true });
   await assert.rejects(c.search(q), (e) => e.code === "refused" && /answered 402/.test(e.message));
   assert.equal(S.calls.length, 1, "a 402 whose body is cut off is a 402: never sent again");
+});
+
+test("a search the service answers as still running (202 on a retry with the same key) is read again until done, so the people it charged are shown; the connector waits past the service's 120 seconds", async () => {
+  assert.ok(SEARCH_TIMEOUT_MS > 120000, "the service lets a fast search run 120 seconds");
+  const c = await live(), q = { sections: {}, keywords: "planner" }, page = S.recorded("search-page1.json");
+  const running = { ...page, status: "running", completed_at: null, credits_charged: null, results: null };
+  S.calls.length = 0;
+  S.script.push({ status: 502, body: "" }, { status: 202, body: running }, { status: 200, body: running }, { status: 200, body: page });
+  const r = await c.search(q);
+  assert.equal(r.people.length, 3);
+  assert.deepEqual(S.calls.map((x) => `${x.method} ${x.path}`), ["POST /api/v1/searches", "POST /api/v1/searches", `GET /api/v1/searches/${page.id}`, `GET /api/v1/searches/${page.id}`]);
+  assert.equal(S.calls[0].idem, S.calls[1].idem); assert.equal(S.calls[2].idem, null, "reading a search again uses no credits");
+  S.calls.length = 0;
+  S.script.push({ status: 202, body: running }, { status: 200, body: page });
+  assert.equal((await c.similar({ id: ID })).people.length, 3, "a search like one person too");
+  assert.equal(S.calls.at(-1).method, "GET");
 });
 
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {

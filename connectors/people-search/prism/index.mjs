@@ -1,7 +1,8 @@
 /* The prism people-search connector (kind people-search: server/connectors/contracts/people-search.mjs, guide
    docs/connectors/people-search.md). create({ settings, env, typedKey, key }) answers the connector object.
 
-   search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request; the next page
+   search()      the service's "Start a search" (POST /searches) in mode fast, which answers in the same request (one still
+                 running, as a retry with the same key can answer, is read again until done: POLL_MS, POLL_MAX_MS); the next page
                  is its "Get more results" (POST /searches/{id}/more) of the search of the page before. next is a cursor (the
                  contract's page text): that search's id, with ".<n>" after it when the n pages up to it were empty. The core
                  keeps it with its run, so nothing of a chain is kept here: a run goes on after a restart, and two runs of the
@@ -63,8 +64,14 @@ export const PAGE = 25;
 export const PAGE_MAX = 100;
 /** Empty pages in a row that end a search: the service never says a search has no more people. */
 export const EMPTY_END = 2;
-/** A fast search answers in the same request, at most about 90 seconds. */
-export const SEARCH_TIMEOUT_MS = 100000;
+/** A fast search answers in the same request, at most about 90 seconds; the service lets the request run 120 seconds, so the
+    connector waits a little longer than that and never gives up on a search the service still finishes and charges. */
+export const SEARCH_TIMEOUT_MS = 125000;
+/** A search the service answers as still running (202, as a retry with the same Idempotency-Key answers while the first
+    request's search is not done) is read again (GET /searches/{id}, no credits) every POLL_MS, for at most POLL_MAX_MS:
+    a search it charged is shown. */
+export const POLL_MS = 1000;
+export const POLL_MAX_MS = 90000;
 /** The pattern of an id the service gives a person. */
 export const PERSON_ID = /^per_[0-9a-f]{24}$/;
 /** The most people one search may leave out by id (the service's exclude_person_ids takes at most 1000). */
@@ -93,6 +100,14 @@ export default async function create({ settings = null, env = process.env, db = 
   const pageSize = () => { const n = Number(env[PAGE_VAR]); return Number.isInteger(n) && n >= 1 && n <= PAGE_MAX ? n : PAGE; };
   const call = async (method, route, body, { key, timeoutMs, paid = true } = {}) =>
     prismCall({ base, key: key ?? (await keyNow()), method, route, body, idem: paid ? randomUUID() : undefined, fetch, ...(timeoutMs ? { timeoutMs } : {}) });
+  /* a search still running is read again until it is done (bounded: POLL_MAX_MS); a failed one is thrown by the call */
+  const finished = async (r) => {
+    for (const until = Date.now() + POLL_MAX_MS; r?.status === "running" && typeof r.id === "string" && CURSOR.test(r.id) && Date.now() < until;) {
+      await new Promise((ok) => setTimeout(ok, POLL_MS));
+      r = await call("GET", `/searches/${r.id}`, undefined, { paid: false });
+    }
+    return r;
+  };
   /* a failed search is thrown by the call (connectors/_lib/prism-client/call.mjs) */
   const peopleOf = (r) => {
     if (!r || r.status !== "done") throw new ConnectorError("unavailable", "the search is still running at the people search: try again in a moment");
@@ -124,6 +139,7 @@ export default async function create({ settings = null, env = process.env, db = 
       r = await call("POST", "/searches", { ...body, mode: "fast", max_results: max, include_email: false, ...(skip.length ? { exclude_person_ids: skip } : {}) },
         { timeoutMs: SEARCH_TIMEOUT_MS });
     }
+    r = await finished(r);
     const people = peopleOf(r);
     empty = r.results.length ? 0 : empty + 1;
     const more = typeof r.id === "string" && CURSOR.test(r.id) && empty < EMPTY_END;
@@ -172,7 +188,7 @@ export default async function create({ settings = null, env = process.env, db = 
       const r = await call("POST", "/searches", {
         query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast", max_results: pageSize(), include_email: false,
       }, { timeoutMs: SEARCH_TIMEOUT_MS });
-      return { people: peopleOf(r) };
+      return { people: peopleOf(await finished(r)) };
     },
   };
 }
