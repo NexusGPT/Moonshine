@@ -162,7 +162,7 @@ test('that the decision model (public/app/ui/decide.js) ends a role still open (
     'a caller date that is no date ("soon", an invalid Date): the clock (7 years)'
   );
 
-  /** @param {number} now */
+  /** @param {number | string} now a year, or a date written as text */
   const at = now => D.part(total, open, { now }).v;
 
   say(at(2027.5) === 7, "2027.5 gives the year 2027: 7 years", at(2027.5));
