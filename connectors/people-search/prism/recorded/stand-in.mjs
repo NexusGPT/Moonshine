@@ -12,13 +12,15 @@
                  max_results, else the chain's; each answer is a new search with a new id, an unknown id 404.
      S.byPlace   when true, a search of S.pool with requirements.locations answers only the rows whose location holds every
                  part of one of them, in any case (the service's place check, simply)
+     S.byLanguage  when true, a search of S.pool with requirements.languages answers only the rows whose languages hold every
+                 one of them, in any case (the service's language check, simply)
      S.charged   the id of every row S.pool answered: the service charges each person returned */
 
 import http from "node:http";
 import { reply, recorded } from "./replay.mjs";
 
 export async function startStandIn({ port = 0 } = {}) {
-  const S = { calls: [], script: [], recorded, pool: null, charged: [], byPlace: false };
+  const S = { calls: [], script: [], recorded, pool: null, charged: [], byPlace: false, byLanguage: false };
   const searches = new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
   /* one search of S.pool: the first page (from null) or the next of the chain of search `from` */
   const poolSearch = (from, body) => {
@@ -27,7 +29,9 @@ export async function startStandIn({ port = 0 } = {}) {
     const chain = before || { held: new Set(body?.exclude_person_ids || []), max: body?.max_results ?? 25 };
     const places = S.byPlace && Array.isArray(body?.requirements?.locations) ? body.requirements.locations : null;
     const at = (p) => !places || places.some((x) => String(x).split(",").every((part) => String(p.location ?? "").toLowerCase().includes(part.trim().toLowerCase())));
-    const results = S.pool.filter((p) => !chain.held.has(p.id) && at(p)).slice(0, body?.max_results ?? chain.max);
+    const langs = S.byLanguage && Array.isArray(body?.requirements?.languages) ? body.requirements.languages.map((l) => String(l.language).toLowerCase()) : null;
+    const speaks = (p) => !langs || langs.every((l) => (p.languages || []).some((x) => String(x).toLowerCase() === l));
+    const results = S.pool.filter((p) => !chain.held.has(p.id) && at(p) && speaks(p)).slice(0, body?.max_results ?? chain.max);
     for (const p of results) { chain.held.add(p.id); S.charged.push(p.id); }
     const id = `00000000-0000-4000-9000-${String(searches.size + 1).padStart(12, "0")}`;
     searches.set(id, chain);

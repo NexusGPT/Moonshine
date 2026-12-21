@@ -161,3 +161,27 @@ test("a cursor the service refuses for good (a search it does not know): that ti
   assert.deepEqual(posts().at(-1).body.exclude_person_ids, ids(0, 25));
   assert.deepEqual([again.state, new Set(S.charged).size, S.charged.length], ["Scheduled", 50, 50]);
 });
+
+test("a similar run with one language: the service filters by it before it charges, so nobody is paid for and then dropped as a language", async () => {
+  const c = await prism(); DOOR.plantForTests("fixture", "similar", c.similar); DOOR.plantForTests("fixture", "cost", c.cost);
+  const pool = S.pool;
+  S.pool = pool.map((p, n) => ({ ...p, languages: n % 2 ? ["Dutch"] : ["English"] })); S.byLanguage = true;
+  try {
+    const [seed] = ids(0, 1);
+    const a = await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter: { languages: ["Dutch"] } });
+    await SIM.whenDone(a.runId);
+    const b = await call("GET", "/api/v3/similar/run/:id", null, { id: a.runId });
+    const asks = posts().filter((x) => x.body?.like_person_ids);
+    assert.ok(asks.length >= 1 && asks.every((x) => JSON.stringify(x.body.requirements?.languages) === JSON.stringify([{ language: "dutch" }])), "the language is asked of the service");
+    assert.deepEqual([b.people.length, b.dropped.language ?? 0], [6, 0], "nobody dropped as a language after being paid for");
+    assert.deepEqual([...new Set(S.charged)].sort(), b.people.map((p) => p.id).sort(), "every person paid for is kept");
+  } finally { S.pool = pool; S.byLanguage = false; }
+});
+
+test("a similar run with more places than a search takes (each town with each country) is refused in words before anything is asked", async () => {
+  const [seed] = ids(0, 1);
+  const filter = { countries: ["Belgium", "France", "Spain", "Italy", "Germany", "Austria"], towns: ["Ghent", "Lyon", "Bilbao", "Turin", "Bonn"] };
+  await assert.rejects(call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter }),
+    (e) => e instanceof ApiError && e.code === "invalid" && /25 or fewer/.test(e.message));
+  assert.equal(posts().length, 0);
+});

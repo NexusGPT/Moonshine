@@ -156,10 +156,25 @@ test("similar(): the run's exclude (the service's own ids, the last 1000) and it
   const b = S.calls[0].body;
   assert.deepEqual([b.like_person_ids, b.max_results, b.requirements, b.exclude_person_ids.length, b.exclude_person_ids.includes("crm-inv-1"), b.exclude_person_ids.includes(other)],
     [[ID], 4, { locations: ["ghent, belgium", "ghent"] }, EXCLUDE_MAX, false, false]);
-  await c.similar({ id: ID, place: Array.from({ length: 26 }, (_, n) => `Invented town ${n}`) });
-  assert.equal("requirements" in S.calls[1].body, false, "more places than the service takes go as none: the run checks each person");
+  await assert.rejects(c.similar({ id: ID, place: Array.from({ length: 26 }, (_, n) => `Invented town ${n}`) }), (e) => e.code === "invalid" && /25 or fewer/.test(e.message),
+    "more places than the service takes are refused, never dropped");
+  await assert.rejects(c.similar({ id: ID, place: ["x".repeat(201)] }), (e) => e.code === "invalid", "a place longer than the service takes is refused");
+  assert.equal(S.calls.length, 1, "a refused call asks nothing");
   assert.deepEqual([await c.cost({ action: "similar" }), await c.cost({ action: "search" }), await c.cost({ action: "profile" })],
     [{ amount: PAGE, unit: "credits" }, { amount: PAGE, unit: "credits" }, { amount: 1, unit: "credits" }]);
+});
+
+test("similar(): one language goes to the service as a requirement, so it filters before it charges; several are any one of them, which the service cannot ask", async () => {
+  const c = await live();
+  S.calls.length = 0;
+  await c.similar({ id: ID, languages: ["dutch"], place: ["ghent, belgium"] });
+  await c.similar({ id: ID, languages: ["Chinese - Simplified"] });
+  await c.similar({ id: ID, languages: ["dutch", "french"] });
+  assert.deepEqual(S.calls.map((x) => x.body.requirements ?? null), [
+    { locations: ["ghent, belgium"], languages: [{ language: "dutch" }] },
+    { languages: [{ language: "Chinese" }] },
+    null,
+  ]);
 });
 
 test("the two monthly limits say what they are; only a lack of credits shows the out-of-credits sentence, whatever words the service's details and field hold", async () => {

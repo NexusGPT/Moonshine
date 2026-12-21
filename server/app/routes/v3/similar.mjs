@@ -113,6 +113,8 @@ export function failsFilter(person, filter) {
 }
 /** The filter's places as a connector's similar() is given them (place): each town with each country ("town, country"), else
     the towns, else the countries; none when there is no place. The run still checks each person (failsFilter). */
+/** The most places one call asks (a people search's list of places): a run that needs more is refused before anything is asked. */
+export const PLACES_MAX = 25;
 export const placesOf = (f) => (f.towns.length && f.countries.length ? f.towns.flatMap((t) => f.countries.map((c) => `${t}, ${c}`)) : [...f.towns, ...f.countries]);
 function maxOf(ctx, b) {
   if (!Number.isInteger(b.max) || b.max < 1 || b.max > MAX_PROFILES) ctx.fail("invalid", `max must be a whole number from 1 to ${MAX_PROFILES}`, "max");
@@ -219,7 +221,7 @@ async function work(db, id, run, pc) {
         if (Number.isFinite(cost.ceiling) && Number.isFinite(price.amount) && run.progress.credits + price.amount > cost.ceiling) { stop = true; break; }
         await beat();
         let r;
-        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id, exclude: [...seen], size: run.max - kept.length, ...(place.length ? { place } : {}) }); } catch (err) {
+        try { run.progress.calls++; L.asked++; r = await pc.connector.similar({ id: parent.id, exclude: [...seen], size: run.max - kept.length, ...(place.length ? { place } : {}), ...(filter.languages.length ? { languages: filter.languages } : {}) }); } catch (err) {
           if (level === 1) run.seedsFailed++;
           console.error(`${LOG} run=${id} level=${level} a call answered ${failOf(err).code}`);
           /* not connected: no later call can be answered, so none is asked */
@@ -282,6 +284,7 @@ export const routes = [
       const b = (await ctx.readJson()) || {};
       if (typeof b.need !== "string" || !NEED_RE.test(b.need)) ctx.fail("invalid", "need must be the id of the need this search is for", "need");
       const seeds = seedsOf(ctx, b), max = maxOf(ctx, b), depth = depthOf(ctx, b), filter = filterOf(ctx, b);
+      if (placesOf(filter).length > PLACES_MAX) ctx.fail("invalid", `Narrow the places to ${PLACES_MAX} or fewer: each town counts once with each country.`, "filter");
       const exclude = b.exclude == null ? [] : idList(ctx, b.exclude, "exclude", 10000);
       if (!exclude) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
       const pc = await connectorOf(ctx);

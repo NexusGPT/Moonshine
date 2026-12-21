@@ -53,7 +53,7 @@ import { keyFor } from "../../../server/connectors/keys.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
 import { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { toPerson } from "./lib/person.mjs";
-import { bodyOf, criteriaBody, leftOutOf, FIELD_MAX } from "./lib/query.mjs";
+import { bodyOf, criteriaBody, leftOutOf, langOf, FIELD_MAX } from "./lib/query.mjs";
 import { replayFetch } from "./recorded/replay.mjs";
 
 export { BASE, BASE_VAR, KEY_FILE_VAR, KEY_VAR, settingKey };
@@ -193,14 +193,20 @@ export default async function create({ settings = null, env = process.env, db = 
       if (!r.person || typeof r.person !== "object" || Array.isArray(r.person)) throw new ConnectorError("not-found");
       return toPerson(r.person, base);
     },
-    async similar({ id, exclude, size, place } = {}) {
+    async similar({ id, exclude, size, place, languages } = {}) {
       const pid = typeof id === "string" ? id.trim() : "";
       if (!PERSON_ID.test(pid)) throw new ConnectorError("invalid", "this people search finds people like one it found itself: its ids are per_ and 24 hex characters");
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
       const skip = (Array.isArray(exclude) ? exclude : []).filter((x) => typeof x === "string" && PERSON_ID.test(x)).slice(-EXCLUDE_MAX);
-      /* the places as written; more than the service takes (or one too long) goes as none: the run checks each person anyway */
+      /* the places as written, any one of them; more than the service takes, or one too long, is refused, never dropped */
       const places = (Array.isArray(place) ? place : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
-      const where = places.length && places.length <= FIELD_MAX && places.every((x) => x.length <= PLACE_MAX) ? { requirements: { locations: places } } : {};
+      if (places.length > FIELD_MAX) throw new ConnectorError("invalid", `this people search takes at most ${FIELD_MAX} places a search: narrow the places to ${FIELD_MAX} or fewer`);
+      if (places.some((x) => x.length > PLACE_MAX)) throw new ConnectorError("invalid", `a place of this people search is at most ${PLACE_MAX} characters`);
+      /* one language is a requirement, so the service filters before it charges; several are any one of them, and the service asks
+         for every language it is given: they are not asked, and the run checks each person (as searchCriteria, lib/query.mjs) */
+      const langs = [...new Set((Array.isArray(languages) ? languages : []).filter((x) => typeof x === "string" && x.trim()).map((x) => langOf(x.trim())))];
+      const req = { ...(places.length ? { locations: places } : {}), ...(langs.length === 1 ? { languages: [{ language: langs[0] }] } : {}) };
+      const where = Object.keys(req).length ? { requirements: req } : {};
       const r = await call("POST", "/searches", {
         query: "Find people with a profile like the people given.", like_person_ids: [pid], mode: "fast",
         max_results: Math.min(pageSize(), Number.isInteger(size) && size >= 1 ? size : PAGE_MAX), include_email: false,

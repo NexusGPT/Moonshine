@@ -161,7 +161,7 @@ const SENT = new Set(["titles", "loc", "comp", "pastco", "lang", "years", "schoo
 const EXCLUDED = new Set(["titles", "comp"]);
 /* a value of the screen at most 200 characters (the service's longest value); "Chinese - Simplified" (LinkedIn's list) is the language Chinese */
 const texts = (v) => uniq((Array.isArray(v) ? v : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 200)));
-const langOf = (v) => v.replace(/\s+-\s+.*$/, "");
+export const langOf = (v) => v.replace(/\s+-\s+.*$/, "");
 const yearsWords = ([lo, hi]) => (hi == null ? `with at least ${lo} years of experience` : lo ? `with ${lo} to ${hi} years of experience` : `with at most ${hi} years of experience`);
 const quoted = (ws) => ws.map((w) => `"${w}"`);
 
