@@ -29,7 +29,8 @@ import {
   stateIsMade
 } from "./schema.mjs"; /* app_state: made at the server's start, once per database object */
 import { positionsOf } from "../../../src/contracts/crm-connector.mjs";
-import { Invalid, namesOf } from "./read/common.mjs";
+import { z } from "zod";
+import { Invalid, namesOf, parseWith } from "./read/common.mjs";
 import { personLine, LINE_COLUMNS } from "./read/person-line.mjs";
 import {
   withFileLink,
@@ -88,80 +89,92 @@ export function doublesLog(route, code, counts = {}) {
 const since = t0 => performance.now() - t0;
 
 /* ---- the requests, checked ---- */
-const isObject = b => b && typeof b === "object" && !Array.isArray(b);
-const none = v => v === undefined || v === null;
-function text(o, field, max, required = false) {
-  if (none(o[field])) {
-    if (required) throw new Invalid(field, `${field} is a text of 1 to ${max} characters`);
-    return null;
-  }
-  if (typeof o[field] !== "string" || o[field].length > max)
-    throw new Invalid(field, `${field} is a text of at most ${max} characters`);
-  const t = o[field].trim();
-  if (!t && required) throw new Invalid(field, `${field} is a text of 1 to ${max} characters`);
-  return t || null;
-}
-const whole = (o, field, min, max, dflt) => {
-  if (none(o[field])) return dflt;
-  if (!Number.isInteger(o[field]) || o[field] < min || o[field] > max)
-    throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
-  return o[field];
+/** A text field of a request: trimmed, null when empty; a required one refuses none and an empty text. */
+const text = (field, max, required = false) => {
+  const range = `${field} is a text of 1 to ${max} characters`;
+  const most = `${field} is a text of at most ${max} characters`;
+  const trimmed = z
+    .string({ error: most })
+    .max(max, { error: most })
+    .transform(t => t.trim() || null);
+  if (!required) return trimmed.nullish().transform(t => t ?? null);
+  return z
+    .unknown()
+    .optional()
+    .refine(v => v !== undefined && v !== null, { error: range, abort: true })
+    .pipe(trimmed)
+    .refine(t => t !== null, { error: range });
 };
+const whole = (field, min, max, dflt) => {
+  const error = `${field} is a whole number from ${min} to ${max}`;
+  return z
+    .int({ error })
+    .min(min, { error })
+    .max(max, { error })
+    .nullish()
+    .transform(v => v ?? dflt);
+};
+const bodyWith = shape => z.preprocess(b => b ?? {}, z.object(shape, { error: "the body is an object" }));
+const MAILS = "mails is a list of at most 10 texts of at most 200 characters";
+const REFS = `refs is a list of at most ${MAX_PEOPLE} texts of 1 to 80 characters`;
+const PEOPLE = `people is a list of 1 to ${MAX_PEOPLE} searched people`;
 
-/** The body of the check route: { people: [{ ref, name?, linkedin?, mails?, employer? }] } -> { people: [{ ref, name, linkedin, mails, employer }] }. Any other key is dropped. */
-export function parseCheck(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  if (!Array.isArray(b.people) || b.people.length < 1 || b.people.length > MAX_PEOPLE)
-    throw new Invalid("people", `people is a list of 1 to ${MAX_PEOPLE} searched people`);
-  const seen = new Set();
-  const people = b.people.map(p => {
-    if (!isObject(p)) throw new Invalid("people", "each searched person is an object");
-    const ref = text(p, "ref", 80, true);
-    if (seen.has(ref)) throw new Invalid("ref", "each ref is used once");
-    seen.add(ref);
-    if (
-      !none(p.mails) &&
-      (!Array.isArray(p.mails) || p.mails.length > 10 || p.mails.some(m => typeof m !== "string" || m.length > 200))
+/** The body of the check route: { people: [{ ref, name?, linkedin?, mails?, employer? }] }. Any other key is dropped. */
+export const checkBodySchema = bodyWith({
+  people: z
+    .array(
+      z.object(
+        {
+          ref: text("ref", 80, true),
+          mails: z
+            .array(z.string({ error: MAILS }).max(200, { error: MAILS }), { error: MAILS })
+            .max(10, { error: MAILS })
+            .nullish()
+            .transform(m => (m ?? []).map(x => x.trim()).filter(Boolean)),
+          name: text("name", 200),
+          linkedin: text("linkedin", 500),
+          employer: text("employer", 200)
+        },
+        { error: "each searched person is an object" }
+      ),
+      { error: PEOPLE }
     )
-      throw new Invalid("mails", "mails is a list of at most 10 texts of at most 200 characters");
-    return {
-      ref,
-      name: text(p, "name", 200),
-      linkedin: text(p, "linkedin", 500),
-      mails: (p.mails ?? []).map(m => m.trim()).filter(Boolean),
-      employer: text(p, "employer", 200)
-    };
-  });
-  return { people };
-}
+    .min(1, { error: PEOPLE })
+    .max(MAX_PEOPLE, { error: PEOPLE })
+    .refine(p => new Set(p.map(x => x.ref)).size === p.length, { error: "each ref is used once", path: ["ref"] })
+});
+/** @typedef {z.infer<typeof checkBodySchema>} CheckBody */
+/** The body of the check route, read (Invalid on a fault). */
+export const parseCheck = body => parseWith(checkBodySchema, body);
+
 /** The body of the list route: { offset?, limit?, refs? } -> { offset, limit, refs: [..] | null }. */
-export function parseList(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  if (
-    !none(b.refs) &&
-    (!Array.isArray(b.refs) ||
-      b.refs.length > MAX_PEOPLE ||
-      b.refs.some(r => typeof r !== "string" || !r || r.length > 80))
-  )
-    throw new Invalid("refs", `refs is a list of at most ${MAX_PEOPLE} texts of 1 to 80 characters`);
-  return {
-    offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 1, 200, 50),
-    refs: none(b.refs) ? null : b.refs
-  };
-}
+export const listBodySchema = bodyWith({
+  refs: z
+    .array(z.string({ error: REFS }).min(1, { error: REFS }).max(80, { error: REFS }), { error: REFS })
+    .max(MAX_PEOPLE, { error: REFS })
+    .nullish()
+    .transform(r => r ?? null),
+  offset: whole("offset", 0, 1000000, 0),
+  limit: whole("limit", 1, 200, 50)
+});
+/** @typedef {z.infer<typeof listBodySchema>} ListBody */
+/** The body of the list route, read (Invalid on a fault). */
+export const parseList = body => parseWith(listBodySchema, body);
+
 const PAIR = /^((?:candidate|resource):[0-9]{1,18})~([0-9a-f]{24})$/;
-/** The body of the decide route: { pair, decision: "same" | "two" } -> { copyId, hash, decision }. */
-export function parseDecide(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  const m = typeof b.pair === "string" ? PAIR.exec(b.pair) : null;
-  if (!m) throw new Invalid("pair", "pair is the text of a pair of the list");
-  if (b.decision !== "same" && b.decision !== "two") throw new Invalid("decision", 'decision is "same" or "two"');
-  return { pair: b.pair, copyId: m[1], hash: m[2], decision: b.decision };
-}
+/** The body of the decide route: { pair, decision: "same" | "two" } -> { pair, copyId, hash, decision }. */
+export const decideBodySchema = bodyWith({
+  pair: z
+    .string({ error: "pair is the text of a pair of the list" })
+    .regex(PAIR, { error: "pair is the text of a pair of the list" }),
+  decision: z.enum(["same", "two"], { error: 'decision is "same" or "two"' })
+}).transform(b => {
+  const [, copyId, hash] = PAIR.exec(b.pair);
+  return { pair: b.pair, copyId, hash, decision: b.decision };
+});
+/** @typedef {z.infer<typeof decideBodySchema>} DecideBody */
+/** The body of the decide route, read (Invalid on a fault). */
+export const parseDecide = body => parseWith(decideBodySchema, body);
 
 /* ---- the address keys: one reading, written once, used on both sides ---- */
 const LI = x =>

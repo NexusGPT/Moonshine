@@ -3,12 +3,12 @@ _vendor-live/drive-renidly-full.mjs | dropped: needs a vendor key and the vendor
 _vendor-live/drive-renidly-info.mjs | dropped: needs a vendor key and the vendor's live service; the lane people-search-renidly carries it as a live check
 _vendor-live/drive-renidly-run.mjs | dropped: needs a vendor key and the vendor's live service; the lane people-search-renidly carries it as a live check
 check-copy-client.mjs | green
-check-decide-level.mjs | green
+check-decide-level.mjs | dropped: moved to public/app/ui/decide-level.test.mjs, which the checks run
 check-decide-page.mjs | green
-check-decide-r2.mjs | green
-check-decide-short.mjs | green
-check-decide-year.mjs | green
-check-decide.mjs | green
+check-decide-r2.mjs | dropped: moved to public/app/ui/decide-r2.test.mjs, which the checks run
+check-decide-short.mjs | dropped: moved to public/app/ui/decide-short.test.mjs, which the checks run
+check-decide-year.mjs | dropped: moved to public/app/ui/decide-year.test.mjs, which the checks run
+check-decide.mjs | dropped: moved to public/app/ui/decide.test.mjs, which the checks run
 check-full-through.mjs | green
 check-gate-note.mjs | dropped: the gate note of the full profile is not in Moonshine (no data-sr-gate in public/app/ui; a person who fails a must-have shows the ring tip "Out of the list: fails a must-have" in the table), and the script feeds the answer of a named outside people search
 check-open-rule.mjs | green

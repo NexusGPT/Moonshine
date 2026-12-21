@@ -26,7 +26,9 @@ import path from "node:path";
 import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { z } from "zod";
 import { resolveCaller } from "../../identity/caller.mjs";
+import { bodyOf, objectOf } from "../_body.mjs";
 import { mapNeedSearch } from "./_ai-need-search.mjs";
 import { searchToFields } from "./_ai-search-fields.mjs";
 import {
@@ -49,8 +51,8 @@ import { writeMessageOutputSchema } from "../../../../src/contracts/screens/api-
 import {
   askStep,
   stepReason,
-  checkText,
-  checkJson,
+  needTextSchema,
+  jsonFieldSchema,
   readNeedInput,
   mapReadNeed,
   scorePersonInput,
@@ -229,10 +231,32 @@ export async function needSearch(text, title, limitMs = SEARCH_TIMING.timeoutMs)
   };
 }
 
-async function body(ctx) {
-  const b = await ctx.readJson();
-  return b && typeof b === "object" && !Array.isArray(b) ? b : {};
-}
+/** The body of read-need: the job text (a title may come with it; a title out of form is left out, not refused). */
+export const readNeedBodySchema = z.preprocess(objectOf, z.looseObject({ text: needTextSchema }));
+/** @typedef {z.infer<typeof readNeedBodySchema>} ReadNeedBody */
+
+/** The body of score-person: the person and the criteria to score them on. */
+export const scorePersonBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({ person: jsonFieldSchema("person", "object"), criteria: jsonFieldSchema("criteria", "array") })
+);
+/** @typedef {z.infer<typeof scorePersonBodySchema>} ScorePersonBody */
+
+/** The body of write-message: the person, and the need and language the message is written for. */
+export const writeMessageBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({
+    person: jsonFieldSchema("person", "object"),
+    need: z
+      .unknown()
+      .refine(n => n == null || JSON.stringify(n).length <= 60000, {
+        error: "need is at most 60000 characters as JSON"
+      })
+      .optional(),
+    language: z.enum(WRITE_LANGUAGES, { error: 'language is "en", "fr" or "nl"' }).nullish()
+  })
+);
+/** @typedef {z.infer<typeof writeMessageBodySchema>} WriteMessageBody */
 
 export const routes = [
   {
@@ -240,9 +264,7 @@ export const routes = [
     path: "/api/v3/ai/read-need",
     handler: async ctx => {
       await caller(ctx);
-      const b = await body(ctx);
-      const bad = checkText(b);
-      if (bad) ctx.fail("invalid", bad.message, bad.field);
+      const b = await bodyOf(ctx, readNeedBodySchema);
       /* Both steps are asked at once; the search never rejects. */
       const text = b.text.trim();
       const title = typeof b.title === "string" && b.title.trim() && b.title.length <= 200 ? b.title.trim() : null;
@@ -270,9 +292,7 @@ export const routes = [
     path: "/api/v3/ai/score-person",
     handler: async ctx => {
       await caller(ctx);
-      const b = await body(ctx);
-      const bad = checkJson(b, "person", "object") || checkJson(b, "criteria", "array");
-      if (bad) ctx.fail("invalid", bad.message, bad.field);
+      const b = await bodyOf(ctx, scorePersonBodySchema);
       const input = scorePersonInput(b, today());
       if (!input.criteria.length) ctx.fail("invalid", "criteria needs at least one criterion with a name", "criteria");
       const { output, sample } = await run(ctx, "judge-profile", input, judgeProfileOutputSchema);
@@ -286,13 +306,7 @@ export const routes = [
     path: "/api/v3/ai/write-message",
     handler: async ctx => {
       await caller(ctx);
-      const b = await body(ctx);
-      const bad = checkJson(b, "person", "object");
-      if (bad) ctx.fail("invalid", bad.message, bad.field);
-      if (b.need != null && JSON.stringify(b.need).length > 60000)
-        ctx.fail("invalid", "need is at most 60000 characters as JSON", "need");
-      if (b.language != null && !WRITE_LANGUAGES.includes(b.language))
-        ctx.fail("invalid", 'language is "en", "fr" or "nl"', "language");
+      const b = await bodyOf(ctx, writeMessageBodySchema);
       const { output, sample } = await run(
         ctx,
         "write-message",

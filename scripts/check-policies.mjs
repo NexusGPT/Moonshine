@@ -339,7 +339,7 @@ async function serviceHits(root) {
 }
 /* The texts of lists.js a screen draws (screen.js prep): "gap" of a list (the tip of a field searched live, and of the
    location foot), "examples" (the field's suggestions) and "d" of a value (the line under a spotlight). lists.js ships
-   unchanged (scripts/codemod/check-lists.mjs compares its bytes with the seed's), so a text that names a service is
+   unchanged from its seed, so a text that names a service is
    drawn through screen.js instead: GSAY for a "gap" (the list's id as the key), DSAY for a "d" (the value as the key).
    The source records ("source", "page", "saved", "quote") and "note" are not drawn. "Recruiter" counts here: in these
    texts it is the product, never the role. */

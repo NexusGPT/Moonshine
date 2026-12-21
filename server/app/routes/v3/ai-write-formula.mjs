@@ -27,6 +27,8 @@ import { askStep, stepReason } from "./_ai-map.mjs";
 import { validateProposal, LIMITS, stampOn, stampFormula } from "./_ai-formula.mjs";
 import { selfCheckOn, selfCheck } from "./_ai-formula-check.mjs";
 import { productName } from "../../../settings/load.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 
 /** The AI step of the formula writer (ai-steps/write-rule/). */
 export const FORMULA_STEP = "write-rule";
@@ -55,19 +57,29 @@ async function runFormulaStep(ctx, input) {
 }
 
 /** The request, checked: { text, kind, old } (old: the request used `sentence`). */
-function readRequest(ctx, raw) {
-  const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const hasText = b.text !== undefined && b.text !== null;
-  const hasSentence = b.sentence !== undefined && b.sentence !== null;
-  if (hasText && hasSentence) ctx.fail("invalid", "send text only", "text");
-  const field = hasText || !hasSentence ? "text" : "sentence";
-  const value = b[field];
-  if (typeof value !== "string" || !value.trim()) ctx.fail("invalid", `${field} is required`, field);
-  if (value.trim().length > TEXT_MAX) ctx.fail("invalid", `${field} is at most ${TEXT_MAX} characters`, field);
-  if (b.kind != null && b.kind !== "must" && b.kind !== "nice")
-    ctx.fail("invalid", 'kind is "must", "nice" or null', "kind");
-  return { text: value.trim(), kind: b.kind ?? null, old: field === "sentence" };
-}
+const formulaText = field =>
+  z
+    .string({ error: `${field} is required` })
+    .refine(v => v.trim() !== "", { error: `${field} is required` })
+    .refine(v => v.trim().length <= TEXT_MAX, { error: `${field} is at most ${TEXT_MAX} characters` })
+    .nullish();
+
+/** The body of write-formula: the criterion's text (or, from an older page, its sentence) and its kind; the answer
+    tells which of the two it read (old: true for the sentence). */
+export const writeFormulaBodySchema = z.preprocess(
+  objectOf,
+  z
+    .object({
+      text: formulaText("text"),
+      sentence: formulaText("sentence"),
+      kind: z.enum(["must", "nice"], { error: 'kind is "must", "nice" or null' }).nullish()
+    })
+    // one of the two names, never both
+    .refine(b => b.text == null || b.sentence == null, { error: "send text only", path: ["text"] })
+    .refine(b => b.text != null || b.sentence != null, { error: "text is required", path: ["text"] })
+    .transform(b => ({ text: (b.text ?? b.sentence).trim(), kind: b.kind ?? null, old: b.text == null }))
+);
+/** @typedef {z.infer<typeof writeFormulaBodySchema>} WriteFormulaBody */
 
 const answer = (fields, old) => {
   const out = { available: true, proposals: [], left_out: [], failed: [], reason: null, ...fields };
@@ -85,7 +97,7 @@ export const routes = [
     path: "/api/v3/ai/write-formula",
     handler: async ctx => {
       await caller(ctx);
-      const { text, kind, old } = readRequest(ctx, await ctx.readJson());
+      const { text, kind, old } = await bodyOf(ctx, writeFormulaBodySchema);
       const today = new Date().toISOString().slice(0, 10),
         options = { addAcronyms: true, trimWords: true, removeLevelled: true };
       const { output: out, sample: firstSample } = await runFormulaStep(ctx, { text, kind, today });

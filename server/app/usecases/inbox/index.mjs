@@ -1,5 +1,5 @@
 /* The Inbox use cases: one file each. Other parts import from here (api-outreach: contactBlock). */
-export { receiveMessage, incomingMessageSchema, InboxError } from "./receive-message.mjs";
+export { receiveMessage, incomingMessageSchema, InboxError, refusalOf } from "./receive-message.mjs";
 export { takeApplication } from "./take-application.mjs";
 export { takeThread } from "./take-thread.mjs";
 export { closeThread } from "./close-thread.mjs";

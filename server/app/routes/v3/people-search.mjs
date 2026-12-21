@@ -32,6 +32,8 @@ import {
   searchPageOf,
   addLeftOut
 } from "../../found/people-connector.mjs";
+import { bodyOf } from "../_body.mjs";
+import { searchBodySchema } from "./_people-search-bodies.mjs";
 
 /* PAGE_SIZE is the older path's page (size 1 to 100); kept for the files that import it. */
 export const PAGE_SIZE = 100;
@@ -1669,7 +1671,7 @@ export const routes = [
     path: "/api/v3/people-search",
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = await ctx.readJson();
+      const b = await bodyOf(ctx, searchBodySchema);
       const { c } = criteriaOf(b);
       const q = queryOf(c);
       const pc = await connectorOf(ctx),
@@ -1677,10 +1679,7 @@ export const routes = [
       /* a connector that searches the criteria themselves is judged on them: a school, a degree or years alone have no query of search() */
       if (byCriteria(pc) ? !hasCriteria(c) : isEmpty(q))
         ctx.fail("invalid", "give at least one criterion to search", "criteria");
-      if (b?.page != null && !(Number.isInteger(b.page) && b.page > 0))
-        ctx.fail("invalid", "page is a whole number from 1", "page");
-      const page = b?.page ?? 1;
-      const r = await ask(ctx, () => searchPageOf(pc, { criteria: c, query: q, page }));
+      const r = await ask(ctx, () => searchPageOf(pc, { criteria: c, query: q, page: b.page }));
       const people = r.people.map(p => personOf(p, pc.name));
       const rec = {
         at: new Date(t0).toISOString(),
@@ -1697,7 +1696,7 @@ export const routes = [
       } catch (err) {
         console.error(`${LOG} req=${ctx.requestId} usage record not written: ${logSafe(err?.message ?? err)}`);
       }
-      const kCut = keywordsCutOf(b && b.criteria ? b.criteria : {});
+      const kCut = keywordsCutOf(b.criteria ?? {});
       return {
         source: pc.name,
         live: true,

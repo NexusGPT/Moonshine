@@ -10,6 +10,8 @@ import {
 import { deps, ports } from "./_deps.mjs";
 import { failWith, isoNow } from "./_http.mjs";
 import { productName } from "../../../settings/load.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 
 const WHY = {
   CREDENTIALS: "the sign-in is no longer valid, sign in again",
@@ -20,6 +22,31 @@ const WHY = {
   DELETED: "the account was removed at Unipile"
 };
 const text = v => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
+const textField = z.unknown().optional().transform(text);
+
+/** The sign-in report the messaging service sends when a member's account is connected. */
+export const signInReportSchema = z.preprocess(
+  objectOf,
+  z.object({
+    status: textField.refine(s => s === "CREATION_SUCCESS" || s === "RECONNECTED", {
+      error: iss => `Unknown sign-in status ${iss.input}`
+    }),
+    account_id: textField.pipe(z.string({ error: "The sign-in report has no account id" })),
+    name: textField
+  })
+);
+/** @typedef {z.infer<typeof signInReportSchema>} SignInReport */
+
+/** The status report the messaging service sends when an account's state changes: its AccountStatus, read flat (the
+    refusals name account_id and message, as the service's documents do). */
+export const statusReportSchema = z.preprocess(
+  b => objectOf(objectOf(b).AccountStatus),
+  z.object({
+    account_id: textField.pipe(z.string({ error: "The status report has no account id" })),
+    message: textField.pipe(z.string({ error: "The status report has no status" }))
+  })
+);
+/** @typedef {z.infer<typeof statusReportSchema>} StatusReport */
 
 function requireToken(ctx, purpose, subject) {
   const secretSet = text(deps.env[CONNECTIONS.NOTIFY_SECRET_VAR]);
@@ -52,12 +79,7 @@ export const routes = [
       const connectionId = text(ctx.query.get("c"));
       if (!connectionId) return ctx.fail("invalid", "The callback address names no account", "c");
       requireToken(ctx, "notify", connectionId);
-      const body = await ctx.readJson();
-      const status = text(body?.status);
-      const accountId = text(body?.account_id);
-      if (status !== "CREATION_SUCCESS" && status !== "RECONNECTED")
-        return ctx.fail("invalid", `Unknown sign-in status ${status}`, "status");
-      if (!accountId) return ctx.fail("invalid", "The sign-in report has no account id", "account_id");
+      const { account_id: accountId, name } = await bodyOf(ctx, signInReportSchema);
       try {
         const r = await applyStateReport(
           ctx.db,
@@ -67,7 +89,7 @@ export const routes = [
             state: "connected",
             reason: null,
             at: isoNow(deps.now()),
-            expectMemberId: text(body?.name) ?? ""
+            expectMemberId: name ?? ""
           },
           ports()
         );
@@ -85,11 +107,7 @@ export const routes = [
     path: CONNECTIONS.STATUS_PATH,
     handler: async ctx => {
       requireToken(ctx, "status", "account-status");
-      const body = await ctx.readJson();
-      const accountId = text(body?.AccountStatus?.account_id);
-      const word = text(body?.AccountStatus?.message);
-      if (!accountId) return ctx.fail("invalid", "The status report has no account id", "account_id");
-      if (!word) return ctx.fail("invalid", "The status report has no status", "message");
+      const { account_id: accountId, message: word } = await bodyOf(ctx, statusReportSchema);
       const state = CONNECTIONS.STATUS_WORDS[word] ?? "out of date";
       const reason = state === "connected" ? null : `${word}: ${WHY[word] ?? "Unipile reports an unknown status"}`;
       const r = await applyStateReport(

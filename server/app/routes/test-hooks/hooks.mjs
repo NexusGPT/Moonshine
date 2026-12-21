@@ -19,6 +19,21 @@ import {
   journalSeq,
   journalCalls
 } from "../../test-hooks/hooks.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
+
+/** The body of the clock: now, a time Date.parse reads, or null (or none) to go back to the real time. */
+export const clockBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    now: z
+      .unknown()
+      .optional()
+      .refine(v => v == null || !Number.isNaN(Date.parse(v)), {
+        error: iss => `the test clock: ${iss.input} is not a time`
+      })
+  })
+);
 
 const local = handler => async ctx => {
   if (!mayAnswer(ctx.req))
@@ -43,12 +58,8 @@ export const routes = hooksOn()
         method: "POST",
         path: "/api/test-hooks/clock",
         handler: local(async ctx => {
-          const body = await ctx.readJson();
-          try {
-            return { now: setNow(body.now ?? null).toISOString() };
-          } catch (e) {
-            return ctx.fail("invalid", e.message, "now");
-          }
+          const body = await bodyOf(ctx, clockBodySchema);
+          return { now: setNow(body.now ?? null).toISOString() };
         })
       },
       {

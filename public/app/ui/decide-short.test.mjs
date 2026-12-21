@@ -1,0 +1,57 @@
+// Checks how the decision model (public/app/ui/decide.js) matches SHORT words. No browser, no network. Invented texts only.
+// ("pr" matches "PR", never "project"); a longer word keeps matching where a word starts ("boekhoud" finds "boekhouder").
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { AppDecide, start } from "./decide.js";
+
+start();
+const D = AppDecide;
+
+test("how the decision model (public/app/ui/decide.js) matches SHORT words", () => {
+  const CASES = [
+    ["Project manager", "pr", false],
+    ["Product owner", "pr", false],
+    ["PR consultant", "pr", true],
+    ["Head of PR, Sample Agency", "pr", true],
+    ["PRs and events", "pr", true],
+    ["Rail engineer", "ra", false],
+    ["Radio technician", "ra", false],
+    ["RA manager", "ra", true],
+    ["Qatar operations", "qa", false],
+    ["QA lead", "qa", true],
+    ["Italian restaurant", "it", false],
+    ["IT support", "it", true],
+    ["Sapling nursery", "sap", false],
+    ["SAP consultant", "sap", true],
+    ["SAP's own tools", "sap", true],
+    ["Architect", "ar", false],
+    ["AR specialist", "ar", true],
+    ["APIs and KPIs", "api", true],
+    ["KPIs for the board", "kpi", true],
+    ["Apiary keeper", "api", false],
+    ["C++ developer", "c++", true],
+    ["C# and web services", "c#", true],
+    ["q.a. engineer", "q.a", true],
+    ["R&D lab", "r&d", true],
+    ["Boekhouder", "boekhoud", true],
+    ["Planificateur", "planificat", true],
+    ["Javascript developer", "java", true],
+    ["M.B.A. graduate", "m.b.a", true],
+    ["RA officer, Sample Pharma", "ra officer", true],
+    ["Radio officer", "ra officer", false],
+    ["SAP FICO consultant", "sap fico", true],
+    ["HR business partner", "hr", true],
+    // A word written with "=" in front matches the whole word, exactly, no plural, any length (edit 5 of the criteria writer):
+    ["Office manager Leeds", "=leed", false],
+    ["LEED-certified project lead", "=leed", true],
+    ["Skills: LEED AP BD+C", "=leed", true],
+    ["Delft site engineer", "=delf", false],
+    ["DELF certified", "=delf", true],
+    ["PRs and events", "=pr", false],
+    ["Javascript developer", "=java", false],
+    ["Javascript developer", "java", true]
+  ];
+
+  for (const [text, word, want] of CASES)
+    assert.equal(D.has(text, word), want, `${JSON.stringify(word)} in ${JSON.stringify(text)}`);
+});

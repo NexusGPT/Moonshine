@@ -20,6 +20,8 @@
    REFRESH_SQL, UNCLAIM_SQL, claim, refresh, unclaim, putPart. */
 
 import { randomUUID } from "node:crypto";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { recordUsage } from "./people-search.mjs";
 import { STORE_PREFIX, ASK_PREFIX, ASK_WAIT_MS, CLAIM_STALE_SECONDS, isRecord } from "./people-run.mjs";
@@ -129,6 +131,13 @@ export const viewOf = p =>
   Object.fromEntries(Object.entries(p && typeof p === "object" ? p : {}).filter(([k]) => !HIDDEN.has(k)));
 
 /** The person and its address: { linkedin, from, vendorId } ; the copy is read for a person of the copy in real mode (CRM's link only). */
+const PID = "give the id of the person: personId";
+/** The body of a full profile: the person (1 to 200 characters); linkedin, vendorId and linkedinFrom are read by whoIs. */
+export const personFullBodySchema = z.preprocess(
+  objectOf,
+  z.looseObject({ personId: z.string({ error: PID }).min(1, { error: PID }).max(200, { error: PID }) })
+);
+/** @typedef {z.infer<typeof personFullBodySchema>} PersonFullBody */
 async function whoIs(ctx, b) {
   const pid = b.personId;
   if (COPY_ID.test(pid) && crmMode() === "real") {
@@ -234,9 +243,7 @@ export const routes = [
     path: PATH,
     handler: async ctx => {
       const who = await caller(ctx);
-      const b = (await ctx.readJson()) || {};
-      if (typeof b.personId !== "string" || !b.personId || b.personId.length > 200)
-        ctx.fail("invalid", "give the id of the person: personId", "personId");
+      const b = await bodyOf(ctx, personFullBodySchema);
       const v = await peopleDefault(ctx.db);
       if (!v) ctx.fail("unavailable", UNKNOWN_VENDOR);
       if (v !== "renidly") ctx.fail("unavailable", SAY.vendor);

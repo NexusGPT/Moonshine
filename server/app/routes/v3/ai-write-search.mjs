@@ -4,6 +4,8 @@
 import { resolveCaller } from "../../identity/caller.mjs";
 import { needSearch } from "./ai.mjs";
 import { searchToFields } from "./_ai-search-fields.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 
 export const SENTENCE_REQUIRED_GROUPS = 3;
 /** The screen reads the number from the 400's message (screen.js readRun). */
@@ -18,16 +20,21 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
 }
 
-/** The sentence; 400 when it is not 1 to WRITE_SENTENCE_MAX characters after trim, with read-search's words. The message never quotes it. */
-function readSentence(ctx, raw) {
-  const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const s = b.sentence;
-  if (typeof s !== "string" || !s.trim())
-    ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
-  if (s.trim().length > WRITE_SENTENCE_MAX)
-    ctx.fail("invalid", `sentence is at most ${WRITE_SENTENCE_MAX} characters`, "sentence");
-  return s.trim();
-}
+/** The body of write-search: the sentence, trimmed; 400 when it is not 1 to WRITE_SENTENCE_MAX characters after trim, with
+    read-search's words. The message never quotes it. */
+export const writeSearchBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    sentence: z
+      .string({ error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim().length <= WRITE_SENTENCE_MAX, {
+        error: `sentence is at most ${WRITE_SENTENCE_MAX} characters`
+      })
+      .transform(s => s.trim())
+  })
+);
+/** @typedef {z.infer<typeof writeSearchBodySchema>} WriteSearchBody */
 
 const off = reason => ({ available: false, reason });
 
@@ -37,7 +44,7 @@ export const routes = [
     path: "/api/v3/ai/write-search",
     handler: async ctx => {
       await caller(ctx);
-      const sentence = readSentence(ctx, await ctx.readJson());
+      const { sentence } = await bodyOf(ctx, writeSearchBodySchema);
       const r = await needSearch(sentence, null, WRITE_SEARCH_TIMING.timeoutMs);
       if (r.reason) {
         console.error(`${LOG} req=${ctx.requestId} write-search: ${r.outcome} ms=${r.ms}`);

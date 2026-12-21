@@ -127,6 +127,8 @@ export function standInCommand(command) {
   if (/^pnpm run journeys\b/.test(command)) return { command: "node --test journeys/lib/*.test.mjs" };
   if (/^pnpm run test:all\b/.test(command))
     return { skip: "every test file runs in the server tests job of the run that opened this pull request" };
+  if (/^pnpm run lint:dead\b/.test(command))
+    return { skip: "the unused-code check runs in the code rules job of the run that opened this pull request" };
   if (/^node scripts\/check-(types|lint)\.mjs\b/.test(command))
     return {
       skip: "the type check and the lint of every file run in the code rules job of the run that opened this pull request"

@@ -12,6 +12,7 @@ import { AppDecide } from "./decide.js";
 import { O01SEQSAMPLE } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { answerOf } from "./read-ahead.js";
 
 export let O01CLOCK,
   O01CO,
@@ -68,11 +69,7 @@ export function start() {
     const crm = reason => Object.assign(real(false, reason, true), { part: "crm" });
     try {
       const B = APPBOOT && APPBOOT.crm; /* the answer came with the start read of store.js (v3/boot): no request here */
-      const x = B ? null : new XMLHttpRequest();
-      if (x) {
-        x.open("GET", "/api/v3/crm", false);
-        x.send();
-      }
+      const x = B ? null : answerOf("/api/v3/crm");
       const s = B ? B.status : x.status;
       if (s !== 200) return crm("the mode question answered " + s);
       const j = B ? B.body : JSON.parse(x.responseText);
@@ -279,11 +276,7 @@ export function start() {
         otherCrm = (() => {
           try {
             const B = APPBOOT && APPBOOT.app,
-              x = B ? null : new XMLHttpRequest();
-            if (x) {
-              x.open("GET", "/api/v3/boot/app", false);
-              x.send();
-            }
+              x = B ? null : answerOf("/api/v3/boot/app");
             const c = B ? B.connectors : x.status === 200 ? JSON.parse(x.responseText).connectors : null;
             return !!(c && c.crm && c.crm.name && c.crm.name !== "sample");
           } catch (e) {

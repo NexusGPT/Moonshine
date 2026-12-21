@@ -30,6 +30,24 @@ import { ensureCrmCopy } from "../../crm-copy/schema.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { loadSettings } from "../../../settings/load.mjs";
 import { tickAllowed } from "../campaigns/_tick-guard.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
+
+/** The body of a copy started by hand: the first copy, or a manual one. */
+export const syncStartBodySchema = z.preprocess(
+  objectOf,
+  z.object({ kind: z.enum(["first", "manual"], { error: 'kind is "first" or "manual"' }) })
+);
+/** The body of the scheduler's tick: nightly: true runs the night's copy. */
+export const syncTickBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    nightly: z
+      .unknown()
+      .optional()
+      .transform(n => n === true)
+  })
+);
 
 const BASE = "/api/v3/crm-sync";
 export const REASONS = Object.freeze({
@@ -117,9 +135,7 @@ export const routes = [
       const c = await caller(ctx);
       const s = await source();
       if (s.stop) return s.stop;
-      const body = await ctx.readJson();
-      if (!body || typeof body !== "object" || !["first", "manual"].includes(body.kind))
-        ctx.fail("invalid", 'kind is "first" or "manual"', "kind");
+      const body = await bodyOf(ctx, syncStartBodySchema);
       /* a copy through the connector names who started it by the session's e-mail */
       return engineFor(ctx, s).start({
         kind: body.kind,
@@ -144,8 +160,8 @@ export const routes = [
       if (!tickAllowed(ctx.req)) ctx.fail("not-found", `no route for ${ctx.req.method} ${ctx.url.pathname}`);
       const s = await source();
       if (s.stop) return s.stop;
-      const body = await ctx.readJson();
-      return engineFor(ctx, s).tick({ nightly: Boolean(body && body.nightly === true) });
+      const { nightly } = await bodyOf(ctx, syncTickBodySchema);
+      return engineFor(ctx, s).tick({ nightly });
     }
   }
 ];

@@ -267,7 +267,6 @@
     "public/app/ui/words.js": 5,
     "public/app/ui/writer-wait.js": 4,
     "public/app/welcome/welcome.js": 14,
-    "scripts/codemod/probe-db-mode.mjs": 2,
     "scripts/lib/source-text.mjs": 2,
     "scripts/scan-markers.mjs": 1,
     "server/app/adapters/providers/store.mjs": 5,
@@ -303,12 +302,12 @@
     "server/app/routes/v3/copy-match-own-fields.test.mjs": 1,
     "server/app/routes/v3/crm-sync.mjs": 1,
     "server/app/routes/v3/crm-sync.test.mjs": 1,
-    "server/app/routes/v3/people-run.mjs": 7,
-    "server/app/routes/v3/people-search.mjs": 12,
+    "server/app/routes/v3/people-run.mjs": 6,
+    "server/app/routes/v3/people-search.mjs": 11,
     "server/app/routes/v3/people-search.test.mjs": 13,
     "server/app/routes/v3/person-full.mjs": 4,
     "server/app/routes/v3/person-full.test.mjs": 4,
-    "server/app/routes/v3/similar.mjs": 3,
+    "server/app/routes/v3/similar.mjs": 2,
     "server/app/routes/v3/state-scope.test.mjs": 10,
     "server/app/rules/contact-rules.mjs": 1,
     "server/app/schedule/connections-check.mjs": 2,
@@ -394,8 +393,6 @@
     "public/app/ui/search-place.test.mjs": 1,
     "public/app/ui/store-outbox.test.mjs": 1,
     "public/app/ui/store.js": 1,
-    "scripts/codemod/crm-door.mjs": 9,
-    "scripts/codemod/rename.mjs": 1,
     "scripts/load-person-files.mjs": 1,
     "server/app/crm-copy/person-photos.test.mjs": 1,
     "server/app/crm-copy/run.mjs": 1,
@@ -407,7 +404,6 @@
     "server/app/routes/v3/ai-reasons.mjs": 1,
     "server/app/routes/v3/connections.mjs": 1,
     "server/app/routes/v3/people-search.test.mjs": 5,
-    "server/app/routes/v3/similar.mjs": 2,
     "server/app/routes/v3/state-gen.test.mjs": 1,
     "server/app/routes/v3/state-scope.test.mjs": 2,
     "server/app/routes/v3/state.mjs": 1,
@@ -696,7 +692,6 @@
     "connectors/sign-in/local/local.test.mjs": 1,
     "journeys/lib/journey.mjs": 1,
     "journeys/lib/reporter.mjs": 1,
-    "scripts/codemod/rename.mjs": 2,
     "scripts/scan-markers.mjs": 1
   },
   "lint/suspicious/noDoubleEquals": {
@@ -748,7 +743,6 @@
     "public/app/ui/screen-inbox.js": 1,
     "public/app/ui/screen-need.js": 3,
     "public/app/ui/screen-sequences.js": 1,
-    "server/app/routes/v3/crm-write.mjs": 1,
     "server/app/usecases/connections/connector-keys.mjs": 1
   },
   "lint/suspicious/noRedundantUseStrict": {
@@ -790,7 +784,6 @@
     "public/app/ui/screen.js": 1
   },
   "lint/suspicious/noTemplateCurlyInString": {
-    "connectors/crm/sample/lib/tests/mutate.mjs": 2,
     "journeys/seed-drives/drive-empty.mjs": 1
   },
   "lint/suspicious/noThenProperty": {
@@ -882,7 +875,6 @@
     "public/app/ui/store.js": 3,
     "public/app/ui/writer-wait.js": 5,
     "scripts/check-invented.mjs": 1,
-    "scripts/codemod/probe-db-mode.mjs": 1,
     "scripts/lib/json-schema.mjs": 1,
     "server/app/crm-copy/doubles.mjs": 2,
     "server/app/crm-copy/read/tests/_call.mjs": 1,

@@ -19,6 +19,7 @@
     "lint": "node scripts/check-lint.mjs",
     "check:types": "node scripts/check-types.mjs",
     "check:rules": "node scripts/check-code-rules.mjs",
+    "lint:dead": "knip --include files,dependencies,unlisted,unresolved,binaries",
     "cases": "node scripts/cases.mjs",
     "test:cases": "node --test scripts/cases.test.mjs scripts/lib/json-schema.test.mjs",
     "test:connector": "node scripts/test-connector.mjs",
@@ -40,6 +41,7 @@
     "@playwright/test": "1.63.0",
     "@types/node": "22.20.8",
     "jsdom": "31.0.1",
+    "knip": "6.44.1",
     "playwright": "1.63.0",
     "typescript": "5.9.3"
   }

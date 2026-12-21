@@ -27,6 +27,8 @@ import { fileURLToPath } from "node:url";
 import { resolveCaller } from "../../identity/caller.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 import { loadFields, checkAnswer, lostParts, IDS } from "./_ai-read-search.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 /** The coverage table and its floor live in the helper (the check uses them); re-exported for tests and readers. */
 export { COVERAGE, COVERAGE_FLOOR } from "./_ai-read-search.mjs";
 
@@ -58,14 +60,17 @@ async function caller(ctx) {
 }
 
 /** The sentence, as typed; 400 when it is not 1 to SENTENCE_MAX characters after trim. The message never quotes it. */
-function readSentence(ctx, raw) {
-  const b = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const s = b.sentence;
-  if (typeof s !== "string" || !s.trim())
-    ctx.fail("invalid", "sentence is required: a text of 1 to 1000 characters", "sentence");
-  if (s.trim().length > SENTENCE_MAX) ctx.fail("invalid", `sentence is at most ${SENTENCE_MAX} characters`, "sentence");
-  return s;
-}
+/** The body of read-search: the sentence as typed (it is cut out of the answer as typed, trimmed and escaped). */
+export const readSearchBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    sentence: z
+      .string({ error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim() !== "", { error: "sentence is required: a text of 1 to 1000 characters" })
+      .refine(s => s.trim().length <= SENTENCE_MAX, { error: `sentence is at most ${SENTENCE_MAX} characters` })
+  })
+);
+/** @typedef {z.infer<typeof readSearchBodySchema>} ReadSearchBody */
 
 /** A text with every copy of the sentence (as typed, trimmed, and JSON-escaped) cut out. */
 function cutSentence(text, sentence) {
@@ -99,7 +104,7 @@ export const routes = [
     path: "/api/v3/ai/read-search",
     handler: async ctx => {
       await caller(ctx);
-      const sentence = readSentence(ctx, await ctx.readJson());
+      const { sentence } = await bodyOf(ctx, readSearchBodySchema);
       if (!FIELDS) return off(FIELDS_FAULT);
 
       const input = { sentence, today: new Date().toISOString().slice(0, 10), fields: FIELDS };

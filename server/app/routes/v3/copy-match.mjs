@@ -14,7 +14,8 @@
    route, a code and counts. managerId is accepted and not used by the APP model (it has no manager feature). */
 
 import { resolveCaller } from "../../identity/caller.mjs";
-import { copyReady, Invalid, EMPTY_COPY, namesOf } from "../../crm-copy/read/common.mjs";
+import { z } from "zod";
+import { copyReady, Invalid, EMPTY_COPY, namesOf, parseWith } from "../../crm-copy/read/common.mjs";
 import { personLine, LINE_COLUMNS } from "../../crm-copy/read/person-line.mjs";
 import { withFileLink } from "../../crm-copy/person-linkedin.mjs";
 import { stateIsMade } from "../../crm-copy/schema.mjs";
@@ -37,69 +38,75 @@ export const RETRY_MS = 2000;
 export const TOO_LITTLE_MEMORY = "The server has too little memory for this search.";
 
 /* ---- the body ---- */
-const isObject = b => b && typeof b === "object" && !Array.isArray(b);
-const none = v => v === undefined || v === null;
-function str(b, f, max, { required = false } = {}) {
-  const v = b[f];
-  if (none(v)) {
-    if (required) throw new Invalid(f, `${f} is required`);
-    return null;
-  }
-  if (typeof v !== "string") throw new Invalid(f, `${f} is a text`);
-  const t = v.trim();
-  if (required && !t) throw new Invalid(f, `${f} is required`);
-  if (t.length > max) throw new Invalid(f, `${f} is at most ${max} characters`);
-  return t || null;
-}
-const id = (b, f, prefix) => {
-  const t = str(b, f, 60);
-  return t ? t.replace(prefix, "") : null;
+/** A text of the body, trimmed (null when empty); a required one refuses none and an empty text. */
+const str = (f, max, required = false) => {
+  const trimmed = z
+    .string({ error: `${f} is a text` })
+    .transform(v => v.trim())
+    .refine(t => !required || t !== "", { error: `${f} is required`, abort: true })
+    .refine(t => t.length <= max, { error: `${f} is at most ${max} characters` })
+    .transform(t => t || null);
+  if (!required) return trimmed.nullish().transform(t => t ?? null);
+  return z
+    .unknown()
+    .optional()
+    .refine(v => v !== undefined && v !== null, { error: `${f} is required`, abort: true })
+    .pipe(trimmed);
 };
-/** The checked body of POST /copy/match; throws Invalid with the field's name. */
-export function parseMatch(body) {
-  const b = body ?? {};
-  if (!isObject(b)) throw new Invalid(null, "the body is an object");
-  const title = str(b, "title", 300, { required: true }),
-    text = str(b, "text", 20000);
-  if (!none(b.spec) && !isObject(b.spec)) throw new Invalid("spec", "spec is an object");
-  let at = new Date().toISOString();
-  if (!none(b.date)) {
-    if (typeof b.date !== "string" || Number.isNaN(Date.parse(b.date)))
-      throw new Invalid("date", "date is an ISO date");
-    at = new Date(Date.parse(b.date)).toISOString();
-  }
-  if (!none(b.withCv) && typeof b.withCv !== "boolean") throw new Invalid("withCv", "withCv is true or false");
-  if (!none(b.kind) && !["candidate", "consultant"].includes(b.kind))
-    throw new Invalid("kind", "kind is candidate or consultant");
-  if (
-    !none(b.exceptIds) &&
-    (!Array.isArray(b.exceptIds) ||
-      b.exceptIds.length > 500 ||
-      b.exceptIds.some(x => typeof x !== "string" || x.length > 60))
+/** A CRM id of the body, its prefix taken off ("opportunity:12" -> "12"). */
+const id = (f, prefix) => str(f, 60).transform(t => (t ? t.replace(prefix, "") : null));
+const EXCEPT = "exceptIds is a list of at most 500 ids";
+
+/** The body of POST /copy/match: the need to match people to (title and text, or its CRM ids) and the search's limits. */
+export const matchBodySchema = z
+  .preprocess(
+    b => b ?? {},
+    z.object(
+      {
+        title: str("title", 300, true),
+        text: str("text", 20000),
+        spec: z.looseObject({}, { error: "spec is an object" }).nullish(),
+        date: z
+          .string({ error: "date is an ISO date" })
+          .refine(d => !Number.isNaN(Date.parse(d)), { error: "date is an ISO date" })
+          .transform(d => new Date(Date.parse(d)).toISOString())
+          .nullish(),
+        withCv: z.boolean({ error: "withCv is true or false" }).nullish(),
+        kind: z.enum(["candidate", "consultant"], { error: "kind is candidate or consultant" }).nullish(),
+        exceptIds: z
+          .array(z.string({ error: EXCEPT }).max(60, { error: EXCEPT }), { error: EXCEPT })
+          .max(500, { error: EXCEPT })
+          .nullish(),
+        limit: z
+          .int({ error: "limit is a whole number from 1 to 200" })
+          .min(1, { error: "limit is a whole number from 1 to 200" })
+          .max(200, { error: "limit is a whole number from 1 to 200" })
+          .nullish(),
+        needId: id("needId", /^opportunity:/),
+        companyId: id("companyId", /^company:/),
+        managerId: id("managerId", /^resource:/)
+      },
+      { error: "the body is an object" }
+    )
   )
-    throw new Invalid("exceptIds", "exceptIds is a list of at most 500 ids");
-  let limit = 50;
-  if (!none(b.limit)) {
-    if (!Number.isInteger(b.limit) || b.limit < 1 || b.limit > 200)
-      throw new Invalid("limit", "limit is a whole number from 1 to 200");
-    limit = b.limit;
-  }
-  return {
+  .transform(b => ({
     need: {
-      id: id(b, "needId", /^opportunity:/),
-      at,
-      company: id(b, "companyId", /^company:/),
-      manager: id(b, "managerId", /^resource:/),
-      title,
-      text,
+      id: b.needId,
+      at: b.date ?? new Date().toISOString(),
+      company: b.companyId,
+      manager: b.managerId,
+      title: b.title,
+      text: b.text,
       spec: b.spec ?? null
     },
     withCv: b.withCv === true,
     kind: b.kind ?? null,
     exceptIds: b.exceptIds ?? [],
-    limit
-  };
-}
+    limit: b.limit ?? 50
+  }));
+/** @typedef {z.infer<typeof matchBodySchema>} MatchBody */
+/** The checked body of POST /copy/match; throws Invalid with the field's name. */
+export const parseMatch = body => parseWith(matchBodySchema, body);
 
 /* ---- who may call, the mode, the copy: as crm-copy.mjs caller and gate ---- */
 async function gate(ctx, input) {
@@ -148,7 +155,7 @@ export const routes = [
     method: "POST",
     path: PATH,
     handler: async ctx => {
-      const g = await gate(ctx, async () => parseMatch(await ctx.readJson()));
+      const g = await gate(ctx, async () => parseWith(matchBodySchema, await ctx.readJson()));
       if (g.stop) return g.stop;
       const t0 = performance.now(),
         M = modelOf(),

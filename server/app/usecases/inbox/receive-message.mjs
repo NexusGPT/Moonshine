@@ -39,6 +39,12 @@ export class InboxError extends Error {
   }
 }
 
+/** The refusal of an input outside incomingMessageSchema: its first fault, and the path to it. */
+export function refusalOf(error) {
+  const issue = error.issues[0];
+  return new InboxError("invalid", `incoming message refused: ${issue.message}`, issue.path.join(".") || null);
+}
+
 /**
  * @param {{ db: { transaction: Function }, publish: (to: string, ev: object) => unknown }} ports
  * @param {unknown} input
@@ -46,10 +52,7 @@ export class InboxError extends Error {
  */
 export async function receiveMessage({ db, publish }, input) {
   const parsed = incomingMessageSchema.safeParse(input);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    throw new InboxError("invalid", `incoming message refused: ${issue.message}`, issue.path.join(".") || null);
-  }
+  if (!parsed.success) throw refusalOf(parsed.error);
   const m = parsed.data;
   if (m.newPerson && m.newPerson.id !== m.personId)
     throw new InboxError("invalid", "newPerson.id must equal personId", "newPerson");

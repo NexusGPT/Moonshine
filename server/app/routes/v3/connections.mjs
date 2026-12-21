@@ -40,6 +40,8 @@ import { currentConnectors } from "../../../connectors/registry.mjs";
 import { KINDS } from "../../../connectors/kinds.mjs";
 import { readCards, windowCall, ConnectionRefusal } from "../../usecases/connections/connector-keys.mjs";
 import { readTeamAccounts } from "../../usecases/connections/team-accounts.mjs";
+import { z } from "zod";
+import { bodyOf, objectOf } from "../_body.mjs";
 
 /* GET /api/v3/connections/team-accounts   every signed-in person of the app: the states of each member's own accounts for the
           Team screen and the Team tab of Connections -> { people: { <person id>: { network, email } }, members: { <member id>: { network, email } } }
@@ -64,6 +66,55 @@ const LOG = "[app:provider-keys]";
 /** Longest key accepted (a provider's key is far shorter; a pasted page is refused). */
 export const KEY_MAX = 512;
 export const KEY_MIN = 12;
+
+/** The body of a connector's connect function (test, sign in, ...): the connector reads it; this route reads only
+    whether a key was typed (then the call is the admin's). */
+export const connectBodySchema = z.preprocess(objectOf, z.looseObject({ key: z.unknown().optional() }));
+/** @typedef {z.infer<typeof connectBodySchema>} ConnectBody */
+
+const ONE_WORD = `a key is one word of at most ${KEY_MAX} characters`;
+/** The body of a kept key: the key alone, one word of KEY_MIN to KEY_MAX characters once trimmed. */
+export const keyBodySchema = z.preprocess(
+  objectOf,
+  z
+    .strictObject(
+      { key: z.unknown().optional() },
+      { error: "send the key alone: the address of a provider is a setting of the server, never part of a request" }
+    )
+    .pipe(
+      z.object({
+        key: z
+          .unknown()
+          .optional()
+          .transform(k => (typeof k === "string" ? k.trim() : ""))
+          .pipe(
+            z
+              .string()
+              .min(1, { error: "type the key" })
+              .max(KEY_MAX, { error: ONE_WORD })
+              .regex(/^\S*$/, { error: ONE_WORD })
+              .min(KEY_MIN, {
+                error: `a key is at least ${KEY_MIN} characters: copy the whole key from the provider's page`
+              })
+          )
+      })
+    )
+);
+/** @typedef {z.infer<typeof keyBodySchema>} KeyBody */
+
+/** The body of the people search's default: the provider, one whose key is kept. */
+export const defaultBodySchema = z.preprocess(
+  objectOf,
+  z.object({
+    kind: z.literal("people search", { error: "only the people search has a default to choose" }).optional(),
+    provider: z
+      .unknown()
+      .optional()
+      .transform(p => (typeof p === "string" ? p.trim() : ""))
+      .pipe(z.enum(PEOPLE, { error: "the default of the people search is renidly or pdl" }))
+  })
+);
+/** @typedef {z.infer<typeof defaultBodySchema>} DefaultBody */
 const PAID_TEST =
   "at most 1 credit by the code's notes (nothing when the test search finds nobody); no call while paid calls are off on this server";
 
@@ -350,9 +401,9 @@ export const routes = [
       const kind = String(ctx.params.kind || ""),
         name = String(ctx.params.name || ""),
         fn = String(ctx.params.fn || "");
-      const body = (await ctx.readJson()) || {};
+      const body = await bodyOf(ctx, connectBodySchema);
       /* a test with the key the server uses now: every signed-in person; a typed key or another connect function: the admin */
-      const typed = body && typeof body === "object" && typeof body.key === "string" && body.key.trim() !== "";
+      const typed = typeof body.key === "string" && body.key.trim() !== "";
       const who = fn === "test" && !typed ? String(c.userId ?? c.via) : await writer(ctx);
       if (!dbUsable(ctx)) ctx.fail("unavailable", "the keys cannot be kept on this server: it has no database");
       const connectors = await connectorsOf();
@@ -391,24 +442,7 @@ export const routes = [
         id = keyedId(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
-      const b = (await ctx.readJson()) || {};
-      const extra = b && typeof b === "object" && !Array.isArray(b) ? Object.keys(b).filter(k => k !== "key") : [];
-      if (extra.length)
-        ctx.fail(
-          "invalid",
-          "send the key alone: the address of a provider is a setting of the server, never part of a request",
-          extra[0]
-        );
-      const key = typeof b.key === "string" ? b.key.trim() : "";
-      if (!key) ctx.fail("invalid", "type the key", "key");
-      if (key.length > KEY_MAX || /\s/.test(key))
-        ctx.fail("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
-      if (key.length < KEY_MIN)
-        ctx.fail(
-          "invalid",
-          `a key is at least ${KEY_MIN} characters: copy the whole key from the provider's page`,
-          "key"
-        );
+      const { key } = await bodyOf(ctx, keyBodySchema);
       const r = await checkKey(id, key, { requestId: ctx.requestId });
       if (!r.ok) {
         logWrite(ctx, who, id, "put-key refused");
@@ -450,11 +484,7 @@ export const routes = [
       const who = await writer(ctx);
       const st = storeReady(ctx);
       if (!st.ready) ctx.fail("unavailable", st.reason);
-      const b = (await ctx.readJson()) || {};
-      if (b.kind !== undefined && b.kind !== "people search")
-        ctx.fail("invalid", "only the people search has a default to choose", "kind");
-      const p = typeof b.provider === "string" ? b.provider.trim() : "";
-      if (!PEOPLE.includes(p)) ctx.fail("invalid", "the default of the people search is renidly or pdl", "provider");
+      const { provider: p } = await bodyOf(ctx, defaultBodySchema);
       const k = await providerKey(p, SETTING_KEY[p], ctx.db);
       if (k.error) ctx.fail("unavailable", k.error);
       if (!k.key)
