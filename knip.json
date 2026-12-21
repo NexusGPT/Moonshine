@@ -1,9 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "server/server.mjs",
     "server/app/routes/**/*.mjs",
-    "server/app/proofs/**/*.mjs",
     "server/connectors/contracts/*.mjs",
     "server/connectors/fixtures/*/index.mjs",
     "server/app/migrations/fixtures/*.mjs",
@@ -15,12 +13,26 @@
     "public/app/welcome/welcome.js",
     "scripts/*.mjs",
     ".github/scripts/*.mjs",
-    "journeys/run.mjs",
     "journeys/specs/*.spec.mjs",
     "journeys/seams/**/*.spec.mjs",
     "journeys/seed-drives/*.mjs",
     "journeys/seed-drives/_vendor-live/*.mjs",
-    "**/*.test.{mjs,ts}"
+    "**/*.test.{mjs,ts}",
+    "server/connectors/fixtures/**/*.{mjs,js}",
+    "server/**/tests/fixtures/**/*.mjs",
+    "server/app/adapters/providers/fixtures/*.mjs",
+    "server/app/usecases/connections/tests/key-echo/index.mjs",
+    "server/app/migrations/run.mjs",
+    "server/app/crm-copy/tests/seed-team-dev.mjs",
+    "server/app/jobs/search-score/tests/_child-run.mjs",
+    "connectors/_lib/nexus-client/tests/key-scenario.mjs",
+    "connectors/ai-steps/nexus/cases-on-stub.mjs",
+    "connectors/crm/*/lib/tests/harness-real.mjs",
+    "connectors/crm/*/lib/v3/tests/fake-v3.mjs",
+    "connectors/scheduled-jobs/timer/tests/timer-process.mjs",
+    "connectors/sign-in/local/cli-config.mjs",
+    "connectors/*/*/live-check/*.mjs",
+    "journeys/lib/ids-check.mjs"
   ],
   "project": [
     "**/*.{mjs,js,ts,mts}",
@@ -28,5 +40,7 @@
     "!scan/fixtures/**",
     "!**/testfiles/**",
     "!src/contracts/**/*.d.mts"
-  ]
+  ],
+  "ignoreBinaries": ["openssl"],
+  "ignoreUnresolved": ["./cut/words.mjs", "./cut/mapped.mjs"]
 }
