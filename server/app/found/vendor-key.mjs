@@ -19,16 +19,26 @@ const setting = (name, fallback) => {
 /** The server's setting of the older search key: the file first, else APP_PDL_KEY; "" when neither. Never logged. */
 export async function pdlSettingKey() {
   let key = "";
-  try { key = (await readFile(setting(KEY_VAR, "~/.app-secrets/pdl.key"), "utf8")).trim(); } catch { key = ""; }
+  try {
+    key = (await readFile(setting(KEY_VAR, "~/.app-secrets/pdl.key"), "utf8")).trim();
+  } catch {
+    key = "";
+  }
   return key || String(process.env.APP_PDL_KEY || "").trim();
 }
 registerSettingKey("pdl", pdlSettingKey);
 /** { key } or { error } with a plain reason. The key never leaves this value. */
 export async function vendorAccess(db) {
   const liveFile = setting(LIVE_VAR, "~/.app-secrets/pdl.live");
-  if (!existsSync(liveFile) && process.env.APP_PDL_LIVE !== "1") return { error: `The older people search is switched off on this server (the switch file named by ${LIVE_VAR} does not exist and the setting APP_PDL_LIVE is not 1)` };
+  if (!existsSync(liveFile) && process.env.APP_PDL_LIVE !== "1")
+    return {
+      error: `The older people search is switched off on this server (the switch file named by ${LIVE_VAR} does not exist and the setting APP_PDL_LIVE is not 1)`
+    };
   const k = await providerKey("pdl", pdlSettingKey, db);
   if (k.error) return { error: `The older people search cannot use its key: ${k.error}` };
-  if (!k.key) return { error: `The older people search has no key on this server: the file named by ${KEY_VAR} is missing or empty and the setting APP_PDL_KEY is not set` };
+  if (!k.key)
+    return {
+      error: `The older people search has no key on this server: the file named by ${KEY_VAR} is missing or empty and the setting APP_PDL_KEY is not set`
+    };
   return { key: k.key };
 }

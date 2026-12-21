@@ -59,7 +59,7 @@ export const ERROR_STATUS = {
   conflict: 409,
   refused: 422,
   unavailable: 503,
-  internal: 500,
+  internal: 500
 };
 
 export class ApiError extends Error {
@@ -85,15 +85,20 @@ function routeFiles(roots) {
   return files.sort();
 }
 
-const segmentsOf = (p) => p.split("/").filter(Boolean);
+const segmentsOf = p => p.split("/").filter(Boolean);
 // Two paths collide when they match the same URLs: parameter names do not matter.
-const shapeOf = (method, p) => `${method} /${segmentsOf(p).map((s) => (s.startsWith(":") ? ":" : s)).join("/")}`;
+const shapeOf = (method, p) =>
+  `${method} /${segmentsOf(p)
+    .map(s => (s.startsWith(":") ? ":" : s))
+    .join("/")}`;
 
 function checkRoute(r) {
   if (!r || typeof r !== "object") return "a route is not an object";
   if (!METHODS.has(r.method)) return `method ${JSON.stringify(r.method)} is not one of ${[...METHODS].join(", ")}`;
-  if (typeof r.path !== "string" || !r.path.startsWith(PREFIX)) return `path ${JSON.stringify(r.path)} does not start with ${PREFIX}`;
-  if (segmentsOf(r.path).some((s) => s === ":" || (s.includes(":") && !s.startsWith(":")))) return `path ${r.path} has a malformed parameter`;
+  if (typeof r.path !== "string" || !r.path.startsWith(PREFIX))
+    return `path ${JSON.stringify(r.path)} does not start with ${PREFIX}`;
+  if (segmentsOf(r.path).some(s => s === ":" || (s.includes(":") && !s.startsWith(":"))))
+    return `path ${r.path} has a malformed parameter`;
   if (typeof r.handler !== "function") return `${r.method} ${r.path} has no handler function`;
   if (r.twin !== undefined && typeof r.twin !== "boolean") return `${r.method} ${r.path}: twin must be true or false`;
   return null;
@@ -110,8 +115,7 @@ function match(route, segs) {
       } catch {
         throw new ApiError("invalid", `the path segment ${JSON.stringify(segs[i])} is not valid URL encoding`);
       }
-    }
-    else if (s !== segs[i]) return null;
+    } else if (s !== segs[i]) return null;
   }
   return params;
 }
@@ -142,7 +146,7 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
   const failed = [];
   let twinSkipped = 0;
   const files = routeFiles(roots);
-  const rel = (f) => path.relative(REPO, f);
+  const rel = f => path.relative(REPO, f);
 
   for (const file of files) {
     let mod;
@@ -159,8 +163,16 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     // A file loads whole or not at all: one bad route keeps all its routes out.
     const problem =
       mod.routes.map(checkRoute).find(Boolean) ??
-      mod.routes.map((r) => (taken.has(shapeOf(r.method, r.path)) ? `${r.method} ${r.path} is already declared by ${taken.get(shapeOf(r.method, r.path))}` : null)).find(Boolean) ??
-      (new Set(mod.routes.map((r) => shapeOf(r.method, r.path))).size !== mod.routes.length ? "declares the same method and path twice" : null);
+      mod.routes
+        .map(r =>
+          taken.has(shapeOf(r.method, r.path))
+            ? `${r.method} ${r.path} is already declared by ${taken.get(shapeOf(r.method, r.path))}`
+            : null
+        )
+        .find(Boolean) ??
+      (new Set(mod.routes.map(r => shapeOf(r.method, r.path))).size !== mod.routes.length
+        ? "declares the same method and path twice"
+        : null);
     if (problem) {
       failed.push({ file: rel(file), reason: problem });
       continue;
@@ -172,14 +184,23 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
         continue;
       }
       const segments = segmentsOf(r.path);
-      table.push({ method: r.method, path: r.path, segments, handler: r.handler, file: rel(file), statics: segments.filter((s) => !s.startsWith(":")).length });
+      table.push({
+        method: r.method,
+        path: r.path,
+        segments,
+        handler: r.handler,
+        file: rel(file),
+        statics: segments.filter(s => !s.startsWith(":")).length
+      });
     }
   }
   // A literal segment beats a parameter: /screens/need wins over /screens/:id.
   table.sort((a, b) => b.statics - a.statics);
 
   for (const f of failed) console.error(`[router] NOT LOADED ${f.file}: ${f.reason}`);
-  console.log(`[router] ${table.length} route(s) from ${files.length - failed.length} file(s); ${failed.length} failed; ${twinSkipped} twin-only skipped${twin ? "" : " (APP_TWIN off)"}`);
+  console.log(
+    `[router] ${table.length} route(s) from ${files.length - failed.length} file(s); ${failed.length} failed; ${twinSkipped} twin-only skipped${twin ? "" : " (APP_TWIN off)"}`
+  );
 
   const report = () => ({
     roots: roots.map(rel),
@@ -187,7 +208,7 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     registered: table.length,
     twin,
     twinSkipped,
-    failed,
+    failed
   });
 
   function sendJson(res, requestId, status, body) {
@@ -196,19 +217,26 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
       "content-type": "application/json",
       "cache-control": "no-store",
       "x-app-request-id": requestId,
-      "x-app-sql": String(statementCount()),
+      "x-app-sql": String(statementCount())
     });
     res.end(JSON.stringify(body));
   }
 
   function sendError(res, requestId, err) {
-    const code = err instanceof ApiError ? err.code
-      : err?.name === "DatabaseError" ? (err.code === "unavailable" || err.code === "not-configured" ? "unavailable" : "internal")
-      : "internal";
+    const code =
+      err instanceof ApiError
+        ? err.code
+        : err?.name === "DatabaseError"
+          ? err.code === "unavailable" || err.code === "not-configured"
+            ? "unavailable"
+            : "internal"
+          : "internal";
     const known = err instanceof ApiError || code === "unavailable";
     if (!known) console.error(`[router] req=${requestId} internal: ${err?.stack ?? err}`);
     const message = known ? err.message : `internal error (request ${requestId})`;
-    sendJson(res, requestId, ERROR_STATUS[code], { error: { code, message, field: err instanceof ApiError ? err.field : null } });
+    sendJson(res, requestId, ERROR_STATUS[code], {
+      error: { code, message, field: err instanceof ApiError ? err.field : null }
+    });
   }
 
   async function health(ctx) {
@@ -223,12 +251,19 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
     const requestId = randomUUID().slice(0, 8);
     return withRequestScope(requestId, async () => {
       const ctx = {
-        req, res, url, requestId, twin, db,
+        req,
+        res,
+        url,
+        requestId,
+        twin,
+        db,
         params: {},
         query: url.searchParams,
         readJson: () => readJson(req),
         json: (status, body) => sendJson(res, requestId, status, body),
-        fail: (code, message, field = null) => { throw new ApiError(code, message, field); },
+        fail: (code, message, field = null) => {
+          throw new ApiError(code, message, field);
+        }
       };
       try {
         if (req.method === "GET" && url.pathname === HEALTH_PATH) return await health(ctx);
@@ -237,13 +272,19 @@ export async function createAppRouter({ db, twin = false, roots = DEFAULT_ROUTE_
         for (const r of table) {
           if (r.method !== req.method) continue;
           const params = match(r, segs);
-          if (params) { route = r; ctx.params = params; break; }
+          if (params) {
+            route = r;
+            ctx.params = params;
+            break;
+          }
         }
         if (!route) throw new ApiError("not-found", `no route for ${req.method} ${url.pathname}`);
         const value = await route.handler(ctx);
         if (res.headersSent || res.writableEnded) return;
         if (value === undefined) {
-          console.error(`[router] req=${requestId} ${route.method} ${route.path} (${route.file}) returned nothing and sent nothing`);
+          console.error(
+            `[router] req=${requestId} ${route.method} ${route.path} (${route.file}) returned nothing and sent nothing`
+          );
           throw new ApiError("internal", `the route sent no answer (request ${requestId})`);
         }
         return sendJson(res, requestId, 200, value);

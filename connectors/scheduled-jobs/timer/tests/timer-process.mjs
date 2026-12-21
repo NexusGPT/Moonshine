@@ -11,11 +11,13 @@ const pool = new pg.Pool({ connectionString: process.env.TIMER_TEST_DB, max: 3 }
 const timer = createTimer({ db: pool, minuteMs: Number(process.env.TIMER_TEST_MINUTE_MS), tickMs: 20, log: () => {} });
 await timer.start({
   jobs: [{ name: "count-invented", everyMinutes: 1 }],
-  run: async (name) => {
-    await pool.query("insert into timer_runs (name, pid, at_ms, due) select $1, $2, $3, (value->>'due')::bigint from app_state where key = $4",
-      [name, process.pid, Date.now(), "@server/timer-lease." + name]);
+  run: async name => {
+    await pool.query(
+      "insert into timer_runs (name, pid, at_ms, due) select $1, $2, $3, (value->>'due')::bigint from app_state where key = $4",
+      [name, process.pid, Date.now(), "@server/timer-lease." + name]
+    );
     return { ok: true };
-  },
+  }
 });
 // the timer's interval does not hold a process open (a server's listener does): this one holds it until SIGTERM
 const alive = setInterval(() => {}, 60_000);

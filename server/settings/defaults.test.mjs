@@ -12,26 +12,41 @@ import { readSettings } from "./load.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const CHOSEN = {
-  crm: "sample", "people-search": "sample", messaging: "dry-run", "file-reading": "builtin", "typing-suggestions": "off",
-  "company-logos": "site", "sign-in": "local", "scheduled-jobs": "timer", "ai-steps": "canned", email: "off",
+  crm: "sample",
+  "people-search": "sample",
+  messaging: "dry-run",
+  "file-reading": "builtin",
+  "typing-suggestions": "off",
+  "company-logos": "site",
+  "sign-in": "local",
+  "scheduled-jobs": "timer",
+  "ai-steps": "canned",
+  email: "off"
 };
 const text = readFileSync(path.join(ROOT, "moonshine.settings.yaml"), "utf8");
-const folders = (kind) => readdirSync(path.join(ROOT, "connectors", kind)).filter((n) => existsSync(path.join(ROOT, "connectors", kind, n, "index.mjs")) && statSync(path.join(ROOT, "connectors", kind, n)).isDirectory());
+const folders = kind =>
+  readdirSync(path.join(ROOT, "connectors", kind)).filter(
+    n =>
+      existsSync(path.join(ROOT, "connectors", kind, n, "index.mjs")) &&
+      statSync(path.join(ROOT, "connectors", kind, n)).isDirectory()
+  );
 
 test("the shipped settings choose the ten connectors that need no key, each a folder with its index.mjs", () => {
   const { settings, problems } = readSettings("moonshine.settings.yaml");
   assert.deepEqual(problems, []);
   assert.deepEqual(settings.connectors, CHOSEN);
-  for (const [kind, name] of Object.entries(CHOSEN)) assert.ok(folders(kind).includes(name), `connectors/${kind}/${name}/index.mjs`);
+  for (const [kind, name] of Object.entries(CHOSEN))
+    assert.ok(folders(kind).includes(name), `connectors/${kind}/${name}/index.mjs`);
 });
 
 test("each connector line's comment names the other connectors of its kind in the folder", () => {
   for (const [kind, name] of Object.entries(CHOSEN)) {
-    const line = text.split("\n").find((l) => new RegExp(`^  ${kind}: ${name}\\s+#`).test(l));
+    const line = text.split("\n").find(l => new RegExp(`^  ${kind}: ${name}\\s+#`).test(l));
     assert.ok(line, `a commented line "${kind}: ${name}"`);
     const comment = line.slice(line.indexOf("#"));
-    for (const other of folders(kind).filter((n) => n !== name)) {
-      if (kind === "crm") assert.match(comment, /the example CRM connector/, "crm: the other CRM connector, by its kind");
+    for (const other of folders(kind).filter(n => n !== name)) {
+      if (kind === "crm")
+        assert.match(comment, /the example CRM connector/, "crm: the other CRM connector, by its kind");
       else assert.match(comment, new RegExp(`\\b${other}\\b`), `${kind}: the comment names ${other}`);
     }
   }

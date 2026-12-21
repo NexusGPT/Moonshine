@@ -16,7 +16,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 
 /** The version of a content: the first 10 hex characters of its sha1. */
-export const versionOfContent = (buf) => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
+export const versionOfContent = buf => crypto.createHash("sha1").update(buf).digest("hex").slice(0, 10);
 
 /** A version lookup that hashes each file once and keeps the result while its size and change time
     stay the same. `fs` gives statSync and readFileSync. Answers null for a missing file or a folder. */
@@ -25,7 +25,12 @@ export function createVersioner(fs) {
   let hashed = 0;
   function versionOf(file) {
     let st;
-    try { st = fs.statSync(file); } catch { known.delete(file); return null; }
+    try {
+      st = fs.statSync(file);
+    } catch {
+      known.delete(file);
+      return null;
+    }
     if (!st.isFile()) return null;
     const hit = known.get(file);
     if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs) return hit.v;
@@ -45,7 +50,11 @@ export function localFileOf(address, pagePath, root) {
   if (!address || /[?#]/.test(address)) return null;
   if (/^[a-z][a-z0-9+.-]*:/i.test(address) || address.startsWith("//")) return null;
   let pathname;
-  try { pathname = new URL(address, "http://x" + pagePath).pathname; } catch { return null; }
+  try {
+    pathname = new URL(address, "http://x" + pagePath).pathname;
+  } catch {
+    return null;
+  }
   return path.join(root, pathname);
 }
 
@@ -75,4 +84,5 @@ export const isScreenPage = (file, root) => {
 };
 
 /** The bytes to send for a screen page: the page bytes with the addresses versioned. */
-export const versionPageBytes = (bytes, opts) => Buffer.from(versionHtml(Buffer.from(bytes).toString("latin1"), opts), "latin1");
+export const versionPageBytes = (bytes, opts) =>
+  Buffer.from(versionHtml(Buffer.from(bytes).toString("latin1"), opts), "latin1");

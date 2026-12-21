@@ -10,12 +10,25 @@ import { listPayload } from "./read-people.mjs";
 import { PEOPLE_STATUSES, PEOPLE_STAGES } from "../../../../src/contracts/screens/api-people.mjs";
 
 export const FACT_FIELDS = [
-  ["name", "Name"], ["score", "Match"], ["status", "Status"], ["stage", "Stage"], ["source", "Source"],
-  ["lastContact", "Last contact"], ["location", "Location"], ["headline", "Role"], ["experience", "Years"],
+  ["name", "Name"],
+  ["score", "Match"],
+  ["status", "Status"],
+  ["stage", "Stage"],
+  ["source", "Source"],
+  ["lastContact", "Last contact"],
+  ["location", "Location"],
+  ["headline", "Role"],
+  ["experience", "Years"]
 ];
 export const SORT_FIELDS = ["score", "name", "status", "stage", "lastContact", "experience"];
 export const GROUP_FIELDS = ["status", "stage", "source"];
-export const DEFAULT_LIST = { filters: [], sort: [{ field: "score", dir: "desc" }], group: null, fields: ["name", "score", "status", "source", "lastContact"], selection: [] };
+export const DEFAULT_LIST = {
+  filters: [],
+  sort: [{ field: "score", dir: "desc" }],
+  group: null,
+  fields: ["name", "score", "status", "source", "lastContact"],
+  selection: []
+};
 
 export async function readPeopleViews(db, { memberId, needId }) {
   const raw = await readPeopleData(db, { memberId, needId });
@@ -26,9 +39,12 @@ export async function readPeopleViews(db, { memberId, needId }) {
     views: payload.views,
     fields: [
       ...FACT_FIELDS.map(([key, label]) => ({ key, label, kind: "fact", priority: null })),
-      ...criteria.map((c) => ({ key: `criterion:${c.id}`, label: c.text, kind: "criterion", priority: c.priority })),
+      ...criteria.map(c => ({ key: `criterion:${c.id}`, label: c.text, kind: "criterion", priority: c.priority }))
     ],
-    sortFields: SORT_FIELDS, groupFields: GROUP_FIELDS, statuses: [...PEOPLE_STATUSES], stages: [...PEOPLE_STAGES],
-    defaultList: DEFAULT_LIST,
+    sortFields: SORT_FIELDS,
+    groupFields: GROUP_FIELDS,
+    statuses: [...PEOPLE_STATUSES],
+    stages: [...PEOPLE_STAGES],
+    defaultList: DEFAULT_LIST
   };
 }

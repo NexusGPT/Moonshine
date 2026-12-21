@@ -9,7 +9,7 @@ import { loadSettings } from "../../../settings/load.mjs";
 import { currentConnectors } from "../../../connectors/registry.mjs";
 import { caller, nowIso, actionError, answerError } from "./_http.mjs";
 
-const run = (action, exec) => async (ctx) => {
+const run = (action, exec) => async ctx => {
   const parsed = parseActionInput(action, await ctx.readJson());
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -29,13 +29,33 @@ const run = (action, exec) => async (ctx) => {
 };
 
 export const routes = [
-  { method: "POST", path: "/api/actions/take-application",
-    handler: run("take-application", (ports, memberId, input, now) => takeApplication(ports, { memberId, applicationId: input.applicationId, now })) },
-  { method: "POST", path: "/api/actions/take-thread",
-    handler: run("take-thread", (ports, memberId, input) => takeThread(ports, { memberId, threadId: input.threadId })) },
-  { method: "POST", path: "/api/actions/close-thread",
-    handler: run("close-thread", (ports, memberId, input) => closeThread(ports, { memberId, threadId: input.threadId, refused: input.refused })) },
-  { method: "POST", path: "/api/actions/reply-message",
-    handler: run("reply-message", async (ports, memberId, input, now, teamId) => replyMessage({ ...ports, messaging: (await currentConnectors(loadSettings())).messaging.connector },
-      { memberId, teamId, threadId: input.threadId, text: input.text, key: input.key })) },
+  {
+    method: "POST",
+    path: "/api/actions/take-application",
+    handler: run("take-application", (ports, memberId, input, now) =>
+      takeApplication(ports, { memberId, applicationId: input.applicationId, now })
+    )
+  },
+  {
+    method: "POST",
+    path: "/api/actions/take-thread",
+    handler: run("take-thread", (ports, memberId, input) => takeThread(ports, { memberId, threadId: input.threadId }))
+  },
+  {
+    method: "POST",
+    path: "/api/actions/close-thread",
+    handler: run("close-thread", (ports, memberId, input) =>
+      closeThread(ports, { memberId, threadId: input.threadId, refused: input.refused })
+    )
+  },
+  {
+    method: "POST",
+    path: "/api/actions/reply-message",
+    handler: run("reply-message", async (ports, memberId, input, now, teamId) =>
+      replyMessage(
+        { ...ports, messaging: (await currentConnectors(loadSettings())).messaging.connector },
+        { memberId, teamId, threadId: input.threadId, text: input.text, key: input.key }
+      )
+    )
+  }
 ];

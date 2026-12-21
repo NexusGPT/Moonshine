@@ -33,7 +33,8 @@ export async function writeInterviewRecord(deps, args) {
     console.error("[crm] writeInterviewRecord: writing to CRM is off in this server (writes: false); no call made");
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   }
-  if (typeof deps.findNeed === "function" && !(await deps.findNeed(needId))) throw new CrmAdapterError("not-found", "This need does not exist.", { field: "needId" });
+  if (typeof deps.findNeed === "function" && !(await deps.findNeed(needId)))
+    throw new CrmAdapterError("not-found", "This need does not exist.", { field: "needId" });
   const key = parseKey(personId);
   if (!key) throw new CrmAdapterError("not-found", NOT_IN_CRM, { field: "personId" });
   const person = await getOrNull(deps, GET[key.kind], { id: key.crmId });
@@ -44,13 +45,18 @@ export async function writeInterviewRecord(deps, args) {
     data: {
       type: "action",
       attributes: { typeOf: WRITE_ACTION_TYPE[key.kind], startDate: recordedAt, text: notes },
-      relationships: { dependsOn: { data: { id: key.crmId, type: key.kind } } },
-    },
+      relationships: { dependsOn: { data: { id: key.crmId, type: key.kind } } }
+    }
   });
-  const actionId = created.data && created.data.id !== undefined && created.data.id !== null ? String(created.data.id) : "";
+  const actionId =
+    created.data && created.data.id !== undefined && created.data.id !== null ? String(created.data.id) : "";
   if (!actionId) {
     console.error("[crm] createAction: the answer names no action id");
     throw new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
   }
-  return crmWriteResultSchema.parse({ recordId: encodeRealRecordId({ a: actionId, p: personId, at: recordedAt }), recordedAt, sample: false });
+  return crmWriteResultSchema.parse({
+    recordId: encodeRealRecordId({ a: actionId, p: personId, at: recordedAt }),
+    recordedAt,
+    sample: false
+  });
 }

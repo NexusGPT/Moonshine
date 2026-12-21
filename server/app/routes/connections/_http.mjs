@@ -5,15 +5,17 @@ import { ERROR_STATUS, WORDS } from "../../../../src/contracts/index.mjs";
 import { apiErrorOf, CONNECTIONS } from "../../usecases/connections/index.mjs";
 import { productName } from "../../../settings/load.mjs";
 
-const iso = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
-export const isoNow = (now) => iso(now);
+const iso = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+export const isoNow = now => iso(now);
 
 /** The caller with a member row (a first sign-in person included: J17 connects accounts), else answered. */
 export async function requireMember(ctx) {
   const me = await requirePerson(ctx);
   if (!me) return null;
   if (!me.member) {
-    ctx.json(403, { error: { code: "forbidden", message: `${WORDS.noAccess}: you are not in the ${productName()} group`, field: null } });
+    ctx.json(403, {
+      error: { code: "forbidden", message: `${WORDS.noAccess}: you are not in the ${productName()} group`, field: null }
+    });
     return null;
   }
   return me;
@@ -38,7 +40,11 @@ export function originOf(ctx, env) {
   const set = env[CONNECTIONS.PUBLIC_URL_VAR];
   if (typeof set === "string" && set.trim() !== "") return set.trim().replace(/\/+$/, "");
   const h = ctx.req.headers;
-  const proto = String(h["x-forwarded-proto"] ?? "http").split(",")[0].trim();
-  const host = String(h["x-forwarded-host"] ?? h.host ?? "localhost").split(",")[0].trim();
+  const proto = String(h["x-forwarded-proto"] ?? "http")
+    .split(",")[0]
+    .trim();
+  const host = String(h["x-forwarded-host"] ?? h.host ?? "localhost")
+    .split(",")[0]
+    .trim();
   return `${proto}://${host}`;
 }

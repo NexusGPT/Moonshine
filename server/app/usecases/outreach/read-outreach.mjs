@@ -44,10 +44,20 @@ select
 
 /** @param {{ query: Function }} db @param {{ memberId: string, teamId: string|null, personIds: string[]|null, needId: string|null, now: Date }} input */
 export async function readOutreach(db, { memberId, teamId, personIds, needId, now }) {
-  const params = [memberId, personIds, needId, monthStartOf(now), teamId, monthsBefore(now, SAID_NO_MONTHS), OUTREACH_STAGES];
-  const { rows: [page] } = await db.query(SQL, params);
+  const params = [
+    memberId,
+    personIds,
+    needId,
+    monthStartOf(now),
+    teamId,
+    monthsBefore(now, SAID_NO_MONTHS),
+    OUTREACH_STAGES
+  ];
+  const {
+    rows: [page]
+  } = await db.query(SQL, params);
   const fallback = page.memberLanguage ?? "en";
-  const rows = page.rows.map((r) => {
+  const rows = page.rows.map(r => {
     const lang = personLanguage(r.languages, fallback);
     const block = blockOf(r.rule, r.said_no, SAY);
     const draft = r.draft && !(block && r.draft.status !== "sent") ? draftOf(r.draft) : null;
@@ -65,28 +75,38 @@ export async function readOutreach(db, { memberId, teamId, personIds, needId, no
       block,
       warning: r.colleague ? { label: SAY.colleague, memberName: r.colleague.memberName, at: r.colleague.at } : null,
       draft,
-      sample: r.sample,
+      sample: r.sample
     };
   });
   return {
     rows,
     counts: {
-      drafts: rows.filter((r) => r.draft && r.draft.status !== "sent").length,
-      approved: rows.filter((r) => r.draft?.status === "approved").length,
-      blocked: rows.filter((r) => r.block).length,
-      warned: rows.filter((r) => r.warning).length,
+      drafts: rows.filter(r => r.draft && r.draft.status !== "sent").length,
+      approved: rows.filter(r => r.draft?.status === "approved").length,
+      blocked: rows.filter(r => r.block).length,
+      warned: rows.filter(r => r.warning).length
     },
     steps: STEP_LABELS,
     templates: page.templates,
     account: accountOf(page.account),
     creditsLeft: page.creditsLeft ?? null,
     perSendMax: PER_SEND_MAX,
-    signature: page.signature ?? null,
+    signature: page.signature ?? null
   };
 }
 
 function draftOf(d) {
   const template = d.templateId ? { id: d.templateId, case: d.templateCase, language: d.templateLanguage } : null;
   const language = template?.language ?? null;
-  return { id: d.id, step: d.step, channel: d.channel, text: d.text, status: d.status, template, language, languageName: languageName(language), sample: d.sample };
+  return {
+    id: d.id,
+    step: d.step,
+    channel: d.channel,
+    text: d.text,
+    status: d.status,
+    template,
+    language,
+    languageName: languageName(language),
+    sample: d.sample
+  };
 }

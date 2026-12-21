@@ -49,19 +49,33 @@ async function call(method, p, { cookie, body } = {}) {
   const r = await real.fetch(base + p, { method, headers: h, body: body ?? undefined });
   const text = await r.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = text; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
   return { status: r.status, body: json, text, setCookie: r.headers.getSetCookie() };
 }
 real.fetch = globalThis.fetch;
-const sessionPair = (setCookie) => setCookie.map((s) => s.split(";")[0]).find((p) => /session_token=/.test(p)) ?? null;
+const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
 
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
   assert.ok(adminUrl, "DATABASE_URL is not set: this test needs the local Postgres");
   /* the guard: 127.0.0.1 only; the stand-in's certificate is trusted for that address alone */
-  const host = (a) => (a && typeof a === "object" ? (a.socket ? "127.0.0.1" : a.host) : a === undefined ? undefined : String(a));
-  net.connect = (...a) => { const h = typeof a[0] === "object" ? host(a[0]) : a[1]; if (h !== "127.0.0.1" && h !== "localhost" && h !== undefined) throw new Error(`test guard: ${h} is not this machine`); return real.net(...a); };
-  tls.connect = (...a) => { const o = a[0]; if (host(o) !== "127.0.0.1") throw new Error(`test guard: ${host(o)} is not this machine`); return real.tls({ ...o, ca: standIn.ca }, ...a.slice(1)); };
+  const host = a =>
+    a && typeof a === "object" ? (a.socket ? "127.0.0.1" : a.host) : a === undefined ? undefined : String(a);
+  net.connect = (...a) => {
+    const h = typeof a[0] === "object" ? host(a[0]) : a[1];
+    if (h !== "127.0.0.1" && h !== "localhost" && h !== undefined)
+      throw new Error(`test guard: ${h} is not this machine`);
+    return real.net(...a);
+  };
+  tls.connect = (...a) => {
+    const o = a[0];
+    if (host(o) !== "127.0.0.1") throw new Error(`test guard: ${host(o)} is not this machine`);
+    return real.tls({ ...o, ca: standIn.ca }, ...a.slice(1));
+  };
   standIn = await startStandIn({ security: "starttls", user: FROM, password: MAIL_PASSWORD });
 
   name = `ms_scratch_e2_email_${process.pid}_${randomBytes(3).toString("hex")}`;
@@ -89,7 +103,7 @@ before(async () => {
 
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   const port = String(server.address().port);
   base = `http://127.0.0.1:${port}`;
   process.env.BETTER_AUTH_URL = base;
@@ -97,10 +111,15 @@ before(async () => {
   useSignIn(local, "local");
   const app = await createAppRouter({ db, twin: false });
   handleApi = createRequestHandler({ app, signIn: local, productName: "Invented Product", env: { PORT: port } });
-  const up = await call("POST", "/api/auth/sign-up/email", { body: JSON.stringify({ email: "lena.lead@example.test", password: PASSWORD, name: "Lena Lead" }) });
+  const up = await call("POST", "/api/auth/sign-up/email", {
+    body: JSON.stringify({ email: "lena.lead@example.test", password: PASSWORD, name: "Lena Lead" })
+  });
   assert.equal(up.status, 200, up.text);
   lead = sessionPair(up.setCookie);
-  const team = await call("POST", "/api/welcome/first-team", { cookie: lead, body: JSON.stringify({ teamName: "Invented Team" }) });
+  const team = await call("POST", "/api/welcome/first-team", {
+    cookie: lead,
+    body: JSON.stringify({ teamName: "Invented Team" })
+  });
   assert.equal(team.status, 200, team.text);
   teamId = team.body.teamId;
   for (const k of Object.keys(keepConsole)) console[k] = (...a) => logged.push(a.map(String).join(" "));
@@ -108,11 +127,16 @@ before(async () => {
 
 after(async () => {
   Object.assign(console, keepConsole);
-  net.connect = real.net; tls.connect = real.tls;
+  net.connect = real.net;
+  tls.connect = real.tls;
   delete process.env.BETTER_AUTH_URL;
   forgetConnectors();
   useSignIn(null);
-  if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+  if (server)
+    await new Promise(ok => {
+      server.closeAllConnections?.();
+      server.close(ok);
+    });
   await local?.close?.();
   if (raw) await raw.end();
   if (db) await db.close();
@@ -130,14 +154,20 @@ function teamScreen() {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: base });
   const w = dom.window;
   w.APPBRAND = { name: "Invented Product" };
-  w.APPWORDS = { roleOf: (r) => (r === "lead" ? "Team lead" : "Recruiter") };
+  w.APPWORDS = { roleOf: r => (r === "lead" ? "Team lead" : "Recruiter") };
   w.fetch = async (p, init = {}) => {
     const r = await call(init.method || "GET", p, { cookie: lead, body: init.body });
     return { ok: r.status < 300, status: r.status, json: async () => r.body };
   };
   w.eval(part);
-  const K = { esc: (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]), ic: () => "" };
-  const words = () => { w.document.body.innerHTML = w.O01TLIST.html(K); return w.document.querySelector("[data-ta-code]")?.textContent.replace(/\s+/g, " ").trim() ?? ""; };
+  const K = {
+    esc: s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]),
+    ic: () => ""
+  };
+  const words = () => {
+    w.document.body.innerHTML = w.O01TLIST.html(K);
+    return w.document.querySelector("[data-ta-code]")?.textContent.replace(/\s+/g, " ").trim() ?? "";
+  };
   return { T: w.O01TLIST, words };
 }
 
@@ -156,7 +186,8 @@ test("with e-mail on, the invitation sends one e-mail with the code and the app'
   const body = Buffer.from(m.data.split("\r\n\r\n")[1].replace(/\r\n/g, ""), "base64").toString("utf8");
   assert.ok(body.includes(code), "the e-mail holds the code");
   assert.ok(body.includes(`${base}/`), "the e-mail holds the app's own address");
-  const kept = (await raw.query("select value from verification where identifier = $1", [INVITE_PREFIX + to])).rows[0].value;
+  const kept = (await raw.query("select value from verification where identifier = $1", [INVITE_PREFIX + to])).rows[0]
+    .value;
   assert.ok(kept.startsWith(`h=${hashCode(code)};`), "the code is kept only as its hash");
   const sentWords = page.words();
   assert.match(sentWords, /The code was sent by e-mail to Noor Halvik/);
@@ -175,6 +206,11 @@ test("with e-mail on, the invitation sends one e-mail with the code and the app'
   assert.ok(failWords.includes(code2));
   keepConsole.log(`page check, send failed: ${failWords.replace(code2, "<code>")}`);
 
-  for (const l of logged) for (const secret of [code, code2, to, to2, "Your one-time code"]) assert.ok(!l.includes(secret), `a log line holds ${secret}: ${l}`);
-  assert.ok(logged.some((l) => /the invitation e-mail was not sent: unavailable/.test(l)), logged.join("\n"));
+  for (const l of logged)
+    for (const secret of [code, code2, to, to2, "Your one-time code"])
+      assert.ok(!l.includes(secret), `a log line holds ${secret}: ${l}`);
+  assert.ok(
+    logged.some(l => /the invitation e-mail was not sent: unavailable/.test(l)),
+    logged.join("\n")
+  );
 });

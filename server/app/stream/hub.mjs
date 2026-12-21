@@ -27,7 +27,13 @@ export class StreamEventError extends Error {
 /**
  * @param {{ heartbeatMs?: number, keepEvents?: number, keepMs?: number, sweepMs?: number, now?: () => number }} [options]
  */
-export function createStreamHub({ heartbeatMs = HEARTBEAT_MS, keepEvents = KEEP_EVENTS, keepMs = KEEP_MS, sweepMs = SWEEP_MS, now = Date.now } = {}) {
+export function createStreamHub({
+  heartbeatMs = HEARTBEAT_MS,
+  keepEvents = KEEP_EVENTS,
+  keepMs = KEEP_MS,
+  sweepMs = SWEEP_MS,
+  now = Date.now
+} = {}) {
   /** @type {Map<string, { lastSeq: number, events: { seq: number, atMs: number, frame: string }[], conns: Set<object> }>} */
   const people = new Map();
   /** @type {Map<string, object>} sid -> live connection */
@@ -55,7 +61,7 @@ export function createStreamHub({ heartbeatMs = HEARTBEAT_MS, keepEvents = KEEP_
     const envelope = { seq: p.lastSeq + 1, event, at: new Date(now()).toISOString(), to: personId, payload };
     const parsed = streamEventSchema.safeParse(envelope);
     if (!parsed.success) {
-      const why = parsed.error.issues.map((i) => `${i.path.join(".") || "(event)"}: ${i.message}`).join("; ");
+      const why = parsed.error.issues.map(i => `${i.path.join(".") || "(event)"}: ${i.message}`).join("; ");
       throw new StreamEventError(`stream event ${JSON.stringify(event)} for ${personId} refused: ${why}`);
     }
     p.lastSeq = envelope.seq;
@@ -123,7 +129,7 @@ export function createStreamHub({ heartbeatMs = HEARTBEAT_MS, keepEvents = KEEP_
       write(conn, frameOf(envelope));
     }, heartbeatMs);
     res.on("close", () => drop(conn, "closed"));
-    res.on("error", (e) => {
+    res.on("error", e => {
       console.error(`[stream] req=${requestId} person=${personId} write failed: ${e.message}`);
       drop(conn, "closed");
     });

@@ -26,8 +26,16 @@ const IDLE_TIMEOUT_MS = 30_000;
 // Connection-class failures: the database is not reachable or went away (503, retry later).
 // Node socket errors, plus Postgres classes 08 (connection), 57P (operator intervention:
 // shutdown, cannot connect now) and 53300 (too many connections).
-const UNAVAILABLE_NODE = new Set(["ECONNREFUSED", "ECONNRESET", "ENOTFOUND", "EAI_AGAIN", "ETIMEDOUT", "EHOSTUNREACH", "EPIPE"]);
-const isUnavailable = (e) =>
+const UNAVAILABLE_NODE = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ETIMEDOUT",
+  "EHOSTUNREACH",
+  "EPIPE"
+]);
+const isUnavailable = e =>
   UNAVAILABLE_NODE.has(e?.code) ||
   /^08|^57P|^53300$/.test(String(e?.code ?? "")) ||
   /timeout exceeded when trying to connect|Connection terminated/i.test(String(e?.message ?? ""));
@@ -51,7 +59,8 @@ export function createDatabase({ connectionString, applicationName = "app" } = {
   let pool = null;
 
   const getPool = () => {
-    if (!configured) throw new DatabaseError("not-configured", "the database is not configured (DATABASE_URL is not set)");
+    if (!configured)
+      throw new DatabaseError("not-configured", "the database is not configured (DATABASE_URL is not set)");
     if (!pool) {
       pool = new pg.Pool({
         connectionString,
@@ -60,11 +69,11 @@ export function createDatabase({ connectionString, applicationName = "app" } = {
         idleTimeoutMillis: IDLE_TIMEOUT_MS,
         statement_timeout: STATEMENT_TIMEOUT_MS,
         application_name: applicationName,
-        types: appTypes,
+        types: appTypes
       });
       // An idle client that dies (a restart of the database, a dropped TLS link) emits
       // 'error' on the pool; unhandled, that event kills the process.
-      pool.on("error", (e) => console.error(`[db] idle connection lost: ${e.code ?? ""} ${e.message}`));
+      pool.on("error", e => console.error(`[db] idle connection lost: ${e.code ?? ""} ${e.message}`));
     }
     return pool;
   };
@@ -118,6 +127,6 @@ export function createDatabase({ connectionString, applicationName = "app" } = {
     async close() {
       if (pool) await pool.end();
       pool = null;
-    },
+    }
   };
 }

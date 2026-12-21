@@ -10,7 +10,7 @@ export default {
       input: z.object({ name: z.string().min(1), type: z.enum(["pdf", "docx", "txt"]), base64: z.string() }).strict(),
       output: z.object({ text: z.string(), pages: z.number().int().min(0).nullable() }).strict(),
       example: { name: "invented.txt", type: "txt", base64: Buffer.from("Invented resume text.").toString("base64") },
-      words: "the text of one file; pages: the number of pages, or null when the type has none",
-    },
-  },
+      words: "the text of one file; pages: the number of pages, or null when the type has none"
+    }
+  }
 };

@@ -20,41 +20,95 @@ export const VIA = Object.freeze({
   page: "the company's page in the people search tool",
   noMatch: "no company of that name in the people search tool",
   noPicture: "the company's page in the people search tool has no usable picture",
-  short: "the name is too short to look up in the people search tool",
+  short: "the name is too short to look up in the people search tool"
 });
-const LEGAL = new Set(["sa", "nv", "bv", "bvba", "srl", "sprl", "sas", "sarl", "gmbh", "ag", "ltd", "llc", "inc", "plc", "spa", "scrl", "cvba", "asbl", "vzw", "sc", "scs", "snc", "comm", "cv", "se", "ab", "as", "oy", "kg", "co", "corp", "limited", "group"]);
+const LEGAL = new Set([
+  "sa",
+  "nv",
+  "bv",
+  "bvba",
+  "srl",
+  "sprl",
+  "sas",
+  "sarl",
+  "gmbh",
+  "ag",
+  "ltd",
+  "llc",
+  "inc",
+  "plc",
+  "spa",
+  "scrl",
+  "cvba",
+  "asbl",
+  "vzw",
+  "sc",
+  "scs",
+  "snc",
+  "comm",
+  "cv",
+  "se",
+  "ab",
+  "as",
+  "oy",
+  "kg",
+  "co",
+  "corp",
+  "limited",
+  "group"
+]);
 
-const plain = (s) => String(s ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const plain = s =>
+  String(s ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
 /** The cleaned form of a company name: lower case, no accents, no part in brackets, no legal form, words of letters and digits. */
 export function cleanName(name) {
-  const words = plain(name).replace(/\([^)]*\)|\[[^\]]*\]/g, " ").replace(/\./g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+  const words = plain(name)
+    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    .replace(/\./g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
   while (words.length > 1 && LEGAL.has(words[words.length - 1])) words.pop();
   return words.join(" ");
 }
-const letters = (s) => (s.match(/[\p{L}\p{N}]/gu) || []).length;
+const letters = s => (s.match(/[\p{L}\p{N}]/gu) || []).length;
 /** The questions for one company: the name as written, its parts in brackets, its cleaned form; none under SHORT_NAME letters. */
 export function queriesOf(name) {
-  const asWritten = String(name ?? "").trim().replace(/\s+/g, " ");
-  const inBrackets = [...asWritten.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map((m) => (m[1] ?? m[2]).trim());
+  const asWritten = String(name ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  const inBrackets = [...asWritten.matchAll(/\(([^)]*)\)|\[([^\]]*)\]/g)].map(m => (m[1] ?? m[2]).trim());
   const out = [];
   for (const q of [asWritten, ...inBrackets, cleanName(asWritten)]) {
-    if (!q || letters(cleanName(q)) < SHORT_NAME || out.some((x) => x.toLowerCase() === q.toLowerCase())) continue;
+    if (!q || letters(cleanName(q)) < SHORT_NAME || out.some(x => x.toLowerCase() === q.toLowerCase())) continue;
     out.push(q);
   }
   return out.slice(0, LOOKUPS_PER_COMPANY);
 }
-export const strictMatch = (query, displayName) => { const a = cleanName(query); return a.length > 0 && a === cleanName(displayName); };
+export const strictMatch = (query, displayName) => {
+  const a = cleanName(query);
+  return a.length > 0 && a === cleanName(displayName);
+};
 
 /** The contract's type of a picture from its first bytes: "png", "jpg", "webp", or null. */
 export function typeOfBytes(b) {
   if (!Buffer.isBuffer(b)) return null;
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
-  if (b.length >= 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "webp";
+  if (
+    b.length >= 12 &&
+    b.subarray(0, 4).toString("latin1") === "RIFF" &&
+    b.subarray(8, 12).toString("latin1") === "WEBP"
+  )
+    return "webp";
   return null;
 }
 
-const codeOfStatus = (s) => (s === 429 ? "rate-limited" : s >= 500 && s <= 599 ? "unavailable" : "refused");
+const codeOfStatus = s => (s === 429 ? "rate-limited" : s >= 500 && s <= 599 ? "unavailable" : "refused");
 /** The ConnectorError of a call that threw: a tool status, a rate limit, a 5xx named in the message, else unavailable. */
 export function errorOfThrow(err) {
   if (err instanceof ConnectorError) return err;
@@ -70,7 +124,8 @@ export function errorOfThrow(err) {
 export function errorOfReply(reply) {
   const r = reply && typeof reply === "object" ? reply : {};
   const status = Number.isInteger(r.statusCode) ? r.statusCode : null;
-  if (r.success === false || (status !== null && status >= 400)) return new ConnectorError(status !== null ? codeOfStatus(status) : "refused");
+  if (r.success === false || (status !== null && status >= 400))
+    return new ConnectorError(status !== null ? codeOfStatus(status) : "refused");
   if (r.data === undefined || r.data === null) return new ConnectorError("unavailable");
   return null;
 }
@@ -78,13 +133,17 @@ export function errorOfReply(reply) {
 /** One tool action: its data, or a thrown ConnectorError. */
 export async function callTool(execute, action, input) {
   let reply;
-  try { reply = await execute({ action, input }); } catch (e) { throw errorOfThrow(e); }
+  try {
+    reply = await execute({ action, input });
+  } catch (e) {
+    throw errorOfThrow(e);
+  }
   const no = errorOfReply(reply);
   if (no) throw no;
   return reply.data;
 }
 
-const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 /** The page picture's address of a details answer: company.images.logo, else company.logos[0].url, else null. */
 export function pictureUrlOf(details) {
   const co = details && typeof details.company === "object" && details.company ? details.company : {};
@@ -98,14 +157,18 @@ export async function findLogo({ company }, { execute, fetchPicture }) {
   for (const q of queries) {
     const data = await callTool(execute, ACTIONS.lookup, { query: q });
     const list = Array.isArray(data?.companies) ? data.companies : [];
-    match = list.find((x) => x && x.id != null && strictMatch(q, x.displayName)) ?? null;
+    match = list.find(x => x && x.id != null && strictMatch(q, x.displayName)) ?? null;
     if (match) break;
   }
   if (!match) return { picture: null, via: VIA.noMatch };
   const url = pictureUrlOf(await callTool(execute, ACTIONS.details, { id: match.id }));
   if (!url) return { picture: null, via: VIA.noPicture };
   let bytes = null;
-  try { bytes = await fetchPicture(url); } catch { bytes = null; }
+  try {
+    bytes = await fetchPicture(url);
+  } catch {
+    bytes = null;
+  }
   const type = typeOfBytes(bytes);
   if (!type || bytes.length > MAX_BYTES) return { picture: null, via: VIA.noPicture };
   return { picture: { type, base64: bytes.toString("base64") }, via: VIA.page };

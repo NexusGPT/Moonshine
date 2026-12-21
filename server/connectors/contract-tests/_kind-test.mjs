@@ -11,14 +11,17 @@ export function kindTests(kind, planted = []) {
   const name = process.env.CONNECTOR || "fixture";
   test(`${kind}/${name}: every contract test passes`, async () => {
     const results = await runContract(kind, name);
-    assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
+    assert.deepEqual(
+      results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+      []
+    );
     assert.ok(results.length >= 5, `${results.length} tests ran`);
   });
   if (name !== "fixture") return;
   for (const [dir, testName, words] of planted) {
     test(`${kind}/fixture-${dir} fails ${testName} with "${words}"`, async () => {
       const results = await runContract(kind, `fixture-${dir}`);
-      const hit = results.find((r) => r.test === testName);
+      const hit = results.find(r => r.test === testName);
       assert.ok(hit, `no test ${testName} ran: ${JSON.stringify(results)}`);
       assert.equal(hit.ok, false, `${testName} passed the planted connector ${dir}`);
       assert.ok(hit.detail.includes(words), `${testName} said: ${hit.detail}`);

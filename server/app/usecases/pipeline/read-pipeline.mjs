@@ -7,13 +7,19 @@ import { STAGE_KEYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
 
 export async function readPipeline({ db, me, scope, now, needId }) {
   const board = await readBoard({ db, me, scope, now, needId });
-  const live = board.cards.filter((c) => c.stopped === null);
-  const columns = STAGES.map((stage) => {
-    const cards = live.filter((c) => c.stage === stage);
+  const live = board.cards.filter(c => c.stopped === null);
+  const columns = STAGES.map(stage => {
+    const cards = live.filter(c => c.stage === stage);
     return { stage, key: STAGE_KEYS[stage], count: cards.length, cards };
   });
   return {
-    scope, needId: needId ?? null, needs: board.needs, stuck: board.stuck, interviews: board.interviews,
-    stopped: board.cards.filter((c) => c.stopped !== null), empty: board.cards.length === 0, columns,
+    scope,
+    needId: needId ?? null,
+    needs: board.needs,
+    stuck: board.stuck,
+    interviews: board.interviews,
+    stopped: board.cards.filter(c => c.stopped !== null),
+    empty: board.cards.length === 0,
+    columns
   };
 }

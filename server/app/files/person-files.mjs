@@ -28,14 +28,14 @@ export const TYPES = Object.freeze({
   pdf: "application/pdf",
   docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   doc: "application/msword",
-  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 });
 export const PDF_PAGES = 3;
 export const NAME_WORDS = 60;
 export const MIN_NAME_LETTERS = 7;
 /** The longest name looked for, in words (first name and last name together). */
 const MAX_NAME_WORDS = 8;
-const MAX_PIECES = Math.ceil(Math.ceil(MAX_BYTES / 3) * 4 / PIECE_CHARS);
+const MAX_PIECES = Math.ceil((Math.ceil(MAX_BYTES / 3) * 4) / PIECE_CHARS);
 const FILE_ID = /^[0-9a-f]{16}$/;
 const PERSON = /^(candidate|resource):[0-9]{1,18}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,8 +44,13 @@ const LOG = "[person-files]";
 
 /** A line of the log: a route, a code and numbers. */
 export function filesLog(route, code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
-  console.log(`${LOG} ${route === "files" || route === "file" ? route : "?"}: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`);
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
+  console.log(
+    `${LOG} ${route === "files" || route === "file" ? route : "?"}: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`
+  );
 }
 
 /** The kept type of a file name ("pdf" | "docx" | "doc" | "pptx"), from its ending; else null. */
@@ -59,23 +64,36 @@ export function typeOfName(name) {
 export function hasSignature(type, b) {
   if (!Buffer.isBuffer(b)) return false;
   if (type === "pdf") return b.subarray(0, 1024).includes("%PDF-", 0, "latin1");
-  if (type === "docx" || type === "pptx") return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
-  if (type === "doc") return b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
+  if (type === "docx" || type === "pptx")
+    return b.length >= 4 && b[0] === 0x50 && b[1] === 0x4b && b[2] === 0x03 && b[3] === 0x04;
+  if (type === "doc")
+    return b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]));
   return false;
 }
 
 /** The label of a file for the screen, from its own name: "CV" for cv_..., "Competence file" for cf_..., else "File". */
-export const labelOf = (name) => (/^cv_/i.test(String(name ?? "")) ? "CV" : /^cf_/i.test(String(name ?? "")) ? "Competence file" : "File");
+export const labelOf = name =>
+  /^cv_/i.test(String(name ?? "")) ? "CV" : /^cf_/i.test(String(name ?? "")) ? "Competence file" : "File";
 
 /** The words of a text: lower case, accents removed, split on everything that is not a letter. */
-export const wordsOf = (text) => String(text ?? "").normalize("NFD").replace(/\p{M}+/gu, "").toLowerCase().split(/[^\p{L}]+/u).filter(Boolean);
+export const wordsOf = text =>
+  String(text ?? "")
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .toLowerCase()
+    .split(/[^\p{L}]+/u)
+    .filter(Boolean);
 const EMAIL = /[a-z0-9._%+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}/gi;
 const LINKEDIN = /linkedin\.com\/in\/([a-z0-9%_-]+)/gi;
 /** The handle of a LinkedIn address ("linkedin.com/in/<handle>"), lower case and decoded; else null. */
 export function handleOf(url) {
   const m = /linkedin\.com\/in\/([a-z0-9%_-]+)/i.exec(String(url ?? ""));
   if (!m) return null;
-  try { return decodeURIComponent(m[1]).toLowerCase(); } catch { return m[1].toLowerCase(); }
+  try {
+    return decodeURIComponent(m[1]).toLowerCase();
+  } catch {
+    return m[1].toLowerCase();
+  }
 }
 
 /**
@@ -83,13 +101,28 @@ export function handleOf(url) {
  * Names, addresses and handles stay in memory only.
  */
 export function matchIndex(people) {
-  const byEmail = new Map(), byHandle = new Map(), byName = new Map();
-  const add = (map, k, id) => { if (!k) return; const set = map.get(k) ?? new Set(); set.add(id); map.set(k, set); };
+  const byEmail = new Map(),
+    byHandle = new Map(),
+    byName = new Map();
+  const add = (map, k, id) => {
+    if (!k) return;
+    const set = map.get(k) ?? new Set();
+    set.add(id);
+    map.set(k, set);
+  };
   for (const p of people) {
-    for (const e of Array.isArray(p.emails) ? p.emails : []) if (typeof e === "string") add(byEmail, e.trim().toLowerCase(), p.id);
+    for (const e of Array.isArray(p.emails) ? p.emails : [])
+      if (typeof e === "string") add(byEmail, e.trim().toLowerCase(), p.id);
     add(byHandle, handleOf(p.linkedinUrl), p.id);
-    const first = wordsOf(p.firstName), last = wordsOf(p.lastName);
-    if (!first.length || !last.length || first.length + last.length > MAX_NAME_WORDS || [...first, ...last].join("").length < MIN_NAME_LETTERS) continue;
+    const first = wordsOf(p.firstName),
+      last = wordsOf(p.lastName);
+    if (
+      !first.length ||
+      !last.length ||
+      first.length + last.length > MAX_NAME_WORDS ||
+      [...first, ...last].join("").length < MIN_NAME_LETTERS
+    )
+      continue;
     add(byName, [...first, ...last].join(" "), p.id);
     add(byName, [...last, ...first].join(" "), p.id);
   }
@@ -111,14 +144,19 @@ export function matchText(text, index) {
     if (found.size > 1) several = true;
     return found.size === 1 ? [...found][0] : null;
   };
-  const byEmail = one(new Set((text.match(EMAIL) ?? []).map((e) => e.toLowerCase())), index.byEmail);
+  const byEmail = one(new Set((text.match(EMAIL) ?? []).map(e => e.toLowerCase())), index.byEmail);
   if (byEmail) return { person: byEmail, by: "email" };
   const handles = new Set();
-  for (const m of text.matchAll(LINKEDIN)) { const h = handleOf(m[0]); if (h) handles.add(h); }
+  for (const m of text.matchAll(LINKEDIN)) {
+    const h = handleOf(m[0]);
+    if (h) handles.add(h);
+  }
   const byHandle = one(handles, index.byHandle);
   if (byHandle) return { person: byHandle, by: "linkedin" };
-  const words = wordsOf(text).slice(0, NAME_WORDS), grams = new Set();
-  for (let i = 0; i < words.length; i++) for (let n = 2; n <= MAX_NAME_WORDS && i + n <= words.length; n++) grams.add(words.slice(i, i + n).join(" "));
+  const words = wordsOf(text).slice(0, NAME_WORDS),
+    grams = new Set();
+  for (let i = 0; i < words.length; i++)
+    for (let n = 2; n <= MAX_NAME_WORDS && i + n <= words.length; n++) grams.add(words.slice(i, i + n).join(" "));
   const byName = one(grams, index.byName);
   if (byName) return { person: byName, by: "name" };
   return { reason: several ? "several" : "no-person" };
@@ -133,10 +171,13 @@ export function checkPersonFile({ person, name, bytes, at } = {}) {
   if (bytes.length > MAX_BYTES) return { reason: "too-big" };
   if (!hasSignature(type, bytes)) return { reason: "type" };
   if (typeof at !== "string" || !DAY.test(at) || Number.isNaN(Date.parse(at))) return { reason: "at" };
-  const sha = createHash("sha256").update(bytes).digest("hex"), id = sha.slice(0, 16);
-  const b64 = bytes.toString("base64"), pieces = Math.max(1, Math.ceil(b64.length / PIECE_CHARS));
+  const sha = createHash("sha256").update(bytes).digest("hex"),
+    id = sha.slice(0, 16);
+  const b64 = bytes.toString("base64"),
+    pieces = Math.max(1, Math.ceil(b64.length / PIECE_CHARS));
   const rows = [[PREFIX + id, JSON.stringify({ person, name, type, size: bytes.length, sha, at, pieces })]];
-  for (let k = 0; k < pieces; k++) rows.push([`${PREFIX}${id}.p${k}`, JSON.stringify({ d: b64.slice(k * PIECE_CHARS, (k + 1) * PIECE_CHARS) })]);
+  for (let k = 0; k < pieces; k++)
+    rows.push([`${PREFIX}${id}.p${k}`, JSON.stringify({ d: b64.slice(k * PIECE_CHARS, (k + 1) * PIECE_CHARS) })]);
   return { id, sha, rows };
 }
 
@@ -157,22 +198,31 @@ export async function savePersonFile(db, file, { dry = false } = {}) {
   const c = checkPersonFile(file);
   if (c.reason) return { ok: false, reason: c.reason };
   if (dry) {
-    const { rows: [r] } = await db.query(DRY_SQL, [file.person, PREFIX + c.id]);
+    const {
+      rows: [r]
+    } = await db.query(DRY_SQL, [file.person, PREFIX + c.id]);
     if (!r.held) return { ok: false, reason: "no-person" };
     return r.kept ? { ok: true, id: c.id, already: true } : { ok: true, id: c.id, stored: true };
   }
-  const { rows: [r] } = await db.query(SAVE_SQL, [c.rows.map((x) => x[0]), c.rows.map((x) => x[1]), file.person, PREFIX + c.id]);
+  const {
+    rows: [r]
+  } = await db.query(SAVE_SQL, [c.rows.map(x => x[0]), c.rows.map(x => x[1]), file.person, PREFIX + c.id]);
   if (!r.held) return { ok: false, reason: "no-person" };
-  if (r.kept || r.written === 0) return { ok: true, id: c.id, already: true }; /* written 0: the same file was written meanwhile by another statement */
+  if (r.kept || r.written === 0)
+    return {
+      ok: true,
+      id: c.id,
+      already: true
+    }; /* written 0: the same file was written meanwhile by another statement */
   return { ok: true, id: c.id, stored: true };
 }
 
-const noTable = (e) => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
 /** "<kind>:<crmId>" of a request, or null. */
-export const parsePersonOfFiles = (v) => (typeof v === "string" && PERSON.test(v) ? v : null);
+export const parsePersonOfFiles = v => (typeof v === "string" && PERSON.test(v) ? v : null);
 /** A file id of a request, or null. */
-export const parseFileId = (v) => (typeof v === "string" && FILE_ID.test(v) ? v : null);
+export const parseFileId = v => (typeof v === "string" && FILE_ID.test(v) ? v : null);
 
 /* ONE statement. A record's key is exactly PREFIX + 16 characters; the CASE makes sure a piece's value is never opened by the filter. */
 const LIST_SQL = `select substr(key, ${PREFIX.length + 1}) as id, value->>'name' as name, value->>'type' as type, (value->>'size')::int as size, value->>'at' as at
@@ -181,15 +231,26 @@ const LIST_SQL = `select substr(key, ${PREFIX.length + 1}) as id, value->>'name'
 
 /** The files of a person, newest first: [{ id, name, type, size, at, label }]; [] when none or no table. ONE statement. */
 export async function listPersonFiles(db, person) {
-  try { return (await db.query(LIST_SQL, [person])).rows.map((r) => ({ id: r.id, name: r.name, type: r.type, size: r.size, at: r.at, label: labelOf(r.name) })); }
-  catch (e) { if (noTable(e)) return []; throw e; }
+  try {
+    return (await db.query(LIST_SQL, [person])).rows.map(r => ({
+      id: r.id,
+      name: r.name,
+      type: r.type,
+      size: r.size,
+      at: r.at,
+      label: labelOf(r.name)
+    }));
+  } catch (e) {
+    if (noTable(e)) return [];
+    throw e;
+  }
 }
 
 /**
  * True when a file's record names a person of the copy ("<kind>:<crmId>"): the file is SHOWN.
  * The one home of the rule: the read statement below uses the same pattern, and person-file-text.mjs calls this function.
  */
-export const isShownPerson = (v) => typeof v === "string" && PERSON.test(v);
+export const isShownPerson = v => typeof v === "string" && PERSON.test(v);
 
 /* ONE statement: the record, only when it is shown, and its pieces joined in order (by their keys, at most MAX_PIECES). A hidden record
    gives no row, so no piece of it is read: it answers as an unknown file. */
@@ -202,25 +263,46 @@ const READ_SQL = `with m as (select value from app_state where key = $1 and valu
 /** A kept, shown file: { name, type, body } or null (none, hidden, or no table); { broken: true } when its pieces do not give back its bytes. ONE statement. */
 export async function readPersonFile(db, id) {
   let row;
-  try { row = (await db.query(READ_SQL, [PREFIX + id])).rows[0]; } catch (e) { if (noTable(e)) return null; throw e; }
+  try {
+    row = (await db.query(READ_SQL, [PREFIX + id])).rows[0];
+  } catch (e) {
+    if (noTable(e)) return null;
+    throw e;
+  }
   if (!row) return null;
   const body = typeof row.data === "string" ? Buffer.from(row.data, "base64") : Buffer.alloc(0);
-  if (!Object.hasOwn(TYPES, row.type) || body.length !== row.size || createHash("sha256").update(body).digest("hex") !== row.sha) return { broken: true };
+  if (
+    !Object.hasOwn(TYPES, row.type) ||
+    body.length !== row.size ||
+    createHash("sha256").update(body).digest("hex") !== row.sha
+  )
+    return { broken: true };
   return { name: row.name, type: row.type, body };
 }
 
 /** The content-disposition line: inline, the name (letters outside plain ASCII, quotes and backslashes made "_"), and its UTF-8 form. */
 export function dispositionOf(name) {
-  const plain = String(name).normalize("NFD").replace(/\p{M}+/gu, "").replace(/[^\x20-\x7e]|["\\]/g, "_");
-  const utf8 = encodeURIComponent(String(name)).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  const plain = String(name)
+    .normalize("NFD")
+    .replace(/\p{M}+/gu, "")
+    .replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const utf8 = encodeURIComponent(String(name)).replace(
+    /['()*]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
   return `inline; filename="${plain}"; filename*=UTF-8''${utf8}`;
 }
 
 /** Answers the file: its bytes, its content type, inline with its name, the cache line. */
 export function sendPersonFile(ctx, file) {
   ctx.res.writeHead(200, {
-    "content-type": TYPES[file.type], "content-length": String(file.body.length), "content-disposition": dispositionOf(file.name), "cache-control": CACHE,
-    "x-content-type-options": "nosniff", "x-app-request-id": ctx.requestId, "x-app-sql": String(statementCount()),
+    "content-type": TYPES[file.type],
+    "content-length": String(file.body.length),
+    "content-disposition": dispositionOf(file.name),
+    "cache-control": CACHE,
+    "x-content-type-options": "nosniff",
+    "x-app-request-id": ctx.requestId,
+    "x-app-sql": String(statementCount())
   });
   ctx.res.end(file.body);
 }

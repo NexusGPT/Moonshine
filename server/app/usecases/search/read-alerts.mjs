@@ -14,7 +14,7 @@ import { isoSql, needTitleSql } from "./sql.mjs";
 
 export const EMPTY_LINE = "Nothing happened while you were away.";
 export const DEFAULT_WEEKLY_INTERVIEWS = 5;
-const PERSON_NAME = (a) => `btrim(${a}.first_name || ' ' || ${a}.last_name)`;
+const PERSON_NAME = a => `btrim(${a}.first_name || ' ' || ${a}.last_name)`;
 
 export const ALERTS_SQL = `
 with mine as (select a.* from alert a where a.member_id = $1),
@@ -72,37 +72,64 @@ select
      where cb.member_id = $1 and c.state = 'running') as next_run,
   (select (p.weekly_targets->>'interviews')::int from preference p where p.member_id = $1) as weekly_interviews`;
 
-
 /** Builds the row a person reads from the joined facts. */
 export function alertRow(r) {
   const base = { alertId: r.alertId, kind: r.kind, read: r.read, at: r.at, target: r.target, sample: r.sample };
   const targetOpen = { screen: "home", id: null };
   switch (r.kind) {
     case "reply":
-      return { ...base, subject: r.threadPerson, title: `${r.threadPerson ?? "A person"} replied to your message`, detail: r.threadText,
-        action: { label: "Reply", open: { screen: "candidate-conversation", id: r.target.id } } };
+      return {
+        ...base,
+        subject: r.threadPerson,
+        title: `${r.threadPerson ?? "A person"} replied to your message`,
+        detail: r.threadText,
+        action: { label: "Reply", open: { screen: "candidate-conversation", id: r.target.id } }
+      };
     case "new people": {
       const what = r.needTitle ? `${r.needTitle}${r.needClient ? ` · ${r.needClient}` : ""}` : "your need";
-      return { ...base, subject: r.needTitle, title: `${r.toReview ?? 0} new people to review for ${what}`,
+      return {
+        ...base,
+        subject: r.needTitle,
+        title: `${r.toReview ?? 0} new people to review for ${what}`,
         detail: r.bestName ? `The strongest is ${r.bestName}, at ${Math.round(r.bestScore)}` : null,
-        action: { label: "Review", open: { screen: "people", id: r.needId ?? r.target.id } } };
+        action: { label: "Review", open: { screen: "people", id: r.needId ?? r.target.id } }
+      };
     }
     case "account stopped": {
       const product = r.product ?? "An account";
       const now = r.connectionState && r.connectionState !== "stopped" ? ` Now ${r.connectionState}.` : "";
-      return { ...base, subject: r.product, title: `${product} stopped`,
+      return {
+        ...base,
+        subject: r.product,
+        title: `${product} stopped`,
         detail: `Its searches wait. Sign in again to restart them.${r.stopReason ? ` Reason: ${r.stopReason}.` : ""}${now}`,
-        action: { label: "Sign in again", open: { screen: "connections", id: r.connectionId ?? r.target.id } } };
+        action: { label: "Sign in again", open: { screen: "connections", id: r.connectionId ?? r.target.id } }
+      };
     }
     case "mention":
-      return { ...base, subject: r.noteAuthor, title: `${r.noteAuthor ?? "A colleague"} mentioned you${r.notePerson ? ` on ${r.notePerson}` : ""}`,
-        detail: r.noteText, action: { label: "Open", open: r.notePersonId ? { screen: "candidate", id: r.notePersonId } : targetOpen } };
+      return {
+        ...base,
+        subject: r.noteAuthor,
+        title: `${r.noteAuthor ?? "A colleague"} mentioned you${r.notePerson ? ` on ${r.notePerson}` : ""}`,
+        detail: r.noteText,
+        action: { label: "Open", open: r.notePersonId ? { screen: "candidate", id: r.notePersonId } : targetOpen }
+      };
     case "follow-up due":
-      return { ...base, subject: r.otherPerson, title: `Follow-up for ${r.otherPerson ?? "a person"} is due`, detail: null,
-        action: { label: "Open", open: { screen: "outreach", id: null } } };
+      return {
+        ...base,
+        subject: r.otherPerson,
+        title: `Follow-up for ${r.otherPerson ?? "a person"} is due`,
+        detail: null,
+        action: { label: "Open", open: { screen: "outreach", id: null } }
+      };
     default:
-      return { ...base, subject: r.otherMember, title: `${r.otherMember ?? "Your partner"} reminded you`, detail: null,
-        action: { label: "Open", open: targetOpen } };
+      return {
+        ...base,
+        subject: r.otherMember,
+        title: `${r.otherMember ?? "Your partner"} reminded you`,
+        detail: null,
+        action: { label: "Open", open: targetOpen }
+      };
   }
 }
 
@@ -110,18 +137,19 @@ export async function readAlerts({ db, memberId }) {
   const { rows } = await db.query(ALERTS_SQL, [memberId]);
   const r = rows[0];
   const list = r.rows.map(alertRow);
-  const unread = list.filter((x) => !x.read).length;
+  const unread = list.filter(x => !x.read).length;
   return {
     unread,
     tabs: {
-      all: list.length, unread,
-      mentions: list.filter((x) => x.kind === "mention").length,
-      accounts: list.filter((x) => x.kind === "account stopped").length,
+      all: list.length,
+      unread,
+      mentions: list.filter(x => x.kind === "mention").length,
+      accounts: list.filter(x => x.kind === "account stopped").length
     },
     rows: list,
     emptyLine: EMPTY_LINE,
     nextRun: r.nextRun,
     accounts: { connected: r.connected, total: r.accounts },
-    weeklyInterviews: r.weeklyInterviews ?? DEFAULT_WEEKLY_INTERVIEWS,
+    weeklyInterviews: r.weeklyInterviews ?? DEFAULT_WEEKLY_INTERVIEWS
   };
 }

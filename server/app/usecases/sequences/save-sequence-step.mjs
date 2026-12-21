@@ -10,26 +10,56 @@ import { sequenceStepSchema } from "../../../../src/contracts/index.mjs";
 import { SequenceError } from "./errors.mjs";
 import { IDS, SAY } from "./constants.mjs";
 
-const FIELDS = [["channel", "channel"], ["daysAfterPrevious", "days_after_previous"], ["text", "text"], ["stopRule", "stop_rule"]];
+const FIELDS = [
+  ["channel", "channel"],
+  ["daysAfterPrevious", "days_after_previous"],
+  ["text", "text"],
+  ["stopRule", "stop_rule"]
+];
 
 export async function saveSequenceStep(db, input, { memberId }) {
-  return db.transaction(async (tx) => {
-    const seq = (await tx.query("select id, status from sequence where id = $1 and owner_member_id = $2 for update", [input.sequenceId, memberId])).rows[0];
+  return db.transaction(async tx => {
+    const seq = (
+      await tx.query("select id, status from sequence where id = $1 and owner_member_id = $2 for update", [
+        input.sequenceId,
+        memberId
+      ])
+    ).rows[0];
     if (!seq) throw new SequenceError("not-found", SAY.notYours, "sequenceId");
-    const { rows: [read] } = await tx.query(`select
+    const {
+      rows: [read]
+    } = await tx.query(
+      `select
       (select coalesce(max(number), 0)::int from sequence_step where sequence_id = $1) as max_number,
       (select json_build_object('id', id, 'channel', channel, 'daysAfterPrevious', days_after_previous, 'text', text, 'stopRule', stop_rule)
-         from sequence_step where sequence_id = $1 and number = $2 order by id limit 1) as step`, [input.sequenceId, input.number]);
+         from sequence_step where sequence_id = $1 and number = $2 order by id limit 1) as step`,
+      [input.sequenceId, input.number]
+    );
     const changes = [];
     const old = read.step;
-    if (!old && input.number !== read.maxNumber + 1) throw new SequenceError("refused", SAY.stepGap(read.maxNumber), "number");
+    if (!old && input.number !== read.maxNumber + 1)
+      throw new SequenceError("refused", SAY.stepGap(read.maxNumber), "number");
     const id = old?.id ?? IDS.step(input.sequenceId, input.number);
-    const row = sequenceStepSchema.parse({ id, sequenceId: input.sequenceId, number: input.number, channel: input.channel, daysAfterPrevious: input.daysAfterPrevious, text: input.text, stopRule: input.stopRule, sample: false });
+    const row = sequenceStepSchema.parse({
+      id,
+      sequenceId: input.sequenceId,
+      number: input.number,
+      channel: input.channel,
+      daysAfterPrevious: input.daysAfterPrevious,
+      text: input.text,
+      stopRule: input.stopRule,
+      sample: false
+    });
     if (old) {
-      await tx.query("update sequence_step set channel = $2, days_after_previous = $3, text = $4, stop_rule = $5 where id = $1", [id, row.channel, row.daysAfterPrevious, row.text, row.stopRule]);
+      await tx.query(
+        "update sequence_step set channel = $2, days_after_previous = $3, text = $4, stop_rule = $5 where id = $1",
+        [id, row.channel, row.daysAfterPrevious, row.text, row.stopRule]
+      );
     } else {
-      await tx.query("insert into sequence_step (id, sequence_id, number, channel, days_after_previous, text, stop_rule, sample) values ($1, $2, $3, $4, $5, $6, $7, false)",
-        [id, row.sequenceId, row.number, row.channel, row.daysAfterPrevious, row.text, row.stopRule]);
+      await tx.query(
+        "insert into sequence_step (id, sequence_id, number, channel, days_after_previous, text, stop_rule, sample) values ($1, $2, $3, $4, $5, $6, $7, false)",
+        [id, row.sequenceId, row.number, row.channel, row.daysAfterPrevious, row.text, row.stopRule]
+      );
     }
     for (const [field] of FIELDS) {
       const before = old ? old[field] : null;

@@ -17,7 +17,7 @@ export default function create({ env = process.env, fetch = null, timeoutMs } = 
   return {
     label: "ai-autocomplete.com",
     connect: { test: ({ key } = {}) => client.test(key) },
-    suggest: (input) => client.suggest(input),
-    readSentence: (input) => client.readSentence(input),
+    suggest: input => client.suggest(input),
+    readSentence: input => client.readSentence(input)
   };
 }

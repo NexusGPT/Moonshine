@@ -5,7 +5,11 @@ import { saveSequenceStep, publishSequence, pauseSequence } from "../../usecases
 import { memberAction } from "./_http.mjs";
 
 export const routes = [
-  { method: "POST", path: "/api/actions/save-sequence-step", handler: memberAction("save-sequence-step", saveSequenceStep) },
+  {
+    method: "POST",
+    path: "/api/actions/save-sequence-step",
+    handler: memberAction("save-sequence-step", saveSequenceStep)
+  },
   { method: "POST", path: "/api/actions/publish-sequence", handler: memberAction("publish-sequence", publishSequence) },
-  { method: "POST", path: "/api/actions/pause-sequence", handler: memberAction("pause-sequence", pauseSequence) },
+  { method: "POST", path: "/api/actions/pause-sequence", handler: memberAction("pause-sequence", pauseSequence) }
 ];

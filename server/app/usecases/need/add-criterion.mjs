@@ -12,9 +12,14 @@ export async function addCriterion({ db, memberId, input, publish, now }) {
   const need = await writableNeed(db, memberId, input.needId);
   const id = `crit-${randomUUID()}`;
   const text = input.text.trim();
-  await db.transaction((tx) => tx.query(INSERT_SQL, [id, need.id, text, input.priority]));
+  await db.transaction(tx => tx.query(INSERT_SQL, [id, need.id, text, input.priority]));
   return actionDone({
-    action: "add-criterion", at: isoNow(now), record: "criterion", id, memberId, publish,
-    changes: [change("criterion", id, "text", null, text), change("criterion", id, "priority", null, input.priority)],
+    action: "add-criterion",
+    at: isoNow(now),
+    record: "criterion",
+    id,
+    memberId,
+    publish,
+    changes: [change("criterion", id, "text", null, text), change("criterion", id, "priority", null, input.priority)]
   });
 }

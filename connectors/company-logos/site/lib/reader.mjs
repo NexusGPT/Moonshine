@@ -25,7 +25,20 @@ export const IMAGE_MAX = 150 * 1024;
 export const LINKS_TRIED = 3;
 const TIMEOUT_MS = 3000;
 const MAX_REDIRECTS = 3;
-const RESERVED_TLD = new Set(["example", "test", "invalid", "localhost", "local", "internal", "lan", "home", "corp", "intranet", "onion", "arpa"]);
+const RESERVED_TLD = new Set([
+  "example",
+  "test",
+  "invalid",
+  "localhost",
+  "local",
+  "internal",
+  "lan",
+  "home",
+  "corp",
+  "intranet",
+  "onion",
+  "arpa"
+]);
 
 /** A plain host name in lower case, or null. */
 export function cleanHost(v) {
@@ -33,7 +46,7 @@ export function cleanHost(v) {
   if (!h || h.length > 253 || net.isIP(h)) return null;
   const parts = h.split(".");
   if (parts.length < 2) return null;
-  if (!parts.every((p) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(p))) return null;
+  if (!parts.every(p => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(p))) return null;
   const tld = parts[parts.length - 1];
   if (!/^[a-z]{2,63}$/.test(tld) || RESERVED_TLD.has(tld)) return null;
   return h;
@@ -44,15 +57,33 @@ export function siteHost(site) {
   const s = typeof site === "string" ? site.trim() : "";
   if (!s) return null;
   let u;
-  try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`); } catch { return null; }
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(s) ? s : `https://${s}`);
+  } catch {
+    return null;
+  }
   if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password || u.port) return null;
   return cleanHost(u.hostname);
 }
 
-const v4num = (a) => a.split(".").reduce((n, x) => n * 256 + Number(x), 0);
-const V4_BLOCKED = [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
-  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4]]
-  .map(([b, bits]) => [v4num(b), bits]);
+const v4num = a => a.split(".").reduce((n, x) => n * 256 + Number(x), 0);
+const V4_BLOCKED = [
+  ["0.0.0.0", 8],
+  ["10.0.0.0", 8],
+  ["100.64.0.0", 10],
+  ["127.0.0.0", 8],
+  ["169.254.0.0", 16],
+  ["172.16.0.0", 12],
+  ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
+  ["192.88.99.0", 24],
+  ["192.168.0.0", 16],
+  ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
+  ["224.0.0.0", 4],
+  ["240.0.0.0", 4]
+].map(([b, bits]) => [v4num(b), bits]);
 function v4Public(a) {
   const n = v4num(a);
   return !V4_BLOCKED.some(([b, bits]) => Math.floor(n / 2 ** (32 - bits)) === Math.floor(b / 2 ** (32 - bits)));
@@ -60,11 +91,15 @@ function v4Public(a) {
 function v6Words(a) {
   let s = a.toLowerCase().split("%")[0];
   const tail = s.match(/(\d+\.\d+\.\d+\.\d+)$/);
-  if (tail) { const n = v4num(tail[1]); s = s.slice(0, -tail[1].length) + ((n >>> 16) & 0xffff).toString(16) + ":" + (n & 0xffff).toString(16); }
+  if (tail) {
+    const n = v4num(tail[1]);
+    s = s.slice(0, -tail[1].length) + ((n >>> 16) & 0xffff).toString(16) + ":" + (n & 0xffff).toString(16);
+  }
   const [l, r] = s.split("::");
-  const L = l ? l.split(":") : [], R = r !== undefined && r ? r.split(":") : [];
+  const L = l ? l.split(":") : [],
+    R = r !== undefined && r ? r.split(":") : [];
   const fill = r !== undefined ? Array(8 - L.length - R.length).fill("0") : [];
-  return [...L, ...fill, ...R].map((x) => parseInt(x || "0", 16));
+  return [...L, ...fill, ...R].map(x => parseInt(x || "0", 16));
 }
 /** True only for a public unicast address. */
 export function isPublicAddress(a) {
@@ -72,11 +107,11 @@ export function isPublicAddress(a) {
   if (kind === 4) return v4Public(a);
   if (kind !== 6) return false;
   const w = v6Words(a);
-  if (w.length !== 8 || w.some((x) => !Number.isFinite(x))) return false;
-  if (w.every((x) => x === 0)) return false; // ::
-  if (w.slice(0, 7).every((x) => x === 0) && w[7] === 1) return false; // ::1
+  if (w.length !== 8 || w.some(x => !Number.isFinite(x))) return false;
+  if (w.every(x => x === 0)) return false; // ::
+  if (w.slice(0, 7).every(x => x === 0) && w[7] === 1) return false; // ::1
   const asV4 = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
-  if (w.slice(0, 5).every((x) => x === 0) && (w[5] === 0xffff || w[5] === 0)) return v4Public(asV4(w[6], w[7])); // mapped, compatible
+  if (w.slice(0, 5).every(x => x === 0) && (w[5] === 0xffff || w[5] === 0)) return v4Public(asV4(w[6], w[7])); // mapped, compatible
   if (w[0] === 0x64 && w[1] === 0xff9b) return v4Public(asV4(w[6], w[7])); // NAT64
   if ((w[0] & 0xfe00) === 0xfc00) return false; // unique local
   if ((w[0] & 0xffc0) === 0xfe80) return false; // link-local
@@ -87,33 +122,57 @@ export function isPublicAddress(a) {
   return true;
 }
 
-const systemLookup = (h) => dnsLookup(h, { all: true, verbatim: true });
+const systemLookup = h => dnsLookup(h, { all: true, verbatim: true });
 
 /** A lookup for node:https that answers only public addresses: the address connected to is the one checked. */
 export function checkedLookup(resolve = systemLookup) {
   return (host, opts, cb) => {
-    if (typeof opts === "function") { cb = opts; opts = {}; }
-    Promise.resolve().then(() => resolve(host)).then((addrs) => {
-      const list = Array.isArray(addrs) ? addrs : [];
-      if (!list.length || !list.every((x) => isPublicAddress(x.address))) throw new Error(`${host} resolves to an address that is not public`);
-      if (opts && opts.all) cb(null, list.map((x) => ({ address: x.address, family: x.family })));
-      else cb(null, list[0].address, list[0].family);
-    }).catch((e) => cb(e));
+    if (typeof opts === "function") {
+      cb = opts;
+      opts = {};
+    }
+    Promise.resolve()
+      .then(() => resolve(host))
+      .then(addrs => {
+        const list = Array.isArray(addrs) ? addrs : [];
+        if (!list.length || !list.every(x => isPublicAddress(x.address)))
+          throw new Error(`${host} resolves to an address that is not public`);
+        if (opts && opts.all)
+          cb(
+            null,
+            list.map(x => ({ address: x.address, family: x.family }))
+          );
+        else cb(null, list[0].address, list[0].family);
+      })
+      .catch(e => cb(e));
   };
 }
 
 /** One https GET with no redirect followed: { status, headers, body } where body holds at most maxBytes + 1 bytes. */
 export function httpsGet(url, { timeoutMs, maxBytes, accept }, resolve = systemLookup) {
   return new Promise((done, fail) => {
-    const req = https.get(url, {
-      lookup: checkedLookup(resolve), timeout: timeoutMs,
-      headers: { "user-agent": "Mozilla/5.0 (compatible; AppIcon/1.0)", accept, "accept-encoding": "identity" },
-    }, (res) => {
-      const chunks = []; let size = 0;
-      res.on("data", (c) => { chunks.push(c); size += c.length; if (size > maxBytes) { res.destroy(); done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }); } });
-      res.on("end", () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
-      res.on("error", fail);
-    });
+    const req = https.get(
+      url,
+      {
+        lookup: checkedLookup(resolve),
+        timeout: timeoutMs,
+        headers: { "user-agent": "Mozilla/5.0 (compatible; AppIcon/1.0)", accept, "accept-encoding": "identity" }
+      },
+      res => {
+        const chunks = [];
+        let size = 0;
+        res.on("data", c => {
+          chunks.push(c);
+          size += c.length;
+          if (size > maxBytes) {
+            res.destroy();
+            done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) });
+          }
+        });
+        res.on("end", () => done({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+        res.on("error", fail);
+      }
+    );
     const timer = setTimeout(() => req.destroy(new Error(`no answer within ${timeoutMs / 1000} seconds`)), timeoutMs);
     req.on("close", () => clearTimeout(timer));
     req.on("timeout", () => req.destroy(new Error(`no answer within ${timeoutMs / 1000} seconds`)));
@@ -126,7 +185,12 @@ export function sniff(b) {
   if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "image/png";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "image/jpeg";
   if (b.length >= 6 && b.subarray(0, 4).toString("latin1") === "GIF8") return "image/gif";
-  if (b.length >= 12 && b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP") return "image/webp";
+  if (
+    b.length >= 12 &&
+    b.subarray(0, 4).toString("latin1") === "RIFF" &&
+    b.subarray(8, 12).toString("latin1") === "WEBP"
+  )
+    return "image/webp";
   if (b.length >= 4 && b[0] === 0 && b[1] === 0 && (b[2] === 1 || b[2] === 2) && b[3] === 0) return "image/x-icon";
   return null;
 }
@@ -139,7 +203,9 @@ export function pngOfIco(b) {
   let best = null;
   for (let i = 0, n = b.readUInt16LE(4); i < n && 6 + 16 * (i + 1) <= b.length; i++) {
     const at = 6 + 16 * i;
-    const side = b[at] || 256, size = b.readUInt32LE(at + 8), off = b.readUInt32LE(at + 12);
+    const side = b[at] || 256,
+      size = b.readUInt32LE(at + 8),
+      off = b.readUInt32LE(at + 12);
     if (size < 8 || off + size > b.length || !b.subarray(off, off + 8).equals(PNG_HEAD)) continue;
     if (!best || side > best.side) best = { side, body: b.subarray(off, off + size) };
   }
@@ -151,12 +217,23 @@ function pictureOf(type, body) {
   if (type === "image/png") return { type: "png", base64: body.toString("base64") };
   if (type === "image/jpeg") return { type: "jpg", base64: body.toString("base64") };
   if (type === "image/webp") return { type: "webp", base64: body.toString("base64") };
-  if (type === "image/x-icon") { const png = pngOfIco(body); return png ? { type: "png", base64: png.toString("base64") } : null; }
+  if (type === "image/x-icon") {
+    const png = pngOfIco(body);
+    return png ? { type: "png", base64: png.toString("base64") } : null;
+  }
   return null;
 }
 
-const attr = (tag, name) => { const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag); return m ? (m[1] ?? m[2] ?? m[3] ?? "").trim() : null; };
-const decode = (s) => s.replace(/&amp;/gi, "&").replace(/&#x2f;/gi, "/").replace(/&quot;/gi, '"').replace(/&#39;/g, "'");
+const attr = (tag, name) => {
+  const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i").exec(tag);
+  return m ? (m[1] ?? m[2] ?? m[3] ?? "").trim() : null;
+};
+const decode = s =>
+  s
+    .replace(/&amp;/gi, "&")
+    .replace(/&#x2f;/gi, "/")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/g, "'");
 
 /** The icon links of a page, largest first: [{ href, size }]. SVG and data: links are left out. */
 export function iconLinks(html) {
@@ -164,14 +241,14 @@ export function iconLinks(html) {
   for (const m of String(html).matchAll(/<link\b[^>]*>/gi)) {
     const tag = m[0];
     const rel = (attr(tag, "rel") || "").toLowerCase().split(/\s+/);
-    if (!rel.some((x) => x === "icon" || x === "apple-touch-icon" || x === "apple-touch-icon-precomposed")) continue;
+    if (!rel.some(x => x === "icon" || x === "apple-touch-icon" || x === "apple-touch-icon-precomposed")) continue;
     const href = attr(tag, "href");
     if (!href || /^data:/i.test(href)) continue;
     const type = (attr(tag, "type") || "").toLowerCase();
     if (type.includes("svg") || /\.svg(\?|#|$)/i.test(href)) continue;
     const sizes = (attr(tag, "sizes") || "").toLowerCase();
-    const dims = [...sizes.matchAll(/(\d+)x(\d+)/g)].map((d) => Math.max(+d[1], +d[2]));
-    const size = dims.length ? Math.max(...dims) : rel.some((x) => x.startsWith("apple-touch-icon")) ? 180 : 16;
+    const dims = [...sizes.matchAll(/(\d+)x(\d+)/g)].map(d => Math.max(+d[1], +d[2]));
+    const size = dims.length ? Math.max(...dims) : rel.some(x => x.startsWith("apple-touch-icon")) ? 180 : 16;
     out.push({ href: decode(href), size });
   }
   return out.sort((a, b) => b.size - a.size);
@@ -183,14 +260,20 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
   async function hostIsPublic(host) {
     try {
       const addrs = await lookup(host);
-      return Array.isArray(addrs) && addrs.length > 0 && addrs.every((x) => isPublicAddress(x?.address));
-    } catch { return false; }
+      return Array.isArray(addrs) && addrs.length > 0 && addrs.every(x => isPublicAddress(x?.address));
+    } catch {
+      return false;
+    }
   }
 
   /** A checked https URL, or null. */
   async function checkedUrl(raw, baseUrl) {
     let u;
-    try { u = new URL(raw, baseUrl); } catch { return null; }
+    try {
+      u = new URL(raw, baseUrl);
+    } catch {
+      return null;
+    }
     if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return null;
     const host = cleanHost(u.hostname);
     if (!host || !(await hostIsPublic(host))) return null;
@@ -203,7 +286,11 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
     let at = await checkedUrl(url);
     for (let hop = 0; at && hop <= MAX_REDIRECTS; hop++) {
       let r;
-      try { r = await request(at, { timeoutMs: TIMEOUT_MS, maxBytes, accept }); } catch { return null; }
+      try {
+        r = await request(at, { timeoutMs: TIMEOUT_MS, maxBytes, accept });
+      } catch {
+        return null;
+      }
       if (r.status >= 300 && r.status < 400) {
         const loc = r.headers?.location;
         if (!loc || hop === MAX_REDIRECTS) return null;
@@ -219,7 +306,10 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
   async function image(url) {
     const r = await follow(url, IMAGE_MAX, "image/png,image/x-icon,image/*;q=0.8");
     if (!r) return null;
-    const declared = String(r.headers["content-type"] || "").split(";")[0].trim().toLowerCase();
+    const declared = String(r.headers["content-type"] || "")
+      .split(";")[0]
+      .trim()
+      .toLowerCase();
     const type = sniff(r.body);
     if (!type || (declared && !IMAGE_TYPES.test(declared))) return null;
     return pictureOf(type, r.body);
@@ -231,7 +321,11 @@ export function makeReader({ get, lookup = systemLookup } = {}) {
     const links = page ? iconLinks(page.body.toString("utf8")).slice(0, LINKS_TRIED) : [];
     for (const l of links) {
       let url;
-      try { url = new URL(l.href, page.url).toString(); } catch { continue; }
+      try {
+        url = new URL(l.href, page.url).toString();
+      } catch {
+        continue;
+      }
       const picture = await image(url);
       if (picture) return { picture, from: "link" };
     }

@@ -20,8 +20,12 @@ const { useSignIn, SESSION_COOKIE } = await import(pathToFileURL(path.join(here,
 const { currentConnectors } = await import(pathToFileURL(path.join(here, "../../../connectors/registry.mjs")).href);
 const { loadSettings } = await import(pathToFileURL(path.join(here, "../../../settings/load.mjs")).href);
 
-const ADMIN = "u-inv-admin", MEMBER = "u-inv-member";
-const SESSIONS = { "inv-session-admin": { id: ADMIN, email: "admin@example.com" }, "inv-session-member": { id: MEMBER, email: "member@example.com" } };
+const ADMIN = "u-inv-admin",
+  MEMBER = "u-inv-member";
+const SESSIONS = {
+  "inv-session-admin": { id: ADMIN, email: "admin@example.com" },
+  "inv-session-member": { id: MEMBER, email: "member@example.com" }
+};
 const signIn = { personOf: async ({ session }) => SESSIONS[session] ?? null };
 const calls = [];
 let server, base, saved;
@@ -31,19 +35,29 @@ before(async () => {
   process.env.APP_ADMIN_USERS = ADMIN;
   const connect = (await currentConnectors(loadSettings()))["people-search"].connector.connect;
   const real = connect.test;
-  connect.test = async (body) => { calls.push(body); return real(body); };
+  connect.test = async body => {
+    calls.push(body);
+    return real(body);
+  };
   useSignIn(signIn, "stand-in");
   const app = await createAppRouter({ db: fakeDb(), twin: false, roots: [here] });
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  handleApi = createRequestHandler({ app, signIn, roots: [here], productName: "Invented Product", env: { PORT: String(server.address().port) } });
+  handleApi = createRequestHandler({
+    app,
+    signIn,
+    roots: [here],
+    productName: "Invented Product",
+    env: { PORT: String(server.address().port) }
+  });
 });
 after(async () => {
-  await new Promise((ok) => server.close(ok));
+  await new Promise(ok => server.close(ok));
   useSignIn(null);
-  if (saved.admins === undefined) delete process.env.APP_ADMIN_USERS; else process.env.APP_ADMIN_USERS = saved.admins;
+  if (saved.admins === undefined) delete process.env.APP_ADMIN_USERS;
+  else process.env.APP_ADMIN_USERS = saved.admins;
 });
 
 async function send(method, p, { session = "inv-session-admin", origin = base, body } = {}) {
@@ -54,7 +68,11 @@ async function send(method, p, { session = "inv-session-admin", origin = base, b
   const r = await fetch(base + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = text; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
   return { status: r.status, body: json, text };
 }
 
@@ -77,15 +95,37 @@ test("another connector's name, or a kind that is not one, answers 404 and calls
 
 test("no session answers 401; a member who types a key 403; another origin 403; nothing is called", async () => {
   calls.length = 0;
-  assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { session: null, body: {} })).status, 401);
-  assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { session: "inv-session-member", body: { key: "invented-member-key-0001" } })).status, 403);
-  assert.equal((await send("POST", "/api/v3/connections/people-search/fixture/test", { origin: "http://inv-other.example.com", body: {} })).status, 403);
+  assert.equal(
+    (await send("POST", "/api/v3/connections/people-search/fixture/test", { session: null, body: {} })).status,
+    401
+  );
+  assert.equal(
+    (
+      await send("POST", "/api/v3/connections/people-search/fixture/test", {
+        session: "inv-session-member",
+        body: { key: "invented-member-key-0001" }
+      })
+    ).status,
+    403
+  );
+  assert.equal(
+    (
+      await send("POST", "/api/v3/connections/people-search/fixture/test", {
+        origin: "http://inv-other.example.com",
+        body: {}
+      })
+    ).status,
+    403
+  );
   assert.equal(calls.length, 0);
 });
 
 test("a member tests a connector with the key the server uses now: the test runs", async () => {
   calls.length = 0;
-  const r = await send("POST", "/api/v3/connections/people-search/fixture/test", { session: "inv-session-member", body: {} });
+  const r = await send("POST", "/api/v3/connections/people-search/fixture/test", {
+    session: "inv-session-member",
+    body: {}
+  });
   assert.equal(r.status, 200);
   assert.equal(calls.length, 1);
 });

@@ -30,6 +30,6 @@ export async function readCampaigns(db, { memberId, scope, now }) {
     figures: { newToReview: r.newToReview, running: r.running, paused: r.paused, campaigns: r.total },
     campaigns: r.campaigns,
     todayRuns: r.todayRuns,
-    myTeam: r.myTeam ?? null,
+    myTeam: r.myTeam ?? null
   };
 }

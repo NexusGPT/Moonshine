@@ -9,7 +9,10 @@ import { fileURLToPath } from "node:url";
 import { lintJsonSchema } from "./lint-inputs.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const withOrigin = (origin) => ({ type: "object", properties: { criteria: { type: "array", items: { type: "object", properties: { origin }, required: ["origin"] } } } });
+const withOrigin = origin => ({
+  type: "object",
+  properties: { criteria: { type: "array", items: { type: "object", properties: { origin }, required: ["origin"] } } }
+});
 
 test("inputs: origin is flagged, even as a closed list of words", () => {
   assert.deepEqual(lintJsonSchema(withOrigin({ type: "string", enum: ["stated", "assumed"] })), ["criteria.origin"]);
@@ -17,7 +20,7 @@ test("inputs: origin is flagged, even as a closed list of words", () => {
 });
 
 test("outputs: a closed list of fixed words passes, an open field or a number is flagged", () => {
-  const out = (s) => lintJsonSchema(s, [], { output: true });
+  const out = s => lintJsonSchema(s, [], { output: true });
   assert.deepEqual(out(withOrigin({ type: "string", enum: ["stated", "assumed"] })), []);
   assert.deepEqual(out(withOrigin({ enum: ["said", "added"] })), []);
   assert.deepEqual(out(withOrigin({ type: "string" })), ["criteria.origin"]);
@@ -28,13 +31,20 @@ test("outputs: a closed list of fixed words passes, an open field or a number is
 });
 
 test("node server/connectors/lint-inputs.mjs ai-steps passes", () => {
-  const r = spawnSync(process.execPath, ["server/connectors/lint-inputs.mjs", "ai-steps"], { cwd: ROOT, encoding: "utf8" });
+  const r = spawnSync(process.execPath, ["server/connectors/lint-inputs.mjs", "ai-steps"], {
+    cwd: ROOT,
+    encoding: "utf8"
+  });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout.trim(), /^lint-inputs: ok, 24 schema files and \d+ contracts read$/);
 });
 
 test("the planted input field gender is still caught", () => {
-  const r = spawnSync(process.execPath, ["server/connectors/lint-inputs.mjs", "server/connectors/fixtures/lint-planted"], { cwd: ROOT, encoding: "utf8" });
+  const r = spawnSync(
+    process.execPath,
+    ["server/connectors/lint-inputs.mjs", "server/connectors/fixtures/lint-planted"],
+    { cwd: ROOT, encoding: "utf8" }
+  );
   assert.equal(r.status, 1);
   assert.match(r.stdout, /person\.gender is a protected field/);
 });

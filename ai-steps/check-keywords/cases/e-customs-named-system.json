@@ -11,49 +11,31 @@
     "terms": [
       {
         "term": "transit",
-        "langs": [
-          "fr",
-          "en"
-        ]
+        "langs": ["fr", "en"]
       },
       {
         "term": "douane",
-        "langs": [
-          "fr",
-          "nl"
-        ]
+        "langs": ["fr", "nl"]
       },
       {
         "term": "déclarant en douane",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "douanedeclarant",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "customs broker",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "PLDA",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "déclarant douane transitaire",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       }
     ]
   },

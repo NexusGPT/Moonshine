@@ -16,8 +16,8 @@ import { REPO } from "./repo-copy.mjs";
 const STEP = /^([A-Za-z][A-Za-z0-9-]*)#(\d+) (.*)$/s;
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*m/g;
-const clean = (s) => String(s ?? "").replace(ANSI, "");
-const rel = (f) => (f ? path.relative(REPO, f) : "");
+const clean = s => String(s ?? "").replace(ANSI, "");
+const rel = f => (f ? path.relative(REPO, f) : "");
 
 export default class JourneyReporter {
   constructor() {
@@ -26,10 +26,12 @@ export default class JourneyReporter {
     this.counts = { passed: 0, failed: 0, skipped: 0 };
   }
 
-  printsToStdio() { return true; }
+  printsToStdio() {
+    return true;
+  }
 
   onBegin(config, suite) {
-    const files = new Set(suite.allTests().map((t) => rel(t.location.file)));
+    const files = new Set(suite.allTests().map(t => rel(t.location.file)));
     console.log(`journeys: ${suite.allTests().length} tests in ${files.size} files`);
   }
 
@@ -37,7 +39,15 @@ export default class JourneyReporter {
     const m = STEP.exec(step.title);
     if (!m) return;
     const failed = Boolean(step.error);
-    if (failed && !this.stepsFailed.has(test.id)) this.stepsFailed.set(test.id, { id: `${m[1]}#${m[2]}`, journey: m[1], number: Number(m[2]), words: m[3], error: step.error, location: step.location });
+    if (failed && !this.stepsFailed.has(test.id))
+      this.stepsFailed.set(test.id, {
+        id: `${m[1]}#${m[2]}`,
+        journey: m[1],
+        number: Number(m[2]),
+        words: m[3],
+        error: step.error,
+        location: step.location
+      });
     console.log(`  ${failed ? "not ok" : "ok    "} ${m[1]}#${m[2]} ${m[3]} (${step.duration} ms)`);
   }
 
@@ -53,7 +63,11 @@ export default class JourneyReporter {
       this.counts.failed += 1;
       const s = this.stepsFailed.get(test.id);
       const err = s?.error ?? result.error ?? result.errors?.[0];
-      const message = (clean(err?.message).split("\n").find((l) => l.trim()) ?? "(no message)").replace(/^Error: /, "");
+      const message = (
+        clean(err?.message)
+          .split("\n")
+          .find(l => l.trim()) ?? "(no message)"
+      ).replace(/^Error: /, "");
       const loc = s?.location ?? err?.location ?? test.location;
       const where = `${rel(loc.file)}:${loc.line}`;
       if (s) {
@@ -74,17 +88,27 @@ export default class JourneyReporter {
     this.rows.push(row);
   }
 
-  onStdOut(chunk) { process.stdout.write(`  | ${String(chunk).trimEnd().split("\n").join("\n  | ")}\n`); }
+  onStdOut(chunk) {
+    process.stdout.write(`  | ${String(chunk).trimEnd().split("\n").join("\n  | ")}\n`);
+  }
 
-  onStdErr(chunk) { process.stdout.write(`  ! ${String(chunk).trimEnd().split("\n").join("\n  ! ")}\n`); }
+  onStdErr(chunk) {
+    process.stdout.write(`  ! ${String(chunk).trimEnd().split("\n").join("\n  ! ")}\n`);
+  }
 
   onError(error) {
     console.log(`journeys: runner error: ${clean(error.message).split("\n")[0]}`);
   }
 
   onEnd(result) {
-    console.log(`journeys: ${this.counts.passed} passed, ${this.counts.failed} failed, ${this.counts.skipped} did not run (${result.status})`);
+    console.log(
+      `journeys: ${this.counts.passed} passed, ${this.counts.failed} failed, ${this.counts.skipped} did not run (${result.status})`
+    );
     const dir = process.env.JOURNEYS_RUN_DIR;
-    if (dir) writeFileSync(path.join(dir, "results.json"), `${JSON.stringify({ counts: this.counts, status: result.status, tests: this.rows }, null, 2)}\n`);
+    if (dir)
+      writeFileSync(
+        path.join(dir, "results.json"),
+        `${JSON.stringify({ counts: this.counts, status: result.status, tests: this.rows }, null, 2)}\n`
+      );
   }
 }

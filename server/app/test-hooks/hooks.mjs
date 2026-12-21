@@ -19,23 +19,28 @@ export const hooksOn = () => process.env.MOONSHINE_TEST_HOOKS === "1" && process
 export const JOURNAL_CAP = 1000;
 
 if (hooksOn()) {
-  console.log("[server] TEST OPENINGS ARE ON (MOONSHINE_TEST_HOOKS=1): the test clock, jobs run on request and the journal of connector calls answer requests from this machine. Never on a real installation.");
+  console.log(
+    "[server] TEST OPENINGS ARE ON (MOONSHINE_TEST_HOOKS=1): the test clock, jobs run on request and the journal of connector calls answer requests from this machine. Never on a real installation."
+  );
 }
 
 const LOCAL = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 /** True when the request's socket comes from this machine's loopback. A header never opens. */
-export const fromThisMachine = (req) => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));
+export const fromThisMachine = req => LOCAL.has(String(req?.socket?.remoteAddress ?? ""));
 /* A header may close: a proxy on this machine makes every outside request arrive from 127.0.0.1, and says so in one
    of these headers. A request that carries one is refused, whatever its socket. */
 export const FORWARDING_HEADERS = ["x-forwarded-for", "forwarded", "x-real-ip"];
-export const forwarded = (req) => FORWARDING_HEADERS.some((h) => req?.headers?.[h] !== undefined);
+export const forwarded = req => FORWARDING_HEADERS.some(h => req?.headers?.[h] !== undefined);
 /** The opening answers this request: from this machine's loopback, and not forwarded. */
-export const mayAnswer = (req) => fromThisMachine(req) && !forwarded(req);
+export const mayAnswer = req => fromThisMachine(req) && !forwarded(req);
 
 let offsetMs = 0;
 export const now = () => new Date(Date.now() + offsetMs);
 export function setNow(iso) {
-  if (iso == null) { offsetMs = 0; return now(); }
+  if (iso == null) {
+    offsetMs = 0;
+    return now();
+  }
   const t = Date.parse(iso);
   if (Number.isNaN(t)) throw new Error(`the test clock: ${iso} is not a time`);
   offsetMs = t - Date.now();
@@ -44,7 +49,9 @@ export function setNow(iso) {
 
 const jobs = new Map();
 export class NoSuchJob extends Error {}
-export function registerJob(name, fn) { jobs.set(name, fn); }
+export function registerJob(name, fn) {
+  jobs.set(name, fn);
+}
 export const jobNames = () => [...jobs.keys()].sort();
 export async function runJob(name) {
   const fn = jobs.get(name);
@@ -65,11 +72,20 @@ export const SECRET_WORDS = /password|secret|token|key|authorization|cookie|^cod
 export const NO_VALUES_KINDS = new Set(["sign-in"]);
 function hide(v, depth = 0) {
   if (depth > 20) return "(too deep)";
-  if (Array.isArray(v)) return v.map((x) => hide(x, depth + 1));
-  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, SECRET_WORDS.test(k) ? "(hidden)" : hide(x, depth + 1)]));
+  if (Array.isArray(v)) return v.map(x => hide(x, depth + 1));
+  if (v && typeof v === "object")
+    return Object.fromEntries(
+      Object.entries(v).map(([k, x]) => [k, SECRET_WORDS.test(k) ? "(hidden)" : hide(x, depth + 1)])
+    );
   return v;
 }
-const copyArgs = (args) => { try { return hide(JSON.parse(JSON.stringify(args))); } catch { return ["(arguments not copyable)"]; } };
+const copyArgs = args => {
+  try {
+    return hide(JSON.parse(JSON.stringify(args)));
+  } catch {
+    return ["(arguments not copyable)"];
+  }
+};
 export function record(kind, name, fn, args = []) {
   if (!hooksOn()) return;
   seq += 1;
@@ -79,7 +95,7 @@ export function record(kind, name, fn, args = []) {
 }
 export const journalSeq = () => seq;
 export const journalCalls = ({ kind = null, since = 0, outsideOnly = false } = {}) =>
-  journal.filter((c) => c.seq > since && (!kind || c.kind === kind) && (!outsideOnly || c.outside));
+  journal.filter(c => c.seq > since && (!kind || c.kind === kind) && (!outsideOnly || c.outside));
 
 /* The whole connector, through a Proxy: every function it has (own or on its prototype, a class's methods included)
    is recorded when called; every other property, getter and the prototype answer as before. */
@@ -90,8 +106,12 @@ export function journaled(kind, name, connector) {
     get(target, prop) {
       const v = Reflect.get(target, prop, target);
       if (typeof v !== "function" || typeof prop === "symbol") return v;
-      if (!wrappers.has(prop)) wrappers.set(prop, function journaledCall(...args) { record(kind, name, prop, args); return v.apply(target, args); });
+      if (!wrappers.has(prop))
+        wrappers.set(prop, function journaledCall(...args) {
+          record(kind, name, prop, args);
+          return v.apply(target, args);
+        });
       return wrappers.get(prop);
-    },
+    }
   });
 }

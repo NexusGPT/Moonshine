@@ -11,7 +11,7 @@
 import { randomBytes } from "node:crypto";
 
 const id = (prefix, now) => `${prefix}-${String(now.getTime()).padStart(13, "0")}-${randomBytes(4).toString("hex")}`;
-const j = (v) => JSON.stringify(v);
+const j = v => JSON.stringify(v);
 
 const PERSON_SQL = `insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample)
   values ($1, $2, $3, $4, $5::jsonb, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11, $12) on conflict (id) do nothing`;
@@ -33,19 +33,47 @@ export async function writePerson({ db, needId, profile, evaluation, score, rule
   const p = profile.person;
   const at = now.toISOString();
   const sample = p.sample === true;
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     await tx.query(PERSON_SQL, [
-      p.id, p.firstName, p.lastName, p.headline ?? null, p.location ? j(p.location) : null, p.profileUrl ?? null,
-      j(p.languages ?? []), j(p.experiences ?? []), j(p.education ?? []), p.notice ?? null, p.fetchedAt, sample,
+      p.id,
+      p.firstName,
+      p.lastName,
+      p.headline ?? null,
+      p.location ? j(p.location) : null,
+      p.profileUrl ?? null,
+      j(p.languages ?? []),
+      j(p.experiences ?? []),
+      j(p.education ?? []),
+      p.notice ?? null,
+      p.fetchedAt,
+      sample
     ]);
     const evaluationId = id("ev", now);
     const ev = await tx.query(EVALUATION_SQL, [
-      evaluationId, needId, p.id, j(evaluation.marks), j(evaluation.traits), j(evaluation.factorMarks), evaluation.reasonLine, at, sample || evaluation.sample === true,
+      evaluationId,
+      needId,
+      p.id,
+      j(evaluation.marks),
+      j(evaluation.traits),
+      j(evaluation.factorMarks),
+      evaluation.reasonLine,
+      at,
+      sample || evaluation.sample === true
     ]);
     if (ev.rowCount === 0) return { written: false, evaluationId: null };
     await tx.query(SOURCE_SQL, [id("src", now), p.id, profile.sourceKind, profile.sourceDetail ?? null, at, sample]);
-    if (ruledOut) await tx.query(RULED_OUT_SQL, [id("ro", now), needId, p.id, ruledOut.rule, ruledOut.reason, at, sample]);
-    else if (score) await tx.query(SCORE_SQL, [id("sc", now), needId, p.id, score.value, j(score.factors), at, sample || evaluation.sample === true]);
+    if (ruledOut)
+      await tx.query(RULED_OUT_SQL, [id("ro", now), needId, p.id, ruledOut.rule, ruledOut.reason, at, sample]);
+    else if (score)
+      await tx.query(SCORE_SQL, [
+        id("sc", now),
+        needId,
+        p.id,
+        score.value,
+        j(score.factors),
+        at,
+        sample || evaluation.sample === true
+      ]);
     return { written: true, evaluationId };
   });
 }
@@ -53,6 +81,9 @@ export async function writePerson({ db, needId, profile, evaluation, score, rule
 /** The person ids among `keys` this need already holds an evaluation for (one statement). */
 export async function heldPersonIds(db, needId, keys) {
   if (keys.length === 0) return new Set();
-  const { rows } = await db.query("select person_id from evaluation where need_id = $1 and person_id = any($2::text[])", [needId, keys]);
-  return new Set(rows.map((r) => r.personId));
+  const { rows } = await db.query(
+    "select person_id from evaluation where need_id = $1 and person_id = any($2::text[])",
+    [needId, keys]
+  );
+  return new Set(rows.map(r => r.personId));
 }

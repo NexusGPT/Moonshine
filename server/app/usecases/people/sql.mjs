@@ -15,9 +15,9 @@
 import { VISIBLE_NEEDS_CTE, needTitleSql } from "../search/sql.mjs";
 import { fold } from "../pool/sql-parts.mjs";
 
-export const iso = (expr) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-const day = (expr) => `to_char(${expr}, 'YYYY-MM-DD')`;
-const res = (col) => `coalesce(mg.winner, ${col})`;
+export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+const day = expr => `to_char(${expr}, 'YYYY-MM-DD')`;
+const res = col => `coalesce(mg.winner, ${col})`;
 
 export const NEED_CTES = `
   mg as (select merged_person_id as id, winner_person_id as winner from person_merge where not undone),
@@ -78,15 +78,15 @@ export const NEED_CTES = `
     ) x join crm_record b on b.id = x.crm_id
   )`;
 
-export const MEMBER_REF = (alias) => `jsonb_build_object('id', ${alias}.id, 'name', ${alias}.name)`;
+export const MEMBER_REF = alias => `jsonb_build_object('id', ${alias}.id, 'name', ${alias}.name)`;
 
-export const PERSON_OBJ = (p) => `jsonb_build_object(
+export const PERSON_OBJ = p => `jsonb_build_object(
   'id', ${p}.id, 'firstName', ${p}.first_name, 'lastName', ${p}.last_name, 'headline', ${p}.headline,
   'location', ${p}.location, 'profileUrl', ${p}.profile_url, 'languages', ${p}.languages,
   'experiences', ${p}.experiences, 'education', ${p}.education, 'notice', ${p}.notice,
   'fetchedAt', ${iso(`${p}.fetched_at`)}, 'sample', ${p}.sample)`;
 
-const CRM_OBJ = (b) => `jsonb_build_object('id', ${b}.id, 'kind', ${b}.kind, 'unit', ${b}.unit,
+const CRM_OBJ = b => `jsonb_build_object('id', ${b}.id, 'kind', ${b}.kind, 'unit', ${b}.unit,
   'benchEnd', ${day(`${b}.bench_end`)}, 'lastInterview', ${day(`${b}.last_interview`)}, 'sample', true)`;
 
 export const NEED_JSON = `(select jsonb_build_object(
@@ -137,4 +137,3 @@ export const NEEDS_JSON = `coalesce((select jsonb_agg(jsonb_build_object('id', v
 
 export const VIEWS_JSON = `coalesce((select jsonb_agg(jsonb_build_object('id', sv.id, 'name', sv.name, 'list', sv.list, 'sample', sv.sample)
     order by sv.name, sv.id) from saved_view sv where sv.owner_member_id = $1), '[]'::jsonb)`;
-

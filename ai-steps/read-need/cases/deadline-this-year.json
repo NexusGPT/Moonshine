@@ -8,11 +8,30 @@
     "noNeed": false,
     "title": "Cloud Architect",
     "criteria": [
-      { "text": "Cloud architecture", "what": "Past roles designing cloud platforms.", "priority": "nice-to-have", "factor": "experience", "origin": "stated", "quote": "design the cloud platform of the client" },
-      { "text": "Work permit for Belgium", "what": "A valid right to work in Belgium shown on the CV or stated by the person.", "priority": "must-have", "factor": "location", "origin": "stated", "quote": "Must hold a valid work permit for Belgium." }
+      {
+        "text": "Cloud architecture",
+        "what": "Past roles designing cloud platforms.",
+        "priority": "nice-to-have",
+        "factor": "experience",
+        "origin": "stated",
+        "quote": "design the cloud platform of the client"
+      },
+      {
+        "text": "Work permit for Belgium",
+        "what": "A valid right to work in Belgium shown on the CV or stated by the person.",
+        "priority": "must-have",
+        "factor": "location",
+        "origin": "stated",
+        "quote": "Must hold a valid work permit for Belgium."
+      }
     ],
     "conditions": [
-      { "text": "Send offers by 18 December", "kind": "deadline", "date": "2026-12-18", "quote": "Offers to be sent by 18 December." }
+      {
+        "text": "Send offers by 18 December",
+        "kind": "deadline",
+        "date": "2026-12-18",
+        "quote": "Offers to be sent by 18 December."
+      }
     ],
     "questions": ["Is the start date fixed?", "Is remote work allowed?"]
   }

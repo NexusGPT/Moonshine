@@ -8,9 +8,14 @@ const DELETE_SQL = "delete from criterion where id = $1";
 
 export async function removeCriterion({ db, memberId, input, publish, now }) {
   const before = await writableCriterion(db, memberId, input.criterionId);
-  await db.transaction((tx) => tx.query(DELETE_SQL, [before.id]));
+  await db.transaction(tx => tx.query(DELETE_SQL, [before.id]));
   return actionDone({
-    action: "remove-criterion", at: isoNow(now), record: "criterion", id: before.id, memberId, publish,
-    changes: [change("criterion", before.id, "text", before.text, null)],
+    action: "remove-criterion",
+    at: isoNow(now),
+    record: "criterion",
+    id: before.id,
+    memberId,
+    publish,
+    changes: [change("criterion", before.id, "text", before.text, null)]
   });
 }

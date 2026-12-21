@@ -14,7 +14,7 @@ const BIOME = path.join(ROOT, "node_modules/@biomejs/biome/bin/biome");
 const r = spawnSync(process.execPath, [BIOME, "lint", "--reporter=json", "--max-diagnostics=none", "."], {
   cwd: ROOT,
   encoding: "utf8",
-  maxBuffer: 1 << 28,
+  maxBuffer: 1 << 28
 });
 let report;
 try {
@@ -41,6 +41,6 @@ process.exit(
     counts,
     file: path.join(ROOT, "scripts/lint-baseline.json"),
     command: "node scripts/check-lint.mjs",
-    update: process.argv.includes("--update"),
-  }),
+    update: process.argv.includes("--update")
+  })
 );

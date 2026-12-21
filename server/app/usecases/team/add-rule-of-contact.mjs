@@ -10,22 +10,38 @@ import { productName } from "../../../settings/load.mjs";
 import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
 
 export async function addRuleOfContact({ tx, me, input, at }) {
-  if ((input.scope === "team") !== (input.teamId !== null)) throw refuse("invalid", "A team rule names its team; a firm rule names none.", "teamId");
+  if ((input.scope === "team") !== (input.teamId !== null))
+    throw refuse("invalid", "A team rule names its team; a firm rule names none.", "teamId");
   if (input.scope === "team" && input.teamId !== me.team.id) throw refuse("forbidden", OWN_TEAM_ONLY, "teamId");
   const t = input.target;
-  const found = t.kind === "person"
-    ? await tx.query("select id, profile_url as url, sample from person where id = $1", [t.personId])
-    : await tx.query("select id from client where id = $1", [t.clientId]);
-  if (!found.rows.length) throw refuse("not-found", t.kind === "person" ? `This person is not in ${productName()}.` : "This client is not on the list.", "target");
+  const found =
+    t.kind === "person"
+      ? await tx.query("select id, profile_url as url, sample from person where id = $1", [t.personId])
+      : await tx.query("select id from client where id = $1", [t.clientId]);
+  if (!found.rows.length)
+    throw refuse(
+      "not-found",
+      t.kind === "person" ? `This person is not in ${productName()}.` : "This client is not on the list.",
+      "target"
+    );
   const targetId = t.kind === "person" ? t.personId : t.clientId;
   const idKey = t.kind === "person" ? "personId" : "clientId";
   const dup = await tx.query(
     `select id from rule_of_contact where target->>'kind' = $1 and target->>'${idKey}' = $2 and scope = $3 and team_id is not distinct from $4`,
-    [t.kind, targetId, input.scope, input.teamId]);
+    [t.kind, targetId, input.scope, input.teamId]
+  );
   if (dup.rows.length) throw refuse("conflict", "Already on the list.", "target");
   const rule = await insertRecord(tx, "rule-of-contact", {
-    id: newId("roc"), target: t, reason: input.reason, scope: input.scope, teamId: input.teamId, setBy: me.member.id, at, sample: false,
+    id: newId("roc"),
+    target: t,
+    reason: input.reason,
+    scope: input.scope,
+    teamId: input.teamId,
+    setBy: me.member.id,
+    at,
+    sample: false
   });
-  if (t.kind === "person" && input.scope === "firm" && found.rows[0].sample === false) await recordSaidNo(tx, { url: found.rows[0].url, why: "a rule of contact for the whole firm", at });
+  if (t.kind === "person" && input.scope === "firm" && found.rows[0].sample === false)
+    await recordSaidNo(tx, { url: found.rows[0].url, why: "a rule of contact for the whole firm", at });
   return { changes: [change("rule-of-contact", rule.id, "reason", null, rule.reason)], undoId: null, touched: [] };
 }

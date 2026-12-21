@@ -1,6 +1,6 @@
 // Hard rule (b): a must-have criterion is marked `not met` (the profile states the contrary).
 // `likely` and `not stated` never set a person aside (docs/CONTRACT.md "Words", Marks).
-import { RULES, RULE_REASONS } from '../ranking/constants.mjs';
+import { RULES, RULE_REASONS } from "../ranking/constants.mjs";
 
 /**
  * @typedef {{ id: string, priority: 'must-have' | 'nice-to-have' }} Criterion
@@ -15,10 +15,10 @@ import { RULES, RULE_REASONS } from '../ranking/constants.mjs';
  * @returns {null | { rule: string, reason: string, contradicted: { criterionId: string, profileLine: string | null }[] }}
  */
 export const mustHaveContradicted = ({ criteria, marks }) => {
-  const mustHaves = new Set(criteria.filter((c) => c.priority === 'must-have').map((c) => c.id));
+  const mustHaves = new Set(criteria.filter(c => c.priority === "must-have").map(c => c.id));
   const contradicted = marks
-    .filter((m) => mustHaves.has(m.criterionId) && m.status === 'not met')
-    .map((m) => ({ criterionId: m.criterionId, profileLine: m.profileLine }));
+    .filter(m => mustHaves.has(m.criterionId) && m.status === "not met")
+    .map(m => ({ criterionId: m.criterionId, profileLine: m.profileLine }));
   if (contradicted.length === 0) return null;
   return { rule: RULES.mustHave, reason: RULE_REASONS.mustHave, contradicted };
 };

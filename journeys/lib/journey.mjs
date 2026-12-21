@@ -37,7 +37,10 @@ export function parseStepId(id) {
 let wordsCache = null;
 /** The "does" words of every step, keyed "J3#4": from docs/JOURNEYS.md when it is there, else from journeys/steps.json
     (made from it by node scripts/journey-steps.mjs; a public copy holds only that file). Empty when neither is there. */
-export function signedWords(file = path.join(REPO, "docs", "JOURNEYS.md"), json = path.join(REPO, "journeys", "steps.json")) {
+export function signedWords(
+  file = path.join(REPO, "docs", "JOURNEYS.md"),
+  json = path.join(REPO, "journeys", "steps.json")
+) {
   if (wordsCache?.file === file && wordsCache?.json === json) return wordsCache.map;
   const source = readJourneySource({ md: file, json });
   const map = new Map(Object.entries(source?.steps ?? {}));
@@ -49,7 +52,10 @@ export function signedWords(file = path.join(REPO, "docs", "JOURNEYS.md"), json 
 export function stepTitle(id, words) {
   parseStepId(id);
   const w = words ?? signedWords().get(id);
-  if (!w) throw new Error(`step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in docs/JOURNEYS.md and run node scripts/journey-steps.mjs`);
+  if (!w)
+    throw new Error(
+      `step ${id}: no words. Give them: step("${id}", "what the step does", async () => {...}), or write the step in docs/JOURNEYS.md and run node scripts/journey-steps.mjs`
+    );
   return `${id} ${w}`;
 }
 
@@ -59,8 +65,16 @@ function surveyLine(id, hold, error) {
   const file = process.env.JOURNEYS_SURVEY_FILE;
   if (!file) return;
   const { journey, number } = parseStepId(id);
-  const message = error ? String(error.message ?? error).replace(/\u001b\[[0-9;]*m/g, "").split("\n").find((l) => l.trim()) ?? "" : undefined;
-  appendFileSync(file, `${JSON.stringify({ journey, step: number, hold, ...(message !== undefined ? { message } : {}) })}\n`);
+  const message = error
+    ? (String(error.message ?? error)
+        .replace(/\u001b\[[0-9;]*m/g, "")
+        .split("\n")
+        .find(l => l.trim()) ?? "")
+    : undefined;
+  appendFileSync(
+    file,
+    `${JSON.stringify({ journey, step: number, hold, ...(message !== undefined ? { message } : {}) })}\n`
+  );
 }
 
 /* The forbidden word (JOURNEYS_FORBID_TEXT, for example the old product name on a renamed copy): when it is set, every
@@ -71,31 +85,45 @@ const watched = { browser: null };
 
 /** Each place of an open page that shows the word: { url, where, around } (around: the text about the word). */
 async function forbiddenOnPages(browser, word) {
-  const pages = browser ? browser.contexts().flatMap((c) => c.pages()) : [];
+  const pages = browser ? browser.contexts().flatMap(c => c.pages()) : [];
   const found = [];
   for (const page of pages) {
     if (page.isClosed() || !/^https?:/.test(page.url())) continue;
-    const look = () => page.evaluate((w) => {
-      const near = (s) => { const i = s.indexOf(w); return s.slice(Math.max(0, i - 60), i + w.length + 60).replace(/\s+/g, " ").trim(); };
-      const out = [];
-      const text = document.body ? document.body.innerText : "";
-      if (text.includes(w)) out.push({ where: "text", around: near(text) });
-      for (const el of document.querySelectorAll("[title], [aria-label], [data-tip], [data-tip-r], [data-tip-l], [data-tip-b]")) {
-        if (!el.getClientRects().length) continue;
-        for (const a of el.getAttributeNames()) {
-          if (a !== "title" && a !== "aria-label" && !a.startsWith("data-tip")) continue;
-          const v = el.getAttribute(a) || "";
-          if (v.includes(w)) out.push({ where: `tip ${a}`, around: near(v) });
+    const look = () =>
+      page.evaluate(w => {
+        const near = s => {
+          const i = s.indexOf(w);
+          return s
+            .slice(Math.max(0, i - 60), i + w.length + 60)
+            .replace(/\s+/g, " ")
+            .trim();
+        };
+        const out = [];
+        const text = document.body ? document.body.innerText : "";
+        if (text.includes(w)) out.push({ where: "text", around: near(text) });
+        for (const el of document.querySelectorAll(
+          "[title], [aria-label], [data-tip], [data-tip-r], [data-tip-l], [data-tip-b]"
+        )) {
+          if (!el.getClientRects().length) continue;
+          for (const a of el.getAttributeNames()) {
+            if (a !== "title" && a !== "aria-label" && !a.startsWith("data-tip")) continue;
+            const v = el.getAttribute(a) || "";
+            if (v.includes(w)) out.push({ where: `tip ${a}`, around: near(v) });
+          }
         }
-      }
-      return out;
-    }, word);
+        return out;
+      }, word);
     let hits;
     try {
       hits = await look();
     } catch {
       // a page that was moving to another address: look once more when it has loaded; a page closed meanwhile is skipped
-      try { await page.waitForLoadState("domcontentloaded", { timeout: 5000 }); hits = await look(); } catch { hits = []; }
+      try {
+        await page.waitForLoadState("domcontentloaded", { timeout: 5000 });
+        hits = await look();
+      } catch {
+        hits = [];
+      }
     }
     for (const h of hits) found.push({ url: page.url(), ...h });
   }
@@ -108,15 +136,23 @@ async function forbidCheck(id) {
   if (!found.length) return;
   const { journey, number } = parseStepId(id);
   // one line: the runner's report prints the first line of an assertion
-  const places = found.map((f) => `${f.where} of ${new URL(f.url).pathname}${new URL(f.url).hash}: "${f.around}"`);
-  throw new Error(`${journey} step ${number} (${id}): the page shows the forbidden word "${FORBID}" (JOURNEYS_FORBID_TEXT): ${places.join(" | ")}`);
+  const places = found.map(f => `${f.where} of ${new URL(f.url).pathname}${new URL(f.url).hash}: "${f.around}"`);
+  throw new Error(
+    `${journey} step ${number} (${id}): the page shows the forbidden word "${FORBID}" (JOURNEYS_FORBID_TEXT): ${places.join(" | ")}`
+  );
 }
 
 export function step(id, wordsOrBody, maybeBody) {
   const given = typeof wordsOrBody === "function" ? wordsOrBody : maybeBody;
   const words = typeof wordsOrBody === "string" ? wordsOrBody : undefined;
   if (typeof given !== "function") throw new Error(`step ${id}: the last argument must be the function of the step`);
-  const body = FORBID ? async () => { const r = await given(); await forbidCheck(id); return r; } : given;
+  const body = FORBID
+    ? async () => {
+        const r = await given();
+        await forbidCheck(id);
+        return r;
+      }
+    : given;
   if (!process.env.JOURNEYS_SURVEY_FILE) return test.step(stepTitle(id, words), body);
   return test.step(stepTitle(id, words), async () => {
     try {
@@ -135,7 +171,14 @@ export const test = base.extend({
     if (process.env.JOURNEYS_SURVEY_FILE) testInfo.setTimeout(testInfo.timeout * 4);
     const { app, teardown } = await buildApp({ env: process.env, context, browser, testInfo });
     // rule T3: a test starts with none of the page documents (app_state keys the page reads) another test planted
-    if (app.databaseUrl) { const p = plantFor(app.databaseUrl); try { await p.resetPageDocs(); } finally { await p.close(); } }
+    if (app.databaseUrl) {
+      const p = plantFor(app.databaseUrl);
+      try {
+        await p.resetPageDocs();
+      } finally {
+        await p.close();
+      }
+    }
     await use(app);
     await teardown();
   },
@@ -158,5 +201,16 @@ export const test = base.extend({
     if (process.env.JOURNEYS_KEEP !== "1") for (const d of made) rmSync(d, { recursive: true, force: true });
   },
   // with JOURNEYS_FORBID_TEXT set: the browser whose pages the end of each step looks at
-  ...(FORBID ? { forbidWatch: [async ({ browser }, use) => { watched.browser = browser; await use(browser); watched.browser = null; }, { auto: true }] } : {}),
+  ...(FORBID
+    ? {
+        forbidWatch: [
+          async ({ browser }, use) => {
+            watched.browser = browser;
+            await use(browser);
+            watched.browser = null;
+          },
+          { auto: true }
+        ]
+      }
+    : {})
 });

@@ -31,8 +31,14 @@ const MIGRATE = path.resolve(HERE, "../../migrations/run.mjs");
 /** The routes answered before a sign-in. Each line: why it may be open. */
 const ALLOWED = new Map([
   ["GET /api/health", "the health of the server and the database, for probes; no record"],
-  ["GET /api/v3/boot/app", "the product's words, brand and connector labels the Welcome and sign-in screens draw; never a document or a key"],
-  ["GET /api/welcome", "what the Welcome screen needs before a sign-in: the sign-in way and whether the first account is still open"],
+  [
+    "GET /api/v3/boot/app",
+    "the product's words, brand and connector labels the Welcome and sign-in screens draw; never a document or a key"
+  ],
+  [
+    "GET /api/welcome",
+    "what the Welcome screen needs before a sign-in: the sign-in way and whether the first account is still open"
+  ]
 ]);
 
 let adminUrl, name, db, server, base;
@@ -51,11 +57,20 @@ async function allRoutes() {
   const list = [];
   for (const root of DEFAULT_ROUTE_ROOTS) {
     let files = [];
-    try { files = routeFiles(root); } catch { continue; }
+    try {
+      files = routeFiles(root);
+    } catch {
+      continue;
+    }
     for (const f of files) {
       let mod;
-      try { mod = await import(pathToFileURL(f).href); } catch { continue; }
-      for (const r of Array.isArray(mod.routes) ? mod.routes : []) if (!r.twin) list.push({ method: r.method, path: r.path });
+      try {
+        mod = await import(pathToFileURL(f).href);
+      } catch {
+        continue;
+      }
+      for (const r of Array.isArray(mod.routes) ? mod.routes : [])
+        if (!r.twin) list.push({ method: r.method, path: r.path });
     }
   }
   return list;
@@ -79,7 +94,7 @@ before(async () => {
   useSignIn(fixture, "fixture");
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}`;
   // The app's own address is this server (its port): a change sent from it passes the origin rule and meets the session rule.
   handleApi = createRequestHandler({ app, signIn: fixture, env: { PORT: String(server.address().port) } });
@@ -87,7 +102,11 @@ before(async () => {
 
 after(async () => {
   useSignIn(null);
-  if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+  if (server)
+    await new Promise(ok => {
+      server.closeAllConnections?.();
+      server.close(ok);
+    });
   if (db) await db.close();
   const admin = new pg.Client({ connectionString: adminUrl });
   await admin.connect();
@@ -95,7 +114,9 @@ after(async () => {
   await admin.end();
 });
 
-test("every route the server registers answers 401 with no session, except the allow list", { timeout: 300_000 }, async () => {
+test("every route the server registers answers 401 with no session, except the allow list", {
+  timeout: 300_000
+}, async () => {
   const routes = await allRoutes();
   assert.ok(routes.length > 100, `${routes.length} routes found`);
   const open = [];
@@ -107,7 +128,12 @@ test("every route the server registers answers 401 with no session, except the a
     const t = setTimeout(() => ac.abort(), 5000);
     let status;
     try {
-      const res = await fetch(base + p, { method: r.method, signal: ac.signal, headers: r.method === "GET" ? {} : { "content-type": "application/json", origin: base }, body: r.method === "GET" ? undefined : "{}" });
+      const res = await fetch(base + p, {
+        method: r.method,
+        signal: ac.signal,
+        headers: r.method === "GET" ? {} : { "content-type": "application/json", origin: base },
+        body: r.method === "GET" ? undefined : "{}"
+      });
       status = res.status;
       await res.body?.cancel();
     } catch (e) {
@@ -115,7 +141,10 @@ test("every route the server registers answers 401 with no session, except the a
     } finally {
       clearTimeout(t);
     }
-    if (ALLOWED.has(key)) { allowedSeen.add(key); continue; }
+    if (ALLOWED.has(key)) {
+      allowedSeen.add(key);
+      continue;
+    }
     if (status !== 401) open.push(`${key}: ${status}`);
   }
   console.log(`routes listed ${routes.length}; allowed ${allowedSeen.size}: ${[...allowedSeen].join(", ")}`);
@@ -128,16 +157,23 @@ test("the start's request handler holding no sign-in connector answers 401 on a 
     const app = await createAppRouter({ db, twin: false });
     const bare = createRequestHandler({ app, signIn: null });
     const srv = http.createServer((req, res) => bare(req, res, new URL(req.url, "http://x")));
-    await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+    await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
     const at = `http://127.0.0.1:${srv.address().port}`;
     try {
-      for (const headers of [{}, { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-bare" }, { "x-app-test-person": "member-bare-1" }]) {
+      for (const headers of [
+        {},
+        { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-bare" },
+        { "x-app-test-person": "member-bare-1" }
+      ]) {
         const r = await fetch(`${at}/api/screens/settings`, { headers });
         assert.equal(r.status, 401, `${JSON.stringify(headers)}: ${r.status}`);
         await r.body?.cancel();
       }
     } finally {
-      await new Promise((ok) => { srv.closeAllConnections?.(); srv.close(ok); });
+      await new Promise(ok => {
+        srv.closeAllConnections?.();
+        srv.close(ok);
+      });
     }
   } finally {
     useSignIn(fixture, "fixture");

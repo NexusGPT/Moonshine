@@ -11,29 +11,53 @@ import { refuse, change } from "./action-error.mjs";
 import { productName } from "../../../settings/load.mjs";
 
 export async function saveDashboardTile({ db, me, input }) {
-  if (!DASH_MEASURES.includes(input.measure)) refuse("invalid", `"${input.measure}" is not a measure ${productName()} can show.`, "measure");
-  if (!splitAllowed(input.measure, input.split)) refuse("invalid", `"${input.measure}" cannot be split by ${input.split ?? "nothing"}.`, "split");
-  return db.transaction(async (tx) => {
+  if (!DASH_MEASURES.includes(input.measure))
+    refuse("invalid", `"${input.measure}" is not a measure ${productName()} can show.`, "measure");
+  if (!splitAllowed(input.measure, input.split))
+    refuse("invalid", `"${input.measure}" cannot be split by ${input.split ?? "nothing"}.`, "split");
+  return db.transaction(async tx => {
     if (input.tileId === null) {
       const id = `tile-${randomUUID()}`;
       await tx.query(
         "insert into dashboard_tile (id, owner, measure, split, chart, position, sample) values ($1, $2, $3, $4, $5, $6, false)",
-        [id, JSON.stringify({ kind: "member", memberId: me.member.id }), input.measure, input.split, input.chart, input.position],
+        [
+          id,
+          JSON.stringify({ kind: "member", memberId: me.member.id }),
+          input.measure,
+          input.split,
+          input.chart,
+          input.position
+        ]
       );
       return {
         id,
-        changes: [change("dashboard-tile", id, "measure", null, input.measure), change("dashboard-tile", id, "split", null, input.split),
-          change("dashboard-tile", id, "chart", null, input.chart), change("dashboard-tile", id, "position", null, input.position)],
-        notify: [me.member.id],
+        changes: [
+          change("dashboard-tile", id, "measure", null, input.measure),
+          change("dashboard-tile", id, "split", null, input.split),
+          change("dashboard-tile", id, "chart", null, input.chart),
+          change("dashboard-tile", id, "position", null, input.position)
+        ],
+        notify: [me.member.id]
       };
     }
-    const { rows } = await tx.query("select id, owner, measure, split, chart, position from dashboard_tile where id = $1 for update", [input.tileId]);
+    const { rows } = await tx.query(
+      "select id, owner, measure, split, chart, position from dashboard_tile where id = $1 for update",
+      [input.tileId]
+    );
     const old = rows[0];
     if (!old) refuse("not-found", "This tile no longer exists.", "tileId");
-    if (old.owner?.kind !== "member" || old.owner.memberId !== me.member.id) refuse("forbidden", "Only the person who added this tile can change it.", "tileId");
-    await tx.query("update dashboard_tile set measure = $2, split = $3, chart = $4, position = $5 where id = $1",
-      [old.id, input.measure, input.split, input.chart, input.position]);
-    const changes = ["measure", "split", "chart", "position"].filter((f) => old[f] !== input[f]).map((f) => change("dashboard-tile", old.id, f, old[f], input[f]));
+    if (old.owner?.kind !== "member" || old.owner.memberId !== me.member.id)
+      refuse("forbidden", "Only the person who added this tile can change it.", "tileId");
+    await tx.query("update dashboard_tile set measure = $2, split = $3, chart = $4, position = $5 where id = $1", [
+      old.id,
+      input.measure,
+      input.split,
+      input.chart,
+      input.position
+    ]);
+    const changes = ["measure", "split", "chart", "position"]
+      .filter(f => old[f] !== input[f])
+      .map(f => change("dashboard-tile", old.id, f, old[f], input[f]));
     return { id: old.id, changes, notify: [me.member.id] };
   });
 }

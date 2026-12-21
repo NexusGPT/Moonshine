@@ -22,8 +22,10 @@ export async function updateDoc(db, key, change) {
     if (!cur) return null;
     const next = change(structuredClone(cur.value));
     if (next == null) return null;
-    const { rowCount } = await db.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4",
-      [key, JSON.stringify(next), JOB_WRITER, cur.at]);
+    const { rowCount } = await db.query(
+      "update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4",
+      [key, JSON.stringify(next), JOB_WRITER, cur.at]
+    );
     if (rowCount === 1) return next;
   }
   throw new Error(`${key} kept changing while the job wrote it`);

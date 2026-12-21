@@ -20,19 +20,32 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const DOOR = "src/contracts/crm-connector.mjs";
 const dry = process.argv.includes("--dry-run");
 const crm = crmWord(REPO);
-const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const mask = (s) => s.replace(new RegExp(esc(crm), "gi"), "<crm>");
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const mask = s => s.replace(new RegExp(esc(crm), "gi"), "<crm>");
 
-const files = execFileSync("git", ["-C", REPO, "ls-files", "--", "*.mjs", "*.js"], { encoding: "utf8" }).split("\n").filter(Boolean)
-  .filter((f) => !f.startsWith(`connectors/crm/${crm}/`) && !f.startsWith("docs/") && !f.startsWith("server/app/migrations/") && !f.startsWith("public/app/_vendor/") && f !== DOOR);
+const files = execFileSync("git", ["-C", REPO, "ls-files", "--", "*.mjs", "*.js"], { encoding: "utf8" })
+  .split("\n")
+  .filter(Boolean)
+  .filter(
+    f =>
+      !f.startsWith(`connectors/crm/${crm}/`) &&
+      !f.startsWith("docs/") &&
+      !f.startsWith("server/app/migrations/") &&
+      !f.startsWith("public/app/_vendor/") &&
+      f !== DOOR
+  );
 
 // a path string that reaches the connector folder: (../)+ [connectors/]crm/<crm>/<sub>
 const P = `((?:\\.\\./)+(?:connectors/)?crm/${esc(crm)}/)([^"'\`]+)`;
 const reStatic = new RegExp(`^(\\s*)import\\s*\\{([^}]*)\\}\\s*from\\s*(["'])${P}\\3;?`, "gm");
-const reDynUrl = new RegExp(`import\\(\\s*new URL\\(\\s*(["'])${P}\\1\\s*,\\s*import\\.meta\\.url\\s*\\)\\.href\\s*\\)`, "g");
+const reDynUrl = new RegExp(
+  `import\\(\\s*new URL\\(\\s*(["'])${P}\\1\\s*,\\s*import\\.meta\\.url\\s*\\)\\.href\\s*\\)`,
+  "g"
+);
 const reDyn = new RegExp(`import\\(\\s*(["'])${P}\\1\\s*\\)`, "g");
 
-let changedFiles = 0, edits = 0;
+let changedFiles = 0,
+  edits = 0;
 const report = [];
 for (const f of files) {
   const abs = join(REPO, f);
@@ -40,7 +53,8 @@ for (const f of files) {
   if (!new RegExp(`crm/${esc(crm)}/`, "i").test(src)) continue;
   let rel = posix.relative(posix.dirname(f), DOOR);
   if (!rel.startsWith(".")) rel = "./" + rel;
-  let needUrl = false, n = 0;
+  let needUrl = false,
+    n = 0;
   let out = src.replace(reStatic, (m, ind, names, q, pre, sub) => {
     n++;
     if (/(^|\/)tests\//.test(sub)) {
@@ -49,22 +63,32 @@ for (const f of files) {
     }
     return `${ind}import {${names}} from "${rel}";`;
   });
-  out = out.replace(reDynUrl, (m, q, pre, sub) => { n++; needUrl = true; return `import(crmConnectorUrl("${sub}"))`; });
-  out = out.replace(reDyn, (m, q, pre, sub) => { n++; needUrl = true; return `import(crmConnectorUrl("${sub}"))`; });
+  out = out.replace(reDynUrl, (m, q, pre, sub) => {
+    n++;
+    needUrl = true;
+    return `import(crmConnectorUrl("${sub}"))`;
+  });
+  out = out.replace(reDyn, (m, q, pre, sub) => {
+    n++;
+    needUrl = true;
+    return `import(crmConnectorUrl("${sub}"))`;
+  });
   if (needUrl && !/\bcrmConnectorUrl\b[^\n]*from/.test(out)) {
     // after the last top-level static import line
     const lines = out.split("\n");
     let at = -1;
-    for (let i = 0; i < lines.length; i++) if (/^import\s/.test(lines[i]) && /from\s*["'][^"']+["'];?\s*$/.test(lines[i])) at = i;
+    for (let i = 0; i < lines.length; i++)
+      if (/^import\s/.test(lines[i]) && /from\s*["'][^"']+["'];?\s*$/.test(lines[i])) at = i;
     lines.splice(at + 1, 0, `import { crmConnectorUrl } from "${rel}";`);
     out = lines.join("\n");
   }
   if (out !== src) {
-    changedFiles++; edits += n;
+    changedFiles++;
+    edits += n;
     report.push(`  ${f}: ${n}`);
     if (!dry) writeFileSync(abs, out);
   }
-  const left = out.split("\n").filter((l) => new RegExp(esc(crm), "i").test(l)).length;
+  const left = out.split("\n").filter(l => new RegExp(esc(crm), "i").test(l)).length;
   if (left) report.push(`  LEFT ${f}: ${left} line(s) still name the CRM word`);
 }
 console.log(mask(report.join("\n")));

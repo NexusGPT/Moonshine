@@ -89,12 +89,31 @@ const WAIT_SQL = "select set_config('lock_timeout', '2000ms', true)";
 export function ensureFoundSchema(db) {
   let p = ready.get(db);
   if (!p) {
-    p = (typeof db.transaction === "function"
-      ? db.transaction(async (tx) => { await tx.query(WAIT_SQL); await applyFoundSchema(tx); })
-      : (async () => {
-        await db.query("begin");
-        try { await db.query(WAIT_SQL); await applyFoundSchema(db); await db.query("commit"); } catch (e) { try { await db.query("rollback"); } catch { /* the first error is the one */ } throw e; }
-      })()).catch((e) => { ready.delete(db); throw e; });
+    p = (
+      typeof db.transaction === "function"
+        ? db.transaction(async tx => {
+            await tx.query(WAIT_SQL);
+            await applyFoundSchema(tx);
+          })
+        : (async () => {
+            await db.query("begin");
+            try {
+              await db.query(WAIT_SQL);
+              await applyFoundSchema(db);
+              await db.query("commit");
+            } catch (e) {
+              try {
+                await db.query("rollback");
+              } catch {
+                /* the first error is the one */
+              }
+              throw e;
+            }
+          })()
+    ).catch(e => {
+      ready.delete(db);
+      throw e;
+    });
     ready.set(db, p);
   }
   return p;

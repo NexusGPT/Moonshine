@@ -15,7 +15,13 @@ export async function runCrmCopy({ db, crm = {} }) {
   const execute = crm.execute ?? wiredCrmExecute();
   if (typeof execute !== "function") return { ok: true, note: NOT_WIRED_NOTE };
   let held = engines.get(db);
-  if (!held || held.execute !== execute) { held = { execute, engine: createSyncEngine({ db, execute }) }; engines.set(db, held); }
+  if (!held || held.execute !== execute) {
+    held = { execute, engine: createSyncEngine({ db, execute }) };
+    engines.set(db, held);
+  }
   const out = await held.engine.tick({ nightly: true });
-  return { ok: true, note: out.resumed ? `run ${out.resumed} resumed` : out.started ? `nightly run ${out.started} started` : "no run due" };
+  return {
+    ok: true,
+    note: out.resumed ? `run ${out.resumed} resumed` : out.started ? `nightly run ${out.started} started` : "no run due"
+  };
 }

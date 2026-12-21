@@ -10,14 +10,19 @@ import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SCRIPT = path.join(REPO, "scripts/export-public.mjs");
-const WHO = { GIT_AUTHOR_NAME: "Test", GIT_AUTHOR_EMAIL: "test@example.invalid", GIT_COMMITTER_NAME: "Test", GIT_COMMITTER_EMAIL: "test@example.invalid" };
+const WHO = {
+  GIT_AUTHOR_NAME: "Test",
+  GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Test",
+  GIT_COMMITTER_EMAIL: "test@example.invalid"
+};
 
 const git = (cwd, args) => {
   const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, ...WHO } });
   assert.equal(r.status, 0, `git ${args.join(" ")}: ${r.stderr}`);
   return r.stdout;
 };
-const exportRun = (args) => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
+const exportRun = args => spawnSync(process.execPath, [SCRIPT, ...args], { encoding: "utf8" });
 
 // A small repository with two commits: files the allow list keeps and files it must leave out.
 const KEPT = [
@@ -31,7 +36,7 @@ const KEPT = [
   "package.json",
   "scan/fixtures/planted/AGENTS.md",
   "scripts/scan-markers.mjs",
-  "server/server.mjs",
+  "server/server.mjs"
 ];
 const LEFT_OUT = [
   "docs/PRD.md",
@@ -45,7 +50,7 @@ const LEFT_OUT = [
   "scripts/dossier-never-publish.md",
   "server/tracker-ids.txt",
   "server/AGENTS.md",
-  "notes.txt",
+  "notes.txt"
 ];
 
 function makeRepo() {
@@ -106,7 +111,11 @@ test("on this repository, --list names no private document and no build record",
   assert.equal(r.status, 0, r.stderr);
   const files = r.stdout.trim().split("\n");
   assert.ok(files.includes("server/server.mjs") && files.includes("VERSION") && files.includes("package.json"));
-  const bad = files.filter((f) => /^docs\/(plans|lanes|verify|surfaces)\/|^design\/|^scripts\/cut\/|PROCESS-LOG|dossier|(^|\/)tracker[-_.]|^docs\/(PRD|SPEC|JOURNEYS|DIGEST|CUT|lane-dag)/i.test(f));
+  const bad = files.filter(f =>
+    /^docs\/(plans|lanes|verify|surfaces)\/|^design\/|^scripts\/cut\/|PROCESS-LOG|dossier|(^|\/)tracker[-_.]|^docs\/(PRD|SPEC|JOURNEYS|DIGEST|CUT|lane-dag)/i.test(
+      f
+    )
+  );
   assert.deepEqual(bad, []);
   assert.ok(!existsSync(path.join(REPO, "--list")));
 });

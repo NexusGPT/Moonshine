@@ -5,5 +5,5 @@ let sent = 0;
 export default {
   label: "Fixture e-mail",
   connect: { test: async () => ({ state: "connected" }) },
-  send: async () => ({ id: `fixture-mail-${++sent}` }),
+  send: async () => ({ id: `fixture-mail-${++sent}` })
 };

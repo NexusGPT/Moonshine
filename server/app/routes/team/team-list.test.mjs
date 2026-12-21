@@ -33,18 +33,29 @@ async function call(method, p, { cookie, body, origin } = {}) {
   const r = await fetch(base + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = text; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie() };
 }
-const sessionPair = (setCookie) => setCookie.map((s) => s.split(";")[0]).find((p) => /session_token=/.test(p)) ?? null;
-const signUp = (email, who, code) => call("POST", "/api/auth/sign-up/email", { body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) } });
-const invite = (email, who, role, cookie = lead) => call("POST", "/api/actions/add-member", { cookie, body: { name: who, email, teamId, industries: [], ...(role ? { role } : {}) } });
+const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
+const signUp = (email, who, code) =>
+  call("POST", "/api/auth/sign-up/email", {
+    body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) }
+  });
+const invite = (email, who, role, cookie = lead) =>
+  call("POST", "/api/actions/add-member", {
+    cookie,
+    body: { name: who, email, teamId, industries: [], ...(role ? { role } : {}) }
+  });
 const team = async (cookie = lead) => {
   const r = await call("GET", "/api/screens/team", { cookie });
   assert.equal(r.status, 200, JSON.stringify(r.body).slice(0, 300));
   return r.body.data;
 };
-const line = (data, who) => data.members.find((m) => m.name === who);
+const line = (data, who) => data.members.find(m => m.name === who);
 
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
@@ -64,12 +75,22 @@ before(async () => {
   await raw.connect();
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  local = createLocal({ settings: null, env: { DATABASE_URL: u.toString(), PORT: String(server.address().port) }, mayJoin: invitationCheck(db, { env: {} }), limits: false });
+  local = createLocal({
+    settings: null,
+    env: { DATABASE_URL: u.toString(), PORT: String(server.address().port) },
+    mayJoin: invitationCheck(db, { env: {} }),
+    limits: false
+  });
   useSignIn(local, "local");
   const app = await createAppRouter({ db, twin: false });
-  handleApi = createRequestHandler({ app, signIn: local, productName: "Invented Product", env: { PORT: String(server.address().port) } });
+  handleApi = createRequestHandler({
+    app,
+    signIn: local,
+    productName: "Invented Product",
+    env: { PORT: String(server.address().port) }
+  });
   const up = await signUp("lena.lead@example.com", "Lena Lead");
   assert.equal(up.status, 200, JSON.stringify(up.body));
   lead = sessionPair(up.setCookie);
@@ -80,7 +101,11 @@ before(async () => {
 
 after(async () => {
   useSignIn(null);
-  if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+  if (server)
+    await new Promise(ok => {
+      server.closeAllConnections?.();
+      server.close(ok);
+    });
   await local?.close?.();
   if (raw) await raw.end();
   if (db) await db.close();
@@ -98,20 +123,39 @@ test("a team of one lead, one recruiter and one invited person: three lines, eac
   const up = await signUp("rex.recruiter@example.com", "Rex Recruiter", r.body.once?.code);
   assert.equal(up.status, 200, JSON.stringify(up.body));
   rex = sessionPair(up.setCookie);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: rex })).status, 200, "the first request binds the account");
+  assert.equal(
+    (await call("GET", "/api/screens/settings", { cookie: rex })).status,
+    200,
+    "the first request binds the account"
+  );
   ida = await invite("ida.invited@example.com", "Ida Invited");
   assert.equal(ida.status, 200, JSON.stringify(ida.body));
   const data = await team();
-  assert.equal(data.members.length, 3, JSON.stringify(data.members.map((m) => m.name)));
-  const pick = (m) => ({ email: m.email, role: m.role, access: m.access, ends: typeof m.inviteEndsAt === "string" });
-  assert.deepEqual(pick(line(data, "Lena Lead")), { email: "lena.lead@example.com", role: "partner", access: "active", ends: false });
-  assert.deepEqual(pick(line(data, "Rex Recruiter")), { email: "rex.recruiter@example.com", role: "member", access: "active", ends: false });
-  assert.deepEqual(pick(line(data, "Ida Invited")), { email: "ida.invited@example.com", role: "member", access: "invited", ends: true });
+  assert.equal(data.members.length, 3, JSON.stringify(data.members.map(m => m.name)));
+  const pick = m => ({ email: m.email, role: m.role, access: m.access, ends: typeof m.inviteEndsAt === "string" });
+  assert.deepEqual(pick(line(data, "Lena Lead")), {
+    email: "lena.lead@example.com",
+    role: "partner",
+    access: "active",
+    ends: false
+  });
+  assert.deepEqual(pick(line(data, "Rex Recruiter")), {
+    email: "rex.recruiter@example.com",
+    role: "member",
+    access: "active",
+    ends: false
+  });
+  assert.deepEqual(pick(line(data, "Ida Invited")), {
+    email: "ida.invited@example.com",
+    role: "member",
+    access: "invited",
+    ends: true
+  });
   const days = (Date.parse(line(data, "Ida Invited").inviteEndsAt) - Date.now()) / 86_400_000;
   assert.ok(days > 6.9 && days <= 7, `the code ends in ${days} days`);
   /* a recruiter reads the same list */
   const seen = await team(rex);
-  assert.deepEqual(seen.members.map((m) => m.name).sort(), data.members.map((m) => m.name).sort());
+  assert.deepEqual(seen.members.map(m => m.name).sort(), data.members.map(m => m.name).sort());
 });
 
 test("the invited person becomes active after the sign-up; an invitation whose code ran out reads ended", async () => {
@@ -121,7 +165,9 @@ test("the invited person becomes active after the sign-up; an invitation whose c
   assert.equal(line(await team(), "Ida Invited").access, "active");
   const old = await invite("otto.old@example.com", "Otto Old");
   assert.equal(old.status, 200);
-  await raw.query("update verification set \"expiresAt\" = now() - interval '1 minute' where identifier = 'moonshine-invite:otto.old@example.com'");
+  await raw.query(
+    "update verification set \"expiresAt\" = now() - interval '1 minute' where identifier = 'moonshine-invite:otto.old@example.com'"
+  );
   assert.equal(line(await team(), "Otto Old").access, "ended");
 });
 
@@ -134,13 +180,24 @@ test("an invitation can be made with the team lead role", async () => {
 test("a team lead changes a role, the list shows it, and the change is kept as a membership row with the action's changes", async () => {
   const rexId = line(await team(), "Rex Recruiter").memberId;
   const before = (await raw.query("select count(*)::int as n from membership where member_id = $1", [rexId])).rows[0].n;
-  const up = await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: rexId, role: "partner" } });
+  const up = await call("POST", "/api/actions/change-role", {
+    cookie: lead,
+    body: { memberId: rexId, role: "partner" }
+  });
   assert.equal(up.status, 200, JSON.stringify(up.body));
-  assert.deepEqual(up.body.changes.map((c) => [c.record, c.field, c.before, c.after]), [["membership", "role", "member", "partner"]]);
+  assert.deepEqual(
+    up.body.changes.map(c => [c.record, c.field, c.before, c.after]),
+    [["membership", "role", "member", "partner"]]
+  );
   assert.equal(line(await team(), "Rex Recruiter").role, "partner");
-  const rows = (await raw.query("select role from membership where member_id = $1 order by effective_from, id", [rexId])).rows;
+  const rows = (
+    await raw.query("select role from membership where member_id = $1 order by effective_from, id", [rexId])
+  ).rows;
   assert.ok(rows.length >= before, "the membership rows stay");
-  const back = await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: rexId, role: "member" } });
+  const back = await call("POST", "/api/actions/change-role", {
+    cookie: lead,
+    body: { memberId: rexId, role: "member" }
+  });
   assert.equal(back.status, 200, JSON.stringify(back.body));
   assert.equal(line(await team(), "Rex Recruiter").role, "member");
 });
@@ -149,9 +206,16 @@ test("the last team lead of a team keeps the role; the refusal says why in plain
   /* Pia (invited as a team lead) goes back to recruiter, so Lena is the only lead left */
   const pia = line(await team(), "Pia Partner");
   assert.ok(pia, "the person invited as a team lead is on the list");
-  assert.equal((await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: pia.memberId, role: "member" } })).status, 200);
+  assert.equal(
+    (await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: pia.memberId, role: "member" } }))
+      .status,
+    200
+  );
   const me = line(await team(), "Lena Lead");
-  const r = await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: me.memberId, role: "member" } });
+  const r = await call("POST", "/api/actions/change-role", {
+    cookie: lead,
+    body: { memberId: me.memberId, role: "member" }
+  });
   assert.equal(r.status, 409, JSON.stringify(r.body));
   assert.equal(r.body.error.message, "A team needs at least one team lead: make someone else team lead first.");
   assert.equal(line(await team(), "Lena Lead").role, "partner");
@@ -160,7 +224,10 @@ test("the last team lead of a team keeps the role; the refusal says why in plain
 test("a recruiter and a team lead of another team are refused by the server; a change from another site is refused", async () => {
   const lena = line(await team(), "Lena Lead");
   const ida2 = line(await team(), "Ida Invited");
-  const byRecruiter = await call("POST", "/api/actions/change-role", { cookie: rex, body: { memberId: ida2.memberId, role: "partner" } });
+  const byRecruiter = await call("POST", "/api/actions/change-role", {
+    cookie: rex,
+    body: { memberId: ida2.memberId, role: "partner" }
+  });
   assert.equal(byRecruiter.status, 403, JSON.stringify(byRecruiter.body));
   /* a team lead of another team */
   const o = await invite("olga.other@example.com", "Olga Other");
@@ -168,11 +235,24 @@ test("a recruiter and a team lead of another team are refused by the server; a c
   const olga = sessionPair(up.setCookie);
   assert.equal((await call("GET", "/api/screens/settings", { cookie: olga })).status, 200);
   const oid = o.body.changes[0].id;
-  await raw.query("insert into team (id, name, entity_id, partner_id, sample) values ('team-other-7', 'Other Invented Team', 'entity-other-7', $1, false)", [oid]);
-  await raw.query("insert into membership (id, member_id, team_id, role, effective_from, sample) values ('mem-zz-other-7', $1, 'team-other-7', 'partner', current_date, false)", [oid]);
-  const byOther = await call("POST", "/api/actions/change-role", { cookie: olga, body: { memberId: ida2.memberId, role: "partner" } });
+  await raw.query(
+    "insert into team (id, name, entity_id, partner_id, sample) values ('team-other-7', 'Other Invented Team', 'entity-other-7', $1, false)",
+    [oid]
+  );
+  await raw.query(
+    "insert into membership (id, member_id, team_id, role, effective_from, sample) values ('mem-zz-other-7', $1, 'team-other-7', 'partner', current_date, false)",
+    [oid]
+  );
+  const byOther = await call("POST", "/api/actions/change-role", {
+    cookie: olga,
+    body: { memberId: ida2.memberId, role: "partner" }
+  });
   assert.equal(byOther.status, 403, JSON.stringify(byOther.body));
-  const foreign = await call("POST", "/api/actions/change-role", { cookie: lead, body: { memberId: ida2.memberId, role: "partner" }, origin: "https://elsewhere.example.com" });
+  const foreign = await call("POST", "/api/actions/change-role", {
+    cookie: lead,
+    body: { memberId: ida2.memberId, role: "partner" },
+    origin: "https://elsewhere.example.com"
+  });
   assert.equal(foreign.status, 403, JSON.stringify(foreign.body));
   assert.equal(line(await team(), "Ida Invited").role, "member");
   assert.equal(lena.role, "partner");

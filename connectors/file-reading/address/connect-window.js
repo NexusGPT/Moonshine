@@ -2,8 +2,13 @@
    The address is set on the server (APP_FILE_PARSER_URL); the token is typed here or set there (APP_FILE_PARSER_TOKEN).
    It answers once: connected, failed with the reason, or closed. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the file reader", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
-  const words = "The file reader turns a PDF or a Word file into text. Its address is set on the server (APP_FILE_PARSER_URL). Type its token here, or set it on the server (APP_FILE_PARSER_TOKEN). Plain text files are read in this app and never sent.";
+  const frame = kit.frame({
+    title: "Connect the file reader",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
+  const words =
+    "The file reader turns a PDF or a Word file into text. Its address is set on the server (APP_FILE_PARSER_URL). Type its token here, or set it on the server (APP_FILE_PARSER_TOKEN). Plain text files are read in this app and never sent.";
   const key = kit.keyBox({ label: "Token of the file reader", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

@@ -23,7 +23,7 @@ export function statementCount() {
   return scope.getStore()?.statements ?? 0;
 }
 
-const oneLine = (text) => {
+const oneLine = text => {
   const flat = String(text).replace(/\s+/g, " ").trim();
   return flat.length > MAX_TEXT ? `${flat.slice(0, MAX_TEXT)}…` : flat;
 };

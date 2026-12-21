@@ -34,12 +34,18 @@ after(async () => {
 
 const post = (headers, body) => call(s.base, "POST", CREATE, { headers, body });
 const counts = async () => {
-  const r = await s.db.query("select (select count(*)::int from member) as members, (select count(*)::int from membership) as mems");
+  const r = await s.db.query(
+    "select (select count(*)::int from member) as members, (select count(*)::int from membership) as mems"
+  );
   return r.rows[0];
 };
-const rowsOf = async (identity) => (await s.db.query(
-  "select b.id, b.name, b.unit, b.sample, m.team_id, m.role from member b left join membership m on m.member_id = b.id where b.identity = $1",
-  [identity])).rows;
+const rowsOf = async identity =>
+  (
+    await s.db.query(
+      "select b.id, b.name, b.unit, b.sample, m.team_id, m.role from member b left join membership m on m.member_id = b.id where b.identity = $1",
+      [identity]
+    )
+  ).rows;
 
 test("C1 a first sign-in creates its profile, then signin reads it as a member", async () => {
   const me = CALLERS.session("nx-zz-new-1");
@@ -53,7 +59,10 @@ test("C1 a first sign-in creates its profile, then signin reads it as a member",
   assert.ok(r.body.screens.includes("home"));
   const rows = await rowsOf("nx-zz-new-1");
   assert.equal(rows.length, 1);
-  assert.deepEqual({ ...rows[0], id: "x" }, { id: "x", name: "Mara Testwick", unit, sample: false, teamId: team, role: "member" });
+  assert.deepEqual(
+    { ...rows[0], id: "x" },
+    { id: "x", name: "Mara Testwick", unit, sample: false, teamId: team, role: "member" }
+  );
   const after = await call(s.base, "GET", SIGNIN, { headers: me });
   assert.equal(after.status, 200);
   assert.equal(after.body.data.access, "member");
@@ -63,14 +72,26 @@ test("C1 a first sign-in creates its profile, then signin reads it as a member",
 test("C2 the body cannot set a role, a partner flag or an id: 400 naming the field, nothing written", async () => {
   const me = CALLERS.session("nx-zz-new-2");
   const start = await counts();
-  for (const extra of [{ role: "partner" }, { partner: true }, { memberId: "member-lena" }, { nexusIdentity: "member-lena" }, { teamId: team }, { id: "member-zz" }]) {
+  for (const extra of [
+    { role: "partner" },
+    { partner: true },
+    { memberId: "member-lena" },
+    { nexusIdentity: "member-lena" },
+    { teamId: team },
+    { id: "member-zz" }
+  ]) {
     const field = Object.keys(extra)[0];
     const r = await post(me, { name: "Oren Fieldmark", unit, ...extra });
     assert.equal(r.status, 400, `${field}: ${JSON.stringify(r.body)}`);
     assert.equal(r.body.error.code, "invalid");
     assert.equal(r.body.error.field, field);
   }
-  for (const [body, field] of [[{ unit }, "name"], [{ name: "", unit }, "name"], [{ name: "x".repeat(121), unit }, "name"], [{ name: "Oren" }, "unit"]]) {
+  for (const [body, field] of [
+    [{ unit }, "name"],
+    [{ name: "", unit }, "name"],
+    [{ name: "x".repeat(121), unit }, "name"],
+    [{ name: "Oren" }, "unit"]
+  ]) {
     const r = await post(me, body);
     assert.equal(r.status, 400, JSON.stringify(r.body));
     assert.equal(r.body.error.field, field);
@@ -94,7 +115,12 @@ test("C3 a member calling it changes nothing and is told they already have a pro
 
 test("C4 a caller with no session is refused, nothing written", async () => {
   const start = await counts();
-  for (const [name, headers] of Object.entries({ none: CALLERS.none(), public: CALLERS.publicVia(), appTokenNoDoor: CALLERS.appTokenNoDoor(), wrongSecret: CALLERS.door(MEMBER, `${SECRET}x`) })) {
+  for (const [name, headers] of Object.entries({
+    none: CALLERS.none(),
+    public: CALLERS.publicVia(),
+    appTokenNoDoor: CALLERS.appTokenNoDoor(),
+    wrongSecret: CALLERS.door(MEMBER, `${SECRET}x`)
+  })) {
     const r = await post(headers, { name: "Pell Nosession", unit });
     assert.equal(r.status, 401, `${name}: ${JSON.stringify(r.body)}`);
     assert.equal(r.body.error.code, "unauthenticated");
@@ -108,7 +134,9 @@ test("C5 an unknown unit is a 400 naming unit; a unit with no team is a 422; not
   const r = await post(me, { name: "Quin Unitless", unit: "Zz Unknown Unit" });
   assert.equal(r.status, 400, JSON.stringify(r.body));
   assert.equal(r.body.error.field, "unit");
-  await s.db.query("insert into client (id, name, unit, decider, own_client, earlier_placements, sample) select 'cl-zz-teamless', 'Zz Teamless Client', 'Zz Teamless', null, true, 0, true");
+  await s.db.query(
+    "insert into client (id, name, unit, decider, own_client, earlier_placements, sample) select 'cl-zz-teamless', 'Zz Teamless Client', 'Zz Teamless', null, true, 0, true"
+  );
   try {
     const t = await post(me, { name: "Quin Unitless", unit: "Zz Teamless" });
     assert.equal(t.status, 422, JSON.stringify(t.body));
@@ -126,8 +154,10 @@ test("C6 a double call creates one profile: the second answers 'already has a pr
   assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(second.status, 409, JSON.stringify(second.body));
   assert.equal(second.body.error.message, "You already have a Moonshine profile.");
-  const together = await Promise.all([1, 2, 3].map(() => post(CALLERS.session("nx-zz-new-7"), { name: "Sol Racecall", unit })));
-  assert.deepEqual(together.map((r) => r.status).sort(), [200, 409, 409], JSON.stringify(together.map((r) => r.body)));
+  const together = await Promise.all(
+    [1, 2, 3].map(() => post(CALLERS.session("nx-zz-new-7"), { name: "Sol Racecall", unit }))
+  );
+  assert.deepEqual(together.map(r => r.status).sort(), [200, 409, 409], JSON.stringify(together.map(r => r.body)));
   assert.equal((await rowsOf("nx-zz-new-6")).length, 1);
   assert.equal((await rowsOf("nx-zz-new-7")).length, 1);
 });

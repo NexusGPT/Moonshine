@@ -22,13 +22,13 @@ const SELF = "server/app/core-no-nexus.test.mjs";
 const CLIENT = ["nexus", "client"].join("-");
 const LIB = ["_lib", "nexus"].join("/");
 /** A module name that is the Nexus client: its folder under connectors/_lib, or any Nexus path under _lib. */
-export const isNexusClient = (spec) => spec.split("/").includes(CLIENT) || spec.includes(LIB);
+export const isNexusClient = spec => spec.split("/").includes(CLIENT) || spec.includes(LIB);
 
 const SPEC = [
   /\bimport\s+(?:[^"'`;]*?\s+from\s+)?["']([^"']+)["']/g,
   /\bexport\s+[^"'`;]*?\s+from\s+["']([^"']+)["']/g,
   /\bimport\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g,
-  /\brequire\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g,
+  /\brequire\s*\(\s*["'`]([^"'`]+)["'`]\s*\)/g
 ];
 
 /** Every import of the Nexus client in one file's text: [{ line, spec }]. */
@@ -55,8 +55,7 @@ function* walk(rel) {
 }
 
 /** Known imports that wait for another part of the code: file -> the reason. */
-const WAITING = {
-};
+const WAITING = {};
 
 test("the matcher finds each form of import of the Nexus client, and nothing else", () => {
   const text = [
@@ -67,18 +66,26 @@ test("the matcher finds each form of import of the Nexus client, and nothing els
     `import "../connectors/_lib/${CLIENT}/errors.mjs";`,
     'import { runStep } from "../../ai/step.mjs";',
     'import x from "../connectors/ai-steps/nexus/index.mjs";',
-    `// the words ${CLIENT} in a comment are not an import`,
+    `// the words ${CLIENT} in a comment are not an import`
   ].join("\n");
-  assert.deepEqual(nexusImports(text).map((x) => x.line), [1, 2, 3, 4, 5]);
+  assert.deepEqual(
+    nexusImports(text).map(x => x.line),
+    [1, 2, 3, 4, 5]
+  );
 });
 
 test("no core file imports the Nexus client", () => {
   const found = [];
-  for (const dir of CORE) for (const f of walk(dir)) {
-    for (const hit of nexusImports(readFileSync(path.join(ROOT, f), "utf8"))) found.push({ file: f, ...hit });
-  }
-  const bad = found.filter((x) => !WAITING[x.file]);
-  assert.deepEqual(bad.map((x) => `${x.file}:${x.line} imports ${x.spec}`), [], "a core file imports the Nexus client: run the call through its connector");
-  const stale = Object.keys(WAITING).filter((f) => !found.some((x) => x.file === f));
+  for (const dir of CORE)
+    for (const f of walk(dir)) {
+      for (const hit of nexusImports(readFileSync(path.join(ROOT, f), "utf8"))) found.push({ file: f, ...hit });
+    }
+  const bad = found.filter(x => !WAITING[x.file]);
+  assert.deepEqual(
+    bad.map(x => `${x.file}:${x.line} imports ${x.spec}`),
+    [],
+    "a core file imports the Nexus client: run the call through its connector"
+  );
+  const stale = Object.keys(WAITING).filter(f => !found.some(x => x.file === f));
   assert.deepEqual(stale, [], "these files no longer import the Nexus client: take them off WAITING");
 });

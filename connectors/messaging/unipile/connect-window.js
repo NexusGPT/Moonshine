@@ -3,11 +3,16 @@
    their own click (the password never passes through this app). Then Test checks that an account is signed in.
    ctx: { state, brand, call(path, body), done(answer) }; it answers connected, failed with a reason, or closed. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect your messaging account", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect your messaging account",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = document.createElement("p");
-  words.textContent = "Press Sign in: a small window opens where you sign in to your LinkedIn or mail account. When you are done, close it and press Test.";
+  words.textContent =
+    "Press Sign in: a small window opens where you sign in to your LinkedIn or mail account. When you are done, close it and press Test.";
   const line = kit.stateLine(ctx.state.state);
-  const failed = (reason) => {
+  const failed = reason => {
     line.set("failed", reason);
     ctx.done({ result: "failed", reason });
   };

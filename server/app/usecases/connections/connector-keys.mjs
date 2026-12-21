@@ -28,7 +28,11 @@ export const KEY_MAX = 512;
 export const FN = /^[a-z0-9-]{1,40}$/;
 
 export class ConnectionRefusal extends Error {
-  constructor(code, message, field = null) { super(message); this.code = code; this.field = field; }
+  constructor(code, message, field = null) {
+    super(message);
+    this.code = code;
+    this.field = field;
+  }
 }
 
 const idOf = (kind, name) => `${kind}/${name}`;
@@ -43,14 +47,21 @@ async function writeEntry(db, id, entry, by) {
   await db.query(
     `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $4)
      on conflict (key) do update set value = (app_state.value || excluded.value) - $3::text[], updated_at = now(), updated_by = excluded.updated_by`,
-    [KEYS_DOC, JSON.stringify({ [id]: entry }), [], by == null ? null : String(by)]);
+    [KEYS_DOC, JSON.stringify({ [id]: entry }), [], by == null ? null : String(by)]
+  );
 }
 
 /** Does the connector wait for a key: it says so (connect.needsKey: true or false, or a function that answers it with no outside
     call, for a connector that also reads a key of its own), else its window draws a key box. A function that throws: it waits. */
 export async function needsKey(c) {
   const said = c.connector && c.connector.connect && c.connector.connect.needsKey;
-  if (typeof said === "function") { try { return (await said.call(c.connector.connect)) !== false; } catch { return true; } }
+  if (typeof said === "function") {
+    try {
+      return (await said.call(c.connector.connect)) !== false;
+    } catch {
+      return true;
+    }
+  }
   if (typeof said === "boolean") return said;
   const file = path.join(c.dir, "connect-window.js");
   return existsSync(file) && /\.keyBox\(/.test(readFileSync(file, "utf8"));
@@ -62,7 +73,12 @@ function typedOf(entry, id, env) {
   const m = masterSecret(env);
   if (!m.secret) return { error: m.error };
   const k = open(m.secret, id, entry.box);
-  return k === null ? { error: "the key typed here cannot be read on this server: its setting APP_KEYS_SECRET is not the one the key was kept with" } : { key: k };
+  return k === null
+    ? {
+        error:
+          "the key typed here cannot be read on this server: its setting APP_KEYS_SECRET is not the one the key was kept with"
+      }
+    : { key: k };
 }
 
 /** The key the server uses for a connector now: { key, source: "typed" | "environment" | null } or { error }. */
@@ -86,17 +102,36 @@ export async function typedKeyOf(db, kind, name, { env = process.env } = {}) {
     const doc = await readDoc(db);
     const t = typedOf(doc[idOf(kind, name)], idOf(kind, name), env);
     return t.key || null;
-  } catch { return null; } /* a database that does not answer: no typed key */
+  } catch {
+    return null;
+  } /* a database that does not answer: no typed key */
 }
 
 /** One card of a loaded connector (registry.mjs loadConnector's answer), never a key. */
 export async function cardOf(c, doc, { env = process.env, can = [] } = {}) {
-  const id = idOf(c.kind, c.name), e = doc[id] || {};
+  const id = idOf(c.kind, c.name),
+    e = doc[id] || {};
   const k = await connectorKey(null, c.kind, c.name, { env, doc });
-  const base = { kind: c.kind, kindWords: KIND_WORDS[c.kind], name: c.name, label: c.label, source: k.source, last4: k.source === "typed" ? e.last4 ?? null : null, typedBy: k.source === "typed" ? e.by ?? null : null, typedAt: k.source === "typed" ? e.at ?? null : null };
+  const base = {
+    kind: c.kind,
+    kindWords: KIND_WORDS[c.kind],
+    name: c.name,
+    label: c.label,
+    source: k.source,
+    last4: k.source === "typed" ? (e.last4 ?? null) : null,
+    typedBy: k.source === "typed" ? (e.by ?? null) : null,
+    typedAt: k.source === "typed" ? (e.at ?? null) : null
+  };
   if (k.error) return { ...base, state: STATE_WORDS.failed, reason: k.error, can };
   const test = e.test && typeof e.test === "object" ? e.test : null;
-  if (test && test.state === "failed") return { ...base, state: STATE_WORDS.failed, reason: test.reason || "the last test failed", testedAt: test.at ?? null, can };
+  if (test && test.state === "failed")
+    return {
+      ...base,
+      state: STATE_WORDS.failed,
+      reason: test.reason || "the last test failed",
+      testedAt: test.at ?? null,
+      can
+    };
   if (!k.key && (await needsKey(c))) return { ...base, state: STATE_WORDS.waits, can };
   return { ...base, state: STATE_WORDS.connected, ...(test ? { testedAt: test.at ?? null } : {}), can };
 }
@@ -112,10 +147,17 @@ export async function readCards({ db, connectors, env = process.env, can = [] })
 /** The loaded connector a window may call: the one of the settings for that kind, named so; else a refusal (forbidden). */
 export function windowTarget(connectors, kind, name, fn, from) {
   const c = KINDS.includes(kind) ? connectors[kind] : null;
-  if (!c || c.name !== name) throw new ConnectionRefusal("forbidden", `a Connect window may call only the connector the settings chose for its kind: ${kind}/${name} is not one`, "name");
-  if (from != null && from !== idOf(kind, name)) throw new ConnectionRefusal("forbidden", "a Connect window may call only its own connector", "name");
+  if (!c || c.name !== name)
+    throw new ConnectionRefusal(
+      "forbidden",
+      `a Connect window may call only the connector the settings chose for its kind: ${kind}/${name} is not one`,
+      "name"
+    );
+  if (from != null && from !== idOf(kind, name))
+    throw new ConnectionRefusal("forbidden", "a Connect window may call only its own connector", "name");
   const connect = c.connector.connect || {};
-  if (!FN.test(fn) || !Object.prototype.hasOwnProperty.call(connect, fn) || typeof connect[fn] !== "function") throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
+  if (!FN.test(fn) || !Object.prototype.hasOwnProperty.call(connect, fn) || typeof connect[fn] !== "function")
+    throw new ConnectionRefusal("forbidden", `${fn} is not a connect function of this connector`, "path");
   return c;
 }
 
@@ -125,9 +167,21 @@ export function windowTarget(connectors, kind, name, fn, from) {
  * test without a key: the key the server uses now (typed, else the environment's copy).
  * The test's state is kept so the card says it. -> the connector's answer, with { source, last4 } for a test; never a key.
  */
-export async function windowCall({ db, connectors, kind, name, fn, body, by, from, env = process.env, now = () => new Date() }) {
+export async function windowCall({
+  db,
+  connectors,
+  kind,
+  name,
+  fn,
+  body,
+  by,
+  from,
+  env = process.env,
+  now = () => new Date()
+}) {
   const c = windowTarget(connectors, kind, name, fn, from);
-  const id = idOf(kind, name), connect = c.connector.connect;
+  const id = idOf(kind, name),
+    connect = c.connector.connect;
   const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   if (fn !== "test") {
     const { key: _drop, ...rest } = b;
@@ -135,7 +189,8 @@ export async function windowCall({ db, connectors, kind, name, fn, body, by, fro
     return connect[fn]({ ...rest, ...(k.key ? { key: k.key } : {}) });
   }
   const typed = typeof b.key === "string" ? b.key.trim() : "";
-  if (typed && (typed.length > KEY_MAX || /\s/.test(typed))) throw new ConnectionRefusal("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
+  if (typed && (typed.length > KEY_MAX || /\s/.test(typed)))
+    throw new ConnectionRefusal("invalid", `a key is one word of at most ${KEY_MAX} characters`, "key");
   let secret = null;
   if (typed) {
     const m = masterSecret(env);
@@ -146,21 +201,33 @@ export async function windowCall({ db, connectors, kind, name, fn, body, by, fro
   const k = typed ? { key: typed, source: "typed" } : await connectorKey(db, kind, name, { env, doc });
   if (k.error) throw new ConnectionRefusal("unavailable", k.error);
   let r;
-  try { r = (await connect.test({ ...(k.key ? { key: k.key } : {}) })) || {}; }
-  catch (e) { r = { state: "failed", reason: ERROR_CODES[e?.code] ?? "the test of the connector did not end" }; }
+  try {
+    r = (await connect.test({ ...(k.key ? { key: k.key } : {}) })) || {};
+  } catch (e) {
+    r = { state: "failed", reason: ERROR_CODES[e?.code] ?? "the test of the connector did not end" };
+  }
   const state = r.state === "connected" ? "connected" : "failed";
   const reason = state === "failed" ? String(r.reason || "the connector did not accept the key") : null;
   const at = now().toISOString();
   const entry = { ...(doc[id] || {}), test: { state, ...(reason ? { reason } : {}), at } };
-  if (typed && state === "connected") Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at });
+  if (typed && state === "connected")
+    Object.assign(entry, { box: seal(secret, id, typed), last4: last4(typed), by, at });
   await writeEntry(db, id, entry, by);
   /* the accepted key reaches every function of the connector now, with no restart: the registry makes it again with that key
      (a dynamic import: the registry reads typedKeyOf above at start) */
-  if (typed && state === "connected") { const { reloadConnector } = await import("../../../connectors/registry.mjs"); await reloadConnector(kind, name, { key: typed, connectors }); }
-  const kept = typed ? (state === "connected" ? { source: "typed", last4: last4(typed) } : await shownKey(db, kind, name, env)) : { source: k.source, last4: k.source === "typed" ? doc[id]?.last4 ?? null : null };
+  if (typed && state === "connected") {
+    const { reloadConnector } = await import("../../../connectors/registry.mjs");
+    await reloadConnector(kind, name, { key: typed, connectors });
+  }
+  const kept = typed
+    ? state === "connected"
+      ? { source: "typed", last4: last4(typed) }
+      : await shownKey(db, kind, name, env)
+    : { source: k.source, last4: k.source === "typed" ? (doc[id]?.last4 ?? null) : null };
   return { state, ...(reason ? { reason } : {}), ...kept };
 }
 async function shownKey(db, kind, name, env) {
-  const doc = await readDoc(db), k = await connectorKey(db, kind, name, { env, doc });
-  return { source: k.source, last4: k.source === "typed" ? doc[idOf(kind, name)]?.last4 ?? null : null };
+  const doc = await readDoc(db),
+    k = await connectorKey(db, kind, name, { env, doc });
+  return { source: k.source, last4: k.source === "typed" ? (doc[idOf(kind, name)]?.last4 ?? null) : null };
 }

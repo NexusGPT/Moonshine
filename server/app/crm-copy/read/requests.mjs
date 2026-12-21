@@ -5,8 +5,8 @@ import { Invalid, wordsOf } from "./common.mjs";
 // Same bounded identifiers as needKey and personKey in the CRM contract.
 const NEED = /^opportunity:([A-Za-z0-9_-]{1,40})$/;
 const PERSON = /^(candidate|resource):[A-Za-z0-9_-]{1,40}$/;
-const isObject = (b) => b && typeof b === "object" && !Array.isArray(b);
-const none = (v) => v === undefined || v === null;
+const isObject = b => b && typeof b === "object" && !Array.isArray(b);
+const none = v => v === undefined || v === null;
 
 function text(b, field, max) {
   if (none(b[field])) return null;
@@ -16,25 +16,30 @@ function text(b, field, max) {
 }
 function whole(b, field, min, max, dflt) {
   if (none(b[field])) return dflt;
-  if (!Number.isInteger(b[field]) || b[field] < min || b[field] > max) throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
+  if (!Number.isInteger(b[field]) || b[field] < min || b[field] > max)
+    throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
   return b[field];
 }
 function choice(b, field, values, dflt) {
   if (none(b[field])) return dflt;
-  if (!values.includes(b[field])) throw new Invalid(field, `${field} is ${values.map((v) => `"${v}"`).join(", ")}`);
+  if (!values.includes(b[field])) throw new Invalid(field, `${field} is ${values.map(v => `"${v}"`).join(", ")}`);
   return b[field];
 }
 function list(b, field, max, item) {
   if (none(b[field])) return [];
   if (!Array.isArray(b[field])) throw new Invalid(field, `${field} is a list`);
   if (b[field].length > max) throw new Invalid(field, `${field} holds at most ${max} items`);
-  return b[field].map((v) => item(v, field));
+  return b[field].map(v => item(v, field));
 }
-const textItem = (max) => (v, field) => {
-  if (typeof v !== "string" || v.trim() === "" || v.length > max) throw new Invalid(field, `each item of ${field} is a text of 1 to ${max} characters`);
+const textItem = max => (v, field) => {
+  if (typeof v !== "string" || v.trim() === "" || v.length > max)
+    throw new Invalid(field, `each item of ${field} is a text of 1 to ${max} characters`);
   return v.trim();
 };
-const intItem = (v, field) => { if (!Number.isInteger(v)) throw new Invalid(field, `each item of ${field} is a whole number`); return v; };
+const intItem = (v, field) => {
+  if (!Number.isInteger(v)) throw new Invalid(field, `each item of ${field} is a whole number`);
+  return v;
+};
 const flag = (b, field) => {
   if (none(b[field])) return false;
   if (typeof b[field] !== "boolean") throw new Invalid(field, `${field} is true or false`);
@@ -53,9 +58,11 @@ export function parsePeople(body) {
   const q = text(b, "q", 200);
   const words = wordsOf(q);
   const sortAsked = choice(b, "sort", PEOPLE_SORTS, null);
-  const sort = sortAsked === "relevance" && !words.length ? "updated" : sortAsked ?? (words.length ? "relevance" : "updated");
+  const sort =
+    sortAsked === "relevance" && !words.length ? "updated" : (sortAsked ?? (words.length ? "relevance" : "updated"));
   return {
-    q, words,
+    q,
+    words,
     view: choice(b, "view", PEOPLE_VIEWS, "all"),
     withinDays: whole(b, "withinDays", 1, 365, 60),
     kind: choice(b, "kind", ["candidate", "consultant"], null),
@@ -63,7 +70,7 @@ export function parsePeople(body) {
     skills: list(b, "skills", 10, textItem(60)),
     towns: list(b, "towns", 10, textItem(100)),
     owners: list(b, "owners", 10, textItem(40)),
-    clients: list(b, "clients", 10, textItem(40)).map((c) => c.replace(/^company:/, "")),
+    clients: list(b, "clients", 10, textItem(40)).map(c => c.replace(/^company:/, "")),
     ids: list(b, "ids", 200, textItem(60)),
     exceptIds: list(b, "exceptIds", 500, textItem(60)),
     minYears: whole(b, "minYears", 0, 100, null),
@@ -73,9 +80,12 @@ export function parsePeople(body) {
     dir: choice(b, "dir", ["asc", "desc"], DESC_FIRST.has(sort) ? "desc" : "asc"),
     offset: whole(b, "offset", 0, 1000000, 0),
     limit: whole(b, "limit", 0, 200, 50),
-    facets: list(b, "facets", 4, (v, f) => { if (!FACETS.includes(v)) throw new Invalid(f, `each item of facets is one of ${FACETS.join(", ")}`); return v; }),
+    facets: list(b, "facets", 4, (v, f) => {
+      if (!FACETS.includes(v)) throw new Invalid(f, `each item of facets is one of ${FACETS.join(", ")}`);
+      return v;
+    }),
     facetQ: text(b, "facetQ", 60),
-    counts: flag(b, "counts"),
+    counts: flag(b, "counts")
   };
 }
 
@@ -88,14 +98,19 @@ export function parseClients(body) {
   const q = text(b, "q", 200);
   const sort = choice(b, "sort", CLIENT_SORTS, "name");
   return {
-    q, words: wordsOf(q), sort,
+    q,
+    words: wordsOf(q),
+    sort,
     dir: choice(b, "dir", ["asc", "desc"], sort === "name" || sort === "relationship" ? "asc" : "desc"),
-    levels: list(b, "levels", 5, (v, f) => { if (!LEVELS.includes(v)) throw new Invalid(f, `each item of levels is one of ${LEVELS.join(", ")}`); return v; }),
+    levels: list(b, "levels", 5, (v, f) => {
+      if (!LEVELS.includes(v)) throw new Invalid(f, `each item of levels is one of ${LEVELS.join(", ")}`);
+      return v;
+    }),
     states: list(b, "states", 20, intItem),
     owners: list(b, "owners", 10, textItem(40)),
     withOpenNeeds: flag(b, "withOpenNeeds"),
     offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 1, 200, 50),
+    limit: whole(b, "limit", 1, 200, 50)
   };
 }
 
@@ -119,11 +134,15 @@ export function parseOpenRequests(body) {
     return m[1];
   });
   return {
-    q, words: wordsOf(q), client, sort, exclude,
+    q,
+    words: wordsOf(q),
+    client,
+    sort,
+    exclude,
     open: none(b.open) ? true : flag(b, "open"),
     dir: choice(b, "dir", ["asc", "desc"], sort === "received" ? "desc" : "asc"),
     offset: whole(b, "offset", 0, 1000000, 0),
-    limit: whole(b, "limit", 1, 200, 50),
+    limit: whole(b, "limit", 1, 200, 50)
   };
 }
 
@@ -136,7 +155,8 @@ export function parseRequestId(query) {
 
 /** "candidate:12" | "resource:12" -> the id; else Invalid("id"). */
 export function parsePersonId(raw) {
-  if (typeof raw !== "string" || !PERSON.test(raw)) throw new Invalid("id", "id is candidate:<CRM id> or resource:<CRM id>");
+  if (typeof raw !== "string" || !PERSON.test(raw))
+    throw new Invalid("id", "id is candidate:<CRM id> or resource:<CRM id>");
   return raw;
 }
 /** A client's id as the copy gives it: "company:" and the CRM's own id of the client (a number, or a word of letters, digits, "-", "_" and "."
@@ -144,7 +164,8 @@ export function parsePersonId(raw) {
 export const CLIENT_ID = /^company:([A-Za-z0-9][A-Za-z0-9._-]{0,79})$/;
 /** ?id=company:<CRM id> or ?name=<text> -> { id } | { name } (the CRM id without its prefix). */
 export function parseClientKey(query) {
-  const id = query.get("id"), name = query.get("name");
+  const id = query.get("id"),
+    name = query.get("name");
   if (id !== null) {
     const m = CLIENT_ID.exec(id);
     if (!m) throw new Invalid("id", "id is company:<CRM id>");
@@ -162,7 +183,8 @@ export function parsePart(query, dflt) {
   const n = (field, min, max, d) => {
     const v = query.get(field);
     if (v === null) return d;
-    if (!/^\d{1,7}$/.test(v) || Number(v) < min || Number(v) > max) throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
+    if (!/^\d{1,7}$/.test(v) || Number(v) < min || Number(v) > max)
+      throw new Invalid(field, `${field} is a whole number from ${min} to ${max}`);
     return Number(v);
   };
   return { id: key.id, offset: n("offset", 0, 1000000, 0), limit: n("limit", 1, 200, dflt) };

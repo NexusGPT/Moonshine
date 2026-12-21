@@ -16,14 +16,27 @@ function personOf(row) {
 /** The reason: CRM sends { typeOf, detail }; typeOf is 0 with no reason and 1 to 4 for the two declines (its label is in POSITIONING_REASON), detail is nearly always empty.
     Stored as text: the number when it is over 0, else the detail when filled, else null. A bare value (not an object) is kept as text. */
 function reasonOf(r) {
-  if (r && typeof r === "object") { const n = int(r.typeOf); return n !== null && n > 0 ? String(n) : text(r.detail); }
+  if (r && typeof r === "object") {
+    const n = int(r.typeOf);
+    return n !== null && n > 0 ? String(n) : text(r.detail);
+  }
   return text(r);
 }
 
 export function mapPositioningList(row) {
   const a = attrsOf(row);
   return {
-    crm_id: idOf(row), person_id: personOf(row), opportunity_id: relId(row, "opportunity"), state: int(a.state), state_reason: reasonOf(a.stateReason), start_date: isoDay(a.startDate), end_date: isoDay(a.endDate),
-    comments: text(a.informationComments) ?? text(a.comments), created_by: relId(row, "createdBy"), crm_created_at: isoTs(a.creationDate), crm_updated_at: isoTs(a.updateDate) ?? isoTs(a.creationDate), raw: row,
+    crm_id: idOf(row),
+    person_id: personOf(row),
+    opportunity_id: relId(row, "opportunity"),
+    state: int(a.state),
+    state_reason: reasonOf(a.stateReason),
+    start_date: isoDay(a.startDate),
+    end_date: isoDay(a.endDate),
+    comments: text(a.informationComments) ?? text(a.comments),
+    created_by: relId(row, "createdBy"),
+    crm_created_at: isoTs(a.creationDate),
+    crm_updated_at: isoTs(a.updateDate) ?? isoTs(a.creationDate),
+    raw: row
   };
 }

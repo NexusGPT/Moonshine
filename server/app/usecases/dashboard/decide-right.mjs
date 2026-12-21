@@ -10,6 +10,6 @@ export function decideRight(me, owner) {
   if (owner.id === me.member.id) return { allowed: true };
   return {
     allowed: false,
-    reason: `Only ${owner.name}, who follows this person, or a partner can decide for the team.`,
+    reason: `Only ${owner.name}, who follows this person, or a partner can decide for the team.`
   };
 }

@@ -14,13 +14,25 @@ export async function readNeedsScreen({ db, memberId, scope }) {
   const { rows } = await db.query(NEEDS_SQL, [memberId, scope]);
   return {
     scope,
-    needs: rows.map((r) => {
+    needs: rows.map(r => {
       const h = needHeadOf(r);
       return {
-        id: h.id, title: h.title, client: h.client, unit: h.unit, teamName: h.teamName, status: h.status,
-        deadline: h.deadline, owners: r.owners, mine: r.ownerMemberId === memberId, found: r.found, kept: r.kept,
-        stageCounts: stageCountsOf(r.stageCounts), campaign: r.campaign ?? null, createdAt: h.createdAt, sample: h.sample,
+        id: h.id,
+        title: h.title,
+        client: h.client,
+        unit: h.unit,
+        teamName: h.teamName,
+        status: h.status,
+        deadline: h.deadline,
+        owners: r.owners,
+        mine: r.ownerMemberId === memberId,
+        found: r.found,
+        kept: r.kept,
+        stageCounts: stageCountsOf(r.stageCounts),
+        campaign: r.campaign ?? null,
+        createdAt: h.createdAt,
+        sample: h.sample
       };
-    }),
+    })
   };
 }

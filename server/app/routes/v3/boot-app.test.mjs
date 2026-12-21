@@ -20,11 +20,27 @@ const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../../..");
 const SERVER = path.join(ROOT, "server/server.mjs");
-let name, child, base, port, out = "", cookie;
+let name,
+  child,
+  base,
+  port,
+  out = "",
+  cookie;
 
-const freePort = () => new Promise((ok) => { const s = net.createServer(); s.listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => ok(p)); }); });
-const get = async (p, headers = {}) => { const r = await fetch(base + p, { headers }); return { status: r.status, body: await r.json() }; };
-const describing = async (since) => (await get(`/api/test-hooks/journal?since=${since}`)).body.calls.filter((c) => c.fn === "views" || c.fn === "channels");
+const freePort = () =>
+  new Promise(ok => {
+    const s = net.createServer();
+    s.listen(0, "127.0.0.1", () => {
+      const p = s.address().port;
+      s.close(() => ok(p));
+    });
+  });
+const get = async (p, headers = {}) => {
+  const r = await fetch(base + p, { headers });
+  return { status: r.status, body: await r.json() };
+};
+const describing = async since =>
+  (await get(`/api/test-hooks/journal?since=${since}`)).body.calls.filter(c => c.fn === "views" || c.fn === "channels");
 const seqNow = async () => (await get("/api/test-hooks")).body.seq;
 
 before(async () => {
@@ -39,20 +55,39 @@ before(async () => {
   port = await freePort();
   base = `http://127.0.0.1:${port}`;
   const env = { ...process.env, PORT: String(port), DATABASE_URL: u.toString(), MOONSHINE_TEST_HOOKS: "1" };
-  for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_SETTINGS", "NODE_ENV", "BETTER_AUTH_URL", "CRM_MODE"]) delete env[k];
+  for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_SETTINGS", "NODE_ENV", "BETTER_AUTH_URL", "CRM_MODE"])
+    delete env[k];
   child = spawn(process.execPath, [SERVER], { cwd: ROOT, env });
-  child.stdout.on("data", (d) => { out += d; });
-  child.stderr.on("data", (d) => { out += d; });
+  child.stdout.on("data", d => {
+    out += d;
+  });
+  child.stderr.on("data", d => {
+    out += d;
+  });
   const t0 = Date.now();
-  while (!out.includes(` on :${port}`) && Date.now() - t0 < 60_000 && child.exitCode === null) await new Promise((r) => setTimeout(r, 200));
+  while (!out.includes(` on :${port}`) && Date.now() - t0 < 60_000 && child.exitCode === null)
+    await new Promise(r => setTimeout(r, 200));
   assert.ok(out.includes(` on :${port}`), out.slice(-2000));
-  const up = await fetch(`${base}/api/auth/sign-up/email`, { method: "POST", headers: { origin: base, "content-type": "application/json" }, body: JSON.stringify({ email: "lena.boot@example.com", password: "Invented-pass-8820!", name: "Lena Boot" }) });
+  const up = await fetch(`${base}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: { origin: base, "content-type": "application/json" },
+    body: JSON.stringify({ email: "lena.boot@example.com", password: "Invented-pass-8820!", name: "Lena Boot" })
+  });
   assert.equal(up.status, 200, await up.text());
-  cookie = up.headers.getSetCookie().map((s) => s.split(";")[0]).find((p) => /session_token=/.test(p));
+  cookie = up.headers
+    .getSetCookie()
+    .map(s => s.split(";")[0])
+    .find(p => /session_token=/.test(p));
 });
 
 after(async () => {
-  if (child && child.exitCode === null) { child.kill("SIGTERM"); await new Promise((r) => { child.once("exit", r); setTimeout(r, 5000); }); }
+  if (child && child.exitCode === null) {
+    child.kill("SIGTERM");
+    await new Promise(r => {
+      child.once("exit", r);
+      setTimeout(r, 5000);
+    });
+  }
   const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await admin.connect();
   await admin.query(`drop database if exists "${name}" with (force)`);
@@ -62,7 +97,10 @@ after(async () => {
 test("with no session, boot/app answers the settings' words and brand only, with no connector call", async () => {
   const since = await seqNow();
   let last;
-  for (let i = 0; i < 5; i++) { last = await get("/api/v3/boot/app"); assert.equal(last.status, 200); }
+  for (let i = 0; i < 5; i++) {
+    last = await get("/api/v3/boot/app");
+    assert.equal(last.status, 200);
+  }
   assert.deepEqual(await describing(since), [], "connector calls with no session");
   /* F3: the words and the brand only; which CRM, messaging and AI services the installation uses comes only with a session. */
   assert.deepEqual(Object.keys(last.body).sort(), ["brand", "words"], JSON.stringify(last.body).slice(0, 300));
@@ -71,10 +109,17 @@ test("with no session, boot/app answers the settings' words and brand only, with
 test("with a session, the views and the channels are there, and 5 requests make each describing call once", async () => {
   const since = await seqNow();
   let last;
-  for (let i = 0; i < 5; i++) { last = await get("/api/v3/boot/app", { cookie }); assert.equal(last.status, 200); }
+  for (let i = 0; i < 5; i++) {
+    last = await get("/api/v3/boot/app", { cookie });
+    assert.equal(last.status, 200);
+  }
   assert.ok(Array.isArray(last.body.crm?.views), JSON.stringify(last.body).slice(0, 300));
   assert.ok(last.body.connectors?.crm?.label, "with a session: the connectors' names and labels");
   assert.ok(Array.isArray(last.body.messaging?.channels));
   const calls = await describing(since);
-  assert.deepEqual(calls.map((c) => `${c.kind}.${c.fn}`).sort(), ["crm.views", "messaging.channels"], JSON.stringify(calls));
+  assert.deepEqual(
+    calls.map(c => `${c.kind}.${c.fn}`).sort(),
+    ["crm.views", "messaging.channels"],
+    JSON.stringify(calls)
+  );
 });

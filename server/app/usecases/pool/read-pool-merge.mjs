@@ -75,18 +75,19 @@ select jsonb_build_object(
       'undoUntil', ${iso(`at + interval '${MERGE_UNDO_MINUTES} minutes'`)}) from ms)
 ) as data`;
 
-const recordKind = (r) => (r.crmId ? "CRM" : r.profileUrl || r.sources.some((s) => LINKEDIN_KINDS.includes(s)) ? "LinkedIn" : "Moonshine");
-const norm = (s) => (s ?? "").trim().toLowerCase();
+const recordKind = r =>
+  r.crmId ? "CRM" : r.profileUrl || r.sources.some(s => LINKEDIN_KINDS.includes(s)) ? "LinkedIn" : "Moonshine";
+const norm = s => (s ?? "").trim().toLowerCase();
 
 /** The pure part: fact rows, winner and signals from the two raw records. */
 export function buildPair(records, merge) {
-  const left = records.find((r) => r.side === "left");
-  const right = records.find((r) => r.side === "right");
+  const left = records.find(r => r.side === "left");
+  const right = records.find(r => r.side === "right");
   if (!left || !right) return null;
   const crmSide = left.crmId && !right.crmId ? "left" : right.crmId && !left.crmId ? "right" : null;
   const winner = merge && !merge.undone ? (merge.winnerPersonId === left.pid ? "left" : "right") : crmSide;
   const kept = new Set(merge?.factsKept ?? []);
-  const facts = MERGE_FACTS.map((fact) => {
+  const facts = MERGE_FACTS.map(fact => {
     const l = left[fact] ?? null;
     const r = right[fact] ?? null;
     const same = norm(fact === "name" ? left.nkey : l) === norm(fact === "name" ? right.nkey : r);
@@ -98,23 +99,54 @@ export function buildPair(records, merge) {
     else if (kept.has(fact)) keep = other;
     else if ((base === "left" ? l : r) === null && (other === "left" ? l : r) !== null) keep = other;
     const kr = keep === "left" ? left : right;
-    return { fact, left: l, right: r, same, choice: !same && !crmLocked, keep, from: l === null && r === null ? null : recordKind(kr) };
+    return {
+      fact,
+      left: l,
+      right: r,
+      same,
+      choice: !same && !crmLocked,
+      keep,
+      from: l === null && r === null ? null : recordKind(kr)
+    };
   });
-  const commonEmployer = left.employers.length && right.employers.length
-    ? left.employers.some((c) => right.employers.map(norm).includes(norm(c))) : null;
+  const commonEmployer =
+    left.employers.length && right.employers.length
+      ? left.employers.some(c => right.employers.map(norm).includes(norm(c)))
+      : null;
   const signals = [
     { signal: "name", match: left.nkey === right.nkey },
     { signal: "town", match: left.city && right.city ? norm(left.city) === norm(right.city) : null },
     { signal: "employers", match: commonEmployer },
-    { signal: "phone", match: null },
+    { signal: "phone", match: null }
   ];
-  const rec = (r) => ({ ref: { kind: r.kind, id: r.id }, personId: r.personId, record: recordKind(r), sources: r.sources, fetchedAt: r.fetchedAt, sample: r.sample });
+  const rec = r => ({
+    ref: { kind: r.kind, id: r.id },
+    personId: r.personId,
+    record: recordKind(r),
+    sources: r.sources,
+    fetchedAt: r.fetchedAt,
+    sample: r.sample
+  });
   return {
-    left: rec(left), right: rec(right), winner,
+    left: rec(left),
+    right: rec(right),
+    winner,
     winnerReason: crmSide ? "CRM is the record of truth: its facts stay" : null,
-    facts, signals,
-    merge: merge ? { id: merge.id, winnerPersonId: merge.winnerPersonId, mergedPersonId: merge.mergedPersonId, factsKept: merge.factsKept,
-      by: merge.by, byName: merge.byName, at: merge.at, undone: merge.undone, undoUntil: merge.undoUntil } : null,
+    facts,
+    signals,
+    merge: merge
+      ? {
+          id: merge.id,
+          winnerPersonId: merge.winnerPersonId,
+          mergedPersonId: merge.mergedPersonId,
+          factsKept: merge.factsKept,
+          by: merge.by,
+          byName: merge.byName,
+          at: merge.at,
+          undone: merge.undone,
+          undoUntil: merge.undoUntil
+        }
+      : null
   };
 }
 
@@ -123,7 +155,13 @@ export function buildPair(records, merge) {
  * @param {{ mergeId: string | null, a: { kind: string, id: string } | null, b: { kind: string, id: string } | null }} which
  */
 export async function readPoolMerge(db, { mergeId, a, b }) {
-  const { rows } = await db.query(POOL_MERGE_SQL, [mergeId, a?.kind ?? null, a?.id ?? null, b?.kind ?? null, b?.id ?? null]);
+  const { rows } = await db.query(POOL_MERGE_SQL, [
+    mergeId,
+    a?.kind ?? null,
+    a?.id ?? null,
+    b?.kind ?? null,
+    b?.id ?? null
+  ]);
   const { records, merge } = rows[0].data;
   return { pair: buildPair(records, merge) };
 }

@@ -12,8 +12,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
-const { callFirmNexus } = await import(pathToFileURL(process.env.FIRM_CLIENT_FILE || path.join(ADAPTER, "tool-client.mjs")).href);
-const { callNexus } = await import(pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/client.mjs")).href);
+const { callFirmNexus } = await import(
+  pathToFileURL(process.env.FIRM_CLIENT_FILE || path.join(ADAPTER, "tool-client.mjs")).href
+);
+const { callNexus } = await import(
+  pathToFileURL(path.resolve(ADAPTER, "../../../../_lib/nexus-client/client.mjs")).href
+);
 
 const FIRST = "first-test-key-4c1d";
 const FIRM = "firm-test-key-9b2e";
@@ -23,7 +27,11 @@ const VARS = ["NEXUS_API_KEY", "NEXUS_BASE_URL", "CRM_RELAY_API_KEY", "CRM_RELAY
 function fake() {
   const f = { seen: [], reply: () => ({ status: 200, body: { data: { ok: true } } }) };
   f.server = http.createServer((req, res) => {
-    let raw = ""; req.on("data", (c) => { raw += c; }); req.on("end", () => {
+    let raw = "";
+    req.on("data", c => {
+      raw += c;
+    });
+    req.on("end", () => {
       const seen = { url: req.url, key: req.headers["api-key"] };
       f.seen.push(seen);
       const r = f.reply(seen);
@@ -33,31 +41,54 @@ function fake() {
   });
   return f;
 }
-const listen = (f) => new Promise((ok) => f.server.listen(0, "127.0.0.1", () => { f.url = `http://127.0.0.1:${f.server.address().port}`; ok(); }));
+const listen = f =>
+  new Promise(ok =>
+    f.server.listen(0, "127.0.0.1", () => {
+      f.url = `http://127.0.0.1:${f.server.address().port}`;
+      ok();
+    })
+  );
 let A, B, logs, keep, env;
-before(async () => { A = fake(); B = fake(); await listen(A); await listen(B); });
-after(async () => { await new Promise((ok) => A.server.close(ok)); await new Promise((ok) => B.server.close(ok)); });
+before(async () => {
+  A = fake();
+  B = fake();
+  await listen(A);
+  await listen(B);
+});
+after(async () => {
+  await new Promise(ok => A.server.close(ok));
+  await new Promise(ok => B.server.close(ok));
+});
 beforeEach(() => {
-  A.seen.length = 0; B.seen.length = 0;
+  A.seen.length = 0;
+  B.seen.length = 0;
   A.reply = B.reply = () => ({ status: 200, body: { data: { ok: true } } });
   env = { NEXUS_API_KEY: FIRST, NEXUS_BASE_URL: A.url, CRM_RELAY_API_KEY: FIRM };
   for (const v of VARS) delete process.env[v];
   Object.assign(process.env, env);
   logs = [];
   keep = { error: console.error, log: console.log, warn: console.warn };
-  for (const k of Object.keys(keep)) console[k] = (...a) => { logs.push(a.map(String).join(" ")); };
+  for (const k of Object.keys(keep))
+    console[k] = (...a) => {
+      logs.push(a.map(String).join(" "));
+    };
 });
 const restore = () => Object.assign(console, keep);
-const noKey = (text) => ![FIRST, FIRM, FIRM_FROM_FILE].some((k) => String(text).includes(k));
+const noKey = text => ![FIRST, FIRM, FIRM_FROM_FILE].some(k => String(text).includes(k));
 
 test("a call through the firm client carries the firm's key; a call through callNexus carries the first key", async () => {
   try {
     await callFirmNexus("/probe", { method: "GET" });
     await callNexus("/probe", { method: "GET" });
     await callFirmNexus("/probe", { method: "GET" });
-  } finally { restore(); }
-  assert.deepEqual(A.seen.map((s) => s.key), [FIRM, FIRST, FIRM]);
-  assert.ok(A.seen.every((s) => s.url === "/api/public/v1/probe"));
+  } finally {
+    restore();
+  }
+  assert.deepEqual(
+    A.seen.map(s => s.key),
+    [FIRM, FIRST, FIRM]
+  );
+  assert.ok(A.seen.every(s => s.url === "/api/public/v1/probe"));
 });
 
 test("the firm key comes from the file named by CRM_RELAY_KEY_FILE, read at call time and trimmed", async () => {
@@ -66,14 +97,22 @@ test("the firm key comes from the file named by CRM_RELAY_KEY_FILE, read at call
   writeFileSync(file, `  ${FIRM_FROM_FILE}\n`);
   delete process.env.CRM_RELAY_API_KEY;
   process.env.CRM_RELAY_KEY_FILE = file;
-  try { await callFirmNexus("/probe", { method: "GET" }); } finally { restore(); }
+  try {
+    await callFirmNexus("/probe", { method: "GET" });
+  } finally {
+    restore();
+  }
   assert.equal(A.seen[0].key, FIRM_FROM_FILE);
   assert.ok(logs.every(noKey));
 });
 
 test("the variable wins over the file", async () => {
   process.env.CRM_RELAY_KEY_FILE = "/nonexistent/firm.key";
-  try { await callFirmNexus("/probe", { method: "GET" }); } finally { restore(); }
+  try {
+    await callFirmNexus("/probe", { method: "GET" });
+  } finally {
+    restore();
+  }
   assert.equal(A.seen[0].key, FIRM);
 });
 
@@ -82,15 +121,29 @@ test("CRM_RELAY_BASE_URL sends the firm call to its own address; callNexus stays
   try {
     await callFirmNexus("/probe", { method: "GET" });
     await callNexus("/probe", { method: "GET" });
-  } finally { restore(); }
-  assert.deepEqual(B.seen.map((s) => s.key), [FIRM]);
-  assert.deepEqual(A.seen.map((s) => s.key), [FIRST]);
+  } finally {
+    restore();
+  }
+  assert.deepEqual(
+    B.seen.map(s => s.key),
+    [FIRM]
+  );
+  assert.deepEqual(
+    A.seen.map(s => s.key),
+    [FIRST]
+  );
 });
 
 test("neither variable set: a clear 'not set up' error, and no request", async () => {
   delete process.env.CRM_RELAY_API_KEY;
   let err;
-  try { await callFirmNexus("/probe", { method: "GET" }); } catch (e) { err = e; } finally { restore(); }
+  try {
+    await callFirmNexus("/probe", { method: "GET" });
+  } catch (e) {
+    err = e;
+  } finally {
+    restore();
+  }
   assert.ok(err, "the call did not fail");
   assert.equal(err.code, "unavailable");
   assert.match(err.message, /firm's Nexus is not set up/);
@@ -102,7 +155,13 @@ test("a key file that cannot be read: 'not set up', no request, no path content 
   delete process.env.CRM_RELAY_API_KEY;
   process.env.CRM_RELAY_KEY_FILE = "/nonexistent/firm.key";
   let err;
-  try { await callFirmNexus("/probe", { method: "GET" }); } catch (e) { err = e; } finally { restore(); }
+  try {
+    await callFirmNexus("/probe", { method: "GET" });
+  } catch (e) {
+    err = e;
+  } finally {
+    restore();
+  }
   assert.equal(err?.code, "unavailable");
   assert.match(err.message, /not set up/);
   assert.equal(A.seen.length, 0);
@@ -113,12 +172,22 @@ test("neither key reaches a log line or an error text, when Nexus echoes both", 
   A.reply = echo;
   const errors = [];
   try {
-    for (const call of [() => callFirmNexus("/probe", { method: "GET" }), () => callNexus("/probe", { method: "GET" })]) {
-      try { await call(); } catch (e) { errors.push(String(e.message)); }
+    for (const call of [
+      () => callFirmNexus("/probe", { method: "GET" }),
+      () => callNexus("/probe", { method: "GET" })
+    ]) {
+      try {
+        await call();
+      } catch (e) {
+        errors.push(String(e.message));
+      }
     }
-  } finally { restore(); }
+  } finally {
+    restore();
+  }
   assert.equal(errors.length, 2);
   assert.ok(logs.length >= 2, "the failures are logged");
-  for (const l of logs) assert.ok(noKey(l), `a key is in the log line: ${l.replace(FIRST, "<first>").replace(FIRM, "<firm>")}`);
+  for (const l of logs)
+    assert.ok(noKey(l), `a key is in the log line: ${l.replace(FIRST, "<first>").replace(FIRM, "<firm>")}`);
   for (const e of errors) assert.ok(noKey(e), "a key is in an error text");
 });

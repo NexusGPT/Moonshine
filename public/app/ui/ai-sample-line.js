@@ -11,14 +11,17 @@
 (function (root) {
   "use strict";
   const doc = root.document;
-  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const isSample = (a) => a === true || !!(a && typeof a === "object" && a.sample === true);
+  const esc = s =>
+    String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const isSample = a => a === true || !!(a && typeof a === "object" && a.sample === true);
   const words = () => (root.AiBadge && root.AiBadge.SAMPLE_LINE) || "";
   if (doc && !doc.getElementById("ai-sample-line-style")) {
-    const st = doc.createElement("style"); st.id = "ai-sample-line-style";
-    st.textContent = ".ai-sample-line{display:flex;align-items:baseline;gap:8px;margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--sub,#5b616b);font-weight:400}"
-      + ".ai-sample-line a{color:var(--text,#17191c);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line,#e6e8ec);white-space:nowrap;cursor:pointer}"
-      + ".ai-sample-line a:hover{border-color:currentColor}.ai-sample-line a:focus-visible{outline:2px solid var(--ink,#141414);outline-offset:2px;border-radius:3px}";
+    const st = doc.createElement("style");
+    st.id = "ai-sample-line-style";
+    st.textContent =
+      ".ai-sample-line{display:flex;align-items:baseline;gap:8px;margin:6px 0 0;font-size:12px;line-height:1.45;color:var(--sub,#5b616b);font-weight:400}" +
+      ".ai-sample-line a{color:var(--text,#17191c);font-weight:600;text-decoration:none;border-bottom:1px solid var(--line,#e6e8ec);white-space:nowrap;cursor:pointer}" +
+      ".ai-sample-line a:hover{border-color:currentColor}.ai-sample-line a:focus-visible{outline:2px solid var(--ink,#141414);outline-offset:2px;border-radius:3px}";
     (doc.head || doc.documentElement).appendChild(st);
   }
   function html(answer) {

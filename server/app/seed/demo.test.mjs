@@ -36,19 +36,25 @@ let scratchUrl;
 let db;
 
 async function tables() {
-  return (await db.query("select tablename from pg_tables where schemaname = 'public' and tablename <> 'app_migration' order by 1")).rows.map((r) => r.tablename);
+  return (
+    await db.query(
+      "select tablename from pg_tables where schemaname = 'public' and tablename <> 'app_migration' order by 1"
+    )
+  ).rows.map(r => r.tablename);
 }
 /** Every row of every Moonshine table as JSON text, keyed `table:id` (a table without an id column,
     such as `app_state` and the `crm_*` copy tables the database steps create, is keyed by the row itself). */
 async function fullSnapshot() {
   const out = new Map();
   for (const t of await tables()) {
-    for (const r of (await db.query(`select to_jsonb(x)->>'id' as id, to_jsonb(x)::text as j from "${t}" x`)).rows) out.set(`${t}:${r.id ?? r.j}`, r.j);
+    for (const r of (await db.query(`select to_jsonb(x)->>'id' as id, to_jsonb(x)::text as j from "${t}" x`)).rows)
+      out.set(`${t}:${r.id ?? r.j}`, r.j);
   }
   return out;
 }
 const total = async () => [...(await fullSnapshot()).keys()].length;
-const identityOf = async (id) => (await db.query("select identity from member where id = $1", [id])).rows[0]?.nexusIdentity;
+const identityOf = async id =>
+  (await db.query("select identity from member where id = $1", [id])).rows[0]?.nexusIdentity;
 const demoRun = (url, extra = {}) => {
   const env = { ...process.env, DATABASE_URL: url, ...extra };
   delete env.APP_TWIN;
@@ -56,7 +62,7 @@ const demoRun = (url, extra = {}) => {
   const r = spawnSync(process.execPath, [SEED_RUN, "demo"], { env, encoding: "utf8" });
   return { code: r.status, text: `${r.stdout}${r.stderr}` };
 };
-const addedOf = (text) => Number((text.match(/demo added: (\d+) rows/) ?? [])[1]);
+const addedOf = text => Number((text.match(/demo added: (\d+) rows/) ?? [])[1]);
 
 describe("Moonshine seed: state demo and its additive door", () => {
   before(async () => {
@@ -66,7 +72,10 @@ describe("Moonshine seed: state demo and its additive door", () => {
     scratch = await testScratchDb({ adminUrl, prefix: "zz_seed_demo_" });
     scratchName = scratch.name;
     scratchUrl = scratch.url;
-    const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: scratchUrl }, encoding: "utf8" });
+    const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+      env: { ...process.env, DATABASE_URL: scratchUrl },
+      encoding: "utf8"
+    });
     assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
     db = createDatabase({ connectionString: scratchUrl, applicationName: "app-seed-demo-test" });
     await loadState("base", { db, env: { APP_TWIN: "1" } });
@@ -91,15 +100,22 @@ describe("Moonshine seed: state demo and its additive door", () => {
       else if (after.get(key) !== j) {
         const a = JSON.parse(after.get(key));
         const b = JSON.parse(j);
-        const sameButIdentity = key === `member:${DEMO_PERSON}` && JSON.stringify({ ...a, identity: null }) === JSON.stringify({ ...b, identity: null });
+        const sameButIdentity =
+          key === `member:${DEMO_PERSON}` &&
+          JSON.stringify({ ...a, identity: null }) === JSON.stringify({ ...b, identity: null });
         if (!sameButIdentity) changed.push(`${key} changed`);
       }
     }
     assert.deepEqual(changed, [], "a base row changed");
-    const demoOnly = Object.values(prepareRows(buildState("demo", new Date())).counts).reduce((a, b) => a + b, 0) - before.size;
+    const demoOnly =
+      Object.values(prepareRows(buildState("demo", new Date())).counts).reduce((a, b) => a + b, 0) - before.size;
     assert.equal(after.size - before.size, demoOnly);
     assert.equal(addedOf(r.text), demoOnly);
-    assert.equal((await db.query("select count(*)::int as n from need where client_id = 'client-hollisant'")).rows[0].n, 1, "a second Hollisant need");
+    assert.equal(
+      (await db.query("select count(*)::int as n from need where client_id = 'client-hollisant'")).rows[0].n,
+      1,
+      "a second Hollisant need"
+    );
   });
 
   it("T2 a second run inserts 0 rows", async () => {
@@ -131,8 +147,13 @@ describe("Moonshine seed: state demo and its additive door", () => {
   });
 
   it("T4a every row of the database and of the state is sample", async () => {
-    for (const [record, value] of buildState("demo", new Date())) assert.equal(value.sample, true, `${record} ${value.id} not sample`);
-    const withSample = (await db.query("select table_name from information_schema.columns where table_schema = 'public' and column_name = 'sample'")).rows.map((r) => r.tableName);
+    for (const [record, value] of buildState("demo", new Date()))
+      assert.equal(value.sample, true, `${record} ${value.id} not sample`);
+    const withSample = (
+      await db.query(
+        "select table_name from information_schema.columns where table_schema = 'public' and column_name = 'sample'"
+      )
+    ).rows.map(r => r.tableName);
     assert.ok(withSample.length > 30);
     for (const t of withSample) {
       const n = (await db.query(`select count(*)::int as n from "${t}" where sample is distinct from true`)).rows[0].n;
@@ -140,7 +161,9 @@ describe("Moonshine seed: state demo and its additive door", () => {
     }
   });
 
-  it("T4b the name scan finds 0 real names in the seed (with the demo state)", { skip: process.env.APP_NAME_LIST ? false : "APP_NAME_LIST is not set" }, () => {
+  it("T4b the name scan finds 0 real names in the seed (with the demo state)", {
+    skip: process.env.APP_NAME_LIST ? false : "APP_NAME_LIST is not set"
+  }, () => {
     const r = scan({ listPath: process.env.APP_NAME_LIST, root: ROOT });
     const summary = r.lines.at(-1);
     assert.equal(r.code, 0, summary);
@@ -156,17 +179,20 @@ describe("Moonshine seed: state demo and its additive door", () => {
     assert.equal(p.team.partnerId, DEMO_PERSON);
     const me = { member: p.member, team: p.team, role: p.role };
     const home = await readHome({ db, me, now });
-    const stages = home.stageCounts.filter((s) => s.count > 0).length;
+    const stages = home.stageCounts.filter(s => s.count > 0).length;
     assert.ok(stages >= 5, `home: ${stages} stages above 0`);
     assert.ok(home.stuck >= 3 || home.stuck?.count >= 3, `home stuck ${JSON.stringify(home.stuck)}`);
     assert.ok(home.newPeople.total >= 3, `home new people ${home.newPeople.total}`);
     assert.ok(home.repliesWaiting >= 1 && home.openNeeds >= 1 && home.unreadAlerts >= 1, JSON.stringify(home));
     assert.ok(home.team !== null, "home has no team part for the partner");
     const board = await readPipeline({ db, me, scope: "me", now, needId: undefined });
-    assert.ok(board.columns.filter((c) => c.count > 0).length >= 5, "pipeline: fewer than 5 stages");
+    assert.ok(board.columns.filter(c => c.count > 0).length >= 5, "pipeline: fewer than 5 stages");
     assert.ok((board.stuck.count ?? board.stuck) >= 3, `pipeline stuck ${JSON.stringify(board.stuck)}`);
     const team = await readPipeline({ db, me, scope: "team", now, needId: undefined });
-    assert.ok(team.needs.length >= 2 || team.columns.some((c) => c.cards.some((x) => x.needId === SECOND_NEED)), "team scope lacks the second need");
+    assert.ok(
+      team.needs.length >= 2 || team.columns.some(c => c.cards.some(x => x.needId === SECOND_NEED)),
+      "team scope lacks the second need"
+    );
     const people = await readPeople(db, { memberId: DEMO_PERSON, needId: SAMPLE_NEED_ID });
     const judged = people.rows.length + people.ruledOut.length;
     assert.ok(judged >= 10, `people: ${judged} judged`);
@@ -175,8 +201,16 @@ describe("Moonshine seed: state demo and its additive door", () => {
     assert.ok(rec.person && rec.row, "candidate: no person or row");
     const t = await readPersonByIdentity(db, `sample-${HOSTED_TEST_MEMBER.id}`);
     assert.equal(t.team.id, "team-delta");
-    assert.equal((await db.query("select count(*)::int as n from need where owner_member_id = $1", [HOSTED_TEST_MEMBER.id])).rows[0].n, 0);
-    assert.equal((await db.query("select count(*)::int as n from pipeline_entry where member_id = $1", [HOSTED_TEST_MEMBER.id])).rows[0].n, 0);
+    assert.equal(
+      (await db.query("select count(*)::int as n from need where owner_member_id = $1", [HOSTED_TEST_MEMBER.id]))
+        .rows[0].n,
+      0
+    );
+    assert.equal(
+      (await db.query("select count(*)::int as n from pipeline_entry where member_id = $1", [HOSTED_TEST_MEMBER.id]))
+        .rows[0].n,
+      0
+    );
   });
 
   it("T6 the remote guard refuses demo without the allow setting, and prints no URL", () => {

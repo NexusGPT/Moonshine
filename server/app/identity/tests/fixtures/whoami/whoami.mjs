@@ -7,10 +7,10 @@ export const routes = [
   {
     method: "GET",
     path: "/api/screens/zz-whoami",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const c = await resolveCaller(ctx);
       if (!c.userId && !c.probeMemberId) return ctx.fail("unauthenticated", "no identity");
       return { userId: c.userId, probeMemberId: c.probeMemberId, via: c.via };
-    },
-  },
+    }
+  }
 ];

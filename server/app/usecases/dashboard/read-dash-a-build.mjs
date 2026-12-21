@@ -22,6 +22,6 @@ export async function readDashABuild({ db, me, scope, now, pick }) {
     charts: [...CHART_TYPES],
     tiles,
     preview,
-    nextPosition: tiles.filter((t) => t.mine).reduce((m, t) => Math.max(m, t.position + 1), 0),
+    nextPosition: tiles.filter(t => t.mine).reduce((m, t) => Math.max(m, t.position + 1), 0)
   };
 }

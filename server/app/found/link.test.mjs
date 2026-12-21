@@ -13,21 +13,45 @@ import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.
 let S;
 /* the caller passes the comparison of the find-similar route (a test file is outside the scan of guard L9) */
 const RULE = { ALLOWED_SQL, matchLinkSql };
-const crm = (id, link, dnc = false) => S.db.query("insert into crm_person (id, kind, crm_id, linkedin_url, do_not_contact) values ($1, 'candidate', $2, $3, $4)", [id, id.split(":")[1], link, dnc]);
+const crm = (id, link, dnc = false) =>
+  S.db.query(
+    "insert into crm_person (id, kind, crm_id, linkedin_url, do_not_contact) values ($1, 'candidate', $2, $3, $4)",
+    [id, id.split(":")[1], link, dnc]
+  );
 
 describe("found store CRM link", () => {
   before(async () => {
     S = await scratch("link");
-    await savePage(S.db, { runId: "run-link-1", vendor: "pdl", people: [1, 2, 3, 4].map((n) => mapPerson(pdlRecord(n))) });
-    await savePage(S.db, { runId: "run-link-2", vendor: "renidly", people: [mapSearchRow(renidlyRow(5)), mapSearchRow(renidlyRow(6, { handle: null }))] });
-    await crm("candidate:901", "https://www.linkedin.com/in/Zorvan-Quillet-1/");           /* the CRM's own link, other case and a slash */
-    await crm("candidate:902", "  ", true);                                                 /* no own link: the link kept from its files, do not contact */
-    await S.db.query("insert into app_state (key, value) values ($1, $2::jsonb)", [`${PREFIX}candidate:902`, JSON.stringify({ url: "https://linkedin.com/in/zorvan-quillet-2", from: "file-zz" })]);
-    await crm("candidate:903", "https://www.linkedin.com/in/vellis-ardon-5?trk=zz", true); /* do not contact, own link */
-    await crm("candidate:904", "https://www.linkedin.com/in/nobody-found-zz");             /* no found person */
-    await crm("candidate:905", null);                                                      /* no link at all */
+    await savePage(S.db, {
+      runId: "run-link-1",
+      vendor: "pdl",
+      people: [1, 2, 3, 4].map(n => mapPerson(pdlRecord(n)))
+    });
+    await savePage(S.db, {
+      runId: "run-link-2",
+      vendor: "renidly",
+      people: [mapSearchRow(renidlyRow(5)), mapSearchRow(renidlyRow(6, { handle: null }))]
+    });
+    await crm(
+      "candidate:901",
+      "https://www.linkedin.com/in/Zorvan-Quillet-1/"
+    ); /* the CRM's own link, other case and a slash */
+    await crm("candidate:902", "  ", true); /* no own link: the link kept from its files, do not contact */
+    await S.db.query("insert into app_state (key, value) values ($1, $2::jsonb)", [
+      `${PREFIX}candidate:902`,
+      JSON.stringify({ url: "https://linkedin.com/in/zorvan-quillet-2", from: "file-zz" })
+    ]);
+    await crm(
+      "candidate:903",
+      "https://www.linkedin.com/in/vellis-ardon-5?trk=zz",
+      true
+    ); /* do not contact, own link */
+    await crm("candidate:904", "https://www.linkedin.com/in/nobody-found-zz"); /* no found person */
+    await crm("candidate:905", null); /* no link at all */
   });
-  after(async () => { if (S) await S.drop(); });
+  after(async () => {
+    if (S) await S.drop();
+  });
 
   it("L1 the comparison is the one of similar.mjs ALLOWED_SQL, matchLinkSql inside", () => {
     const h = crmHandleSql(RULE, true);
@@ -39,15 +63,20 @@ describe("found store CRM link", () => {
 
   it("L2 linked by the CRM's own link and by the kept file link; do not contact is linked and marked; nothing else is touched", async () => {
     const r = await linkCrm(S.db, RULE);
-    const people = r.people.map(({ key, crmPersonId, basis, doNotContact }) => ({ key, crmPersonId, basis, doNotContact })).sort((a, b) => (a.key < b.key ? -1 : 1));
+    const people = r.people
+      .map(({ key, crmPersonId, basis, doNotContact }) => ({ key, crmPersonId, basis, doNotContact }))
+      .sort((a, b) => (a.key < b.key ? -1 : 1));
     assert.deepEqual(people, [
       { key: "li:vellis-ardon-5", crmPersonId: "candidate:903", basis: "crm-link", doNotContact: true },
       { key: "li:zorvan-quillet-1", crmPersonId: "candidate:901", basis: "crm-link", doNotContact: false },
-      { key: "li:zorvan-quillet-2", crmPersonId: "candidate:902", basis: "file-link", doNotContact: true },
+      { key: "li:zorvan-quillet-2", crmPersonId: "candidate:902", basis: "file-link", doNotContact: true }
     ]);
     assert.deepEqual([r.linked, r.changed, r.doNotContact], [3, 3, 2]);
     const rows = (await S.db.query("select key, crm_person_id, crm_link_basis from found_person order by key")).rows;
-    assert.deepEqual(rows.filter((x) => x.crm_person_id).map((x) => x.key), ["li:vellis-ardon-5", "li:zorvan-quillet-1", "li:zorvan-quillet-2"]);
+    assert.deepEqual(
+      rows.filter(x => x.crm_person_id).map(x => x.key),
+      ["li:vellis-ardon-5", "li:zorvan-quillet-1", "li:zorvan-quillet-2"]
+    );
     assert.equal(rows.length, 6);
   });
 
@@ -56,6 +85,16 @@ describe("found store CRM link", () => {
     assert.deepEqual([r.linked, r.changed], [3, 0]);
     await assert.rejects(linkCrm(S.db), /needs ALLOWED_SQL/);
     const bare = await scratch("linkbare", { app: false });
-    try { assert.deepEqual(await linkCrm(bare.db, RULE), { linked: 0, changed: 0, doNotContact: 0, people: [], skipped: "no-crm-copy" }); } finally { await bare.drop(); }
+    try {
+      assert.deepEqual(await linkCrm(bare.db, RULE), {
+        linked: 0,
+        changed: 0,
+        doNotContact: 0,
+        people: [],
+        skipped: "no-crm-copy"
+      });
+    } finally {
+      await bare.drop();
+    }
   });
 });

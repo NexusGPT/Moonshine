@@ -28,26 +28,39 @@ function boot(extraEnv) {
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
   const child = spawn(process.execPath, ["server/server.mjs"], { cwd: REPO, env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
-  child.stdout.on("data", (d) => { log += d; });
-  child.stderr.on("data", (d) => { log += d; });
+  child.stdout.on("data", d => {
+    log += d;
+  });
+  child.stderr.on("data", d => {
+    log += d;
+  });
   const ready = new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error(`no listen line on :${PORT} within 20 s. Log:\n${log}`)), 20_000);
-    const check = () => { if (log.includes(`on :${PORT}`)) { clearTimeout(timer); resolve(); } };
+    const check = () => {
+      if (log.includes(`on :${PORT}`)) {
+        clearTimeout(timer);
+        resolve();
+      }
+    };
     child.stdout.on("data", check);
-    child.on("exit", (code) => { clearTimeout(timer); reject(new Error(`server exited with ${code} before listening. Log:\n${log}`)); });
+    child.on("exit", code => {
+      clearTimeout(timer);
+      reject(new Error(`server exited with ${code} before listening. Log:\n${log}`));
+    });
   });
-  const stop = () => new Promise((resolve) => {
-    if (child.exitCode !== null) return resolve();
-    child.once("exit", resolve);
-    child.kill("SIGTERM");
-  });
+  const stop = () =>
+    new Promise(resolve => {
+      if (child.exitCode !== null) return resolve();
+      child.once("exit", resolve);
+      child.kill("SIGTERM");
+    });
   return { ready, stop, log: () => log, pid: child.pid };
 }
 
 /** Files under the repo (not node_modules, .git, dist) changed after `since`. */
 function filesChangedSince(since) {
   const out = [];
-  const walk = (dir) => {
+  const walk = dir => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       if (["node_modules", ".git", "dist", ".worktrees"].includes(e.name)) continue;
       const p = path.join(dir, e.name);
@@ -62,19 +75,30 @@ function filesChangedSince(since) {
 async function commonChecks(log) {
   const nope = await fetch(`${BASE}/api/no-such-route`);
   assert.equal(nope.status, 404);
-  assert.deepEqual(await nope.json(), { error: { code: "not-found", message: "no route for GET /api/no-such-route", field: null } });
+  assert.deepEqual(await nope.json(), {
+    error: { code: "not-found", message: "no route for GET /api/no-such-route", field: null }
+  });
   // By default one port on 127.0.0.1 (MOONSHINE_LISTEN unset); the three ports of a host only with MOONSHINE_LISTEN=all (test below).
   const text = log();
   assert.match(text, new RegExp(`on :${PORT} \\(127\\.0\\.0\\.1\\)`), `the server must listen on 127.0.0.1:${PORT}`);
   for (const p of [3000, 8080]) {
-    assert.doesNotMatch(text, new RegExp(`on :${p}\\b|port ${p}: EADDRINUSE`), `by default the server must not try port ${p}`);
+    assert.doesNotMatch(
+      text,
+      new RegExp(`on :${p}\\b|port ${p}: EADDRINUSE`),
+      `by default the server must not try port ${p}`
+    );
   }
 }
 
 test("boots with DATABASE_URL unset and reports the database not configured", async () => {
   const since = Date.now();
   // No database is allowed only under the test switch (server.mjs): set here, the start still reports "not configured".
-  const s = boot({ DATABASE_URL: undefined, APP_TWIN: undefined, MOONSHINE_LISTEN: undefined, MOONSHINE_TEST_HOOKS: "1" });
+  const s = boot({
+    DATABASE_URL: undefined,
+    APP_TWIN: undefined,
+    MOONSHINE_LISTEN: undefined,
+    MOONSHINE_TEST_HOOKS: "1"
+  });
   try {
     await s.ready;
     const hz = await fetch(`${BASE}/api/healthz`);
@@ -110,8 +134,11 @@ test("with DATABASE_URL set, GET /api/health runs one statement and answers the 
     assert.match(body.database.now, /Z$/);
     assert.equal(typeof body.database.queryMs, "number");
     const id = h.headers.get("x-app-request-id");
-    await new Promise((r) => setTimeout(r, 100)); // let the log line reach the pipe
-    const lines = s.log().split("\n").filter((l) => l.startsWith(`[sql] req=${id} `));
+    await new Promise(r => setTimeout(r, 100)); // let the log line reach the pipe
+    const lines = s
+      .log()
+      .split("\n")
+      .filter(l => l.startsWith(`[sql] req=${id} `));
     assert.equal(lines.length, 1, `expected one [sql] line for req=${id}, got:\n${lines.join("\n")}`);
     assert.match(lines[0], /select now\(\) as now/);
     await commonChecks(s.log);
@@ -125,11 +152,19 @@ test("with MOONSHINE_LISTEN=all the server says so first, then tries PORT, 3000 
   const s = boot({ DATABASE_URL: undefined, APP_TWIN: undefined, MOONSHINE_LISTEN: "all", MOONSHINE_TEST_HOOKS: "1" });
   try {
     await s.ready;
-    await new Promise((r) => setTimeout(r, 500)); // the lines of the other two ports
+    await new Promise(r => setTimeout(r, 500)); // the lines of the other two ports
     const text = s.log();
-    assert.match(text.split("\n")[0], /LISTENING ON EVERY INTERFACE \(MOONSHINE_LISTEN=all\)/, "the first line says it");
+    assert.match(
+      text.split("\n")[0],
+      /LISTENING ON EVERY INTERFACE \(MOONSHINE_LISTEN=all\)/,
+      "the first line says it"
+    );
     for (const p of [PORT, 3000, 8080]) {
-      assert.match(text, new RegExp(`on :${p} \\(every interface\\)|port ${p}: EADDRINUSE`), `the server must try port ${p} on every interface`);
+      assert.match(
+        text,
+        new RegExp(`on :${p} \\(every interface\\)|port ${p}: EADDRINUSE`),
+        `the server must try port ${p} on every interface`
+      );
     }
   } finally {
     await s.stop();

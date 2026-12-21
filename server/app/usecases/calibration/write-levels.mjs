@@ -1,6 +1,6 @@
 // Store factor-level rows of one need (inside the caller's transaction) and say what changed.
-import { ID_PREFIX } from './constants.mjs';
-import { newId } from './new-id.mjs';
+import { ID_PREFIX } from "./constants.mjs";
+import { newId } from "./new-id.mjs";
 
 const UPSERT_LEVEL_SQL = `
 insert into factor_level (id, need_id, factor, importance, weight, set_by, sample)
@@ -17,16 +17,30 @@ returning id`;
  * @param {{ needId: string, current: import('./read-need-data.mjs').LevelRow[], wanted: { factor: string, importance: string, weight: number, setBy: string }[], now: Date }} input
  */
 export async function writeLevels(tx, { needId, current, wanted, now }) {
-  const byFactor = new Map(current.map((r) => [r.factor, r]));
+  const byFactor = new Map(current.map(r => [r.factor, r]));
   /** @type {{ record: string, id: string, field: string, before: any, after: any }[]} */
   const changes = [];
   for (const w of wanted) {
     const was = byFactor.get(w.factor);
     if (was && was.importance === w.importance && was.weight === w.weight && was.setBy === w.setBy) continue;
-    const { rows } = await tx.query(UPSERT_LEVEL_SQL, [was?.id ?? newId(ID_PREFIX.level, now), needId, w.factor, w.importance, w.weight, w.setBy]);
+    const { rows } = await tx.query(UPSERT_LEVEL_SQL, [
+      was?.id ?? newId(ID_PREFIX.level, now),
+      needId,
+      w.factor,
+      w.importance,
+      w.weight,
+      w.setBy
+    ]);
     const id = rows[0].id;
-    changes.push({ record: 'factor-level', id, field: 'importance', before: was?.importance ?? null, after: w.importance });
-    if ((was?.setBy ?? null) !== w.setBy) changes.push({ record: 'factor-level', id, field: 'setBy', before: was?.setBy ?? null, after: w.setBy });
+    changes.push({
+      record: "factor-level",
+      id,
+      field: "importance",
+      before: was?.importance ?? null,
+      after: w.importance
+    });
+    if ((was?.setBy ?? null) !== w.setBy)
+      changes.push({ record: "factor-level", id, field: "setBy", before: was?.setBy ?? null, after: w.setBy });
   }
   return changes;
 }

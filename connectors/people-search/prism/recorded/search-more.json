@@ -21,7 +21,13 @@
       "current_title": "Works planner",
       "current_company": "Talmerei",
       "experience": [
-        { "title": "Works planner", "company": "Talmerei", "start_date": "2019-01", "end_date": null, "is_current": true }
+        {
+          "title": "Works planner",
+          "company": "Talmerei",
+          "start_date": "2019-01",
+          "end_date": null,
+          "is_current": true
+        }
       ],
       "education": [],
       "skills": ["Scheduling"],
@@ -44,7 +50,13 @@
       "current_title": "Planning lead",
       "current_company": "Sorrelune",
       "experience": [
-        { "title": "Planning lead", "company": "Sorrelune", "start_date": "2018-05", "end_date": null, "is_current": true }
+        {
+          "title": "Planning lead",
+          "company": "Sorrelune",
+          "start_date": "2018-05",
+          "end_date": null,
+          "is_current": true
+        }
       ],
       "education": [],
       "skills": [],

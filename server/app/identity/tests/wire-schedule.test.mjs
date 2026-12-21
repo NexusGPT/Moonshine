@@ -17,19 +17,39 @@ import createTimer from "../../../../connectors/scheduled-jobs/timer/index.mjs";
 const SECRET = randomBytes(24).toString("hex");
 const JOBS = ["crm-copy", "searches", "sequences"];
 const servers = [];
-let asked = 0, routed = 0;
+let asked = 0,
+  routed = 0;
 const ran = [];
 
 const signIn = {
-  personOf: async () => { asked += 1; return null; },
-  sessionOf: async () => { asked += 1; return null; },
+  personOf: async () => {
+    asked += 1;
+    return null;
+  },
+  sessionOf: async () => {
+    asked += 1;
+    return null;
+  }
 };
-const app = { handle: (req, res) => { routed += 1; res.writeHead(200, { "content-type": "application/json" }); res.end("{}"); } };
+const app = {
+  handle: (req, res) => {
+    routed += 1;
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end("{}");
+  }
+};
 
 async function serve(scheduledJobs) {
-  const handleApi = createRequestHandler({ app, signIn, scheduledJobs, roots: [], productName: "Invented Product", env: { PORT: "1" } });
+  const handleApi = createRequestHandler({
+    app,
+    signIn,
+    scheduledJobs,
+    roots: [],
+    productName: "Invented Product",
+    env: { PORT: "1" }
+  });
   const s = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => s.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => s.listen(0, "127.0.0.1", ok));
   servers.push(s);
   return `http://127.0.0.1:${s.address().port}`;
 }
@@ -38,14 +58,26 @@ let callerBase, timerBase;
 before(async () => {
   useSignIn(signIn, "spy");
   const caller = createCaller({ env: { [SECRET_VAR]: SECRET } });
-  await caller.start({ jobs: JOBS.map((name) => ({ name, everyMinutes: 5 })), run: async (name) => { ran.push(name); return { ok: true }; } });
+  await caller.start({
+    jobs: JOBS.map(name => ({ name, everyMinutes: 5 })),
+    run: async name => {
+      ran.push(name);
+      return { ok: true };
+    }
+  });
   callerBase = await serve(caller);
   timerBase = await serve(createTimer({ env: {}, db: null }));
 });
-after(async () => { for (const s of servers) await new Promise((ok) => s.close(ok)); useSignIn(null); });
+after(async () => {
+  for (const s of servers) await new Promise(ok => s.close(ok));
+  useSignIn(null);
+});
 
 test("the right secret runs the job, with no session and without asking the sign-in", async () => {
-  const r = await fetch(callerBase + "/api/schedule/searches", { method: "POST", headers: { [SECRET_HEADER]: SECRET } });
+  const r = await fetch(callerBase + "/api/schedule/searches", {
+    method: "POST",
+    headers: { [SECRET_HEADER]: SECRET }
+  });
   assert.equal(r.status, 200, await r.clone().text());
   assert.deepEqual(await r.json(), { job: "searches", ok: true });
   assert.deepEqual(ran, ["searches"]);
@@ -54,12 +86,18 @@ test("the right secret runs the job, with no session and without asking the sign
 });
 
 test("a wrong or missing secret is refused and runs nothing; the sign-in is not asked", async () => {
-  const wrong = await fetch(callerBase + "/api/schedule/crm-copy", { method: "POST", headers: { [SECRET_HEADER]: "invented-wrong-secret-0000" } });
+  const wrong = await fetch(callerBase + "/api/schedule/crm-copy", {
+    method: "POST",
+    headers: { [SECRET_HEADER]: "invented-wrong-secret-0000" }
+  });
   assert.equal(wrong.status, 401);
   assert.ok(!(await wrong.text()).includes(SECRET));
   const none = await fetch(callerBase + "/api/schedule/crm-copy", { method: "POST" });
   assert.equal(none.status, 401);
-  const page = await fetch(callerBase + "/api/schedule/crm-copy", { method: "POST", headers: { [SECRET_HEADER]: SECRET, origin: "http://127.0.0.1:1" } });
+  const page = await fetch(callerBase + "/api/schedule/crm-copy", {
+    method: "POST",
+    headers: { [SECRET_HEADER]: SECRET, origin: "http://127.0.0.1:1" }
+  });
   assert.equal(page.status, 403, "a page never starts a job");
   const get = await fetch(callerBase + "/api/schedule/crm-copy", { headers: { [SECRET_HEADER]: SECRET } });
   assert.equal(get.status, 405);
@@ -71,7 +109,10 @@ test("a scheduled-jobs connector with no handler (the timer): the closed-route r
   const r = await fetch(timerBase + "/api/schedule/searches", { method: "POST", headers: { [SECRET_HEADER]: SECRET } });
   assert.equal(r.status, 403, "no page of the app: the origin rule");
   assert.equal(asked, 0);
-  await fetch(timerBase + "/api/schedule/searches", { method: "POST", headers: { [SECRET_HEADER]: SECRET, origin: "http://127.0.0.1:1" } });
+  await fetch(timerBase + "/api/schedule/searches", {
+    method: "POST",
+    headers: { [SECRET_HEADER]: SECRET, origin: "http://127.0.0.1:1" }
+  });
   assert.ok(asked > 0, "from the app's own page: the session rule is asked, as for every closed route");
   assert.deepEqual(ran, ["searches"], "no job ran");
 });

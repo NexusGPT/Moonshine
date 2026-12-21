@@ -28,7 +28,7 @@ export const REQUIRED = [
   "Prove it",
   "Where things are",
   "What it deliberately does NOT do",
-  "What is not built yet",
+  "What is not built yet"
 ];
 const BETWEEN = ["How it is put together", "Make it yours"];
 // Tools a reader has from outside this repository. Their commands are printed, never run, never counted as missing.
@@ -38,7 +38,10 @@ const md = existsSync(FILE) ? readFileSync(FILE, "utf8") : "";
 const pkg = JSON.parse(readFileSync(path.join(ROOT, "package.json"), "utf8"));
 const scripts = pkg.scripts ?? {};
 const results = [];
-const note = (check, ok, line) => { console.log(`${ok ? "  ok  " : "  BAD "} ${check}: ${line}`); if (!ok) results.find((r) => r.check === check).ok = false; };
+const note = (check, ok, line) => {
+  console.log(`${ok ? "  ok  " : "  BAD "} ${check}: ${line}`);
+  if (!ok) results.find(r => r.check === check).ok = false;
+};
 for (const check of ["headings", "commands", "paths", "pictures", "dashes"]) results.push({ check, ok: true });
 
 if (!md) note("headings", false, `no README at ${path.relative(ROOT, FILE) || FILE}`);
@@ -51,13 +54,19 @@ let inFence = false;
 let fenceLang = "";
 for (const l of lines) {
   const f = /^```\s*([a-z]*)/.exec(l);
-  if (f) { inFence = !inFence; fenceLang = inFence ? f[1] : ""; continue; }
-  if (inFence) { if (fenceLang !== "mermaid") codeLines.push(l); } else prose.push(l);
+  if (f) {
+    inFence = !inFence;
+    fenceLang = inFence ? f[1] : "";
+    continue;
+  }
+  if (inFence) {
+    if (fenceLang !== "mermaid") codeLines.push(l);
+  } else prose.push(l);
 }
 const proseText = prose.join("\n");
 
 // 1. headings
-const heads = prose.filter((l) => /^##\s+/.test(l)).map((l) => l.replace(/^##\s+/, "").trim());
+const heads = prose.filter(l => /^##\s+/.test(l)).map(l => l.replace(/^##\s+/, "").trim());
 let last = -1;
 for (const h of REQUIRED) {
   const at = heads.indexOf(h);
@@ -71,7 +80,8 @@ const where = heads.indexOf("Where things are");
 for (const h of BETWEEN) {
   const at = heads.indexOf(h);
   if (at < 0) note("headings", false, `missing "## ${h}"`);
-  else if (!(prove >= 0 && where >= 0 && at > prove && at < where)) note("headings", false, `"## ${h}" is not between "Prove it" and "Where things are"`);
+  else if (!(prove >= 0 && where >= 0 && at > prove && at < where))
+    note("headings", false, `"## ${h}" is not between "Prove it" and "Where things are"`);
   else note("headings", true, `"## ${h}"`);
 }
 
@@ -95,7 +105,7 @@ function checkCommand(c) {
     return [false, `pnpm ${a}: not a known pnpm command here`];
   }
   if (tool === "node") {
-    const file = words.slice(1).find((w) => !w.startsWith("-"));
+    const file = words.slice(1).find(w => !w.startsWith("-"));
     return [Boolean(file) && existsSync(path.join(ROOT, file)), `file ${file}`];
   }
   if (OUTSIDE_TOOLS.includes(tool)) return [true, `outside tool ${tool}, not run`];
@@ -125,7 +135,11 @@ function exists(p) {
   }
   return bases.length > 0;
 }
-const looksLikePath = (s) => !/\s/.test(s) && !/^[a-z]+:\/\//i.test(s) && !s.startsWith("#") && (/\//.test(s) || /^[\w.-]+\.(md|mjs|js|json|yaml|yml|html|png|jpg|txt)$/.test(s) || /^(LICENSE|VERSION)$/.test(s));
+const looksLikePath = s =>
+  !/\s/.test(s) &&
+  !/^[a-z]+:\/\//i.test(s) &&
+  !s.startsWith("#") &&
+  (/\//.test(s) || /^[\w.-]+\.(md|mjs|js|json|yaml|yml|html|png|jpg|txt)$/.test(s) || /^(LICENSE|VERSION)$/.test(s));
 const paths = new Set();
 for (const m of proseText.matchAll(/\]\(([^)\s]+)\)/g)) if (looksLikePath(m[1]) || /\.\w+$/.test(m[1])) paths.add(m[1]);
 for (const m of proseText.matchAll(/`([^`\n]+)`/g)) {
@@ -136,25 +150,51 @@ for (const m of proseText.matchAll(/`([^`\n]+)`/g)) {
 }
 for (const m of proseText.matchAll(/\bsrc="([^"]+)"/g)) paths.add(m[1]);
 if (!paths.size) note("paths", false, "the README names no path");
-for (const p of [...paths].filter((x) => !/^https?:/.test(x))) note("paths", exists(p), p);
+for (const p of [...paths].filter(x => !/^https?:/.test(x))) note("paths", exists(p), p);
 
 // 4. pictures
 const allow = JSON.parse(readFileSync(path.join(ROOT, "scan", "allow-pictures.json"), "utf8")).pictures ?? [];
-const globRe = (g) => new RegExp("^" + g.split("**").map((x) => x.split("*").map((y) => y.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join("[^/]*")).join(".*") + "$");
+const globRe = g =>
+  new RegExp(
+    "^" +
+      g
+        .split("**")
+        .map(x =>
+          x
+            .split("*")
+            .map(y => y.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+            .join("[^/]*")
+        )
+        .join(".*") +
+      "$"
+  );
 const pictures = new Set();
 for (const m of proseText.matchAll(/<img[^>]*\bsrc="([^"]+)"/g)) pictures.add(m[1]);
 for (const m of proseText.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) pictures.add(m[1]);
 for (const p of pictures) {
-  if (/^https?:/.test(p)) { note("pictures", /^https:\/\/img\.shields\.io\/badge\//.test(p), `${p} (an outside picture: only static badges)`); continue; }
+  if (/^https?:/.test(p)) {
+    note("pictures", /^https:\/\/img\.shields\.io\/badge\//.test(p), `${p} (an outside picture: only static badges)`);
+    continue;
+  }
   const rel = p.replace(/^\.\//, "");
-  const onList = allow.some((g) => globRe(g).test(rel));
-  note("pictures", existsSync(path.join(ROOT, rel)) && onList, `${rel} (${existsSync(path.join(ROOT, rel)) ? "exists" : "missing"}, ${onList ? "on the allow list" : "not on the allow list"})`);
+  const onList = allow.some(g => globRe(g).test(rel));
+  note(
+    "pictures",
+    existsSync(path.join(ROOT, rel)) && onList,
+    `${rel} (${existsSync(path.join(ROOT, rel)) ? "exists" : "missing"}, ${onList ? "on the allow list" : "not on the allow list"})`
+  );
 }
 
 // 5. dashes
-lines.forEach((l, i) => { if (/[\u2013\u2014]/.test(l)) note("dashes", false, `line ${i + 1} holds an em or en dash`); });
+lines.forEach((l, i) => {
+  if (/[\u2013\u2014]/.test(l)) note("dashes", false, `line ${i + 1} holds an em or en dash`);
+});
 
 for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"} ${r.check}`);
-const failed = results.filter((r) => !r.ok).length;
-console.log(failed ? `check-readme: ${failed} of ${results.length} checks fail` : `check-readme: all ${results.length} checks pass`);
+const failed = results.filter(r => !r.ok).length;
+console.log(
+  failed
+    ? `check-readme: ${failed} of ${results.length} checks fail`
+    : `check-readme: all ${results.length} checks pass`
+);
 process.exit(failed ? 1 : 0);

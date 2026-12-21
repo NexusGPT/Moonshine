@@ -12,8 +12,8 @@
 
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 
-export const iso = (expr) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
-export const bxlDay = (expr) => `((${expr}) at time zone '${CAMPAIGN_TIME_ZONE}')::date`;
+export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const bxlDay = expr => `((${expr}) at time zone '${CAMPAIGN_TIME_ZONE}')::date`;
 
 export const NEED_TITLE = (n, cl) =>
   `left(btrim(substring(btrim(${n}.client_text) from '^[^\\n]*')), 120) || coalesce(', ' || ${cl}.name, '')`;

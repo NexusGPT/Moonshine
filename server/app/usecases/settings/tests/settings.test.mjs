@@ -5,7 +5,10 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import {
-  settingsReadSchema, settingsAlertsReadSchema, onboardingReadSchema, signinReadSchema,
+  settingsReadSchema,
+  settingsAlertsReadSchema,
+  onboardingReadSchema,
+  signinReadSchema
 } from "../../../../../src/contracts/screens/api-settings.mjs";
 import { actionResultSchema, ALERT_KINDS } from "../../../../../src/contracts/index.mjs";
 import { raiseAlert } from "../index.mjs";
@@ -64,10 +67,13 @@ describe("api-settings", () => {
     const res = actionResultSchema.parse(r.body);
     assert.equal(res.ok, true);
     assert.deepEqual(res.screens, ["settings", "settings-alerts"]);
-    assert.deepEqual(res.changes.map((c) => [c.field, c.before, c.after]), [
-      ["signature", "Lena Marivaux, Business Manager", SIGNATURE],
-      ["weeklyTargets", { interviews: 5 }, { interviews: 6 }],
-    ]);
+    assert.deepEqual(
+      res.changes.map(c => [c.field, c.before, c.after]),
+      [
+        ["signature", "Lena Marivaux, Business Manager", SIGNATURE],
+        ["weeklyTargets", { interviews: 5 }, { interviews: 6 }]
+      ]
+    );
     const d = await readOk("settings", LENA, settingsReadSchema);
     assert.equal(d.preference.signature, SIGNATURE);
     assert.equal(d.preference.weeklyTargets.interviews, 6);
@@ -92,7 +98,10 @@ describe("api-settings", () => {
     assert.equal(d.preference.quietHours, null);
     const r = await act(srv.base, "save-preference", RUBEN, { language: "fr" });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    assert.deepEqual(r.body.changes.map((c) => [c.field, c.before, c.after]), [["language", "en", "fr"]]);
+    assert.deepEqual(
+      r.body.changes.map(c => [c.field, c.before, c.after]),
+      [["language", "en", "fr"]]
+    );
     const back = await readOk("settings", RUBEN, settingsReadSchema);
     assert.equal(back.preference.saved, true);
     assert.equal(back.preference.language, "fr");
@@ -110,7 +119,10 @@ describe("api-settings", () => {
     assert.deepEqual(d.defaultQuietHours, { from: "19:00", to: "08:00" });
     assert.equal(d.outlookConnected, true);
     assert.equal(d.week.length, 7);
-    const r = await act(srv.base, "save-preference", LENA, { quietHours: { from: "19:00", to: "08:00" }, alerts: { mention: false } });
+    const r = await act(srv.base, "save-preference", LENA, {
+      quietHours: { from: "19:00", to: "08:00" },
+      alerts: { mention: false }
+    });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const back = await readOk("settings-alerts", LENA, settingsAlertsReadSchema);
     assert.equal(back.alertsAtNight, false);
@@ -123,20 +135,42 @@ describe("api-settings", () => {
     const sent = [];
     const publish = (to, ev) => sent.push([to, ev.event, ev.payload.kind]);
     const target = { record: "thread", id: "thread-zz-1" };
-    const night = await raiseAlert(s.db, { id: "alert-zz-night", memberId: LENA, kind: "reply", target, at: "2026-12-03T21:30:00Z" }, { publish });
+    const night = await raiseAlert(
+      s.db,
+      { id: "alert-zz-night", memberId: LENA, kind: "reply", target, at: "2026-12-03T21:30:00Z" },
+      { publish }
+    );
     assert.equal(night.heldUntil, "2026-12-04T07:00:00Z");
     assert.deepEqual(sent, [], "a held alert is not pushed at night");
-    const stopped = await raiseAlert(s.db, { id: "alert-zz-stop", memberId: LENA, kind: "account stopped", target, at: "2026-12-03T22:00:00Z" }, { publish });
+    const stopped = await raiseAlert(
+      s.db,
+      { id: "alert-zz-stop", memberId: LENA, kind: "account stopped", target, at: "2026-12-03T22:00:00Z" },
+      { publish }
+    );
     assert.equal(stopped.heldUntil, null);
-    const day = await raiseAlert(s.db, { id: "alert-zz-day", memberId: LENA, kind: "reply", target, at: "2026-12-03T12:00:00Z" }, { publish });
+    const day = await raiseAlert(
+      s.db,
+      { id: "alert-zz-day", memberId: LENA, kind: "reply", target, at: "2026-12-03T12:00:00Z" },
+      { publish }
+    );
     assert.equal(day.heldUntil, null);
-    const off = await raiseAlert(s.db, { id: "alert-zz-off", memberId: LENA, kind: "mention", target, at: "2026-12-03T12:00:00Z" }, { publish });
+    const off = await raiseAlert(
+      s.db,
+      { id: "alert-zz-off", memberId: LENA, kind: "mention", target, at: "2026-12-03T12:00:00Z" },
+      { publish }
+    );
     assert.equal(off.told, false);
-    assert.deepEqual(sent, [[LENA, "alert.raised", "account stopped"], [LENA, "alert.raised", "reply"]]);
+    assert.deepEqual(sent, [
+      [LENA, "alert.raised", "account stopped"],
+      [LENA, "alert.raised", "reply"]
+    ]);
     const { rows } = await s.db.query("select id from alert where id like 'alert-zz-%' order by id");
-    assert.deepEqual(rows.map((x) => x.id), ["alert-zz-day", "alert-zz-night", "alert-zz-off", "alert-zz-stop"]);
+    assert.deepEqual(
+      rows.map(x => x.id),
+      ["alert-zz-day", "alert-zz-night", "alert-zz-off", "alert-zz-stop"]
+    );
     const d = await readOk("settings-alerts", LENA, settingsAlertsReadSchema);
-    assert.equal(d.latest.find((a) => a.kind === "reply")?.id, "alert-zz-night");
+    assert.equal(d.latest.find(a => a.kind === "reply")?.id, "alert-zz-night");
     assert.equal(d.unread, 4);
   });
 
@@ -169,7 +203,9 @@ describe("api-settings", () => {
   });
 
   describe("first sign-in (state J17)", () => {
-    before(async () => { await s.load("J17"); });
+    before(async () => {
+      await s.load("J17");
+    });
 
     it("signin answers every caller without a 500: signed out, no access, first sign-in, member", async () => {
       const out = await read(srv.base, "signin");
@@ -177,11 +213,19 @@ describe("api-settings", () => {
       assert.equal(signinReadSchema.parse(out.body).data.access, "signed out");
       const no = await read(srv.base, "signin", OUTSIDER);
       assert.equal(no.status, 200);
-      assert.deepEqual(signinReadSchema.parse(no.body).data, { access: "no access", name: null, email: "kasper.nimmo@app-test.invalid", next: null, openSteps: 3 });
+      assert.deepEqual(signinReadSchema.parse(no.body).data, {
+        access: "no access",
+        name: null,
+        email: "kasper.nimmo@app-test.invalid",
+        next: null,
+        openSteps: 3
+      });
       const first = await readOk("signin", NOBODY, signinReadSchema);
       assert.equal(first.access, "first sign-in");
       assert.equal(first.next, "onboarding");
-      await s.db.query("insert into member (id, identity, identity_kind, name, unit, sample) values ('member-zz-nomember', 'zz-nomember', 'nexus', 'Zeno Nomember', null, true)");
+      await s.db.query(
+        "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-zz-nomember', 'zz-nomember', 'nexus', 'Zeno Nomember', null, true)"
+      );
       const noTeam = await readOk("signin", "zz-nomember", signinReadSchema);
       assert.equal(noTeam.access, "first sign-in");
       assert.equal(noTeam.name, "Zeno Nomember");
@@ -199,16 +243,30 @@ describe("api-settings", () => {
       assert.equal(d.person?.name, "Saskia Delmotte");
       assert.equal(d.person?.team?.name, "Team Harbour");
       assert.equal(d.person?.partner?.name, "Hélène Ter Borcht");
-      assert.deepEqual(d.steps, [{ step: 1, status: "open" }, { step: 2, status: "open" }, { step: 3, status: "open" }]);
+      assert.deepEqual(d.steps, [
+        { step: 1, status: "open" },
+        { step: 2, status: "open" },
+        { step: 3, status: "open" }
+      ]);
       assert.equal(d.stepsFinished, 0);
       assert.equal(d.ready, false);
-      assert.deepEqual(d.accounts.map((a) => [a.product, a.state]), [["LinkedIn", "not connected"], ["LinkedIn Recruiter", "not connected"], ["Outlook", "not connected"]]);
+      assert.deepEqual(
+        d.accounts.map(a => [a.product, a.state]),
+        [
+          ["LinkedIn", "not connected"],
+          ["LinkedIn Recruiter", "not connected"],
+          ["Outlook", "not connected"]
+        ]
+      );
       assert.equal(d.accountsConnected, 0);
       assert.equal(d.team[0].role, "partner", "the partner leads the team list");
-      assert.equal(d.team.find((m) => m.memberId === SASKIA)?.signedIn, false);
-      assert.equal(d.team.find((m) => m.memberId === LENA)?.signedIn, true);
-      assert.ok(d.team.every((m) => ["member-lena", "member-ruben", "member-saskia", "partner-helene"].includes(m.memberId)), "only the caller's team");
-      assert.ok(d.units.length > 0 && d.units.every((u) => u.clients.length > 0));
+      assert.equal(d.team.find(m => m.memberId === SASKIA)?.signedIn, false);
+      assert.equal(d.team.find(m => m.memberId === LENA)?.signedIn, true);
+      assert.ok(
+        d.team.every(m => ["member-lena", "member-ruben", "member-saskia", "partner-helene"].includes(m.memberId)),
+        "only the caller's team"
+      );
+      assert.ok(d.units.length > 0 && d.units.every(u => u.clients.length > 0));
       assert.equal(d.needCount, 0);
       assert.equal(d.weeklyTargets.interviews, 5);
       const nobody = await readOk("onboarding", NOBODY, onboardingReadSchema);
@@ -220,18 +278,26 @@ describe("api-settings", () => {
     it("onboarding steps are done, skipped or open, and read back", async () => {
       const one = await act(srv.base, "set-onboarding-step", SASKIA, { step: 1, status: "done" });
       assert.equal(one.status, 200, JSON.stringify(one.body));
-      assert.deepEqual(actionResultSchema.parse(one.body).changes, [{ record: "onboarding-step", id: "onb-member-saskia-1", field: "status", before: "open", after: "done" }]);
+      assert.deepEqual(actionResultSchema.parse(one.body).changes, [
+        { record: "onboarding-step", id: "onb-member-saskia-1", field: "status", before: "open", after: "done" }
+      ]);
       assert.deepEqual(one.body.screens, ["onboarding", "home"]);
       assert.equal((await act(srv.base, "set-onboarding-step", SASKIA, { step: 2, status: "skipped" })).status, 200);
       let d = await readOk("onboarding", SASKIA, onboardingReadSchema);
-      assert.deepEqual(d.steps.map((x) => x.status), ["done", "skipped", "open"]);
+      assert.deepEqual(
+        d.steps.map(x => x.status),
+        ["done", "skipped", "open"]
+      );
       assert.equal(d.stepsFinished, 2);
       assert.equal(d.ready, false);
-      assert.equal(d.team.find((m) => m.memberId === SASKIA)?.signedIn, true);
+      assert.equal(d.team.find(m => m.memberId === SASKIA)?.signedIn, true);
       assert.equal((await readOk("signin", SASKIA, signinReadSchema)).next, "onboarding");
       assert.equal((await act(srv.base, "set-onboarding-step", SASKIA, { step: 3, status: "done" })).status, 200);
       d = await readOk("onboarding", SASKIA, onboardingReadSchema);
-      assert.deepEqual(d.steps.map((x) => x.status), ["done", "skipped", "done"]);
+      assert.deepEqual(
+        d.steps.map(x => x.status),
+        ["done", "skipped", "done"]
+      );
       assert.equal(d.ready, true);
       assert.equal((await readOk("signin", SASKIA, signinReadSchema)).next, "home");
       const reopen = await act(srv.base, "set-onboarding-step", SASKIA, { step: 2, status: "open" });
@@ -239,8 +305,14 @@ describe("api-settings", () => {
       const bad = await act(srv.base, "set-onboarding-step", SASKIA, { step: 4, status: "done" });
       assert.equal(bad.status, 400);
       assert.equal(bad.body.error.field, "step");
-      const { rows } = await s.db.query("select status from onboarding_step where member_id = $1 order by step", [LENA]);
-      assert.deepEqual(rows.map((x) => x.status), ["done", "done", "done"], "another person's steps are untouched");
+      const { rows } = await s.db.query("select status from onboarding_step where member_id = $1 order by step", [
+        LENA
+      ]);
+      assert.deepEqual(
+        rows.map(x => x.status),
+        ["done", "done", "done"],
+        "another person's steps are untouched"
+      );
     });
 
     it("speed: each read in 0.8 s the first time and 0.3 s after", async () => {
@@ -260,6 +332,9 @@ describe("api-settings", () => {
     srv = null;
     await s.drop();
     dropped = true;
-    assert.deepEqual((await leftovers()).filter((n) => n === s.name), []);
+    assert.deepEqual(
+      (await leftovers()).filter(n => n === s.name),
+      []
+    );
   });
 });

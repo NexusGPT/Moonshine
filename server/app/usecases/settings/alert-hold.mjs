@@ -29,4 +29,4 @@ export function heldUntil({ at, kind, quietHours, timeZone }) {
 }
 
 /** The moment an alert shows to the person: its own time, or the morning hour when held. */
-export const arrivesAt = (args) => heldUntil(args) ?? args.at;
+export const arrivesAt = args => heldUntil(args) ?? args.at;

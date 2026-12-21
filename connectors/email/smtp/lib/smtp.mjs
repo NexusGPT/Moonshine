@@ -15,7 +15,10 @@ export const TIMEOUT_MS = 20_000;
 
 /* A reply of the server: its code and its lines; a line "250-..." goes on, "250 ..." ends it. */
 function replyReader() {
-  let buf = "", lines = [], waiting = null, failed = null;
+  let buf = "",
+    lines = [],
+    waiting = null,
+    failed = null;
   const take = () => {
     let i;
     while ((i = buf.indexOf("\r\n")) >= 0) {
@@ -23,44 +26,76 @@ function replyReader() {
       buf = buf.slice(i + 2);
       lines.push(line);
       if (!/^\d{3}-/.test(line)) {
-        const reply = { code: Number(line.slice(0, 3)) || 0, lines: lines.map((l) => l.slice(4)) };
+        const reply = { code: Number(line.slice(0, 3)) || 0, lines: lines.map(l => l.slice(4)) };
         lines = [];
-        if (waiting) { const w = waiting; waiting = null; w.ok(reply); } else failed = failed ?? new ConnectorError("unavailable", "the mail server spoke out of turn");
+        if (waiting) {
+          const w = waiting;
+          waiting = null;
+          w.ok(reply);
+        } else failed = failed ?? new ConnectorError("unavailable", "the mail server spoke out of turn");
       }
     }
   };
   return {
-    feed: (chunk) => { buf += chunk.toString("utf8"); if (buf.length > 65536) failed = new ConnectorError("unavailable", "the mail server's reply is too long"); take(); },
-    fail: (e) => { failed = failed ?? e; if (waiting) { const w = waiting; waiting = null; w.no(failed); } },
-    next: () => new Promise((ok, no) => { if (failed) return no(failed); waiting = { ok, no }; take(); }),
+    feed: chunk => {
+      buf += chunk.toString("utf8");
+      if (buf.length > 65536) failed = new ConnectorError("unavailable", "the mail server's reply is too long");
+      take();
+    },
+    fail: e => {
+      failed = failed ?? e;
+      if (waiting) {
+        const w = waiting;
+        waiting = null;
+        w.no(failed);
+      }
+    },
+    next: () =>
+      new Promise((ok, no) => {
+        if (failed) return no(failed);
+        waiting = { ok, no };
+        take();
+      })
   };
 }
 
-const plainError = (e) => {
+const plainError = e => {
   if (e instanceof ConnectorError) return e;
-  if (e?.code === "ECONNREFUSED" || e?.code === "ENOTFOUND" || e?.code === "EAI_AGAIN" || e?.code === "ECONNRESET" || e?.code === "EHOSTUNREACH") return new ConnectorError("unavailable", `the mail server did not answer (${e.code})`);
-  if (typeof e?.code === "string" && /CERT|SELF_SIGNED|ALTNAME|TLS|SSL/i.test(e.code)) return new ConnectorError("refused", `the mail server's certificate is not trusted (${e.code})`);
+  if (
+    e?.code === "ECONNREFUSED" ||
+    e?.code === "ENOTFOUND" ||
+    e?.code === "EAI_AGAIN" ||
+    e?.code === "ECONNRESET" ||
+    e?.code === "EHOSTUNREACH"
+  )
+    return new ConnectorError("unavailable", `the mail server did not answer (${e.code})`);
+  if (typeof e?.code === "string" && /CERT|SELF_SIGNED|ALTNAME|TLS|SSL/i.test(e.code))
+    return new ConnectorError("refused", `the mail server's certificate is not trusted (${e.code})`);
   return new ConnectorError("unavailable", `the mail server's connection failed (${e?.code ?? "error"})`);
 };
 
 /* A refused reply in words: the step and the server's code (5xx refused, 4xx unavailable). */
-const refusedAt = (step, reply) => new ConnectorError(reply.code >= 500 ? "refused" : "unavailable", `the mail server refused ${step} (${reply.code})`);
+const refusedAt = (step, reply) =>
+  new ConnectorError(reply.code >= 500 ? "refused" : "unavailable", `the mail server refused ${step} (${reply.code})`);
 
 export async function session({ host, port, security, user, password, ca, timeoutMs = TIMEOUT_MS }, work) {
   const reader = replyReader();
   const ip = net.isIP(host) !== 0;
   const tlsOpts = { host, port, ...(ip ? {} : { servername: host }), ...(ca ? { ca } : {}), minVersion: "TLSv1.2" };
   let sock;
-  const listen = (s) => {
+  const listen = s => {
     s.on("data", reader.feed);
-    s.on("error", (e) => reader.fail(plainError(e)));
+    s.on("error", e => reader.fail(plainError(e)));
     s.on("close", () => reader.fail(new ConnectorError("unavailable", "the mail server closed the connection")));
   };
-  const timer = setTimeout(() => { reader.fail(new ConnectorError("unavailable", "the mail server did not answer in time")); sock?.destroy(); }, timeoutMs);
+  const timer = setTimeout(() => {
+    reader.fail(new ConnectorError("unavailable", "the mail server did not answer in time"));
+    sock?.destroy();
+  }, timeoutMs);
   try {
     sock = security === "tls" ? tls.connect(tlsOpts) : net.connect({ host, port });
     listen(sock);
-    const send = (line) => sock.write(line + "\r\n");
+    const send = line => sock.write(line + "\r\n");
     const cmd = async (line, ok, step) => {
       if (line !== null) send(line);
       const r = await reader.next();
@@ -70,25 +105,36 @@ export async function session({ host, port, security, user, password, ca, timeou
     await cmd(null, [220], "the greeting");
     let caps = await cmd("EHLO moonshine.invalid", [250], "EHLO");
     if (security !== "tls") {
-      if (!caps.lines.some((l) => /^STARTTLS\b/i.test(l))) throw new ConnectorError("refused", "the mail server does not offer STARTTLS: the app sends no e-mail without TLS");
+      if (!caps.lines.some(l => /^STARTTLS\b/i.test(l)))
+        throw new ConnectorError(
+          "refused",
+          "the mail server does not offer STARTTLS: the app sends no e-mail without TLS"
+        );
       await cmd("STARTTLS", [220], "STARTTLS");
-      sock.removeAllListeners("data"); sock.removeAllListeners("error"); sock.removeAllListeners("close");
+      sock.removeAllListeners("data");
+      sock.removeAllListeners("error");
+      sock.removeAllListeners("close");
       const raw = sock;
       sock = await new Promise((ok, no) => {
         const t = tls.connect({ ...tlsOpts, socket: raw }, () => ok(t));
-        t.once("error", (e) => no(plainError(e)));
+        t.once("error", e => no(plainError(e)));
       });
       listen(sock);
       caps = await cmd("EHLO moonshine.invalid", [250], "EHLO");
     }
-    const auth = (caps.lines.find((l) => /^AUTH\b/i.test(l)) || "").toUpperCase().split(/[\s=]+/);
+    const auth = (caps.lines.find(l => /^AUTH\b/i.test(l)) || "").toUpperCase().split(/[\s=]+/);
     if (auth.includes("PLAIN")) {
-      await cmd(`AUTH PLAIN ${Buffer.from(`\0${user}\0${password}`, "utf8").toString("base64")}`, [235], "the user and the password");
+      await cmd(
+        `AUTH PLAIN ${Buffer.from(`\0${user}\0${password}`, "utf8").toString("base64")}`,
+        [235],
+        "the user and the password"
+      );
     } else if (auth.includes("LOGIN")) {
       await cmd("AUTH LOGIN", [334], "AUTH LOGIN");
       await cmd(Buffer.from(user, "utf8").toString("base64"), [334], "the user");
       await cmd(Buffer.from(password, "utf8").toString("base64"), [235], "the user and the password");
-    } else throw new ConnectorError("refused", "the mail server offers no sign-in the connector knows (PLAIN or LOGIN)");
+    } else
+      throw new ConnectorError("refused", "the mail server offers no sign-in the connector knows (PLAIN or LOGIN)");
     const out = await work((line, ok, step) => cmd(line, ok, step));
     send("QUIT");
     return out;
@@ -101,22 +147,32 @@ export async function session({ host, port, security, user, password, ca, timeou
   }
 }
 
-const b64lines = (s) => Buffer.from(s, "utf8").toString("base64").replace(/.{76}(?=.)/g, "$&\r\n");
-const header = (s) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`);
+const b64lines = s =>
+  Buffer.from(s, "utf8")
+    .toString("base64")
+    .replace(/.{76}(?=.)/g, "$&\r\n");
+const header = s => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${Buffer.from(s, "utf8").toString("base64")}?=`);
 
 /** The e-mail as the DATA step sends it: plain text in UTF-8, its body in base64 (no line of it can be a lone dot). */
 export function message({ from, to, subject, text, id, date = new Date() }) {
   return [
-    `From: ${from}`, `To: ${to}`, `Subject: ${header(subject)}`, `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
-    `Message-ID: <${id}>`, "MIME-Version: 1.0", "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64",
-    "", b64lines(text.replace(/\r?\n/g, "\r\n")),
+    `From: ${from}`,
+    `To: ${to}`,
+    `Subject: ${header(subject)}`,
+    `Date: ${date.toUTCString().replace("GMT", "+0000")}`,
+    `Message-ID: <${id}>`,
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=utf-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    b64lines(text.replace(/\r?\n/g, "\r\n"))
   ].join("\r\n");
 }
 
 /** Send one e-mail; answers its Message-ID (without the angle brackets). */
 export async function sendMail(conn, { from, to, subject, text }) {
   const id = `${randomBytes(12).toString("hex")}@${from.split("@")[1]}`;
-  await session(conn, async (cmd) => {
+  await session(conn, async cmd => {
     await cmd(`MAIL FROM:<${from}>`, [250], "the sender");
     await cmd(`RCPT TO:<${to}>`, [250, 251], "the recipient");
     await cmd("DATA", [354], "DATA");

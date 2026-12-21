@@ -11,20 +11,26 @@ export default {
   functions: {
     start: {
       required: true,
-      input: z.object({
-        jobs: z.array(z.object({ name: z.string().regex(/^[a-z0-9-]{1,40}$/), everyMinutes: z.number().int().min(1).max(1440) }).strict()),
-        run: z.function(),
-      }).strict(),
+      input: z
+        .object({
+          jobs: z.array(
+            z
+              .object({ name: z.string().regex(/^[a-z0-9-]{1,40}$/), everyMinutes: z.number().int().min(1).max(1440) })
+              .strict()
+          ),
+          run: z.function()
+        })
+        .strict(),
       output: z.object({ running: z.array(z.string()) }).strict(),
       example: { jobs: [{ name: "contract-test", everyMinutes: 60 }], run: async () => ({ ok: true }) },
-      words: "start the timer for these jobs; run(name) is called for each job when it is due",
+      words: "start the timer for these jobs; run(name) is called for each job when it is due"
     },
     stop: {
       required: true,
       input: z.object({}).strict(),
       output: z.object({ stopped: z.literal(true) }).strict(),
       example: {},
-      words: "stop every timer this connector started",
-    },
-  },
+      words: "stop every timer this connector started"
+    }
+  }
 };

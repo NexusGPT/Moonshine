@@ -13,19 +13,29 @@ export async function moveMembership({ tx, me, input }) {
   if (!team) throw refuse("not-found", `This team is not in ${productName()}.`, "teamId");
   const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;
   if (input.effectiveFrom < today) throw refuse("refused", "A move starts today or later.", "effectiveFrom");
-  if (input.teamId === b.teamId && input.role === b.role) throw refuse("refused", "This member is already in this team with this role.", "teamId");
-  const same = await tx.query("select id from membership where member_id = $1 and effective_from = $2", [b.id, input.effectiveFrom]);
-  if (same.rows.length) throw refuse("conflict", "A move from this date is already set for this member.", "effectiveFrom");
+  if (input.teamId === b.teamId && input.role === b.role)
+    throw refuse("refused", "This member is already in this team with this role.", "teamId");
+  const same = await tx.query("select id from membership where member_id = $1 and effective_from = $2", [
+    b.id,
+    input.effectiveFrom
+  ]);
+  if (same.rows.length)
+    throw refuse("conflict", "A move from this date is already set for this member.", "effectiveFrom");
   const row = await insertRecord(tx, "membership", {
-    id: newId("mem"), memberId: b.id, teamId: input.teamId, role: input.role, effectiveFrom: input.effectiveFrom, sample: false,
+    id: newId("mem"),
+    memberId: b.id,
+    teamId: input.teamId,
+    role: input.role,
+    effectiveFrom: input.effectiveFrom,
+    sample: false
   });
   return {
     changes: [
       change("membership", row.id, "teamId", b.teamId, row.teamId),
       change("membership", row.id, "role", b.role, row.role),
-      change("membership", row.id, "effectiveFrom", null, row.effectiveFrom),
+      change("membership", row.id, "effectiveFrom", null, row.effectiveFrom)
     ],
     undoId: null,
-    touched: [b.id],
+    touched: [b.id]
   };
 }

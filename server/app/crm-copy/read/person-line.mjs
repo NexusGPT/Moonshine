@@ -1,7 +1,13 @@
 /* A line of the copy as a PersonLine (the names of adapters/crm/v3/map-person.mjs `toPersonLine`, so X.crm.toPerson of the browser keeps working).
    A line never holds a mail or a phone: they are not even selected by the list queries (LINE_COLUMNS). */
 
-import { CANDIDATE_STATE, RESOURCE_STATE, AVAILABILITY, NOT_STATED, coded } from "../../../../src/contracts/crm-connector.mjs";
+import {
+  CANDIDATE_STATE,
+  RESOURCE_STATE,
+  AVAILABILITY,
+  NOT_STATED,
+  coded
+} from "../../../../src/contracts/crm-connector.mjs";
 import { experienceOf, skillsOf } from "../../../../src/contracts/crm-connector.mjs";
 import { text, isoDay } from "../../../../src/contracts/crm-connector.mjs";
 import { fullName, dayOf, personRef } from "./common.mjs";
@@ -16,30 +22,40 @@ const shortOf = (first, last, name) => (first ? (last ? `${first} ${last[0]}.` :
 
 /** The availability: a consultant's `real_availability`, else `availability`, as a day when it is one; a candidate's is a label of the list. */
 function availabilityOf(r) {
-  if (r.kind === "resource") return isoDay(r.realAvailability) ?? text(r.realAvailability) ?? isoDay(r.availability) ?? text(r.availability);
-  const code = r.availability === null || r.availability === undefined || r.availability === "" ? null : Number(r.availability);
-  return code === null || !Number.isFinite(code) || code === NOT_STATED ? null : AVAILABILITY[code] ?? null;
+  if (r.kind === "resource")
+    return isoDay(r.realAvailability) ?? text(r.realAvailability) ?? isoDay(r.availability) ?? text(r.availability);
+  const code =
+    r.availability === null || r.availability === undefined || r.availability === "" ? null : Number(r.availability);
+  return code === null || !Number.isFinite(code) || code === NOT_STATED ? null : (AVAILABILITY[code] ?? null);
 }
 
 /** PersonLine of a row of crm_person (camel-cased by the database layer); `names` is the Map of manager names. */
 export function personLine(r, names) {
-  const first = text(r.firstName), last = text(r.lastName), name = fullName(first, last);
+  const first = text(r.firstName),
+    last = text(r.lastName),
+    name = fullName(first, last);
   const state = coded(r.kind === "candidate" ? CANDIDATE_STATE : RESOURCE_STATE, r.state);
   return {
     id: r.id,
     kind: r.kind === "candidate" ? "candidate" : "consultant",
-    name, short: shortOf(first, last, name),
-    title: text(r.title), city: text(r.town), country: text(r.country),
+    name,
+    short: shortOf(first, last, name),
+    title: text(r.title),
+    city: text(r.town),
+    country: text(r.country),
     experience: experienceOf(r.experience),
     skills: skillsOf({ skills: r.skills, tools: r.tools }),
-    languages: (Array.isArray(r.languages) ? r.languages : []).map((l) => text(l?.language)).filter(Boolean),
+    languages: (Array.isArray(r.languages) ? r.languages : []).map(l => text(l?.language)).filter(Boolean),
     state,
     doNotContact: Boolean(r.doNotContact),
     availability: availabilityOf(r),
-    ...linkedinOf(text(r.linkedinUrl), r.linkedinFile), /* linkedin, linkedinFrom: "crm" | "file" | null (`linkedinFile`: person-linkedin.mjs withFileLink) */
+    ...linkedinOf(
+      text(r.linkedinUrl),
+      r.linkedinFile
+    ) /* linkedin, linkedinFrom: "crm" | "file" | null (`linkedinFile`: person-linkedin.mjs withFileLink) */,
     since: dayOf(r.crmCreatedAt),
     owner: personRef(names, r.mainManagerId),
     updatedAt: r.crmUpdatedAt ?? null,
-    removedAt: r.removedAt ?? null,
+    removedAt: r.removedAt ?? null
   };
 }

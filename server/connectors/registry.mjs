@@ -27,13 +27,15 @@ import { connectorDir } from "../settings/load.mjs";
 import { journaled } from "../app/test-hooks/hooks.mjs";
 import { typedKeyOf, envName } from "../app/usecases/connections/connector-keys.mjs";
 
-export const contractOf = async (kind) => (await import(`./contracts/${kind}.mjs`)).default;
+export const contractOf = async kind => (await import(`./contracts/${kind}.mjs`)).default;
 
 export async function loadConnector(kind, name, deps = {}) {
-  if (!KINDS.includes(kind)) throw new ConnectorLoadError(kind, name, `${kind} is not a kind of connector (${KINDS.join(", ")})`);
+  if (!KINDS.includes(kind))
+    throw new ConnectorLoadError(kind, name, `${kind} is not a kind of connector (${KINDS.join(", ")})`);
   const dir = connectorDir(kind, name);
   const file = path.join(dir, "index.mjs");
-  if (!existsSync(file)) throw new ConnectorLoadError(kind, name, `no index.mjs in ${path.relative(process.cwd(), dir) || dir}`);
+  if (!existsSync(file))
+    throw new ConnectorLoadError(kind, name, `no index.mjs in ${path.relative(process.cwd(), dir) || dir}`);
   let mod;
   try {
     mod = await import(pathToFileURL(file).href);
@@ -43,27 +45,52 @@ export async function loadConnector(kind, name, deps = {}) {
   let connector = mod.default;
   try {
     if (typeof connector === "function") {
-      const env0 = deps.env ?? process.env, envVar = envName(kind, name);
-      const typed = deps.key !== undefined ? deps.key || null : await typedKeyOf(deps.db ?? null, kind, name, { env: env0 });
+      const env0 = deps.env ?? process.env,
+        envVar = envName(kind, name);
+      const typed =
+        deps.key !== undefined ? deps.key || null : await typedKeyOf(deps.db ?? null, kind, name, { env: env0 });
       const env = typed ? { ...env0, [envVar]: typed } : env0;
       const key = typed || (typeof env0[envVar] === "string" && env0[envVar].trim() ? env0[envVar].trim() : null);
-      const own = (deps.settings && deps.settings.connector_settings && deps.settings.connector_settings[kind] && deps.settings.connector_settings[kind][name]) || {};
-      connector = await connector({ settings: deps.settings ?? null, own: { ...own }, env, db: deps.db ?? null, mayJoin: deps.mayJoin ?? null, key, typedKey: typed ? () => typed : null });
+      const own =
+        (deps.settings &&
+          deps.settings.connector_settings &&
+          deps.settings.connector_settings[kind] &&
+          deps.settings.connector_settings[kind][name]) ||
+        {};
+      connector = await connector({
+        settings: deps.settings ?? null,
+        own: { ...own },
+        env,
+        db: deps.db ?? null,
+        mayJoin: deps.mayJoin ?? null,
+        key,
+        typedKey: typed ? () => typed : null
+      });
     }
   } catch (e) {
     throw new ConnectorLoadError(kind, name, String(e?.message ?? e).split("\n")[0]);
   }
-  if (!connector || typeof connector !== "object") throw new ConnectorLoadError(kind, name, "index.mjs has no default export (the connector object or its create function)");
+  if (!connector || typeof connector !== "object")
+    throw new ConnectorLoadError(
+      kind,
+      name,
+      "index.mjs has no default export (the connector object or its create function)"
+    );
   const contract = await contractOf(kind);
-  const missing = Object.entries(contract.functions).filter(([fn, c]) => c.required && typeof connector[fn] !== "function").map(([fn]) => fn);
-  if (missing.length) throw new ConnectorLoadError(kind, name, `no function ${missing.join(", ")} (the ${kind} contract)`);
-  if (typeof connector.label !== "string" || !connector.label.trim()) throw new ConnectorLoadError(kind, name, "no label");
+  const missing = Object.entries(contract.functions)
+    .filter(([fn, c]) => c.required && typeof connector[fn] !== "function")
+    .map(([fn]) => fn);
+  if (missing.length)
+    throw new ConnectorLoadError(kind, name, `no function ${missing.join(", ")} (the ${kind} contract)`);
+  if (typeof connector.label !== "string" || !connector.label.trim())
+    throw new ConnectorLoadError(kind, name, "no label");
   return { kind, name, dir, label: connector.label, connector: journaled(kind, name, connector) };
 }
 
 export async function loadConnectors(settings, deps = {}) {
   const out = {};
-  for (const kind of KINDS) out[kind] = await loadConnector(kind, settings.connectors[kind] ?? OPTIONAL_KINDS[kind], { ...deps, settings });
+  for (const kind of KINDS)
+    out[kind] = await loadConnector(kind, settings.connectors[kind] ?? OPTIONAL_KINDS[kind], { ...deps, settings });
   return out;
 }
 
@@ -78,14 +105,24 @@ export function connectWindowFile(connectors, urlPath) {
   return existsSync(file) ? file : null;
 }
 
-let loaded = null, loadedWith = null;
+let loaded = null,
+  loadedWith = null;
 /** The connectors of the settings of this process, loaded once. */
 export async function currentConnectors(settings, deps = {}) {
-  if (!loaded) { loadedWith = { ...deps, settings }; loaded = loadConnectors(settings, deps).catch((e) => { loaded = null; throw e; }); }
+  if (!loaded) {
+    loadedWith = { ...deps, settings };
+    loaded = loadConnectors(settings, deps).catch(e => {
+      loaded = null;
+      throw e;
+    });
+  }
   return loaded;
 }
 /** Tests only. */
-export const forgetConnectors = () => { loaded = null; loadedWith = null; };
+export const forgetConnectors = () => {
+  loaded = null;
+  loadedWith = null;
+};
 
 /** A key typed on Connections and accepted by the connector's Test: the connector of that kind is made again with it, and put in
     place in the map given (or the map of this process), so every function sees the key from the next call on. A connector that

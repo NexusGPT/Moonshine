@@ -41,11 +41,11 @@ const LOC = {
   "similar:foot": "[data-sp-foot]", // "Up to N people, D deep, from S profiles": screen.js:432
   "similar:use": "footer button.pri", // "Use this search": screen.js:616 (footer of the window)
   "need:peopleRow": ".o01tr[data-t-row]", // the need's people table rows: public/app/ui/screen-table.js:246
-  "results:person": ".o01tr[data-sr-person]", // the people of a search: public/app/ui/screen-searches.js:1122
+  "results:person": ".o01tr[data-sr-person]" // the people of a search: public/app/ui/screen-searches.js:1122
 };
 const WORDS = {
   "similar:parts": ["Location", "Languages", "Keywords", "Job titles", "Industries", "Years"], // row J30#2 (the six parts)
-  "similar:fine": "What " + productName() + " takes from them", // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
+  "similar:fine": "What " + productName() + " takes from them" // signed J30.2, the window's words: public/app/ui/screen.js:455 (o01lab)
 };
 const sel = (page, key) => page.locator(LOC[key]);
 /** The first value stored under a key name anywhere inside a stored document, or undefined. */
@@ -59,31 +59,73 @@ function findKey(doc, name) {
   return undefined;
 }
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
-const TWO = "J30: expected: it runs at the First search step; each level keeps only the people who pass the location, the languages and the rules of contact; it stops at the cap";
+const TWO =
+  "J30: expected: it runs at the First search step; each level keeps only the people who pass the location, the languages and the rules of contact; it stops at the cap";
 
 test("J30: search from a similar profile or CV", async ({ page, app, ids, plant }) => {
   // ---- plant at the head: N1 with P01 to P10, the CRM person, the rules of contact, the invented file
-  const all = plant.roster().people.map((p) => p.name);
+  const all = plant.roster().people.map(p => p.name);
   const seedName = all[0]; // P01 is the seed: the first roster person
   const ruledOut = "Ines Vandaal"; // P11: current employer Brivane Group, ruled out by the client rule
   const contacted = "Quillon Varga"; // P12: contacted by R2 ten days ago
   const [n1, crmId] = ids.take(2);
   await plant.doc("x.needs", [
-    { id: n1, need: "Data engineer", client: "Brivane Group", clientTeam: "Data platform", critOK: { at: "1 December 2026" }, state: "searching", found: all.length, added: plant.roster().people.map((p) => p.id), people: all.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", kept: true, invented: true })), invented: true },
+    {
+      id: n1,
+      need: "Data engineer",
+      client: "Brivane Group",
+      clientTeam: "Data platform",
+      critOK: { at: "1 December 2026" },
+      state: "searching",
+      found: all.length,
+      added: plant.roster().people.map(p => p.id),
+      people: all.map((name, i) => ({ name, score: SCORES[i], stage: "Sourced", kept: true, invented: true })),
+      invented: true
+    }
   ]);
   // each person with the fields the window takes from a seed (screen.js spFrom): place, languages, skills, a position; the place as the
   // sample people search writes the same person (town, country: connectors/people-search/sample/index.mjs), so the run can match it.
   // Only P01 to P05 are people of Moonshine: the others are new when the run finds them, so they join the found documents (x.found)
-  await plant.data({ invented: true, people: plant.roster().people.slice(0, 5).map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: "Sourced",
-    linkedin: `https://www.linkedin.com/in/invented-${p.id}`, location: `${p.location}, Belgium`, languages: ["Dutch", "English"], skills: ["Python", "Airflow"], positions: [{ title: p.headline, company: p.company, to: "now" }] })) });
-  await plant.doc("x.ui", { open: 0 });
-  await plant.rows("crm_person", [{ id: `candidate:${crmId}`, kind: "candidate", crm_id: String(crmId), first_name: "Yara", last_name: "Pellinor", title: "Data engineer", town: "Ghent", name_search: "yara pellinor" }]);
-  await plant.doc("x.team", {
-    rules: { contact: [
-      { person: ruledOut, rule: "Works at the client", company: "Brivane Group" },
-      { person: contacted, rule: "Contacted in the last 90 days", by: "R2", daysAgo: 10 },
-    ] },
+  await plant.data({
     invented: true,
+    people: plant
+      .roster()
+      .people.slice(0, 5)
+      .map((p, i) => ({
+        id: p.id,
+        name: p.name,
+        headline: p.headline,
+        email: p.email,
+        score: SCORES[i],
+        stage: "Sourced",
+        linkedin: `https://www.linkedin.com/in/invented-${p.id}`,
+        location: `${p.location}, Belgium`,
+        languages: ["Dutch", "English"],
+        skills: ["Python", "Airflow"],
+        positions: [{ title: p.headline, company: p.company, to: "now" }]
+      }))
+  });
+  await plant.doc("x.ui", { open: 0 });
+  await plant.rows("crm_person", [
+    {
+      id: `candidate:${crmId}`,
+      kind: "candidate",
+      crm_id: String(crmId),
+      first_name: "Yara",
+      last_name: "Pellinor",
+      title: "Data engineer",
+      town: "Ghent",
+      name_search: "yara pellinor"
+    }
+  ]);
+  await plant.doc("x.team", {
+    rules: {
+      contact: [
+        { person: ruledOut, rule: "Works at the client", company: "Brivane Group" },
+        { person: contacted, rule: "Contacted in the last 90 days", by: "R2", daysAgo: 10 }
+      ]
+    },
+    invented: true
   });
   const folder = mkdtempSync(path.join(app.runDir ?? os.tmpdir(), "j30-files-"));
   const pdf = path.join(folder, "seed-resume.pdf"); // the invented file of the head
@@ -91,8 +133,13 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
 
   // a run document is the key @server/people-run.{run} itself; its people are kept beside it in @server/people-run.{run}.p<k> (people-run.mjs RUN_KEY_RE)
   const RUN_KEY = "'^@server/people-run\\.[a-z0-9-]+$'";
-  const runDocs = async () => Number((await plant.sql(`select count(*)::int as n from app_state where key ~ ${RUN_KEY}`))[0].n);
-  const lastSearch = async () => { const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value; const l = Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : []; return l.at(-1); }; // the page stores its documents as { v, d } (plant.mjs)
+  const runDocs = async () =>
+    Number((await plant.sql(`select count(*)::int as n from app_state where key ~ ${RUN_KEY}`))[0].n);
+  const lastSearch = async () => {
+    const v = (await plant.sql("select value from app_state where key = 'x.searches'"))[0]?.value;
+    const l = Array.isArray(v) ? v : Array.isArray(v?.d) ? v.d : [];
+    return l.at(-1);
+  }; // the page stores its documents as { v, d } (plant.mjs)
   if (typeof app.signIn === "function") await app.signIn(page, "R1"); // L3, when the runner has it
   let removedValue = "";
 
@@ -117,13 +164,16 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:findAdd").filter({ hasText: seedName }).first().click(); // the pick
     await expect(sel(page, "similar:seed").filter({ hasText: seedName }), M).toHaveCount(1); // listed as a seed, once
     // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write
-    await expect.poll(async () => JSON.stringify((await lastSearch()) ?? {}), { message: M, timeout: 5000 }).toContain(seedName); // x.searches: the seed
+    await expect
+      .poll(async () => JSON.stringify((await lastSearch()) ?? {}), { message: M, timeout: 5000 })
+      .toContain(seedName); // x.searches: the seed
   });
 
   await step("J30#2", async () => {
     const M = "J30: expected: the part without that value";
     await expect(sel(page, "similar:window").getByText(WORDS["similar:fine"]).first(), M).toBeVisible();
-    for (const part of WORDS["similar:parts"]) await expect(sel(page, "similar:part").filter({ hasText: part }).first(), M).toBeVisible();
+    for (const part of WORDS["similar:parts"])
+      await expect(sel(page, "similar:part").filter({ hasText: part }).first(), M).toBeVisible();
     await sel(page, "similar:partKeywords").click(); // the part opens
     await expect(sel(page, "similar:editor"), M).toBeVisible();
     const first = sel(page, "similar:value").first();
@@ -132,9 +182,20 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     expect(removedValue.length, M).toBeGreaterThan(0);
     await sel(page, "similar:valueRemove").first().click(); // drive-similar-pop.mjs:96
     await expect(sel(page, "similar:value").filter({ hasText: removedValue }), M).toHaveCount(0); // gone from the part
-    const kwNow = async () => { const s = await lastSearch(); return findKey(s, "keywords") ?? findKey(s, "key"); };
+    const kwNow = async () => {
+      const s = await lastSearch();
+      return findKey(s, "keywords") ?? findKey(s, "key");
+    };
     // the store groups its writes 0.4 s after the last change (store.js save): the test waits for the write; the part is there, without the value
-    await expect.poll(async () => { const kw = await kwNow(); return Array.isArray(kw) && !JSON.stringify(kw).includes(removedValue); }, { message: M, timeout: 5000 }).toBe(true); // x.searches: the part without it
+    await expect
+      .poll(
+        async () => {
+          const kw = await kwNow();
+          return Array.isArray(kw) && !JSON.stringify(kw).includes(removedValue);
+        },
+        { message: M, timeout: 5000 }
+      )
+      .toBe(true); // x.searches: the part without it
   });
 
   await step("J30#3", async () => {
@@ -146,7 +207,9 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:info").click(); // closed again
     await sel(page, "similar:depth").fill("4");
     await sel(page, "similar:info").click();
-    const lit = await sel(page, "similar:levelDot").evaluateAll((els) => new Set(els.map((e) => e.getAttribute("data-k"))).size);
+    const lit = await sel(page, "similar:levelDot").evaluateAll(
+      els => new Set(els.map(e => e.getAttribute("data-k"))).size
+    );
     expect(lit, M).toBe(4); // 4 levels lit
     await expect.poll(async () => findKey(await lastSearch(), "depth"), { message: M, timeout: 5000 }).toBe(4); // x.searches: depth 4 (the store's grouped write)
   });
@@ -158,11 +221,22 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await expect(sel(page, "similar:minus"), M).toBeVisible(); // the two buttons
     const cap = async () => Number((await sel(page, "similar:max").inputValue()).replace(/\D/g, ""));
     // the server's answer for a cap (POST /api/v3/similar/estimate): its ceiling credits, the most the search can spend
-    const answerFor = (n) => page.waitForResponse((r) => r.url().endsWith("/api/v3/similar/estimate") && JSON.parse(r.request().postData() || "{}").max === n, { timeout: 10000 });
-    const ceilingOf = async (res) => { const j = await res.json(); expect(res.ok(), M).toBe(true); expect(Number.isFinite(j.ceiling), M).toBe(true); return j.ceiling; };
+    const answerFor = n =>
+      page.waitForResponse(
+        r => r.url().endsWith("/api/v3/similar/estimate") && JSON.parse(r.request().postData() || "{}").max === n,
+        { timeout: 10000 }
+      );
+    const ceilingOf = async res => {
+      const j = await res.json();
+      expect(res.ok(), M).toBe(true);
+      expect(Number.isFinite(j.ceiling), M).toBe(true);
+      return j.ceiling;
+    };
     // signed J30.4 (amended): the cap, with the maximum credits as the people-search connector answers it; one line, no cost per profile, no amount left
-    const maxShown = (n) => expect(sel(page, "similar:cost"), M).toHaveText(new RegExp(`^\\s*At most ${n} credits?\\.?\\s*$`, "i"));
-    for (let i = 0; i < 60 && (await cap()) !== 40; i++) await ((await cap()) < 40 ? sel(page, "similar:plus") : sel(page, "similar:minus")).click();
+    const maxShown = n =>
+      expect(sel(page, "similar:cost"), M).toHaveText(new RegExp(`^\\s*At most ${n} credits?\\.?\\s*$`, "i"));
+    for (let i = 0; i < 60 && (await cap()) !== 40; i++)
+      await ((await cap()) < 40 ? sel(page, "similar:plus") : sel(page, "similar:minus")).click();
     expect(await cap(), M).toBe(40);
     await expect(sel(page, "similar:window").getByText(/left|remaining|per profile|each profile/i), M).toHaveCount(0);
     const totalLine = (await sel(page, "similar:foot").innerText()).replace(/\s+/g, " ");
@@ -176,43 +250,97 @@ test("J30: search from a similar profile or CV", async ({ page, app, ids, plant 
     await sel(page, "similar:minus").click();
     expect(await cap(), M).toBe(40);
     await maxShown(await ceilingOf(await back));
-    await expect.poll(async () => { const s = await lastSearch(); return findKey(s, "max") ?? findKey(s, "cap"); }, { message: M, timeout: 5000 }).toBe(40); // x.searches: cap 40 (the store's grouped write)
+    await expect
+      .poll(
+        async () => {
+          const s = await lastSearch();
+          return findKey(s, "max") ?? findKey(s, "cap");
+        },
+        { message: M, timeout: 5000 }
+      )
+      .toBe(40); // x.searches: cap 40 (the store's grouped write)
   });
 
   await step("J30#5", async () => {
     const before = await runDocs();
     await expect(sel(page, "similar:use").filter({ hasText: /Use this search/i }), TWO).toBeVisible();
-    await sel(page, "similar:use").filter({ hasText: /Use this search/i }).click();
-    await expect(page.locator("#view").getByText(/similar search/i).first(), TWO).toBeVisible(); // the need's search reads as a similar search
+    await sel(page, "similar:use")
+      .filter({ hasText: /Use this search/i })
+      .click();
+    await expect(
+      page
+        .locator("#view")
+        .getByText(/similar search/i)
+        .first(),
+      TWO
+    ).toBeVisible(); // the need's search reads as a similar search
     await expect(page.locator("#view").getByText(seedName).first(), TWO).toBeVisible();
-    await expect(page.locator("#view").getByText(/depth\s*4/i).first(), TWO).toBeVisible();
+    await expect(
+      page
+        .locator("#view")
+        .getByText(/depth\s*4/i)
+        .first(),
+      TWO
+    ).toBeVisible();
     await expect(page.locator("#view").getByText(/40/).first(), TWO).toBeVisible();
-    await expect(page.locator("#view").getByText(/First search/i).first(), TWO).toBeVisible(); // it runs at the First search step
+    await expect(
+      page
+        .locator("#view")
+        .getByText(/First search/i)
+        .first(),
+      TWO
+    ).toBeVisible(); // it runs at the First search step
     await expect.poll(runDocs, { message: TWO, timeout: 30000 }).toBe(before + 1); // one click, one run
     const rows = sel(page, "results:person");
     await expect(rows.first(), TWO).toBeVisible({ timeout: 40000 });
     expect(await rows.count(), TWO).toBeLessThanOrEqual(40); // stops at the cap
     for (const name of [ruledOut, contacted]) await expect(rows.filter({ hasText: name }), TWO).toHaveCount(0); // rules of contact
-    const placeOf = (s) => [].concat(findKey(s, "location") ?? findKey(s, "locations") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
+    const placeOf = s =>
+      []
+        .concat(findKey(s, "location") ?? findKey(s, "locations") ?? [])
+        .map(l => (typeof l === "string" ? l : (l?.name ?? l?.value ?? "")))
+        .filter(Boolean);
     await expect.poll(async () => placeOf(await lastSearch()).length, { message: TWO }).toBeGreaterThan(0); // read until the page's write has landed
     const s = await lastSearch();
     const place = placeOf(s);
-    for (const t of await rows.allInnerTexts()) expect(place.some((p) => t.includes(p)), TWO).toBe(true); // lives in the search's location
-    const langs = [].concat(findKey(s, "languages") ?? []).map((l) => (typeof l === "string" ? l : l?.name ?? l?.value ?? "")).filter(Boolean);
-    for (const t of await rows.allInnerTexts()) expect(langs.length === 0 || langs.some((l) => t.includes(l)), TWO).toBe(true); // speaks its languages
+    for (const t of await rows.allInnerTexts())
+      expect(
+        place.some(p => t.includes(p)),
+        TWO
+      ).toBe(true); // lives in the search's location
+    const langs = []
+      .concat(findKey(s, "languages") ?? [])
+      .map(l => (typeof l === "string" ? l : (l?.name ?? l?.value ?? "")))
+      .filter(Boolean);
+    for (const t of await rows.allInnerTexts())
+      expect(langs.length === 0 || langs.some(l => t.includes(l)), TWO).toBe(true); // speaks its languages
     await page.reload();
-    await expect(page.locator("#view").getByText(/similar search/i).first(), TWO).toBeVisible(); // reload check
+    await expect(
+      page
+        .locator("#view")
+        .getByText(/similar search/i)
+        .first(),
+      TWO
+    ).toBeVisible(); // reload check
     expect(JSON.stringify(s), TWO).toContain(seedName);
     expect(findKey(s, "depth"), TWO).toBe(4);
     expect(findKey(s, "max") ?? findKey(s, "cap"), TWO).toBe(40);
-    const runNow = async () => (await plant.sql(`select value from app_state where key ~ ${RUN_KEY} order by updated_at desc limit 1`))[0]?.value;
+    const runNow = async () =>
+      (await plant.sql(`select value from app_state where key ~ ${RUN_KEY} order by updated_at desc limit 1`))[0]
+        ?.value;
     await expect.poll(runNow, { message: TWO }).toBeTruthy(); // read until the run's write has landed
     const run = await runNow();
-    expect((run.docs ?? []).reduce((n, d) => n + (Number(d.n) || 0), 0), TWO).toBeLessThanOrEqual(40); // @server/people-run: at most 40 people kept
+    expect(
+      (run.docs ?? []).reduce((n, d) => n + (Number(d.n) || 0), 0),
+      TWO
+    ).toBeLessThanOrEqual(40); // @server/people-run: at most 40 people kept
     // x.found: the people of the run are kept by their id in the found documents (x.found, or its parts x.found.<k>: data.js keepFound),
     // each record naming the search that found it (the sample agency's own records name other searches)
-    const ofThis = async () => (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'"))
-      .map((r) => r.value?.d ?? r.value).flatMap((d) => (d && typeof d === "object" ? Object.values(d) : [])).filter((r) => r && r.search === s.name).length;
+    const ofThis = async () =>
+      (await plant.sql("select value from app_state where key = 'x.found' or key like 'x.found.%'"))
+        .map(r => r.value?.d ?? r.value)
+        .flatMap(d => (d && typeof d === "object" ? Object.values(d) : []))
+        .filter(r => r && r.search === s.name).length;
     await expect.poll(ofThis, { message: TWO, timeout: 5000 }).toBeGreaterThan(0);
   });
 });

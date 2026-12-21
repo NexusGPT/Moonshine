@@ -80,4 +80,4 @@ export namespace TWIN_API {
     let signIn: "/api/test/sign-in";
     let reset: "/api/test/reset";
 }
-import { z } from 'zod';
+import { z } from "zod";

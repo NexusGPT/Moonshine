@@ -7,17 +7,23 @@
    Out: { id, changes }: one change on `status` when it changed, else none. */
 
 export async function setOnboardingStep(db, { memberId, input }) {
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     const id = `onb-${memberId}-${input.step}`;
-    const { rows } = await tx.query("select id, status from onboarding_step where member_id = $1 and step = $2 for update", [memberId, input.step]);
+    const { rows } = await tx.query(
+      "select id, status from onboarding_step where member_id = $1 and step = $2 for update",
+      [memberId, input.step]
+    );
     const before = rows[0]?.status ?? "open";
     const rowId = rows[0]?.id ?? id;
     await tx.query(
       `insert into onboarding_step (id, member_id, step, status, sample) values ($1, $2, $3, $4, false)
        on conflict (member_id, step) do update set status = excluded.status`,
-      [rowId, memberId, input.step, input.status],
+      [rowId, memberId, input.step, input.status]
     );
-    const changes = before === input.status ? [] : [{ record: "onboarding-step", id: rowId, field: "status", before, after: input.status }];
+    const changes =
+      before === input.status
+        ? []
+        : [{ record: "onboarding-step", id: rowId, field: "status", before, after: input.status }];
     return { id: rowId, changes };
   });
 }

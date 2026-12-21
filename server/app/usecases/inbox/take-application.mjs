@@ -18,13 +18,17 @@ export async function takeApplication({ db, publish }, { memberId, applicationId
      select (select count(*)::int from won) as won, a.taken, b.name as taker_name
        from application a left join member b on b.id = coalesce((select $2::text from won), a.taken ->> 'by')
       where a.id = $1`,
-    [applicationId, memberId, now],
+    [applicationId, memberId, now]
   );
   if (rows.length === 0) throw new InboxError("not-found", `no application ${applicationId}`, "applicationId");
   const r = rows[0];
   if (r.won === 1) {
     publish(memberId, { event: "application.taken", payload: { applicationId, by: memberId } });
-    return { changes: [{ record: "application", id: applicationId, field: "taken", before: null, after: { by: memberId, at: now } }] };
+    return {
+      changes: [
+        { record: "application", id: applicationId, field: "taken", before: null, after: { by: memberId, at: now } }
+      ]
+    };
   }
   let taken = r.taken;
   let takerName = r.takerName;
@@ -32,11 +36,15 @@ export async function takeApplication({ db, publish }, { memberId, applicationId
     // Lost a race: the statement's snapshot predates the winner's commit. Read the winner now.
     const again = await db.query(
       "select a.taken, b.name as taker_name from application a left join member b on b.id = a.taken ->> 'by' where a.id = $1",
-      [applicationId],
+      [applicationId]
     );
     taken = again.rows[0]?.taken ?? null;
     takerName = again.rows[0]?.takerName ?? null;
   }
   if (taken?.by === memberId) return { changes: [] };
-  throw new InboxError("conflict", `${TAKEN_BY_COLLEAGUE} Taken by ${takerName ?? taken?.by}. A take-over needs their approval.`, "applicationId");
+  throw new InboxError(
+    "conflict",
+    `${TAKEN_BY_COLLEAGUE} Taken by ${takerName ?? taken?.by}. A take-over needs their approval.`,
+    "applicationId"
+  );
 }

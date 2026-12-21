@@ -9,5 +9,5 @@ export const REFUSALS = {
   404: { status: 404, error: { type: "not_found", message: "no records were found matching the search" } },
   429: { status: 429, error: { type: "rate_limit_error", message: "too many requests: wait before the next one" } },
   500: { status: 500, error: { type: "internal_error", message: "an error on the service's side" } },
-  503: { status: 503, error: { type: "service_unavailable", message: "the service is not available now" } },
+  503: { status: 503, error: { type: "service_unavailable", message: "the service is not available now" } }
 };

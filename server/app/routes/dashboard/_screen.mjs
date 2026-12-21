@@ -13,7 +13,7 @@ export function screenRoute(screen, readSchema, read) {
   return {
     method: "GET",
     path: screenApiFor(screen),
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const scope = ctx.query.get("scope") ?? "team";
@@ -24,10 +24,12 @@ export function screenRoute(screen, readSchema, read) {
       const body = { screen, at, data };
       const checked = readSchema.safeParse(body);
       if (!checked.success) {
-        console.error(`[dashboard] ${screen} payload breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`);
+        console.error(
+          `[dashboard] ${screen} payload breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`
+        );
         throw new Error(`${screen} payload breaks its contract`);
       }
       return body;
-    },
+    }
   };
 }

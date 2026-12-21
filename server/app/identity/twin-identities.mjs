@@ -34,5 +34,5 @@ export async function loadTwinIdentities() {
 /** The fixture person with this id, or null. */
 export async function findTwinIdentity(id) {
   const { people } = await loadTwinIdentities();
-  return people.find((p) => p.id === id) ?? null;
+  return people.find(p => p.id === id) ?? null;
 }

@@ -6,7 +6,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, call, CALLERS, SECRET } from "./_harness.mjs";
-import { sequencesReadSchema, sequenceReadSchema, sequencePeopleReadSchema, followupsReadSchema } from "../../../../../src/contracts/screens/api-sequences.mjs";
+import {
+  sequencesReadSchema,
+  sequenceReadSchema,
+  sequencePeopleReadSchema,
+  followupsReadSchema
+} from "../../../../../src/contracts/screens/api-sequences.mjs";
 
 const NOW = new Date();
 const LENA = "member-lena";
@@ -15,7 +20,7 @@ const READS = [
   ["/api/screens/followups", followupsReadSchema],
   ["/api/screens/sequences", sequencesReadSchema],
   [`/api/screens/sequence?id=${SEQ}`, sequenceReadSchema],
-  [`/api/screens/sequence-people?id=${SEQ}`, sequencePeopleReadSchema],
+  [`/api/screens/sequence-people?id=${SEQ}`, sequencePeopleReadSchema]
 ];
 let s;
 
@@ -31,7 +36,7 @@ after(async () => {
 });
 
 const get = (route, headers) => call(s.base, "GET", route, { headers });
-const dataOf = (r) => JSON.stringify(r.body?.data);
+const dataOf = r => JSON.stringify(r.body?.data);
 
 test("T2 a session person in the group reads each screen: 200, in its schema, one statement", async () => {
   for (const [route, schema] of READS) {
@@ -55,8 +60,11 @@ test("T1 the probe-door person reads each screen: 200 with the same data as that
 
 test("T3 a caller with no person is refused 401 on each screen, with no data", async () => {
   const nobody = {
-    none: CALLERS.none(), public: CALLERS.publicVia(), appTokenNoDoor: CALLERS.appTokenNoDoor(),
-    wrongSecret: CALLERS.door(LENA, `${SECRET}x`), notSampleRow: CALLERS.door("member-zz-nobody"),
+    none: CALLERS.none(),
+    public: CALLERS.publicVia(),
+    appTokenNoDoor: CALLERS.appTokenNoDoor(),
+    wrongSecret: CALLERS.door(LENA, `${SECRET}x`),
+    notSampleRow: CALLERS.door("member-zz-nobody")
   };
   for (const [route] of READS) {
     for (const [name, headers] of Object.entries(nobody)) {
@@ -71,8 +79,19 @@ test("T3 a caller with no person is refused 401 on each screen, with no data", a
 
 test("T4 the write actions take the probe-door person by the same rule (save-sequence-step, publish-sequence, pause-sequence)", async () => {
   const act = (name, body, headers) => call(s.base, "POST", `/api/actions/${name}`, { headers, body });
-  const step = { sequenceId: SEQ, number: 3, channel: "email", daysAfterPrevious: 7, text: "Hello {firstName}, a last note from me.", stopRule: "Stops when the person replies" };
-  for (const [name, body] of [["save-sequence-step", step], ["publish-sequence", { sequenceId: SEQ }], ["pause-sequence", { sequenceId: SEQ }]]) {
+  const step = {
+    sequenceId: SEQ,
+    number: 3,
+    channel: "email",
+    daysAfterPrevious: 7,
+    text: "Hello {firstName}, a last note from me.",
+    stopRule: "Stops when the person replies"
+  };
+  for (const [name, body] of [
+    ["save-sequence-step", step],
+    ["publish-sequence", { sequenceId: SEQ }],
+    ["pause-sequence", { sequenceId: SEQ }]
+  ]) {
     const refused = await act(name, body, CALLERS.none());
     assert.equal(refused.status, 401, `${name} with no person: ${JSON.stringify(refused.body)}`);
     const door = await act(name, body, CALLERS.door(LENA));
@@ -80,6 +99,8 @@ test("T4 the write actions take the probe-door person by the same rule (save-seq
     assert.equal(door.status, 200, `${name} door: ${JSON.stringify(door.body)}`);
     assert.equal(door.body.ok, true, name);
   }
-  const { rows: [seq] } = await s.db.query("select status from sequence where id = $1", [SEQ]);
+  const {
+    rows: [seq]
+  } = await s.db.query("select status from sequence where id = $1", [SEQ]);
   assert.equal(seq.status, "paused", "the door person's writes landed on Lena's sequence");
 });

@@ -13,54 +13,181 @@ import { scratchDatabase, putDoc, getDoc } from "./_scratch.mjs";
 
 const FIXTURE_SETTINGS = "server/connectors/fixtures/settings.yaml";
 const NOW = new Date(2026, 11, 9, 12, 3); /* Wednesday 9 December 2026, 12:03 local */
-const SEQ_NOW = new Date("2026-12-09T11:03:00Z"); /* the same Wednesday, 12:03 in Brussels: inside the send window, which is Brussels time */
-const DAYS = (n) => new Date(NOW.getTime() - n * 864e5).toISOString();
+const SEQ_NOW = new Date(
+  "2026-12-09T11:03:00Z"
+); /* the same Wednesday, 12:03 in Brussels: inside the send window, which is Brussels time */
+const DAYS = n => new Date(NOW.getTime() - n * 864e5).toISOString();
 
 let scratch, db, settings, timer, messaging, peopleSearch, sends;
 
 const SEARCHES = () => [
-  { name: "Planners, every day at noon", src: "People search", ic: "search", sched: "Every day at 12:00", f: { rep: "day", n: 1, at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1), fields: { key: { inc: ["planner"], exc: [] } } },
-  { name: "No schedule set by a person", src: "People search", ic: "search", sched: "Every weekday at 07:00", found: 0, fresh: 0, state: "Scheduled", need: 0 },
-  { name: "Paused at noon", src: "People search", ic: "search", f: { rep: "day", n: 1, at: "12:00" }, paused: true, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1) },
-  { name: "Tomorrow at noon", src: "People search", ic: "search", f: { rep: "once", date: "2026-12-10", at: "12:00" }, found: 0, fresh: 0, state: "Scheduled", need: 0, at: DAYS(1) },
+  {
+    name: "Planners, every day at noon",
+    src: "People search",
+    ic: "search",
+    sched: "Every day at 12:00",
+    f: { rep: "day", n: 1, at: "12:00" },
+    found: 0,
+    fresh: 0,
+    state: "Scheduled",
+    need: 0,
+    at: DAYS(1),
+    fields: { key: { inc: ["planner"], exc: [] } }
+  },
+  {
+    name: "No schedule set by a person",
+    src: "People search",
+    ic: "search",
+    sched: "Every weekday at 07:00",
+    found: 0,
+    fresh: 0,
+    state: "Scheduled",
+    need: 0
+  },
+  {
+    name: "Paused at noon",
+    src: "People search",
+    ic: "search",
+    f: { rep: "day", n: 1, at: "12:00" },
+    paused: true,
+    found: 0,
+    fresh: 0,
+    state: "Scheduled",
+    need: 0,
+    at: DAYS(1)
+  },
+  {
+    name: "Tomorrow at noon",
+    src: "People search",
+    ic: "search",
+    f: { rep: "once", date: "2026-12-10", at: "12:00" },
+    found: 0,
+    fresh: 0,
+    state: "Scheduled",
+    need: 0,
+    at: DAYS(1)
+  }
 ];
 const SEQUENCES = () => ({
   list: [
-    { id: "s1", name: "Planners, first touch", need: 0, needId: "need-planners", owner: "user-1", state: "active", sent: 3, steps: [{ ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" }, { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }] },
-    { id: "s2", name: "Paused one", need: 0, state: "paused", sent: 0, steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }] },
+    {
+      id: "s1",
+      name: "Planners, first touch",
+      need: 0,
+      needId: "need-planners",
+      owner: "user-1",
+      state: "active",
+      sent: 3,
+      steps: [
+        { ch: "out", d: 0, b: "Hello {first}, a planner role.", subj: "A planner role" },
+        { ch: "out", d: 4, b: "{first}, a short follow-up.", subj: "Follow-up" }
+      ]
+    },
+    {
+      id: "s2",
+      name: "Paused one",
+      need: 0,
+      state: "paused",
+      sent: 0,
+      steps: [{ ch: "out", d: 0, b: "Hello {first}.", subj: "" }]
+    }
   ],
   enrolled: { s1: ["roster-1", "roster-2", "roster-3"], s2: ["roster-4"] },
-  runs: { s1: {
-    "roster-1": { steps: { 0: { ch: "out", at: "15:42", on: DAYS(5), dry: false, channel: "email", to: "ysolde.vantreck@example.test", account: "acc-invented-1" } } }, /* sent for real (to and account, as the job writes a real send); step 2 due since 09:00 today */
-    "roster-2": { steps: { 0: { ch: "out", at: "15:57", on: DAYS(0), dry: true } } }, /* step 2 due in 4 days */
-    "roster-3": { steps: { 0: { ch: "out", at: "16:00", on: DAYS(6), dry: true } }, stopped: true },
-  } },
-  tests: [],
+  runs: {
+    s1: {
+      "roster-1": {
+        steps: {
+          0: {
+            ch: "out",
+            at: "15:42",
+            on: DAYS(5),
+            dry: false,
+            channel: "email",
+            to: "ysolde.vantreck@example.test",
+            account: "acc-invented-1"
+          }
+        }
+      } /* sent for real (to and account, as the job writes a real send); step 2 due since 09:00 today */,
+      "roster-2": { steps: { 0: { ch: "out", at: "15:57", on: DAYS(0), dry: true } } } /* step 2 due in 4 days */,
+      "roster-3": { steps: { 0: { ch: "out", at: "16:00", on: DAYS(6), dry: true } }, stopped: true }
+    }
+  },
+  tests: []
 });
-const MEMBER_SQL = "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-1', 'user-1', 'local', 'Ines Vandaal', null, false)"; /* the sequences' owner, invented */
-const NEEDS = () => ({ v: "1.1", d: [{ uid: "need-planners", need: "Planner", client: "Invented Client", state: "open" }] });
-const DATA = () => ({ v: 1, d: { people: [{ id: "roster-1", firstName: "Ysolde", email: "ysolde.vantreck@example.test", linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck" }, { id: "roster-2", firstName: "Bram" }] } });
+const MEMBER_SQL =
+  "insert into member (id, identity, identity_kind, name, unit, sample) values ('member-1', 'user-1', 'local', 'Ines Vandaal', null, false)"; /* the sequences' owner, invented */
+const NEEDS = () => ({
+  v: "1.1",
+  d: [{ uid: "need-planners", need: "Planner", client: "Invented Client", state: "open" }]
+});
+const DATA = () => ({
+  v: 1,
+  d: {
+    people: [
+      {
+        id: "roster-1",
+        firstName: "Ysolde",
+        email: "ysolde.vantreck@example.test",
+        linkedin: "https://www.linkedin.com/in/inv-ysolde-vantreck"
+      },
+      { id: "roster-2", firstName: "Bram" }
+    ]
+  }
+});
 
 describe("the job registry", () => {
   before(async () => {
     ({ settings } = readSettings(FIXTURE_SETTINGS));
     timer = await loadConnector("scheduled-jobs", "fixture", { settings });
     const m = await loadConnector("messaging", "fixture", { settings });
-    messaging = { ...m, connector: { ...m.connector, send: async (input) => { sends.push(input); return m.connector.send(input); } } };
+    messaging = {
+      ...m,
+      connector: {
+        ...m.connector,
+        send: async input => {
+          sends.push(input);
+          return m.connector.send(input);
+        }
+      }
+    };
     peopleSearch = await loadConnector("people-search", "fixture", { settings });
-    scratch = await scratchDatabase(); db = scratch.db;
+    scratch = await scratchDatabase();
+    db = scratch.db;
     await db.query(MEMBER_SQL);
   });
-  after(async () => { await stopSchedule(); if (scratch) await scratch.drop(); });
-  beforeEach(async () => { sends = []; await putDoc(db, "x.searches", SEARCHES()); await putDoc(db, "x.sequences", SEQUENCES()); await putDoc(db, "x.needs", NEEDS()); await putDoc(db, "data", DATA()); });
+  after(async () => {
+    await stopSchedule();
+    if (scratch) await scratch.drop();
+  });
+  beforeEach(async () => {
+    sends = [];
+    await putDoc(db, "x.searches", SEARCHES());
+    await putDoc(db, "x.sequences", SEQUENCES());
+    await putDoc(db, "x.needs", NEEDS());
+    await putDoc(db, "data", DATA());
+  });
 
   const connectors = () => ({ "scheduled-jobs": timer, messaging, "people-search": peopleSearch });
   const deps = () => ({ db, connectors: connectors(), settings, now: () => NOW, crm: { mode: "sample" } });
 
   it("the timer of the settings starts the six jobs, the hourly check every 60 minutes", async () => {
     const out = await startSchedule(deps());
-    assert.deepEqual(out.running, ["crm-copy", "searches", "sequences", "connections-hourly-check", "messaging-events", "opt-outs"]);
-    assert.deepEqual(JOB_NAMES, ["crm-copy", "searches", "sequences", "connections-hourly-check", "messaging-events", "opt-outs"]);
+    assert.deepEqual(out.running, [
+      "crm-copy",
+      "searches",
+      "sequences",
+      "connections-hourly-check",
+      "messaging-events",
+      "opt-outs"
+    ]);
+    assert.deepEqual(JOB_NAMES, [
+      "crm-copy",
+      "searches",
+      "sequences",
+      "connections-hourly-check",
+      "messaging-events",
+      "opt-outs"
+    ]);
   });
 
   it("a search scheduled for now runs at the timer's next tick, once", async () => {
@@ -69,11 +196,27 @@ describe("the job registry", () => {
     assert.doesNotThrow(() => jobResult.parse(r));
     assert.equal(r.ok, true, r.note);
     const L = (await getDoc(db, "x.searches")).value;
-    assert.equal(L[0].ranAt, new Date(2026, 11, 9, 12, 0).toISOString(), "the run is stamped with the time of the schedule it ran for");
-    assert.equal(L[0].found, 1); assert.deepEqual(L[0].ids, ["ps-1"]); assert.equal(L[0].fresh, 1); assert.equal(L[0].state, "Scheduled");
+    assert.equal(
+      L[0].ranAt,
+      new Date(2026, 11, 9, 12, 0).toISOString(),
+      "the run is stamped with the time of the schedule it ran for"
+    );
+    assert.equal(L[0].found, 1);
+    assert.deepEqual(L[0].ids, ["ps-1"]);
+    assert.equal(L[0].fresh, 1);
+    assert.equal(L[0].state, "Scheduled");
     assert.equal(L[0].lastRun, undefined, "the run is kept in the field the pages read, run");
-    assert.equal(L[0].run.status, "done"); assert.deepEqual(L[0].run.people.map((p) => p.id), ["ps-1"], "the run's people, for the page to take");
-    assert.equal((await getDoc(db, `@server/people-run.${L[0].run.id}`)).value.status, "done", "run.id names the run document");
+    assert.equal(L[0].run.status, "done");
+    assert.deepEqual(
+      L[0].run.people.map(p => p.id),
+      ["ps-1"],
+      "the run's people, for the page to take"
+    );
+    assert.equal(
+      (await getDoc(db, `@server/people-run.${L[0].run.id}`)).value.status,
+      "done",
+      "run.id names the run document"
+    );
     assert.deepEqual(L[1], SEARCHES()[1], "a search with no schedule of a person is left as it is");
     assert.deepEqual(L[2], SEARCHES()[2], "a paused search is left as it is");
     assert.deepEqual(L[3], SEARCHES()[3], "a search due tomorrow is left as it is");
@@ -89,11 +232,23 @@ describe("the job registry", () => {
     assert.doesNotThrow(() => jobResult.parse(r));
     assert.equal(r.ok, true, r.note);
     assert.equal(sends.length, 1, JSON.stringify(sends));
-    assert.deepEqual(sends[0], { channel: "email", to: "ysolde.vantreck@example.test", text: "Ysolde, a short follow-up." });
+    assert.deepEqual(sends[0], {
+      channel: "email",
+      to: "ysolde.vantreck@example.test",
+      text: "Ysolde, a short follow-up."
+    });
     const after = await getDoc(db, "x.sequences");
-    assert.notEqual(after.at, before.at, "a page holding the older version gets the conflict answer of the state route");
-    const D = after.value, rec = D.runs.s1["roster-1"].steps[1];
-    assert.equal(rec.dry, true); assert.equal(rec.ch, "out"); assert.equal(rec.on, SEQ_NOW.toISOString()); assert.equal(rec.at, "12:03");
+    assert.notEqual(
+      after.at,
+      before.at,
+      "a page holding the older version gets the conflict answer of the state route"
+    );
+    const D = after.value,
+      rec = D.runs.s1["roster-1"].steps[1];
+    assert.equal(rec.dry, true);
+    assert.equal(rec.ch, "out");
+    assert.equal(rec.on, SEQ_NOW.toISOString());
+    assert.equal(rec.at, "12:03");
     assert.deepEqual(D.runs.s1["roster-2"], SEQUENCES().runs.s1["roster-2"]);
     assert.deepEqual(D.runs.s1["roster-3"], SEQUENCES().runs.s1["roster-3"]);
     assert.equal(D.runs.s2, undefined, "a paused sequence sends nothing");
@@ -113,7 +268,8 @@ describe("the job registry", () => {
   it("the crm-copy job answers ok and copies nothing while the CRM is in sample mode", async () => {
     const r = await createRunner(deps())("crm-copy");
     assert.doesNotThrow(() => jobResult.parse(r));
-    assert.equal(r.ok, true); assert.match(r.note, /sample mode/);
+    assert.equal(r.ok, true);
+    assert.match(r.note, /sample mode/);
   });
 
   it("an unknown job answers ok false with a note, and no document changes", async () => {
@@ -122,9 +278,21 @@ describe("the job registry", () => {
   });
 
   it("a job that fails answers ok false with its reason and leaves the documents as they were", async () => {
-    const broken = { ...connectors(), "people-search": { ...peopleSearch, connector: { ...peopleSearch.connector, search: async () => { throw new Error("invented failure"); } } } };
+    const broken = {
+      ...connectors(),
+      "people-search": {
+        ...peopleSearch,
+        connector: {
+          ...peopleSearch.connector,
+          search: async () => {
+            throw new Error("invented failure");
+          }
+        }
+      }
+    };
     const r = await createRunner({ ...deps(), connectors: broken })("searches");
-    assert.equal(r.ok, false); assert.match(r.note, /invented failure/);
+    assert.equal(r.ok, false);
+    assert.match(r.note, /invented failure/);
     assert.deepEqual((await getDoc(db, "x.searches")).value, SEARCHES());
   });
 });

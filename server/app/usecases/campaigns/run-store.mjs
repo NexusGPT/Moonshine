@@ -11,7 +11,7 @@
 import { randomUUID } from "node:crypto";
 import { CAMPAIGN_TIME_ZONE } from "../../../../src/contracts/screens/api-campaigns.mjs";
 
-const j = (v) => JSON.stringify(v);
+const j = v => JSON.stringify(v);
 
 const TODAY_RUN_SQL = `select id from campaign_run where campaign_id = $1
   and (at at time zone '${CAMPAIGN_TIME_ZONE}')::date = $2::date and ($3::boolean = false or failure_reason is null)
@@ -20,7 +20,7 @@ const INSERT_RUN_SQL = `insert into campaign_run (id, campaign_id, at, people_fo
   values ($1, $2, $3, 0, 0, $4, null, null, $5)`;
 
 export async function openRun(db, { campaignId, day, at, asked, manual, sample }) {
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     await tx.query("select pg_advisory_xact_lock(hashtext('campaign_run:' || $1))", [campaignId]);
     const today = (await tx.query(TODAY_RUN_SQL, [campaignId, day, manual])).rows[0];
     if (today) return { created: false, runId: today.id };
@@ -31,7 +31,10 @@ export async function openRun(db, { campaignId, day, at, asked, manual, sample }
 }
 
 export const failRun = (db, runId, reason) =>
-  db.query("update campaign_run set failure_reason = $2 where id = $1", [runId, String(reason || "the run failed").slice(0, 300)]);
+  db.query("update campaign_run set failure_reason = $2 where id = $1", [
+    runId,
+    String(reason || "the run failed").slice(0, 300)
+  ]);
 
 const TAKE_NEED_SQL = `with taken as (
     insert into campaign_person (id, campaign_id, person_id, source_kind, at, sample)
@@ -67,7 +70,7 @@ const CP_SQL = `insert into campaign_person (id, campaign_id, person_id, source_
  * campaign_person row (people already in the campaign are skipped); found = profiles, new = rows taken.
  */
 export async function poolRun(db, { campaignId, day, at, asked, manual, profiles }) {
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     await tx.query("select pg_advisory_xact_lock(hashtext('campaign_run:' || $1))", [campaignId]);
     const today = (await tx.query(TODAY_RUN_SQL, [campaignId, day, manual])).rows[0];
     if (today) return { created: false, runId: today.id, peopleFound: 0, newPeople: 0 };
@@ -76,19 +79,45 @@ export async function poolRun(db, { campaignId, day, at, asked, manual, profiles
     let taken = 0;
     for (const pr of profiles) {
       const p = pr.person;
-      await tx.query(PERSON_SQL, [p.id, p.firstName, p.lastName, p.headline ?? null, p.location ? j(p.location) : null, p.profileUrl ?? null,
-        j(p.languages ?? []), j(p.experiences ?? []), j(p.education ?? []), p.notice ?? null, p.fetchedAt, p.sample === true]);
-      await tx.query(SOURCE_SQL, [`src-${randomUUID()}`, p.id, pr.sourceKind, pr.sourceDetail ?? null, at, p.sample === true]);
+      await tx.query(PERSON_SQL, [
+        p.id,
+        p.firstName,
+        p.lastName,
+        p.headline ?? null,
+        p.location ? j(p.location) : null,
+        p.profileUrl ?? null,
+        j(p.languages ?? []),
+        j(p.experiences ?? []),
+        j(p.education ?? []),
+        p.notice ?? null,
+        p.fetchedAt,
+        p.sample === true
+      ]);
+      await tx.query(SOURCE_SQL, [
+        `src-${randomUUID()}`,
+        p.id,
+        pr.sourceKind,
+        pr.sourceDetail ?? null,
+        at,
+        p.sample === true
+      ]);
       const cp = await tx.query(CP_SQL, [`cp-${randomUUID()}`, campaignId, p.id, pr.sourceKind, at, p.sample === true]);
       taken += cp.rowCount;
     }
-    await tx.query("update campaign_run set people_found = $2, new_people = $3 where id = $1", [runId, profiles.length, taken]);
+    await tx.query("update campaign_run set people_found = $2, new_people = $3 where id = $1", [
+      runId,
+      profiles.length,
+      taken
+    ]);
     return { created: true, runId, peopleFound: profiles.length, newPeople: taken };
   });
 }
 
 /** The members of a campaign: who hears that a run finished. */
 export async function campaignMemberIds(db, campaignId) {
-  const { rows } = await db.query("select member_id from campaign_member where campaign_id = $1 order by is_owner desc, member_id", [campaignId]);
-  return rows.map((r) => r.memberId);
+  const { rows } = await db.query(
+    "select member_id from campaign_member where campaign_id = $1 order by is_owner desc, member_id",
+    [campaignId]
+  );
+  return rows.map(r => r.memberId);
 }

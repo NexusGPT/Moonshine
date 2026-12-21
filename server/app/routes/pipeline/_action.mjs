@@ -18,7 +18,9 @@ const tell = (ctx, action, to, event) => {
   try {
     publish(to, event);
   } catch (e) {
-    console.error(`[pipeline] req=${ctx.requestId} ${action} saved, event ${event.event} to ${to} failed: ${e.message}`);
+    console.error(
+      `[pipeline] req=${ctx.requestId} ${action} saved, event ${event.event} to ${to} failed: ${e.message}`
+    );
   }
 };
 
@@ -26,7 +28,7 @@ export function actionRoute(action, run) {
   return {
     method: "POST",
     path: actionApiFor(action),
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const parsed = parseActionInput(action, await ctx.readJson());
@@ -49,14 +51,24 @@ export function actionRoute(action, run) {
       const { record, screens } = ACTIONS[action];
       for (const to of out.notify) {
         if (out.entry && out.from !== out.entry.stage) {
-          tell(ctx, action, to, { event: "pipeline-entry.moved", payload: { entryId: out.entry.id, needId: out.entry.needId, personId: out.entry.personId, from: out.from, to: out.entry.stage } });
+          tell(ctx, action, to, {
+            event: "pipeline-entry.moved",
+            payload: {
+              entryId: out.entry.id,
+              needId: out.entry.needId,
+              personId: out.entry.personId,
+              from: out.from,
+              to: out.entry.stage
+            }
+          });
         }
         tell(ctx, action, to, { event: "record.changed", payload: { record, id: out.id, screens: [...screens] } });
       }
       const result = { ok: true, action, at, changes: out.changes, undoId: out.undoId ?? null, screens: [...screens] };
       const checked = actionResultSchema.safeParse(result);
-      if (!checked.success) throw new Error(`${action} result breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`);
+      if (!checked.success)
+        throw new Error(`${action} result breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`);
       return result;
-    },
+    }
   };
 }

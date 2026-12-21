@@ -27,20 +27,27 @@ async function serve(connector) {
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: "not-found" }));
   });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
-  return { port: server.address().port, close: () => new Promise((ok) => server.close(ok)) };
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
+  return { port: server.address().port, close: () => new Promise(ok => server.close(ok)) };
 }
 
 function send(port, method, p, headers = {}, body) {
   const data = body === undefined ? null : JSON.stringify(body);
   const h = { ...headers };
-  if (data) { h["content-type"] = "application/json"; h["content-length"] = Buffer.byteLength(data); }
+  if (data) {
+    h["content-type"] = "application/json";
+    h["content-length"] = Buffer.byteLength(data);
+  }
   return new Promise((ok, no) => {
-    const r = http.request({ host: "127.0.0.1", port, path: p, method, headers: h }, (res) => {
+    const r = http.request({ host: "127.0.0.1", port, path: p, method, headers: h }, res => {
       let text = "";
       res.setEncoding("utf8");
-      res.on("data", (c) => { text += c; });
-      res.on("end", () => ok({ status: res.statusCode, headers: res.headers, text, json: text ? JSON.parse(text) : null }));
+      res.on("data", c => {
+        text += c;
+      });
+      res.on("end", () =>
+        ok({ status: res.statusCode, headers: res.headers, text, json: text ? JSON.parse(text) : null })
+      );
     });
     r.on("error", no);
     if (data) r.write(data);
@@ -55,17 +62,20 @@ describe("POST /api/schedule/<job>", () => {
   before(async () => {
     c = await create({ env: { [SECRET_VAR]: SECRET } });
     await c.start({
-      jobs: JOBS.map((name) => ({ name, everyMinutes: 5 })),
-      run: async (name) => {
+      jobs: JOBS.map(name => ({ name, everyMinutes: 5 })),
+      run: async name => {
         ran.push(name);
         if (hold) await hold;
         if (name === "searches") throw new Error("invented failure of the job");
         return { ok: true, note: `invented note of ${name}` };
-      },
+      }
     });
     srv = await serve(c);
   });
-  after(async () => { await c.stop(); await srv.close(); });
+  after(async () => {
+    await c.stop();
+    await srv.close();
+  });
 
   for (const job of JOBS) {
     it(`${job}: no secret header answers 401 and runs nothing`, async () => {
@@ -92,7 +102,7 @@ describe("POST /api/schedule/<job>", () => {
     const r = await send(srv.port, "POST", PATH_PREFIX + "sequences", { [SECRET_HEADER]: SECRET });
     assert.equal(r.status, 200);
     assert.deepEqual(r.json, { job: "sequences", ok: true, note: "invented note of sequences" });
-    assert.equal(ran.filter((n) => n === "sequences").length, 1);
+    assert.equal(ran.filter(n => n === "sequences").length, 1);
   });
 
   it("a job that throws answers 500 internal, without the job's message", async () => {
@@ -119,7 +129,10 @@ describe("POST /api/schedule/<job>", () => {
 
   it("a call from a page (an Origin header) is refused 403: only an outside scheduler calls a job", async () => {
     const before = ran.length;
-    const r = await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: SECRET, origin: "http://127.0.0.1:9" });
+    const r = await send(srv.port, "POST", PATH_PREFIX + "crm-copy", {
+      [SECRET_HEADER]: SECRET,
+      origin: "http://127.0.0.1:9"
+    });
     assert.equal(r.status, 403);
     assert.equal(r.json.error, "forbidden");
     assert.equal(ran.length, before);
@@ -127,9 +140,11 @@ describe("POST /api/schedule/<job>", () => {
 
   it("a second call while the job still runs answers 409 conflict", async () => {
     let release;
-    hold = new Promise((ok) => { release = ok; });
+    hold = new Promise(ok => {
+      release = ok;
+    });
     const first = send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: SECRET });
-    await new Promise((ok) => setTimeout(ok, 50));
+    await new Promise(ok => setTimeout(ok, 50));
     const second = await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: SECRET });
     hold = null;
     release();
@@ -142,11 +157,15 @@ describe("POST /api/schedule/<job>", () => {
 describe("no secret set, a short secret, after stop()", () => {
   it("with no secret set on the server, every job answers 401 even with a header", async () => {
     const c = await create({ env: {} });
-    await c.start({ jobs: JOBS.map((name) => ({ name, everyMinutes: 5 })), run: async () => ({ ok: true }) });
+    await c.start({ jobs: JOBS.map(name => ({ name, everyMinutes: 5 })), run: async () => ({ ok: true }) });
     const srv = await serve(c);
     try {
-      for (const job of JOBS) assert.equal((await send(srv.port, "POST", PATH_PREFIX + job, { [SECRET_HEADER]: "" })).status, 401);
-    } finally { await c.stop(); await srv.close(); }
+      for (const job of JOBS)
+        assert.equal((await send(srv.port, "POST", PATH_PREFIX + job, { [SECRET_HEADER]: "" })).status, 401);
+    } finally {
+      await c.stop();
+      await srv.close();
+    }
   });
 
   it("a secret under 16 characters is refused: every job answers 401", async () => {
@@ -156,13 +175,22 @@ describe("no secret set, a short secret, after stop()", () => {
     const srv = await serve(c);
     try {
       assert.equal((await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: short })).status, 401);
-    } finally { await c.stop(); await srv.close(); }
+    } finally {
+      await c.stop();
+      await srv.close();
+    }
   });
 
   it("after stop(), the right secret answers 503 unavailable and runs nothing", async () => {
     let n = 0;
     const c = await create({ env: { [SECRET_VAR]: SECRET } });
-    await c.start({ jobs: [{ name: "crm-copy", everyMinutes: 5 }], run: async () => { n++; return { ok: true }; } });
+    await c.start({
+      jobs: [{ name: "crm-copy", everyMinutes: 5 }],
+      run: async () => {
+        n++;
+        return { ok: true };
+      }
+    });
     assert.deepEqual(await c.stop(), { stopped: true });
     const srv = await serve(c);
     try {
@@ -170,7 +198,9 @@ describe("no secret set, a short secret, after stop()", () => {
       assert.equal(r.status, 503);
       assert.equal(r.json.error, "unavailable");
       assert.equal(n, 0);
-    } finally { await srv.close(); }
+    } finally {
+      await srv.close();
+    }
   });
 });
 
@@ -197,15 +227,25 @@ describe("connect.test", () => {
     try {
       assert.equal((await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: SECRET })).status, 401);
       assert.equal((await send(srv.port, "POST", PATH_PREFIX + "crm-copy", { [SECRET_HEADER]: typed })).status, 200);
-    } finally { await c.stop(); await srv.close(); }
+    } finally {
+      await c.stop();
+      await srv.close();
+    }
   });
 });
 
 describe("the kind's contract tests", () => {
   it("pnpm run test:connector -- scheduled-jobs caller: every test passes, connect-window and window-calls included", async () => {
     const results = await runContract("scheduled-jobs", "caller");
-    assert.deepEqual(results.filter((r) => !r.ok).map((r) => `${r.test}: ${r.detail}`), []);
-    for (const t of ["loads", "start", "stop", "connect-test", "connect-window", "window-calls"]) assert.ok(results.some((r) => r.test === t && r.ok), t);
+    assert.deepEqual(
+      results.filter(r => !r.ok).map(r => `${r.test}: ${r.detail}`),
+      []
+    );
+    for (const t of ["loads", "start", "stop", "connect-test", "connect-window", "window-calls"])
+      assert.ok(
+        results.some(r => r.test === t && r.ok),
+        t
+      );
   });
 });
 
@@ -214,14 +254,23 @@ describe("connect-window", () => {
   async function render(answer) {
     const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
     const calls = [];
-    dom.window.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+    dom.window.fetch = async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return { json: async () => answer };
+    };
     dom.window.eval(readFileSync(path.join(ROOT, "public/app/_kit/connect-kit.js"), "utf8"));
     const mod = await import(pathToFileURL(WIN).href);
     const done = [];
-    dom.window.ConnectKit.open(mod, { kind: "scheduled-jobs", name: "caller", state: { state: "not-connected", last4: "invented9wxyz" }, brand: {}, done: (a) => done.push(a) });
+    dom.window.ConnectKit.open(mod, {
+      kind: "scheduled-jobs",
+      name: "caller",
+      state: { state: "not-connected", last4: "invented9wxyz" },
+      brand: {},
+      done: a => done.push(a)
+    });
     return { doc: dom.window.document, calls, done };
   }
-  const settle = () => new Promise((ok) => setTimeout(ok, 20));
+  const settle = () => new Promise(ok => setTimeout(ok, 20));
 
   it("is built from the kit: no route named, no raw page calls", () => {
     const src = readFileSync(WIN, "utf8");
@@ -244,7 +293,9 @@ describe("connect-window", () => {
     doc.querySelector(".ck-key").value = "invented-typed-secret-0001";
     doc.querySelector(".ck-test").click();
     await settle();
-    assert.deepEqual(calls, [{ url: "/api/v3/connections/scheduled-jobs/caller/test", body: { key: "invented-typed-secret-0001" } }]);
+    assert.deepEqual(calls, [
+      { url: "/api/v3/connections/scheduled-jobs/caller/test", body: { key: "invented-typed-secret-0001" } }
+    ]);
     assert.deepEqual(done, [{ result: "connected" }]);
   });
 

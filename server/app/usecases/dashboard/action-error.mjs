@@ -9,7 +9,9 @@ export class ActionRefusal extends Error {
   }
 }
 
-export const refuse = (code, message, field = null) => { throw new ActionRefusal(code, message, field); };
+export const refuse = (code, message, field = null) => {
+  throw new ActionRefusal(code, message, field);
+};
 
 /** One change row of an ActionResult. */
 export const change = (record, id, field, before, after) => ({ record, id, field, before, after });

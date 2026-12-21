@@ -10,20 +10,24 @@ import { recordSaidNo } from "../outreach/opt-out-outbox.mjs";
 /** @param {{ db: { transaction: Function }, publish: Function }} ports @param {{ memberId: string, threadId: string, refused: boolean }} input */
 export async function closeThread({ db, publish }, { memberId, threadId, refused }) {
   const after = refused ? "refused" : "closed";
-  const rows = await db.transaction(async (tx) => {
+  const rows = await db.transaction(async tx => {
     const { rows } = await tx.query(
       `with prev as (select t.id, t.status, t.owner_member_id, c.member_id as account_member_id, p.profile_url, (t.sample or coalesce(p.sample, true)) as sample
                        from thread t left join connection c on c.id = t.connection_id left join person p on p.id = t.person_id where t.id = $1),
             done as (update thread t set status = $3 from prev
                       where t.id = prev.id and (prev.owner_member_id = $2 or prev.account_member_id = $2) returning t.id)
        select prev.status, prev.profile_url, prev.sample, (select count(*)::int from done) as done from prev`,
-      [threadId, memberId, after],
+      [threadId, memberId, after]
     );
     if (rows.length === 0) throw new InboxError("not-found", `no thread ${threadId}`, "threadId");
     if (rows[0].done !== 1) throw new InboxError("forbidden", NOT_YOURS_THREAD, "threadId");
-    if (refused && rows[0].sample === false) await recordSaidNo(tx, { url: rows[0].profileUrl, why: "said no in a conversation" });
+    if (refused && rows[0].sample === false)
+      await recordSaidNo(tx, { url: rows[0].profileUrl, why: "said no in a conversation" });
     return rows;
   });
-  publish(memberId, { event: "record.changed", payload: { record: "thread", id: threadId, screens: ["inbox", "candidate-conversation"] } });
+  publish(memberId, {
+    event: "record.changed",
+    payload: { record: "thread", id: threadId, screens: ["inbox", "candidate-conversation"] }
+  });
   return { changes: [{ record: "thread", id: threadId, field: "status", before: rows[0].status, after }] };
 }

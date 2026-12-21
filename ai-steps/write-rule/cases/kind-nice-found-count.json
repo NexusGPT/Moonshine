@@ -19,27 +19,18 @@
               "kind": "calc",
               "measure": "found",
               "key": null,
-              "secs": [
-                "skills",
-                "exp"
-              ],
+              "secs": ["skills", "exp"],
               "groups": [
                 {
-                  "words": [
-                    "sap"
-                  ],
+                  "words": ["sap"],
                   "not": null
                 },
                 {
-                  "words": [
-                    "coupa"
-                  ],
+                  "words": ["coupa"],
                   "not": null
                 },
                 {
-                  "words": [
-                    "ariba"
-                  ],
+                  "words": ["ariba"],
                   "not": null
                 }
               ],

@@ -9,8 +9,10 @@
 (function (root) {
   "use strict";
   const SAMPLE_LINE = "Sample answer: no AI is connected.";
-  const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const badge = (answer) => (answer && answer.sample === true ? `<p class="ai-sample" data-ai-sample>${esc(SAMPLE_LINE)}</p>` : "");
+  const esc = s =>
+    String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const badge = answer =>
+    answer && answer.sample === true ? `<p class="ai-sample" data-ai-sample>${esc(SAMPLE_LINE)}</p>` : "";
   function place(el, answer) {
     if (!el || !el.insertAdjacentHTML) return;
     const next = el.nextElementSibling;

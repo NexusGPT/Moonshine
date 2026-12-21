@@ -10,51 +10,31 @@
     "terms": [
       {
         "term": "analyste SOC",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "SOC analyst",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "SOC",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "cybersécurité",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "analyste",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "QRadar",
-        "langs": [
-          "fr",
-          "nl",
-          "en"
-        ]
+        "langs": ["fr", "nl", "en"]
       },
       {
         "term": "analyste cyberdéfense SOC",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       }
     ]
   },

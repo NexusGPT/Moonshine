@@ -15,7 +15,7 @@ if (!KINDS.includes(kind) || !name) {
 }
 const results = await runContract(kind, name);
 for (const r of results) console.log(r.ok ? `pass  ${r.test}` : `FAIL  ${r.test}: ${r.detail}`);
-const failed = results.filter((r) => !r.ok).length;
+const failed = results.filter(r => !r.ok).length;
 if (failed) {
   console.log(`${failed} of ${results.length} fail`);
   process.exit(1);

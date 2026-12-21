@@ -11,7 +11,7 @@ export default {
       input: z.object({ field: z.string().min(1), text: z.string() }).strict(),
       output: z.object({ suggestions: z.array(z.string().min(1)).max(10) }).strict(),
       example: { field: "titles", text: "plan" },
-      words: "up to ten suggestions for the text typed in a field",
-    },
-  },
+      words: "up to ten suggestions for the text typed in a field"
+    }
+  }
 };

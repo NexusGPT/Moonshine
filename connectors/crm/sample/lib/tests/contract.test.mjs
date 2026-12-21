@@ -7,9 +7,17 @@
 import { describe, it, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
-import { crmPersonSchema, crmAdapterRecordSchema, crmWriteResultSchema, apiErrorSchema, CRM_UNDO_MINUTES } from "../../../../../src/contracts/index.mjs";
+import {
+  crmPersonSchema,
+  crmAdapterRecordSchema,
+  crmWriteResultSchema,
+  apiErrorSchema,
+  CRM_UNDO_MINUTES
+} from "../../../../../src/contracts/index.mjs";
 
-const harnessUrl = process.env.CRM_HARNESS ? pathToFileURL(process.env.CRM_HARNESS).href : new URL("./harness-sample.mjs", import.meta.url).href;
+const harnessUrl = process.env.CRM_HARNESS
+  ? pathToFileURL(process.env.CRM_HARNESS).href
+  : new URL("./harness-sample.mjs", import.meta.url).href;
 const MINUTE = 60_000;
 
 /** @type {Awaited<ReturnType<typeof import('./harness-sample.mjs').openHarness>>} */
@@ -17,17 +25,17 @@ let h;
 let crm;
 let k;
 
-const ids = (list) => list.map((p) => p.id).sort();
-const strictPerson = (p) => {
+const ids = list => list.map(p => p.id).sort();
+const strictPerson = p => {
   assert.deepEqual(crmPersonSchema.parse(p), p, "a CrmPerson with exactly the contract keys");
   assert.equal(p.sample, h.expectSample, `row ${p.id} sample flag`);
 };
-const strictRecord = (r) => {
+const strictRecord = r => {
   assert.deepEqual(crmAdapterRecordSchema.parse(r), r, "a CrmAdapterRecord with exactly the contract keys");
   assert.equal(r.sample, h.expectSample, `record ${r.id} sample flag`);
 };
 async function rejectsWith(promise, code, field) {
-  await assert.rejects(promise, (e) => {
+  await assert.rejects(promise, e => {
     assert.equal(e.code, code, `error code (message: ${e.message})`);
     if (field !== undefined) assert.equal(e.field, field, "error field");
     assert.deepEqual(apiErrorSchema.parse(e.toApiError()), e.toApiError(), "toApiError is an ApiError");
@@ -65,11 +73,13 @@ describe("CRM adapter contract", () => {
       people.forEach(strictPerson);
       assert.deepEqual(ids(people), [...expected].sort(), `bench of ${unit}`);
       for (const p of people) assert.equal(p.unit.toLowerCase(), unit.toLowerCase());
-      for (let i = 1; i < people.length; i += 1) assert.ok((people[i - 1].benchEnd ?? "9999") <= (people[i].benchEnd ?? "9999"), "soonest bench end first");
+      for (let i = 1; i < people.length; i += 1)
+        assert.ok((people[i - 1].benchEnd ?? "9999") <= (people[i].benchEnd ?? "9999"), "soonest bench end first");
       total += people.length;
     }
     assert.equal(total, Object.values(k.benchByUnit).flat().length);
-    for (const id of k.pastIds) assert.ok(!Object.values(k.benchByUnit).flat().includes(id), "a past candidate is not on the bench");
+    for (const id of k.pastIds)
+      assert.ok(!Object.values(k.benchByUnit).flat().includes(id), "a past candidate is not on the bench");
   });
 
   it("listBench compares the unit without case, gives [] for an unknown unit, refuses a blank one", async () => {
@@ -84,7 +94,8 @@ describe("CRM adapter contract", () => {
     const all = await crm.listPastCandidates({ text: "" });
     all.forEach(strictPerson);
     assert.deepEqual(ids(all), [...k.pastIds].sort());
-    for (let i = 1; i < all.length; i += 1) assert.ok((all[i - 1].lastInterview ?? "") >= (all[i].lastInterview ?? ""), "latest interview first");
+    for (let i = 1; i < all.length; i += 1)
+      assert.ok((all[i - 1].lastInterview ?? "") >= (all[i].lastInterview ?? ""), "latest interview first");
     const found = await crm.listPastCandidates({ text: k.pastSearch.text });
     found.forEach(strictPerson);
     assert.deepEqual(ids(found), [...k.pastSearch.ids].sort());
@@ -104,12 +115,24 @@ describe("CRM adapter contract", () => {
     assert.equal(before, null, "the person is not in CRM before");
     if (!createsPerson()) {
       // An adapter that cannot create a CRM person refuses, writes nothing, and still records on a person CRM holds.
-      await rejectsWith(crm.writeInterviewRecord({ personId: k.newPerson.id, needId: k.needId, notes: "x" }), "not-found", "personId");
+      await rejectsWith(
+        crm.writeInterviewRecord({ personId: k.newPerson.id, needId: k.needId, notes: "x" }),
+        "not-found",
+        "personId"
+      );
       assert.equal(await crm.getRecord(k.newPerson.id), null);
-      const w = await crm.writeInterviewRecord({ personId: k.crmPersonId, needId: k.needId, notes: "  Strong on claims; Dutch and French.  " });
+      const w = await crm.writeInterviewRecord({
+        personId: k.crmPersonId,
+        needId: k.needId,
+        notes: "  Strong on claims; Dutch and French.  "
+      });
       assert.deepEqual(crmWriteResultSchema.parse(w), w);
       assert.equal(w.sample, h.expectSample);
-      assert.equal(Date.parse(w.recordedAt), Date.parse("2026-12-03T10:00:00Z"), "recordedAt is the moment of the write");
+      assert.equal(
+        Date.parse(w.recordedAt),
+        Date.parse("2026-12-03T10:00:00Z"),
+        "recordedAt is the moment of the write"
+      );
       const r = await crm.getRecord(k.crmPersonId);
       strictRecord(r);
       assert.equal(r.interviewNotes, "Strong on claims; Dutch and French.");
@@ -117,7 +140,11 @@ describe("CRM adapter contract", () => {
       assert.equal(r.lastInterview, w.recordedAt.slice(0, 10));
       return;
     }
-    const w = await crm.writeInterviewRecord({ personId: k.newPerson.id, needId: k.needId, notes: "  Strong on claims; Dutch and French.  " });
+    const w = await crm.writeInterviewRecord({
+      personId: k.newPerson.id,
+      needId: k.needId,
+      notes: "  Strong on claims; Dutch and French.  "
+    });
     assert.deepEqual(crmWriteResultSchema.parse(w), w);
     assert.equal(w.sample, h.expectSample);
     assert.equal(Date.parse(w.recordedAt), Date.parse("2026-12-03T10:00:00Z"), "recordedAt is the moment of the write");
@@ -132,7 +159,11 @@ describe("CRM adapter contract", () => {
 
   it("writeInterviewRecord on a person already in CRM updates that one record", async () => {
     const pastBefore = await crm.listPastCandidates({ text: "" });
-    const w = await crm.writeInterviewRecord({ personId: k.crmPersonId, needId: k.needId, notes: "Second interview, ready to present." });
+    const w = await crm.writeInterviewRecord({
+      personId: k.crmPersonId,
+      needId: k.needId,
+      notes: "Second interview, ready to present."
+    });
     const r = await crm.getRecord(k.crmPersonId);
     strictRecord(r);
     assert.equal(r.interviewNotes, "Second interview, ready to present.");
@@ -141,9 +172,21 @@ describe("CRM adapter contract", () => {
   });
 
   it("writeInterviewRecord refuses blank notes, an unknown need and an unknown person, and writes nothing", async () => {
-    await rejectsWith(crm.writeInterviewRecord({ personId: k.newPerson.id, needId: k.needId, notes: "   " }), "invalid", "notes");
-    await rejectsWith(crm.writeInterviewRecord({ personId: k.newPerson.id, needId: "need-zz-unknown", notes: "x" }), "not-found", "needId");
-    await rejectsWith(crm.writeInterviewRecord({ personId: k.unknownId, needId: k.needId, notes: "x" }), "not-found", "personId");
+    await rejectsWith(
+      crm.writeInterviewRecord({ personId: k.newPerson.id, needId: k.needId, notes: "   " }),
+      "invalid",
+      "notes"
+    );
+    await rejectsWith(
+      crm.writeInterviewRecord({ personId: k.newPerson.id, needId: "need-zz-unknown", notes: "x" }),
+      "not-found",
+      "needId"
+    );
+    await rejectsWith(
+      crm.writeInterviewRecord({ personId: k.unknownId, needId: k.needId, notes: "x" }),
+      "not-found",
+      "personId"
+    );
     assert.equal(await crm.getRecord(k.newPerson.id), null);
     assert.equal(await crm.getRecord(k.unknownId), null);
   });
@@ -160,7 +203,11 @@ describe("CRM adapter contract", () => {
 
   it("undoRecord of a re-record puts back the earlier notes and dates", async () => {
     const first = await crm.getRecord(k.crmPersonId);
-    const w = await crm.writeInterviewRecord({ personId: k.crmPersonId, needId: k.needId, notes: "Re-record to undo." });
+    const w = await crm.writeInterviewRecord({
+      personId: k.crmPersonId,
+      needId: k.needId,
+      notes: "Re-record to undo."
+    });
     h.advance(4 * MINUTE + 59_000);
     assert.deepEqual(await crm.undoRecord(w.recordId), { ok: true });
     assert.deepEqual(await crm.getRecord(k.crmPersonId), first);
@@ -180,7 +227,11 @@ describe("CRM adapter contract", () => {
     h.advance(MINUTE);
     const w2 = await crm.writeInterviewRecord({ personId: k.crmPersonId, needId: k.needId, notes: "Second." });
     refusedWith(await crm.undoRecord(w1.recordId), "not-found");
-    assert.equal((await crm.getRecord(k.crmPersonId)).interviewNotes, "Second.", "the older id did not touch the later record");
+    assert.equal(
+      (await crm.getRecord(k.crmPersonId)).interviewNotes,
+      "Second.",
+      "the older id did not touch the later record"
+    );
     assert.deepEqual(await crm.undoRecord(w2.recordId), { ok: true });
     refusedWith(await crm.undoRecord(w2.recordId), "not-found");
     refusedWith(await crm.undoRecord("not-a-record-id"), "not-found");

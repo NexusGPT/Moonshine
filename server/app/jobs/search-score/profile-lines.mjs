@@ -10,7 +10,9 @@ export function profileLines(p) {
     if (place) lines.push(`location: ${place}`);
   }
   for (const e of p.experiences ?? []) {
-    lines.push(`experience: ${e.title}, ${e.company}, ${e.startDate ?? "unknown"} to ${e.endDate ?? "present"}: ${e.description ?? ""}`.trimEnd());
+    lines.push(
+      `experience: ${e.title}, ${e.company}, ${e.startDate ?? "unknown"} to ${e.endDate ?? "present"}: ${e.description ?? ""}`.trimEnd()
+    );
   }
   for (const s of p.education ?? []) lines.push(`education: ${s}`);
   for (const l of p.languages ?? []) lines.push(`language: ${l.name}${l.level ? ` (${l.level})` : ""}`);

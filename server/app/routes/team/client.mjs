@@ -7,5 +7,5 @@ import { removeClient } from "../../usecases/team/remove-client.mjs";
 export const routes = [
   actionRoute("add-client", addClient),
   actionRoute("update-client", updateClient),
-  actionRoute("remove-client", removeClient),
+  actionRoute("remove-client", removeClient)
 ];

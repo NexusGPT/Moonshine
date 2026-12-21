@@ -14,7 +14,7 @@ const TSC = path.join(ROOT, "node_modules/typescript/bin/tsc");
 const r = spawnSync(process.execPath, [TSC, "-p", "tsconfig.json", "--pretty", "false"], {
   cwd: ROOT,
   encoding: "utf8",
-  maxBuffer: 1 << 28,
+  maxBuffer: 1 << 28
 });
 const counts = { types: {} };
 let unplaced = 0;
@@ -35,6 +35,6 @@ process.exit(
     file: path.join(ROOT, "scripts/types-baseline.json"),
     command: "node scripts/check-types.mjs",
     update: process.argv.includes("--update"),
-    says,
-  }),
+    says
+  })
 );

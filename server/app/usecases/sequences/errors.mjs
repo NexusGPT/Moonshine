@@ -14,7 +14,9 @@ export class SequenceError extends Error {
 /** Any adapter or use-case error → { code, message, field } of the contract, or null when unknown. */
 export function knownError(err) {
   if (!err || typeof err !== "object") return null;
-  if (["SequenceError", "OutreachError", "NexusAdapterError"].includes(err.name)) return { code: err.code, message: err.message, field: err.field ?? null };
-  if (err.name === "DatabaseError" && err.code === "unavailable") return { code: "unavailable", message: err.message, field: null };
+  if (["SequenceError", "OutreachError", "NexusAdapterError"].includes(err.name))
+    return { code: err.code, message: err.message, field: err.field ?? null };
+  if (err.name === "DatabaseError" && err.code === "unavailable")
+    return { code: "unavailable", message: err.message, field: null };
   return null;
 }

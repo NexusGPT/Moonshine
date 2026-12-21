@@ -27,7 +27,7 @@ const TEST_MS = 15000;
 const FALLBACK = "the hourly check could not reach the account";
 
 /* the stored document is { v, d } (the page's store); an older one is the document itself */
-const inner = (value) => (value && typeof value === "object" && value.d && typeof value.d === "object" ? value.d : value);
+const inner = value => (value && typeof value === "object" && value.d && typeof value.d === "object" ? value.d : value);
 
 /** One test of a connector: { ok, reason? }. */
 export async function testAccount(connector) {
@@ -37,7 +37,9 @@ export async function testAccount(connector) {
   try {
     const r = await Promise.race([
       Promise.resolve(test.call(connector.connect, {})),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("the test did not end")), TEST_MS); }),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("the test did not end")), TEST_MS);
+      })
     ]);
     if (r && r.state === "connected") return { ok: true };
     return { ok: false, reason: String(r?.reason || FALLBACK).split("\n")[0] };
@@ -55,15 +57,23 @@ export async function testAccount(connector) {
 export async function runConnectionsCheck({ db, connectors, now = new Date() }) {
   await ensureState(db);
   const { rows } = await db.query(OWN_ROWS);
-  let checked = 0, people = 0;
+  let checked = 0,
+    people = 0;
   const stopped = [];
   for (const { key } of rows) {
     const r = await checkOne({ db, key, connectors, now });
     if (!r.checked) continue;
-    people++; checked += r.checked; stopped.push(...r.stopped);
+    people++;
+    checked += r.checked;
+    stopped.push(...r.stopped);
   }
   if (!checked) return { ok: true, note: rows.length ? "no connected account to check" : "no accounts to check" };
-  return { ok: true, note: `${checked} account${checked === 1 ? "" : "s"} of ${people} ${people === 1 ? "person" : "people"} checked` + (stopped.length ? `; stopped: ${stopped.length}` : "") };
+  return {
+    ok: true,
+    note:
+      `${checked} account${checked === 1 ? "" : "s"} of ${people} ${people === 1 ? "person" : "people"} checked` +
+      (stopped.length ? `; stopped: ${stopped.length}` : "")
+  };
 }
 
 /* one person's own document: { checked, stopped: [id] } */
@@ -80,10 +90,12 @@ async function checkOne({ db, key, connectors, now }) {
   const results = [];
   for (const [id, kind] of due) {
     const entry = connectors?.[kind];
-    const out = entry?.connector ? await testAccount(entry.connector) : { ok: false, reason: `no ${kind} connector is loaded` };
+    const out = entry?.connector
+      ? await testAccount(entry.connector)
+      : { ok: false, reason: `no ${kind} connector is loaded` };
     results.push({ id, kind, name: entry?.name ?? null, ...out });
   }
-  await updateDoc(db, key, (value) => {
+  await updateDoc(db, key, value => {
     const d = inner(value);
     if (!d || !d.accounts) return null;
     d.log = Array.isArray(d.log) ? d.log : [];
@@ -98,5 +110,5 @@ async function checkOne({ db, key, connectors, now }) {
     d.log.length = Math.min(d.log.length, LOG_KEEP);
     return value;
   });
-  return { checked: results.length, stopped: results.filter((r) => !r.ok).map((r) => r.id) };
+  return { checked: results.length, stopped: results.filter(r => !r.ok).map(r => r.id) };
 }

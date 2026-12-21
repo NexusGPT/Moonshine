@@ -47,24 +47,42 @@ export async function readConnectionsTeam(db, { memberId, teamId, env = process.
       const state = r?.state ?? "not connected";
       const waiting = NEEDS_SIGN_IN.includes(state);
       lines.push({
-        memberId: id, memberName: person.name, you: id === memberId, product,
-        connectionId: r?.id ?? null, state, needsSignIn: waiting,
-        lastSyncAt: r?.lastSyncAt ?? null, lastTestAt: r?.lastTestAt ?? null, lastTestKind: r?.testKind ?? null,
-        since: waiting ? r?.stopAt ?? null : null, reason: waiting ? r?.stopReason ?? null : null,
-        inmailCreditsLeft: r?.inmailCreditsLeft ?? null, sample: r?.sample ?? false,
-        _tests: r?.testsToday ?? 0, _passed: r?.passedToday ?? 0,
+        memberId: id,
+        memberName: person.name,
+        you: id === memberId,
+        product,
+        connectionId: r?.id ?? null,
+        state,
+        needsSignIn: waiting,
+        lastSyncAt: r?.lastSyncAt ?? null,
+        lastTestAt: r?.lastTestAt ?? null,
+        lastTestKind: r?.testKind ?? null,
+        since: waiting ? (r?.stopAt ?? null) : null,
+        reason: waiting ? (r?.stopReason ?? null) : null,
+        inmailCreditsLeft: r?.inmailCreditsLeft ?? null,
+        sample: r?.sample ?? false,
+        _tests: r?.testsToday ?? 0,
+        _passed: r?.passedToday ?? 0
       });
     }
   }
-  const stops = lines.filter((l) => l.since).map((l) => l.since).sort();
+  const stops = lines
+    .filter(l => l.since)
+    .map(l => l.since)
+    .sort();
   const summary = {
-    connected: lines.filter((l) => l.state === "connected").length, total: lines.length, members: people.size,
-    needSignIn: lines.filter((l) => l.needsSignIn).length,
-    testsToday: lines.reduce((n, l) => n + l._tests, 0), passedToday: lines.reduce((n, l) => n + l._passed, 0),
-    longestStopSince: stops[0] ?? null,
+    connected: lines.filter(l => l.state === "connected").length,
+    total: lines.length,
+    members: people.size,
+    needSignIn: lines.filter(l => l.needsSignIn).length,
+    testsToday: lines.reduce((n, l) => n + l._tests, 0),
+    passedToday: lines.reduce((n, l) => n + l._passed, 0),
+    longestStopSince: stops[0] ?? null
   };
   return connectionsTeamPayloadSchema.parse({
-    teamId: teamId ?? null, teamName: rows.find((r) => r.teamName)?.teamName ?? null, summary,
-    lines: lines.map(({ _tests, _passed, ...l }) => l),
+    teamId: teamId ?? null,
+    teamName: rows.find(r => r.teamName)?.teamName ?? null,
+    summary,
+    lines: lines.map(({ _tests, _passed, ...l }) => l)
   });
 }

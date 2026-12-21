@@ -21,13 +21,14 @@ export { CrmAdapterError, UNAVAILABLE_WORDS } from "./errors.mjs";
  * @returns {import('../../../../src/contracts/types.ts').CrmAdapter}
  */
 export function createCrmSampleAdapter({ db, now = () => new Date() }) {
-  if (!db || typeof db.query !== "function" || typeof db.transaction !== "function") throw new TypeError("createCrmSampleAdapter needs the database object of server/app/db");
+  if (!db || typeof db.query !== "function" || typeof db.transaction !== "function")
+    throw new TypeError("createCrmSampleAdapter needs the database object of server/app/db");
   const deps = { db, now };
   return {
-    listBench: (args) => listBench(deps, args),
-    listPastCandidates: (args) => listPastCandidates(deps, args),
-    getRecord: (personId) => getRecord(deps, personId),
-    writeInterviewRecord: (args) => writeInterviewRecord(deps, args),
-    undoRecord: (recordId) => undoRecord(deps, recordId),
+    listBench: args => listBench(deps, args),
+    listPastCandidates: args => listPastCandidates(deps, args),
+    getRecord: personId => getRecord(deps, personId),
+    writeInterviewRecord: args => writeInterviewRecord(deps, args),
+    undoRecord: recordId => undoRecord(deps, recordId)
   };
 }

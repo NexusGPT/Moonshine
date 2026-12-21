@@ -31,20 +31,24 @@ const LOG = "[person-photos]";
 
 /** A line of the log: a route, a code and numbers. */
 export function photosLog(route, code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
   console.log(`${LOG} ${route === "photo" ? route : "?"}: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`);
 }
 
 /** "jpeg" | "png" by the first bytes, else null. */
 export function typeOfBytes(b) {
   if (!Buffer.isBuffer(b)) return null;
-  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "png";
+  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
+    return "png";
   if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
   return null;
 }
 
 /** "<kind>:<crmId>" of a request, or null. */
-export const parsePhotoPerson = (v) => (typeof v === "string" && PERSON.test(v) ? v : null);
+export const parsePhotoPerson = v => (typeof v === "string" && PERSON.test(v) ? v : null);
 
 /* ONE statement: the person checked (in the copy, not removed); both records written only when the kept sha differs. */
 const SAVE_SQL = `with held as (select 1 from crm_person where id = $1 and removed_at is null),
@@ -57,7 +61,9 @@ const DRY_SQL = `select exists (select 1 from crm_person where id = $1 and remov
 
 const stamps = new WeakMap(); /* db -> { at, map, pending } */
 /** Forgets the kept set of a database object: the next read asks again. */
-export const forgetStamps = (db) => { stamps.delete(db); };
+export const forgetStamps = db => {
+  stamps.delete(db);
+};
 
 /**
  * Keeps the picture of `person`: { ok: true, stored: true } (the first), { ok: true, already: true } (the same sha kept before),
@@ -72,22 +78,39 @@ export async function savePersonPhoto(db, { person, bytes, from = null, at } = {
   if (bytes.length > MAX_BYTES) return { ok: false, reason: "too-big" };
   if (typeof at !== "string" || !DAY.test(at) || Number.isNaN(Date.parse(at))) return { ok: false, reason: "at" };
   if (from !== null && (typeof from !== "string" || !FROM.test(from))) return { ok: false, reason: "from" };
-  const sha = createHash("sha256").update(bytes).digest("hex"), key = PREFIX + person;
+  const sha = createHash("sha256").update(bytes).digest("hex"),
+    key = PREFIX + person;
   if (dry) {
-    const { rows: [r] } = await db.query(DRY_SQL, [person, key]);
+    const {
+      rows: [r]
+    } = await db.query(DRY_SQL, [person, key]);
     if (!r.held) return { ok: false, reason: "no-person" };
-    return r.old === sha ? { ok: true, already: true } : r.old ? { ok: true, replaced: true } : { ok: true, stored: true };
+    return r.old === sha
+      ? { ok: true, already: true }
+      : r.old
+        ? { ok: true, replaced: true }
+        : { ok: true, stored: true };
   }
-  await ensureState(db); /* the table, once per database object (the save is the loader's, which may run before any server start) */
+  await ensureState(
+    db
+  ); /* the table, once per database object (the save is the loader's, which may run before any server start) */
   const meta = JSON.stringify({ type, size: bytes.length, sha, at, from });
-  const { rows: [r] } = await db.query(SAVE_SQL, [person, key, [key, `${key}.d`], [meta, JSON.stringify({ d: bytes.toString("base64") })], sha]);
+  const {
+    rows: [r]
+  } = await db.query(SAVE_SQL, [
+    person,
+    key,
+    [key, `${key}.d`],
+    [meta, JSON.stringify({ d: bytes.toString("base64") })],
+    sha
+  ]);
   if (!r.held) return { ok: false, reason: "no-person" };
   if (r.old === sha) return { ok: true, already: true };
   forgetStamps(db);
   return r.old ? { ok: true, replaced: true } : { ok: true, stored: true };
 }
 
-const noTable = (e) => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
 /* ONE statement over the small records only: the WHERE reads the key alone (a person key ends with digits, a ".d" key never does), so a
    picture's value is never opened; `value` is read in the select list for the rows kept. */
@@ -106,8 +129,17 @@ export function photoStamps(db, now = Date.now()) {
   if (kept && now - kept.at < STAMPS_MS) return Promise.resolve(kept.map);
   const pending = (async () => {
     let rows = [];
-    try { rows = (await db.query(STAMPS_SQL)).rows; } catch (e) { if (!noTable(e)) { stamps.delete(db); throw e; } }
-    const map = new Map(rows.filter((r) => typeof r.photo === "string" && r.photo.length === 8).map((r) => [r.person, r.photo]));
+    try {
+      rows = (await db.query(STAMPS_SQL)).rows;
+    } catch (e) {
+      if (!noTable(e)) {
+        stamps.delete(db);
+        throw e;
+      }
+    }
+    const map = new Map(
+      rows.filter(r => typeof r.photo === "string" && r.photo.length === 8).map(r => [r.person, r.photo])
+    );
     stamps.set(db, { at: now, map, pending: null });
     return map;
   })();
@@ -122,19 +154,45 @@ const READ_SQL = `select m.value->>'type' as type, (m.value->>'size')::int as si
 /** A kept picture: { type, sha, body } or null (none, or no table); { broken: true } when its bytes do not match its sha. ONE statement. */
 export async function readPersonPhoto(db, person) {
   let row;
-  try { row = (await db.query(READ_SQL, [PREFIX + person])).rows[0]; } catch (e) { if (noTable(e)) return null; throw e; }
+  try {
+    row = (await db.query(READ_SQL, [PREFIX + person])).rows[0];
+  } catch (e) {
+    if (noTable(e)) return null;
+    throw e;
+  }
   if (!row) return null;
   const body = typeof row.data === "string" ? Buffer.from(row.data, "base64") : Buffer.alloc(0);
-  if (!Object.hasOwn(TYPES, row.type) || body.length !== row.size || createHash("sha256").update(body).digest("hex") !== row.sha) return { broken: true };
+  if (
+    !Object.hasOwn(TYPES, row.type) ||
+    body.length !== row.size ||
+    createHash("sha256").update(body).digest("hex") !== row.sha
+  )
+    return { broken: true };
   return { type: row.type, sha: row.sha, body };
 }
 
 /** Answers the picture: its bytes, its content type, the etag (the sha, quoted as HTTP writes it) and the cache line; 304 when the page has it. */
 export function sendPersonPhoto(ctx, pic) {
   const etag = `"${pic.sha}"`;
-  const head = { etag, "cache-control": CACHE, "x-content-type-options": "nosniff", "x-app-request-id": ctx.requestId, "x-app-sql": String(statementCount()) };
+  const head = {
+    etag,
+    "cache-control": CACHE,
+    "x-content-type-options": "nosniff",
+    "x-app-request-id": ctx.requestId,
+    "x-app-sql": String(statementCount())
+  };
   const asked = String(ctx.req?.headers?.["if-none-match"] ?? "");
-  if (asked && asked.split(",").map((s) => s.trim()).includes(etag)) { ctx.res.writeHead(304, head); ctx.res.end(); return; }
+  if (
+    asked &&
+    asked
+      .split(",")
+      .map(s => s.trim())
+      .includes(etag)
+  ) {
+    ctx.res.writeHead(304, head);
+    ctx.res.end();
+    return;
+  }
   ctx.res.writeHead(200, { ...head, "content-type": TYPES[pic.type], "content-length": String(pic.body.length) });
   ctx.res.end(pic.body);
 }

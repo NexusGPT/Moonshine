@@ -14,7 +14,7 @@ export const deps = {
   env: process.env,
   now: () => new Date(),
   /** The self test started by the last sign-in callback (awaited by tests; its result is a test line). */
-  lastSelfTest: null,
+  lastSelfTest: null
 };
 
 export const ports = () => ({ unipile: deps.unipile, publish: deps.publish, messaging: deps.messaging });

@@ -10,7 +10,8 @@ import { NEED_FROM, NEED_HEAD_COLUMNS, COUNTS, TARGET_NEED, VISIBLE_NEEDS } from
 import { needHeadOf, stageCountsOf } from "./derive.mjs";
 
 export const BEST_PEOPLE = 5;
-export const CRITERIA_JSON = (n) => `(select coalesce(json_agg(json_build_object('id', cr.id, 'text', cr.text, 'priority', cr.priority,
+export const CRITERIA_JSON =
+  n => `(select coalesce(json_agg(json_build_object('id', cr.id, 'text', cr.text, 'priority', cr.priority,
      'factor', cr.factor, 'origin', cr.origin, 'quote', cr.quote, 'confirmedByClient', cr.confirmed_by_client, 'sample', cr.sample,
      'metCount', (select count(*)::int from evaluation e, jsonb_array_elements(e.marks) mk
         where e.need_id = ${n}.id and mk->>'criterionId' = cr.id and mk->>'status' = 'met'))
@@ -34,7 +35,14 @@ export async function readNeedPageScreen({ db, needId, memberId }) {
   const r = rows[0];
   if (!r) return null;
   return {
-    need: needHeadOf(r), owners: r.owners, criteria: r.criteria, found: r.found, kept: r.kept,
-    stageCounts: stageCountsOf(r.stageCounts), presented: r.presented, bestPeople: r.bestPeople, campaign: r.campaign ?? null,
+    need: needHeadOf(r),
+    owners: r.owners,
+    criteria: r.criteria,
+    found: r.found,
+    kept: r.kept,
+    stageCounts: stageCountsOf(r.stageCounts),
+    presented: r.presented,
+    bestPeople: r.bestPeople,
+    campaign: r.campaign ?? null
   };
 }

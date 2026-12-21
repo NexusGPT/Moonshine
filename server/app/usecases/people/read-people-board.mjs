@@ -14,9 +14,9 @@ const NO_STAGE = "No stage";
 
 export function columnsOf(rows, group) {
   const keys = group === "status" ? [...PEOPLE_STATUSES] : [...PEOPLE_STAGES, NO_STAGE];
-  const keyOf = (r) => (group === "status" ? r.status : r.stage ?? NO_STAGE);
-  return keys.map((key) => {
-    const inCol = rows.filter((r) => keyOf(r) === key);
+  const keyOf = r => (group === "status" ? r.status : (r.stage ?? NO_STAGE));
+  return keys.map(key => {
+    const inCol = rows.filter(r => keyOf(r) === key);
     return { key, title: key, count: inCol.length, rows: inCol };
   });
 }
@@ -24,5 +24,11 @@ export function columnsOf(rows, group) {
 export async function readPeopleBoard(db, { memberId, needId, group }) {
   const raw = await readPeopleData(db, { memberId, needId });
   const { payload } = listPayload(raw, needId);
-  return { need: payload.need, group, columns: columnsOf(payload.rows, group), counts: payload.counts, views: payload.views };
+  return {
+    need: payload.need,
+    group,
+    columns: columnsOf(payload.rows, group),
+    counts: payload.counts,
+    views: payload.views
+  };
 }

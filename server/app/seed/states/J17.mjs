@@ -6,7 +6,7 @@ import { journeyBase } from "./common.mjs";
 import { castClients } from "../builders/judged.mjs";
 import { SASKIA } from "../builders/identities.mjs";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now, { [SASKIA]: { onboarding: "open", preference: false, connections: false } }),
-  ...castClients(),
+  ...castClients()
 ];

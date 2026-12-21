@@ -25,8 +25,10 @@ process.env.APP_TICK_SECRET = TICK_SECRET;
 
 export async function scratch(state) {
   const adminUrl = process.env.DATABASE_URL;
-  if (!adminUrl) throw new Error("DATABASE_URL is not set: campaign tests need postgres://app@127.0.0.1:54329/app_test");
-  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname)) throw new Error("campaign tests run on the local Postgres only");
+  if (!adminUrl)
+    throw new Error("DATABASE_URL is not set: campaign tests need postgres://app@127.0.0.1:54329/app_test");
+  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname))
+    throw new Error("campaign tests run on the local Postgres only");
   const name = `zz_api_campaigns_${process.pid}_${randomBytes(3).toString("hex")}`;
   const u = new URL(adminUrl);
   u.pathname = `/${name}`;
@@ -35,18 +37,27 @@ export async function scratch(state) {
   await admin.connect();
   await admin.query(`create database "${name}"`);
   await admin.end();
-  const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
+  const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+    env: { ...process.env, DATABASE_URL: url },
+    encoding: "utf8"
+  });
   if (m.status !== 0) throw new Error(`migrations failed: ${m.stderr}`);
   const db = createDatabase({ connectionString: url, applicationName: "app-campaigns-test" });
   await loadState(state, { db, now: NOW, env: { APP_TWIN: "1" } });
   const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
   const server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   return {
-    db, name, base, report: router.report,
+    db,
+    name,
+    base,
+    report: router.report,
     async drop() {
-      await new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); });
+      await new Promise(resolve => {
+        server.closeAllConnections();
+        server.close(resolve);
+      });
       await db.close();
       const a = new pg.Client({ connectionString: adminUrl });
       await a.connect();
@@ -54,7 +65,7 @@ export async function scratch(state) {
       const left = await a.query("select count(*)::int as n from pg_database where datname = $1", [name]);
       await a.end();
       return left.rows[0].n;
-    },
+    }
   };
 }
 
@@ -64,16 +75,24 @@ export async function call(base, method, pathname, { as = "member-lena", body, n
     ...(as ? { "x-app-test-person": as } : {}),
     ...(now ? { "x-app-test-now": now } : {}),
     ...(body === undefined ? {} : { "content-type": "application/json" }),
-    ...headers,
+    ...headers
   };
-  const res = await fetch(`${base}${pathname}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const res = await fetch(`${base}${pathname}`, {
+    method,
+    headers: h,
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
 }
 
 /** The scheduled tick, as the Nexus workflow calls it (app token + secret), at a test time. */
 export const tick = (base, now, secret = TICK_SECRET) =>
-  call(base, "POST", "/api/campaigns/run-due", { as: null, now, headers: { "x-vibe-auth-via": "app-token", "x-app-tick-secret": secret } });
+  call(base, "POST", "/api/campaigns/run-due", {
+    as: null,
+    now,
+    headers: { "x-vibe-auth-via": "app-token", "x-app-tick-secret": secret }
+  });
 
 /** Wait until `fn` returns a truthy value (poll every 100 ms), or throw after `ms`. */
 export async function until(fn, ms = 30000) {
@@ -82,6 +101,6 @@ export async function until(fn, ms = 30000) {
     const v = await fn();
     if (v) return v;
     if (Date.now() > end) throw new Error("timed out waiting");
-    await new Promise((r) => setTimeout(r, 100));
+    await new Promise(r => setTimeout(r, 100));
   }
 }

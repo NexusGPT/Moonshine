@@ -34,8 +34,8 @@ export function invitationMail({ code, days, product, address }) {
       `It works once, for ${days} days.`,
       "",
       `Sign up at ${address}/ with this e-mail address and type the code.`,
-      "If you did not expect this e-mail, you can ignore it.",
-    ].join("\n"),
+      "If you did not expect this e-mail, you can ignore it."
+    ].join("\n")
   };
 }
 
@@ -47,7 +47,10 @@ async function sendInvitation(email, once, deps = {}) {
     if (!c || c.name === "off") return null;
     const address = appOrigins(deps.env ?? process.env)[0];
     if (!address) throw Object.assign(new Error("no address"), { code: "no-address" });
-    await c.connector.send({ to: email, ...invitationMail({ code: once.code, days: once.days, product: productName(), address }) });
+    await c.connector.send({
+      to: email,
+      ...invitationMail({ code: once.code, days: once.days, product: productName(), address })
+    });
     return "sent";
   } catch (e) {
     console.error(`[app:team] add-member: the invitation e-mail was not sent: ${e?.code ?? e?.name ?? "error"}`);
@@ -58,12 +61,18 @@ async function sendInvitation(email, once, deps = {}) {
 /* The answer of an invitation, with the e-mail sent after the commit (once.mail set then: the route passes the same once). */
 const mailed = (out, email, deps) => ({
   ...out,
-  afterCommit: async () => { const mail = await sendInvitation(email, out.once, deps); if (mail) out.once.mail = mail; },
+  afterCommit: async () => {
+    const mail = await sendInvitation(email, out.once, deps);
+    if (mail) out.once.mail = mail;
+  }
 });
 
 async function insertPendingMember(tx, { email, name, unit }) {
   const id = newId("member");
-  await tx.query("insert into member (id, identity, identity_kind, name, unit, sample) values ($1, $2, $3, $4, $5, false)", [id, email, PENDING_KIND, name, unit]);
+  await tx.query(
+    "insert into member (id, identity, identity_kind, name, unit, sample) values ($1, $2, $3, $4, $5, false)",
+    [id, email, PENDING_KIND, name, unit]
+  );
   return { id, name, email };
 }
 
@@ -74,30 +83,71 @@ export async function addMember({ tx, me, input, deps }) {
     const email = input.email.trim().toLowerCase();
     const taken = await tx.query(
       `select b.id, (select mm.team_id from membership mm where mm.member_id = b.id order by mm.effective_from desc, mm.id desc limit 1) as team_id
-         from member b where b.identity_kind = $1 and b.identity = $2 for update`, [PENDING_KIND, email]);
+         from member b where b.identity_kind = $1 and b.identity = $2 for update`,
+      [PENDING_KIND, email]
+    );
     if (taken.rows.length) {
       if (taken.rows[0].teamId !== me.team.id) throw refuse("conflict", ALREADY_INVITED, "email");
       const code = await issueInvitationCode(tx, email);
-      return mailed({ changes: [change("member", taken.rows[0].id, "invitation", null, "replaced")], undoId: taken.rows[0].id, touched: [taken.rows[0].id], created: { memberId: taken.rows[0].id }, once: { code, days: CODE_DAYS } }, email, deps);
+      return mailed(
+        {
+          changes: [change("member", taken.rows[0].id, "invitation", null, "replaced")],
+          undoId: taken.rows[0].id,
+          touched: [taken.rows[0].id],
+          created: { memberId: taken.rows[0].id },
+          once: { code, days: CODE_DAYS }
+        },
+        email,
+        deps
+      );
     }
     member = await insertPendingMember(tx, { email, name: input.name, unit: me.member.unit });
     member.code = await issueInvitationCode(tx, email);
   } else {
     const taken = await tx.query("select id from member where identity = $1", [input.nexusIdentity]);
-    if (taken.rows.length) throw refuse("conflict", `This Nexus identity is already in ${productName()}.`, "nexusIdentity");
-    member = await insertRecord(tx, "member", { id: newId("member"), nexusIdentity: input.nexusIdentity, name: input.name, unit: me.member.unit, sample: false });
+    if (taken.rows.length)
+      throw refuse("conflict", `This Nexus identity is already in ${productName()}.`, "nexusIdentity");
+    member = await insertRecord(tx, "member", {
+      id: newId("member"),
+      nexusIdentity: input.nexusIdentity,
+      name: input.name,
+      unit: me.member.unit,
+      sample: false
+    });
   }
   const today = (await tx.query("select to_char(current_date, 'YYYY-MM-DD') as d")).rows[0].d;
-  const mem = await insertRecord(tx, "membership", { id: newId("mem"), memberId: member.id, teamId: me.team.id, role: input.role ?? "member", effectiveFrom: today, sample: false });
-  const changes = [change("member", member.id, "name", null, member.name), change("membership", mem.id, "teamId", null, mem.teamId)];
+  const mem = await insertRecord(tx, "membership", {
+    id: newId("mem"),
+    memberId: member.id,
+    teamId: me.team.id,
+    role: input.role ?? "member",
+    effectiveFrom: today,
+    sample: false
+  });
+  const changes = [
+    change("member", member.id, "name", null, member.name),
+    change("membership", mem.id, "teamId", null, mem.teamId)
+  ];
   const seen = new Set();
   for (const word of input.industries) {
     const key = word.trim().toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const ind = await insertRecord(tx, "member-industry", { id: newId("ind"), memberId: member.id, industry: word.trim(), focus: null, sample: false });
+    const ind = await insertRecord(tx, "member-industry", {
+      id: newId("ind"),
+      memberId: member.id,
+      industry: word.trim(),
+      focus: null,
+      sample: false
+    });
     changes.push(change("member-industry", ind.id, "industry", null, ind.industry));
   }
-  const out = { changes, undoId: member.code ? member.id : null, touched: [member.id], created: { memberId: member.id }, ...(member.code ? { once: { code: member.code, days: CODE_DAYS } } : {}) };
+  const out = {
+    changes,
+    undoId: member.code ? member.id : null,
+    touched: [member.id],
+    created: { memberId: member.id },
+    ...(member.code ? { once: { code: member.code, days: CODE_DAYS } } : {})
+  };
   return member.code ? mailed(out, member.email, deps) : out;
 }

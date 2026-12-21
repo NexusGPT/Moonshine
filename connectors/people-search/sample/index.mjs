@@ -30,7 +30,7 @@ const COST = { search: 0, profile: 1, similar: 1 };
 /** How many people the fixed rule gives a value nobody holds. */
 const SPREAD = 3;
 
-const readJson = (p) => JSON.parse(readFileSync(p, "utf8"));
+const readJson = p => JSON.parse(readFileSync(p, "utf8"));
 const roster = readJson(path.join(ROOT, "sample/roster.json")).people;
 const extra = readJson(path.join(HERE, "people.json")).people;
 
@@ -39,14 +39,19 @@ function sectionValues() {
   const file = path.join(ROOT, "public/app/ui/lists.js");
   const ctx = { window: {} };
   vm.runInNewContext(readFileSync(file, "utf8"), ctx, { filename: file });
-  return Object.fromEntries(SECTIONS.map((s) => {
-    const L = ctx.window.O01LISTS?.[s];
-    return [s, { label: L?.label ?? s, values: new Map((L?.values ?? []).map((x) => [String(x.v).toLowerCase(), x.v])) }];
-  }));
+  return Object.fromEntries(
+    SECTIONS.map(s => {
+      const L = ctx.window.O01LISTS?.[s];
+      return [
+        s,
+        { label: L?.label ?? s, values: new Map((L?.values ?? []).map(x => [String(x.v).toLowerCase(), x.v])) }
+      ];
+    })
+  );
 }
 const LISTS = sectionValues();
 
-const PEOPLE = roster.map((r) => {
+const PEOPLE = roster.map(r => {
   const x = extra[r.id];
   if (!x) throw new Error(`people.json has no profile for ${r.id}`);
   const profile = {
@@ -55,58 +60,83 @@ const PEOPLE = roster.map((r) => {
     headline: r.headline,
     location: x.country ? `${r.location}, ${x.country}` : r.location,
     url: null,
-    positions: [{ title: r.headline, company: r.company, from: x.since ?? null, to: null }, ...x.past.map((p) => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null }))],
-    education: x.education.map((e) => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null })),
+    positions: [
+      { title: r.headline, company: r.company, from: x.since ?? null, to: null },
+      ...x.past.map(p => ({ title: p.title, company: p.company ?? null, from: p.from ?? null, to: p.to ?? null }))
+    ],
+    education: x.education.map(e => ({ school: e.school, degree: e.degree ?? null, field: e.field ?? null })),
     skills: [...x.skills],
-    languages: x.speaks.map(([name, level]) => ({ name, level: level ?? null })),
+    languages: x.speaks.map(([name, level]) => ({ name, level: level ?? null }))
   };
-  const facets = { ...x.facets, lang: profile.languages.map((l) => l.name) };
-  const held = Object.fromEntries(SECTIONS.map((s) => [s, new Set((facets[s] ?? []).map((v) => v.toLowerCase()))]));
-  const text = [profile.name, profile.headline, ...profile.positions.flatMap((p) => [p.title, p.company]), ...profile.skills].join(" ").toLowerCase();
+  const facets = { ...x.facets, lang: profile.languages.map(l => l.name) };
+  const held = Object.fromEntries(SECTIONS.map(s => [s, new Set((facets[s] ?? []).map(v => v.toLowerCase()))]));
+  const text = [
+    profile.name,
+    profile.headline,
+    ...profile.positions.flatMap(p => [p.title, p.company]),
+    ...profile.skills
+  ]
+    .join(" ")
+    .toLowerCase();
   return { profile, held, text };
 });
-const BY_ID = new Map(PEOPLE.map((p) => [p.profile.id, p]));
+const BY_ID = new Map(PEOPLE.map(p => [p.profile.id, p]));
 
 /** A small stable hash (FNV-1a, 32 bits). */
 function hash(s) {
   let h = 0x811c9dc5;
-  for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  for (const ch of s) {
+    h ^= ch.codePointAt(0);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
   return h;
 }
 /** The people the fixed rule gives a value nobody holds: SPREAD people, from a start the hash picks. */
 function spread(section, value) {
   const start = hash(`${section}:${value}`) % PEOPLE.length;
   const step = Math.max(1, Math.floor(PEOPLE.length / SPREAD));
-  return new Set(Array.from({ length: Math.min(SPREAD, PEOPLE.length) }, (_, i) => PEOPLE[(start + i * step) % PEOPLE.length].profile.id));
+  return new Set(
+    Array.from(
+      { length: Math.min(SPREAD, PEOPLE.length) },
+      (_, i) => PEOPLE[(start + i * step) % PEOPLE.length].profile.id
+    )
+  );
 }
 const nobodyHolds = new Map();
 function holds(person, section, value) {
   if (person.held[section].has(value)) return true;
   const key = `${section}:${value}`;
-  if (!nobodyHolds.has(key)) nobodyHolds.set(key, PEOPLE.some((p) => p.held[section].has(value)) ? null : spread(section, value));
+  if (!nobodyHolds.has(key))
+    nobodyHolds.set(key, PEOPLE.some(p => p.held[section].has(value)) ? null : spread(section, value));
   const ids = nobodyHolds.get(key);
   return !!ids && ids.has(person.profile.id);
 }
 
 /** The sections, checked against lists.js: [[section, [value lower case]]]. */
 function checked(sections) {
-  if (sections == null || typeof sections !== "object" || Array.isArray(sections)) throw new ConnectorError("invalid", "sections must be an object of the seven sections");
+  if (sections == null || typeof sections !== "object" || Array.isArray(sections))
+    throw new ConnectorError("invalid", "sections must be an object of the seven sections");
   const out = [];
   for (const [s, vals] of Object.entries(sections)) {
-    if (!SECTIONS.includes(s)) throw new ConnectorError("invalid", `there is no section ${s}; the sections are ${SECTIONS.join(", ")}`);
+    if (!SECTIONS.includes(s))
+      throw new ConnectorError("invalid", `there is no section ${s}; the sections are ${SECTIONS.join(", ")}`);
     if (vals == null) continue;
     if (!Array.isArray(vals)) throw new ConnectorError("invalid", `the values of ${LISTS[s].label} must be a list`);
-    const low = vals.map((v) => String(v).trim().toLowerCase()).filter(Boolean);
+    const low = vals.map(v => String(v).trim().toLowerCase()).filter(Boolean);
     for (let i = 0; i < low.length; i++) {
-      if (!LISTS[s].values.has(low[i])) throw new ConnectorError("invalid", `"${vals[i]}" is not a value of ${LISTS[s].label} (public/app/ui/lists.js)`);
+      if (!LISTS[s].values.has(low[i]))
+        throw new ConnectorError(
+          "invalid",
+          `"${vals[i]}" is not a value of ${LISTS[s].label} (public/app/ui/lists.js)`
+        );
     }
     if (low.length) out.push([s, low]);
   }
   return out;
 }
 
-const copy = (p) => structuredClone(p.profile);
-const one = (id) => {
+const copy = p => structuredClone(p.profile);
+const one = id => {
   const p = BY_ID.get(String(id ?? ""));
   if (!p) throw new ConnectorError("not-found");
   return p;
@@ -115,16 +145,22 @@ const one = (id) => {
 export default {
   label: "Sample people search (invented people)",
   connect: {
-    test: async () => (PEOPLE.length ? { state: "connected" } : { state: "failed", reason: "the invented roster has no people" }),
+    test: async () =>
+      PEOPLE.length ? { state: "connected" } : { state: "failed", reason: "the invented roster has no people" }
   },
 
   async search({ sections = {}, keywords, page } = {}) {
     const wanted = checked(sections);
     if (keywords != null && typeof keywords !== "string") throw new ConnectorError("invalid", "keywords must be text");
-    if (page != null && !(Number.isInteger(page) && page >= 1)) throw new ConnectorError("invalid", "page must be a whole number from 1");
-    const words = String(keywords ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-    const found = PEOPLE.filter((p) =>
-      wanted.every(([s, vals]) => vals.some((v) => holds(p, s, v))) && words.every((w) => p.text.includes(w)));
+    if (page != null && !(Number.isInteger(page) && page >= 1))
+      throw new ConnectorError("invalid", "page must be a whole number from 1");
+    const words = String(keywords ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+    const found = PEOPLE.filter(
+      p => wanted.every(([s, vals]) => vals.some(v => holds(p, s, v))) && words.every(w => p.text.includes(w))
+    );
     const n = page ?? 1;
     const people = found.slice((n - 1) * PAGE_SIZE, n * PAGE_SIZE).map(copy);
     return { people, total: found.length, next: n * PAGE_SIZE < found.length ? n + 1 : null };
@@ -137,14 +173,23 @@ export default {
   async similar({ id } = {}) {
     const me = one(id);
     const skills = new Set(me.profile.skills);
-    const score = (p) => p.profile.skills.filter((s) => skills.has(s)).length * 2 + [...p.held.ind].filter((v) => me.held.ind.has(v)).length;
-    const people = PEOPLE.filter((p) => p !== me).map((p, i) => ({ p, i, s: score(p) })).filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s || a.i - b.i).slice(0, SIMILAR_MAX).map((x) => copy(x.p));
+    const score = p =>
+      p.profile.skills.filter(s => skills.has(s)).length * 2 + [...p.held.ind].filter(v => me.held.ind.has(v)).length;
+    const people = PEOPLE.filter(p => p !== me)
+      .map((p, i) => ({ p, i, s: score(p) }))
+      .filter(x => x.s > 0)
+      .sort((a, b) => b.s - a.s || a.i - b.i)
+      .slice(0, SIMILAR_MAX)
+      .map(x => copy(x.p));
     return { people };
   },
 
   async cost({ action } = {}) {
-    if (!Object.hasOwn(COST, action)) throw new ConnectorError("invalid", `there is no action ${action}; the actions are ${Object.keys(COST).join(", ")}`);
+    if (!Object.hasOwn(COST, action))
+      throw new ConnectorError(
+        "invalid",
+        `there is no action ${action}; the actions are ${Object.keys(COST).join(", ")}`
+      );
     return { amount: COST[action], unit: UNIT };
-  },
+  }
 };

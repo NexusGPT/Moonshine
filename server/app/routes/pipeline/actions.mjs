@@ -9,7 +9,7 @@ import { undoCrmRecord } from "../../usecases/pipeline/undo-crm-record.mjs";
 import { actionRoute } from "./_action.mjs";
 
 export const routes = [
-  actionRoute("move-pipeline-entry", (a) => movePipelineEntry(a)),
-  actionRoute("write-crm-record", (a) => writeCrmRecord(a)),
-  actionRoute("undo-crm-record", (a) => undoCrmRecord(a)),
+  actionRoute("move-pipeline-entry", a => movePipelineEntry(a)),
+  actionRoute("write-crm-record", a => writeCrmRecord(a)),
+  actionRoute("undo-crm-record", a => undoCrmRecord(a))
 ];

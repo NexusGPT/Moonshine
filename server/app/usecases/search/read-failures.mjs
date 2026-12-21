@@ -15,23 +15,61 @@ import { productName } from "../../../settings/load.mjs";
 
 const card = (kind, message, todo, button, stillWorks, waits) => ({ kind, message, todo, button, stillWorks, waits });
 export const CARDS = [
-  card("offline", `You are offline. ${productName()} tries again on its own.`, "You can read and prepare. Sending and searching wait for the network.", "Retry",
-    ["Read the people and their records", "Write notes and drafts, kept on this computer", "Filter, sort, keep or skip"],
-    ["Sending messages", "New search results and new replies"]),
-  card("session", "Your session ended. Sign in again.", "Sign in again and you come back to this screen, as you left it.", "Sign in again",
+  card(
+    "offline",
+    `You are offline. ${productName()} tries again on its own.`,
+    "You can read and prepare. Sending and searching wait for the network.",
+    "Retry",
+    [
+      "Read the people and their records",
+      "Write notes and drafts, kept on this computer",
+      "Filter, sort, keep or skip"
+    ],
+    ["Sending messages", "New search results and new replies"]
+  ),
+  card(
+    "session",
+    "Your session ended. Sign in again.",
+    "Sign in again and you come back to this screen, as you left it.",
+    "Sign in again",
     ["Your drafts are kept", "Your filters on People are kept", "The note you were writing is kept on this computer"],
-    ["Every read and save, until you sign in"]),
-  card("notfound", "Page not found. This page does not exist.", "The link leads nowhere. The need may be closed or the link mistyped.", "Search",
-    ["Search people, needs or commands", "Home, People, Inbox and Needs"], []),
-  card("noaccess", "You cannot open this need.", "Its team's partner decides who may open it. Ask for access.", "Ask for access",
-    ["People in this need stay in the shared pool", "Your own needs and people"], ["This need, until the partner says yes"]),
-  card("crash", "This screen stopped working.", "Reload first. If it happens again, copy the details for the support team.", "Reload the screen",
-    ["Your data is safe", "The other screens work"], ["This screen, until it reloads"]),
-  card("update", `A new version of ${productName()} is ready.`, "You keep your place and your drafts.", "Reload now",
-    ["This version, until you reload"], []),
+    ["Every read and save, until you sign in"]
+  ),
+  card(
+    "notfound",
+    "Page not found. This page does not exist.",
+    "The link leads nowhere. The need may be closed or the link mistyped.",
+    "Search",
+    ["Search people, needs or commands", "Home, People, Inbox and Needs"],
+    []
+  ),
+  card(
+    "noaccess",
+    "You cannot open this need.",
+    "Its team's partner decides who may open it. Ask for access.",
+    "Ask for access",
+    ["People in this need stay in the shared pool", "Your own needs and people"],
+    ["This need, until the partner says yes"]
+  ),
+  card(
+    "crash",
+    "This screen stopped working.",
+    "Reload first. If it happens again, copy the details for the support team.",
+    "Reload the screen",
+    ["Your data is safe", "The other screens work"],
+    ["This screen, until it reloads"]
+  ),
+  card(
+    "update",
+    `A new version of ${productName()} is ready.`,
+    "You keep your place and your drafts.",
+    "Reload now",
+    ["This version, until you reload"],
+    []
+  )
 ];
 const QUICK = ["home", "people", "inbox", "needs"];
-export const QUICK_LINKS = QUICK.map((s) => GO_TO.find((g) => g.open.screen === s));
+export const QUICK_LINKS = QUICK.map(s => GO_TO.find(g => g.open.screen === s));
 const MIN_WORD = 3;
 
 export const FAILURES_SQL = `
@@ -59,7 +97,13 @@ select
 
 /** The words of a broken link, folded: "/needs/hollisant-2025-07" -> ["needs", "hollisant", "2025"]. */
 export function linkWords(path) {
-  return [...new Set(fold(path).split(/[^a-z0-9]+/).filter((w) => w.length >= MIN_WORD))];
+  return [
+    ...new Set(
+      fold(path)
+        .split(/[^a-z0-9]+/)
+        .filter(w => w.length >= MIN_WORD)
+    )
+  ];
 }
 
 export async function readFailures({ db, memberId, path = null, needId = null }) {
@@ -72,7 +116,10 @@ export async function readFailures({ db, memberId, path = null, needId = null })
     quickLinks: QUICK_LINKS,
     closestNeed: r.closest ? { ...r.closest, open: { screen: "need-page", id: r.closest.needId } } : null,
     locked: r.locked
-      ? { ...r.locked, request: `${me.name}${me.team ? ` (${me.team})` : ""} asks to see ${r.locked.title}${r.locked.client ? ` · ${r.locked.client}` : ""}.` }
-      : null,
+      ? {
+          ...r.locked,
+          request: `${me.name}${me.team ? ` (${me.team})` : ""} asks to see ${r.locked.title}${r.locked.client ? ` · ${r.locked.client}` : ""}.`
+        }
+      : null
   };
 }

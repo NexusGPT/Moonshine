@@ -36,21 +36,30 @@ export const actionRoute = (action, run, { tx = true } = {}) => ({
     const args = { memberId: me.member.id, input: parsed.data, now: isoSecond(now), nowDate: now };
     let out;
     try {
-      out = tx ? await ctx.db.transaction((t) => run(t, args)) : await run(ctx.db, args);
+      out = tx ? await ctx.db.transaction(t => run(t, args)) : await run(ctx.db, args);
     } catch (e) {
-      if (e instanceof CampaignRefusal || e instanceof NeedActionError) return refuse(ctx, action, e.code, e.message, e.field);
+      if (e instanceof CampaignRefusal || e instanceof NeedActionError)
+        return refuse(ctx, action, e.code, e.message, e.field);
       throw e;
     }
     const result = actionResultSchema.parse({
-      ok: true, action, at: isoSecond(now), changes: out.changes, undoId: null, screens: [...ACTIONS[action].screens],
+      ok: true,
+      action,
+      at: isoSecond(now),
+      changes: out.changes,
+      undoId: null,
+      screens: [...ACTIONS[action].screens]
     });
     if (out.event) {
       try {
-        publish(me.member.id, { event: "record.changed", payload: { ...out.event, screens: [...ACTIONS[action].screens] } });
+        publish(me.member.id, {
+          event: "record.changed",
+          payload: { ...out.event, screens: [...ACTIONS[action].screens] }
+        });
       } catch (e) {
         console.error(`[app:campaigns] ${action}: the stream event was not published: ${e.message}`);
       }
     }
     return result;
-  },
+  }
 });

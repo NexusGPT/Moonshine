@@ -6,4 +6,9 @@ import { withdrawInvitation } from "../../usecases/team/withdraw-invitation.mjs"
 import { removeMember } from "../../usecases/team/remove-member.mjs";
 import { changeRole } from "../../usecases/team/change-role.mjs";
 
-export const routes = [actionRoute("add-member", addMember), actionRoute("withdraw-invitation", withdrawInvitation), actionRoute("remove-member", removeMember), actionRoute("change-role", changeRole)];
+export const routes = [
+  actionRoute("add-member", addMember),
+  actionRoute("withdraw-invitation", withdrawInvitation),
+  actionRoute("remove-member", removeMember),
+  actionRoute("change-role", changeRole)
+];

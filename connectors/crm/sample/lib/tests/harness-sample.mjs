@@ -39,13 +39,17 @@ async function admin(adminUrl, sql) {
 export async function openHarness() {
   const adminUrl = process.env.DATABASE_URL;
   if (!adminUrl) throw new Error("DATABASE_URL is not set: the sample harness needs the local Postgres");
-  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname)) throw new Error("the sample harness runs on the local Postgres only");
+  if (!["127.0.0.1", "localhost"].includes(new URL(adminUrl).hostname))
+    throw new Error("the sample harness runs on the local Postgres only");
   const name = `${SCRATCH_PREFIX}${process.pid}_${randomBytes(3).toString("hex")}`;
   const u = new URL(adminUrl);
   u.pathname = `/${name}`;
   const url = u.toString();
   await admin(adminUrl, `create database "${name}"`);
-  const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: url }, encoding: "utf8" });
+  const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+    env: { ...process.env, DATABASE_URL: url },
+    encoding: "utf8"
+  });
   if (m.status !== 0) {
     await admin(adminUrl, `drop database if exists "${name}" with (force)`);
     throw new Error(`migrations failed: ${m.stderr}`);
@@ -60,19 +64,19 @@ export async function openHarness() {
     await db.query(
       `insert into person (id, first_name, last_name, headline, location, profile_url, languages, experiences, education, notice, fetched_at, sample)
        values ($1, $2, $3, null, null, null, '[]', '[]', '[]', null, $4, true)`,
-      [NEW_PERSON.id, NEW_PERSON.first, NEW_PERSON.last, new Date(START).toISOString()],
+      [NEW_PERSON.id, NEW_PERSON.first, NEW_PERSON.last, new Date(START).toISOString()]
     );
     await db.query(
       `insert into need (id, client_text, client_id, unit, owner_member_id, deadline, status, decider, created_at, sample)
        values ($1, 'Invented need text for the CRM contract test.', null, $2, 'member-contract', null, 'open', null, $3, true)`,
-      [NEED.id, NEED.unit, new Date(START).toISOString()],
+      [NEED.id, NEED.unit, new Date(START).toISOString()]
     );
   };
 
   return {
     adapter,
     expectSample: true,
-    advance: (ms) => {
+    advance: ms => {
       clock += ms;
     },
     reset,
@@ -81,13 +85,17 @@ export async function openHarness() {
       await admin(adminUrl, `drop database if exists "${name}" with (force)`);
     },
     known: {
-      benchByUnit: { "Projects unit": ["crm-b01", "crm-b02"], "Finance unit": ["crm-b03"], "Life Sciences": ["crm-b04"] },
+      benchByUnit: {
+        "Projects unit": ["crm-b01", "crm-b02"],
+        "Finance unit": ["crm-b03"],
+        "Life Sciences": ["crm-b04"]
+      },
       pastIds: ["crm-c01", "crm-c02", "crm-c03"],
       pastSearch: { text: "MATHEO hondtsche", ids: ["crm-c02"] },
       crmPersonId: "crm-c02",
       newPerson: { id: NEW_PERSON.id, name: `${NEW_PERSON.first} ${NEW_PERSON.last}` },
       needId: NEED.id,
-      unknownId: "crm-zz-unknown",
-    },
+      unknownId: "crm-zz-unknown"
+    }
   };
 }

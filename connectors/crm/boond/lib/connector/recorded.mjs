@@ -24,17 +24,22 @@ function fileOf(action) {
   return cache.get(action);
 }
 
-const words = (s) => String(s ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+const words = s =>
+  String(s ?? "")
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
 
 function search(result, input) {
   let rows = Array.isArray(result.data) ? result.data : [];
-  if (input.opportunityStates !== undefined) rows = rows.filter((r) => Number(r.attributes?.state) === Number(input.opportunityStates));
+  if (input.opportunityStates !== undefined)
+    rows = rows.filter(r => Number(r.attributes?.state) === Number(input.opportunityStates));
   if (input.keywords) {
     const want = words(input.keywords);
-    rows = rows.filter((r) => {
+    rows = rows.filter(r => {
       const a = r.attributes ?? {};
       const have = input.keywordsType === "fullName" ? `${a.firstName ?? ""} ${a.lastName ?? ""}` : JSON.stringify(a);
-      return want.every((w) => have.toLowerCase().includes(w));
+      return want.every(w => have.toLowerCase().includes(w));
     });
   }
   const page = Number.isInteger(input.page) && input.page > 1 ? input.page : 1;
@@ -46,7 +51,10 @@ function search(result, input) {
 
 export async function recordedExecute(action, input = {}) {
   if (typeof action !== "string" || !ACTION_RE.test(action) || !READ_ACTION_RE.test(action)) {
-    throw new NexusAdapterError("refused", `The recorded replies answer reads only; "${String(action).slice(0, 80)}" is not one`);
+    throw new NexusAdapterError(
+      "refused",
+      `The recorded replies answer reads only; "${String(action).slice(0, 80)}" is not one`
+    );
   }
   const file = fileOf(action);
   if (!file) throw new NexusAdapterError("refused", `No recorded reply for the action "${action}"`);

@@ -37,7 +37,7 @@ test("values arrive in the contract's forms: day, moment with Z, count as a numb
             count(*) as row_count,
             9007199254740993::bigint as huge,
             12.50::numeric as amount,
-            '{"inner_key": 1}'::jsonb as payload_json`,
+            '{"inner_key": 1}'::jsonb as payload_json`
   );
   assert.deepEqual(rows[0], {
     startDay: "2026-12-03",
@@ -46,7 +46,7 @@ test("values arrive in the contract's forms: day, moment with Z, count as a numb
     rowCount: 1,
     huge: "9007199254740993",
     amount: "12.50",
-    payloadJson: { inner_key: 1 },
+    payloadJson: { inner_key: 1 }
   });
 });
 
@@ -63,10 +63,12 @@ test("parameters travel as parameters ($1), not as text pasted into the statemen
 
 test("statements are counted per request scope", async () => {
   const counts = await Promise.all(
-    [1, 3].map((n) => withRequestScope(`t${n}`, async () => {
-      for (let i = 0; i < n; i++) await db.query("select 1");
-      return statementCount();
-    })),
+    [1, 3].map(n =>
+      withRequestScope(`t${n}`, async () => {
+        for (let i = 0; i < n; i++) await db.query("select 1");
+        return statementCount();
+      })
+    )
   );
   assert.deepEqual(counts, [1, 3]);
 });
@@ -80,7 +82,7 @@ test("health runs exactly one statement and returns the database clock", async (
 });
 
 test("a bad statement throws `internal` carrying Postgres's real message", async () => {
-  await assert.rejects(db.query("select * from zz_no_such_table"), (e) => {
+  await assert.rejects(db.query("select * from zz_no_such_table"), e => {
     assert.ok(e instanceof DatabaseError);
     assert.equal(e.code, "internal");
     assert.equal(e.pgCode, "42P01");
@@ -91,11 +93,15 @@ test("a bad statement throws `internal` carrying Postgres's real message", async
 
 test("a transaction commits together or rolls back together", async () => {
   await db.query(`create table ${SCHEMA}.tx (id text primary key)`);
-  await db.transaction(async (tx) => { await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["a"]); });
-  await assert.rejects(db.transaction(async (tx) => {
-    await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["b"]);
-    await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["a"]); // duplicate key
-  }));
+  await db.transaction(async tx => {
+    await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["a"]);
+  });
+  await assert.rejects(
+    db.transaction(async tx => {
+      await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["b"]);
+      await tx.query(`insert into ${SCHEMA}.tx values ($1)`, ["a"]); // duplicate key
+    })
+  );
   const { rows } = await db.query(`select id from ${SCHEMA}.tx order by id`);
   assert.deepEqual(rows, [{ id: "a" }]);
 });
@@ -103,27 +109,43 @@ test("a transaction commits together or rolls back together", async () => {
 test("an unreachable database fails fast with `unavailable`; no configuration fails with `not-configured`", async () => {
   const dead = createDatabase({ connectionString: "postgres://app@127.0.0.1:1/app_test" });
   const started = Date.now();
-  await assert.rejects(dead.query("select 1"), (e) => e instanceof DatabaseError && e.code === "unavailable");
+  await assert.rejects(dead.query("select 1"), e => e instanceof DatabaseError && e.code === "unavailable");
   assert.ok(Date.now() - started < 6_000);
   await dead.close();
   const none = createDatabase({});
   assert.equal(none.configured, false);
-  await assert.rejects(none.query("select 1"), (e) => e.code === "not-configured");
+  await assert.rejects(none.query("select 1"), e => e.code === "not-configured");
   assert.deepEqual(await readDatabaseHealth(none), { state: "not configured" });
 });
 
 test("a row written by one process is read by the next one (state outlives a restart)", async () => {
   const run = promisify(execFile);
-  const script = (body) => `
+  const script = body => `
     const { createDatabase } = await import(${JSON.stringify(INDEX)});
     const db = createDatabase({ connectionString: process.env.DATABASE_URL });
     ${body}
     await db.close();`;
-  await run(process.execPath, ["--input-type=module", "-e", script(`
+  await run(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      script(`
     await db.query("create table ${SCHEMA}.restart_probe (id text primary key, written_at timestamptz not null)");
-    await db.query("insert into ${SCHEMA}.restart_probe values ('before-restart', now())");`)], { env: process.env });
-  const { stdout } = await run(process.execPath, ["--input-type=module", "-e", script(`
+    await db.query("insert into ${SCHEMA}.restart_probe values ('before-restart', now())");`)
+    ],
+    { env: process.env }
+  );
+  const { stdout } = await run(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      script(`
     const { rows } = await db.query("select id from ${SCHEMA}.restart_probe");
-    process.stdout.write("ROWS " + JSON.stringify(rows));`)], { env: process.env });
+    process.stdout.write("ROWS " + JSON.stringify(rows));`)
+    ],
+    { env: process.env }
+  );
   assert.match(stdout, /ROWS \[\{"id":"before-restart"\}\]/);
 });

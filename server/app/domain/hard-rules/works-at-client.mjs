@@ -1,6 +1,6 @@
 // Hard rule (a): the person's current employer is a client of the firm.
-import { RULES, RULE_REASONS } from '../ranking/constants.mjs';
-import { sameCompany } from './company-name.mjs';
+import { RULES, RULE_REASONS } from "../ranking/constants.mjs";
+import { sameCompany } from "./company-name.mjs";
 
 /**
  * @typedef {{ title: string, company: string, endDate: string | null }} Experience
@@ -12,7 +12,7 @@ import { sameCompany } from './company-name.mjs';
  * @param {Experience[]} experiences
  * @returns {Experience[]}
  */
-export const currentJobs = (experiences) => experiences.filter((e) => e.endDate === null);
+export const currentJobs = experiences => experiences.filter(e => e.endDate === null);
 
 /**
  * In: the person's experiences and the client list. Only clients with `ownClient: true` count.
@@ -22,13 +22,16 @@ export const currentJobs = (experiences) => experiences.filter((e) => e.endDate 
  * @returns {null | { rule: string, reason: string, clientId: string, clientName: string, job: { title: string, company: string } }}
  */
 export const worksAtClient = ({ experiences, clients }) => {
-  const ofFirm = clients.filter((c) => c.ownClient === true);
+  const ofFirm = clients.filter(c => c.ownClient === true);
   for (const job of currentJobs(experiences)) {
-    const client = ofFirm.find((c) => sameCompany(c.name, job.company));
+    const client = ofFirm.find(c => sameCompany(c.name, job.company));
     if (client) {
       return {
-        rule: RULES.atClient, reason: RULE_REASONS.atClient,
-        clientId: client.id, clientName: client.name, job: { title: job.title, company: job.company },
+        rule: RULES.atClient,
+        reason: RULE_REASONS.atClient,
+        clientId: client.id,
+        clientName: client.name,
+        job: { title: job.title, company: job.company }
       };
     }
   }

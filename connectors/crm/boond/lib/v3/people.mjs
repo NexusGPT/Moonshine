@@ -11,7 +11,13 @@
    50 a page; `total` is the count of the kept list. */
 
 import { callCrm } from "../call.mjs";
-import { MAX_ROWS, RESOURCE_STATE_BENCH, RESOURCE_STATE_MISSION, SOON_MAX_CALLS, FIRM_TIME_ZONE } from "../constants.mjs";
+import {
+  MAX_ROWS,
+  RESOURCE_STATE_BENCH,
+  RESOURCE_STATE_MISSION,
+  SOON_MAX_CALLS,
+  FIRM_TIME_ZONE
+} from "../constants.mjs";
 import { listOf, totalOf, isoDay } from "./map-common.mjs";
 import { toPersonLine } from "./map-person.mjs";
 
@@ -24,11 +30,20 @@ export async function readPeople(deps, { kind, q, page, withinDays }) {
     ? await callCrm(deps, "searchResources", { ...base, resourceStates: RESOURCE_STATE_BENCH })
     : await callCrm(deps, "searchCandidates", base);
   const rows = listOf(a.data, "people");
-  return { total: totalOf(a.meta, rows), people: rows.slice(0, MAX_ROWS).map((r) => toPersonLine(r, isBench ? "resource" : "candidate", a.included)) };
+  return {
+    total: totalOf(a.meta, rows),
+    people: rows.slice(0, MAX_ROWS).map(r => toPersonLine(r, isBench ? "resource" : "candidate", a.included))
+  };
 }
 
 /** "YYYY-MM-DD" of a moment in the firm's time zone. */
-const firmDay = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: FIRM_TIME_ZONE, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const firmDay = d =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: FIRM_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(d);
 
 /** The day `n` days after an ISO day. */
 const addDays = (day, n) => {
@@ -45,9 +60,16 @@ async function readSoon(deps, { kind, q, page, withinDays }) {
   let bench = [];
   let benchComplete = true;
   if (kind === "bench-soon") {
-    const b = await callCrm(deps, "searchResources", { sort: "creationDate", order: "desc", page: 1, maxResults: MAX_ROWS, ...keywords, resourceStates: RESOURCE_STATE_BENCH });
+    const b = await callCrm(deps, "searchResources", {
+      sort: "creationDate",
+      order: "desc",
+      page: 1,
+      maxResults: MAX_ROWS,
+      ...keywords,
+      resourceStates: RESOURCE_STATE_BENCH
+    });
     const rows = listOf(b.data, "people");
-    bench = rows.slice(0, MAX_ROWS).map((r) => ({ ...toPersonLine(r, "resource", b.included), overdue: false }));
+    bench = rows.slice(0, MAX_ROWS).map(r => ({ ...toPersonLine(r, "resource", b.included), overdue: false }));
     benchComplete = totalOf(b.meta, rows) <= bench.length;
   }
   let scanned = 0;
@@ -55,7 +77,14 @@ async function readSoon(deps, { kind, q, page, withinDays }) {
   let complete = false;
   const kept = [];
   for (let call = 1; call <= SOON_MAX_CALLS; call += 1) {
-    const a = await callCrm(deps, "searchResources", { sort: "creationDate", order: "desc", page: call, maxResults: MAX_ROWS, ...keywords, resourceStates: RESOURCE_STATE_MISSION });
+    const a = await callCrm(deps, "searchResources", {
+      sort: "creationDate",
+      order: "desc",
+      page: call,
+      maxResults: MAX_ROWS,
+      ...keywords,
+      resourceStates: RESOURCE_STATE_MISSION
+    });
     const rows = listOf(a.data, "people").slice(0, MAX_ROWS);
     scanned += rows.length;
     for (const r of rows) {
@@ -66,11 +95,14 @@ async function readSoon(deps, { kind, q, page, withinDays }) {
     }
     const metaTotal = Number(a.meta?.totals?.rows);
     const more = rows.length === MAX_ROWS && (!Number.isFinite(metaTotal) || scanned < metaTotal);
-    if (!more) { complete = true; break; }
+    if (!more) {
+      complete = true;
+      break;
+    }
   }
   kept.sort((x, y) => (x.d < y.d ? -1 : x.d > y.d ? 1 : x.line.id < y.line.id ? -1 : x.line.id > y.line.id ? 1 : 0));
-  const seen = new Set(bench.map((p) => p.id));
-  const all = [...bench, ...kept.map((k) => k.line).filter((p) => !seen.has(p.id))];
+  const seen = new Set(bench.map(p => p.id));
+  const all = [...bench, ...kept.map(k => k.line).filter(p => !seen.has(p.id))];
   const start = (page - 1) * MAX_ROWS;
   return {
     total: all.length,
@@ -79,6 +111,6 @@ async function readSoon(deps, { kind, q, page, withinDays }) {
     window: { from, to },
     scanned,
     complete: complete && benchComplete,
-    undated,
+    undated
   };
 }

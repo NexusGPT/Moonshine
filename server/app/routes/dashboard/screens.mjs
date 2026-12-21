@@ -5,7 +5,11 @@
    GET /api/screens/dash-a-review   ?scope=&session=<review id>&figure=<as the drill> */
 
 import {
-  dashAReadSchema, dashADrillReadSchema, dashABuildReadSchema, dashAReviewReadSchema, DASH_FIGURE_RE,
+  dashAReadSchema,
+  dashADrillReadSchema,
+  dashABuildReadSchema,
+  dashAReviewReadSchema,
+  DASH_FIGURE_RE
 } from "../../../../src/contracts/screens/api-dashboard.mjs";
 import { readDashA } from "../../usecases/dashboard/read-dash-a.mjs";
 import { readDashADrill } from "../../usecases/dashboard/read-dash-a-drill.mjs";
@@ -16,20 +20,27 @@ import { screenRoute } from "./_screen.mjs";
 const figureOf = (ctx, required) => {
   const figure = ctx.query.get("figure");
   if (figure === null && !required) return null;
-  if (!figure || !DASH_FIGURE_RE.test(figure)) ctx.fail("invalid", "figure must be stage:<Stage>, kept, waiting or need:<id>", "figure");
+  if (!figure || !DASH_FIGURE_RE.test(figure))
+    ctx.fail("invalid", "figure must be stage:<Stage>, kept, waiting or need:<id>", "figure");
   return figure;
 };
 
-const pickOf = (ctx) => {
+const pickOf = ctx => {
   const measure = ctx.query.get("measure");
   if (!measure) return null;
   const split = ctx.query.get("split");
-  return { measure, split: split === null ? undefined : split === "none" ? null : split, chart: ctx.query.get("chart") ?? undefined };
+  return {
+    measure,
+    split: split === null ? undefined : split === "none" ? null : split,
+    chart: ctx.query.get("chart") ?? undefined
+  };
 };
 
 export const routes = [
-  screenRoute("dash-a", dashAReadSchema, (a) => readDashA(a)),
-  screenRoute("dash-a-drill", dashADrillReadSchema, (a) => readDashADrill({ ...a, figure: figureOf(a.ctx, true) })),
-  screenRoute("dash-a-build", dashABuildReadSchema, (a) => readDashABuild({ ...a, pick: pickOf(a.ctx) })),
-  screenRoute("dash-a-review", dashAReviewReadSchema, (a) => readDashAReview({ ...a, sessionId: a.ctx.query.get("session"), figure: figureOf(a.ctx, false) })),
+  screenRoute("dash-a", dashAReadSchema, a => readDashA(a)),
+  screenRoute("dash-a-drill", dashADrillReadSchema, a => readDashADrill({ ...a, figure: figureOf(a.ctx, true) })),
+  screenRoute("dash-a-build", dashABuildReadSchema, a => readDashABuild({ ...a, pick: pickOf(a.ctx) })),
+  screenRoute("dash-a-review", dashAReviewReadSchema, a =>
+    readDashAReview({ ...a, sessionId: a.ctx.query.get("session"), figure: figureOf(a.ctx, false) })
+  )
 ];

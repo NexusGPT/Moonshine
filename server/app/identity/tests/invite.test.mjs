@@ -35,12 +35,19 @@ async function call(method, p, { cookie, body } = {}) {
   const r = await fetch(base + p, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
   const text = await r.text();
   let json = null;
-  try { json = JSON.parse(text); } catch { json = text; }
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = text;
+  }
   return { status: r.status, body: json, setCookie: r.headers.getSetCookie() };
 }
-const sessionPair = (setCookie) => setCookie.map((s) => s.split(";")[0]).find((p) => /session_token=/.test(p)) ?? null;
+const sessionPair = setCookie => setCookie.map(s => s.split(";")[0]).find(p => /session_token=/.test(p)) ?? null;
 /* Hardening: an invited sign-up carries the code add-member showed once (before: no code). */
-const signUp = (email, who, code) => call("POST", "/api/auth/sign-up/email", { body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) } });
+const signUp = (email, who, code) =>
+  call("POST", "/api/auth/sign-up/email", {
+    body: { email, password: PASSWORD, name: who, ...(code ? { code } : {}) }
+  });
 
 before(async () => {
   adminUrl = process.env.DATABASE_URL;
@@ -55,12 +62,21 @@ before(async () => {
   await raw.connect();
   let handleApi = null;
   server = http.createServer((req, res) => handleApi(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}`;
-  local = createLocal({ settings: null, env: { DATABASE_URL: url, PORT: String(server.address().port) }, mayJoin: invitationCheck(db) });
+  local = createLocal({
+    settings: null,
+    env: { DATABASE_URL: url, PORT: String(server.address().port) },
+    mayJoin: invitationCheck(db)
+  });
   useSignIn(local, "local");
   const app = await createAppRouter({ db, twin: false });
-  handleApi = createRequestHandler({ app, signIn: local, productName: "Invented Product", env: { PORT: String(server.address().port) } });
+  handleApi = createRequestHandler({
+    app,
+    signIn: local,
+    productName: "Invented Product",
+    env: { PORT: String(server.address().port) }
+  });
   const up = await signUp("lena.lead@example.com", "Lena Lead");
   assert.equal(up.status, 200, JSON.stringify(up.body));
   lead = sessionPair(up.setCookie);
@@ -72,7 +88,11 @@ before(async () => {
 after(async () => {
   try {
     useSignIn(null);
-    if (server) await new Promise((ok) => { server.closeAllConnections?.(); server.close(ok); });
+    if (server)
+      await new Promise(ok => {
+        server.closeAllConnections?.();
+        server.close(ok);
+      });
     await local?.close?.();
     if (raw) await raw.end();
     if (db) await db.close();
@@ -81,7 +101,8 @@ after(async () => {
   }
 });
 
-const invite = (email, who = "Invented Person") => call("POST", "/api/actions/add-member", { cookie: lead, body: { name: who, email, teamId, industries: [] } });
+const invite = (email, who = "Invented Person") =>
+  call("POST", "/api/actions/add-member", { cookie: lead, body: { name: who, email, teamId, industries: [] } });
 
 test("the team lead invites an e-mail: it joins as a recruiter and lands in the team it was added to", async () => {
   const r = await invite("Noor.Invited@Example.com", "Noor Invited");
@@ -91,17 +112,35 @@ test("the team lead invites an e-mail: it joins as a recruiter and lands in the 
   const up = await signUp("noor.invited@example.com", "Noor Invited", r.body.once?.code);
   assert.equal(up.status, 200, JSON.stringify(up.body));
   const noor = sessionPair(up.setCookie);
-  assert.equal((await call("GET", "/api/screens/settings", { cookie: noor })).status, 200, "the invited person reads a closed screen");
-  const rows = (await raw.query(`select u.role, u.administrator, b.identity_kind, m.team_id, m.role as membership
-      from "user" u join member b on b.identity = u.id join membership m on m.member_id = b.id where u.email = $1`, ["noor.invited@example.com"])).rows;
-  assert.deepEqual(rows, [{ role: "recruiter", administrator: false, identity_kind: "nexus", team_id: teamId, membership: "member" }]);
-  assert.equal((await raw.query("select count(*)::int as n from member where identity_kind = 'local-pending'")).rows[0].n, 0, "the pending row was bound, not copied");
+  assert.equal(
+    (await call("GET", "/api/screens/settings", { cookie: noor })).status,
+    200,
+    "the invited person reads a closed screen"
+  );
+  const rows = (
+    await raw.query(
+      `select u.role, u.administrator, b.identity_kind, m.team_id, m.role as membership
+      from "user" u join member b on b.identity = u.id join membership m on m.member_id = b.id where u.email = $1`,
+      ["noor.invited@example.com"]
+    )
+  ).rows;
+  assert.deepEqual(rows, [
+    { role: "recruiter", administrator: false, identity_kind: "nexus", team_id: teamId, membership: "member" }
+  ]);
+  assert.equal(
+    (await raw.query("select count(*)::int as n from member where identity_kind = 'local-pending'")).rows[0].n,
+    0,
+    "the pending row was bound, not copied"
+  );
 });
 
 test("an e-mail nobody invited is refused", async () => {
   const r = await signUp("ivo.stranger@example.com", "Ivo Stranger");
   assert.equal(r.status, 403, JSON.stringify(r.body));
-  assert.equal((await raw.query('select count(*)::int as n from "user" where email = $1', ["ivo.stranger@example.com"])).rows[0].n, 0);
+  assert.equal(
+    (await raw.query('select count(*)::int as n from "user" where email = $1', ["ivo.stranger@example.com"])).rows[0].n,
+    0
+  );
 });
 
 /* Adding the same e-mail again replaces the code. */
@@ -111,7 +150,10 @@ test("the same e-mail invited twice (any letter case) keeps one pending row and 
   const again = await invite("MARA.Twice@example.com");
   assert.equal(again.status, 200, JSON.stringify(again.body));
   assert.notEqual(again.body.once.code, one.body.once.code);
-  assert.equal((await raw.query("select count(*)::int as n from member where identity = 'mara.twice@example.com'")).rows[0].n, 1);
+  assert.equal(
+    (await raw.query("select count(*)::int as n from member where identity = 'mara.twice@example.com'")).rows[0].n,
+    1
+  );
 });
 
 test("a pending row never signs anybody in by itself", async () => {
@@ -124,8 +166,14 @@ test("a pending row never signs anybody in by itself", async () => {
 test("a removed pending row closes the door again", async () => {
   const tom = await invite("tom.removed@example.com");
   assert.equal(tom.status, 200);
-  await raw.query("delete from membership where member_id in (select id from member where identity = 'tom.removed@example.com')");
+  await raw.query(
+    "delete from membership where member_id in (select id from member where identity = 'tom.removed@example.com')"
+  );
   await raw.query("delete from member where identity = 'tom.removed@example.com'");
-  const r = await signUp("tom.removed@example.com", "Tom Removed", tom.body.once.code); /* the right code: the row is gone */
+  const r = await signUp(
+    "tom.removed@example.com",
+    "Tom Removed",
+    tom.body.once.code
+  ); /* the right code: the row is gone */
   assert.equal(r.status, 403, JSON.stringify(r.body));
 });

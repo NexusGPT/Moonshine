@@ -13,11 +13,26 @@ const fakeDb = {
   configured: false,
   query: async (sql, params) => {
     if (sql === PERSON_SQL) {
-      return { rows: [{ id: params[0], nexusIdentity: params[0], name: "Test person", unit: null, sample: true,
-        membershipRole: null, teamId: null, teamName: null, teamEntityId: null, teamPartnerId: null, teamSample: null }] };
+      return {
+        rows: [
+          {
+            id: params[0],
+            nexusIdentity: params[0],
+            name: "Test person",
+            unit: null,
+            sample: true,
+            membershipRole: null,
+            teamId: null,
+            teamName: null,
+            teamEntityId: null,
+            teamPartnerId: null,
+            teamSample: null
+          }
+        ]
+      };
     }
     throw new Error("no database in stream tests");
-  },
+  }
 };
 
 /** Serves `roots` through createAppRouter on `port` (0 = any free port). */
@@ -33,7 +48,11 @@ export async function serve({ roots, twin = true, port = 0 }) {
     router,
     base,
     call: (p, init) => fetch(base + p, init),
-    close: () => new Promise((resolve) => { srv.closeAllConnections(); srv.close(resolve); }),
+    close: () =>
+      new Promise(resolve => {
+        srv.closeAllConnections();
+        srv.close(resolve);
+      })
   };
 }
 
@@ -55,7 +74,9 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
   const waiters = [];
   let ended = false;
   let resolveEnd;
-  const endedP = new Promise((r) => { resolveEnd = r; });
+  const endedP = new Promise(r => {
+    resolveEnd = r;
+  });
 
   const wake = () => {
     for (const w of [...waiters]) {
@@ -73,7 +94,11 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
   };
 
   (async () => {
-    if (!res.ok || !res.body) { ended = true; resolveEnd(); return; }
+    if (!res.ok || !res.body) {
+      ended = true;
+      resolveEnd();
+      return;
+    }
     const reader = res.body.getReader();
     const dec = new TextDecoder();
     let buf = "";
@@ -116,20 +141,29 @@ export async function openStream(base, { person, sid, lastEventId, query = "" } 
     chunks,
     ended: () => ended,
     endedP,
-    events: () => frames.filter((f) => f.data && f.data.event !== "heartbeat").map((f) => f.data),
+    events: () => frames.filter(f => f.data && f.data.event !== "heartbeat").map(f => f.data),
     /** Resolves with the first frame (from index `from`) matching `pred`, or rejects after `ms`. */
     next(pred, ms = 2000, from = 0) {
       return new Promise((resolve, reject) => {
-        const w = { pred, from, resolve, reject, timer: setTimeout(() => { waiters.splice(waiters.indexOf(w), 1); reject(new Error(`no matching frame within ${ms} ms`)); }, ms) };
+        const w = {
+          pred,
+          from,
+          resolve,
+          reject,
+          timer: setTimeout(() => {
+            waiters.splice(waiters.indexOf(w), 1);
+            reject(new Error(`no matching frame within ${ms} ms`));
+          }, ms)
+        };
         waiters.push(w);
         wake();
       });
     },
-    close: () => ctl.abort(),
+    close: () => ctl.abort()
   };
 }
 
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Polls `fn` until it returns true, or throws after `ms`. */
 export async function until(fn, ms = 2000, label = "condition") {

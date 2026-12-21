@@ -31,7 +31,11 @@ const CANDIDATE = "candidate-";
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
 function input(fn, value) {
   const r = F[fn].input.safeParse(value ?? {});
-  if (!r.success) throw new ConnectorError("invalid", `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim());
+  if (!r.success)
+    throw new ConnectorError(
+      "invalid",
+      `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim()
+    );
   return r.data;
 }
 
@@ -46,7 +50,13 @@ function pageOf(list, after, size) {
   return { items: list.slice(from, to), next: to < list.length ? String(to) : null };
 }
 
-export function createSample({ now = () => new Date(), pageSize = 50, dataDir = path.join(HERE, "data"), rosterFile = path.join(ROOT, "sample/roster.json"), db = null } = {}) {
+export function createSample({
+  now = () => new Date(),
+  pageSize = 50,
+  dataDir = path.join(HERE, "data"),
+  rosterFile = path.join(ROOT, "sample/roster.json"),
+  db = null
+} = {}) {
   let files = null;
   const data = () => (files ??= readFiles({ dataDir, rosterFile }));
   const records = [];
@@ -69,20 +79,31 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
     const at = r.recordedAt ?? r.recorded_at;
     return { id: r.id, name: r.name, recordedAt: at ? new Date(at).toISOString() : now().toISOString() };
   }
-  const writtenPerson = (w) => ({ id: w.id, name: w.name, headline: null, email: null, location: null, skills: [], positions: [],
-    history: [{ at: w.recordedAt, kind: "created", text: `Candidate record created from ${productName()}` }] });
+  const writtenPerson = w => ({
+    id: w.id,
+    name: w.name,
+    headline: null,
+    email: null,
+    location: null,
+    skills: [],
+    positions: [],
+    history: [{ at: w.recordedAt, kind: "created", text: `Candidate record created from ${productName()}` }]
+  });
 
-  const entry = (id) => {
-    const e = data().people.find((p) => p.person.id === id);
+  const entry = id => {
+    const e = data().people.find(p => p.person.id === id);
     if (!e) throw new ConnectorError("not-found", `no person ${id} in the sample CRM`);
     return e;
   };
-  const personOf = (e) => ({
+  const personOf = e => ({
     ...e.person,
     history: [
-      ...records.filter((r) => r.personId === e.person.id).reverse().map((r) => ({ at: r.recordedAt, kind: "interview", text: r.notes })),
-      ...historyOf(e),
-    ],
+      ...records
+        .filter(r => r.personId === e.person.id)
+        .reverse()
+        .map(r => ({ at: r.recordedAt, kind: "interview", text: r.notes })),
+      ...historyOf(e)
+    ]
   });
   const today = () => now().toISOString().slice(0, 10);
 
@@ -97,22 +118,26 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
           files = null;
           return { state: "failed", reason: e.message };
         }
-      },
+      }
     },
 
     async listNeeds(args) {
       const { state = "open", after } = input("listNeeds", args);
-      return pageOf(data().needs.filter((n) => state === "all" || n.state === "open"), after, pageSize);
+      return pageOf(
+        data().needs.filter(n => state === "all" || n.state === "open"),
+        after,
+        pageSize
+      );
     },
     async getNeed(args) {
       const { id } = input("getNeed", args);
-      const n = data().needs.find((x) => x.id === id);
+      const n = data().needs.find(x => x.id === id);
       if (!n) throw new ConnectorError("not-found", `no need ${id} in the sample CRM`);
       return n;
     },
     async listPeople(args) {
       const { query, after } = input("listPeople", args);
-      const people = data().people.filter((e) => !query || matchesAllWords(query, e.person.name));
+      const people = data().people.filter(e => !query || matchesAllWords(query, e.person.name));
       return pageOf(people.map(personOf), after, pageSize);
     },
     async getPerson(args) {
@@ -142,7 +167,7 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
       try {
         ({ rows } = await store.query(
           "insert into crm_record (id, kind, name, recorded_at, sample) values ($1, 'past candidate', $2, $3, true) on conflict (id) do nothing returning id",
-          [crmId, name.trim(), recordedAt],
+          [crmId, name.trim(), recordedAt]
         ));
       } catch (e) {
         throw new ConnectorError("unavailable", `the sample CRM's table could not be written: ${e?.message ?? e}`);
@@ -152,18 +177,26 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
 
     async viewPeople(args) {
       const { id, after } = input("viewPeople", args);
-      const view = VIEWS.find((v) => v.id === id);
+      const view = VIEWS.find(v => v.id === id);
       if (!view) throw new ConnectorError("not-found", `no view ${id} in the sample CRM`);
       const day = today();
-      return pageOf(data().people.filter((e) => view.test(e, day)).map(personOf), after, pageSize);
+      return pageOf(
+        data()
+          .people.filter(e => view.test(e, day))
+          .map(personOf),
+        after,
+        pageSize
+      );
     },
 
     async writeInterviewRecord(args) {
       const notes = typeof args?.notes === "string" ? args.notes.trim() : "";
       if (!notes) throw new ConnectorError("invalid", "notes: the notes of the interview are empty");
-      if (typeof args?.personId !== "string" || typeof args?.needId !== "string") throw new ConnectorError("invalid", "personId and needId are texts");
+      if (typeof args?.personId !== "string" || typeof args?.needId !== "string")
+        throw new ConnectorError("invalid", "personId and needId are texts");
       entry(args.personId);
-      if (!data().needs.some((n) => n.id === args.needId)) throw new ConnectorError("not-found", `no need ${args.needId} in the sample CRM`);
+      if (!data().needs.some(n => n.id === args.needId))
+        throw new ConnectorError("not-found", `no need ${args.needId} in the sample CRM`);
       const recordedAt = now().toISOString();
       serial += 1;
       const r = { recordId: `interview-${serial}`, personId: args.personId, needId: args.needId, notes, recordedAt };
@@ -171,14 +204,25 @@ export function createSample({ now = () => new Date(), pageSize = 50, dataDir = 
       return { recordId: r.recordId, recordedAt, sample: true };
     },
     async undoRecord(recordId) {
-      const i = records.findIndex((r) => r.recordId === recordId);
-      if (i < 0) return { ok: false, error: { code: "not-found", message: "This interview record no longer exists.", field: "recordId" } };
+      const i = records.findIndex(r => r.recordId === recordId);
+      if (i < 0)
+        return {
+          ok: false,
+          error: { code: "not-found", message: "This interview record no longer exists.", field: "recordId" }
+        };
       if (!crmUndoAllowed(records[i].recordedAt, now().toISOString())) {
-        return { ok: false, error: { code: "refused", message: `An interview record can be undone for ${CRM_UNDO_MINUTES} minutes only.`, field: null } };
+        return {
+          ok: false,
+          error: {
+            code: "refused",
+            message: `An interview record can be undone for ${CRM_UNDO_MINUTES} minutes only.`,
+            field: null
+          }
+        };
       }
       records.splice(i, 1);
       return { ok: true };
-    },
+    }
   };
 }
 

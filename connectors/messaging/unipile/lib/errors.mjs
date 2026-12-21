@@ -25,6 +25,6 @@ export class UnipileAdapterError extends Error {
 export function vendorReason(body) {
   if (typeof body === "string") return body.trim() || null;
   if (!body || typeof body !== "object") return null;
-  const parts = [body.type, body.title, body.detail].filter((p) => typeof p === "string" && p.trim() !== "");
+  const parts = [body.type, body.title, body.detail].filter(p => typeof p === "string" && p.trim() !== "");
   return parts.length > 0 ? parts.join(": ") : null;
 }

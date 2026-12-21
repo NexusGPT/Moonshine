@@ -3,6 +3,7 @@
 import { setOnboardingStep, ONBOARDING_SCREENS } from "../../usecases/settings/index.mjs";
 import { runAction } from "./_action.mjs";
 
-const handler = (ctx) => runAction(ctx, "set-onboarding-step", setOnboardingStep, { record: "onboarding-step", screens: ONBOARDING_SCREENS });
+const handler = ctx =>
+  runAction(ctx, "set-onboarding-step", setOnboardingStep, { record: "onboarding-step", screens: ONBOARDING_SCREENS });
 
 export const routes = [{ method: "POST", path: "/api/actions/set-onboarding-step", handler }];

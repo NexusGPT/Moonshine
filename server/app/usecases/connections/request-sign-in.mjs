@@ -25,10 +25,10 @@ import { signToken } from "./notify-token.mjs";
 import { applyStateReport } from "./apply-state-report.mjs";
 
 /** Whether the messaging connector signs a member's LinkedIn account in with its own link. */
-export const signsInItself = (c) => typeof c?.signInLink === "function" && typeof c.readSignInLink === "function";
+export const signsInItself = c => typeof c?.signInLink === "function" && typeof c.readSignInLink === "function";
 /** How often a sign-in link of the messaging connector is read while the member signs in. */
 export const POLL_MS = 5000;
-const sleep = (ms) => new Promise((done) => setTimeout(done, ms).unref());
+const sleep = ms => new Promise(done => setTimeout(done, ms).unref());
 
 const OWN_ROWS_SQL = "select * from connection where member_id = $1 order by id";
 const ROW_SQL = "select * from connection where id = $1";
@@ -37,7 +37,7 @@ const PENDING_READ = "select value, updated_at::text as at from app_state where 
 const PENDING_ADD = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'sign-in')
   on conflict (key) do update set value = app_state.value || excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 const PENDING_DROP = "update app_state set value = value - $2::text, updated_at = now() where key = $1";
-const stamp = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const stamp = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 const INSERT_SQL = `insert into connection (id, member_id, provider, product, provider_account_id, state, last_sync_at, last_test_at,
   recruiter_contract, inmail_credits_left, sample) values ($1, $2, $3, $4, null, 'not connected', null, null, null, null, false)
   returning *`;
@@ -47,20 +47,32 @@ const INSERT_SQL = `insert into connection (id, member_id, provider, product, pr
  * @param {{ memberId: string, product: string, origin: string, now?: Date, env?: object }} input
  * @param {{ unipile: { requestSignInLink: Function }, publish: Function, messaging?: () => Promise<object|null>, wait?: Function }} ports
  */
-export async function requestSignIn(db, { memberId, product, origin, now = new Date(), env = process.env }, { unipile, publish, messaging = null, wait = sleep }) {
+export async function requestSignIn(
+  db,
+  { memberId, product, origin, now = new Date(), env = process.env },
+  { unipile, publish, messaging = null, wait = sleep }
+) {
   const connector = product === "LinkedIn" && messaging ? await messaging() : null;
   const hosted = signsInItself(connector) ? connector : null;
   const missing = hosted ? null : firstMissingForSignIn(env);
-  if (missing) throw new ConnectionsError("unavailable", `Unipile is not configured: the environment variable ${missing} is not set`);
+  if (missing)
+    throw new ConnectionsError(
+      "unavailable",
+      `Unipile is not configured: the environment variable ${missing} is not set`
+    );
   if (!hosted && callbackUnreachable(origin, env)) {
-    throw new ConnectionsError("unavailable", `The sign-in cannot report back to this app: set ${PUBLIC_URL_VAR} to an address the messaging service reaches`, "origin");
+    throw new ConnectionsError(
+      "unavailable",
+      `The sign-in cannot report back to this app: set ${PUBLIC_URL_VAR} to an address the messaging service reaches`,
+      "origin"
+    );
   }
   const meta = LINE_OF[product];
   if (!meta) throw new ConnectionsError("invalid", `Unknown product ${product}`, "product");
 
-  const { accounts, row, created } = await db.transaction(async (tx) => {
+  const { accounts, row, created } = await db.transaction(async tx => {
     const own = (await tx.query(OWN_ROWS_SQL, [memberId])).rows;
-    const hit = own.find((r) => r.product === product);
+    const hit = own.find(r => r.product === product);
     if (hit) return { accounts: own, row: hit, created: false };
     const made = (await tx.query(INSERT_SQL, [`conn-${randomUUID()}`, memberId, meta.provider, product])).rows[0];
     return { accounts: [...own, made], row: made, created: true };
@@ -72,28 +84,50 @@ export async function requestSignIn(db, { memberId, product, origin, now = new D
     await resumeSignIns(db, hosted, { publish, now, connectionId: row.id });
     const cur = (await db.query(ROW_SQL, [row.id])).rows[0] ?? row;
     const kind = cur.messagingAccountId ? "reconnect" : "create";
-    const link = await hosted.signInLink({ member: memberId, ...(cur.messagingAccountId ? { accountId: cur.messagingAccountId } : {}) });
-    await db.query(PENDING_ADD, [PENDING_KEY, JSON.stringify({ [link.id]: { connectionId: row.id, memberId, expiresAt: link.expiresAt } })]);
-    const watched = watchLink(db, { hosted, link, row, now, wait }, publish)
-      .catch((err) => { console.error(`${LOG} sign-in link connection=${row.id}: ${err?.code ?? err?.name ?? "error"}`); return null; });
-    return { connectionId: row.id, created, link: { url: link.url, expiresAt: link.expiresAt, kind, product }, watched };
+    const link = await hosted.signInLink({
+      member: memberId,
+      ...(cur.messagingAccountId ? { accountId: cur.messagingAccountId } : {})
+    });
+    await db.query(PENDING_ADD, [
+      PENDING_KEY,
+      JSON.stringify({ [link.id]: { connectionId: row.id, memberId, expiresAt: link.expiresAt } })
+    ]);
+    const watched = watchLink(db, { hosted, link, row, now, wait }, publish).catch(err => {
+      console.error(`${LOG} sign-in link connection=${row.id}: ${err?.code ?? err?.name ?? "error"}`);
+      return null;
+    });
+    return {
+      connectionId: row.id,
+      created,
+      link: { url: link.url, expiresAt: link.expiresAt, kind, product },
+      watched
+    };
   }
 
   const token = signToken("notify", row.id, env);
-  const link = await unipile.requestSignInLink({
-    memberId, accounts, product,
-    reconnectConnectionId: row.messagingAccountId ? row.id : null,
-    notifyUrl: `${origin}${NOTIFY_PATH}?c=${encodeURIComponent(row.id)}&t=${token}`,
-    successUrl: `${origin}/#/a/connections`,
-    failureUrl: `${origin}/#/a/connect-signin`,
-    now,
-  }, env);
+  const link = await unipile.requestSignInLink(
+    {
+      memberId,
+      accounts,
+      product,
+      reconnectConnectionId: row.messagingAccountId ? row.id : null,
+      notifyUrl: `${origin}${NOTIFY_PATH}?c=${encodeURIComponent(row.id)}&t=${token}`,
+      successUrl: `${origin}/#/a/connections`,
+      failureUrl: `${origin}/#/a/connect-signin`,
+      now
+    },
+    env
+  );
   return { connectionId: row.id, created, link };
 }
 
 /** A used link: its row takes the account and is connected, and the link is no longer kept. */
 async function connectRow(db, { linkId, connectionId, memberId, accountId, at }, publish) {
-  const out = await applyStateReport(db, { connectionId, storeAccountId: accountId, state: "connected", reason: null, at, expectMemberId: memberId }, { publish });
+  const out = await applyStateReport(
+    db,
+    { connectionId, storeAccountId: accountId, state: "connected", reason: null, at, expectMemberId: memberId },
+    { publish }
+  );
   await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
   return out;
 }
@@ -105,7 +139,9 @@ async function pendingLinks(db) {
 /** An account event that names the link it was signed in with: that link's row is connected. Null when no kept link has the id. */
 export async function linkUsed(db, { linkId, accountId, at }, { publish }) {
   const p = (await pendingLinks(db))[linkId];
-  return p ? connectRow(db, { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId, at }, publish) : null;
+  return p
+    ? connectRow(db, { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId, at }, publish)
+    : null;
 }
 
 /** The kept links (of one row, when connectionId is given), each read once: a used one is applied, an expired or unknown one
@@ -116,9 +152,22 @@ export async function resumeSignIns(db, hosted, { publish, now = new Date(), con
     for (const [linkId, p] of Object.entries(await pendingLinks(db))) {
       if (connectionId && p?.connectionId !== connectionId) continue;
       let read;
-      try { read = await hosted.readSignInLink({ id: linkId }); } catch (err) { if (err?.code !== "not-found") continue; read = { state: "expired" }; }
-      if (read.state === "used" && read.accountId) n += (await connectRow(db, { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId: read.accountId, at: stamp(now) }, publish)).changed.length;
-      else if (read.state === "expired" || !(Date.parse(p?.expiresAt) > now.getTime())) await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
+      try {
+        read = await hosted.readSignInLink({ id: linkId });
+      } catch (err) {
+        if (err?.code !== "not-found") continue;
+        read = { state: "expired" };
+      }
+      if (read.state === "used" && read.accountId)
+        n += (
+          await connectRow(
+            db,
+            { linkId, connectionId: p.connectionId, memberId: p.memberId, accountId: read.accountId, at: stamp(now) },
+            publish
+          )
+        ).changed.length;
+      else if (read.state === "expired" || !(Date.parse(p?.expiresAt) > now.getTime()))
+        await db.query(PENDING_DROP, [PENDING_KEY, linkId]);
     }
   } catch (err) {
     console.error(`${LOG} kept sign-in links: ${err?.code ?? err?.name ?? "error"}`);
@@ -133,13 +182,25 @@ async function watchLink(db, { hosted, link, row, now, wait }, publish) {
   for (let i = 0; i < tries; i++) {
     await wait(POLL_MS);
     let read;
-    try { read = await hosted.readSignInLink({ id: link.id }); } catch (err) {
+    try {
+      read = await hosted.readSignInLink({ id: link.id });
+    } catch (err) {
       if (err?.code === "not-found") return done();
       continue;
     }
     if (read.state === "expired") return done();
     if (read.state !== "used" || !read.accountId) continue;
-    return connectRow(db, { linkId: link.id, connectionId: row.id, memberId: row.memberId, accountId: read.accountId, at: stamp(new Date()) }, publish);
+    return connectRow(
+      db,
+      {
+        linkId: link.id,
+        connectionId: row.id,
+        memberId: row.memberId,
+        accountId: read.accountId,
+        at: stamp(new Date())
+      },
+      publish
+    );
   }
   return null;
 }

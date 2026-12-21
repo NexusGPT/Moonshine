@@ -7,7 +7,13 @@ import { contactRules } from "../app/rules/contact-rules.mjs";
 import { loadSettings } from "./load.mjs";
 
 const settings = loadSettings("server/connectors/fixtures/settings.yaml");
-const dbWith = (value) => ({ query: async (text, params) => { assert.match(text, /from app_state where key = \$1/); assert.deepEqual(params, ["x.team"]); return { rows: value === undefined ? [] : [{ value }] }; } });
+const dbWith = value => ({
+  query: async (text, params) => {
+    assert.match(text, /from app_state where key = \$1/);
+    assert.deepEqual(params, ["x.team"]);
+    return { rows: value === undefined ? [] : [{ value }] };
+  }
+});
 
 test("contactRules is a function of one argument", () => {
   assert.equal(typeof contactRules, "function");
@@ -15,17 +21,33 @@ test("contactRules is a function of one argument", () => {
 });
 
 test("no x.team document: the settings' first values, from settings", async () => {
-  assert.deepEqual(await contactRules({ db: dbWith(undefined), settings }), { daysBetweenContacts: 30, maxOpenNeedsPerPerson: 2, contactOwnClientsPeople: false, from: "settings" });
+  assert.deepEqual(await contactRules({ db: dbWith(undefined), settings }), {
+    daysBetweenContacts: 30,
+    maxOpenNeedsPerPerson: 2,
+    contactOwnClientsPeople: false,
+    from: "settings"
+  });
 });
 
 test("no table app_state yet: the settings' values", async () => {
-  const db = { query: async () => { const e = new Error("no table"); e.pgCode = "42P01"; throw e; } };
+  const db = {
+    query: async () => {
+      const e = new Error("no table");
+      e.pgCode = "42P01";
+      throw e;
+    }
+  };
   assert.equal((await contactRules({ db, settings })).from, "settings");
 });
 
 test("an x.team document with rules: its wait wins, from team", async () => {
   const r = await contactRules({ db: dbWith({ v: 1, d: { rules: { wait: 7, who: 1, free: 2 } } }), settings });
-  assert.deepEqual(r, { daysBetweenContacts: 7, maxOpenNeedsPerPerson: 2, contactOwnClientsPeople: false, from: "team" });
+  assert.deepEqual(r, {
+    daysBetweenContacts: 7,
+    maxOpenNeedsPerPerson: 2,
+    contactOwnClientsPeople: false,
+    from: "team"
+  });
 });
 
 test("an x.team document with no rules: the settings' values", async () => {

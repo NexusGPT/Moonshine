@@ -2,4 +2,4 @@
    Run: node --test server/connectors/contract-tests/company-logos.test.mjs   (CONNECTOR=<name> for another connector) */
 import { kindTests } from "./_kind-test.mjs";
 
-kindTests("company-logos", [["company-logos-wrong-shape","find","find() answered a wrong shape: expected"]]);
+kindTests("company-logos", [["company-logos-wrong-shape", "find", "find() answered a wrong shape: expected"]]);

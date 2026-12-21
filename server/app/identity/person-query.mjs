@@ -4,7 +4,7 @@
 
 import { memberSchema, teamSchema, roleSchema } from "../../../src/contracts/index.mjs";
 
-const personSql = (keyColumn) => `
+const personSql = keyColumn => `
 select b.id, b.identity, b.name, b.unit, b.sample,
        m.role as membership_role,
        t.id as team_id, t.name as team_name, t.entity_id as team_entity_id,
@@ -44,8 +44,20 @@ async function readPerson(db, sql, key) {
   const { rows } = await db.query(sql, [key]);
   const r = rows[0];
   if (!r) return { member: null, team: null, role: null };
-  const member = memberSchema.parse({ id: r.id, nexusIdentity: r.nexusIdentity, name: r.name, unit: r.unit, sample: r.sample });
+  const member = memberSchema.parse({
+    id: r.id,
+    nexusIdentity: r.nexusIdentity,
+    name: r.name,
+    unit: r.unit,
+    sample: r.sample
+  });
   if (r.teamId === null) return { member, team: null, role: null };
-  const team = teamSchema.parse({ id: r.teamId, name: r.teamName, entityId: r.teamEntityId, partnerId: r.teamPartnerId, sample: r.teamSample });
+  const team = teamSchema.parse({
+    id: r.teamId,
+    name: r.teamName,
+    entityId: r.teamEntityId,
+    partnerId: r.teamPartnerId,
+    sample: r.teamSample
+  });
   return { member, team, role: roleSchema.parse(r.membershipRole) };
 }

@@ -6,8 +6,13 @@ import { eliaJudged, ELIA_NEED } from "../builders/judged.mjs";
 import { draft } from "../builders/outreach.mjs";
 import { P } from "../builders/people.mjs";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now),
   ...eliaJudged(now),
-  draft({ id: "draft-matheo", personId: P.matheo, needId: ELIA_NEED, text: "Hello Mathéo,\n\nI am a Business Manager and I am looking for a Contract & Claim Manager for a client in energy.\n\nLena Marivaux, Business Manager" }),
+  draft({
+    id: "draft-matheo",
+    personId: P.matheo,
+    needId: ELIA_NEED,
+    text: "Hello Mathéo,\n\nI am a Business Manager and I am looking for a Contract & Claim Manager for a client in energy.\n\nLena Marivaux, Business Manager"
+  })
 ];

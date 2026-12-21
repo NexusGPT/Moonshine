@@ -14,22 +14,22 @@
 import pg from "pg";
 
 const OID = { INT8: 20, DATE: 1082, TIMESTAMP: 1114, TIMESTAMPTZ: 1184 };
-const base = (oid) => pg.types.getTypeParser(oid, "text");
+const base = oid => pg.types.getTypeParser(oid, "text");
 const parseTimestamptz = base(OID.TIMESTAMPTZ);
 
-const toIsoUtc = (text) => {
+const toIsoUtc = text => {
   const d = parseTimestamptz(text);
   return d instanceof Date && Number.isFinite(d.getTime()) ? d.toISOString() : text;
 };
 
 const PARSERS = {
-  [OID.DATE]: (text) => text,
+  [OID.DATE]: text => text,
   [OID.TIMESTAMPTZ]: toIsoUtc,
-  [OID.TIMESTAMP]: (text) => (/^-?infinity$/.test(text) ? text : toIsoUtc(`${text}+00`)),
-  [OID.INT8]: (text) => {
+  [OID.TIMESTAMP]: text => (/^-?infinity$/.test(text) ? text : toIsoUtc(`${text}+00`)),
+  [OID.INT8]: text => {
     const n = Number(text);
     return Number.isSafeInteger(n) ? n : text;
-  },
+  }
 };
 
 /** The `types` option of the Moonshine pool. */
@@ -37,5 +37,5 @@ export const appTypes = {
   getTypeParser(oid, format) {
     if (format !== "binary" && PARSERS[oid]) return PARSERS[oid];
     return pg.types.getTypeParser(oid, format);
-  },
+  }
 };

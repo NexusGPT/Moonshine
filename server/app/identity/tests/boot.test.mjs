@@ -19,7 +19,12 @@ function boot(extraEnv) {
   delete env.PORT;
   for (const [k, v] of Object.entries(extraEnv)) if (v === undefined) delete env[k];
   let srv = null;
-  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then((s) => { srv = s; BASE = s.base; });
+  const ready = startServer({ serverFile: path.join(REPO, "server/server.mjs"), root: REPO, env, waitMs: 20_000 }).then(
+    s => {
+      srv = s;
+      BASE = s.base;
+    }
+  );
   const stop = () => (srv ? stopServer(srv.child) : Promise.resolve());
   return { ready, stop, log: () => (srv ? srv.output() : "") };
 }
@@ -27,14 +32,14 @@ function boot(extraEnv) {
 const TWIN_ROUTES = [
   ["GET", "/api/test/identities", undefined],
   ["POST", "/api/test/sign-in", { identity: "member-lena" }],
-  ["POST", "/api/test/reset", { state: "J1" }],
+  ["POST", "/api/test/reset", { state: "J1" }]
 ];
 
 async function send(method, p, body) {
   const res = await fetch(`${BASE}${p}`, {
     method,
     headers: body === undefined ? {} : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
   return { status: res.status, body: await res.json(), cookie: res.headers.get("set-cookie") };
 }
@@ -56,7 +61,9 @@ test("without APP_TWIN the real server answers 404 on the three twin routes", { 
   }
 });
 
-test("with APP_TWIN=1 and the test opening (MOONSHINE_TEST_HOOKS=1) the real server loads the identity route file and lists the test people", { timeout: 40_000 }, async () => {
+test("with APP_TWIN=1 and the test opening (MOONSHINE_TEST_HOOKS=1) the real server loads the identity route file and lists the test people", {
+  timeout: 40_000
+}, async () => {
   const s = boot({ DATABASE_URL: undefined, APP_TWIN: "1", MOONSHINE_TEST_HOOKS: "1" });
   try {
     await s.ready;
@@ -64,7 +71,10 @@ test("with APP_TWIN=1 and the test opening (MOONSHINE_TEST_HOOKS=1) the real ser
     assert.deepEqual(health.routes.failed, [], JSON.stringify(health.routes));
     const r = await send("GET", "/api/test/identities");
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, JSON.parse(await readFile(path.join(REPO, "journeys/fixtures/app/identities.json"), "utf8")));
+    assert.deepEqual(
+      r.body,
+      JSON.parse(await readFile(path.join(REPO, "journeys/fixtures/app/identities.json"), "utf8"))
+    );
   } finally {
     await s.stop();
   }

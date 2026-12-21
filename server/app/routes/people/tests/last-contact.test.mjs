@@ -15,11 +15,17 @@ let s;
 let rubenName;
 
 async function contact({ thread, person, owner, msg, at }) {
-  await s.db.query(`insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample)
+  await s.db.query(
+    `insert into thread (id, connection_id, person_id, channel, source_kind, owner_member_id, status, sample)
     select $1, c.id, $2, 'LinkedIn', null, $3, 'open', true from connection c order by (c.member_id = $3) desc, c.id limit 1
-    on conflict (id) do nothing`, [thread, person, owner]);
-  await s.db.query(`insert into message (id, connection_id, thread_id, direction, text, at, send_mode, provider_message_id, sample)
-    select $1, t.connection_id, t.id, 'out', 'Hello', $2, 'dry run', null, true from thread t where t.id = $3`, [msg, at, thread]);
+    on conflict (id) do nothing`,
+    [thread, person, owner]
+  );
+  await s.db.query(
+    `insert into message (id, connection_id, thread_id, direction, text, at, send_mode, provider_message_id, sample)
+    select $1, t.connection_id, t.id, 'out', 'Hello', $2, 'dry run', null, true from thread t where t.id = $3`,
+    [msg, at, thread]
+  );
 }
 
 before(async () => {
@@ -27,8 +33,20 @@ before(async () => {
   rubenName = (await s.db.query("select name from member where id = 'member-ruben'")).rows[0].name;
   assert.ok(rubenName, "seed: member-ruben has a display name");
   // Pieter-Jan: Lena wrote first, Ruben (another member) made the LATEST contact.
-  await contact({ thread: "th-pj-lena", person: P.pieterJan, owner: "member-lena", msg: "m-pj-1", at: "2026-03-01T09:00:00Z" });
-  await contact({ thread: "th-pj-ruben", person: P.pieterJan, owner: "member-ruben", msg: "m-pj-2", at: "2026-03-12T10:15:00Z" });
+  await contact({
+    thread: "th-pj-lena",
+    person: P.pieterJan,
+    owner: "member-lena",
+    msg: "m-pj-1",
+    at: "2026-03-01T09:00:00Z"
+  });
+  await contact({
+    thread: "th-pj-ruben",
+    person: P.pieterJan,
+    owner: "member-ruben",
+    msg: "m-pj-2",
+    at: "2026-03-12T10:15:00Z"
+  });
 });
 after(async () => {
   const left = await s.drop();
@@ -36,7 +54,7 @@ after(async () => {
 });
 
 const read = () => call(s.base, "GET", `/api/screens/people?needId=${NEED}`, { as: "member-lena" });
-const row = (d, id) => d.rows.find((r) => r.person.id === id);
+const row = (d, id) => d.rows.find(r => r.person.id === id);
 
 test("T1 a person contacted by another member reads that member's name, the date unchanged", async () => {
   const d = peopleReadSchema.parse((await read()).body).data;
@@ -48,7 +66,8 @@ test("T1 a person contacted by another member reads that member's name, the date
 test("T2 a person never contacted reads lastContactBy null", async () => {
   const d = peopleReadSchema.parse((await read()).body).data;
   const c = row(d, P.casper);
-  const threads = (await s.db.query("select count(*)::int as n from thread where person_id = $1", [P.casper])).rows[0].n;
+  const threads = (await s.db.query("select count(*)::int as n from thread where person_id = $1", [P.casper])).rows[0]
+    .n;
   assert.equal(threads, 0, "seed: Casper has no thread");
   assert.equal(c.lastContactAt, null);
   assert.equal(c.lastContactBy, null);

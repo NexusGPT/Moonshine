@@ -209,10 +209,26 @@ create table if not exists crm_sync_error (
 `;
 
 /** The eight tables of the copy, in the order of their creation. */
-export const COPY_TABLES = ["crm_company", "crm_contact", "crm_opportunity", "crm_person", "crm_positioning", "crm_action", "crm_sync_run", "crm_sync_error"];
+export const COPY_TABLES = [
+  "crm_company",
+  "crm_contact",
+  "crm_opportunity",
+  "crm_person",
+  "crm_positioning",
+  "crm_action",
+  "crm_sync_run",
+  "crm_sync_error"
+];
 
 /** The statements of the SQL, one by one: the database layer runs one statement a call. (The file holds no `;` or `--` inside a text.) */
-export const statementsOf = (sql) => sql.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n").split(";").map((s) => s.trim()).filter(Boolean);
+export const statementsOf = sql =>
+  sql
+    .split("\n")
+    .map(l => l.replace(/--.*$/, ""))
+    .join("\n")
+    .split(";")
+    .map(s => s.trim())
+    .filter(Boolean);
 
 const LOCK_KEY = 726650041; /* one advisory lock: two processes never create the tables at the same time */
 const ready = new WeakMap();
@@ -221,10 +237,15 @@ const ready = new WeakMap();
 export function ensureCrmCopy(db) {
   let p = ready.get(db);
   if (!p) {
-    p = db.transaction(async (tx) => {
-      await tx.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
-      for (const statement of statementsOf(CRM_COPY_SQL)) await tx.query(statement);
-    }).catch((e) => { ready.delete(db); throw e; });
+    p = db
+      .transaction(async tx => {
+        await tx.query("select pg_advisory_xact_lock($1)", [LOCK_KEY]);
+        for (const statement of statementsOf(CRM_COPY_SQL)) await tx.query(statement);
+      })
+      .catch(e => {
+        ready.delete(db);
+        throw e;
+      });
     ready.set(db, p);
   }
   return p;
@@ -240,13 +261,21 @@ export const STATE_SQL = `create table if not exists app_state (
 const stateReady = new WeakMap();
 const stateMade = new WeakSet();
 /** True once ensureState succeeded for this database object (no statement). */
-export const stateIsMade = (db) => stateMade.has(db);
+export const stateIsMade = db => stateMade.has(db);
 
 /** Makes app_state when absent. Once per database object; a failure is not remembered, so the next call tries again. */
 export function ensureState(db) {
   let p = stateReady.get(db);
   if (!p) {
-    p = db.query(STATE_SQL).then(() => { stateMade.add(db); }).catch((e) => { stateReady.delete(db); throw e; });
+    p = db
+      .query(STATE_SQL)
+      .then(() => {
+        stateMade.add(db);
+      })
+      .catch(e => {
+        stateReady.delete(db);
+        throw e;
+      });
     stateReady.set(db, p);
   }
   return p;
@@ -258,11 +287,23 @@ export function ensureState(db) {
  * (code only) and the first request that needs the tables tries again. Returns a promise of { state, copy } ("ok" | "failed" | "skipped").
  */
 export function prepareTables(db, { copy = false } = {}) {
-  if (!db || db.configured === false) { console.log("[tables] start: state=skipped copy=skipped (no database)"); return Promise.resolve({ state: "skipped", copy: "skipped" }); }
+  if (!db || db.configured === false) {
+    console.log("[tables] start: state=skipped copy=skipped (no database)");
+    return Promise.resolve({ state: "skipped", copy: "skipped" });
+  }
   const started = performance.now();
-  const outcome = (p) => p.then(() => "ok", (e) => { console.error(`[tables] start: failed ${e?.code ?? "error"}`); return "failed"; });
-  return Promise.all([outcome(ensureState(db)), copy ? outcome(ensureCrmCopy(db)) : Promise.resolve("skipped")]).then(([state, made]) => {
-    console.log(`[tables] start: state=${state} copy=${made} ms=${Math.round(performance.now() - started)}`);
-    return { state, copy: made };
-  });
+  const outcome = p =>
+    p.then(
+      () => "ok",
+      e => {
+        console.error(`[tables] start: failed ${e?.code ?? "error"}`);
+        return "failed";
+      }
+    );
+  return Promise.all([outcome(ensureState(db)), copy ? outcome(ensureCrmCopy(db)) : Promise.resolve("skipped")]).then(
+    ([state, made]) => {
+      console.log(`[tables] start: state=${state} copy=${made} ms=${Math.round(performance.now() - started)}`);
+      return { state, copy: made };
+    }
+  );
 }

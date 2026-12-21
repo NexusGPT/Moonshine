@@ -16,12 +16,15 @@ const LOG = "[app:search-job]";
 /** The jobs running in THIS process, by id: a second start returns the running one, a resume skips it. */
 const running = new Map();
 
-export const isRunningHere = (jobId) => running.has(jobId);
+export const isRunningHere = jobId => running.has(jobId);
 export const runningJobs = () => [...running.keys()];
 
 function progress(publish, job, profilesDone, status) {
   try {
-    publish(job.startedBy, { event: "search-job.progress", payload: { jobId: job.id, needId: job.needId, profilesDone, status } });
+    publish(job.startedBy, {
+      event: "search-job.progress",
+      payload: { jobId: job.id, needId: job.needId, profilesDone, status }
+    });
   } catch (e) {
     console.error(`${LOG} job ${job.id}: the progress event was not published: ${e.message}`);
   }
@@ -44,11 +47,11 @@ async function execute({ db, job, publish, steps, limit }) {
   const ctx = steps.prepare ? await steps.prepare({ db, job }) : null;
   const profiles = await steps.findProfiles({ db, job, ctx });
   const written = await steps.alreadyWritten({ db, job, ctx, profiles });
-  const todo = profiles.filter((p) => !written.has(p.key));
+  const todo = profiles.filter(p => !written.has(p.key));
   let done = profiles.length - todo.length;
   await setProfilesDone(db, job.id, done);
   progress(publish, job, done, "running");
-  await pool(todo, limit, async (profile) => {
+  await pool(todo, limit, async profile => {
     try {
       await steps.processProfile({ db, job, ctx, profile, publish });
     } catch (e) {
@@ -70,7 +73,7 @@ async function execute({ db, job, publish, steps, limit }) {
 export function launchJob({ db, job, publish, steps, limit = MAX_PARALLEL }) {
   if (running.has(job.id)) return running.get(job.id);
   const p = (async () => {
-    await new Promise((r) => setImmediate(r));
+    await new Promise(r => setImmediate(r));
     try {
       await execute({ db, job, publish, steps, limit });
     } catch (e) {

@@ -18,11 +18,16 @@ import { readShortcuts } from "../read-shortcuts.mjs";
 const HERE = dirname(fileURLToPath(import.meta.url));
 const admin = new pg.Client({ connectionString: process.env.DATABASE_URL });
 const name = `zz_api_search_${process.pid}_${randomBytes(3).toString("hex")}`;
-const u = new URL(process.env.DATABASE_URL); u.pathname = `/${name}`;
-await admin.connect(); await admin.query(`create database "${name}"`);
+const u = new URL(process.env.DATABASE_URL);
+u.pathname = `/${name}`;
+await admin.connect();
+await admin.query(`create database "${name}"`);
 let db;
 try {
-  const m = spawnSync(process.execPath, [join(HERE, "../../../migrations/run.mjs"), "up"], { env: { ...process.env, DATABASE_URL: u.toString() }, encoding: "utf8" });
+  const m = spawnSync(process.execPath, [join(HERE, "../../../migrations/run.mjs"), "up"], {
+    env: { ...process.env, DATABASE_URL: u.toString() },
+    encoding: "utf8"
+  });
   if (m.status !== 0) throw new Error(m.stderr);
   db = createDatabase({ connectionString: u.toString() });
   await loadState("J24", { db, now: new Date(), env: { APP_TWIN: "1" } });
@@ -33,10 +38,11 @@ try {
     alerts: await readAlerts({ db, memberId }),
     feedback: await readFeedback({ db, memberId }),
     failures: await readFailures({ db, memberId, path: "/needs/hollisant-2025-07" }),
-    shortcutsPeople: readShortcuts({ on: "people" }),
+    shortcutsPeople: readShortcuts({ on: "people" })
   };
   writeFileSync(process.argv[2], JSON.stringify(out, null, 2));
 } finally {
   if (db) await db.close();
-  await admin.query(`drop database if exists "${name}" with (force)`); await admin.end();
+  await admin.query(`drop database if exists "${name}" with (force)`);
+  await admin.end();
 }

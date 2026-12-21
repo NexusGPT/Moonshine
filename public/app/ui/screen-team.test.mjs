@@ -13,19 +13,50 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 function team(fetch) {
   const matchMedia = () => ({ matches: false, addEventListener() {} });
   const win = {
-    APPSERVICE: { networkHead: "The network", emailHead: "E-mail", searchHead: "The people search", networkName: "network", emailName: "e-mail" }, APPBRAND: { name: "Moonshine" },
-    APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } }, AppStore: { get: (k, make) => (typeof make === "function" ? make() : make), save() {} },
-    O01CLOCK: { todayAt: () => "10:00", todayIn: () => "10:00" }, TEAM: { partner: { n: "Noor Example" }, members: [] }, matchMedia, addEventListener() {},
+    APPSERVICE: {
+      networkHead: "The network",
+      emailHead: "E-mail",
+      searchHead: "The people search",
+      networkName: "network",
+      emailName: "e-mail"
+    },
+    APPBRAND: { name: "Moonshine" },
+    APPWORDS: { KEY: { replied: "Replied", contacted: "Contacted" } },
+    AppStore: { get: (k, make) => (typeof make === "function" ? make() : make), save() {} },
+    O01CLOCK: { todayAt: () => "10:00", todayIn: () => "10:00" },
+    TEAM: { partner: { n: "Noor Example" }, members: [] },
+    matchMedia,
+    addEventListener() {}
   };
-  vm.runInContext(fs.readFileSync(path.join(HERE, "screen-team.js"), "utf8"), vm.createContext({ window: win, document: { addEventListener() {}, querySelector: () => null }, console, matchMedia, fetch }));
+  vm.runInContext(
+    fs.readFileSync(path.join(HERE, "screen-team.js"), "utf8"),
+    vm.createContext({
+      window: win,
+      document: { addEventListener() {}, querySelector: () => null },
+      console,
+      matchMedia,
+      fetch
+    })
+  );
   return win.O01TEAM;
 }
 
 test("a member connected through the messaging connector's own sign-in reads Connected; one the read does not name stays as it was", async () => {
-  const asked = [], T = team(async (url) => { asked.push(url); return { ok: true, json: async () => ({ people: {}, members: { "member-ilse": { network: true, email: false } } }) }; });
+  const asked = [],
+    T = team(async url => {
+      asked.push(url);
+      return {
+        ok: true,
+        json: async () => ({ people: {}, members: { "member-ilse": { network: true, email: false } } })
+      };
+    });
   assert.equal(T.accounts("member-ilse"), null, "nothing until the read answers");
-  await new Promise((r) => setTimeout(r, 0));
-  assert.deepEqual(JSON.parse(JSON.stringify(T.accounts("member-ilse"))), [["ok", "Connected"], ["none", "No seat"], ["warn", "Not connected yet"]]);
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(JSON.parse(JSON.stringify(T.accounts("member-ilse"))), [
+    ["ok", "Connected"],
+    ["none", "No seat"],
+    ["warn", "Not connected yet"]
+  ]);
   assert.equal(T.accounts("member-noor"), null);
   assert.deepEqual(asked, ["/api/v3/connections/team-accounts"], "asked once a page");
 });

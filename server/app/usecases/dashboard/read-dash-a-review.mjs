@@ -62,23 +62,30 @@ select
 
 export async function readDashAReview({ db, me, scope, now, sessionId, figure }) {
   const f = figure ? parseFigure(figure) : null;
-  const { rows } = await db.query(REVIEW_SQL, [...scopeParams({ me, scope, now }), sessionId ?? null, f?.kind ?? null, f?.value ?? null]);
+  const { rows } = await db.query(REVIEW_SQL, [
+    ...scopeParams({ me, scope, now }),
+    sessionId ?? null,
+    f?.kind ?? null,
+    f?.value ?? null
+  ]);
   const { session } = rows[0];
-  const items = rows[0].items.map((it) => {
+  const items = rows[0].items.map(it => {
     const right = decideRight(me, it.member);
     return {
       ...it,
-      teamDecision: it.teamDecision ? { ...it.teamDecision, label: TEAM_DECISION_LABELS[it.teamDecision.outcome] } : null,
+      teamDecision: it.teamDecision
+        ? { ...it.teamDecision, label: TEAM_DECISION_LABELS[it.teamDecision.outcome] }
+        : null,
       canDecide: right.allowed,
-      cannotDecideReason: right.allowed ? null : right.reason,
+      cannotDecideReason: right.allowed ? null : right.reason
     };
   });
-  const decided = session ? items.filter((it) => it.teamDecision?.reviewSessionId === session.id).length : 0;
+  const decided = session ? items.filter(it => it.teamDecision?.reviewSessionId === session.id).length : 0;
   return {
     scope,
     session: session ?? null,
     progress: { decided, total: items.length, label: `${decided} of ${items.length} decided` },
-    outcomes: TEAM_DECISION_OUTCOMES.map((outcome) => ({ outcome, label: TEAM_DECISION_LABELS[outcome] })),
-    items,
+    outcomes: TEAM_DECISION_OUTCOMES.map(outcome => ({ outcome, label: TEAM_DECISION_LABELS[outcome] })),
+    items
   };
 }

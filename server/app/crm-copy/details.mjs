@@ -24,18 +24,26 @@ export function parallelOf(env = process.env) {
   return Number.isInteger(n) && n >= 1 && n <= 12 ? n : PARALLEL_DEFAULT;
 }
 
-const one = (r) => { const d = Array.isArray(r.data) ? r.data[0] : r.data; if (!d || typeof d !== "object") throw new CopyError("internal"); return strip(d); };
+const one = r => {
+  const d = Array.isArray(r.data) ? r.data[0] : r.data;
+  if (!d || typeof d !== "object") throw new CopyError("internal");
+  return strip(d);
+};
 
 /** The reader of each kind: key -> mapped row (the key of the line in its table is `row.<keyColumn>`). */
 export const READERS = {
-  opportunity: async (caller, key) => mapOpportunityDetail(one(await caller.call("getOpportunityInformation", { id: key }))),
+  opportunity: async (caller, key) =>
+    mapOpportunityDetail(one(await caller.call("getOpportunityInformation", { id: key }))),
   company: async (caller, key) => mapCompanyDetail(one(await caller.call("getCompanyInformation", { id: key }))),
   person: async (caller, key) => {
     const [kind, id] = key.split(":");
     const Kind = kind === "resource" ? "Resource" : "Candidate";
-    const [info, tech] = await Promise.all([caller.call(`get${Kind}Information`, { id }), caller.call(`get${Kind}TechnicalData`, { id })]);
+    const [info, tech] = await Promise.all([
+      caller.call(`get${Kind}Information`, { id }),
+      caller.call(`get${Kind}TechnicalData`, { id })
+    ]);
     return mapPersonDetail(one(info), one(tech), kind);
-  },
+  }
 };
 
 /**
@@ -44,25 +52,49 @@ export const READERS = {
  * @param {string[]} keys the lines to read (keys of their table)
  * @returns {Promise<{ ok: object[], failed: { key: string, code: string }[] }>}
  */
-export async function readDetails(caller, object, keys, { parallel = PARALLEL_DEFAULT, wait = () => 0, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), onRetry = () => {} } = {}) {
+export async function readDetails(
+  caller,
+  object,
+  keys,
+  {
+    parallel = PARALLEL_DEFAULT,
+    wait = () => 0,
+    sleep = ms => new Promise(r => setTimeout(r, ms)),
+    onRetry = () => {}
+  } = {}
+) {
   const read = READERS[object];
   const ok = new Map();
   const final = new Map();
   let pending = keys;
   for (let attempt = 0; attempt <= RETRIES && pending.length; attempt++) {
-    if (attempt > 0) { onRetry(attempt, pending.length); const ms = wait(attempt); if (ms > 0) await sleep(ms); }
+    if (attempt > 0) {
+      onRetry(attempt, pending.length);
+      const ms = wait(attempt);
+      if (ms > 0) await sleep(ms);
+    }
     const conc = attempt === 0 ? parallel : Math.max(1, Math.floor(parallel / 2));
-    const out = await pool(pending, conc, async (key) => {
-      try { return { key, row: await read(caller, key) }; }
-      catch (e) { if (e instanceof PaceHalt) throw e; return { key, code: e instanceof CopyError ? e.code : "internal" }; }
+    const out = await pool(pending, conc, async key => {
+      try {
+        return { key, row: await read(caller, key) };
+      } catch (e) {
+        if (e instanceof PaceHalt) throw e;
+        return { key, code: e instanceof CopyError ? e.code : "internal" };
+      }
     });
     pending = [];
     for (const r of out) {
       if (r.row) ok.set(r.key, r.row);
       else if (r.code === "not-found") final.set(r.key, r.code);
-      else { final.set(r.key, r.code); pending.push(r.key); }
+      else {
+        final.set(r.key, r.code);
+        pending.push(r.key);
+      }
     }
     for (const k of ok.keys()) final.delete(k);
   }
-  return { ok: keys.filter((k) => ok.has(k)).map((k) => ok.get(k)), failed: keys.filter((k) => final.has(k) && !ok.has(k)).map((k) => ({ key: k, code: final.get(k) })) };
+  return {
+    ok: keys.filter(k => ok.has(k)).map(k => ok.get(k)),
+    failed: keys.filter(k => final.has(k) && !ok.has(k)).map(k => ({ key: k, code: final.get(k) }))
+  };
 }

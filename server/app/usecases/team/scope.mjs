@@ -37,7 +37,9 @@ export function myUnit(me) {
 
 /** A client of the caller's unit, refused otherwise. @param {{ query: Function }} tx */
 export async function clientOfMyUnit(tx, me, clientId) {
-  const { rows } = await tx.query("select id, name, unit, decider, own_client from client where id = $1 for update", [clientId]);
+  const { rows } = await tx.query("select id, name, unit, decider, own_client from client where id = $1 for update", [
+    clientId
+  ]);
   const c = rows[0];
   if (!c) throw refuse("not-found", "This client is not on the list.", "clientId");
   if (c.unit !== myUnit(me)) throw refuse("forbidden", OWN_UNIT_ONLY, "clientId");

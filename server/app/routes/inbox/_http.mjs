@@ -10,7 +10,9 @@ export async function caller(ctx) {
   const me = await requirePerson(ctx);
   if (!me) return null;
   if (!me.member) {
-    ctx.json(403, { error: { code: "forbidden", message: `no access: you are not in the ${productName()} group`, field: null } });
+    ctx.json(403, {
+      error: { code: "forbidden", message: `no access: you are not in the ${productName()} group`, field: null }
+    });
     return null;
   }
   return me;

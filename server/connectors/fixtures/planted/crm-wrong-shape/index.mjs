@@ -2,4 +2,8 @@
    Its contract test must fail and name listNeeds(). Never named in a settings file. */
 import base from "../../crm/index.mjs";
 
-export default { ...base, label: "Planted crm (crm-wrong-shape)", listNeeds: async () => [{ id: "need-1", title: "Invented planner" }] };
+export default {
+  ...base,
+  label: "Planted crm (crm-wrong-shape)",
+  listNeeds: async () => [{ id: "need-1", title: "Invented planner" }]
+};

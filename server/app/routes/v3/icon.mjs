@@ -36,12 +36,18 @@ async function caller(ctx) {
 
 const cache = new Map(); // host and name -> { at, hit: { type, body } | null } ; insertion order = age
 const pending = new Map();
-export function clearIconCache() { cache.clear(); pending.clear(); }
+export function clearIconCache() {
+  cache.clear();
+  pending.clear();
+}
 export const cacheSize = () => cache.size;
 
 let connectorOverride;
 /** For the tests: the company-logos connector the route asks (an object with find), or undefined for the one of the settings. */
-export function setLogoConnector(c) { connectorOverride = c; clearIconCache(); }
+export function setLogoConnector(c) {
+  connectorOverride = c;
+  clearIconCache();
+}
 /** The company-logos connector of the settings (server/connectors/registry.mjs, as the server's start loaded it). */
 async function logoConnector() {
   if (connectorOverride !== undefined) return connectorOverride;
@@ -49,8 +55,13 @@ async function logoConnector() {
 }
 
 /** The content type of each picture type of the company-logos contract. */
-export const PICTURE_TYPES = Object.freeze({ png: "image/png", jpg: "image/jpeg", webp: "image/webp", svg: "image/svg+xml" });
-const isSvg = (b) => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.toString("utf8").replace(/^﻿/, ""));
+export const PICTURE_TYPES = Object.freeze({
+  png: "image/png",
+  jpg: "image/jpeg",
+  webp: "image/webp",
+  svg: "image/svg+xml"
+});
+const isSvg = b => /^\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*<svg[\s>]/i.test(b.toString("utf8").replace(/^﻿/, ""));
 
 /** A connector's answer as { type, body }, or null: none, outside the contract, over IMAGE_MAX, or bytes not of the type said. */
 export async function pictureOf(answer) {
@@ -74,11 +85,22 @@ export async function iconOf(host, { company } = {}) {
   if (kept && now - kept.at < CACHE_MS) return kept.hit;
   if (kept) cache.delete(key);
   if (pending.has(key)) return pending.get(key);
-  const p = logoConnector().then((c) => c.find({ company: name, site: host })).then(pictureOf).then((hit) => {
-    cache.set(key, { at: Date.now(), hit });
-    while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
-    return hit;
-  }, (e) => { console.error(`${LOG} find failed: ${typeof e?.code === "string" && /^[a-z-]{1,24}$/.test(e.code) ? e.code : "error"}`); return null; })
+  const p = logoConnector()
+    .then(c => c.find({ company: name, site: host }))
+    .then(pictureOf)
+    .then(
+      hit => {
+        cache.set(key, { at: Date.now(), hit });
+        while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+        return hit;
+      },
+      e => {
+        console.error(
+          `${LOG} find failed: ${typeof e?.code === "string" && /^[a-z-]{1,24}$/.test(e.code) ? e.code : "error"}`
+        );
+        return null;
+      }
+    )
     .finally(() => pending.delete(key));
   pending.set(key, p);
   return p;
@@ -88,18 +110,24 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/icon",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const host = cleanHost(ctx.query.get("domain"));
       if (!host) ctx.fail("not-found", MISS);
       const hit = await iconOf(host, { company: ctx.query.get("company") });
       if (!hit) ctx.fail("not-found", MISS);
       ctx.res.writeHead(200, {
-        "content-type": hit.type, "content-length": String(hit.body.length), "cache-control": "private, max-age=86400",
-        "x-content-type-options": "nosniff", "content-security-policy": hit.type === PICTURE_TYPES.svg ? "default-src 'none'; style-src 'unsafe-inline'; sandbox" : "default-src 'none'",
-        "x-app-request-id": ctx.requestId,
+        "content-type": hit.type,
+        "content-length": String(hit.body.length),
+        "cache-control": "private, max-age=86400",
+        "x-content-type-options": "nosniff",
+        "content-security-policy":
+          hit.type === PICTURE_TYPES.svg
+            ? "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+            : "default-src 'none'",
+        "x-app-request-id": ctx.requestId
       });
       ctx.res.end(hit.body);
-    },
-  },
+    }
+  }
 ];

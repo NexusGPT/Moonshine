@@ -18,22 +18,32 @@ export async function makeScratch() {
   try {
     await admin.query(`drop database if exists ${name} with (force)`);
     await admin.query(`create database ${name}`);
-  } finally { await admin.end(); }
+  } finally {
+    await admin.end();
+  }
   const url = `postgres://${HOST}/${name}`;
   const db = createDatabase({ connectionString: url, applicationName: "core-files-logos-test" });
   return {
-    name, db, url,
+    name,
+    db,
+    url,
     async drop() {
       await db.close();
       const a = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
       await a.connect();
-      try { await a.query(`drop database if exists ${name} with (force)`); } finally { await a.end(); }
+      try {
+        await a.query(`drop database if exists ${name} with (force)`);
+      } finally {
+        await a.end();
+      }
     },
     /** Empty every table of the copy (the tables stay). */
     async empty() {
       const { rows } = await db.query("select to_regclass('crm_sync_error') as t");
       if (rows[0].t === null) return;
-      await db.query("truncate crm_sync_error, crm_sync_run, crm_action, crm_positioning, crm_person, crm_opportunity, crm_contact, crm_company");
-    },
+      await db.query(
+        "truncate crm_sync_error, crm_sync_run, crm_action, crm_positioning, crm_person, crm_opportunity, crm_contact, crm_company"
+      );
+    }
   };
 }

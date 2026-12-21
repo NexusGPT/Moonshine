@@ -49,7 +49,16 @@
    as on a slow machine (journeys/lib/slow.mjs; they reach the tests through the environment). */
 
 import { spawn } from "node:child_process";
-import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  createWriteStream,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,27 +73,37 @@ import { slowLine } from "./lib/slow.mjs";
 import { summarizeSqlErrors, sqlErrorLines } from "./lib/sql-errors.mjs";
 
 const SELF = fileURLToPath(import.meta.url);
-const say = (line) => console.log(line);
+const say = line => console.log(line);
 
 export const PASSING_FILE = path.join(REPO, "journeys", "passing.json");
 
 /** The survey of a run: the step lines written by the journeys (journeys/lib/journey.mjs) against the steps each
     journey has (the journey list, or journeys/steps.json). A step with no line did not run: it does not hold. */
 export function surveyOf(lines, steps, journeys) {
-  const byJourney = new Map(journeys.map((j) => [j, new Map()]));
+  const byJourney = new Map(journeys.map(j => [j, new Map()]));
   for (const l of lines) if (byJourney.has(l.journey)) byJourney.get(l.journey).set(l.step, l);
   const rows = [];
   let hold = 0;
   let all = 0;
   for (const j of journeys) {
-    const numbers = Object.keys(steps).filter((k) => k.startsWith(`${j}#`)).map((k) => Number(k.split("#")[1])).sort((a, b) => a - b);
+    const numbers = Object.keys(steps)
+      .filter(k => k.startsWith(`${j}#`))
+      .map(k => Number(k.split("#")[1]))
+      .sort((a, b) => a - b);
     const seen = byJourney.get(j);
-    const holds = numbers.filter((n) => seen.get(n)?.hold === true);
-    const failed = numbers.filter((n) => seen.get(n)?.hold === false);
-    const notRun = numbers.filter((n) => !seen.has(n));
+    const holds = numbers.filter(n => seen.get(n)?.hold === true);
+    const failed = numbers.filter(n => seen.get(n)?.hold === false);
+    const notRun = numbers.filter(n => !seen.has(n));
     hold += holds.length;
     all += numbers.length;
-    rows.push({ journey: j, steps: numbers.length, hold: holds.length, failed, notRun, messages: Object.fromEntries(failed.map((n) => [n, seen.get(n).message ?? ""])) });
+    rows.push({
+      journey: j,
+      steps: numbers.length,
+      hold: holds.length,
+      failed,
+      notRun,
+      messages: Object.fromEntries(failed.map(n => [n, seen.get(n).message ?? ""]))
+    });
   }
   return { rows, hold, all };
 }
@@ -92,8 +111,8 @@ export function surveyOf(lines, steps, journeys) {
 /** "J19: 4 of 9 steps hold; fail #5, #7; did not run #8" */
 export function surveyLineOf(r) {
   const parts = [`${r.journey}: ${r.hold} of ${r.steps} steps hold`];
-  if (r.failed.length) parts.push(`fail ${r.failed.map((n) => `#${n}`).join(", ")}`);
-  if (r.notRun.length) parts.push(`did not run ${r.notRun.map((n) => `#${n}`).join(", ")}`);
+  if (r.failed.length) parts.push(`fail ${r.failed.map(n => `#${n}`).join(", ")}`);
+  if (r.notRun.length) parts.push(`did not run ${r.notRun.map(n => `#${n}`).join(", ")}`);
   return parts.join("; ");
 }
 
@@ -102,7 +121,8 @@ export function passingList(file = PASSING_FILE) {
   if (!existsSync(file)) throw new Error("no journeys/passing.json");
   const doc = JSON.parse(readFileSync(file, "utf8"));
   const list = doc.journeys;
-  if (!Array.isArray(list) || !list.every((j) => typeof j === "string" && /^J\d+$/.test(j))) throw new Error("journeys/passing.json: \"journeys\" is a list of journey names like \"J3\"");
+  if (!Array.isArray(list) || !list.every(j => typeof j === "string" && /^J\d+$/.test(j)))
+    throw new Error('journeys/passing.json: "journeys" is a list of journey names like "J3"');
   return list;
 }
 
@@ -115,15 +135,23 @@ export function passedOutsideList(results, list) {
     const ok = t.status === "passed";
     byJourney.set(t.journey, (byJourney.get(t.journey) ?? true) && ok);
   }
-  return [...byJourney].filter(([j, ok]) => ok && !inList.has(j)).map(([j]) => j).sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
+  return [...byJourney]
+    .filter(([j, ok]) => ok && !inList.has(j))
+    .map(([j]) => j)
+    .sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)));
 }
 
 /** The spec files for the arguments (absolute paths, sorted), or throws a message. */
 export function findSpecs(args, repo = REPO) {
-  const inDir = (dir) => (existsSync(dir) && statSync(dir).isDirectory()
-    ? readdirSync(dir).filter((f) => f.endsWith(".spec.mjs")).sort().map((f) => path.join(dir, f))
-    : []);
-  if (!args.length) return [...inDir(path.join(repo, "journeys", "specs")), ...inDir(path.join(repo, "journeys", "seams"))];
+  const inDir = dir =>
+    existsSync(dir) && statSync(dir).isDirectory()
+      ? readdirSync(dir)
+          .filter(f => f.endsWith(".spec.mjs"))
+          .sort()
+          .map(f => path.join(dir, f))
+      : [];
+  if (!args.length)
+    return [...inDir(path.join(repo, "journeys", "specs")), ...inDir(path.join(repo, "journeys", "seams"))];
   const out = [];
   for (const a of args) {
     const asJourney = /^J\d+$/.test(a) ? path.join(repo, "journeys", "specs", `${a}.spec.mjs`) : null;
@@ -142,13 +170,19 @@ export function findSpecs(args, repo = REPO) {
 }
 
 function runChild(cmd, args, { env, cwd, logFile }) {
-  return new Promise((resolve) => {
+  return new Promise(resolve => {
     const log = createWriteStream(logFile, { flags: "a" });
     const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
-    const tee = (chunk) => { process.stdout.write(chunk); log.write(chunk); };
+    const tee = chunk => {
+      process.stdout.write(chunk);
+      log.write(chunk);
+    };
     child.stdout.on("data", tee);
     child.stderr.on("data", tee);
-    child.once("exit", (code, signal) => { log.end(); resolve(code ?? (signal ? 1 : 0)); });
+    child.once("exit", (code, signal) => {
+      log.end();
+      resolve(code ?? (signal ? 1 : 0));
+    });
     process.once("SIGINT", () => child.kill("SIGINT"));
     process.once("SIGTERM", () => child.kill("SIGTERM"));
   });
@@ -177,9 +211,15 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
     });
     say(`journeys: ${name}: scratch database ${db.name} made; ${db.applied.at(-1)}`);
     if (withStandIn) messaging = await serviceStandIn("messaging");
-    const appEnv = { MOONSHINE_TEST_HOOKS: "1", ...(messaging ? { MOONSHINE_FIXTURE_MESSAGING_STATUS: messaging.url } : {}), ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" }) };
+    const appEnv = {
+      MOONSHINE_TEST_HOOKS: "1",
+      ...(messaging ? { MOONSHINE_FIXTURE_MESSAGING_STATUS: messaging.url } : {}),
+      ...(process.env.JOURNEYS_TWIN === "0" ? {} : { APP_TWIN: "1" })
+    };
     app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
-    say(`journeys: ${name}: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)${messaging ? `; messaging stand-in on ${messaging.url}` : ""}`);
+    say(
+      `journeys: ${name}: app started on ${app.url} (pid ${app.pid}, version ${app.health.version}, sample mode)${messaging ? `; messaging stand-in on ${messaging.url}` : ""}`
+    );
     if (slowLine()) say(`journeys: ${name}: as on a slow machine: ${slowLine()}`);
     // Runner part L1: the tests ask this address to restart the app on the same port and scratch database.
     control = await startControl({
@@ -190,7 +230,7 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
         app = await startApp({ root: copy.root, databaseUrl: db.url, port, logFile: serverLog, env: appEnv });
         say(`journeys: ${name}: app restarted on ${app.url} (pid ${old} -> ${app.pid})`);
         return { url: app.url, pid: app.pid };
-      },
+      }
     });
     const env = {
       ...process.env,
@@ -203,11 +243,13 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
       JOURNEYS_RUN_DIR: dir,
       JOURNEYS_IDS_STATE: path.join(runDir, "ids-state"),
       JOURNEYS_IDS_USED: path.join(runDir, "ids-used.jsonl"),
-      ...(survey ? { JOURNEYS_SURVEY_FILE: survey } : {}),
+      ...(survey ? { JOURNEYS_SURVEY_FILE: survey } : {})
     };
     const cli = path.join(REPO, "node_modules", "@playwright", "test", "cli.js");
     code = await runChild(process.execPath, [cli, "test", "--config", path.join(REPO, "playwright.config.mjs")], {
-      env, cwd: REPO, logFile: path.join(dir, "playwright.log"),
+      env,
+      cwd: REPO,
+      logFile: path.join(dir, "playwright.log")
     });
   } catch (e) {
     say(`journeys: ${name}: runner problem: ${e.message}`);
@@ -223,7 +265,11 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
       for (const l of sqlErrorLines(summary)) say(`journeys: ${name}: ${l}`);
     }
     if (db) {
-      try { await db.drop(); } catch (e) { say(`journeys: ${name}: DROP FAILED for ${db.name}: ${e.message}`); }
+      try {
+        await db.drop();
+      } catch (e) {
+        say(`journeys: ${name}: DROP FAILED for ${db.name}: ${e.message}`);
+      }
     }
   }
   const resultsFile = path.join(dir, "results.json");
@@ -234,12 +280,14 @@ async function runOneJourney({ file, copy, port, prefix, runDir, withStandIn, su
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes("--help") || args.includes("-h")) {
-    say("usage: node journeys/run.mjs [--passing | --survey] [J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)");
+    say(
+      "usage: node journeys/run.mjs [--passing | --survey] [J<number> | <folder> | <file>.spec.mjs]...   (see the head of journeys/run.mjs)"
+    );
     return 0;
   }
   let files;
   try {
-    const named = args.filter((a) => !a.startsWith("--"));
+    const named = args.filter(a => !a.startsWith("--"));
     if (args.includes("--passing")) {
       if (named.length) throw new Error("--passing runs the list of journeys/passing.json: name no journey beside it");
       const list = passingList();
@@ -264,13 +312,17 @@ async function main() {
   if (process.env.JOURNEYS_QUEUED !== "1") {
     const queue = process.env.JOURNEYS_SLOT_SCRIPT;
     if (queue) {
-      if (!existsSync(queue)) { say(`journeys: JOURNEYS_SLOT_SCRIPT names a file that does not exist`); return 2; }
+      if (!existsSync(queue)) {
+        say(`journeys: JOURNEYS_SLOT_SCRIPT names a file that does not exist`);
+        return 2;
+      }
       say("journeys: taking a place in the browser queue");
-      const code = await new Promise((resolve) => {
+      const code = await new Promise(resolve => {
         const c = spawn("bash", [queue, process.execPath, SELF, ...args], {
-          stdio: "inherit", env: { ...process.env, JOURNEYS_QUEUED: "1", SLOTS: process.env.SLOTS || "4" },
+          stdio: "inherit",
+          env: { ...process.env, JOURNEYS_QUEUED: "1", SLOTS: process.env.SLOTS || "4" }
         });
-        c.once("exit", (code2) => resolve(code2 ?? 1));
+        c.once("exit", code2 => resolve(code2 ?? 1));
         process.once("SIGINT", () => c.kill("SIGINT"));
         process.once("SIGTERM", () => c.kill("SIGTERM"));
       });
@@ -288,10 +340,15 @@ async function main() {
   try {
     const reaped = await reapOrphans({ prefix });
     for (const n of reaped) say(`journeys: scratch database ${n} of a stopped run: dropped`);
-  } catch (e) { say(`journeys: could not look for scratch databases of stopped runs: ${e.message}`); }
+  } catch (e) {
+    say(`journeys: could not look for scratch databases of stopped runs: ${e.message}`);
+  }
   // Stopped: the databases a test made under this runner's process id are dropped too.
   atStop(async () => {
-    for (const n of (await listScratch({ prefix })).filter((x) => x.includes(`_${process.pid}_`) || x.endsWith(`_${process.pid}`))) await dropScratch(n, { prefix });
+    for (const n of (await listScratch({ prefix })).filter(
+      x => x.includes(`_${process.pid}_`) || x.endsWith(`_${process.pid}`)
+    ))
+      await dropScratch(n, { prefix });
   });
   say(`journeys: ${files.length} spec file(s); run folder ${runDir}`);
 
@@ -310,12 +367,18 @@ async function main() {
     const settingsFile = path.join(copy.root, "moonshine.settings.yaml");
     const settingsText = readFileSync(settingsFile, "utf8");
     const localSignIn = settingsText.replace(/^(\s*sign-in:\s*)fixture\b/m, "$1local");
-    if (localSignIn !== settingsText) { writeFileSync(settingsFile, localSignIn); say("journeys: the app copy's settings name the local sign-in (sign-in: local)"); }
+    if (localSignIn !== settingsText) {
+      writeFileSync(settingsFile, localSignIn);
+      say("journeys: the app copy's settings name the local sign-in (sign-in: local)");
+    }
     // The messaging account a test can stop: every journey runs with the fixture messaging connector (its Connect window
     // needs no key), named in the app copy's settings; JOURNEYS_MESSAGING=settings keeps the settings' own connector.
     const withStandIn = process.env.JOURNEYS_MESSAGING !== "settings";
     if (withStandIn) {
-      writeFileSync(settingsFile, readFileSync(settingsFile, "utf8").replace(/^(\s*messaging:\s*)[a-z0-9_-]+/m, "$1fixture"));
+      writeFileSync(
+        settingsFile,
+        readFileSync(settingsFile, "utf8").replace(/^(\s*messaging:\s*)[a-z0-9_-]+/m, "$1fixture")
+      );
       say("journeys: the app copy's settings name the fixture messaging connector (messaging: fixture)");
     }
     const port = process.env.JOURNEYS_PORT ? Number(process.env.JOURNEYS_PORT) : await safePort();
@@ -332,33 +395,59 @@ async function main() {
     code = 2;
   } finally {
     try {
-      const mine = (await listScratch({ prefix })).filter((n) => n.includes(`_${process.pid}_`) || n.endsWith(`_${process.pid}`));
-      for (const n of mine) { await dropScratch(n); say(`journeys: scratch database ${n} was left: dropped`); }
-      const left = (await listScratch({ prefix })).filter((n) => n.endsWith(`_${process.pid}`) || n.includes(`_${process.pid}_`)).length;
+      const mine = (await listScratch({ prefix })).filter(
+        n => n.includes(`_${process.pid}_`) || n.endsWith(`_${process.pid}`)
+      );
+      for (const n of mine) {
+        await dropScratch(n);
+        say(`journeys: scratch database ${n} was left: dropped`);
+      }
+      const left = (await listScratch({ prefix })).filter(
+        n => n.endsWith(`_${process.pid}`) || n.includes(`_${process.pid}_`)
+      ).length;
       say(`journeys: scratch databases of this run left: ${left}`);
-    } catch (e) { say(`journeys: could not list scratch databases: ${e.message}`); }
+    } catch (e) {
+      say(`journeys: could not list scratch databases: ${e.message}`);
+    }
     if (process.env.JOURNEYS_KEEP !== "1") rmSync(copyRoot, { recursive: true, force: true });
     const used = path.join(runDir, "ids-used.jsonl");
     if (existsSync(used)) {
       const idsCheck = path.join(REPO, "journeys", "lib", "ids-check.mjs");
-      await runChild(process.execPath, [idsCheck, "--used", used], { env: process.env, cwd: REPO, logFile: path.join(runDir, "ids-check.log") });
+      await runChild(process.execPath, [idsCheck, "--used", used], {
+        env: process.env,
+        cwd: REPO,
+        logFile: path.join(runDir, "ids-check.log")
+      });
     }
   }
   writeFileSync(path.join(runDir, "results.json"), `${JSON.stringify(merged, null, 2)}\n`);
-  say(`journeys: all: ${merged.counts.passed} passed, ${merged.counts.failed} failed, ${merged.counts.skipped} did not run`);
+  say(
+    `journeys: all: ${merged.counts.passed} passed, ${merged.counts.failed} failed, ${merged.counts.skipped} did not run`
+  );
   if (!args.includes("--passing")) {
     let list = [];
-    try { list = passingList(); } catch (e) { say(`journeys: ${e.message}`); }
-    for (const j of passedOutsideList(merged, list)) say(`journeys: ${j} passed whole and is not in journeys/passing.json: add it to journeys/passing.json`);
+    try {
+      list = passingList();
+    } catch (e) {
+      say(`journeys: ${e.message}`);
+    }
+    for (const j of passedOutsideList(merged, list))
+      say(`journeys: ${j} passed whole and is not in journeys/passing.json: add it to journeys/passing.json`);
   }
   if (surveyFile) {
     const source = readJourneySource();
-    const lines = readFileSync(surveyFile, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
-    const journeys = files.map((f) => path.basename(f).replace(/\.spec\.mjs$/, "")).filter((j) => /^J\d+$/.test(j));
+    const lines = readFileSync(surveyFile, "utf8")
+      .split("\n")
+      .filter(Boolean)
+      .map(l => JSON.parse(l));
+    const journeys = files.map(f => path.basename(f).replace(/\.spec\.mjs$/, "")).filter(j => /^J\d+$/.test(j));
     const s = surveyOf(lines, source?.steps ?? {}, journeys);
     for (const r of s.rows) say(`journeys: survey: ${surveyLineOf(r)}`);
     say(`journeys: survey: steps that hold ${s.hold} of ${s.all}`);
-    writeFileSync(path.join(runDir, "survey.json"), `${JSON.stringify({ hold: s.hold, of: s.all, journeys: s.rows }, null, 2)}\n`);
+    writeFileSync(
+      path.join(runDir, "survey.json"),
+      `${JSON.stringify({ hold: s.hold, of: s.all, journeys: s.rows }, null, 2)}\n`
+    );
     say(`journeys: survey written to ${path.join(runDir, "survey.json")}`);
     const surveyCode = code === 2 ? 2 : 0;
     say(`journeys: exit code ${surveyCode}`);
@@ -369,5 +458,11 @@ async function main() {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
-  main().then((c) => process.exit(c), (e) => { console.error(`journeys: ${e.stack}`); process.exit(2); });
+  main().then(
+    c => process.exit(c),
+    e => {
+      console.error(`journeys: ${e.stack}`);
+      process.exit(2);
+    }
+  );
 }

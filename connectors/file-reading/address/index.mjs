@@ -39,23 +39,26 @@ const ERRORS = {
   "too-big": ["invalid", "the file is too big for the file reader"],
   unsupported: ["invalid", "the file reader does not read this type of file"],
   "needs-ocr": ["invalid", "the file is a scan with no text in it, and reading scans is off"],
-  unreadable: ["invalid", "the file reader could not read this file"],
+  unreadable: ["invalid", "the file reader could not read this file"]
 };
 /** The codes that say no file reader took the token at the address; any other code is the reader's own answer. */
 const NO_READER = Object.freeze([...OWN_CODES, "not-found"]);
-const errorOf = (code) => ERRORS[code] ?? ["unavailable", "the file reader answered an unknown refusal"];
+const errorOf = code => ERRORS[code] ?? ["unavailable", "the file reader answered an unknown refusal"];
 
 export default function create({ settings = null, env = process.env, fetch } = {}) {
-  const deps = (e) => (fetch ? { env: e, fetch } : { env: e });
+  const deps = e => (fetch ? { env: e, fetch } : { env: e });
   return {
     label: "File reader at an address",
     connect: {
       async test({ key } = {}) {
         const token = keyFor({ typed: key, env: env[TOKEN_VAR] }).key;
-        const r = await parseFile({ bytes: TEST_FILE, name: "file.txt" }, deps({ [URL_VAR]: env[URL_VAR], [TOKEN_VAR]: token ?? "" }));
+        const r = await parseFile(
+          { bytes: TEST_FILE, name: "file.txt" },
+          deps({ [URL_VAR]: env[URL_VAR], [TOKEN_VAR]: token ?? "" })
+        );
         if (r.ok || !NO_READER.includes(r.code)) return { state: "connected" };
         return { state: "failed", reason: errorOf(r.code)[1] };
-      },
+      }
     },
 
     async read(input) {
@@ -68,6 +71,6 @@ export default function create({ settings = null, env = process.env, fetch } = {
       if (r.ok) return { text: r.text, pages: null };
       const [code, words] = errorOf(r.code);
       throw new ConnectorError(code, words);
-    },
+    }
   };
 }

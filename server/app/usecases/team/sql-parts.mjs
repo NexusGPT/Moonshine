@@ -11,9 +11,9 @@ export const DEFAULT_INTERVIEW_TARGET = 5;
 export const WORKDAYS = 5;
 
 /** A timestamptz as the contract's ISO UTC moment with Z, inside a json value. */
-export const iso = (expr) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 /** A date as YYYY-MM-DD inside a json value. */
-export const day = (expr) => `to_char(${expr}, 'YYYY-MM-DD')`;
+export const day = expr => `to_char(${expr}, 'YYYY-MM-DD')`;
 
 /** The week bounds and the weekday, in the firm's time zone. */
 export const WEEK_CTE = `
@@ -51,7 +51,7 @@ export const nameRef = (idExpr, nameExpr) =>
  * The CTE `member_rows(member_id, team_id, pending, row)`: one json row per member whose membership in force
  * matches `where` (a condition on `b` = member and `i` = inforce). Needs WEEK_CTE, INFORCE_CTE and MOVES_CTE before it.
  */
-export const memberRowsCte = (where) => `
+export const memberRowsCte = where => `
 member_rows as (
   select b.id as member_id, i.team_id, pend.pending,
          jsonb_build_object(

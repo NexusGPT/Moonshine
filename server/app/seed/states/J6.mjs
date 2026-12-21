@@ -5,4 +5,4 @@ import { journeyBase } from "./common.mjs";
 import { castClients } from "../builders/judged.mjs";
 import { LENA } from "../builders/identities.mjs";
 
-export const build = (now) => [...journeyBase(now, { [LENA]: { connections: "not connected" } }), ...castClients()];
+export const build = now => [...journeyBase(now, { [LENA]: { connections: "not connected" } }), ...castClients()];

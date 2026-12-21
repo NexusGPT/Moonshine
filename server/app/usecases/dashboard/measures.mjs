@@ -5,16 +5,51 @@ import { DASH_MEASURES } from "../../../../src/contracts/screens/api-dashboard.m
 
 /** measure -> { splits (null = no split allowed), proposedSplit, proposedChart, why } */
 export const MEASURE_RULES = {
-  "Replies per need": { splits: ["need", "Member"], proposedSplit: "need", proposedChart: "bar", why: "One count per need: bars show the order and the gap at a glance." },
-  "People per stage": { splits: ["stage", "need", "Member"], proposedSplit: "stage", proposedChart: "funnel", why: "The stages follow each other: a funnel shows where people stop." },
-  "Waiting for a team decision": { splits: [null, "need", "Member"], proposedSplit: null, proposedChart: "number", why: "One count the review brings to 0: a number reads fastest." },
-  "Candidate interviews this week": { splits: ["Member", null], proposedSplit: "Member", proposedChart: "bar", why: "One count per member read against the same weekly target: bars show the order and the gap." },
-  "Messages sent this week": { splits: ["Member", null], proposedSplit: "Member", proposedChart: "bar", why: "One count per member: bars compare them at a glance." },
-  "Reply rate": { splits: [null], proposedSplit: null, proposedChart: "number", why: "One share read against the 13% floor: a number with its floor says it all." },
-  "Message credits left": { splits: [null], proposedSplit: null, proposedChart: "number", why: "One amount left against the seats: a number with its total." },
+  "Replies per need": {
+    splits: ["need", "Member"],
+    proposedSplit: "need",
+    proposedChart: "bar",
+    why: "One count per need: bars show the order and the gap at a glance."
+  },
+  "People per stage": {
+    splits: ["stage", "need", "Member"],
+    proposedSplit: "stage",
+    proposedChart: "funnel",
+    why: "The stages follow each other: a funnel shows where people stop."
+  },
+  "Waiting for a team decision": {
+    splits: [null, "need", "Member"],
+    proposedSplit: null,
+    proposedChart: "number",
+    why: "One count the review brings to 0: a number reads fastest."
+  },
+  "Candidate interviews this week": {
+    splits: ["Member", null],
+    proposedSplit: "Member",
+    proposedChart: "bar",
+    why: "One count per member read against the same weekly target: bars show the order and the gap."
+  },
+  "Messages sent this week": {
+    splits: ["Member", null],
+    proposedSplit: "Member",
+    proposedChart: "bar",
+    why: "One count per member: bars compare them at a glance."
+  },
+  "Reply rate": {
+    splits: [null],
+    proposedSplit: null,
+    proposedChart: "number",
+    why: "One share read against the 13% floor: a number with its floor says it all."
+  },
+  "Message credits left": {
+    splits: [null],
+    proposedSplit: null,
+    proposedChart: "number",
+    why: "One amount left against the seats: a number with its total."
+  }
 };
 
-if (DASH_MEASURES.some((m) => !MEASURE_RULES[m]) || Object.keys(MEASURE_RULES).length !== DASH_MEASURES.length) {
+if (DASH_MEASURES.some(m => !MEASURE_RULES[m]) || Object.keys(MEASURE_RULES).length !== DASH_MEASURES.length) {
   throw new Error("measures.mjs: MEASURE_RULES must hold exactly the measures of DASH_MEASURES");
 }
 
@@ -22,7 +57,14 @@ if (DASH_MEASURES.some((m) => !MEASURE_RULES[m]) || Object.keys(MEASURE_RULES).l
 export const splitAllowed = (measure, split) => Boolean(MEASURE_RULES[measure]?.splits.includes(split ?? null));
 
 /** The catalogue as dash-a-build serves it. */
-export const measureOptions = () => DASH_MEASURES.map((measure) => {
-  const r = MEASURE_RULES[measure];
-  return { measure, splits: r.splits.filter((s) => s !== null), proposedSplit: r.proposedSplit, proposedChart: r.proposedChart, why: r.why };
-});
+export const measureOptions = () =>
+  DASH_MEASURES.map(measure => {
+    const r = MEASURE_RULES[measure];
+    return {
+      measure,
+      splits: r.splits.filter(s => s !== null),
+      proposedSplit: r.proposedSplit,
+      proposedChart: r.proposedChart,
+      why: r.why
+    };
+  });

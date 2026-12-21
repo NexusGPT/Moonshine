@@ -24,7 +24,10 @@ export async function screenCaller(ctx) {
 export function envelope(screen, payload, schema) {
   const body = { screen, at: new Date().toISOString(), data: payload };
   const checked = schema.safeParse(body);
-  if (!checked.success) throw new Error(`screen ${screen}: payload outside its contract: ${checked.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
+  if (!checked.success)
+    throw new Error(
+      `screen ${screen}: payload outside its contract: ${checked.error.issues.map(i => `${i.path.join(".")} ${i.message}`).join("; ")}`
+    );
   return body;
 }
 

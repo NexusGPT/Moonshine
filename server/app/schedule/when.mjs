@@ -20,15 +20,38 @@ const DAY_MS = 864e5;
 export const WINDOW = Object.freeze(["09:00", "17:00"]);
 const HOUR_END = 18;
 const MAX_DAYS = 800;
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const MONTHS = [
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december"
+];
 const EPOCH_MONDAY = new Date(1970, 0, 5);
 
-const hm = (v) => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? "")); if (!m) return null; const h = +m[1], mi = +m[2]; return h < 24 && mi < 60 ? [h, mi] : null; };
-const dayOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const mondayOf = (d) => { const x = dayOf(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+const hm = v => {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(String(v ?? ""));
+  if (!m) return null;
+  const h = +m[1],
+    mi = +m[2];
+  return h < 24 && mi < 60 ? [h, mi] : null;
+};
+const dayOf = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const mondayOf = d => {
+  const x = dayOf(d);
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
+};
 const daysBetween = (a, b) => Math.round((dayOf(b) - dayOf(a)) / DAY_MS);
 const mod = (a, n) => ((a % n) + n) % n;
-const valid = (d) => d instanceof Date && !Number.isNaN(d.getTime());
+const valid = d => d instanceof Date && !Number.isNaN(d.getTime());
 
 /** The day of a "once" schedule: "2026-12-09", or the screen's "9 December" (this year of now). */
 function onceDay(date, now) {
@@ -37,7 +60,7 @@ function onceDay(date, now) {
   if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
   m = /^(\d{1,2})\s+([A-Za-z]+)/.exec(s);
   if (!m) return null;
-  const month = MONTHS.findIndex((x) => x.startsWith(m[2].toLowerCase()) && m[2].length >= 3);
+  const month = MONTHS.findIndex(x => x.startsWith(m[2].toLowerCase()) && m[2].length >= 3);
   return month < 0 ? null : new Date(now.getFullYear(), month, +m[1]);
 }
 
@@ -46,26 +69,48 @@ export function searchDue(f, { since, now, anchor } = {}) {
   const t = hm(f.at);
   if (!t) return null;
   const from = valid(since) ? since : new Date(now.getTime() - DAY_MS);
-  const at = (day, h = t[0]) => { const x = new Date(day); x.setHours(h, t[1], 0, 0); return x; };
-  const inside = (x) => x > from && x <= now;
-  if (f.rep === "once") { const d = onceDay(f.date, now); const x = d && at(d); return x && inside(x) ? x : null; }
+  const at = (day, h = t[0]) => {
+    const x = new Date(day);
+    x.setHours(h, t[1], 0, 0);
+    return x;
+  };
+  const inside = x => x > from && x <= now;
+  if (f.rep === "once") {
+    const d = onceDay(f.date, now);
+    const x = d && at(d);
+    return x && inside(x) ? x : null;
+  }
   const n = Number.isInteger(f.n) && f.n >= 1 ? f.n : 1;
   const base = valid(anchor) ? anchor : EPOCH_MONDAY;
   let ok;
-  if (f.rep === "day" || f.rep === "hour") ok = (day) => f.rep === "hour" || mod(daysBetween(base, day), n) === 0;
+  if (f.rep === "day" || f.rep === "hour") ok = day => f.rep === "hour" || mod(daysBetween(base, day), n) === 0;
   else if (f.rep === "week") {
     if (!Array.isArray(f.days) || !f.days.length) return null;
-    ok = (day) => f.days.includes((day.getDay() + 6) % 7) && mod(Math.round(daysBetween(mondayOf(base), mondayOf(day)) / 7), n) === 0;
+    ok = day =>
+      f.days.includes((day.getDay() + 6) % 7) &&
+      mod(Math.round(daysBetween(mondayOf(base), mondayOf(day)) / 7), n) === 0;
   } else if (f.rep === "month") {
     if (!Number.isInteger(f.dom) || f.dom < 1 || f.dom > 31) return null;
-    ok = (day) => day.getDate() === f.dom && mod((day.getFullYear() - base.getFullYear()) * 12 + day.getMonth() - base.getMonth(), n) === 0;
+    ok = day =>
+      day.getDate() === f.dom &&
+      mod((day.getFullYear() - base.getFullYear()) * 12 + day.getMonth() - base.getMonth(), n) === 0;
   } else return null;
   const first = Math.max(daysBetween(now, from), -MAX_DAYS);
-  for (let k = 0; k >= first; k--) { /* from today back to the day of since: the latest time first */
-    const day = dayOf(now); day.setDate(day.getDate() + k);
+  for (let k = 0; k >= first; k--) {
+    /* from today back to the day of since: the latest time first */
+    const day = dayOf(now);
+    day.setDate(day.getDate() + k);
     if (!ok(day)) continue;
-    const hours = f.rep === "hour" ? Array.from({ length: HOUR_END + 1 }, (_, h) => h).filter((h) => h >= t[0] && (h - t[0]) % n === 0).reverse() : [t[0]];
-    for (const h of hours) { const x = at(day, h); if (inside(x)) return x; }
+    const hours =
+      f.rep === "hour"
+        ? Array.from({ length: HOUR_END + 1 }, (_, h) => h)
+            .filter(h => h >= t[0] && (h - t[0]) % n === 0)
+            .reverse()
+        : [t[0]];
+    for (const h of hours) {
+      const x = at(day, h);
+      if (inside(x)) return x;
+    }
   }
   return null;
 }
@@ -74,7 +119,7 @@ export function searchDue(f, { since, now, anchor } = {}) {
 function nextStep(sequence, run, now, counts) {
   const steps = Array.isArray(sequence?.steps) ? sequence.steps : [];
   if (run && run.stopped) return null;
-  const done = (run && run.steps && typeof run.steps === "object") ? run.steps : {};
+  const done = run && run.steps && typeof run.steps === "object" ? run.steps : {};
   let next = 0;
   while (next < steps.length && counts(done[next])) next++;
   if (next >= steps.length) return null;
@@ -82,8 +127,10 @@ function nextStep(sequence, run, now, counts) {
   const step = steps[next];
   const before = new Date(done[next - 1].on);
   if (!valid(before)) return null;
-  const due = dayOf(before); due.setDate(due.getDate() + (Number(step.d) > 0 ? Number(step.d) : 0));
-  const [h, mi] = hm(WINDOW[0]); due.setHours(h, mi, 0, 0);
+  const due = dayOf(before);
+  due.setDate(due.getDate() + (Number(step.d) > 0 ? Number(step.d) : 0));
+  const [h, mi] = hm(WINDOW[0]);
+  due.setHours(h, mi, 0, 0);
   return now >= due ? { i: next, cond: !!step.cond } : null;
 }
 

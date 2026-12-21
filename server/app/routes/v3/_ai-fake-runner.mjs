@@ -22,7 +22,7 @@ export const STEPS = { "read-need": "read-need", "score-person": "judge-profile"
 export const SEARCH_STEP = "write-keywords";
 export const CORE_CHECK_STEP = "check-keywords";
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms).unref?.());
+const wait = ms => new Promise(ok => setTimeout(ok, ms).unref?.());
 
 async function answer(fake, step, input) {
   const seen = { step, input, body: { input } };
@@ -35,16 +35,33 @@ async function answer(fake, step, input) {
   if (status >= 400 && status < 500) throw Object.assign(new Error(`refused (${status})`), { code: "refused" });
   if (status >= 500) throw Object.assign(new Error(`unreachable (${status})`), { code: "unavailable" });
   let body = r.body;
-  if (typeof body === "string") { try { body = JSON.parse(body); } catch { throw Object.assign(new Error("not JSON"), { code: "internal" }); } }
+  if (typeof body === "string") {
+    try {
+      body = JSON.parse(body);
+    } catch {
+      throw Object.assign(new Error("not JSON"), { code: "internal" });
+    }
+  }
   let out = body?.data?.output ?? body?.output;
-  if (typeof out === "string") { try { out = JSON.parse(out); } catch { out = undefined; } }
+  if (typeof out === "string") {
+    try {
+      out = JSON.parse(out);
+    } catch {
+      out = undefined;
+    }
+  }
   return { output: out, sample: r.sample === true || body?.sample === true };
 }
 
 /** Start the fake and put it in place of the step runner. Every call is kept in `seen`. */
 export async function startFake() {
-  const fake = { seen: [], reply: () => ({ throws: Object.assign(new Error("no reply set"), { code: "unavailable" }) }) };
-  fake.close = async () => { useStepRunner(null); };
+  const fake = {
+    seen: [],
+    reply: () => ({ throws: Object.assign(new Error("no reply set"), { code: "unavailable" }) })
+  };
+  fake.close = async () => {
+    useStepRunner(null);
+  };
   useFake(fake);
   return fake;
 }
@@ -55,7 +72,7 @@ export function useFake(fake) {
 }
 
 /** The calls of one step. */
-export const callsOf = (fake, step) => fake.seen.filter((s) => s.step === step);
+export const callsOf = (fake, step) => fake.seen.filter(s => s.step === step);
 
 export async function loadRoutes(file = process.env.AI_ROUTE_FILE || path.join(HERE, "ai.mjs")) {
   const { routes } = await import(pathToFileURL(file).href);
@@ -64,30 +81,42 @@ export async function loadRoutes(file = process.env.AI_ROUTE_FILE || path.join(H
 
 /** One call of a route's handler the way the router makes it; { status, body, logs }. */
 export async function call(routes, name, body, { signedIn = true } = {}) {
-  const route = routes.find((r) => r.method === "POST" && r.path === `/api/v3/ai/${name}`);
+  const route = routes.find(r => r.method === "POST" && r.path === `/api/v3/ai/${name}`);
   if (!route) return { status: 404, body: { error: { code: "not-found", message: `no route ${name}` } }, logs: [] };
   const ctx = {
-    requestId: "test-req", twin: false, params: {},
+    requestId: "test-req",
+    twin: false,
+    params: {},
     req: { headers: signedIn ? { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } : {} },
     readJson: async () => body,
-    fail: (code, message, field = null) => { throw new ApiError(code, message, field); },
+    fail: (code, message, field = null) => {
+      throw new ApiError(code, message, field);
+    }
   };
   const logs = [];
   const keep = { error: console.error, log: console.log, warn: console.warn, info: console.info };
-  for (const k of Object.keys(keep)) console[k] = (...a) => { logs.push(a.map(String).join(" ")); };
+  for (const k of Object.keys(keep))
+    console[k] = (...a) => {
+      logs.push(a.map(String).join(" "));
+    };
   try {
     const out = await route.handler(ctx);
     return { status: 200, body: out, logs };
   } catch (e) {
-    if (!(e instanceof ApiError)) return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } }, logs };
-    return { status: ERROR_STATUS[e.code], body: { error: { code: e.code, message: e.message, field: e.field } }, logs };
+    if (!(e instanceof ApiError))
+      return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } }, logs };
+    return {
+      status: ERROR_STATUS[e.code],
+      body: { error: { code: e.code, message: e.message, field: e.field } },
+      logs
+    };
   } finally {
     Object.assign(console, keep);
   }
 }
 
 /** The step's answer in the older form of the fake. */
-export const envelope = (output) => ({ data: { output } });
+export const envelope = output => ({ data: { output } });
 
 /** True when `text` shows anywhere in the answer or the log lines (an echo of the request). */
-export const echoes = (r, text) => JSON.stringify(r.body).includes(text) || r.logs.some((l) => l.includes(text));
+export const echoes = (r, text) => JSON.stringify(r.body).includes(text) || r.logs.some(l => l.includes(text));

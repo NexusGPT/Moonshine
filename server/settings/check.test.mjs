@@ -26,13 +26,16 @@ test("the fixture settings file is ok", () => {
 });
 
 test("crm: nowhere stops with the setting's name", () => {
-  assert.deepEqual(check("server/settings/fixtures/crm-nowhere.yaml"), { code: 1, out: "crm: no connector named nowhere in connectors/crm/" });
+  assert.deepEqual(check("server/settings/fixtures/crm-nowhere.yaml"), {
+    code: 1,
+    out: "crm: no connector named nowhere in connectors/crm/"
+  });
 });
 
 test("a key-shaped value stops with the setting's name and the secret sentence", () => {
   assert.deepEqual(check("server/settings/fixtures/key-shaped.yaml"), {
     code: 1,
-    out: "ai_steps.read-need.model: a secret does not go in the settings file: use the environment or Connections",
+    out: "ai_steps.read-need.model: a secret does not go in the settings file: use the environment or Connections"
   });
 });
 
@@ -40,8 +43,15 @@ test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a
   const { settings, problems } = readSettings();
   assert.deepEqual(problems, []);
   // the shipped words; a renamed copy has its own product name and role words, and must name all three
-  if (settings.product.name === "Moonshine") assert.deepEqual(settings.roles, { recruiter: "Recruiter", lead: "Team lead" });
-  else assert.ok([settings.product.name, settings.roles.recruiter, settings.roles.lead].every((w) => typeof w === "string" && w.trim()), "a renamed copy names its product and its two roles");
+  if (settings.product.name === "Moonshine")
+    assert.deepEqual(settings.roles, { recruiter: "Recruiter", lead: "Team lead" });
+  else
+    assert.ok(
+      [settings.product.name, settings.roles.recruiter, settings.roles.lead].every(
+        w => typeof w === "string" && w.trim()
+      ),
+      "a renamed copy names its product and its two roles"
+    );
   assert.equal(settings.stages.length, 6);
   assert.equal(Object.keys(settings.connectors).length, 10);
 });
@@ -49,15 +59,38 @@ test("the sample file's words: Moonshine, Recruiter and Team lead, six stages, a
 test("search.defaultPlace: empty in the shipped file (a search with no place looks everywhere); an agency's own place is read; optional", () => {
   const { settings } = readSettings("moonshine.settings.yaml");
   assert.deepEqual(settings.search, { defaultPlace: "" }, "no country in the shipped settings");
-  assert.equal(settingsSchema.parse({ ...settings, search: { defaultPlace: " Invented Region " } }).search.defaultPlace, "Invented Region");
+  assert.equal(
+    settingsSchema.parse({ ...settings, search: { defaultPlace: " Invented Region " } }).search.defaultPlace,
+    "Invented Region"
+  );
   const { search: _none, ...without } = settings;
   assert.equal(settingsSchema.safeParse(without).success, true, "a settings file of before, with no search part");
-  assert.equal(settingsSchema.safeParse({ ...settings, search: { place: "Invented Region" } }).success, false, "no other setting under search");
+  assert.equal(
+    settingsSchema.safeParse({ ...settings, search: { place: "Invented Region" } }).success,
+    false,
+    "no other setting under search"
+  );
 });
 
 test("key shapes: a known prefix, a password in an address and a long mixed run are keys; words, colours and names are not", () => {
   /* the key-shaped values are built here, so the repository holds no key-shaped text (scan class "keys and key-shaped strings") */
-  const made = ["sk" + "-" + "0".repeat(24), "AKIA" + "0".repeat(16), "AIza" + "0".repeat(35), "nak" + "_" + "0".repeat(32), "gh" + "p_" + "0".repeat(36)];
-  for (const v of [...made, "postgres://u:pw@127.0.0.1/db", "x9Fq2Lm8Rt4Vb7Nc3Kd6Hs1Pw5Zy0Ae"]) assert.equal(looksLikeKey(v), true, v);
-  for (const v of ["Moonshine", "#5b4bdb", "Team lead", "public/app/_data/logo.svg", "fixture", "people-search", "a model name 4"]) assert.equal(looksLikeKey(v), false, v);
+  const made = [
+    "sk" + "-" + "0".repeat(24),
+    "AKIA" + "0".repeat(16),
+    "AIza" + "0".repeat(35),
+    "nak" + "_" + "0".repeat(32),
+    "gh" + "p_" + "0".repeat(36)
+  ];
+  for (const v of [...made, "postgres://u:pw@127.0.0.1/db", "x9Fq2Lm8Rt4Vb7Nc3Kd6Hs1Pw5Zy0Ae"])
+    assert.equal(looksLikeKey(v), true, v);
+  for (const v of [
+    "Moonshine",
+    "#5b4bdb",
+    "Team lead",
+    "public/app/_data/logo.svg",
+    "fixture",
+    "people-search",
+    "a model name 4"
+  ])
+    assert.equal(looksLikeKey(v), false, v);
 });

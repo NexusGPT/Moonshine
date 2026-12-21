@@ -12,10 +12,18 @@ import { ConnectorError } from "../../../../server/connectors/errors.mjs";
 export const TIMEOUT_MS = 60000;
 
 function failFor(status, what) {
-  if (status === 429) return new ConnectorError("rate-limited", `the chat service asks to wait before the next call (${what}: ${status})`);
-  if (status === 401 || status === 403) return new ConnectorError("refused", `the chat service refused the key (${what}: ${status})`);
+  if (status === 429)
+    return new ConnectorError(
+      "rate-limited",
+      `the chat service asks to wait before the next call (${what}: ${status})`
+    );
+  if (status === 401 || status === 403)
+    return new ConnectorError("refused", `the chat service refused the key (${what}: ${status})`);
   if (status >= 500) return new ConnectorError("unavailable", `the chat service did not answer (${what}: ${status})`);
-  return new ConnectorError("refused", `the chat service refused the request: check the model and the address (${what}: ${status})`);
+  return new ConnectorError(
+    "refused",
+    `the chat service refused the request: check the model and the address (${what}: ${status})`
+  );
 }
 
 export function httpChat({ address, key, timeoutMs = TIMEOUT_MS }) {
@@ -25,27 +33,44 @@ export function httpChat({ address, key, timeoutMs = TIMEOUT_MS }) {
     try {
       r = await fetch(base + p, {
         method,
-        headers: { authorization: `Bearer ${key}`, accept: "application/json", ...(body ? { "content-type": "application/json" } : {}) },
+        headers: {
+          authorization: `Bearer ${key}`,
+          accept: "application/json",
+          ...(body ? { "content-type": "application/json" } : {})
+        },
         body: body ? JSON.stringify(body) : undefined,
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(timeoutMs)
       });
     } catch (e) {
       const late = e?.name === "TimeoutError" || e?.name === "AbortError";
-      throw new ConnectorError("unavailable", late ? `the chat service gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds (${what})` : `the chat service could not be reached (${what})`);
+      throw new ConnectorError(
+        "unavailable",
+        late
+          ? `the chat service gave no answer within ${Math.round(timeoutMs / 100) / 10} seconds (${what})`
+          : `the chat service could not be reached (${what})`
+      );
     }
-    if (!r.ok) { await r.body?.cancel().catch(() => {}); throw failFor(r.status, what); }
-    try { return await r.json(); } catch { throw new ConnectorError("invalid", `the chat service answered something that is not JSON (${what})`); }
+    if (!r.ok) {
+      await r.body?.cancel().catch(() => {});
+      throw failFor(r.status, what);
+    }
+    try {
+      return await r.json();
+    } catch {
+      throw new ConnectorError("invalid", `the chat service answered something that is not JSON (${what})`);
+    }
   }
   return {
     async complete({ model, messages }) {
       const b = await call("POST", "/chat/completions", { model, messages }, "chat");
       const content = b?.choices?.[0]?.message?.content;
-      if (typeof content !== "string") throw new ConnectorError("invalid", "the chat service answered no message text (chat)");
+      if (typeof content !== "string")
+        throw new ConnectorError("invalid", "the chat service answered no message text (chat)");
       return { content };
     },
     async models() {
       await call("GET", "/models", null, "models");
       return true;
-    },
+    }
   };
 }

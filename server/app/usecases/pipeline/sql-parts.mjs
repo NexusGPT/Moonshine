@@ -18,7 +18,7 @@ import { STUCK_DAYS } from "../../../../src/contracts/screens/api-pipeline.mjs";
 export { iso, needTitle, personName };
 
 /** A date as YYYY-MM-DD inside a json value. */
-export const day = (expr) => `to_char(${expr}, 'YYYY-MM-DD')`;
+export const day = expr => `to_char(${expr}, 'YYYY-MM-DD')`;
 
 export const CARD_CTES = `${SCOPE_CTES},
 cards as (
@@ -63,4 +63,10 @@ card_json as (
 )`;
 
 /** Bind list of a card statement: the scope parameters, then the need filter. */
-export const cardParams = ({ me, scope, now, needId }) => [me.member.id, scope, me.team?.id ?? null, now, needId ?? null];
+export const cardParams = ({ me, scope, now, needId }) => [
+  me.member.id,
+  scope,
+  me.team?.id ?? null,
+  now,
+  needId ?? null
+];

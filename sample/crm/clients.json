@@ -10,8 +10,26 @@
       "website": "https://brivane.example.test",
       "sector": "Data and software",
       "contacts": [
-        { "crmId": "sample-contact-1", "firstName": "Maelis", "lastName": "Drovanek", "role": "Head of data", "department": "Team North", "email": "maelis.drovanek@brivane.example.test", "town": "Lyon", "country": "France" },
-        { "crmId": "sample-contact-2", "firstName": "Oskarn", "lastName": "Telbrisse", "role": "Talent partner", "department": "Team North", "email": "oskarn.telbrisse@brivane.example.test", "town": "Lyon", "country": "France" }
+        {
+          "crmId": "sample-contact-1",
+          "firstName": "Maelis",
+          "lastName": "Drovanek",
+          "role": "Head of data",
+          "department": "Team North",
+          "email": "maelis.drovanek@brivane.example.test",
+          "town": "Lyon",
+          "country": "France"
+        },
+        {
+          "crmId": "sample-contact-2",
+          "firstName": "Oskarn",
+          "lastName": "Telbrisse",
+          "role": "Talent partner",
+          "department": "Team North",
+          "email": "oskarn.telbrisse@brivane.example.test",
+          "town": "Lyon",
+          "country": "France"
+        }
       ]
     },
     {
@@ -23,7 +41,16 @@
       "website": "https://lumenhal.example.test",
       "sector": "Construction",
       "contacts": [
-        { "crmId": "sample-contact-3", "firstName": "Ferelith", "lastName": "Ambrecourt", "role": "Works director", "department": "Works", "email": "ferelith.ambrecourt@lumenhal.example.test", "town": "Nantes", "country": "France" }
+        {
+          "crmId": "sample-contact-3",
+          "firstName": "Ferelith",
+          "lastName": "Ambrecourt",
+          "role": "Works director",
+          "department": "Works",
+          "email": "ferelith.ambrecourt@lumenhal.example.test",
+          "town": "Nantes",
+          "country": "France"
+        }
       ]
     },
     {
@@ -35,7 +62,16 @@
       "website": null,
       "sector": "Engineering",
       "contacts": [
-        { "crmId": "sample-contact-4", "firstName": "Joryn", "lastName": "Kastelvar", "role": "Hiring desk", "department": null, "email": "hiring.ostrelle@example.test", "town": "Lille", "country": "France" }
+        {
+          "crmId": "sample-contact-4",
+          "firstName": "Joryn",
+          "lastName": "Kastelvar",
+          "role": "Hiring desk",
+          "department": null,
+          "email": "hiring.ostrelle@example.test",
+          "town": "Lille",
+          "country": "France"
+        }
       ]
     }
   ]

@@ -21,14 +21,24 @@ const SQL = `select d.id, d.status, p.first_name, p.last_name,
 export async function approveDrafts(db, { draftIds }, { memberId, teamId, now }) {
   const ids = [...new Set(draftIds)];
   const { rows } = await db.query(SQL, [memberId, ids, teamId, monthsBefore(now, SAID_NO_MONTHS)]);
-  const missing = ids.find((id) => !rows.some((r) => r.id === id));
+  const missing = ids.find(id => !rows.some(r => r.id === id));
   if (missing) throw new OutreachError("not-found", `${SAY.noDraft}: ${missing}`, "draftIds");
   for (const r of rows) {
     const block = blockOf(r.rule, r.saidNo, SAY);
     if (block) throw new OutreachError("refused", `${r.firstName} ${r.lastName}: ${block.label}`, "draftIds");
-    if (r.status === "sent") throw new OutreachError("conflict", `${r.firstName} ${r.lastName}: ${SAY.alreadySent}`, "draftIds");
+    if (r.status === "sent")
+      throw new OutreachError("conflict", `${r.firstName} ${r.lastName}: ${SAY.alreadySent}`, "draftIds");
   }
-  const open = rows.filter((r) => r.status !== "approved");
-  if (open.length) await db.query("update message_draft set status = 'approved' where id = any($1::text[])", [open.map((r) => r.id)]);
-  return { changes: open.map((r) => ({ record: "message-draft", id: r.id, field: "status", before: r.status, after: "approved" })) };
+  const open = rows.filter(r => r.status !== "approved");
+  if (open.length)
+    await db.query("update message_draft set status = 'approved' where id = any($1::text[])", [open.map(r => r.id)]);
+  return {
+    changes: open.map(r => ({
+      record: "message-draft",
+      id: r.id,
+      field: "status",
+      before: r.status,
+      after: "approved"
+    }))
+  };
 }

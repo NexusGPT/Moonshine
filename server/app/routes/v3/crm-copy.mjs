@@ -35,7 +35,15 @@
 import { resolveCaller } from "../../identity/caller.mjs";
 import { wiredCrmExecute } from "../../../../src/contracts/crm-connector.mjs";
 import { copyReady, Invalid, NOT_HELD, EMPTY_COPY } from "../../crm-copy/read/common.mjs";
-import { parsePeople, parseClients, parsePersonId, parseClientKey, parsePart, parseOpenRequests, parseRequestId } from "../../crm-copy/read/requests.mjs";
+import {
+  parsePeople,
+  parseClients,
+  parsePersonId,
+  parseClientKey,
+  parsePart,
+  parseOpenRequests,
+  parseRequestId
+} from "../../crm-copy/read/requests.mjs";
 import { readLog } from "../../crm-copy/read/log.mjs";
 import { readStatus } from "../../crm-copy/read/status.mjs";
 import { readPeople } from "../../crm-copy/read/people.mjs";
@@ -45,15 +53,56 @@ import { findClient, readClient, emptyParts } from "../../crm-copy/read/client.m
 import { readProposals, readActivity } from "../../crm-copy/read/client-parts.mjs";
 import { readOpenRequests } from "../../crm-copy/read/open-requests.mjs";
 import { readOneRequest } from "../../crm-copy/read/one-request.mjs";
-import { parseCheck, parseList, parseDecide, checkPeople, listPairs, decidePair, doublesLog, NotPending, Conflict } from "../../crm-copy/doubles.mjs";
+import {
+  parseCheck,
+  parseList,
+  parseDecide,
+  checkPeople,
+  listPairs,
+  decidePair,
+  doublesLog,
+  NotPending,
+  Conflict
+} from "../../crm-copy/doubles.mjs";
 import { iconOf, cleanHost } from "./icon.mjs";
-import { iconReader, logoReader, readLogoCounts, markLogos, startReading, stopReading, readingState } from "../../logos/logos.mjs";
-import { readCopyTeam, teamLog } from "../../crm-copy/team.mjs"; /* the firm's members and their teams from the copy (lane team-copy) */
+import {
+  iconReader,
+  logoReader,
+  readLogoCounts,
+  markLogos,
+  startReading,
+  stopReading,
+  readingState
+} from "../../logos/logos.mjs";
+import {
+  readCopyTeam,
+  teamLog
+} from "../../crm-copy/team.mjs"; /* the firm's members and their teams from the copy (lane team-copy) */
 import { parseClientId, readClientLogo, readKeptLogos, sendLogo, logoLog } from "../../logos/client-logos.mjs";
-import { parseCvPerson, readPersonCv, cvLog } from "../../files/person-cv.mjs"; /* a person's CV records: GET /person/cv (lane person-cv) */
-import { parsePhotoPerson, photoStamps, readPersonPhoto, sendPersonPhoto, photosLog } from "../../crm-copy/person-photos.mjs"; /* a person's picture: GET /person/photo, `photo` of the detail */
-import { parsePersonOfFiles, parseFileId, listPersonFiles, readPersonFile, sendPersonFile, filesLog } from "../../files/person-files.mjs"; /* one picture per client (client-logos.mjs): GET /logo?client=company:<n>, GET /logos/kept */
-import { fileText, textLog } from "../../files/person-file-text.mjs"; /* a stored file's text, read by the file parser service: GET /person/file/text (lane parser-connect) */
+import {
+  parseCvPerson,
+  readPersonCv,
+  cvLog
+} from "../../files/person-cv.mjs"; /* a person's CV records: GET /person/cv (lane person-cv) */
+import {
+  parsePhotoPerson,
+  photoStamps,
+  readPersonPhoto,
+  sendPersonPhoto,
+  photosLog
+} from "../../crm-copy/person-photos.mjs"; /* a person's picture: GET /person/photo, `photo` of the detail */
+import {
+  parsePersonOfFiles,
+  parseFileId,
+  listPersonFiles,
+  readPersonFile,
+  sendPersonFile,
+  filesLog
+} from "../../files/person-files.mjs"; /* one picture per client (client-logos.mjs): GET /logo?client=company:<n>, GET /logos/kept */
+import {
+  fileText,
+  textLog
+} from "../../files/person-file-text.mjs"; /* a stored file's text, read by the file parser service: GET /person/file/text (lane parser-connect) */
 import { parseFile, parserReady } from "../../../../connectors/file-reading/address/lib/index.mjs";
 
 const BASE = "/api/v3/copy";
@@ -64,273 +113,404 @@ async function caller(ctx) {
   const c = await resolveCaller(ctx);
   const person = c.via === "session" && Boolean(c.userId);
   if (!person && c.via !== "app-token") ctx.fail("unauthenticated", "sign in to read the CRM copy");
-  if (person && c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app"); /* the app's own token has no group: it is not refused here */
+  if (person && c.inGroup === false)
+    ctx.fail(
+      "forbidden",
+      "this person is outside the group of the app"
+    ); /* the app's own token has no group: it is not refused here */
 }
 
 /** The request checked and the copy ready: { stop: answer } or { value }. `input` may throw Invalid. */
 async function gate(ctx, route, input) {
   await caller(ctx);
   let value;
-  try { value = await input(); } catch (e) {
-    if (e instanceof Invalid) { readLog(route, "invalid"); ctx.fail("invalid", e.message, e.field); }
+  try {
+    value = await input();
+  } catch (e) {
+    if (e instanceof Invalid) {
+      readLog(route, "invalid");
+      ctx.fail("invalid", e.message, e.field);
+    }
     throw e;
   }
-  if (!(await copyReady(ctx.db))) { readLog(route, "empty"); return { stop: { mode: MODE, available: false, empty: true, reason: EMPTY_COPY } }; }
+  if (!(await copyReady(ctx.db))) {
+    readLog(route, "empty");
+    return { stop: { mode: MODE, available: false, empty: true, reason: EMPTY_COPY } };
+  }
   return { value };
 }
 
-const answerOf = (r) => ({ running: r.running, total: r.total, asked: r.asked });
-const notHeld = (route) => { readLog(route, "not-found"); return { mode: MODE, available: false, reason: NOT_HELD }; };
-const timed = async (fn) => { const t = performance.now(); const out = await fn(); return [out, performance.now() - t]; };
+const answerOf = r => ({ running: r.running, total: r.total, asked: r.asked });
+const notHeld = route => {
+  readLog(route, "not-found");
+  return { mode: MODE, available: false, reason: NOT_HELD };
+};
+const timed = async fn => {
+  const t = performance.now();
+  const out = await fn();
+  return [out, performance.now() - t];
+};
 
 /* The doubles routes: the gate of `gate` with the log lines of doubles.mjs; `by` is the signed-in person's id (null for the app's own token). */
 async function doublesGate(ctx, route, input) {
   await caller(ctx);
   let value;
-  try { value = await input(); } catch (e) {
-    if (e instanceof Invalid) { doublesLog(route, "invalid"); ctx.fail("invalid", e.message, e.field); }
+  try {
+    value = await input();
+  } catch (e) {
+    if (e instanceof Invalid) {
+      doublesLog(route, "invalid");
+      ctx.fail("invalid", e.message, e.field);
+    }
     throw e;
   }
-  if (!(await copyReady(ctx.db))) { doublesLog(route, "empty"); return { stop: { mode: MODE, available: false, empty: true, reason: EMPTY_COPY } }; }
+  if (!(await copyReady(ctx.db))) {
+    doublesLog(route, "empty");
+    return { stop: { mode: MODE, available: false, empty: true, reason: EMPTY_COPY } };
+  }
   return { value, by: (await resolveCaller(ctx)).userId ?? null };
 }
 const doublesRoutes = [
   {
-    method: "POST", path: `${BASE}/doubles/check`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/doubles/check`,
+    handler: async ctx => {
       const g = await doublesGate(ctx, "check", async () => parseCheck(await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await checkPeople(ctx.db, g.value.people, g.by)) };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/doubles`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/doubles`,
+    handler: async ctx => {
       const g = await doublesGate(ctx, "list", async () => parseList(await ctx.readJson()));
       return g.stop ?? { mode: MODE, available: true, ...(await listPairs(ctx.db, g.value)) };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/doubles/decide`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/doubles/decide`,
+    handler: async ctx => {
       const g = await doublesGate(ctx, "decide", async () => parseDecide(await ctx.readJson()));
       if (g.stop) return g.stop;
-      try { return { mode: MODE, available: true, ...(await decidePair(ctx.db, g.value.pair, g.value.decision, g.by)) }; } catch (e) {
+      try {
+        return { mode: MODE, available: true, ...(await decidePair(ctx.db, g.value.pair, g.value.decision, g.by)) };
+      } catch (e) {
         if (e instanceof NotPending) ctx.fail("not-found", e.message, "pair");
         if (e instanceof Conflict) ctx.fail("conflict", e.message, "decision");
         throw e;
       }
-    },
-  },
+    }
+  }
 ];
 
 export const routes = [
   ...doublesRoutes,
   {
-    method: "GET", path: BASE,
-    handler: async (ctx) => {
+    method: "GET",
+    path: BASE,
+    handler: async ctx => {
       const g = await gate(ctx, "status", () => true);
       if (g.stop) return g.stop;
       const [[s, logos], ms] = await timed(() => Promise.all([readStatus(ctx.db), readLogoCounts(ctx.db)]));
       readLog("status", "ok", { ms, candidate: s.counts.candidate, resource: s.counts.resource });
       return { mode: MODE, available: true, crm: wiredCrmExecute() ? "wired" : "not-wired", ...s, logos };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/people`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/people`,
+    handler: async ctx => {
       const g = await gate(ctx, "people", async () => parsePeople(await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readPeople(ctx.db, g.value));
       readLog("people", "ok", { ms, total: r.total, returned: r.people.length, words: g.value.words.length });
       return { mode: MODE, available: true, ...r };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/person`,
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/person`,
+    handler: async ctx => {
       const g = await gate(ctx, "person", () => parsePersonId(ctx.query.get("id")));
       if (g.stop) return g.stop;
-      const [[r, ms], photos] = await Promise.all([timed(() => readPerson(ctx.db, g.value)), photoStamps(ctx.db)]); /* the set: kept a minute (person-photos.mjs) */
+      const [[r, ms], photos] = await Promise.all([
+        timed(() => readPerson(ctx.db, g.value)),
+        photoStamps(ctx.db)
+      ]); /* the set: kept a minute (person-photos.mjs) */
       if (!r) return notHeld("person");
       r.person.photo = photos.get(r.person.id) ?? null; /* lane person-photos: the stamp of a kept picture, or null */
       readLog("person", "ok", { ms, history: r.history.length });
       return { mode: MODE, available: true, ...r };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/clients`,
-    handler: async (ctx) => {
-      const g = await gate(ctx, "clients", async () => { const b = await ctx.readJson(); return clientsRest(b, parseClients(b)); }); /* rest: true = every line after the first page, one request */
+    method: "POST",
+    path: `${BASE}/clients`,
+    handler: async ctx => {
+      const g = await gate(ctx, "clients", async () => {
+        const b = await ctx.readJson();
+        return clientsRest(b, parseClients(b));
+      }); /* rest: true = every line after the first page, one request */
       if (g.stop) return g.stop;
-      const [r, ms] = await timed(async () => { const page = await readClients(ctx.db, g.value); return { ...page, clients: await markLogos(ctx.db, page.clients) }; });
+      const [r, ms] = await timed(async () => {
+        const page = await readClients(ctx.db, g.value);
+        return { ...page, clients: await markLogos(ctx.db, page.clients) };
+      });
       readLog("clients", "ok", { ms, total: r.total, returned: r.clients.length });
       return { mode: MODE, available: true, ...r };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/requests`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/requests`,
+    handler: async ctx => {
       const g = await gate(ctx, "requests", async () => parseOpenRequests(await ctx.readJson()));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readOpenRequests(ctx.db, g.value));
       readLog("requests", "ok", { ms, total: r.total, returned: r.requests.length, words: g.value.words.length });
       return { mode: MODE, available: true, ...r };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/request`,
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/request`,
+    handler: async ctx => {
       const g = await gate(ctx, "request", () => parseRequestId(ctx.query));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(() => readOneRequest(ctx.db, g.value));
-      if (!r) { readLog("request", "not-found"); ctx.fail("not-found", "The copy does not hold this request", "id"); }
+      if (!r) {
+        readLog("request", "not-found");
+        ctx.fail("not-found", "The copy does not hold this request", "id");
+      }
       readLog("request", "ok", { ms, proposals: r.request.proposals });
       return { mode: MODE, available: true, ...r };
-    },
+    }
   },
   {
-    method: "POST", path: `${BASE}/logos`,
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/logos`,
+    handler: async ctx => {
       const g = await gate(ctx, "logos", async () => {
         const b = await ctx.readJson();
         if (b === null || typeof b !== "object" || Array.isArray(b)) throw new Invalid(null, "the body is an object");
-        if (b.stop !== undefined && b.stop !== null && typeof b.stop !== "boolean") throw new Invalid("stop", "stop is true or false");
+        if (b.stop !== undefined && b.stop !== null && typeof b.stop !== "boolean")
+          throw new Invalid("stop", "stop is true or false");
         return { stop: b.stop === true };
       });
       if (g.stop) return g.stop;
       if (g.value.stop) {
         const { stopping } = stopReading(ctx.db);
-        return { mode: MODE, available: true, started: false, reason: stopping ? "stop-requested" : "not-running", ...answerOf(readingState(ctx.db)) };
+        return {
+          mode: MODE,
+          available: true,
+          started: false,
+          reason: stopping ? "stop-requested" : "not-running",
+          ...answerOf(readingState(ctx.db))
+        };
       }
       const r = await startReading(ctx.db, { read: logoReader(realLogoReader) });
       return { mode: MODE, available: true, started: r.started, reason: r.reason, ...answerOf(r) };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/logo`, /* the kept picture of one client: ONE statement; none kept: 404 */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/logo` /* the kept picture of one client: ONE statement; none kept: 404 */,
+    handler: async ctx => {
       await caller(ctx);
       const id = parseClientId(ctx.query.get("client"));
-      if (!id) { logoLog("logo", "invalid"); ctx.fail("invalid", "client is company:<number>", "client"); }
+      if (!id) {
+        logoLog("logo", "invalid");
+        ctx.fail("invalid", "client is company:<number>", "client");
+      }
       const t = performance.now();
       const pic = await readClientLogo(ctx.db, id);
-      if (!pic) { logoLog("logo", "not-found"); ctx.fail("not-found", "no logo is kept for this client", "client"); }
+      if (!pic) {
+        logoLog("logo", "not-found");
+        ctx.fail("not-found", "no logo is kept for this client", "client");
+      }
       logoLog("logo", "ok", { ms: performance.now() - t, size: pic.body.length });
       sendLogo(ctx, pic);
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/person/files`, /* a person's files, newest first: ONE statement (person-files.mjs) */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/person/files` /* a person's files, newest first: ONE statement (person-files.mjs) */,
+    handler: async ctx => {
       await caller(ctx);
       const person = parsePersonOfFiles(ctx.query.get("person"));
-      if (!person) { filesLog("files", "invalid"); ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person"); }
+      if (!person) {
+        filesLog("files", "invalid");
+        ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person");
+      }
       const [files, ms] = await timed(() => listPersonFiles(ctx.db, person));
       filesLog("files", "ok", { ms, total: files.length });
       return { files };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/person/file`, /* one kept file: its bytes, ONE statement (person-files.mjs) */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/person/file` /* one kept file: its bytes, ONE statement (person-files.mjs) */,
+    handler: async ctx => {
       await caller(ctx);
       const id = parseFileId(ctx.query.get("id"));
-      if (!id) { filesLog("file", "invalid"); ctx.fail("invalid", "id is the 16 hex characters of a kept file", "id"); }
+      if (!id) {
+        filesLog("file", "invalid");
+        ctx.fail("invalid", "id is the 16 hex characters of a kept file", "id");
+      }
       const [file, ms] = await timed(async () => readPersonFile(ctx.db, id));
-      if (!file) { filesLog("file", "not-found"); ctx.fail("not-found", "no file is kept under this id", "id"); }
-      if (file.broken) { filesLog("file", "broken"); ctx.fail("internal", "the kept file cannot be read back whole", "id"); }
+      if (!file) {
+        filesLog("file", "not-found");
+        ctx.fail("not-found", "no file is kept under this id", "id");
+      }
+      if (file.broken) {
+        filesLog("file", "broken");
+        ctx.fail("internal", "the kept file cannot be read back whole", "id");
+      }
       filesLog("file", "ok", { ms, size: file.body.length });
       sendPersonFile(ctx, file);
-    },
+    }
   },
   {
     /* A POST, not a GET: it may call the file parser service (an outside call) and keep its answer, which a page of another site
        must not be able to trigger with a person's cookie (a GET is outside the origin rule of identity/gate.mjs). Body { id }. */
-    method: "POST", path: `${BASE}/person/file/text`, /* a kept file's text: the kept one (ONE statement), else read by the file parser service and kept (person-file-text.mjs) */
-    handler: async (ctx) => {
+    method: "POST",
+    path: `${BASE}/person/file/text` /* a kept file's text: the kept one (ONE statement), else read by the file parser service and kept (person-file-text.mjs) */,
+    handler: async ctx => {
       await caller(ctx);
       const id = parseFileId((await ctx.readJson())?.id);
-      if (!id) { textLog("invalid"); ctx.fail("invalid", "id is the 16 hex characters of a kept file", "id"); }
-      const [r, ms] = await timed(() => fileText(ctx.db, id, { parse: (file) => parseFile(file), ready: parserReady() }));
-      if (r.refused === "broken") { textLog("broken"); ctx.fail("internal", "the kept file cannot be read back whole", "id"); }
-      if (r.refused) { textLog(r.refused); ctx.fail("not-found", "no file is kept under this id", "id"); } /* a hidden file is refused as an unknown one */
+      if (!id) {
+        textLog("invalid");
+        ctx.fail("invalid", "id is the 16 hex characters of a kept file", "id");
+      }
+      const [r, ms] = await timed(() => fileText(ctx.db, id, { parse: file => parseFile(file), ready: parserReady() }));
+      if (r.refused === "broken") {
+        textLog("broken");
+        ctx.fail("internal", "the kept file cannot be read back whole", "id");
+      }
+      if (r.refused) {
+        textLog(r.refused);
+        ctx.fail("not-found", "no file is kept under this id", "id");
+      } /* a hidden file is refused as an unknown one */
       textLog(r.code, { ms, ...r.counts });
       return r.answer;
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/person/cv`, /* a person's CV records, read from their shown files: ONE statement by keys (person-cv.mjs) */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/person/cv` /* a person's CV records, read from their shown files: ONE statement by keys (person-cv.mjs) */,
+    handler: async ctx => {
       await caller(ctx);
       const person = parseCvPerson(ctx.query.get("person"));
-      if (!person) { cvLog("invalid"); ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person"); }
+      if (!person) {
+        cvLog("invalid");
+        ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person");
+      }
       const [records, ms] = await timed(() => readPersonCv(ctx.db, person));
-      cvLog(records.length ? "ok" : "none", { ms, records: records.length, experiences: records.reduce((n, r) => n + r.experiences.length, 0) });
+      cvLog(records.length ? "ok" : "none", {
+        ms,
+        records: records.length,
+        experiences: records.reduce((n, r) => n + r.experiences.length, 0)
+      });
       return { records };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/person/photo`, /* a person's kept picture: its bytes, ONE statement (person-photos.mjs) */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/person/photo` /* a person's kept picture: its bytes, ONE statement (person-photos.mjs) */,
+    handler: async ctx => {
       await caller(ctx);
       const person = parsePhotoPerson(ctx.query.get("person"));
-      if (!person) { photosLog("photo", "invalid"); ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person"); }
+      if (!person) {
+        photosLog("photo", "invalid");
+        ctx.fail("invalid", "person is candidate:<number> or resource:<number>", "person");
+      }
       const [pic, ms] = await timed(async () => readPersonPhoto(ctx.db, person));
-      if (!pic) { photosLog("photo", "not-found"); ctx.fail("not-found", "no picture is kept for this person", "person"); }
-      if (pic.broken) { photosLog("photo", "broken"); ctx.fail("internal", "the kept picture cannot be read back whole", "person"); }
+      if (!pic) {
+        photosLog("photo", "not-found");
+        ctx.fail("not-found", "no picture is kept for this person", "person");
+      }
+      if (pic.broken) {
+        photosLog("photo", "broken");
+        ctx.fail("internal", "the kept picture cannot be read back whole", "person");
+      }
       photosLog("photo", "ok", { ms, size: pic.body.length });
       sendPersonPhoto(ctx, pic);
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/team`, /* the firm's members and their teams from the copy: ONE statement (crm-copy/team.mjs) */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/team` /* the firm's members and their teams from the copy: ONE statement (crm-copy/team.mjs) */,
+    handler: async ctx => {
       const g = await gate(ctx, "team", () => null);
       if (g.stop) return g.stop;
       const c = await resolveCaller(ctx); /* the session's email marks `me`; a query or a body never does */
       const [r, ms] = await timed(() => readCopyTeam(ctx.db, { callerEmail: c.via === "session" ? c.email : null }));
       teamLog(r.total ? "ok" : "empty", { ms, total: r.total, teams: r.teams.length });
       return r;
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/logos/kept`, /* which clients have a kept picture: ONE statement */
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/logos/kept` /* which clients have a kept picture: ONE statement */,
+    handler: async ctx => {
       await caller(ctx);
       const [kept, ms] = await timed(() => readKeptLogos(ctx.db));
       logoLog("kept", "ok", { ms, total: kept.length });
       return { mode: MODE, available: true, kept };
-    },
+    }
   },
   {
-    method: "GET", path: `${BASE}/client`,
-    handler: async (ctx) => {
+    method: "GET",
+    path: `${BASE}/client`,
+    handler: async ctx => {
       const g = await gate(ctx, "client", () => parseClientKey(ctx.query));
       if (g.stop) return g.stop;
       const [r, ms] = await timed(async () => {
         const found = await findClient(ctx.db, g.value);
         if (!found) return null;
-        const syncedAt = (await ctx.db.query("select max(ended_at) as at from crm_sync_run where state = 'done'")).rows[0].at;
+        const syncedAt = (await ctx.db.query("select max(ended_at) as at from crm_sync_run where state = 'done'"))
+          .rows[0].at;
         if (found.pick) return { syncedAt, client: null, matches: found.pick, ...emptyParts(), pick: true };
         return { syncedAt, ...(await readClient(ctx.db, found.row)) };
       });
       if (!r) return notHeld("client");
       const { pick, ...answer } = r;
-      readLog("client", pick ? "pick" : "ok", pick ? { ms, matches: r.matches.length } : { ms, contacts: r.contacts.length, needs: r.needs.length, proposals: r.proposals.total, activity: r.activity.total });
+      readLog(
+        "client",
+        pick ? "pick" : "ok",
+        pick
+          ? { ms, matches: r.matches.length }
+          : {
+              ms,
+              contacts: r.contacts.length,
+              needs: r.needs.length,
+              proposals: r.proposals.total,
+              activity: r.activity.total
+            }
+      );
       return { mode: MODE, available: true, ...answer };
-    },
+    }
   },
-  ...[["proposals", readProposals, 200], ["activity", readActivity, 100]].map(([part, read, dflt]) => ({
-    method: "GET", path: `${BASE}/client/${part}`,
-    handler: async (ctx) => {
+  ...[
+    ["proposals", readProposals, 200],
+    ["activity", readActivity, 100]
+  ].map(([part, read, dflt]) => ({
+    method: "GET",
+    path: `${BASE}/client/${part}`,
+    handler: async ctx => {
       const route = `client-${part}`;
       const g = await gate(ctx, route, () => parsePart(ctx.query, dflt));
       if (g.stop) return g.stop;
-      const [{ rows: [held] }] = await Promise.all([ctx.db.query("select 1 as x from crm_company where crm_id = $1", [g.value.id])]);
+      const [
+        {
+          rows: [held]
+        }
+      ] = await Promise.all([ctx.db.query("select 1 as x from crm_company where crm_id = $1", [g.value.id])]);
       if (!held) return notHeld(route);
       const [r, ms] = await timed(() => read(ctx.db, g.value.id, g.value.offset, g.value.limit));
       readLog(route, "ok", { ms, total: r.total, returned: r.rows.length });
       return r;
-    },
-  })),
+    }
+  }))
 ];

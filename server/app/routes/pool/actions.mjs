@@ -17,5 +17,5 @@ export const routes = [
   actionRoute("undo-person-merge", async (tx, args) => {
     const out = await undoPersonMerge(tx, args);
     return { changes: out.changes, undoId: null, event: { record: "person-merge", id: args.input.personMergeId } };
-  }),
+  })
 ];

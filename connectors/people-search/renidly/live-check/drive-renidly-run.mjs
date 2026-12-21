@@ -17,8 +17,11 @@ console.log(`page 1: ${p1.people.length} people, next ${p1.next}`);
 if (p1.next) {
   const p2 = await c.search({ ...ask, page: p1.next });
   shaped("search", p2);
-  const one = new Set(p1.people.map((p) => p.id));
-  check("page 2 takes nobody of page 1", p2.people.every((p) => !one.has(p.id)));
+  const one = new Set(p1.people.map(p => p.id));
+  check(
+    "page 2 takes nobody of page 1",
+    p2.people.every(p => !one.has(p.id))
+  );
   console.log(`page 2: ${p2.people.length} people, next ${p2.next}`);
 }
 if (process.env.SECTIONS !== "0") {
@@ -27,7 +30,9 @@ if (process.env.SECTIONS !== "0") {
     try {
       const r = await c.search({ sections: { [s]: [firsts[s].value] } });
       check(`section ${s} (${firsts[s].label}): "${firsts[s].value}" answers people`, r.people.length > 0, "nobody");
-    } catch (e) { check(`section ${s} (${firsts[s].label})`, false, `${e.code}: ${e.message}`); }
+    } catch (e) {
+      check(`section ${s} (${firsts[s].label})`, false, `${e.code}: ${e.message}`);
+    }
   }
 }
 end();

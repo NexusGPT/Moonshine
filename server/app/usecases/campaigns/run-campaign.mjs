@@ -25,7 +25,10 @@ async function announce({ db, publish, campaignId, runId }) {
     const { rows } = await db.query("select new_people, failure_reason from campaign_run where id = $1", [runId]);
     const r = rows[0];
     for (const memberId of await campaignMemberIds(db, campaignId)) {
-      publish(memberId, { event: "campaign-run.finished", payload: { campaignId, runId, newPeople: r.newPeople, failed: r.failureReason !== null } });
+      publish(memberId, {
+        event: "campaign-run.finished",
+        payload: { campaignId, runId, newPeople: r.newPeople, failed: r.failureReason !== null }
+      });
     }
   } catch (e) {
     console.error(`${LOG} run ${runId}: the finished event was not published: ${e?.message ?? e}`);
@@ -39,7 +42,11 @@ async function finishNeedRun({ db, campaign, runId, jobId, publish }) {
     await takeNeedPeople(db, { campaignId: campaign.id, needId: campaign.needId, runId });
   } catch (e) {
     console.error(`${LOG} run ${runId}: the people were not taken in: ${e?.stack ?? e}`);
-    try { await failRun(db, runId, e?.message); } catch (e2) { console.error(`${LOG} run ${runId}: the failure was not written: ${e2?.message ?? e2}`); }
+    try {
+      await failRun(db, runId, e?.message);
+    } catch (e2) {
+      console.error(`${LOG} run ${runId}: the failure was not written: ${e2?.message ?? e2}`);
+    }
   }
   await announce({ db, publish, campaignId: campaign.id, runId });
 }
@@ -57,12 +64,26 @@ export async function runCampaign({ db, campaign, now, manual, publish, steps })
     if (out.created) await announce({ db, publish, campaignId: campaign.id, runId: out.runId });
     return { created: out.created, runId: out.runId, done: Promise.resolve() };
   }
-  const opened = await openRun(db, { campaignId: campaign.id, day, at, asked: ASKED_NEED, manual, sample: Boolean(steps.sample) });
+  const opened = await openRun(db, {
+    campaignId: campaign.id,
+    day,
+    at,
+    asked: ASKED_NEED,
+    manual,
+    sample: Boolean(steps.sample)
+  });
   if (!opened.created) return { created: false, runId: opened.runId, done: Promise.resolve() };
   const runId = opened.runId;
   let jobId;
   try {
-    const result = await startSearchJob({ db, memberId: campaign.ownerMemberId, input: { needId: campaign.needId }, publish, steps, now: () => now });
+    const result = await startSearchJob({
+      db,
+      memberId: campaign.ownerMemberId,
+      input: { needId: campaign.needId },
+      publish,
+      steps,
+      now: () => now
+    });
     jobId = result.changes[0].id;
   } catch (e) {
     console.error(`${LOG} run ${runId}: the search did not start: ${e?.message ?? e}`);

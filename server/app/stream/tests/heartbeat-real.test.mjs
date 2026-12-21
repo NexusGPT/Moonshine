@@ -18,11 +18,13 @@ test("the real stream sends a heartbeat every 15 s", { timeout: 45_000 }, async 
   const t0 = performance.now();
   const s = await openStream(srv.base, { person: "person-hana", sid: "sid-heartbeat-real" });
   try {
-    const first = await s.next((f) => f.data?.event === "heartbeat", 17_000);
-    const second = await s.next((f) => f.data?.event === "heartbeat" && f !== first, 17_000, s.frames.indexOf(first) + 1);
+    const first = await s.next(f => f.data?.event === "heartbeat", 17_000);
+    const second = await s.next(f => f.data?.event === "heartbeat" && f !== first, 17_000, s.frames.indexOf(first) + 1);
     const g1 = first.atMs - t0;
     const g2 = second.atMs - first.atMs;
-    console.log(`[measure] real heartbeat: first ${g1.toFixed(0)} ms after connect, second ${g2.toFixed(0)} ms after the first`);
+    console.log(
+      `[measure] real heartbeat: first ${g1.toFixed(0)} ms after connect, second ${g2.toFixed(0)} ms after the first`
+    );
     for (const g of [g1, g2]) assert.ok(g >= 14_500 && g <= 15_500, `gap ${g} ms`);
     for (const b of [first, second]) {
       assert.ok(streamEventSchema.safeParse(b.data).success);

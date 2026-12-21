@@ -23,24 +23,41 @@ const LOG = "[app:search-job]";
 /** The evaluation of a profile the judge could not score. */
 export function notScoredEvaluation(criteria, reason) {
   return {
-    marks: criteria.map((c) => ({ criterionId: c.id, status: "not stated", profileLine: null })),
+    marks: criteria.map(c => ({ criterionId: c.id, status: "not stated", profileLine: null })),
     traits: [],
-    factorMarks: FACTORS.map((factor) => ({ factor, mark: null, basisLine: null })),
-    reasonLine: `${NOT_SCORED_PREFIX}${String(reason).slice(0, 300)}`,
+    factorMarks: FACTORS.map(factor => ({ factor, mark: null, basisLine: null })),
+    reasonLine: `${NOT_SCORED_PREFIX}${String(reason).slice(0, 300)}`
   };
 }
 
 /** The ranking part's verdict on one judged person: { ruledOut } or { score } (score null: no factor mark). */
 export function decide({ ctx, person, evaluation, viewerMemberId, now }) {
   const { ranked, ruledOut } = rankNeed({
-    people: [{ id: person.id, experiences: person.experiences ?? [], notice: person.notice ?? null, marks: evaluation.marks, factorMarks: evaluation.factorMarks, messages: [] }],
-    criteria: ctx.criteria, factorLevels: ctx.factorLevels, clients: ctx.clients, broughtBack: ctx.broughtBack,
-    viewerMemberId, now: now.toISOString(), timeZone: TIME_ZONE,
+    people: [
+      {
+        id: person.id,
+        experiences: person.experiences ?? [],
+        notice: person.notice ?? null,
+        marks: evaluation.marks,
+        factorMarks: evaluation.factorMarks,
+        messages: []
+      }
+    ],
+    criteria: ctx.criteria,
+    factorLevels: ctx.factorLevels,
+    clients: ctx.clients,
+    broughtBack: ctx.broughtBack,
+    viewerMemberId,
+    now: now.toISOString(),
+    timeZone: TIME_ZONE
   });
   if (ruledOut.length) return { ruledOut: { rule: ruledOut[0].rule, reason: ruledOut[0].reason }, score: null };
   const r = ranked[0];
   if (r.score === null) return { ruledOut: null, score: null };
-  return { ruledOut: null, score: { value: r.score, factors: r.factors.map((f) => ({ factor: f.factor, weight: f.weight })) } };
+  return {
+    ruledOut: null,
+    score: { value: r.score, factors: r.factors.map(f => ({ factor: f.factor, weight: f.weight })) }
+  };
 }
 
 /**
@@ -51,7 +68,12 @@ export function createSteps({ runStep, findPeople = samplePeople, now = () => ne
     sample: true,
     prepare: ({ db, job }) => loadNeedContext(db, job.needId),
     findProfiles: ({ db, ctx }) => findPeople({ db, unit: ctx.unit, now }),
-    alreadyWritten: ({ db, job, profiles }) => heldPersonIds(db, job.needId, profiles.map((p) => p.key)),
+    alreadyWritten: ({ db, job, profiles }) =>
+      heldPersonIds(
+        db,
+        job.needId,
+        profiles.map(p => p.key)
+      ),
     processProfile: async ({ db, job, ctx, profile, publish }) => {
       const at = now();
       let evaluation;
@@ -64,16 +86,30 @@ export function createSteps({ runStep, findPeople = samplePeople, now = () => ne
         evaluation = notScoredEvaluation(ctx.criteria, e.message);
         outcome = "failed";
       }
-      const verdict = outcome === "failed" ? { ruledOut: null, score: null } : decide({ ctx, person: profile.person, evaluation, viewerMemberId: job.startedBy, now: at });
-      const res = await writePerson({ db, needId: job.needId, profile, evaluation, score: verdict.score, ruledOut: verdict.ruledOut, now: at });
+      const verdict =
+        outcome === "failed"
+          ? { ruledOut: null, score: null }
+          : decide({ ctx, person: profile.person, evaluation, viewerMemberId: job.startedBy, now: at });
+      const res = await writePerson({
+        db,
+        needId: job.needId,
+        profile,
+        evaluation,
+        score: verdict.score,
+        ruledOut: verdict.ruledOut,
+        now: at
+      });
       if (!res.written) return { outcome: "already-held" };
       try {
-        publish(job.startedBy, { event: "record.changed", payload: { record: "evaluation", id: res.evaluationId, screens: PEOPLE_SCREENS } });
+        publish(job.startedBy, {
+          event: "record.changed",
+          payload: { record: "evaluation", id: res.evaluationId, screens: PEOPLE_SCREENS }
+        });
       } catch (e) {
         console.error(`${LOG} job ${job.id}: the event for ${profile.key} was not published: ${e.message}`);
       }
       return { outcome: outcome === "failed" ? "failed" : verdict.ruledOut ? "ruled-out" : "scored" };
-    },
+    }
   };
 }
 

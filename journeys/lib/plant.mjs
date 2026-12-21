@@ -16,7 +16,7 @@ import { pgModule } from "./scratch-db.mjs";
 import { REPO } from "./repo-copy.mjs";
 
 const NAME = /^[a-z_][a-z0-9_]*$/;
-const ident = (n) => {
+const ident = n => {
   if (!NAME.test(n)) throw new Error(`plant: "${n}" is not a plain table or column name`);
   return n;
 };
@@ -33,19 +33,44 @@ export const ROSTER_FILE = path.join(REPO, "sample", "roster.json");
        store.js included; a version written as a number is that number, as DATA_VERSION is DATA_VERSION, as XV is XV,
        and an absent one is 1 (store.js get: version == null -> 1).
    A key read at two different versions is ambiguous: plant.doc refuses it, naming the places. */
-const walkJs = (dir) => (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkJs(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : [])) : []);
+const walkJs = dir =>
+  existsSync(dir)
+    ? readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+        e.isDirectory() ? walkJs(path.join(dir, e.name)) : e.name.endsWith(".js") ? [path.join(dir, e.name)] : []
+      )
+    : [];
 
 /** The top-level arguments of the call whose "(" is at `open` in `text`. */
 function callArgs(text, open) {
   const args = [];
-  let depth = 0, start = open + 1, quote = null;
+  let depth = 0,
+    start = open + 1,
+    quote = null;
   for (let i = open; i < text.length; i += 1) {
     const c = text[i];
-    if (quote) { if (c === "\\") { i += 1; continue; } if (c === quote) quote = null; continue; }
-    if (c === '"' || c === "'" || c === "`") { quote = c; continue; }
+    if (quote) {
+      if (c === "\\") {
+        i += 1;
+        continue;
+      }
+      if (c === quote) quote = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === "`") {
+      quote = c;
+      continue;
+    }
     if (c === "(" || c === "[" || c === "{") depth += 1;
-    else if (c === ")" || c === "]" || c === "}") { depth -= 1; if (depth === 0) { args.push(text.slice(start, i).trim()); return args; } }
-    else if (c === "," && depth === 1) { args.push(text.slice(start, i).trim()); start = i + 1; }
+    else if (c === ")" || c === "]" || c === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        args.push(text.slice(start, i).trim());
+        return args;
+      }
+    } else if (c === "," && depth === 1) {
+      args.push(text.slice(start, i).trim());
+      start = i + 1;
+    }
   }
   return args;
 }
@@ -58,7 +83,8 @@ export function pageVersions(root = REPO) {
   const dataVersion = Number(dv[1]);
   const kit = readFileSync(path.join(pub, "ui", "data.js"), "utf8");
   const xv = /\bXV\s*=\s*"([^"]*)"\s*\+\s*\(window\.DATA_VERSION\s*\|\|\s*\d+\)/.exec(kit);
-  const keepDef = /\bkeep\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*\)\s*=>\s*\w+\.get\(\s*"([^"]*)"\s*\+\s*\1\s*,\s*\w+\s*,\s*XV\s*\)/.exec(kit);
+  const keepDef =
+    /\bkeep\s*=\s*\(\s*(\w+)\s*,\s*\w+\s*\)\s*=>\s*\w+\.get\(\s*"([^"]*)"\s*\+\s*\1\s*,\s*\w+\s*,\s*XV\s*\)/.exec(kit);
   const XV = xv ? `${xv[1]}${dataVersion}` : null;
   const seen = new Map(); // key -> Map(version -> [places])
   const note = (key, version, place) => {
@@ -71,7 +97,7 @@ export function pageVersions(root = REPO) {
   // a get with no version argument: the store's default 1, but only when no other place states the version (a later
   // get of a key already read returns the copy that first read made, whatever version it names: store.js get)
   const NONE = "(no version stated)";
-  const valueOf = (expr) => {
+  const valueOf = expr => {
     if (expr === undefined || expr === "") return NONE;
     if (/^\d+$/.test(expr)) return Number(expr);
     if (expr === "XV" && XV) return XV;
@@ -83,19 +109,28 @@ export function pageVersions(root = REPO) {
      evaluated here and stays "unknown". */
   const seeds = new Map(); // key -> [{ kind: "object"|"list"|"unknown", shape?, place }]
   const seedOf = (key, expr, place) => {
-    let kind = "unknown", shape;
+    let kind = "unknown",
+      shape;
     if (expr) {
       try {
         let v = vm.runInNewContext(`(${expr})`, {}, { timeout: 200 });
         if (typeof v === "function") v = v();
         if (Array.isArray(v)) kind = "list";
-        else if (v && typeof v === "object") { kind = "object"; shape = JSON.parse(JSON.stringify(v)); }
-      } catch { kind = "unknown"; }
+        else if (v && typeof v === "object") {
+          kind = "object";
+          shape = JSON.parse(JSON.stringify(v));
+        }
+      } catch {
+        kind = "unknown";
+      }
     }
     (seeds.get(key) ?? seeds.set(key, []).get(key)).push({ kind, shape, place });
   };
   if (XV && keepDef) {
-    kit.split("\n").forEach((l, i) => { for (const m of l.matchAll(/\bkeep\(\s*"([a-z0-9._-]+)"/g)) note(`${keepDef[2]}${m[1]}`, XV, `public/app/ui/data.js:${i + 1}`); });
+    kit.split("\n").forEach((l, i) => {
+      for (const m of l.matchAll(/\bkeep\(\s*"([a-z0-9._-]+)"/g))
+        note(`${keepDef[2]}${m[1]}`, XV, `public/app/ui/data.js:${i + 1}`);
+    });
     for (const m of kit.matchAll(/\bkeep\(\s*"([a-z0-9._-]+)"/g)) {
       const args = callArgs(kit, m.index + "keep".length);
       seedOf(`${keepDef[2]}${m[1]}`, args[1], `public/app/ui/data.js:${kit.slice(0, m.index).split("\n").length}`);
@@ -103,8 +138,13 @@ export function pageVersions(root = REPO) {
   }
   for (const f of walkJs(pub)) {
     const text = readFileSync(f, "utf8");
-    const consts = new Map([...text.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*"([a-z0-9._-]+)"/g)].map((m) => [m[1], m[2]]));
-    const re = path.basename(f) === "store.js" ? /(?:\b(?:AppStore|ST|STO)\.get|(?<![.\w])get)\(/g : /\b(?:AppStore|ST|STO)\.get\(/g;
+    const consts = new Map(
+      [...text.matchAll(/const\s+([A-Z_][A-Z0-9_]*)\s*=\s*"([a-z0-9._-]+)"/g)].map(m => [m[1], m[2]])
+    );
+    const re =
+      path.basename(f) === "store.js"
+        ? /(?:\b(?:AppStore|ST|STO)\.get|(?<![.\w])get)\(/g
+        : /\b(?:AppStore|ST|STO)\.get\(/g;
     for (const m of text.matchAll(re)) {
       const open = m.index + m[0].length - 1;
       const args = callArgs(text, open);
@@ -119,21 +159,29 @@ export function pageVersions(root = REPO) {
   const problems = new Map();
   for (const [k, m] of seen) {
     let vs = [...m.values()];
-    const stated = vs.filter((v) => v.version !== NONE);
-    vs = stated.length ? stated : [{ version: 1, places: vs.flatMap((v) => v.places) }];
+    const stated = vs.filter(v => v.version !== NONE);
+    vs = stated.length ? stated : [{ version: 1, places: vs.flatMap(v => v.places) }];
     if (vs.length === 1 && typeof vs[0].version !== "object") versions.set(k, vs[0].version);
-    else problems.set(k, vs.map((v) => `${JSON.stringify(v.version)} at ${v.places.join(", ")}`).join("; "));
+    else problems.set(k, vs.map(v => `${JSON.stringify(v.version)} at ${v.places.join(", ")}`).join("; "));
   }
   /* The kind of a key's document: "object" (its shape: the parts of every object seed, merged), "list", or "unknown"
      (no seed evaluable, or seeds of different kinds). */
-  const shapeOf = (k) => {
-    const ss = (seeds.get(k) ?? []).filter((s) => s.kind !== "unknown");
-    if (!ss.length) return { kind: "unknown", places: (seeds.get(k) ?? []).map((s) => s.place) };
-    if (ss.every((s) => s.kind === "list")) return { kind: "list", places: ss.map((s) => s.place) };
-    if (ss.every((s) => s.kind === "object")) return { kind: "object", shape: Object.assign({}, ...ss.map((s) => s.shape)), places: ss.map((s) => s.place) };
-    return { kind: "unknown", places: ss.map((s) => s.place) };
+  const shapeOf = k => {
+    const ss = (seeds.get(k) ?? []).filter(s => s.kind !== "unknown");
+    if (!ss.length) return { kind: "unknown", places: (seeds.get(k) ?? []).map(s => s.place) };
+    if (ss.every(s => s.kind === "list")) return { kind: "list", places: ss.map(s => s.place) };
+    if (ss.every(s => s.kind === "object"))
+      return { kind: "object", shape: Object.assign({}, ...ss.map(s => s.shape)), places: ss.map(s => s.place) };
+    return { kind: "unknown", places: ss.map(s => s.place) };
   };
-  return { dataVersion, get: (k) => versions.get(k), has: (k) => versions.has(k), problem: (k) => problems.get(k), keys: () => [...versions.keys()].sort(), shapeOf };
+  return {
+    dataVersion,
+    get: k => versions.get(k),
+    has: k => versions.has(k),
+    problem: k => problems.get(k),
+    keys: () => [...versions.keys()].sort(),
+    shapeOf
+  };
 }
 
 /* The people document "data": the page reads it whole (window.DATA of public/app/_data/data.js: note, need, criteria,
@@ -149,8 +197,20 @@ export function pageDataShape(root = REPO) {
   if (!D || typeof D !== "object") throw new Error(`plant: ${path.relative(root, file)} defines no window.DATA`);
   return JSON.parse(JSON.stringify(D));
 }
-export const emptyLike = (v) => (Array.isArray(v) ? [] : v === null ? null : typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, emptyLike(x)]))
-  : typeof v === "string" ? "" : typeof v === "number" ? 0 : typeof v === "boolean" ? false : null);
+export const emptyLike = v =>
+  Array.isArray(v)
+    ? []
+    : v === null
+      ? null
+      : typeof v === "object"
+        ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, emptyLike(x)]))
+        : typeof v === "string"
+          ? ""
+          : typeof v === "number"
+            ? 0
+            : typeof v === "boolean"
+              ? false
+              : null;
 /** The marker a planted document carries to say it is invented (the scan asks for it); the page ignores it. */
 export const DATA_MARKERS = ["invented"];
 let shapeCache = null;
@@ -166,18 +226,24 @@ export function needTemplate(root = REPO) {
 
 let versionsCache = null;
 const versionsNow = () => (versionsCache ??= pageVersions());
-const isEnvelope = (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join(",") === "d,v";
+const isEnvelope = v =>
+  v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).sort().join(",") === "d,v";
 
 export function plantFor(databaseUrl) {
   let client = null;
   const connect = async () => {
-    if (!databaseUrl) throw new Error("plant: no database (JOURNEYS_DATABASE_URL is not set; start the tests with node journeys/run.mjs)");
+    if (!databaseUrl)
+      throw new Error(
+        "plant: no database (JOURNEYS_DATABASE_URL is not set; start the tests with node journeys/run.mjs)"
+      );
     if (!client) {
       const { Client } = pgModule();
       client = new Client({ connectionString: databaseUrl });
       /* a connection the server ends (the runner drops the scratch database at the end) is let go: the next call connects again */
       const own = client;
-      own.on("error", () => { if (client === own) client = null; });
+      own.on("error", () => {
+        if (client === own) client = null;
+      });
       await client.connect();
     }
     return client;
@@ -193,9 +259,11 @@ export function plantFor(databaseUrl) {
       for (const row of rows) {
         const cols = Object.keys(row).map(ident);
         const marks = cols.map((_, i) => `$${i + 1}`);
-        const vals = cols.map((k) => {
+        const vals = cols.map(k => {
           const v = row[k];
-          return v !== null && typeof v === "object" && !(v instanceof Date) && !Buffer.isBuffer(v) ? JSON.stringify(v) : v;
+          return v !== null && typeof v === "object" && !(v instanceof Date) && !Buffer.isBuffer(v)
+            ? JSON.stringify(v)
+            : v;
         });
         await c.query(`insert into ${ident(table)} (${cols.join(", ")}) values (${marks.join(", ")})`, vals);
         n += 1;
@@ -208,7 +276,8 @@ export function plantFor(databaseUrl) {
     async clearClients(names) {
       const c = await connect();
       const ids = "(select crm_id from crm_company where name = any($1::text[]))";
-      for (const t of ["crm_opportunity", "crm_contact", "crm_action"]) await c.query(`delete from ${t} where company_id in ${ids}`, [names]);
+      for (const t of ["crm_opportunity", "crm_contact", "crm_action"])
+        await c.query(`delete from ${t} where company_id in ${ids}`, [names]);
       return (await c.query("delete from crm_company where name = any($1::text[])", [names])).rowCount;
     },
     /** Removes every page document (the keys pageVersions knows) from app_state: a test starts with none of the page
@@ -222,14 +291,29 @@ export function plantFor(databaseUrl) {
         "invented"), every other part present and empty; each planted person with every field of the page's person. */
     async data(parts, updatedBy = "journey-plant") {
       const shape = shapeNow();
-      const unknown = Object.keys(parts ?? {}).filter((k) => !(k in shape) && !DATA_MARKERS.includes(k));
-      if (unknown.length) throw new Error(`plant.data: the page's people document has no part ${unknown.join(", ")} (its parts: ${Object.keys(shape).join(", ")})`);
+      const unknown = Object.keys(parts ?? {}).filter(k => !(k in shape) && !DATA_MARKERS.includes(k));
+      if (unknown.length)
+        throw new Error(
+          `plant.data: the page's people document has no part ${unknown.join(", ")} (its parts: ${Object.keys(shape).join(", ")})`
+        );
       const whole = emptyLike(shape);
       const person = emptyLike(shape.people?.[0] ?? {});
       /* a person as the page's writer stores one: short = the name, initials = the first letters of the first two words,
          upper case (public/app/ui/screen-people.js:709, the person a recruiter adds by hand); the name cell of a table
          draws p.short (screen-need.js:699-701) */
-      const asStored = (p) => ({ ...person, ...p, short: p.short ?? p.name ?? "", initials: p.initials ?? String(p.name ?? "").split(/\s+/).map((w) => w[0] || "").slice(0, 2).join("").toUpperCase() });
+      const asStored = p => ({
+        ...person,
+        ...p,
+        short: p.short ?? p.name ?? "",
+        initials:
+          p.initials ??
+          String(p.name ?? "")
+            .split(/\s+/)
+            .map(w => w[0] || "")
+            .slice(0, 2)
+            .join("")
+            .toUpperCase()
+      });
       for (const [k, v] of Object.entries(parts)) whole[k] = k === "people" && Array.isArray(v) ? v.map(asStored) : v;
       return api.doc("data", whole, updatedBy);
     },
@@ -238,12 +322,22 @@ export function plantFor(databaseUrl) {
     async doc(rowKey, value, updatedBy = "journey-plant") {
       const pv = versionsNow();
       const key = rowKey.replace(/^own\/[^/]+\//, "");
-      if (pv.problem(key)) throw new Error(`plant.doc: the page reads "${key}" at more than one version (${pv.problem(key)}): not planted`);
-      if (!pv.has(key)) throw new Error(`plant.doc: the page reads no document "${key}" (it reads: ${pv.keys().join(", ")})`);
-      if (isEnvelope(value)) throw new Error(`plant.doc: "${key}" was given an envelope { v, d }: pass the document's value; plant.doc writes the envelope { v: ${JSON.stringify(pv.get(key))}, d }`);
+      if (pv.problem(key))
+        throw new Error(
+          `plant.doc: the page reads "${key}" at more than one version (${pv.problem(key)}): not planted`
+        );
+      if (!pv.has(key))
+        throw new Error(`plant.doc: the page reads no document "${key}" (it reads: ${pv.keys().join(", ")})`);
+      if (isEnvelope(value))
+        throw new Error(
+          `plant.doc: "${key}" was given an envelope { v, d }: pass the document's value; plant.doc writes the envelope { v: ${JSON.stringify(pv.get(key))}, d }`
+        );
       if (key === "data") {
-        const lacks = Object.keys(shapeNow()).filter((k) => !(value && typeof value === "object" && k in value));
-        if (lacks.length) throw new Error(`plant.doc: the "data" document lacks parts the page reads (${lacks.join(", ")}): the page would draw nothing; plant the people document with plant.data({ people, ... })`);
+        const lacks = Object.keys(shapeNow()).filter(k => !(value && typeof value === "object" && k in value));
+        if (lacks.length)
+          throw new Error(
+            `plant.doc: the "data" document lacks parts the page reads (${lacks.join(", ")}): the page would draw nothing; plant the people document with plant.data({ people, ... })`
+          );
       }
       /* An object document whose seed the page writes as a literal (pageVersions().shapeOf: x.model, x.ui, x.spec,
          x.inbox, ui.*): a part the page reads and the plant lacks is added, emptied (emptyLike of the seed's part), so the
@@ -255,13 +349,21 @@ export function plantFor(databaseUrl) {
          template gives every new need (screen-need.js, O01NEEDTPL.blank; the form of store.js uid). Given fields win. */
       if (key === "x.needs" && Array.isArray(value)) {
         const tpl = needTemplate();
-        value = value.map((n) => (n && typeof n === "object" && !Array.isArray(n)
-          ? { ...emptyLike(tpl), uid: Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4), ...n } : n));
+        value = value.map(n =>
+          n && typeof n === "object" && !Array.isArray(n)
+            ? {
+                ...emptyLike(tpl),
+                uid: Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4),
+                ...n
+              }
+            : n
+        );
         completed = ["(each need) the template keys and uid"];
       }
       if (sh.kind === "object" && value && typeof value === "object" && !Array.isArray(value)) {
-        completed = Object.keys(sh.shape).filter((k) => !(k in value));
-        if (completed.length) value = { ...value, ...Object.fromEntries(completed.map((k) => [k, emptyLike(sh.shape[k])])) };
+        completed = Object.keys(sh.shape).filter(k => !(k in value));
+        if (completed.length)
+          value = { ...value, ...Object.fromEntries(completed.map(k => [k, emptyLike(sh.shape[k])])) };
       }
       await api.state(rowKey, { v: pv.get(key), d: value }, updatedBy);
       return { key: rowKey, version: pv.get(key), kind: sh.kind, completed };
@@ -272,12 +374,15 @@ export function plantFor(databaseUrl) {
        a former need already used is given the suffix "-<need's place>". Each need's "spec" part (for example _mine) joins
        x.spec. Returns the needs with cr set (the given crit list kept), to plant with plant.doc("x.needs", ...). */
     async criteria(needs, updatedBy = "journey-plant") {
-      const add = [], rules = {}, spec = {}, used = new Set();
+      const add = [],
+        rules = {},
+        spec = {},
+        used = new Set();
       const out = needs.map((n, place) => {
         if (!n || !Array.isArray(n.crit)) return n;
         if (n.spec && typeof n.spec === "object") Object.assign(spec, n.spec);
-        const list = n.crit.map((c) => ({ ...c, id: used.has(c.id) ? `${c.id}-${place}` : c.id }));
-        list.forEach((c) => used.add(c.id));
+        const list = n.crit.map(c => ({ ...c, id: used.has(c.id) ? `${c.id}-${place}` : c.id }));
+        list.forEach(c => used.add(c.id));
         const w = {};
         for (const c of list) {
           const { rule, w: cw, ...def } = c;
@@ -286,7 +391,15 @@ export function plantFor(databaseUrl) {
           if (!c.must) w[c.id] = cw ?? 10;
         }
         const { spec: _s, ...rest } = n;
-        return { ...rest, crit: list, cr: { ids: list.map((c) => c.id), so: list.filter((c) => !c.must).map((c) => c.id), S: { w, neutral: 3, from: "hand" } } };
+        return {
+          ...rest,
+          crit: list,
+          cr: {
+            ids: list.map(c => c.id),
+            so: list.filter(c => !c.must).map(c => c.id),
+            S: { w, neutral: 3, from: "hand" }
+          }
+        };
       });
       await api.doc("x.spec", { ...spec, _add: add }, updatedBy);
       await api.doc("x.rules", rules, updatedBy);
@@ -295,24 +408,28 @@ export function plantFor(databaseUrl) {
     async state(key, value, updatedBy = "journey-plant") {
       const pv = versionsNow();
       if (pv.has(key) && !(isEnvelope(value) && value.v === pv.get(key))) {
-        throw new Error(`plant.state: "${key}" is a document the page reads as { v: ${JSON.stringify(pv.get(key))}, d: ... }; the page reads this value as its own sample instead: plant it with plant.doc("${key}", <the value>)`);
+        throw new Error(
+          `plant.state: "${key}" is a document the page reads as { v: ${JSON.stringify(pv.get(key))}, d: ... }; the page reads this value as its own sample instead: plant it with plant.doc("${key}", <the value>)`
+        );
       }
       const c = await connect();
       await c.query(
         "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by",
-        [key, JSON.stringify(value), updatedBy],
+        [key, JSON.stringify(value), updatedBy]
       );
     },
     roster() {
       if (!existsSync(ROSTER_FILE)) {
-        throw new Error("plant: sample/roster.json does not exist yet (the invented sample comes with its own lane); a step that needs planted people waits for it");
+        throw new Error(
+          "plant: sample/roster.json does not exist yet (the invented sample comes with its own lane); a step that needs planted people waits for it"
+        );
       }
       return JSON.parse(readFileSync(ROSTER_FILE, "utf8"));
     },
     async close() {
       if (client) await client.end();
       client = null;
-    },
+    }
   };
   return api;
 }

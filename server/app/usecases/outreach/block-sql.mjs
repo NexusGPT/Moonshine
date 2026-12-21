@@ -23,7 +23,11 @@ export const saidNoSql = (p, sixMonths) => `(select ${ISO("max(m.at)")}
   where t.person_id = ${p}.id and t.status = 'refused'
   having max(m.at) >= ${sixMonths})`;
 
-export const colleagueSql = (p, me, month) => `(select json_build_object('memberName', coalesce(b.name, 'a colleague'), 'at', ${ISO("m.at")})
+export const colleagueSql = (
+  p,
+  me,
+  month
+) => `(select json_build_object('memberName', coalesce(b.name, 'a colleague'), 'at', ${ISO("m.at")})
   from message m join thread t on t.id = m.thread_id left join member b on b.id = t.owner_member_id
   where t.person_id = ${p}.id and m.direction = 'out' and t.owner_member_id is distinct from ${me} and m.at >= ${month}
   order by m.at desc, m.id limit 1)`;

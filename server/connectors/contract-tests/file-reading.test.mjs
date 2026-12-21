@@ -2,4 +2,4 @@
    Run: node --test server/connectors/contract-tests/file-reading.test.mjs   (CONNECTOR=<name> for another connector) */
 import { kindTests } from "./_kind-test.mjs";
 
-kindTests("file-reading", [["file-reading-wrong-shape","read","read() answered a wrong shape: expected"]]);
+kindTests("file-reading", [["file-reading-wrong-shape", "read", "read() answered a wrong shape: expected"]]);

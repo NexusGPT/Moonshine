@@ -10,31 +10,51 @@ import { existsSync, appendFileSync, readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 
-const L6 = "GitHub: a copy of the repository, a push that answers the pull-request address, the pull request's page and its checks (app.github.copy)";
+const L6 =
+  "GitHub: a copy of the repository, a push that answers the pull-request address, the pull request's page and its checks (app.github.copy)";
 const LINE = "Invented line of the journey test J3: prefer the keywords a recruiter would type.";
 const PROMPT = "ai-steps/write-keywords/prompt.md";
-const CHECKS = ["build", "server tests", "click tests", "contract tests", "case tests", "private-marker scan", "secret scanner"];
+const CHECKS = [
+  "build",
+  "server tests",
+  "click tests",
+  "contract tests",
+  "case tests",
+  "private-marker scan",
+  "secret scanner"
+];
 
 const section = (md, headingRe) => {
   const lines = md.split("\n");
-  const at = lines.findIndex((l) => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
+  const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
   const out = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 };
-const firstCommand = (text) => {
+const firstCommand = text => {
   const fence = /```[a-z]*\n([^`]+?)```/s.exec(text);
-  if (fence) return fence[1].split("\n").map((l) => l.replace(/^\$\s*/, "").trim()).find((l) => l && !l.startsWith("#")) ?? "";
+  if (fence)
+    return (
+      fence[1]
+        .split("\n")
+        .map(l => l.replace(/^\$\s*/, "").trim())
+        .find(l => l && !l.startsWith("#")) ?? ""
+    );
   const span = /`([^`\n]+)`/.exec(text);
   return span ? span[1].trim() : "";
 };
-const isCommand = (c) => /^(pnpm|node|bash|sh|make|docker|podman)\b/.test(c);
-const walk = (root) => {
+const isCommand = c => /^(pnpm|node|bash|sh|make|docker|podman)\b/.test(c);
+const walk = root => {
   const out = [];
-  const go = (dir) => {
+  const go = dir => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
-      if ([".git", "node_modules", ".runs", ".DS_Store", "dist"].includes(e.name) || e.name === ".env" || (e.name.startsWith(".env.") && e.name !== ".env.example")) continue;
+      if (
+        [".git", "node_modules", ".runs", ".DS_Store", "dist"].includes(e.name) ||
+        e.name === ".env" ||
+        (e.name.startsWith(".env.") && e.name !== ".env.example")
+      )
+        continue;
       const p = path.join(dir, e.name);
       if (e.isDirectory()) go(p);
       else out.push(path.relative(root, p));
@@ -43,7 +63,11 @@ const walk = (root) => {
   go(root);
   return out.sort();
 };
-const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Contributor", "-c", "user.email=contributor@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd, args) =>
+  spawnSync("git", ["-c", "user.name=Invented Contributor", "-c", "user.email=contributor@example.com", ...args], {
+    cwd,
+    encoding: "utf8"
+  });
 
 test("J3: send my change back", async ({ page, app, repoCopy }) => {
   test.setTimeout(240_000); // J3#3 and J3#6 run the checks themselves
@@ -67,11 +91,19 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
     expect(existsSync(path.join(copy, PROMPT)), msg).toBe(true);
     appendFileSync(path.join(copy, PROMPT), `\n${LINE}\n`);
     expect(git(copy, ["branch", "--show-current"]).stdout.trim(), msg).toBe("improve-keywords");
-    const status = git(copy, ["status", "--short"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(3));
+    const status = git(copy, ["status", "--short"])
+      .stdout.split("\n")
+      .filter(Boolean)
+      .map(l => l.slice(3));
     expect(status, msg).toEqual([PROMPT]);
     // the change sits on the branch: committed, so the push of J3#4 carries it
-    expect(git(copy, ["commit", "-q", "-m", "Prefer the keywords a recruiter would type", "--", PROMPT]).status, msg).toBe(0);
-    expect(git(copy, ["diff", "--name-only", "HEAD~1", "HEAD"]).stdout.split("\n").filter(Boolean), msg).toEqual([PROMPT]);
+    expect(
+      git(copy, ["commit", "-q", "-m", "Prefer the keywords a recruiter would type", "--", PROMPT]).status,
+      msg
+    ).toBe(0);
+    expect(git(copy, ["diff", "--name-only", "HEAD~1", "HEAD"]).stdout.split("\n").filter(Boolean), msg).toEqual([
+      PROMPT
+    ]);
   });
 
   await step("J3#3", async () => {
@@ -104,7 +136,10 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
     await page.goto(address);
     await expect(page.getByText(/public repository/i).first(), msg).toBeVisible();
     await page.getByLabel(/title/i).fill("Improve the keyword prompt");
-    await page.getByLabel(/description|comment/i).first().fill("One line added to the prompt of the write keywords step.");
+    await page
+      .getByLabel(/description|comment/i)
+      .first()
+      .fill("One line added to the prompt of the write keywords step.");
     await page.getByRole("button", { name: /create pull request|open a pull request/i }).click();
     await expect(page.getByText("Improve the keyword prompt").first(), msg).toBeVisible();
     await expect(page.getByText(/checks?/i).first(), msg).toBeVisible();
@@ -112,13 +147,21 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
   });
 
   await step("J3#6", async () => {
-    const msg = "J3: expected: every check is green: build, server tests, click tests, contract tests per connector kind, case tests per AI step, the private-marker scan, the secret scanner";
+    const msg =
+      "J3: expected: every check is green: build, server tests, click tests, contract tests per connector kind, case tests per AI step, the private-marker scan, the secret scanner";
     expect(typeof app.github?.copy, `J3#6: needs the runner part L6: ${L6}`).toBe("function");
-    await page.getByRole("tab", { name: /^checks/i }).or(page.getByText("Checks", { exact: true })).first().click();
+    await page
+      .getByRole("tab", { name: /^checks/i })
+      .or(page.getByText("Checks", { exact: true }))
+      .first()
+      .click();
     // "waits for the end": no check queued or running any more
     await expect(page.getByText(/\b(running|queued|pending)\b/i), msg).toHaveCount(0, { timeout: 150_000 });
     for (const name of CHECKS) {
-      const row = page.locator("li, tr, div").filter({ hasText: new RegExp(name, "i") }).last();
+      const row = page
+        .locator("li, tr, div")
+        .filter({ hasText: new RegExp(name, "i") })
+        .last();
       await expect(row, msg).toBeVisible();
       await expect(row, msg).toContainText(/success|passed|green|ok/i);
     }
@@ -126,12 +169,19 @@ test("J3: send my change back", async ({ page, app, repoCopy }) => {
   });
 
   await step("J3#7", async () => {
-    const msg = "J3: expected: \"Merged\": the change is in the public repository";
+    const msg = 'J3: expected: "Merged": the change is in the public repository';
     expect(typeof app.github?.copy, `J3#7: needs the runner part L6: ${L6}`).toBe("function");
     expect((await st.remote.publicFile(PROMPT)).includes(LINE), msg).toBe(false);
-    await page.getByRole("tab", { name: /files changed/i }).or(page.getByText("Files changed")).first().click();
+    await page
+      .getByRole("tab", { name: /files changed/i })
+      .or(page.getByText("Files changed"))
+      .first()
+      .click();
     await expect(page.getByText(LINE.slice(0, 40)).first(), msg).toBeVisible();
-    await page.getByRole("button", { name: /^merge/i }).first().click();
+    await page
+      .getByRole("button", { name: /^merge/i })
+      .first()
+      .click();
     await expect(page.getByText("Merged", { exact: false }).first(), msg).toBeVisible();
     expect((await st.remote.publicFile(PROMPT)).includes(LINE), msg).toBe(true);
   });

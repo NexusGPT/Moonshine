@@ -2,8 +2,15 @@
    server's password (kept as the connector's key, shown by its last 4 characters) and a Test that signs in to the server.
    The server, its port and the from address are in the settings file. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the e-mail", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
-  const words = kit.stateLine("mail server", "the server, its port and the from address are set in the settings file; type the password here");
+  const frame = kit.frame({
+    title: "Connect the e-mail",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
+  const words = kit.stateLine(
+    "mail server",
+    "the server, its port and the from address are set in the settings file; type the password here"
+  );
   const key = kit.keyBox({ label: "Password of the mail server", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

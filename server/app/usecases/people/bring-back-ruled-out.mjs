@@ -23,7 +23,8 @@ export async function bringBackRuledOut(tx, { memberId, input, now }) {
   const broughtBack = { by: memberId, at: now, why: input.why.trim() };
   await tx.query(UPDATE_SQL, [row.id, JSON.stringify(broughtBack)]);
   return {
-    needId: row.needId, personId: row.personId,
-    changes: [{ record: "ruled-out", id: row.id, field: "broughtBack", before: null, after: broughtBack }],
+    needId: row.needId,
+    personId: row.personId,
+    changes: [{ record: "ruled-out", id: row.id, field: "broughtBack", before: null, after: broughtBack }]
   };
 }

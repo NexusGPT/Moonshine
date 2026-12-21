@@ -2,4 +2,8 @@
    Its contract test must fail and name find(). Never named in a settings file. */
 import base from "../../company-logos/index.mjs";
 
-export default { ...base, label: "Planted company-logos (company-logos-wrong-shape)", find: async () => ({ logo: "invented.png" }) };
+export default {
+  ...base,
+  label: "Planted company-logos (company-logos-wrong-shape)",
+  find: async () => ({ logo: "invented.png" })
+};

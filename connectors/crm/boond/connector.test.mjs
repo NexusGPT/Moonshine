@@ -22,22 +22,35 @@ const outside = [];
 
 before(() => {
   globalThis.fetch = (url, init) => {
-    if (!/^http:\/\/127\.0\.0\.1:\d+\//.test(String(url))) { outside.push(String(url)); throw new Error("no call leaves this machine"); }
+    if (!/^http:\/\/127\.0\.0\.1:\d+\//.test(String(url))) {
+      outside.push(String(url));
+      throw new Error("no call leaves this machine");
+    }
     return realFetch(url, init);
   };
 });
-after(() => { globalThis.fetch = realFetch; assert.deepEqual(outside, [], "no outside call was made"); });
+after(() => {
+  globalThis.fetch = realFetch;
+  assert.deepEqual(outside, [], "no outside call was made");
+});
 
-const codeOf = async (p) => { try { await p; return "answered"; } catch (e) { return e?.code ?? String(e); } };
+const codeOf = async p => {
+  try {
+    await p;
+    return "answered";
+  } catch (e) {
+    return e?.code ?? String(e);
+  }
+};
 
 test("recorded mode (no tool ids in the environment): the five functions answer the contract's shapes", async () => {
   const c = await create({ env: {} });
   const open = await c.listNeeds({ state: "open" });
   assert.ok(F.listNeeds.output.safeParse(open).success, JSON.stringify(open));
-  assert.ok(open.items.length >= 2 && open.items.every((n) => n.state === "open"), "open needs only");
+  assert.ok(open.items.length >= 2 && open.items.every(n => n.state === "open"), "open needs only");
   const all = await c.listNeeds({ state: "all" });
   assert.ok(all.items.length > open.items.length, "state all adds the won and lost needs");
-  assert.ok(all.items.some((n) => n.state === "won") && all.items.some((n) => n.state === "lost"));
+  assert.ok(all.items.some(n => n.state === "won") && all.items.some(n => n.state === "lost"));
   assert.equal(all.next, null);
   const need = await c.getNeed({ id: open.items[0].id });
   assert.ok(F.getNeed.output.safeParse(need).success, JSON.stringify(need));
@@ -47,7 +60,10 @@ test("recorded mode (no tool ids in the environment): the five functions answer 
   const people = await c.listPeople({});
   assert.ok(F.listPeople.output.safeParse(people).success, JSON.stringify(people));
   assert.ok(people.items.length >= 3);
-  assert.ok(people.items.every((p) => p.email === null), "a list line never holds an e-mail");
+  assert.ok(
+    people.items.every(p => p.email === null),
+    "a list line never holds an e-mail"
+  );
   const person = await c.getPerson({ id: people.items[0].id });
   assert.ok(F.getPerson.output.safeParse(person).success, JSON.stringify(person));
   assert.match(person.email, /@example\.test$/);
@@ -55,7 +71,7 @@ test("recorded mode (no tool ids in the environment): the five functions answer 
 
   const clients = await c.listClients({});
   assert.ok(F.listClients.output.safeParse(clients).success, JSON.stringify(clients));
-  assert.ok(clients.items.some((x) => x.own) && clients.items.some((x) => !x.own), "own: a client, not a prospect");
+  assert.ok(clients.items.some(x => x.own) && clients.items.some(x => !x.own), "own: a client, not a prospect");
 });
 
 test("listPeople's query filters by name; an unknown id throws not-found; a bad cursor throws invalid", async () => {
@@ -63,7 +79,10 @@ test("listPeople's query filters by name; an unknown id throws not-found; a bad 
   const all = (await c.listPeople({})).items;
   const last = all[1].name.split(" ").slice(1).join(" ");
   const hit = await c.listPeople({ query: last });
-  assert.deepEqual(hit.items.map((p) => p.name), [all[1].name]);
+  assert.deepEqual(
+    hit.items.map(p => p.name),
+    [all[1].name]
+  );
   assert.equal(await codeOf(c.getNeed({ id: "no-such-need" })), "not-found");
   assert.equal(await codeOf(c.getPerson({ id: "no-such-person" })), "not-found");
   assert.equal(await codeOf(c.getPerson({ id: "candidate:999999" })), "not-found");
@@ -92,7 +111,10 @@ test("the label says CRM and never the product's name", async () => {
 
 test("the writes switch: off by default, a write action is refused before any call; on, it passes; a send is always refused", async () => {
   const calls = [];
-  const inner = async (action, input) => { calls.push(action); return { data: { id: "1" } }; };
+  const inner = async (action, input) => {
+    calls.push(action);
+    return { data: { id: "1" } };
+  };
   const off = guardExecute(inner, { writes: false });
   assert.equal(await codeOf(off("createAction", {})), "refused");
   assert.equal(await codeOf(off("deleteAction", { id: "1" })), "refused");
@@ -127,23 +149,48 @@ async function standIn() {
     const parsed = JSON.parse(body || "{}");
     seen.push({ method: req.method, url: req.url, key: req.headers["api-key"], body: parsed });
     res.setHeader("content-type", "application/json");
-    if (status !== 200) { res.statusCode = status; res.end(JSON.stringify({ success: false, error: { code: "UNAUTHORIZED", message: "invented refusal" } })); return; }
+    if (status !== 200) {
+      res.statusCode = status;
+      res.end(JSON.stringify({ success: false, error: { code: "UNAUTHORIZED", message: "invented refusal" } }));
+      return;
+    }
     try {
       const result = await recordedExecute(parsed.action, parsed.input);
       res.end(JSON.stringify({ success: true, data: { success: true, result } }));
     } catch (e) {
       res.statusCode = 502;
-      res.end(JSON.stringify({ success: false, error: { code: "EXTERNAL_TOOL_EXECUTION_FAILED", message: e.code === "not-found" ? "Tool endpoint responded with HTTP 404" : "Tool endpoint responded with HTTP 500" } }));
+      res.end(
+        JSON.stringify({
+          success: false,
+          error: {
+            code: "EXTERNAL_TOOL_EXECUTION_FAILED",
+            message:
+              e.code === "not-found" ? "Tool endpoint responded with HTTP 404" : "Tool endpoint responded with HTTP 500"
+          }
+        })
+      );
     }
   });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  return { seen, server, base: `http://127.0.0.1:${server.address().port}`, setStatus: (s) => { status = s; } };
+  await new Promise(r => server.listen(0, "127.0.0.1", r));
+  return {
+    seen,
+    server,
+    base: `http://127.0.0.1:${server.address().port}`,
+    setStatus: s => {
+      status = s;
+    }
+  };
 }
 
 test("live mode: the tool id and the credential id come from the environment, the key goes in the header, reads answer the contract", async () => {
   const s = await standIn();
   try {
-    const env = { CRM_TOOL_ID: "tool-invented-7", CRM_CREDENTIAL_ID: "cred-invented-9", CRM_RELAY_BASE_URL: s.base, CRM_RELAY_API_KEY: "invented-key-0000" };
+    const env = {
+      CRM_TOOL_ID: "tool-invented-7",
+      CRM_CREDENTIAL_ID: "cred-invented-9",
+      CRM_RELAY_BASE_URL: s.base,
+      CRM_RELAY_API_KEY: "invented-key-0000"
+    };
     const c = await create({ env });
     const needs = await c.listNeeds({ state: "all" });
     assert.ok(F.listNeeds.output.safeParse(needs).success);
@@ -171,7 +218,12 @@ test("live mode: the tool id and the credential id come from the environment, th
 test("live mode with writes off: no write action reaches the stand-in", async () => {
   const s = await standIn();
   try {
-    const env = { CRM_TOOL_ID: "tool-invented-7", CRM_CREDENTIAL_ID: "cred-invented-9", CRM_RELAY_BASE_URL: s.base, CRM_RELAY_API_KEY: "invented-key-0000" };
+    const env = {
+      CRM_TOOL_ID: "tool-invented-7",
+      CRM_CREDENTIAL_ID: "cred-invented-9",
+      CRM_RELAY_BASE_URL: s.base,
+      CRM_RELAY_API_KEY: "invented-key-0000"
+    };
     const c = await create({ env });
     assert.equal(await codeOf(c.execute("createAction", { data: {} })), "refused");
     assert.deepEqual(s.seen, []);
@@ -181,7 +233,10 @@ test("live mode with writes off: no write action reaches the stand-in", async ()
 });
 
 test("the copy's calls live in the connector and match the core's copy lists", () => {
-  assert.deepEqual(LIST_CALLS.map((l) => [l.object, l.action, l.size]), LISTS.map((l) => [l.object, l.action, l.size]));
+  assert.deepEqual(
+    LIST_CALLS.map(l => [l.object, l.action, l.size]),
+    LISTS.map(l => [l.object, l.action, l.size])
+  );
   assert.deepEqual(Object.keys(DETAIL_CALLS).sort(), ["company", "opportunity", "person"]);
   assert.deepEqual(DETAIL_CALLS.person("resource"), ["getResourceInformation", "getResourceTechnicalData"]);
   assert.deepEqual(DETAIL_CALLS.person("candidate"), ["getCandidateInformation", "getCandidateTechnicalData"]);

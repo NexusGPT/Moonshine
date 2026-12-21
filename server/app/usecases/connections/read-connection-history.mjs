@@ -26,30 +26,51 @@ join member b on b.id = t.member_id
 left join connection_event e on e.connection_id = t.id and e.at >= now() - make_interval(days => $5)
 order by e.at desc nulls last, e.id desc`;
 
-const dayStart = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).getTime();
+const dayStart = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).getTime();
 
-export async function readConnectionHistory(db, { memberId, teamId, connectionId = null, product = "LinkedIn Recruiter", now = new Date() }) {
+export async function readConnectionHistory(
+  db,
+  { memberId, teamId, connectionId = null, product = "LinkedIn Recruiter", now = new Date() }
+) {
   const { rows } = await db.query(HISTORY_SQL, [memberId, teamId ?? null, connectionId, product, HISTORY_DAYS]);
   if (rows.length === 0) return null;
   const head = rows[0];
-  const ordered = rows.filter((r) => r.eventId);
+  const ordered = rows.filter(r => r.eventId);
   // Oldest first to know whether a connection follows a stop, then back to newest first.
   let stoppedBefore = false;
-  const events = [...ordered].reverse().map((r) => {
-    const again = r.eventKind === "connected" && stoppedBefore;
-    if (r.eventKind === "stopped") stoppedBefore = true;
-    return { id: r.eventId, kind: r.eventKind, at: r.eventAt, reason: r.eventReason ?? null, again, detail: r.eventDetail ?? null, sample: r.eventSample };
-  }).reverse();
-  const today = events.filter((e) => new Date(e.at).getTime() >= dayStart(now));
+  const events = [...ordered]
+    .reverse()
+    .map(r => {
+      const again = r.eventKind === "connected" && stoppedBefore;
+      if (r.eventKind === "stopped") stoppedBefore = true;
+      return {
+        id: r.eventId,
+        kind: r.eventKind,
+        at: r.eventAt,
+        reason: r.eventReason ?? null,
+        again,
+        detail: r.eventDetail ?? null,
+        sample: r.eventSample
+      };
+    })
+    .reverse();
+  const today = events.filter(e => new Date(e.at).getTime() >= dayStart(now));
   return connectionHistoryPayloadSchema.parse({
-    connectionId: head.id, memberId: head.memberId, memberName: head.memberName, you: head.memberId === memberId,
-    product: head.product, state: head.state, connectedAs: head.state === "not connected" ? null : head.memberName,
-    lastSyncAt: head.lastSyncAt ?? null, lastTestAt: head.lastTestAt ?? null,
+    connectionId: head.id,
+    memberId: head.memberId,
+    memberName: head.memberName,
+    you: head.memberId === memberId,
+    product: head.product,
+    state: head.state,
+    connectedAs: head.state === "not connected" ? null : head.memberName,
+    lastSyncAt: head.lastSyncAt ?? null,
+    lastTestAt: head.lastTestAt ?? null,
     today: {
-      tests: today.filter((e) => e.kind === "test passed" || e.kind === "test failed").length,
-      passed: today.filter((e) => e.kind === "test passed").length,
-      stops: today.filter((e) => e.kind === "stopped").length,
+      tests: today.filter(e => e.kind === "test passed" || e.kind === "test failed").length,
+      passed: today.filter(e => e.kind === "test passed").length,
+      stops: today.filter(e => e.kind === "stopped").length
     },
-    events, sample: head.sample,
+    events,
+    sample: head.sample
   });
 }

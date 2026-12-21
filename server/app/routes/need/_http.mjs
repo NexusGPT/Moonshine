@@ -18,14 +18,17 @@ export async function callerMemberId(ctx) {
 }
 
 export function screen(id, schema, read) {
-  return async (ctx) => {
+  return async ctx => {
     const memberId = await callerMemberId(ctx);
     if (!memberId) return undefined;
     const data = await read(ctx, memberId);
     const body = { screen: id, at: isoNow(), data };
     const checked = schema.safeParse(body);
     if (!checked.success) {
-      const issues = checked.error.issues.slice(0, 5).map((i) => `${i.path.join(".")}: ${i.message}`).join("; ");
+      const issues = checked.error.issues
+        .slice(0, 5)
+        .map(i => `${i.path.join(".")}: ${i.message}`)
+        .join("; ");
       console.error(`${LOG} screen ${id}: the payload is outside its schema: ${issues}`);
       ctx.fail("internal", `the screen ${id} could not be read`);
     }
@@ -39,7 +42,7 @@ const refusal = (ctx, action, code, message, field) => {
 };
 
 export function action(name, usecase) {
-  return async (ctx) => {
+  return async ctx => {
     const memberId = await callerMemberId(ctx);
     if (!memberId) return undefined;
     const parsed = parseActionInput(name, await ctx.readJson());

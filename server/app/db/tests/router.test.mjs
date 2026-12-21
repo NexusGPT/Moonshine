@@ -13,12 +13,23 @@ const FIX = path.join(path.dirname(fileURLToPath(import.meta.url)), "fixtures");
 const GOOD = [path.join(FIX, "good-routes"), path.join(FIX, "good-proofs"), path.join(FIX, "missing-folder")];
 const BAD = [path.join(FIX, "bad-routes")];
 
-const notConfigured = { configured: false, query: async () => { throw new Error("not configured"); } };
-const fakeDb = { configured: true, query: async (text) => { noteStatement(text, 0.1); return { rows: [{ now: "2026-12-03T08:12:00.000Z" }], rowCount: 1 }; } };
+const notConfigured = {
+  configured: false,
+  query: async () => {
+    throw new Error("not configured");
+  }
+};
+const fakeDb = {
+  configured: true,
+  query: async text => {
+    noteStatement(text, 0.1);
+    return { rows: [{ now: "2026-12-03T08:12:00.000Z" }], rowCount: 1 };
+  }
+};
 
 async function serve(router) {
   const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
-  await new Promise((r) => srv.listen(0, "127.0.0.1", r));
+  await new Promise(r => srv.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${srv.address().port}`;
   return { srv, call: (p, init) => fetch(base + p, init) };
 }
@@ -31,10 +42,15 @@ before(async () => {
   badRouter = await createAppRouter({ db: notConfigured, roots: BAD });
   bad = await serve(badRouter);
 });
-after(() => { for (const s of [good, goodTwin, bad]) s.srv.close(); });
+after(() => {
+  for (const s of [good, goodTwin, bad]) s.srv.close();
+});
 
 test("the default roots are server/app/routes and server/app/proofs", () => {
-  assert.deepEqual(DEFAULT_ROUTE_ROOTS.map((r) => path.relative(path.join(FIX, "..", "..", ".."), r)), ["routes", "proofs"]);
+  assert.deepEqual(
+    DEFAULT_ROUTE_ROOTS.map(r => path.relative(path.join(FIX, "..", "..", ".."), r)),
+    ["routes", "proofs"]
+  );
 });
 
 test("loads every route file at any depth, skips helpers and tests, tolerates a missing folder", async () => {
@@ -51,7 +67,10 @@ test("a literal segment beats a parameter; parameters are decoded", async () => 
 });
 
 test("unknown path and wrong method answer the contract 404", async () => {
-  for (const [p, init] of [["/api/nope", undefined], ["/api/screens/need", { method: "POST" }]]) {
+  for (const [p, init] of [
+    ["/api/nope", undefined],
+    ["/api/screens/need", { method: "POST" }]
+  ]) {
     const r = await good.call(p, init);
     assert.equal(r.status, 404);
     const body = await r.json();
@@ -118,7 +137,7 @@ test("health with a database: one statement, the database time", async () => {
 
 test("bad route files are reported, not loaded, and do not stop the good one", async () => {
   const rep = badRouter.report();
-  const reasons = Object.fromEntries(rep.failed.map((f) => [path.basename(f.file), f.reason]));
+  const reasons = Object.fromEntries(rep.failed.map(f => [path.basename(f.file), f.reason]));
   assert.deepEqual(Object.keys(reasons).sort(), ["bad-path.mjs", "broken.mjs", "dup.mjs", "no-export.mjs"]);
   assert.match(reasons["broken.mjs"], /import failed: broken on import/);
   assert.match(reasons["dup.mjs"], /already declared by .*a-fine\.mjs/);

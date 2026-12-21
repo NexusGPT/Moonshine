@@ -17,18 +17,30 @@ export function recorded(file) {
 
 export function reply(method, route, body = null) {
   if (method === "POST" && route === "/searches") {
-    return { status: 200, body: recorded(Array.isArray(body?.like_person_ids) && body.like_person_ids.length ? "search-similar.json" : "search-page1.json") };
+    return {
+      status: 200,
+      body: recorded(
+        Array.isArray(body?.like_person_ids) && body.like_person_ids.length
+          ? "search-similar.json"
+          : "search-page1.json"
+      )
+    };
   }
-  if (method === "POST" && /^\/searches\/[^/]+\/more$/.test(route)) return { status: 200, body: recorded("search-more.json") };
+  if (method === "POST" && /^\/searches\/[^/]+\/more$/.test(route))
+    return { status: 200, body: recorded("search-more.json") };
   const r = /^\/people\/([^/]+)\/refresh$/.exec(route);
   if (method === "POST" && r) {
     const rec = recorded("refresh-ysolde-vantreck.json");
-    return decodeURIComponent(r[1]) === rec.person.id ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
+    return decodeURIComponent(r[1]) === rec.person.id
+      ? { status: 200, body: rec }
+      : { status: 404, body: recorded("error-404.json") };
   }
   const ct = /^\/people\/([^/]+)\/contact$/.exec(route);
   if (method === "POST" && ct) {
     const rec = recorded("contact-a1b2.json");
-    return decodeURIComponent(ct[1]) === rec.person_id ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
+    return decodeURIComponent(ct[1]) === rec.person_id
+      ? { status: 200, body: rec }
+      : { status: 404, body: recorded("error-404.json") };
   }
   if (method === "GET" && route === "/balance") return { status: 200, body: recorded("balance.json") };
   return { status: 404, body: recorded("error-404.json") };
@@ -37,7 +49,8 @@ export function reply(method, route, body = null) {
 /** A fetch that answers from the recorded replies, for the connector loaded without settings (the contract tests). */
 export function replayFetch(base) {
   return async (url, init = {}) => {
-    const u = new URL(url), route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
+    const u = new URL(url),
+      route = u.pathname.slice(new URL(base).pathname.replace(/\/+$/, "").length);
     const { status, body } = reply(init.method || "GET", route, init.body ? JSON.parse(init.body) : null);
     return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   };

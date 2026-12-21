@@ -16,14 +16,23 @@ const WIN = path.join(HERE, "connect-window.js");
 async function render(answer, state = { state: "not-connected", last4: "invented9d2e" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "ai-steps", name: "direct", state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "ai-steps",
+    name: "direct",
+    state,
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
-const settle = () => new Promise((r) => setTimeout(r, 20));
+const settle = () => new Promise(r => setTimeout(r, 20));
 
 test("the window is under 30 lines, names no route and draws through the kit only", () => {
   const src = readFileSync(WIN, "utf8");
@@ -48,7 +57,9 @@ test("Test posts the typed key to its own connector's test, says Connected and a
   doc.querySelector(".ck-key").value = "invented-key-4821";
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.deepEqual(calls, [{ url: "/api/v3/connections/ai-steps/direct/test", method: "POST", body: { key: "invented-key-4821" } }]);
+  assert.deepEqual(calls, [
+    { url: "/api/v3/connections/ai-steps/direct/test", method: "POST", body: { key: "invented-key-4821" } }
+  ]);
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
@@ -57,6 +68,9 @@ test("a failed test shows the reason in words and leaves the window open", async
   const { doc, done } = await render({ state: "failed", reason: "the service refused the key" });
   doc.querySelector(".ck-test").click();
   await settle();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: the service refused the key");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: the service refused the key"
+  );
   assert.deepEqual(done, []);
 });

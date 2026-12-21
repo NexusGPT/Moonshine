@@ -12,7 +12,11 @@
           "criterion_id": { "type": "string" },
           "answer": { "type": "boolean" },
           "level": { "type": "integer", "minimum": 1, "maximum": 10 },
-          "line": { "description": "The number of the line that shows the criterion or states its contrary, else null.", "type": ["integer", "null"], "minimum": 1 }
+          "line": {
+            "description": "The number of the line that shows the criterion or states its contrary, else null.",
+            "type": ["integer", "null"],
+            "minimum": 1
+          }
         },
         "required": ["criterion_id", "answer", "level", "line"],
         "additionalProperties": false

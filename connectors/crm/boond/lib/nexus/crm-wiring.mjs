@@ -11,14 +11,19 @@ import { executeFirmTool } from "./tool-tool.mjs";
 import { NexusAdapterError } from "../../../../_lib/nexus-client/errors.mjs";
 import { CRM_TOOL_VAR, CRM_CREDENTIAL_VAR } from "../../../../_lib/nexus-client/config.mjs";
 
-const filled = (v) => typeof v === "string" && v.trim() !== "";
+const filled = v => typeof v === "string" && v.trim() !== "";
 
 /** The execute function for the real adapter, from the settings: { execute, missing }. */
 export function crmExecuteFromEnv(env = process.env, run = executeFirmTool) {
-  const missing = [CRM_TOOL_VAR, CRM_CREDENTIAL_VAR].filter((v) => !filled(env[v]));
+  const missing = [CRM_TOOL_VAR, CRM_CREDENTIAL_VAR].filter(v => !filled(env[v]));
   if (missing.length) {
     const message = `The firm's CRM tool is not set up: the environment variable ${missing.join(" and ")} is not set`;
-    return { missing, execute: async () => { throw new NexusAdapterError("unavailable", message); } };
+    return {
+      missing,
+      execute: async () => {
+        throw new NexusAdapterError("unavailable", message);
+      }
+    };
   }
   const toolId = env[CRM_TOOL_VAR].trim();
   const credentialId = env[CRM_CREDENTIAL_VAR].trim();
@@ -32,7 +37,8 @@ export function wireCrmAtBoot({ env = process.env, wire = wireCrmExecute, run = 
     if (mode !== "real") return { mode, wired: false, missing: [] };
     const { execute, missing } = crmExecuteFromEnv(env, run);
     wire(execute);
-    if (missing.length) console.error(`[crm] CRM_MODE is "real" but ${missing.join(" and ")} is not set: CRM answers unavailable`);
+    if (missing.length)
+      console.error(`[crm] CRM_MODE is "real" but ${missing.join(" and ")} is not set: CRM answers unavailable`);
     else console.log("[crm] the real CRM adapter is wired to the firm's Nexus tool");
     return { mode, wired: true, missing };
   } catch (e) {

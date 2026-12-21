@@ -35,5 +35,12 @@ export async function readCampaignNew(db, { memberId, needId }) {
   const r = rows[0];
   if (needId && !r.need) throw new CampaignRefusal("not-found", `no need has the id "${needId}"`, "needId");
   const defaultName = r.need ? r.need.title : `Pool, ${r.team?.name ?? "my team"}`;
-  return { need: r.need ?? null, defaultName, defaultSchedule: DEFAULT_CAMPAIGN_SCHEDULE, team: r.team ?? null, teamMembers: r.teamMembers, criteria: r.criteria };
+  return {
+    need: r.need ?? null,
+    defaultName,
+    defaultSchedule: DEFAULT_CAMPAIGN_SCHEDULE,
+    team: r.team ?? null,
+    teamMembers: r.teamMembers,
+    criteria: r.criteria
+  };
 }

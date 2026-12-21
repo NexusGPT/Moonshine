@@ -21,20 +21,38 @@ export const STILL_PENDING = "This person has not signed up yet: withdraw the in
 
 export async function removeMember({ tx, me, input }) {
   const b = await memberOfMyTeam(tx, me, input.memberId);
-  const row = (await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [b.id])).rows[0];
+  const row = (
+    await tx.query("select identity as key_value, identity_kind from member where id = $1 for update", [b.id])
+  ).rows[0];
   if (row.identityKind === PENDING_KIND) throw refuse("conflict", STILL_PENDING, "memberId");
   /* Asked again after the step after the commit failed (the row is closed, the sessions were not ended): only that step again. */
   if (row.identityKind === REMOVED_KIND && !String(row.keyValue).startsWith("withdrawn:")) {
-    return { changes: [], undoId: null, touched: [b.id], afterCommit: () => endAccount(row.keyValue), afterCommitFailed: SESSIONS_NOT_ENDED };
+    return {
+      changes: [],
+      undoId: null,
+      touched: [b.id],
+      afterCommit: () => endAccount(row.keyValue),
+      afterCommitFailed: SESSIONS_NOT_ENDED
+    };
   }
-  if (row.identityKind !== IDENTITY_KIND) throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
+  if (row.identityKind !== IDENTITY_KIND)
+    throw refuse("not-found", `This member is not in ${productName()}.`, "memberId");
   /* The administrators of the installation: the accounts of the sign-in library (step 0008) marked administrator. */
-  const admin = (await tx.query(
-    `select coalesce((select administrator from "user" where id = $1), false) as me_admin,
+  const admin = (
+    await tx.query(
+      `select coalesce((select administrator from "user" where id = $1), false) as me_admin,
             (select count(*)::int from "user" u where u.administrator
                and not exists (select 1 from member x where x.identity = u.id and x.identity_kind = $2)) as admins`,
-    [row.keyValue, REMOVED_KIND])).rows[0];
+      [row.keyValue, REMOVED_KIND]
+    )
+  ).rows[0];
   if (admin.meAdmin && admin.admins <= 1) throw refuse("conflict", LAST_ADMINISTRATOR, "memberId");
   await tx.query("update member set identity_kind = $1 where id = $2", [REMOVED_KIND, b.id]);
-  return { changes: [change("member", b.id, "access", "member", "removed")], undoId: null, touched: [b.id], afterCommit: () => endAccount(row.keyValue), afterCommitFailed: SESSIONS_NOT_ENDED };
+  return {
+    changes: [change("member", b.id, "access", "member", "removed")],
+    undoId: null,
+    touched: [b.id],
+    afterCommit: () => endAccount(row.keyValue),
+    afterCommitFailed: SESSIONS_NOT_ENDED
+  };
 }

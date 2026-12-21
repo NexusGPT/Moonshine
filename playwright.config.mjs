@@ -20,9 +20,15 @@ function installedBrowser() {
   if (process.env.JOURNEYS_CHROMIUM) return process.env.JOURNEYS_CHROMIUM;
   const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(os.homedir(), "Library", "Caches", "ms-playwright");
   if (!existsSync(cache)) return undefined;
-  const shells = readdirSync(cache).filter((d) => d.startsWith("chromium_headless_shell-")).sort();
+  const shells = readdirSync(cache)
+    .filter(d => d.startsWith("chromium_headless_shell-"))
+    .sort();
   for (const d of shells.reverse()) {
-    for (const arch of ["chrome-headless-shell-mac-arm64", "chrome-headless-shell-mac-x64", "chrome-headless-shell-linux"]) {
+    for (const arch of [
+      "chrome-headless-shell-mac-arm64",
+      "chrome-headless-shell-mac-x64",
+      "chrome-headless-shell-linux"
+    ]) {
       const exe = path.join(cache, d, arch, "chrome-headless-shell");
       if (existsSync(exe)) return exe;
     }
@@ -46,6 +52,6 @@ export default defineConfig({
     headless: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
-    launchOptions: executablePath ? { executablePath } : {},
-  },
+    launchOptions: executablePath ? { executablePath } : {}
+  }
 });

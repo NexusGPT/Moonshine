@@ -42,17 +42,27 @@ const KEY = /^[a-z0-9][a-z0-9._-]{0,79}$/;
 export const MIN_GEN = 2;
 export const GUARDED = Object.freeze(["x.needs", "x.searches", "x.tasks", "x.inbox", "x.sequences", "ui.needpage"]);
 export const GUARDED_GEN = Object.freeze(["data"]);
-export const refuseOld = (key, body) => !!body && body.base !== undefined && (GUARDED.includes(key) ? !(Number.isInteger(body.gen) && body.gen >= MIN_GEN) : GUARDED_GEN.includes(key) && Number.isInteger(body.gen) && body.gen < MIN_GEN);
+export const refuseOld = (key, body) =>
+  !!body &&
+  body.base !== undefined &&
+  (GUARDED.includes(key)
+    ? !(Number.isInteger(body.gen) && body.gen >= MIN_GEN)
+    : GUARDED_GEN.includes(key) && Number.isInteger(body.gen) && body.gen < MIN_GEN);
 const SCOPE = /^[a-z0-9-]{1,20}$/;
 /** Scope names this route refuses: their rows are the server's own documents. */
 export const SERVER_SCOPES = Object.freeze(["server"]);
 const PREFIX = /^[a-z0-9._-]{1,80}$/;
 /* The rows of the logo loader (crm-copy/client-logos.mjs PREFIX): never answered, read or written here. */
 export const LOADER_ONLY = "client-logo.";
-const loaderOnly = (ctx, key) => { if (key.startsWith(LOADER_ONLY)) ctx.fail("forbidden", "a client-logo key is written by the logo loader only", "key"); };
+const loaderOnly = (ctx, key) => {
+  if (key.startsWith(LOADER_ONLY)) ctx.fail("forbidden", "a client-logo key is written by the logo loader only", "key");
+};
 /* The key documents of the connectors (usecases/connections/connector-keys.mjs): server-only, by bare key or "@server/" name. */
 export const SERVER_ONLY = Object.freeze(["connector-keys", "provider-keys"]);
-const serverOnly = (ctx, key) => { if (SERVER_ONLY.includes(key.replace(/^@server\//, ""))) ctx.fail("forbidden", "the keys of the connectors stay on the server", "key"); };
+const serverOnly = (ctx, key) => {
+  if (SERVER_ONLY.includes(key.replace(/^@server\//, "")))
+    ctx.fail("forbidden", "the keys of the connectors stay on the server", "key");
+};
 /* A person's own documents (PERSONAL): one row per person, "own/<user id>/<key>" (a scope's prefix in front, as for any row).
    The page reads and writes them under the bare key, as before; the route picks the caller's own row. A key with "/" cannot be
    typed by a page (KEY), so no page reaches another person's row; the list reads never answer another person's rows, nor an
@@ -61,9 +71,9 @@ const serverOnly = (ctx, key) => { if (SERVER_ONLY.includes(key.replace(/^@serve
    (usecases/connections/team-accounts.mjs); it is never answered to a page. */
 export const PERSONAL = Object.freeze(["x.connections"]);
 export const OWN = "own/";
-export const ownPrefix = (owner) => `${OWN}${encodeURIComponent(String(owner))}/`;
+export const ownPrefix = owner => `${OWN}${encodeURIComponent(String(owner))}/`;
 /* the owner of the caller's own rows: the person's id; the app's own token without a person: "app" */
-export const ownerOf = (c) => c.userId ?? (c.email ? `email:${String(c.email).trim().toLowerCase()}` : "app");
+export const ownerOf = c => c.userId ?? (c.email ? `email:${String(c.email).trim().toLowerCase()}` : "app");
 const rowKey = (pre, key, me) => (PERSONAL.includes(key) ? pre + ownPrefix(me.owner) + key : pre + key);
 /* The two statements of the list read: a scope's rows, or the normal rows; neither carries a loader row. The own rows are left
    out after the read (listDocs), never answered. */
@@ -74,14 +84,27 @@ export async function readOwn(db, pre, owner) {
   const p = pre + ownPrefix(owner);
   const { rows } = await db.query(LIST_SCOPED, [p]);
   const out = {};
-  for (const r of rows) { const k = r.key.slice(p.length); if (PERSONAL.includes(k)) out[k] = { value: r.value, at: r.at }; }
+  for (const r of rows) {
+    const k = r.key.slice(p.length);
+    if (PERSONAL.includes(k)) out[k] = { value: r.value, at: r.at };
+  }
   return out;
 }
 /** The list read's rows and the caller's own documents in one { docs, at }: a bare PERSONAL row (an older shared one) is never answered. */
 export function listDocs(rows, pre, skip, own) {
-  const docs = {}, at = {};
-  for (const r of rows) { const k = r.key.slice(pre.length); if (k.startsWith(OWN) || PERSONAL.includes(k) || skip.some((x) => k.startsWith(x))) continue; docs[k] = r.value; at[k] = r.at; }
-  for (const [k, d] of Object.entries(own)) { if (skip.some((x) => k.startsWith(x))) continue; docs[k] = d.value; at[k] = d.at; }
+  const docs = {},
+    at = {};
+  for (const r of rows) {
+    const k = r.key.slice(pre.length);
+    if (k.startsWith(OWN) || PERSONAL.includes(k) || skip.some(x => k.startsWith(x))) continue;
+    docs[k] = r.value;
+    at[k] = r.at;
+  }
+  for (const [k, d] of Object.entries(own)) {
+    if (skip.some(x => k.startsWith(x))) continue;
+    docs[k] = d.value;
+    at[k] = d.at;
+  }
   return { docs, at };
 }
 
@@ -90,7 +113,12 @@ function skipOf(ctx) {
   const s = ctx.query ? ctx.query.get("skip") : null;
   if (s == null || s === "") return [];
   const list = s.split(",");
-  if (list.length > 10 || !list.every((x) => PREFIX.test(x))) ctx.fail("invalid", "skip is up to 10 key prefixes, comma separated: a to z, 0 to 9, dot, dash, underscore", "skip");
+  if (list.length > 10 || !list.every(x => PREFIX.test(x)))
+    ctx.fail(
+      "invalid",
+      "skip is up to 10 key prefixes, comma separated: a to z, 0 to 9, dot, dash, underscore",
+      "skip"
+    );
   return list;
 }
 
@@ -99,7 +127,8 @@ function scopeOf(ctx) {
   const s = ctx.query ? ctx.query.get("scope") : null;
   if (s == null || s === "") return "";
   if (!SCOPE.test(s)) ctx.fail("invalid", "a scope is 1 to 20 characters: a to z, 0 to 9, dash", "scope");
-  if (SERVER_SCOPES.includes(s)) ctx.fail("invalid", "the scope server holds the server's own documents: use another scope name", "scope");
+  if (SERVER_SCOPES.includes(s))
+    ctx.fail("invalid", "the scope server holds the server's own documents: use another scope name", "scope");
   return "@" + s + "/";
 }
 /* The table is made at the server's start (crm-copy/schema.mjs prepareTables); a request before that work ended waits for it once. */
@@ -112,7 +141,7 @@ async function caller(ctx) {
   if (c.inGroup === false) ctx.fail("forbidden", "this person is outside the group of the app");
   return { userId: c.userId ?? null, email: c.email ?? null, owner: ownerOf(c) };
 }
-const answerMe = (me) => ({ userId: me.userId, email: me.email });
+const answerMe = me => ({ userId: me.userId, email: me.email });
 
 /* x.sequences (public/app/ui/screen-sequences.js), in the value a page saves, against the stored version (read under the write's
    own row lock, putSequences):
@@ -127,10 +156,21 @@ const answerMe = (me) => ({ userId: me.userId, email: me.email });
 export const OWNED_KEY = "x.sequences";
 /** A sequence's or a person's id as x.sequences keys by it: Moonshine's id characters only, and never a name an object
     answers to through its prototype (toString, constructor, __proto__ ...) or "prototype". Any other key is left alone. */
-export const safeKey = (k) => typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && !(k in Object.prototype) && k !== "prototype";
-const own = (o, k) => (o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null);
+export const safeKey = k =>
+  typeof k === "string" && /^[A-Za-z0-9][\w.:@-]{0,199}$/.test(k) && !(k in Object.prototype) && k !== "prototype";
+const own = (o, k) =>
+  o && typeof o === "object" && Object.hasOwn(o, k) && o[k] && typeof o[k] === "object" ? o[k] : null;
 /* JSON with every object's keys in order: a sequence reads the same whatever order a page wrote its keys in */
-const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((j) => [j, x[j]])) : x));
+const stable = v =>
+  JSON.stringify(v, (k, x) =>
+    x && typeof x === "object" && !Array.isArray(x)
+      ? Object.fromEntries(
+          Object.keys(x)
+            .sort()
+            .map(j => [j, x[j]])
+        )
+      : x
+  );
 /** The one list of the fields of a sequence that decide what it sends: a change of one makes the writer its owner, and the
     sequences job's plans are made from them (schedule/sequences.mjs and sequence-campaigns.mjs madeFrom, with the owner).
     The name is not one: no person written to ever reads it (a step's text holds only the person's, the need's and the
@@ -139,22 +179,26 @@ const stable = (v) => JSON.stringify(v, (k, x) => (x && typeof x === "object" &&
     fails when the job reads a field of a sequence that is neither here nor named there with its reason. */
 export const SENDS = Object.freeze(["steps", "rules", "state", "need", "needId"]);
 export function keepSequences(value, stored, writer) {
-  const inner = (v) => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
-  const D = inner(value), S = inner(stored);
+  const inner = v => (v && typeof v === "object" && v.d && typeof v.d === "object" ? v.d : v);
+  const D = inner(value),
+    S = inner(stored);
   if (!D || typeof D !== "object") return value;
-  const what = (s) => stable(SENDS.map((k) => s[k] ?? null));
-  const before = new Map((Array.isArray(S?.list) ? S.list : []).filter((s) => s && safeKey(String(s.id))).map((s) => [String(s.id), s]));
+  const what = s => stable(SENDS.map(k => s[k] ?? null));
+  const before = new Map(
+    (Array.isArray(S?.list) ? S.list : []).filter(s => s && safeKey(String(s.id))).map(s => [String(s.id), s])
+  );
   for (const s of Array.isArray(D.list) ? D.list : []) {
     if (!s || typeof s !== "object" || !safeKey(String(s.id))) continue;
     const old = before.get(String(s.id));
-    s.owner = !old || what(s) !== what(old) ? writer ?? null : old.owner ?? null;
+    s.owner = !old || what(s) !== what(old) ? (writer ?? null) : (old.owner ?? null);
   }
   const runs = structuredClone(own(S, "runs") ?? {});
   for (const [seq, people] of Object.entries(own(D, "runs") ?? {})) {
     if (!safeKey(seq) || !people || typeof people !== "object") continue;
     for (const [person, r] of Object.entries(people)) {
       if (!safeKey(person) || !r || typeof r !== "object" || r.stopped !== true) continue;
-      const bySeq = own(runs, seq) ?? (runs[seq] = {}), mine = own(bySeq, person) ?? (bySeq[person] = { steps: {} });
+      const bySeq = own(runs, seq) ?? (runs[seq] = {}),
+        mine = own(bySeq, person) ?? (bySeq[person] = { steps: {} });
       if (!mine.stopped) mine.stopped = true;
     }
   }
@@ -166,21 +210,43 @@ export function keepSequences(value, stored, writer) {
    runs the sequences job writes meanwhile are never overwritten, whatever version the save names; the version check (base) holds
    as for any key: a save on another version writes nothing and answers 409 with the current document. */
 async function putSequences(ctx, k, key, body, me) {
-  const plain = (o) => !!o && typeof o === "object" && !Array.isArray(o), d = plain(body.value) ? body.value.d : null;
-  if (!plain(d) || !Array.isArray(d.list) || ["enrolled", "runs"].some((x) => d[x] !== undefined && !plain(d[x])) || (d.tests !== undefined && !Array.isArray(d.tests)))
-    ctx.fail("invalid", "x.sequences is saved as { v, d: { list, enrolled, runs, tests } }: a list of sequences, an object of people, an object of runs, a list of tests", "value");
+  const plain = o => !!o && typeof o === "object" && !Array.isArray(o),
+    d = plain(body.value) ? body.value.d : null;
+  if (
+    !plain(d) ||
+    !Array.isArray(d.list) ||
+    ["enrolled", "runs"].some(x => d[x] !== undefined && !plain(d[x])) ||
+    (d.tests !== undefined && !Array.isArray(d.tests))
+  )
+    ctx.fail(
+      "invalid",
+      "x.sequences is saved as { v, d: { list, enrolled, runs, tests } }: a list of sequences, an object of people, an object of runs, a list of tests",
+      "value"
+    );
   const by = me.userId ?? me.email ?? null;
-  const out = await ctx.db.transaction(async (tx) => {
-    const cur = (await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k])).rows[0] ?? null;
-    if (body.base !== undefined && (body.base === null ? cur !== null : !cur || cur.at !== body.base)) return { current: cur };
+  const out = await ctx.db.transaction(async tx => {
+    const cur =
+      (await tx.query("select value, updated_at::text as at from app_state where key = $1 for update", [k])).rows[0] ??
+      null;
+    if (body.base !== undefined && (body.base === null ? cur !== null : !cur || cur.at !== body.base))
+      return { current: cur };
     const value = JSON.stringify(keepSequences(body.value, cur ? cur.value : undefined, me.userId));
     const { rows } = cur
-      ? await tx.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 returning updated_at::text as at", [k, value, by])
-      : await tx.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at", [k, value, by]);
+      ? await tx.query(
+          "update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 returning updated_at::text as at",
+          [k, value, by]
+        )
+      : await tx.query(
+          "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at",
+          [k, value, by]
+        );
     return rows[0] ? { at: rows[0].at } : { current: null };
   });
   if (out.at !== undefined) return { ok: true, key, at: out.at };
-  ctx.json(409, { error: { code: "conflict", message: "the document changed since this page read it", field: "base" }, current: { value: out.current ? out.current.value : null, at: out.current ? out.current.at : null } });
+  ctx.json(409, {
+    error: { code: "conflict", message: "the document changed since this page read it", field: "base" },
+    current: { value: out.current ? out.current.value : null, at: out.current ? out.current.at : null }
+  });
   return undefined;
 }
 
@@ -188,7 +254,7 @@ export const routes = [
   {
     method: "GET",
     path: "/api/v3/state",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await caller(ctx);
       const pre = scopeOf(ctx);
       const skip = skipOf(ctx);
@@ -196,61 +262,89 @@ export const routes = [
       const { rows } = pre ? await ctx.db.query(LIST_SCOPED, [pre]) : await ctx.db.query(LIST_NORMAL);
       const { docs, at } = listDocs(rows, pre, skip, await readOwn(ctx.db, pre, me.owner));
       return { docs, at, me: answerMe(me) };
-    },
+    }
   },
   {
     method: "GET",
     path: "/api/v3/state/:key",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);
-      if (!KEY.test(key)) ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
+      if (!KEY.test(key))
+        ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
       loaderOnly(ctx, key);
       const pre = scopeOf(ctx);
       await ensure(ctx.db);
-      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [rowKey(pre, key, me)])).rows[0];
+      const cur = (
+        await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [rowKey(pre, key, me)])
+      ).rows[0];
       if (!cur) ctx.fail("not-found", "no document under this key");
       return { key, value: cur.value, at: cur.at };
-    },
+    }
   },
   {
     method: "PUT",
     path: "/api/v3/state/:key",
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await caller(ctx);
       const key = String(ctx.params.key || "");
       serverOnly(ctx, key);
-      if (!KEY.test(key)) ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
+      if (!KEY.test(key))
+        ctx.fail("invalid", "a key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore", "key");
       loaderOnly(ctx, key);
       const pre = scopeOf(ctx);
       const body = await ctx.readJson();
       if (!body || body.value === undefined) ctx.fail("invalid", "value is required", "value");
-      if (body.base !== undefined && body.base !== null && typeof body.base !== "string") ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
-      if (refuseOld(key, body)) { ctx.json(426, { error: { code: "upgrade-required", message: `this page runs an older version of ${productName()}: reload the page to save`, field: "gen" } }); return undefined; }
+      if (body.base !== undefined && body.base !== null && typeof body.base !== "string")
+        ctx.fail("invalid", "base is the version the page read: a text, or null", "base");
+      if (refuseOld(key, body)) {
+        ctx.json(426, {
+          error: {
+            code: "upgrade-required",
+            message: `this page runs an older version of ${productName()}: reload the page to save`,
+            field: "gen"
+          }
+        });
+        return undefined;
+      }
       await ensure(ctx.db);
       /* the owners of the version the write is checked against: a write on another version changes nothing (409) */
       if (key === OWNED_KEY) return putSequences(ctx, rowKey(pre, key, me), key, body, me);
       const row = [rowKey(pre, key, me), JSON.stringify(body.value), me.userId ?? me.email ?? null];
-      if (PERSONAL.includes(key) && me.email) await ctx.db.query(
-        `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
+      if (PERSONAL.includes(key) && me.email)
+        await ctx.db.query(
+          `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
          on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by where app_state.value is distinct from excluded.value`,
-        [pre + ownPrefix(me.owner) + "who", JSON.stringify({ email: String(me.email).trim().toLowerCase() }), row[2]]);
-      if (body.base === undefined) { /* an old page: last writer wins, as before */
+          [pre + ownPrefix(me.owner) + "who", JSON.stringify({ email: String(me.email).trim().toLowerCase() }), row[2]]
+        );
+      if (body.base === undefined) {
+        /* an old page: last writer wins, as before */
         const { rows } = await ctx.db.query(
           `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
            on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by returning updated_at::text as at`,
-          row,
+          row
         );
         return { ok: true, key, at: rows[0] ? rows[0].at : null };
       }
-      const { rows } = body.base === null
-        ? await ctx.db.query("insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at", row)
-        : await ctx.db.query("update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4 returning updated_at::text as at", [...row, body.base]);
+      const { rows } =
+        body.base === null
+          ? await ctx.db.query(
+              "insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3) on conflict (key) do nothing returning updated_at::text as at",
+              row
+            )
+          : await ctx.db.query(
+              "update app_state set value = $2::jsonb, updated_at = now(), updated_by = $3 where key = $1 and updated_at::text = $4 returning updated_at::text as at",
+              [...row, body.base]
+            );
       if (rows[0]) return { ok: true, key, at: rows[0].at };
-      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [row[0]])).rows[0];
-      ctx.json(409, { error: { code: "conflict", message: "the document changed since this page read it", field: "base" }, current: { value: cur ? cur.value : null, at: cur ? cur.at : null } });
+      const cur = (await ctx.db.query("select value, updated_at::text as at from app_state where key = $1", [row[0]]))
+        .rows[0];
+      ctx.json(409, {
+        error: { code: "conflict", message: "the document changed since this page read it", field: "base" },
+        current: { value: cur ? cur.value : null, at: cur ? cur.at : null }
+      });
       return undefined;
-    },
-  },
+    }
+  }
 ];

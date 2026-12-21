@@ -2,9 +2,14 @@
    The sample CRM needs no key: it reads invented files kept in the app's folder. The window says so and tests that
    the files read. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Sample CRM: invented data", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Sample CRM: invented data",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = document.createElement("p");
-  words.textContent = "This CRM reads invented files kept in the app: clients and their needs, ten invented people, positionings and actions. No key is needed and nothing leaves this machine.";
+  words.textContent =
+    "This CRM reads invented files kept in the app: clients and their needs, ten invented people, positionings and actions. No key is needed and nothing leaves this machine.";
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
     line.set("testing");

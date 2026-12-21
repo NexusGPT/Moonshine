@@ -22,7 +22,17 @@ test("a key typed on Connections reaches a contract function at once, and again 
   const connectors = { crm: await loadConnector("crm", NAME, { db, env }) };
   assert.equal(connectors.crm.connector.seen().key, null, "no key before one is typed");
 
-  const r = await windowCall({ db, connectors, kind: "crm", name: NAME, fn: "test", body: { key: KEY }, by: "u-invented", from: null, env });
+  const r = await windowCall({
+    db,
+    connectors,
+    kind: "crm",
+    name: NAME,
+    fn: "test",
+    body: { key: KEY },
+    by: "u-invented",
+    from: null,
+    env
+  });
   assert.equal(r.state, "connected");
   assert.equal(r.last4, "4471");
   await connectors.crm.connector.listPeople({});
@@ -35,6 +45,9 @@ test("a key typed on Connections reaches a contract function at once, and again 
   assert.equal(again.connector.seen().key, KEY, "after a restart the connector still sees the typed key");
 
   /* the typed key wins over the environment's copy */
-  const both = await loadConnector("crm", NAME, { db, env: { ...env, ["MOONSHINE_KEY_CRM_" + NAME.toUpperCase().replace(/[^A-Z0-9]/g, "_")]: "invented-env-key-0000" } });
+  const both = await loadConnector("crm", NAME, {
+    db,
+    env: { ...env, ["MOONSHINE_KEY_CRM_" + NAME.toUpperCase().replace(/[^A-Z0-9]/g, "_")]: "invented-env-key-0000" }
+  });
   assert.equal(both.connector.seen().key, KEY, "the typed key wins over the environment");
 });

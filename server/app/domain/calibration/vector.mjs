@@ -1,12 +1,12 @@
 // A person as a vector of the 8 factor marks, and the distance of two people.
-import { FACTORS, factorMarksSchema } from '../../../../src/contracts/index.mjs';
+import { FACTORS, factorMarksSchema } from "../../../../src/contracts/index.mjs";
 
 /** Raised when a caller hands the calibration rules a person or answer of the wrong shape. */
 export class CalibrationInputError extends Error {
   /** @param {string} message */
   constructor(message) {
     super(message);
-    this.name = 'CalibrationInputError';
+    this.name = "CalibrationInputError";
   }
 }
 
@@ -18,9 +18,11 @@ export class CalibrationInputError extends Error {
 export function toVector(person) {
   const parsed = factorMarksSchema.safeParse(person?.factorMarks);
   if (!parsed.success) {
-    throw new CalibrationInputError(`person ${String(person?.personId)}: factorMarks refused: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
+    throw new CalibrationInputError(
+      `person ${String(person?.personId)}: factorMarks refused: ${parsed.error.issues[0]?.message ?? "invalid"}`
+    );
   }
-  return FACTORS.map((factor) => parsed.data.find((m) => m.factor === factor)?.mark ?? null);
+  return FACTORS.map(factor => parsed.data.find(m => m.factor === factor)?.mark ?? null);
 }
 
 /**
@@ -45,10 +47,11 @@ export function distance(a, b) {
  * @returns {{ personId: string, vector: (number | null)[] }[]}
  */
 export function toVectors(people) {
-  if (!Array.isArray(people)) throw new CalibrationInputError('people must be an array');
+  if (!Array.isArray(people)) throw new CalibrationInputError("people must be an array");
   const seen = new Set();
-  const out = people.map((p) => {
-    if (typeof p?.personId !== 'string' || p.personId.length === 0) throw new CalibrationInputError('a person needs a personId');
+  const out = people.map(p => {
+    if (typeof p?.personId !== "string" || p.personId.length === 0)
+      throw new CalibrationInputError("a person needs a personId");
     if (seen.has(p.personId)) throw new CalibrationInputError(`person ${p.personId} appears twice`);
     seen.add(p.personId);
     return { personId: p.personId, vector: toVector(p) };

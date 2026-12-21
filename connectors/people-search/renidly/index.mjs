@@ -56,7 +56,11 @@ export function settingKey(env) {
   const named = String(env[KEY_FILE_VAR] ?? "").trim() || "~/.app-secrets/renidly.key";
   const file = named.startsWith("~/") ? path.join(homedir(), named.slice(2)) : named;
   let key = "";
-  try { key = readFileSync(file, "utf8").trim(); } catch { key = ""; }
+  try {
+    key = readFileSync(file, "utf8").trim();
+  } catch {
+    key = "";
+  }
   return key || String(env[KEY_VAR] ?? "").trim();
 }
 
@@ -72,7 +76,8 @@ export default async function create({ settings = null, env = process.env, db = 
   const recorded = settings == null;
   const base = String(env[BASE_VAR] || "").trim() || BASE;
   const fetch = recorded ? replayFetch(base) : undefined;
-  const keyNow = async () => (recorded ? "recorded-replies" : keyFor({ typed: await typedKey(db), env: settingKey(env) }).key);
+  const keyNow = async () =>
+    recorded ? "recorded-replies" : keyFor({ typed: await typedKey(db), env: settingKey(env) }).key;
   /* the recorded replies cost nothing: the switch guards the provider only */
   const paidOff = () => !recorded && env[LIVE_VAR] !== "1";
   const get = async (route, query, key) => renidlyGet({ base, key: key ?? (await keyNow()), route, query, fetch });
@@ -82,17 +87,30 @@ export default async function create({ settings = null, env = process.env, db = 
   async function searchOne(params, page) {
     const at = JSON.stringify(params);
     const cursor = page > 1 ? cursors.get(`${at}#${page}`) : null;
-    if (page > 1 && !cursor) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
+    if (page > 1 && !cursor)
+      throw new ConnectorError(
+        "invalid",
+        `page ${page} of this search was not reached yet: ask page ${page - 1} first`
+      );
     const r = await get("/people/search", { ...params, limit: PAGE, ...(cursor ? { cursor } : {}) });
-    if (!Array.isArray(r.data)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
-    const pg = r.pagination || {}, next = typeof pg.next_cursor === "string" && pg.next_cursor && pg.has_more === true && r.data.length ? pg.next_cursor : null;
+    if (!Array.isArray(r.data))
+      throw new ConnectorError("unavailable", "the people search answered without a list of people");
+    const pg = r.pagination || {},
+      next =
+        typeof pg.next_cursor === "string" && pg.next_cursor && pg.has_more === true && r.data.length
+          ? pg.next_cursor
+          : null;
     if (next) cursors.set(`${at}#${page + 1}`, next);
     return { rows: r.data, next: next ? page + 1 : null };
   }
 
   /* the reading state of a criteria search before each page it may be asked: `<criteria>#<page>` -> { run, seen, notSearched } */
   const reads = new Map();
-  const keep = (k, v) => { reads.delete(k); reads.set(k, v); while (reads.size > MEMO_MAX) reads.delete(reads.keys().next().value); };
+  const keep = (k, v) => {
+    reads.delete(k);
+    reads.set(k, v);
+    while (reads.size > MEMO_MAX) reads.delete(reads.keys().next().value);
+  };
   async function searchCriteria({ criteria, page = 1 } = {}) {
     if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
     if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1");
@@ -102,26 +120,57 @@ export default async function create({ settings = null, env = process.env, db = 
       const plan = renidlyPlan(criteria && typeof criteria === "object" ? criteria : {});
       if (plan.error) throw new ConnectorError("invalid", plan.error);
       if (!plan.queries.length) throw new ConnectorError("invalid", "give at least one criterion to search");
-      st = { run: { status: "running", max: 0, taken: 0, rq: runState(plan) }, seen: [], notSearched: plan.notSearched };
+      st = {
+        run: { status: "running", max: 0, taken: 0, rq: runState(plan) },
+        seen: [],
+        notSearched: plan.notSearched
+      };
     } else {
-      if (!reads.has(`${at}#${page}`)) throw new ConnectorError("invalid", `page ${page} of this search was not reached yet: ask page ${page - 1} first`);
+      if (!reads.has(`${at}#${page}`))
+        throw new ConnectorError(
+          "invalid",
+          `page ${page} of this search was not reached yet: ask page ${page - 1} first`
+        );
       st = structuredClone(reads.get(`${at}#${page}`));
     }
-    const { run, notSearched } = st, seen = new Set(st.seen), key = await keyNow(), filteredBefore = run.rq.filtered;
-    run.max = page * PAGE; run.status = "running";
+    const { run, notSearched } = st,
+      seen = new Set(st.seen),
+      key = await keyNow(),
+      filteredBefore = run.rq.filtered;
+    run.max = page * PAGE;
+    run.status = "running";
     const read = async (params, cursor) => {
       const r = await get("/people/search", { ...params, limit: PAGE, ...(cursor ? { cursor } : {}) }, key);
-      if (!Array.isArray(r.data)) throw new ConnectorError("unavailable", "the people search answered without a list of people");
-      const pg = r.pagination || {}, next = typeof pg.next_cursor === "string" && pg.next_cursor ? pg.next_cursor : null;
+      if (!Array.isArray(r.data))
+        throw new ConnectorError("unavailable", "the people search answered without a list of people");
+      const pg = r.pagination || {},
+        next = typeof pg.next_cursor === "string" && pg.next_cursor ? pg.next_cursor : null;
       return { ok: true, rows: r.data, next, more: pg.has_more === true && !!next && r.data.length > 0 };
     };
-    const deps = { read, map: (row) => ({ ...mapSearchRow(row), raw: row }), seen, loadRest: async () => [], saveRest: async () => {}, save: async () => {} };
+    const deps = {
+      read,
+      map: row => ({ ...mapSearchRow(row), raw: row }),
+      seen,
+      loadRest: async () => [],
+      saveRest: async () => {},
+      save: async () => {}
+    };
     const got = [];
     while (!got.length && run.status === "running") got.push(...(await advanceRenidly(run, 1, deps)));
     const next = hasMore(run) && !run.budgetStop ? page + 1 : null;
     if (next) keep(`${at}#${next}`, structuredClone({ run, seen: [...seen], notSearched }));
-    return { people: got.map((p) => toPerson(p.raw)), total: null, next, notSearched: notSearched.map(({ id, label, values, reason }) => ({ id, label, ...(values ? { values } : {}), reason })),
-      filtered: run.rq.filtered - filteredBefore };
+    return {
+      people: got.map(p => toPerson(p.raw)),
+      total: null,
+      next,
+      notSearched: notSearched.map(({ id, label, values, reason }) => ({
+        id,
+        label,
+        ...(values ? { values } : {}),
+        reason
+      })),
+      filtered: run.rq.filtered - filteredBefore
+    };
   }
 
   return {
@@ -136,14 +185,17 @@ export default async function create({ settings = null, env = process.env, db = 
         } catch (e) {
           return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test could not be made" };
         }
-      },
+      }
     },
     async search({ sections = {}, keywords, page = 1 } = {}) {
       if (paidOff()) throw new ConnectorError("not-connected", SWITCH_OFF);
-      if (!Number.isInteger(page) || page < 1) throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
+      if (!Number.isInteger(page) || page < 1)
+        throw new ConnectorError("invalid", "page is a whole number from 1: this people search names no other page");
       const queries = queriesOf({ sections, keywords });
-      if (queries.length > 1 && page > 1) throw new ConnectorError("invalid", "a search of several values per section has one page");
-      const seen = new Set(), people = [];
+      if (queries.length > 1 && page > 1)
+        throw new ConnectorError("invalid", "a search of several values per section has one page");
+      const seen = new Set(),
+        people = [];
       let next = null;
       for (const q of queries) {
         const r = await searchOne(q.params, page);
@@ -151,7 +203,8 @@ export default async function create({ settings = null, env = process.env, db = 
         for (const row of r.rows) {
           const p = toPerson(row);
           if (!p.id || seen.has(p.id)) continue;
-          seen.add(p.id); people.push(p);
+          seen.add(p.id);
+          people.push(p);
         }
       }
       return { people, total: null, next };
@@ -165,8 +218,9 @@ export default async function create({ settings = null, env = process.env, db = 
       return toPerson(r.data);
     },
     async cost({ action }) {
-      if (!Object.hasOwn(COSTS, action)) throw new ConnectorError("invalid", "this people search offers search and profile");
+      if (!Object.hasOwn(COSTS, action))
+        throw new ConnectorError("invalid", "this people search offers search and profile");
       return { amount: COSTS[action], unit: "credits" };
-    },
+    }
   };
 }

@@ -2,4 +2,8 @@
    Its contract test must fail and name getProfile(). Never named in a settings file. */
 import base from "../../people-search/index.mjs";
 
-export default { ...base, label: "Planted people-search (people-search-private-part)", getProfile: async (q) => ({ ...(await base.getProfile(q)), gender: "invented", birthDate: "1990-01-01" }) };
+export default {
+  ...base,
+  label: "Planted people-search (people-search-private-part)",
+  getProfile: async q => ({ ...(await base.getProfile(q)), gender: "invented", birthDate: "1990-01-01" })
+};

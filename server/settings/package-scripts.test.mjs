@@ -15,11 +15,13 @@ test("pnpm run up runs the one-command start", () => {
 });
 
 test("pnpm test runs the brand's, the sample data's and the root scripts' tests", () => {
-  for (const glob of ["'brand/**/*.test.mjs'", "'sample/**/*.test.mjs'", "'scripts/*.test.mjs'"]) assert.ok(scripts.test.includes(glob), glob);
+  for (const glob of ["'brand/**/*.test.mjs'", "'sample/**/*.test.mjs'", "'scripts/*.test.mjs'"])
+    assert.ok(scripts.test.includes(glob), glob);
 });
 
 test("every file a script line names exists", () => {
   for (const [name, line] of Object.entries(scripts)) {
-    for (const f of line.split(/\s+/).filter((w) => /^[\w./-]+\.(mjs|js)$/.test(w))) assert.ok(existsSync(path.join(ROOT, f)), `${name}: ${f}`);
+    for (const f of line.split(/\s+/).filter(w => /^[\w./-]+\.(mjs|js)$/.test(w)))
+      assert.ok(existsSync(path.join(ROOT, f)), `${name}: ${f}`);
   }
 });

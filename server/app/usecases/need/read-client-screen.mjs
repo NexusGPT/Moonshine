@@ -10,7 +10,7 @@ import { ISO } from "./sql-fragments.mjs";
 import { CLIENT_NOTES_JSON, CLIENT_PIPELINE } from "./read-need-criteria-screen.mjs";
 import { titleOf } from "./derive.mjs";
 
-const YEAR = (stage) => `extract(year from ((p.stage_dates->>'${stage}')::timestamptz at time zone 'UTC'))::int`;
+const YEAR = stage => `extract(year from ((p.stage_dates->>'${stage}')::timestamptz at time zone 'UTC'))::int`;
 
 export const CLIENT_SQL = `select c.id, c.name, c.unit, c.decider, c.earlier_placements, c.own_client, c.sample,
   (select coalesce(json_agg(json_build_object('id', n.id, 'clientText', n.client_text, 'status', n.status, 'deadline', n.deadline,
@@ -35,13 +35,18 @@ export async function readClientScreen({ db, clientId }) {
   if (!r) return null;
   return {
     client: {
-      id: r.id, name: r.name, unit: r.unit, decider: r.decider, earlierPlacements: r.earlierPlacements,
-      ownClient: r.ownClient, sample: r.sample,
+      id: r.id,
+      name: r.name,
+      unit: r.unit,
+      decider: r.decider,
+      earlierPlacements: r.earlierPlacements,
+      ownClient: r.ownClient,
+      sample: r.sample
     },
     needs: r.needs.map(({ clientText, ...n }) => ({ ...n, title: titleOf(clientText, r.name) })),
     presented: r.presented,
     accepted: r.accepted,
     byYear: r.byYear,
-    notes: r.notes,
+    notes: r.notes
   };
 }

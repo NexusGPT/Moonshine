@@ -10,12 +10,15 @@ import { matchesAllWords } from "./fold.mjs";
 /** @param {{ db: { query: Function } }} deps @param {{ text: string }} args */
 export async function listPastCandidates({ db }, args) {
   const text = args?.text;
-  if (typeof text !== "string") throw new CrmAdapterError("invalid", "text must be a text (empty for every past candidate).", { field: "text" });
+  if (typeof text !== "string")
+    throw new CrmAdapterError("invalid", "text must be a text (empty for every past candidate).", { field: "text" });
   try {
     const { rows } = await db.query(
-      `select ${COLUMNS} from crm_record where kind = 'past candidate' order by last_interview desc nulls last, name, id`,
+      `select ${COLUMNS} from crm_record where kind = 'past candidate' order by last_interview desc nulls last, name, id`
     );
-    return rows.filter((/** @type {Record<string, unknown>} */ r) => matchesAllWords(text, String(r.name))).map(toPerson);
+    return rows
+      .filter((/** @type {Record<string, unknown>} */ r) => matchesAllWords(text, String(r.name)))
+      .map(toPerson);
   } catch (e) {
     throw storeFailure("listPastCandidates", e);
   }

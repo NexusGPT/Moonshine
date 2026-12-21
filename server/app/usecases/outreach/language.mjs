@@ -4,28 +4,49 @@
 
 import { LANGUAGE_NAMES, TIME_ZONE } from "./constants.mjs";
 
-const CODE = { dutch: "nl", nederlands: "nl", flemish: "nl", english: "en", french: "fr", "français": "fr", francais: "fr" };
+const CODE = {
+  dutch: "nl",
+  nederlands: "nl",
+  flemish: "nl",
+  english: "en",
+  french: "fr",
+  "français": "fr",
+  francais: "fr"
+};
 const RANK = { native: 0, bilingual: 0, fluent: 1, professional: 2 };
 
 /** @param {{ name: string, level: string|null }[]} languages @param {'nl'|'en'|'fr'} fallback */
 export function personLanguage(languages, fallback) {
   const known = (languages ?? [])
-    .map((l, i) => ({ code: CODE[String(l?.name ?? "").trim().toLowerCase()], rank: RANK[String(l?.level ?? "").toLowerCase()] ?? 3, i }))
-    .filter((l) => l.code);
+    .map((l, i) => ({
+      code: CODE[
+        String(l?.name ?? "")
+          .trim()
+          .toLowerCase()
+      ],
+      rank: RANK[String(l?.level ?? "").toLowerCase()] ?? 3,
+      i
+    }))
+    .filter(l => l.code);
   if (known.length === 0) return { language: fallback, guessed: true };
   known.sort((a, b) => a.rank - b.rank || a.i - b.i);
   return { language: known[0].code, guessed: false };
 }
 
-export const languageName = (code) => LANGUAGE_NAMES[code] ?? null;
+export const languageName = code => LANGUAGE_NAMES[code] ?? null;
 
 /** HH:MM of an ISO moment in the person's time zone. */
 export function clockIn(iso) {
-  return new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).format(new Date(iso));
 }
 
 /** The first moment of the calendar month of `now` (UTC). */
-export const monthStartOf = (now) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
+export const monthStartOf = now => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString();
 
 /** `now` minus `months` calendar months. */
 export function monthsBefore(now, months) {

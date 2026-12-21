@@ -11,7 +11,7 @@ import { addMonths, contactBlock, readInbox, readConversation, DEFAULT_LIMITS } 
 const LENA = "member-lena";
 const LENA_MAIL = "conn-member-lena-out";
 const ZONE = "Europe/Paris";
-const Z = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+const Z = ms => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 describe("inbox block end: the screens and the send rule give one instant", () => {
   let s;
@@ -32,16 +32,34 @@ describe("inbox block end: the screens and the send rule give one instant", () =
   /** A refused thread of a new invented person whose last incoming message (the "no") is at `noAt`. */
   async function refusedAt(noAt) {
     n += 1;
-    const person = `person-zz-blk-${n}`, thread = `thr-zz-blk-${n}`;
+    const person = `person-zz-blk-${n}`,
+      thread = `thr-zz-blk-${n}`;
     await addPerson(s.db, person, "Invented", `Blockcase${n}`);
     await addThread(s.db, { id: thread, connectionId: LENA_MAIL, personId: person, owner: LENA, status: "refused" });
-    await addMessage(s.db, { id: `m-zz-blk-${n}-out`, threadId: thread, connectionId: LENA_MAIL, direction: "out", at: Z(Date.parse(noAt) - 3 * 86_400_000) });
-    await addMessage(s.db, { id: `m-zz-blk-${n}-in`, threadId: thread, connectionId: LENA_MAIL, direction: "in", at: noAt, text: "No thank you." });
+    await addMessage(s.db, {
+      id: `m-zz-blk-${n}-out`,
+      threadId: thread,
+      connectionId: LENA_MAIL,
+      direction: "out",
+      at: Z(Date.parse(noAt) - 3 * 86_400_000)
+    });
+    await addMessage(s.db, {
+      id: `m-zz-blk-${n}-in`,
+      threadId: thread,
+      connectionId: LENA_MAIL,
+      direction: "in",
+      at: noAt,
+      text: "No thank you."
+    });
     return { person, thread };
   }
 
   it("24 dates over 2027 (the 1st and the 16th of each month, 09:00Z), read in a zone with time changes: the conversation and the inbox pane end where the send rule ends", async () => {
-    assert.equal((await local.query("show timezone")).rows[0].TimeZone ?? (await local.query("select current_setting('timezone') as z")).rows[0].z, ZONE);
+    assert.equal(
+      (await local.query("show timezone")).rows[0].TimeZone ??
+        (await local.query("select current_setting('timezone') as z")).rows[0].z,
+      ZONE
+    );
     const differ = [];
     for (let m = 0; m < 12; m++) {
       for (const d of [1, 16]) {
@@ -50,9 +68,17 @@ describe("inbox block end: the screens and the send rule give one instant", () =
         const want = addMonths(noAt, DEFAULT_LIMITS.noBlockMonths);
         const { person, thread } = await refusedAt(noAt);
         const rule = (await contactBlock(local, { personId: person, now, limits: DEFAULT_LIMITS })).blockedUntil;
-        const conv = (await readConversation({ db: local }, { memberId: LENA, now, limits: DEFAULT_LIMITS, personId: person })).contact.blockedUntil;
-        const pane = (await readInbox({ db: local }, { memberId: LENA, now, limits: DEFAULT_LIMITS, threadId: thread, applicationId: null })).openThread.contact.blockedUntil;
-        if (rule !== want || conv !== want || pane !== want) differ.push(`${noAt}: rule ${want}, send check ${rule}, conversation ${conv}, inbox ${pane}`);
+        const conv = (
+          await readConversation({ db: local }, { memberId: LENA, now, limits: DEFAULT_LIMITS, personId: person })
+        ).contact.blockedUntil;
+        const pane = (
+          await readInbox(
+            { db: local },
+            { memberId: LENA, now, limits: DEFAULT_LIMITS, threadId: thread, applicationId: null }
+          )
+        ).openThread.contact.blockedUntil;
+        if (rule !== want || conv !== want || pane !== want)
+          differ.push(`${noAt}: rule ${want}, send check ${rule}, conversation ${conv}, inbox ${pane}`);
       }
     }
     assert.equal(n, 24);

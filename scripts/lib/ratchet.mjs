@@ -22,12 +22,12 @@ export function compare(counts, baseline) {
   return { grew, shrank };
 }
 
-const sorted = (counts) =>
+const sorted = counts =>
   Object.fromEntries(
     Object.keys(counts)
       .sort()
-      .filter((g) => Object.keys(counts[g]).length)
-      .map((g) => [g, Object.fromEntries(Object.entries(counts[g]).sort())]),
+      .filter(g => Object.keys(counts[g]).length)
+      .map(g => [g, Object.fromEntries(Object.entries(counts[g]).sort())])
   );
 
 /** Checks counts against the baseline file, or writes it with update. Returns the exit code. */
@@ -37,7 +37,13 @@ export function ratchet({ counts, file, command, update, says = {} }) {
   try {
     baseline = JSON.parse(readFileSync(file, "utf8"));
   } catch (error) {
-    if (!update) throw error;
+    if (!update) {
+      // No baseline yet: print the one this run would write, so a run in the checks can hand it over.
+      console.log(`FAIL no baseline at ${file}; the counts of this run, as --update would write them:`);
+      console.log(`BASELINE ${JSON.stringify(sorted(counts))}`);
+      console.log(String(error));
+      return 1;
+    }
     fresh = true;
   }
   const { grew, shrank } = compare(counts, baseline);
@@ -59,7 +65,7 @@ export function ratchet({ counts, file, command, update, says = {} }) {
     for (const [, f, n, a] of s) console.log(`  ${f}: ${n}, under its allowance of ${a}: run ${command} --update`);
     const left = Object.values(counts[group] ?? {}).reduce((x, y) => x + y, 0);
     console.log(
-      `${g.length || s.length ? "FAIL" : "PASS"} ${group}${says[group] ? `: ${says[group]}` : ""} (${left} left)`,
+      `${g.length || s.length ? "FAIL" : "PASS"} ${group}${says[group] ? `: ${says[group]}` : ""} (${left} left)`
     );
     if (g.length || s.length) failed = true;
   }

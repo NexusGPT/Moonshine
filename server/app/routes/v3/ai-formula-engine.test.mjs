@@ -19,7 +19,19 @@ test("the engine loads and answers crit(); a formula is run by it (ran: true)", 
   const D = loadDecide();
   assert.ok(D, "loadDecide() found no engine");
   assert.equal(typeof D.crit, "function");
-  const f = { type: "must", parts: [{ kind: "calc", measure: "flag", secs: ["lang"], groups: [{ words: ["French"] }, { words: ["Dutch"] }], join: "and", min: 1 }] };
+  const f = {
+    type: "must",
+    parts: [
+      {
+        kind: "calc",
+        measure: "flag",
+        secs: ["lang"],
+        groups: [{ words: ["French"] }, { words: ["Dutch"] }],
+        join: "and",
+        min: 1
+      }
+    ]
+  };
   const r = validateFormula(f, { kind: "must" });
   assert.equal(r.ok, true, r.fault);
   assert.equal(r.ran, true, "the formula was not run by the engine");

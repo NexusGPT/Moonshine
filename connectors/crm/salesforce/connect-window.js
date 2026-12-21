@@ -4,9 +4,14 @@
    connector then reads it from its settings), and posts it to the connector's own test. With no key the connector
    answers from its recorded invented replies. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect Salesforce", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect Salesforce",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = document.createElement("p");
-  words.textContent = "Without a key, the connector answers from recorded invented replies and nothing leaves this machine. Type the address of your instance and the client id and secret of a connected app that uses the client credentials flow.";
+  words.textContent =
+    "Without a key, the connector answers from recorded invented replies and nothing leaves this machine. Type the address of your instance and the client id and secret of a connected app that uses the client credentials flow.";
   const label = document.createElement("label");
   label.style.display = "grid";
   label.style.gap = "4px";
@@ -22,8 +27,13 @@ export default function mount(kit, ctx) {
   const secret = kit.keyBox({ label: "Client secret (consumer secret) of the connected app", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {
-    const a = address.value.trim(), i = id.value().trim(), s = secret.value().trim();
-    if ((i || s || a) && !(i && s)) { line.set("failed", "type both the client id and the client secret"); return; }
+    const a = address.value.trim(),
+      i = id.value().trim(),
+      s = secret.value().trim();
+    if ((i || s || a) && !(i && s)) {
+      line.set("failed", "type both the client id and the client secret");
+      return;
+    }
     line.set("testing");
     const r = await ctx.call("test", i ? { key: [a, i, s].filter(Boolean).join("|") } : {});
     line.set(r.state, r.reason);

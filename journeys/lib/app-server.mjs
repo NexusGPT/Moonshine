@@ -37,27 +37,35 @@ export async function startApp({ root, databaseUrl, port, logFile, env = {} }) {
   if (env.APP_TWIN !== "1") delete childEnv.APP_TWIN; // no test identity unless the caller asks for it (runner part L3, the fixture way)
   delete childEnv.NODE_ENV;
   const child = spawn(process.execPath, [path.join(root, "server/server.mjs")], {
-    cwd: root, env: childEnv, stdio: ["ignore", fd, fd],
+    cwd: root,
+    env: childEnv,
+    stdio: ["ignore", fd, fd]
   });
   closeSync(fd);
   let exited = null;
-  child.once("exit", (code, signal) => { exited = { code, signal }; });
-  const url = `http://127.0.0.1:${port}`;
-  const stop = () => new Promise((resolve) => {
-    if (exited) return resolve(exited.code);
-    child.once("exit", (code) => resolve(code));
-    child.kill("SIGTERM");
-    setTimeout(() => { if (!exited) child.kill("SIGKILL"); }, 7000).unref();
+  child.once("exit", (code, signal) => {
+    exited = { code, signal };
   });
+  const url = `http://127.0.0.1:${port}`;
+  const stop = () =>
+    new Promise(resolve => {
+      if (exited) return resolve(exited.code);
+      child.once("exit", code => resolve(code));
+      child.kill("SIGTERM");
+      setTimeout(() => {
+        if (!exited) child.kill("SIGKILL");
+      }, 7000).unref();
+    });
   const deadline = Date.now() + 45_000;
   for (;;) {
-    if (exited) throw new Error(`app: the server stopped at start (exit ${exited.code ?? exited.signal}); see ${logFile}`);
+    if (exited)
+      throw new Error(`app: the server stopped at start (exit ${exited.code ?? exited.signal}); see ${logFile}`);
     const h = await health(url);
     if (h) return { url, pid: child.pid, stop, health: h };
     if (Date.now() > deadline) {
       await stop();
       throw new Error(`app: no answer from ${url}/api/healthz after 45 s; see ${logFile}`);
     }
-    await new Promise((r) => setTimeout(r, 250));
+    await new Promise(r => setTimeout(r, 250));
   }
 }

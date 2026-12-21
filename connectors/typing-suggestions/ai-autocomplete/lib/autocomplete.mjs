@@ -51,7 +51,14 @@ const PUB_VAR = "APP_AUTOCOMPLETE_PUBLIC_KEY_FILE";
 const LOG = "[typing-suggestions/ai-autocomplete]";
 export const FIELDS = ["Location", "Job title", "Years of experience", "Industry", "Languages", "Skills"];
 /* the field ids of the page (public/app/ui/screen.js RID) -> the six fields */
-const FIELD_IDS = { loc: "Location", titles: "Job title", years: "Years of experience", ind: "Industry", lang: "Languages", skills: "Skills" };
+const FIELD_IDS = {
+  loc: "Location",
+  titles: "Job title",
+  years: "Years of experience",
+  ind: "Industry",
+  lang: "Languages",
+  skills: "Skills"
+};
 const UUID4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LOCALE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,3}$/;
 const STAND_IN = /^http:\/\/127\.0\.0\.1:\d{1,5}$/;
@@ -66,7 +73,8 @@ export function baseOf(env = {}) {
 export function cleanIdentified(list) {
   const out = [];
   for (const x of Array.isArray(list) ? list : []) {
-    const type = typeof x?.type === "string" ? x.type.trim() : "", value = typeof x?.value === "string" ? x.value.trim() : "";
+    const type = typeof x?.type === "string" ? x.type.trim() : "",
+      value = typeof x?.value === "string" ? x.value.trim() : "";
     if (!/^[A-Za-z0-9_ -]{1,64}$/.test(type) || !value || value.length > 200 || /\{\{.*\}\}/.test(value)) continue;
     out.push({ type, value });
     if (out.length === 40) break;
@@ -78,8 +86,17 @@ export function cleanIdentified(list) {
 export function identifiedOf(answer) {
   const out = [];
   for (const s of Array.isArray(answer?.data?.input) ? answer.data.input : []) {
-    const type = typeof s?.type === "string" ? s.type : "", text = typeof s?.text === "string" ? s.text.trim() : "";
-    if (s?.source !== "identified" || !type || type === "intent" || type === "placeholder" || !text || /\{\{.*\}\}/.test(text)) continue;
+    const type = typeof s?.type === "string" ? s.type : "",
+      text = typeof s?.text === "string" ? s.text.trim() : "";
+    if (
+      s?.source !== "identified" ||
+      !type ||
+      type === "intent" ||
+      type === "placeholder" ||
+      !text ||
+      /\{\{.*\}\}/.test(text)
+    )
+      continue;
     out.push({ type, value: text });
   }
   return out;
@@ -91,7 +108,8 @@ export function fieldOf(type) {
   if (!t || t === "intent" || t === "placeholder") return null;
   if (/lang/.test(t)) return "Languages";
   if (/loc|city|country|place|region|area|where/.test(t)) return "Location";
-  if (/seniority/.test(t)) return null; /* a level (Senior, Director), not a count of years: the page maps it by its own type */
+  if (/seniority/.test(t))
+    return null; /* a level (Senior, Director), not a count of years: the page maps it by its own type */
   if (/year|experience|tenure/.test(t)) return "Years of experience";
   if (/industr|sector|domain/.test(t)) return "Industry";
   if (/skill|tool|cert|tech|keyword|competenc/.test(t)) return "Skills";
@@ -103,14 +121,29 @@ export function fieldOf(type) {
     of the sentence. Never a value the sentence does not hold. field: one of the six when the type names one, else null; type:
     the service's own type, which the page maps to every field of the manual search (an unknown type shows as a keyword). */
 export function mapAnswer(answer, sentence) {
-  const lo = String(sentence || "").toLowerCase(), out = [];
+  const lo = String(sentence || "").toLowerCase(),
+    out = [];
   const segs = Array.isArray(answer?.data?.input) ? answer.data.input : [];
   for (const s of segs) {
     const field = fieldOf(s?.type);
-    const text = typeof s?.value === "string" && s.value.trim() ? s.value.trim() : typeof s?.text === "string" ? s.text.trim() : "";
+    const text =
+      typeof s?.value === "string" && s.value.trim()
+        ? s.value.trim()
+        : typeof s?.text === "string"
+          ? s.text.trim()
+          : "";
     const type = typeof s?.type === "string" ? s.type : "";
-    if (!type || type === "intent" || type === "placeholder" || !text || /\{\{.*\}\}/.test(text) || !lo.includes(text.toLowerCase())) continue;
-    if (!out.some((x) => x.type === type && x.text.toLowerCase() === text.toLowerCase())) out.push({ field, type, text, unsure: s?.state === "need_confirmation" });
+    if (
+      !type ||
+      type === "intent" ||
+      type === "placeholder" ||
+      !text ||
+      /\{\{.*\}\}/.test(text) ||
+      !lo.includes(text.toLowerCase())
+    )
+      continue;
+    if (!out.some(x => x.type === type && x.text.toLowerCase() === text.toLowerCase()))
+      out.push({ field, type, text, unsure: s?.state === "need_confirmation" });
   }
   return out;
 }
@@ -121,11 +154,18 @@ export function suggestionsOf(answer, field) {
   const want = FIELD_IDS[field] ?? (FIELDS.includes(field) ? field : null);
   const out = [];
   for (const s of Array.isArray(answer?.data?.suggestions) ? answer.data.suggestions : []) {
-    const text = typeof s === "string" ? s.trim() : typeof s?.text === "string" ? s.text.trim() : typeof s?.value === "string" ? s.value.trim() : "";
+    const text =
+      typeof s === "string"
+        ? s.trim()
+        : typeof s?.text === "string"
+          ? s.text.trim()
+          : typeof s?.value === "string"
+            ? s.value.trim()
+            : "";
     if (!text || text.length > 200 || /\{\{.*\}\}/.test(text)) continue;
     const of = typeof s === "object" && s ? fieldOf(s.type) : null;
     if (want && of && of !== want) continue;
-    if (!out.some((x) => x.toLowerCase() === text.toLowerCase())) out.push(text);
+    if (!out.some(x => x.toLowerCase() === text.toLowerCase())) out.push(text);
     if (out.length === 10) break;
   }
   return out;
@@ -136,22 +176,38 @@ const fileSetting = (env, name, fallback) => {
   const p = typeof v === "string" && v.trim() ? v.trim() : fallback;
   return p.startsWith("~/") ? path.join(homedir(), p.slice(2)) : p;
 };
-const readTrim = async (file) => { if (!file) return ""; try { return (await readFile(file, "utf8")).trim(); } catch { return ""; } };
+const readTrim = async file => {
+  if (!file) return "";
+  try {
+    return (await readFile(file, "utf8")).trim();
+  } catch {
+    return "";
+  }
+};
 
 /** A fetch that answers from the recorded replies and calls nothing. */
 function replayFetch(file) {
   return async (url, init) => {
     const R = JSON.parse(await readFile(file, "utf8"));
-    const p = new URL(url).pathname, body = init?.body ? JSON.parse(init.body) : {};
-    const json = p === TOKEN_PATH ? R.token : p === SUGGEST_PATH ? (R.suggest.find((s) => s.raw_query === body?.data?.raw_query)?.answer ?? R.otherwise) : null;
+    const p = new URL(url).pathname,
+      body = init?.body ? JSON.parse(init.body) : {};
+    const json =
+      p === TOKEN_PATH
+        ? R.token
+        : p === SUGGEST_PATH
+          ? (R.suggest.find(s => s.raw_query === body?.data?.raw_query)?.answer ?? R.otherwise)
+          : null;
     return { status: json ? 200 : 404, text: async () => JSON.stringify(json ?? {}) };
   };
 }
 
 export function createClient({ env = process.env, fetch = null, timeoutMs = TIMEOUT_MS } = {}) {
   let token = null; /* { product, token, until (ms) } in memory only */
-  const recorded = () => (typeof env.APP_AUTOCOMPLETE_RECORDED === "string" && env.APP_AUTOCOMPLETE_RECORDED.trim() ? path.resolve(env.APP_AUTOCOMPLETE_RECORDED.trim()) : "");
-  const fetcher = () => (recorded() ? replayFetch(recorded()) : fetch ?? ((u, o) => globalThis.fetch(u, o)));
+  const recorded = () =>
+    typeof env.APP_AUTOCOMPLETE_RECORDED === "string" && env.APP_AUTOCOMPLETE_RECORDED.trim()
+      ? path.resolve(env.APP_AUTOCOMPLETE_RECORDED.trim())
+      : "";
+  const fetcher = () => (recorded() ? replayFetch(recorded()) : (fetch ?? ((u, o) => globalThis.fetch(u, o))));
 
   /** { kind: "public" | "secret" | "recorded", ... } or { reason } when the service is not set up on this server. */
   async function credentials() {
@@ -161,9 +217,13 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
     if (pub.startsWith("pk_v1_")) return { kind: "public", bearer: pub, secrets: [pub] };
     let key = await readTrim(fileSetting(env, KEY_VAR, "~/.app-secrets/ai-autocomplete.key"));
     if (!key) key = String(env.APP_AUTOCOMPLETE_KEY || "").trim();
-    if (!key) return { reason: `Intent-1 has no key on this server: the file named by ${KEY_VAR} is missing or empty and the setting APP_AUTOCOMPLETE_KEY is not set` };
+    if (!key)
+      return {
+        reason: `Intent-1 has no key on this server: the file named by ${KEY_VAR} is missing or empty and the setting APP_AUTOCOMPLETE_KEY is not set`
+      };
     const product = String(env.APP_AUTOCOMPLETE_PRODUCT_ID || "").trim();
-    if (!product) return { reason: "Intent-1 has no product on this server: the setting APP_AUTOCOMPLETE_PRODUCT_ID is not set" };
+    if (!product)
+      return { reason: "Intent-1 has no product on this server: the setting APP_AUTOCOMPLETE_PRODUCT_ID is not set" };
     return { kind: "secret", key, product, secrets: [key] };
   }
 
@@ -171,19 +231,40 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
-      const res = await fetcher()(baseOf(env) + p, { method: "POST", signal: ctrl.signal, headers: { authorization: `Bearer ${auth}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+      const res = await fetcher()(baseOf(env) + p, {
+        method: "POST",
+        signal: ctrl.signal,
+        headers: { authorization: `Bearer ${auth}`, "content-type": "application/json" },
+        body: JSON.stringify(body)
+      });
       const text = await res.text();
-      let json = null; try { json = text ? JSON.parse(text) : null; } catch { json = null; }
+      let json = null;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = null;
+      }
       return { status: res.status, json };
     } catch (err) {
-      return { status: 0, why: ctrl.signal.aborted ? `no answer within ${timeoutMs} ms` : scrub(err?.cause?.message ?? err?.message ?? err) };
-    } finally { clearTimeout(timer); }
+      return {
+        status: 0,
+        why: ctrl.signal.aborted
+          ? `no answer within ${timeoutMs} ms`
+          : scrub(err?.cause?.message ?? err?.message ?? err)
+      };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** A failed call -> ConnectorError, its words scrubbed and logged. */
   const fail = (r, what, scrub) => {
     const code = r.status === 401 || r.status === 403 ? "refused" : r.status === 429 ? "rate-limited" : "unavailable";
-    const why = scrub(r.status ? `${what}: the service answered ${r.status}${r.json?.error?.code ? " " + r.json.error.code : ""}` : `${what}: ${r.why}`);
+    const why = scrub(
+      r.status
+        ? `${what}: the service answered ${r.status}${r.json?.error?.code ? " " + r.json.error.code : ""}`
+        : `${what}: ${r.why}`
+    );
     console.error(`${LOG} ${why}`);
     return new ConnectorError(code, `Intent-1 ${why}`);
   };
@@ -191,14 +272,20 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
   /** One question to /api/suggest with the credentials: the service's answer, or throws ConnectorError. */
   async function ask(c, data, meta) {
     const secrets = [...c.secrets];
-    const scrub = (t) => secrets.reduce((s, k) => s.split(k).join("[key]"), String(t));
-    const send = (auth) => call(SUGGEST_PATH, auth, { data, meta: { request_id: randomUUID(), request_at: new Date().toISOString(), ...meta } }, scrub);
+    const scrub = t => secrets.reduce((s, k) => s.split(k).join("[key]"), String(t));
+    const send = auth =>
+      call(
+        SUGGEST_PATH,
+        auth,
+        { data, meta: { request_id: randomUUID(), request_at: new Date().toISOString(), ...meta } },
+        scrub
+      );
     if (c.kind !== "secret") {
       const r = await send(c.bearer);
       if (r.status !== 200 || !r.json) throw fail(r, "could not read the sentence", scrub);
       return r.json;
     }
-    const tokenOf = async (force) => {
+    const tokenOf = async force => {
       if (!force && token && token.product === c.product && token.until > Date.now()) return token.token;
       const r = await call(TOKEN_PATH, c.key, { product_id: c.product }, scrub);
       const t = r.json?.access_token;
@@ -207,14 +294,19 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
       token = { product: c.product, token: t, until: (Number.isFinite(exp) ? exp * 1000 : Date.now() + 60000) - 30000 };
       return t;
     };
-    let t = await tokenOf(false); secrets.push(t);
+    let t = await tokenOf(false);
+    secrets.push(t);
     let r = await send(t);
-    if (r.status === 401) { t = await tokenOf(true); secrets.push(t); r = await send(t); }
+    if (r.status === 401) {
+      t = await tokenOf(true);
+      secrets.push(t);
+      r = await send(t);
+    }
     if (r.status !== 200 || !r.json) throw fail(r, "could not read the sentence", scrub);
     return r.json;
   }
 
-  const textOf = (v) => {
+  const textOf = v => {
     if (typeof v !== "string") throw new ConnectorError("invalid", "give the typed text as text");
     const t = v.replace(/\s+/g, " ").trim();
     if (t.length > TEXT_MAX) throw new ConnectorError("invalid", `the text is longer than ${TEXT_MAX} characters`);
@@ -230,7 +322,11 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
       const ident = cleanIdentified(identified);
       const ses = typeof session === "string" && UUID4.test(session.trim()) ? session.trim() : randomUUID();
       const lang = typeof language === "string" && LOCALE.test(language.trim()) ? language.trim() : "";
-      const json = await ask(c, { raw_query: t, ...(ident.length ? { identified_params: ident } : {}) }, { session_id: ses, ...(lang ? { language: lang } : {}) });
+      const json = await ask(
+        c,
+        { raw_query: t, ...(ident.length ? { identified_params: ident } : {}) },
+        { session_id: ses, ...(lang ? { language: lang } : {}) }
+      );
       return { source: "intent-1", fields: mapAnswer(json, t), identified: identifiedOf(json), session: ses };
     },
 
@@ -252,10 +348,19 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
       if (k.startsWith("pk_v1_")) c = { kind: "public", bearer: k, secrets: [k] };
       else if (k.startsWith("sk_v1_")) {
         const product = String(env.APP_AUTOCOMPLETE_PRODUCT_ID || "").trim();
-        if (!product) return { state: "failed", reason: "a secret key needs the product: set APP_AUTOCOMPLETE_PRODUCT_ID on the server, or type the public key (pk_v1_...)" };
+        if (!product)
+          return {
+            state: "failed",
+            reason:
+              "a secret key needs the product: set APP_AUTOCOMPLETE_PRODUCT_ID on the server, or type the public key (pk_v1_...)"
+          };
         c = { kind: "secret", key: k, product, secrets: [k] };
         token = null;
-      } else if (k) return { state: "failed", reason: "this is not a key of the service: a public key starts pk_v1_, a secret key sk_v1_" };
+      } else if (k)
+        return {
+          state: "failed",
+          reason: "this is not a key of the service: a public key starts pk_v1_, a secret key sk_v1_"
+        };
       else c = await credentials();
       if (c.reason) return { state: "failed", reason: c.reason };
       try {
@@ -264,6 +369,6 @@ export function createClient({ env = process.env, fetch = null, timeoutMs = TIME
       } catch (e) {
         return { state: "failed", reason: e.message };
       }
-    },
+    }
   };
 }

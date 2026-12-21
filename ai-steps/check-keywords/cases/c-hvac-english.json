@@ -10,40 +10,27 @@
     "terms": [
       {
         "term": "HVAC technician",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "technicien HVAC",
-        "langs": [
-          "fr"
-        ]
+        "langs": ["fr"]
       },
       {
         "term": "koeltechnicus",
-        "langs": [
-          "nl"
-        ]
+        "langs": ["nl"]
       },
       {
         "term": "maintenance",
-        "langs": [
-          "fr",
-          "en"
-        ]
+        "langs": ["fr", "en"]
       },
       {
         "term": "hospital",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       },
       {
         "term": "electrician",
-        "langs": [
-          "en"
-        ]
+        "langs": ["en"]
       }
     ]
   },

@@ -19,7 +19,11 @@ test("browser check: a terminal step works on its own copy of the repository", a
     const file = path.join(copy, "VERSION");
     const before = readFileSync(path.join(REPO, "VERSION"), "utf8");
     writeFileSync(file, "0.0.0-journey\n");
-    const run = spawnSync(process.execPath, ["-e", "process.stdout.write(require('fs').readFileSync('VERSION','utf8'))"], { cwd: copy, encoding: "utf8" });
+    const run = spawnSync(
+      process.execPath,
+      ["-e", "process.stdout.write(require('fs').readFileSync('VERSION','utf8'))"],
+      { cwd: copy, encoding: "utf8" }
+    );
     expect(run.stdout, "repo copy: the command sees the changed file").toBe("0.0.0-journey\n");
     expect(readFileSync(path.join(REPO, "VERSION"), "utf8"), "repo copy: the working tree is unchanged").toBe(before);
   });

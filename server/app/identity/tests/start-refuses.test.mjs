@@ -25,9 +25,17 @@ function start(settings) {
 }
 
 for (const [settings, words, why] of [
-  ["settings-signin-nowhere.yaml", /sign-in: no connector named nowhere/, "the settings name a sign-in connector that does not exist"],
+  [
+    "settings-signin-nowhere.yaml",
+    /sign-in: no connector named nowhere/,
+    "the settings name a sign-in connector that does not exist"
+  ],
   ["settings-signin-none.yaml", /sign-in/, "the settings name no sign-in connector"],
-  ["settings-signin-throws.yaml", /connector sign-in\/fixture-crm-throws did not load/, "the named sign-in connector fails to load"],
+  [
+    "settings-signin-throws.yaml",
+    /connector sign-in\/fixture-crm-throws did not load/,
+    "the named sign-in connector fails to load"
+  ]
 ]) {
   test(`${why}: the start does not listen and exits non-zero with a plain message`, () => {
     const r = start(settings);
@@ -41,11 +49,12 @@ for (const [settings, words, why] of [
 
 for (const [why, db] of [
   ["a database that does not exist", testDatabaseUrl("ms_scratch_coreid_never_made")],
-  ["a database server that does not answer", "postgres://app@127.0.0.1:1/ms_scratch_coreid_nowhere"],
+  ["a database server that does not answer", "postgres://app@127.0.0.1:1/ms_scratch_coreid_nowhere"]
 ]) {
   test(`${why}: the start does not listen and exits non-zero with a plain message`, () => {
     const env = { ...process.env, PORT: P, DATABASE_URL: db };
-    for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_TEST_HOOKS", "NODE_ENV", "MOONSHINE_SETTINGS"]) delete env[k];
+    for (const k of ["APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_TEST_HOOKS", "NODE_ENV", "MOONSHINE_SETTINGS"])
+      delete env[k];
     const r = spawnSync(process.execPath, [SERVER], { cwd: ROOT, env, encoding: "utf8", timeout: 30_000 });
     const log = `${r.stdout}${r.stderr}`;
     assert.notEqual(r.status, 0, `exit ${r.status}: ${log.slice(0, 1500)}`);
@@ -57,7 +66,15 @@ for (const [why, db] of [
 
 test("no database setting at all: the start does not listen and says in one sentence what to set", () => {
   const env = { ...process.env, PORT: P };
-  for (const k of ["DATABASE_URL", "APP_TWIN", "MOONSHINE_LISTEN", "MOONSHINE_TEST_HOOKS", "NODE_ENV", "MOONSHINE_SETTINGS"]) delete env[k];
+  for (const k of [
+    "DATABASE_URL",
+    "APP_TWIN",
+    "MOONSHINE_LISTEN",
+    "MOONSHINE_TEST_HOOKS",
+    "NODE_ENV",
+    "MOONSHINE_SETTINGS"
+  ])
+    delete env[k];
   const r = spawnSync(process.execPath, [SERVER], { cwd: ROOT, env, encoding: "utf8", timeout: 30_000 });
   const log = `${r.stdout}${r.stderr}`;
   assert.notEqual(r.status, 0, `exit ${r.status}: ${log.slice(0, 1500)}`);
@@ -89,7 +106,11 @@ test("the settings name the fixture sign-in connector (a test part): without the
 });
 
 test("with the test opening (MOONSHINE_TEST_HOOKS=1) the fixture sign-in starts, said loudly", async () => {
-  const env = { ...process.env, MOONSHINE_SETTINGS: path.join(HERE, "fixtures", "settings-signin-fixture.yaml"), MOONSHINE_TEST_HOOKS: "1" };
+  const env = {
+    ...process.env,
+    MOONSHINE_SETTINGS: path.join(HERE, "fixtures", "settings-signin-fixture.yaml"),
+    MOONSHINE_TEST_HOOKS: "1"
+  };
   for (const k of ["DATABASE_URL", "APP_TWIN", "MOONSHINE_LISTEN", "NODE_ENV"]) delete env[k];
   const srv = await startServer({ serverFile: SERVER, root: ROOT, env: env, waitMs: 30_000 });
   const log = srv.output();

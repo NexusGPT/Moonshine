@@ -20,7 +20,7 @@ if (existsSync(LOCAL_ENV)) {
 }
 
 // An empty value ("DATABASE_URL=") means unset, never "connect to nothing".
-const emptyAsUnset = (v) => (v === "" ? undefined : v);
+const emptyAsUnset = v => (v === "" ? undefined : v);
 
 const schema = z.object({
   PORT: z.coerce.number().int().positive().default(4000),
@@ -29,14 +29,23 @@ const schema = z.object({
   // The message never echoes the value.
   DATABASE_URL: z.preprocess(
     emptyAsUnset,
-    z.string().regex(/^postgres(ql)?:\/\//, "must be a postgres:// or postgresql:// connection string").optional(),
+    z
+      .string()
+      .regex(/^postgres(ql)?:\/\//, "must be a postgres:// or postgresql:// connection string")
+      .optional()
   ),
   // The test twin: "1" turns on the test-only routes (route definitions marked `twin: true`).
   // Local test server only; refused in production (below).
   APP_TWIN: z.preprocess(emptyAsUnset, z.enum(["0", "1"]).optional()),
   // The settings file (server/settings/load.mjs): a path from the repository root; unset = moonshine.settings.yaml.
   // The settings name the connector of each kind; the server loads them at start (server/connectors/registry.mjs).
-  MOONSHINE_SETTINGS: z.preprocess(emptyAsUnset, z.string().regex(/\.ya?ml$/, "a .yaml file").optional()),
+  MOONSHINE_SETTINGS: z.preprocess(
+    emptyAsUnset,
+    z
+      .string()
+      .regex(/\.ya?ml$/, "a .yaml file")
+      .optional()
+  ),
   // Auth seam (both or neither): "email:password,email2:pass2" + a cookie-signing secret
   AUTH_USERS: z.string().optional(),
   // Full accounts mode: self-serve signup + verification/reset/deletion flows
@@ -55,7 +64,7 @@ const schema = z.object({
   APP_SECRET: z.string().min(16, "APP_SECRET must be ≥16 chars").optional(),
   // The Nexus platform, for the connectors that use it (server-side only, never reaches the browser).
   NEXUS_API_KEY: z.string().startsWith("nxs_").optional(),
-  NEXUS_BASE_URL: z.string().url().optional(),
+  NEXUS_BASE_URL: z.string().url().optional()
   // No AI task id lives here: each AI step is a folder (ai-steps/<step>/) and its runner is a setting
   // (moonshine.settings.yaml, ai_steps). A connector's key comes from the environment or the Connections screen.
 });
@@ -71,7 +80,9 @@ if (!parsed.success) {
 export const env = parsed.data;
 
 if ((env.AUTH_USERS || env.AUTH_MODE) && !env.APP_SECRET) {
-  console.error("[env] AUTH_USERS/AUTH_MODE is set but APP_SECRET is missing — sessions cannot be signed. Set both or neither.");
+  console.error(
+    "[env] AUTH_USERS/AUTH_MODE is set but APP_SECRET is missing — sessions cannot be signed. Set both or neither."
+  );
   process.exit(1);
 }
 
@@ -86,10 +97,10 @@ export const AUTH_ENABLED = Boolean((env.AUTH_USERS || ACCOUNTS_ENABLED) && env.
 export const USERS = new Map(
   (env.AUTH_USERS ?? "")
     .split(",")
-    .map((pair) => pair.trim())
+    .map(pair => pair.trim())
     .filter(Boolean)
-    .map((pair) => {
+    .map(pair => {
       const i = pair.indexOf(":");
       return [pair.slice(0, i).toLowerCase(), pair.slice(i + 1)];
-    }),
+    })
 );

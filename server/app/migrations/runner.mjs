@@ -41,7 +41,9 @@ export class MigrationError extends Error {
 
 /** Every script pair in ./sql, ordered by id. Throws when a half of a pair is missing. */
 export function listScripts(dir = SQL_DIR) {
-  const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+  const files = readdirSync(dir)
+    .filter(f => f.endsWith(".sql"))
+    .sort();
   const byName = new Map();
   for (const f of files) {
     const m = /^(\d{4})_([a-z0-9_]+)\.(up|down)\.sql$/.exec(f);
@@ -66,7 +68,7 @@ export function listScripts(dir = SQL_DIR) {
 
 /** The tables a down file drops, in its order (`drop table <name>;`). */
 export function droppedTables(downSql) {
-  return [...downSql.matchAll(/^\s*drop\s+table\s+("?)([a-z_][a-z0-9_]*)\1\s*;/gim)].map((m) => m[2]);
+  return [...downSql.matchAll(/^\s*drop\s+table\s+("?)([a-z_][a-z0-9_]*)\1\s*;/gim)].map(m => m[2]);
 }
 
 /** Refuses a host other than 127.0.0.1 / localhost unless allowRemote. Returns a printable target. */
@@ -78,12 +80,16 @@ export function checkTarget(connectionString, { allowRemote = false } = {}) {
   } catch {
     throw new MigrationError("DATABASE_URL is not a valid URL (value not printed)", 2);
   }
-  if (!/^postgres(ql)?:$/.test(url.protocol)) throw new MigrationError("DATABASE_URL must start with postgres:// or postgresql://", 2);
+  if (!/^postgres(ql)?:$/.test(url.protocol))
+    throw new MigrationError("DATABASE_URL must start with postgres:// or postgresql://", 2);
   const host = url.hostname;
   const socketHost = url.searchParams.get("host");
   const local = LOCAL_HOSTS.has(host) && !socketHost;
   if (!local && !allowRemote) {
-    throw new MigrationError(`refused: host ${socketHost ? "(set by ?host=)" : host} is not 127.0.0.1 or localhost; set APP_MIGRATE_ALLOW_REMOTE=1 only for a database the installation approves`, 2);
+    throw new MigrationError(
+      `refused: host ${socketHost ? "(set by ?host=)" : host} is not 127.0.0.1 or localhost; set APP_MIGRATE_ALLOW_REMOTE=1 only for a database the installation approves`,
+      2
+    );
   }
   return `${decodeURIComponent(url.pathname.slice(1)) || "(default database)"} on ${host}${url.port ? `:${url.port}` : ""}`;
 }
@@ -111,7 +117,7 @@ async function withClient(connectionString, fn) {
 }
 
 function checkDrift(scripts, ledger) {
-  const byId = new Map(scripts.map((s) => [s.id, s]));
+  const byId = new Map(scripts.map(s => [s.id, s]));
   const problems = [];
   for (const row of ledger) {
     const s = byId.get(row.id);
@@ -124,13 +130,14 @@ function checkDrift(scripts, ledger) {
 /** Apply every pending script, in order. Returns printed lines. */
 export async function up({ connectionString, allowRemote = false, scripts = listScripts() }) {
   const target = checkTarget(connectionString, { allowRemote });
-  return withClient(connectionString, async (client) => {
+  return withClient(connectionString, async client => {
     const lines = [`target: ${target}`];
     await client.query(LEDGER_SQL);
     const ledger = await readLedger(client);
     const drift = checkDrift(scripts, ledger);
-    if (drift.length) throw new MigrationError(`refused: ${drift.join("; ")}. Write a new script instead of editing an applied one.`);
-    const applied = new Set(ledger.map((r) => r.id));
+    if (drift.length)
+      throw new MigrationError(`refused: ${drift.join("; ")}. Write a new script instead of editing an applied one.`);
+    const applied = new Set(ledger.map(r => r.id));
     let count = 0;
     for (const s of scripts) {
       if (applied.has(s.id)) {
@@ -141,7 +148,11 @@ export async function up({ connectionString, allowRemote = false, scripts = list
       try {
         await client.query("set local lock_timeout = '5s'");
         await client.query(s.upSql);
-        await client.query("insert into app_migration (id, name, checksum) values ($1, $2, $3)", [s.id, s.name, s.checksum]);
+        await client.query("insert into app_migration (id, name, checksum) values ($1, $2, $3)", [
+          s.id,
+          s.name,
+          s.checksum
+        ]);
         await client.query("commit");
       } catch (e) {
         await client.query("rollback");
@@ -158,7 +169,7 @@ export async function up({ connectionString, allowRemote = false, scripts = list
 /** Reverse the last applied script only. Refuses when a table it drops holds a row. */
 export async function down({ connectionString, allowRemote = false, scripts = listScripts() }) {
   const target = checkTarget(connectionString, { allowRemote });
-  return withClient(connectionString, async (client) => {
+  return withClient(connectionString, async client => {
     const lines = [`target: ${target}`];
     const ledger = await readLedger(client);
     if (!ledger.length) {
@@ -166,7 +177,7 @@ export async function down({ connectionString, allowRemote = false, scripts = li
       return lines;
     }
     const last = ledger[ledger.length - 1];
-    const s = scripts.find((x) => x.id === last.id);
+    const s = scripts.find(x => x.id === last.id);
     if (!s) throw new MigrationError(`refused: ${last.name} is applied but its files are gone`);
     const tables = droppedTables(s.downSql);
     const full = [];
@@ -176,7 +187,10 @@ export async function down({ connectionString, allowRemote = false, scripts = li
       const r = await client.query(`select count(*)::int as n from "${t}"`);
       if (r.rows[0].n > 0) full.push(`${t} (${r.rows[0].n} rows)`);
     }
-    if (full.length) throw new MigrationError(`refused: reversing ${s.name} would delete data in ${full.join(", ")}. Nothing was changed.`);
+    if (full.length)
+      throw new MigrationError(
+        `refused: reversing ${s.name} would delete data in ${full.join(", ")}. Nothing was changed.`
+      );
     await client.query("begin");
     try {
       await client.query("set local lock_timeout = '5s'");
@@ -200,14 +214,17 @@ export async function status({ connectionString, allowRemote = false, scripts = 
   await client.connect();
   try {
     const ledger = await readLedger(client);
-    const byId = new Map(ledger.map((r) => [r.id, r]));
+    const byId = new Map(ledger.map(r => [r.id, r]));
     const lines = [`target: ${target}`];
     for (const s of scripts) {
       const row = byId.get(s.id);
       if (!row) lines.push(`${s.name}  pending`);
-      else lines.push(`${s.name}  applied ${row.applied_at.toISOString()}${row.checksum === s.checksum ? "" : "  CHANGED SINCE APPLIED"}`);
+      else
+        lines.push(
+          `${s.name}  applied ${row.applied_at.toISOString()}${row.checksum === s.checksum ? "" : "  CHANGED SINCE APPLIED"}`
+        );
     }
-    for (const p of checkDrift(scripts, ledger).filter((p) => p.includes("gone"))) lines.push(p);
+    for (const p of checkDrift(scripts, ledger).filter(p => p.includes("gone"))) lines.push(p);
     lines.push(`${ledger.length} of ${scripts.length} applied`);
     return lines;
   } finally {

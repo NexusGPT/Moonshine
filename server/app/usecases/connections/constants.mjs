@@ -18,10 +18,15 @@ export const STATUS_PATH = "/api/connections/unipile-status";
 export const LINE_OF = Object.freeze({
   "LinkedIn": { key: "linkedin", label: "LinkedIn", provider: "linkedin", page: "LinkedIn" },
   "LinkedIn Recruiter": { key: "recruiter", label: "LinkedIn Recruiter", provider: "linkedin", page: "LinkedIn" },
-  "Outlook": { key: "outlook", label: "Outlook mail and calendar", provider: "microsoft", page: "Microsoft" },
+  "Outlook": { key: "outlook", label: "Outlook mail and calendar", provider: "microsoft", page: "Microsoft" }
 });
 /** Sales Navigator is a product of the LinkedIn account, not a fourth account (signed choice 16). */
-export const SALES_NAVIGATOR = Object.freeze({ key: "sales-navigator", label: "Sales Navigator", partOf: "linkedin", product: "LinkedIn" });
+export const SALES_NAVIGATOR = Object.freeze({
+  key: "sales-navigator",
+  label: "Sales Navigator",
+  partOf: "linkedin",
+  product: "LinkedIn"
+});
 /** The order of the lines on "My accounts". */
 export const LINE_ORDER = Object.freeze(["LinkedIn", "SN", "LinkedIn Recruiter", "Outlook"]);
 
@@ -39,7 +44,7 @@ export const CLAIM_GAP_MINUTES = 55;
 export const TEST_READS = Object.freeze({
   "LinkedIn": "own profile",
   "LinkedIn Recruiter": "1 Recruiter search",
-  "Outlook": "5 newest mails",
+  "Outlook": "5 newest mails"
 });
 /** Words of the one Recruiter search a test runs (invented, generic). */
 export const TEST_SEARCH_WORDS = "manager";
@@ -54,7 +59,7 @@ export const STATUS_WORDS = Object.freeze({
   CREATION_SUCCESS: "connected",
   RECONNECTED: "connected",
   SYNC_SUCCESS: "connected",
-  DELETED: "not connected",
+  DELETED: "not connected"
 });
 
 export const LOG = "[app:connections]";

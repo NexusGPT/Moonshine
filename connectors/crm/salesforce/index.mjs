@@ -27,12 +27,47 @@ import contract from "../../../server/connectors/contracts/crm.mjs";
    Candidate__c); a setting <role>_<field> names another field (person_title: Job_Title__c). A dotted name reads a field
    of a related record (Account.Name). Nothing else is read: no phone, no birth date, no gender, no age. */
 export const OBJECTS = {
-  person: { object: "Contact", fields: { id: "Id", name: "Name", title: "Title", email: "Email", company: "Account.Name", city: "MailingCity", country: "MailingCountry" } },
-  lead: { object: "Lead", fields: { id: "Id", name: "Name", title: "Title", email: "Email", company: "Company", city: "City", country: "Country" } },
+  person: {
+    object: "Contact",
+    fields: {
+      id: "Id",
+      name: "Name",
+      title: "Title",
+      email: "Email",
+      company: "Account.Name",
+      city: "MailingCity",
+      country: "MailingCountry"
+    }
+  },
+  lead: {
+    object: "Lead",
+    fields: {
+      id: "Id",
+      name: "Name",
+      title: "Title",
+      email: "Email",
+      company: "Company",
+      city: "City",
+      country: "Country"
+    }
+  },
   client: { object: "Account", fields: { id: "Id", name: "Name", site: "Website" } },
-  need: { object: "Opportunity", fields: { id: "Id", title: "Name", client_id: "AccountId", client_name: "Account.Name", closed: "IsClosed", won: "IsWon", opened: "CreatedDate", owner: "Owner.Name", description: "Description" } },
+  need: {
+    object: "Opportunity",
+    fields: {
+      id: "Id",
+      title: "Name",
+      client_id: "AccountId",
+      client_name: "Account.Name",
+      closed: "IsClosed",
+      won: "IsWon",
+      opened: "CreatedDate",
+      owner: "Owner.Name",
+      description: "Description"
+    }
+  },
   task: { object: "Task", fields: { who: "WhoId", text: "Subject", at: "CreatedDate" } },
-  event: { object: "Event", fields: { who: "WhoId", text: "Subject", at: "StartDateTime" } },
+  event: { object: "Event", fields: { who: "WhoId", text: "Subject", at: "StartDateTime" } }
 };
 
 /* The connector's own settings that are not object or field names. */
@@ -51,7 +86,11 @@ const VERSION_RE = /^v\d{2,3}\.\d$/;
 /** The input checked against the contract's input shape, or ConnectorError "invalid". */
 function input(fn, value) {
   const r = F[fn].input.safeParse(value ?? {});
-  if (!r.success) throw new ConnectorError("invalid", `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim());
+  if (!r.success)
+    throw new ConnectorError(
+      "invalid",
+      `${fn}(): ${r.error.issues[0]?.path.join(".") || "input"} ${r.error.issues[0]?.message ?? ""}`.trim()
+    );
   return r.data;
 }
 
@@ -62,9 +101,16 @@ export function objectsOf(own = {}) {
   for (const [role, { object, fields }] of Object.entries(OBJECTS)) {
     const o = { object: own[`${role}_object`] ?? object, fields: { ...fields } };
     for (const f of Object.keys(fields)) if (own[`${role}_${f}`] != null) o.fields[f] = own[`${role}_${f}`];
-    for (const [name, value] of [[`${role}_object`, o.object], ...Object.entries(o.fields).map(([f, v]) => [`${role}_${f}`, v])]) {
-      if (typeof value !== "string" || !NAME_RE.test(value)) throw new Error(`the setting ${name} is not a Salesforce object or field name`);
-      if (PROTECTED_RE.test(value)) throw new Error(`the setting ${name} names a field the connector never reads (a birth date, a gender or an age)`);
+    for (const [name, value] of [
+      [`${role}_object`, o.object],
+      ...Object.entries(o.fields).map(([f, v]) => [`${role}_${f}`, v])
+    ]) {
+      if (typeof value !== "string" || !NAME_RE.test(value))
+        throw new Error(`the setting ${name} is not a Salesforce object or field name`);
+      if (PROTECTED_RE.test(value))
+        throw new Error(
+          `the setting ${name} names a field the connector never reads (a birth date, a gender or an age)`
+        );
     }
     out[role] = o;
   }
@@ -75,7 +121,8 @@ export function objectsOf(own = {}) {
 export function splitKey(key) {
   const parts = typeof key === "string" ? key.trim().split("|") : [];
   if (parts.length === 2 && parts.every(Boolean)) return { address: null, clientId: parts[0], clientSecret: parts[1] };
-  if (parts.length === 3 && parts.every(Boolean)) return { address: parts[0], clientId: parts[1], clientSecret: parts[2] };
+  if (parts.length === 3 && parts.every(Boolean))
+    return { address: parts[0], clientId: parts[1], clientSecret: parts[2] };
   return null;
 }
 
@@ -95,11 +142,12 @@ export function isoTime(value) {
   const t = Date.parse(value.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 16);
 }
-const isoDay = (value) => (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : isoTime(value)?.slice(0, 10) ?? null);
+const isoDay = value =>
+  typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : (isoTime(value)?.slice(0, 10) ?? null);
 
 /** A field of a record by its name; a dotted name walks the related records (Account.Name). */
-const read = (record, name) => name.split(".").reduce((r, k) => (r == null ? null : r[k] ?? null), record);
-const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const read = (record, name) => name.split(".").reduce((r, k) => (r == null ? null : (r[k] ?? null)), record);
+const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /** A text put inside a SOQL string literal: backslash and quote escaped; for LIKE, % and _ too. */
 const soqlText = (v, like = false) => String(v).replace(like ? /[\\'%_]/g : /[\\']/g, "\\$&");
@@ -110,7 +158,7 @@ const soqlText = (v, like = false) => String(v).replace(like ? /[\\'%_]/g : /[\\
     not in the guide: it is read as rate-limited too. */
 export function errorOf(status, body) {
   if (status >= 200 && status < 300) return null;
-  const codes = Array.isArray(body) ? body.map((e) => e?.errorCode) : [body?.errorCode];
+  const codes = Array.isArray(body) ? body.map(e => e?.errorCode) : [body?.errorCode];
   if (status === 403 && codes.includes("REQUEST_LIMIT_EXCEEDED")) return "rate-limited";
   if (status === 429) return "rate-limited";
   if (status === 401 || status === 403) return "refused";
@@ -129,13 +177,20 @@ export function tokenErrorOf(status) {
   return "refused";
 }
 /** The first errorCode of a Salesforce error body (never its message: a message may quote a record). */
-const codeOf = (body) => (Array.isArray(body) ? body[0]?.errorCode : body?.errorCode ?? body?.error) || null;
+const codeOf = body => (Array.isArray(body) ? body[0]?.errorCode : (body?.errorCode ?? body?.error)) || null;
 
 const loadReplies = () => JSON.parse(readFileSync(path.join(HERE, "recorded/replies.json"), "utf8")).replies;
 
-export function createSalesforce({ address = null, key = null, own = {}, fetch = globalThis.fetch, replies = null } = {}) {
+export function createSalesforce({
+  address = null,
+  key = null,
+  own = {},
+  fetch = globalThis.fetch,
+  replies = null
+} = {}) {
   const set = { ...DEFAULTS, ...own };
-  if (!VERSION_RE.test(String(set.api_version))) throw new Error("the setting api_version is not a Salesforce API version (v62.0)");
+  if (!VERSION_RE.test(String(set.api_version)))
+    throw new Error("the setting api_version is not a Salesforce API version (v62.0)");
   const O = objectsOf(own);
   const DATA = `/services/data/${set.api_version}`;
   const leadPeople = set.lead_people === true || set.lead_people === "yes";
@@ -160,17 +215,34 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
       throw new ConnectorError("unavailable", "Salesforce did not answer");
     }
     let body = null;
-    try { body = await res.json(); } catch { body = null; }
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
     return { status: res.status, body };
   }
 
   /** A new access token from the token address of the instance; kept in memory only. */
   async function signIn(c) {
-    const form = new URLSearchParams({ grant_type: "client_credentials", client_id: c.clientId, client_secret: c.clientSecret });
-    const r = await call(`${c.origin}/services/oauth2/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body: form.toString() });
+    const form = new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: c.clientId,
+      client_secret: c.clientSecret
+    });
+    const r = await call(`${c.origin}/services/oauth2/token`, {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
+      body: form.toString()
+    });
     const code = tokenErrorOf(r.status);
-    if (code) throw new ConnectorError(code, `the token address answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
-    if (typeof r.body?.access_token !== "string" || !r.body.access_token) throw new ConnectorError("unavailable", "the token address answered no access token");
+    if (code)
+      throw new ConnectorError(
+        code,
+        `the token address answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`
+      );
+    if (typeof r.body?.access_token !== "string" || !r.body.access_token)
+      throw new ConnectorError("unavailable", "the token address answered no access token");
     return r.body.access_token;
   }
 
@@ -182,16 +254,24 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
       const r = recorded[`GET ${decodeURIComponent(route)}`];
       if (!r) throw new ConnectorError("unavailable", "no recorded reply for this request");
       const code = errorOf(r.status, r.body);
-      if (code) throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
+      if (code)
+        throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
       return r.body;
     }
     for (let tries = 0; ; tries++) {
       token ??= await signIn(c);
-      const r = await call(`${c.origin}${route}`, { headers: { authorization: `Bearer ${token}`, accept: "application/json" } });
-      if (r.status === 401 && tries === 0) { token = null; continue; }
+      const r = await call(`${c.origin}${route}`, {
+        headers: { authorization: `Bearer ${token}`, accept: "application/json" }
+      });
+      if (r.status === 401 && tries === 0) {
+        token = null;
+        continue;
+      }
       const code = errorOf(r.status, r.body);
-      if (code) throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
-      if (!r.body || !Array.isArray(r.body.records)) throw new ConnectorError("unavailable", "Salesforce answered a body that is not a query result");
+      if (code)
+        throw new ConnectorError(code, `Salesforce answered ${r.status}${codeOf(r.body) ? " " + codeOf(r.body) : ""}`);
+      if (!r.body || !Array.isArray(r.body.records))
+        throw new ConnectorError("unavailable", "Salesforce answered a body that is not a query result");
       return r.body;
     }
   }
@@ -199,20 +279,22 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
   /** One page of a SOQL query (after: the locator of nextRecordsUrl) -> { records, next }. */
   async function query(soql, after = null) {
     const body = await get(after ? `${DATA}/query/${after}` : queryRoute(soql));
-    const m = /\/query\/([A-Za-z0-9-]+)$/.exec(body.done === false ? body.nextRecordsUrl ?? "" : "");
+    const m = /\/query\/([A-Za-z0-9-]+)$/.exec(body.done === false ? (body.nextRecordsUrl ?? "") : "");
     return { records: body.records, next: m ? m[1] : null };
   }
-  const queryRoute = (soql) => `${DATA}/query?q=${encodeURIComponent(soql)}`;
+  const queryRoute = soql => `${DATA}/query?q=${encodeURIComponent(soql)}`;
   /** SELECT <every field of the role, once> FROM <its object><extra>. */
-  const select = (role, extra = "") => `SELECT ${[...new Set(Object.values(O[role].fields))].join(", ")} FROM ${O[role].object}${extra}`;
-  const locator = (after) => {
+  const select = (role, extra = "") =>
+    `SELECT ${[...new Set(Object.values(O[role].fields))].join(", ")} FROM ${O[role].object}${extra}`;
+  const locator = after => {
     if (!LOCATOR_RE.test(after)) throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     return after;
   };
 
-  const personOf = (role) => (r) => {
+  const personOf = role => r => {
     const f = O[role].fields;
-    const title = text(read(r, f.title)), company = text(read(r, f.company));
+    const title = text(read(r, f.title)),
+      company = text(read(r, f.company));
     return {
       id: read(r, f.id),
       name: text(read(r, f.name)) ?? read(r, f.id),
@@ -221,15 +303,21 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
       location: [read(r, f.city), read(r, f.country)].map(text).filter(Boolean).join(", ") || null,
       skills: [],
       positions: title || company ? [{ title: title ?? "", company, from: null, to: null }] : [],
-      history: [],
+      history: []
     };
   };
-  const clientOf = (r) => {
+  const clientOf = r => {
     const f = O.client.fields;
-    return { id: read(r, f.id), name: text(read(r, f.name)) ?? read(r, f.id), site: text(read(r, f.site)), own: Boolean(ownAccount) && read(r, f.id) === ownAccount };
+    return {
+      id: read(r, f.id),
+      name: text(read(r, f.name)) ?? read(r, f.id),
+      site: text(read(r, f.site)),
+      own: Boolean(ownAccount) && read(r, f.id) === ownAccount
+    };
   };
-  const needOf = (r) => {
-    const f = O.need.fields, clientId = text(read(r, f.client_id));
+  const needOf = r => {
+    const f = O.need.fields,
+      clientId = text(read(r, f.client_id));
     return {
       id: read(r, f.id),
       title: text(read(r, f.title)) ?? read(r, f.id),
@@ -237,7 +325,7 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
       state: read(r, f.closed) === true ? (read(r, f.won) === true ? "won" : "lost") : "open",
       openedOn: isoDay(read(r, f.opened)),
       owner: text(read(r, f.owner)),
-      description: text(read(r, f.description)),
+      description: text(read(r, f.description))
     };
   };
 
@@ -247,7 +335,9 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
     const out = [];
     for (const role of ["task", "event"]) {
       const f = O[role].fields;
-      const { records } = await query(`${select(role)} WHERE ${f.who} = '${soqlText(id)}' ORDER BY ${f.at} DESC LIMIT ${HISTORY_MAX}`);
+      const { records } = await query(
+        `${select(role)} WHERE ${f.who} = '${soqlText(id)}' ORDER BY ${f.at} DESC LIMIT ${HISTORY_MAX}`
+      );
       for (const r of records) {
         const at = isoTime(read(r, f.at));
         if (at) out.push({ at, kind: role, text: text(read(r, f.text)) ?? "" });
@@ -259,14 +349,22 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
   /* People cursors: "contact:<locator>" (the next page of the person object), "lead:" (the first page of leads),
      "lead:<locator>" (the next page of leads). */
   async function peoplePage(query_, after) {
-    const words = (query_ ?? "").toLowerCase().split(/\s+/).map((w) => w.replace(/[^\p{L}\p{N}'.-]/gu, "")).filter(Boolean);
+    const words = (query_ ?? "")
+      .toLowerCase()
+      .split(/\s+/)
+      .map(w => w.replace(/[^\p{L}\p{N}'.-]/gu, ""))
+      .filter(Boolean);
     /* the recorded replies hold whole lists: there the names are filtered below only */
-    const where = (role) => (words.length && creds() ? ` WHERE ${words.map((w) => `${O[role].fields.name} LIKE '%${soqlText(w, true)}%'`).join(" AND ")}` : "");
+    const where = role =>
+      words.length && creds()
+        ? ` WHERE ${words.map(w => `${O[role].fields.name} LIKE '%${soqlText(w, true)}%'`).join(" AND ")}`
+        : "";
     const m = after == null ? ["", "contact", ""] : /^(contact|lead):(.*)$/.exec(after);
-    if (!m || (m[1] === "contact" && after != null && !m[2]) || (m[1] === "lead" && !leadPeople)) throw new ConnectorError("invalid", "after is not a cursor this connector answered");
+    if (!m || (m[1] === "contact" && after != null && !m[2]) || (m[1] === "lead" && !leadPeople))
+      throw new ConnectorError("invalid", "after is not a cursor this connector answered");
     const role = m[1] === "contact" ? "person" : "lead";
     const page = await query(select(role, where(role)), m[2] ? locator(m[2]) : null);
-    const items = page.records.map(personOf(role)).filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+    const items = page.records.map(personOf(role)).filter(p => words.every(w => p.name.toLowerCase().includes(w)));
     const next = page.next ? `${m[1]}:${page.next}` : role === "person" && leadPeople ? "lead:" : null;
     return { items, next };
   }
@@ -290,9 +388,18 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
         let c = null;
         if (given) {
           const k = splitKey(given);
-          if (!k) return { state: "failed", reason: "the key is the client id and the client secret of the connected app, joined by |" };
+          if (!k)
+            return {
+              state: "failed",
+              reason: "the key is the client id and the client secret of the connected app, joined by |"
+            };
           const origin = originOf(k.address || address);
-          if (!origin) return { state: "failed", reason: "the instance address is not set (an https address: connector_settings.crm.salesforce.address or the Connect window)" };
+          if (!origin)
+            return {
+              state: "failed",
+              reason:
+                "the instance address is not set (an https address: connector_settings.crm.salesforce.address or the Connect window)"
+            };
           c = { ...k, origin };
         }
         const before = token;
@@ -305,7 +412,7 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
           if (c) token = before;
           return { state: "failed", reason: e.message };
         }
-      },
+      }
     },
 
     async listNeeds(args) {
@@ -340,11 +447,15 @@ export function createSalesforce({ address = null, key = null, own = {}, fetch =
     },
 
     /* The mode in use: "live" (address and key set) or "recorded". */
-    mode: () => (creds() ? "live" : "recorded"),
+    mode: () => (creds() ? "live" : "recorded")
   };
 }
 
 export default function create({ own = {}, env = process.env, key = null } = {}) {
   const { address = null, ...rest } = own ?? {};
-  return createSalesforce({ address: address || env.MOONSHINE_SALESFORCE_URL || null, key: key || env.MOONSHINE_KEY_CRM_SALESFORCE || null, own: rest });
+  return createSalesforce({
+    address: address || env.MOONSHINE_SALESFORCE_URL || null,
+    key: key || env.MOONSHINE_KEY_CRM_SALESFORCE || null,
+    own: rest
+  });
 }

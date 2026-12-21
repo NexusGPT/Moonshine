@@ -12,7 +12,7 @@ const NAME = "start-search-job";
 let resumed = null;
 function resumeOnce(db) {
   if (!resumed) {
-    resumed = resumeOpenJobs({ db, publish, steps: defaultSteps }).catch((e) => {
+    resumed = resumeOpenJobs({ db, publish, steps: defaultSteps }).catch(e => {
       console.error(`${LOG} resume failed: ${e?.stack ?? e}`);
       resumed = null;
     });
@@ -36,7 +36,13 @@ async function handler(ctx) {
     return refusal(ctx, "invalid", field ? `${field}: ${issue.message}` : issue.message, field);
   }
   try {
-    return await startSearchJob({ db: ctx.db, memberId: me.member.id, input: parsed.data, publish, steps: defaultSteps });
+    return await startSearchJob({
+      db: ctx.db,
+      memberId: me.member.id,
+      input: parsed.data,
+      publish,
+      steps: defaultSteps
+    });
   } catch (e) {
     if (e?.name !== "NeedActionError") throw e;
     return refusal(ctx, e.code, e.message, e.field ?? null);

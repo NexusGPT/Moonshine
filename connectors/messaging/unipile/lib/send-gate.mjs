@@ -31,12 +31,16 @@ export function gateSend({ mode, confirm }, wouldSend, env = process.env) {
     throw new UnipileAdapterError("refused", "Not sent: live sends are switched off. Every send is a dry run");
   }
   if (!sendConfirmSchema.safeParse(confirm).success) {
-    throw new UnipileAdapterError("refused", "Not sent: a live send needs the confirm of the person who clicked (confirmed, by, at)");
+    throw new UnipileAdapterError(
+      "refused",
+      "Not sent: a live send needs the confirm of the person who clicked (confirmed, by, at)"
+    );
   }
   return null;
 }
 
 export function requireText(value, what) {
-  if (typeof value !== "string" || value.trim() === "") throw new UnipileAdapterError("invalid", `Not sent: ${what} is empty`);
+  if (typeof value !== "string" || value.trim() === "")
+    throw new UnipileAdapterError("invalid", `Not sent: ${what} is empty`);
   return value;
 }

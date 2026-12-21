@@ -6,7 +6,7 @@ import { ACTIONS } from "../../../../src/contracts/index.mjs";
 
 const LOG = "[app:need]";
 
-export const isoNow = (now) => new Date(now ?? Date.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
+export const isoNow = now => new Date(now ?? Date.now()).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** @param {{ action: string, at: string, record: string, id: string, changes: object[], memberId: string, publish?: Function }} a */
 export function actionDone({ action, at, record, id, changes, memberId, publish }) {
@@ -21,4 +21,10 @@ export function actionDone({ action, at, record, id, changes, memberId, publish 
   return { ok: true, action, at, changes, undoId: null, screens };
 }
 
-export const change = (record, id, field, before, after) => ({ record, id, field, before: before ?? null, after: after ?? null });
+export const change = (record, id, field, before, after) => ({
+  record,
+  id,
+  field,
+  before: before ?? null,
+  after: after ?? null
+});

@@ -10,10 +10,7 @@
     { "name": "Liora Penhallow", "company": "Ibervane" },
     { "name": "Dariusz Feltrane", "company": "Brivane Group" }
   ],
-  "past": [
-    { "company": "Talmerei" },
-    { "company": "Brivane" }
-  ],
+  "past": [{ "company": "Talmerei" }, { "company": "Brivane" }],
   "schools": [
     { "name": "Lumenhal" },
     { "name": "Ostrelle" },

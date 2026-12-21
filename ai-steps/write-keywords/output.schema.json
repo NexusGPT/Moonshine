@@ -32,12 +32,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "fr",
-                "nl",
-                "en",
-                "from"
-              ],
+              "required": ["fr", "nl", "en", "from"],
               "additionalProperties": false
             },
             {
@@ -67,12 +62,7 @@
                   "minLength": 1
                 }
               },
-              "required": [
-                "fr",
-                "nl",
-                "en",
-                "from"
-              ],
+              "required": ["fr", "nl", "en", "from"],
               "additionalProperties": false
             },
             {
@@ -81,11 +71,7 @@
           ]
         }
       },
-      "required": [
-        "reading",
-        "mainFunction",
-        "objectOfWork"
-      ],
+      "required": ["reading", "mainFunction", "objectOfWork"],
       "additionalProperties": false
     },
     "noSearch": {
@@ -105,10 +91,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "from"
-        ],
+        "required": ["value", "from"],
         "additionalProperties": false
       }
     },
@@ -143,11 +126,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "level",
-          "from"
-        ],
+        "required": ["value", "level", "from"],
         "additionalProperties": false
       }
     },
@@ -190,13 +169,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "concept",
-          "fr",
-          "nl",
-          "en",
-          "from"
-        ],
+        "required": ["concept", "fr", "nl", "en", "from"],
         "additionalProperties": false
       }
     },
@@ -214,10 +187,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "from"
-        ],
+        "required": ["value", "from"],
         "additionalProperties": false
       }
     },
@@ -235,10 +205,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "from"
-        ],
+        "required": ["value", "from"],
         "additionalProperties": false
       }
     },
@@ -256,10 +223,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "from"
-        ],
+        "required": ["value", "from"],
         "additionalProperties": false
       }
     },
@@ -277,10 +241,7 @@
             "minLength": 1
           }
         },
-        "required": [
-          "value",
-          "from"
-        ],
+        "required": ["value", "from"],
         "additionalProperties": false
       }
     },
@@ -290,17 +251,11 @@
           "type": "object",
           "properties": {
             "min": {
-              "type": [
-                "integer",
-                "null"
-              ],
+              "type": ["integer", "null"],
               "minimum": 0
             },
             "max": {
-              "type": [
-                "integer",
-                "null"
-              ],
+              "type": ["integer", "null"],
               "minimum": 0
             },
             "from": {
@@ -308,11 +263,7 @@
               "minLength": 1
             }
           },
-          "required": [
-            "min",
-            "max",
-            "from"
-          ],
+          "required": ["min", "max", "from"],
           "additionalProperties": false
         },
         {

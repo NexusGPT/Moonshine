@@ -19,5 +19,8 @@ export function baseCommon(now) {
 export const SAMPLE_NEED_ID = "need-sample-hollisant";
 
 export function build(now) {
-  return [...baseCommon(now), ...eliaNeed({ id: SAMPLE_NEED_ID, ownerMemberId: SAMPLE_MEMBERS[0].id, createdAt: daysAgo(now, 2) })];
+  return [
+    ...baseCommon(now),
+    ...eliaNeed({ id: SAMPLE_NEED_ID, ownerMemberId: SAMPLE_MEMBERS[0].id, createdAt: daysAgo(now, 2) })
+  ];
 }

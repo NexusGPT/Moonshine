@@ -8,15 +8,21 @@ import { eliaJudged, ELIA_NEED, keep, pipelineRow } from "../builders/judged.mjs
 import { P } from "../builders/people.mjs";
 import { plusMinutes } from "../builders/time.mjs";
 
-export const build = (now) => [
+export const build = now => [
   ...journeyBase(now),
   ...eliaJudged(now, { pipeline: false }),
   keep(now, ELIA_NEED, P.pieterJan, undefined, 58),
   keep(now, ELIA_NEED, P.casper, undefined, 57),
   keep(now, ELIA_NEED, P.silvan, undefined, 56),
-  pipelineRow(now, { needId: ELIA_NEED, personId: P.matheo, stage: "Interview", daysInStage: 8, interviewAt: plusMinutes(now, 60) }),
+  pipelineRow(now, {
+    needId: ELIA_NEED,
+    personId: P.matheo,
+    stage: "Interview",
+    daysInStage: 8,
+    interviewAt: plusMinutes(now, 60)
+  }),
   pipelineRow(now, { needId: ELIA_NEED, personId: P.pieterJan, stage: "Contacted", daysInStage: 9 }),
   pipelineRow(now, { needId: ELIA_NEED, personId: P.casper, stage: "Replied", daysInStage: 10 }),
   pipelineRow(now, { needId: ELIA_NEED, personId: P.silvan, stage: "Presented", daysInStage: 3 }),
-  pipelineRow(now, { needId: ELIA_NEED, personId: P.ines, stage: "Contacted", daysInStage: 2 }),
+  pipelineRow(now, { needId: ELIA_NEED, personId: P.ines, stage: "Contacted", daysInStage: 2 })
 ];

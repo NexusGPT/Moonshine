@@ -2,4 +2,8 @@
    Its contract test must fail and name read(). Never named in a settings file. */
 import base from "../../file-reading/index.mjs";
 
-export default { ...base, label: "Planted file-reading (file-reading-wrong-shape)", read: async () => "Invented text." };
+export default {
+  ...base,
+  label: "Planted file-reading (file-reading-wrong-shape)",
+  read: async () => "Invented text."
+};

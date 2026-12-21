@@ -21,7 +21,7 @@ const servers = [];
 async function serve(twin) {
   const router = await createAppRouter({ db: { query: async () => ({ rows: [] }) }, twin, roots: [ROOT] });
   const srv = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://x")));
-  await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+  await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
   servers.push(srv);
   return { router, base: `http://127.0.0.1:${srv.address().port}` };
 }
@@ -31,11 +31,19 @@ const get = async (base, headers = {}, query = "") => {
 };
 
 const DOORS = {
-  "edge headers (session)": { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-invented-door", "x-vibe-user-email": "door.one@example.com" },
-  "edge app-token with the probe headers": { "x-vibe-auth-via": "app-token", "x-app-probe-secret": "invented-probe-secret", "x-app-probe-person": "member-door-1" },
+  "edge headers (session)": {
+    "x-vibe-auth-via": "session",
+    "x-vibe-user-id": "u-invented-door",
+    "x-vibe-user-email": "door.one@example.com"
+  },
+  "edge app-token with the probe headers": {
+    "x-vibe-auth-via": "app-token",
+    "x-app-probe-secret": "invented-probe-secret",
+    "x-app-probe-person": "member-door-1"
+  },
   "the twin's test header": { "x-app-test-person": "member-door-1" },
   "a signed twin cookie": { cookie: twinSessionCookie("member-door-1").split(";")[0] },
-  "a cookie of another name": { cookie: "nx_session=member-door-1; app_twin_person=member-door-1" },
+  "a cookie of another name": { cookie: "nx_session=member-door-1; app_twin_person=member-door-1" }
 };
 const keepEnv = { ...process.env };
 
@@ -47,7 +55,7 @@ after(async () => {
   useSignIn(null);
   for (const k of Object.keys(process.env)) if (!(k in keepEnv)) delete process.env[k];
   Object.assign(process.env, keepEnv);
-  for (const s of servers) await new Promise((ok) => s.close(ok));
+  for (const s of servers) await new Promise(ok => s.close(ok));
 });
 
 test("with a sign-in connector in use, no header, query or other cookie gives an identity (twin off)", async () => {
@@ -65,7 +73,12 @@ test("with a sign-in connector in use, no header, query or other cookie gives an
 });
 
 test("environment names give no identity", async () => {
-  Object.assign(process.env, { APP_TWIN: "1", APP_TEST_PERSON: "member-door-1", MOONSHINE_USER: "member-door-1", USER_ID: "member-door-1" });
+  Object.assign(process.env, {
+    APP_TWIN: "1",
+    APP_TEST_PERSON: "member-door-1",
+    MOONSHINE_USER: "member-door-1",
+    USER_ID: "member-door-1"
+  });
   try {
     const { base } = await serve(false);
     assert.equal((await get(base)).status, 401);
@@ -92,7 +105,11 @@ test("the twin's identity is refused to a forwarded request (x-forwarded-for, fo
   process.env.MOONSHINE_TEST_HOOKS = "1";
   try {
     const { base } = await serve(true);
-    for (const h of [{ "x-forwarded-for": "203.0.113.7" }, { forwarded: "for=203.0.113.7" }, { "x-real-ip": "203.0.113.7" }]) {
+    for (const h of [
+      { "x-forwarded-for": "203.0.113.7" },
+      { forwarded: "for=203.0.113.7" },
+      { "x-real-ip": "203.0.113.7" }
+    ]) {
       const r = await get(base, { ...DOORS["the twin's test header"], ...h });
       assert.equal(r.status, 401, `${JSON.stringify(h)}: ${r.status}`);
     }
@@ -103,15 +120,27 @@ test("the twin's identity is refused to a forwarded request (x-forwarded-for, fo
 
 test("a failure of the sign-in connector answers 503 with a plain sentence, never the database's own words", async () => {
   const { createRequestHandler } = await import("../gate.mjs");
-  const broken = { ...fixture, sessionOf: async () => { throw new Error("invented internal detail: too many clients already"); } };
+  const broken = {
+    ...fixture,
+    sessionOf: async () => {
+      throw new Error("invented internal detail: too many clients already");
+    }
+  };
   useSignIn(broken, "broken");
   try {
     const router = await createAppRouter({ db: { query: async () => ({ rows: [] }) }, twin: false, roots: [ROOT] });
-    const handle = createRequestHandler({ app: router, signIn: broken, productName: "Invented Product", env: { PORT: "1" } });
+    const handle = createRequestHandler({
+      app: router,
+      signIn: broken,
+      productName: "Invented Product",
+      env: { PORT: "1" }
+    });
     const srv = http.createServer((req, res) => handle(req, res, new URL(req.url, "http://x")));
-    await new Promise((ok) => srv.listen(0, "127.0.0.1", ok));
+    await new Promise(ok => srv.listen(0, "127.0.0.1", ok));
     servers.push(srv);
-    const r = await fetch(`http://127.0.0.1:${srv.address().port}${PATH}`, { headers: { cookie: "moonshine.session_token=x" } });
+    const r = await fetch(`http://127.0.0.1:${srv.address().port}${PATH}`, {
+      headers: { cookie: "moonshine.session_token=x" }
+    });
     const text = await r.text();
     assert.equal(r.status, 503, text);
     assert.doesNotMatch(text, /invented internal detail|too many clients/, "the answer carries the internal words");
@@ -126,11 +155,25 @@ test("the twin's identity is refused to a request from another machine", async (
     const { router } = await serve(true);
     const out = { status: 0, body: "" };
     const res = {
-      headersSent: false, writableEnded: false,
-      writeHead(s) { out.status = s; this.headersSent = true; return this; },
-      setHeader() {}, end(b) { out.body += b ?? ""; this.writableEnded = true; },
+      headersSent: false,
+      writableEnded: false,
+      writeHead(s) {
+        out.status = s;
+        this.headersSent = true;
+        return this;
+      },
+      setHeader() {},
+      end(b) {
+        out.body += b ?? "";
+        this.writableEnded = true;
+      }
     };
-    const req = { method: "GET", url: PATH, headers: { "x-app-test-person": "member-door-1" }, socket: { remoteAddress: "10.0.0.5" } };
+    const req = {
+      method: "GET",
+      url: PATH,
+      headers: { "x-app-test-person": "member-door-1" },
+      socket: { remoteAddress: "10.0.0.5" }
+    };
     await router.handle(req, res, new URL(PATH, "http://x"));
     assert.equal(out.status, 401, `answered ${out.status} ${out.body}`);
   } finally {
@@ -145,5 +188,9 @@ test("a session of the sign-in connector in use gives its person", async () => {
   const r = await get(base, { cookie: `${SESSION_COOKIE}=${encodeURIComponent(s.session)}` });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.userId, "member-fixture-1");
-  assert.equal((await get(base, { cookie: `${SESSION_COOKIE}=${encodeURIComponent(s.session)}x` })).status, 401, "a changed session");
+  assert.equal(
+    (await get(base, { cookie: `${SESSION_COOKIE}=${encodeURIComponent(s.session)}x` })).status,
+    401,
+    "a changed session"
+  );
 });

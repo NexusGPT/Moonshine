@@ -14,7 +14,14 @@
 export const PREFIX = "@server/person-cv.";
 export const LIST_PREFIX = "@server/person-cvs.";
 const FILE_PREFIX = "@server/person-file.";
-export const LIMITS = Object.freeze({ experiences: 40, degrees: 20, certifications: 30, languages: 20, tools: 60, experienceText: 2000 });
+export const LIMITS = Object.freeze({
+  experiences: 40,
+  degrees: 20,
+  certifications: 30,
+  languages: 20,
+  tools: 60,
+  experienceText: 2000
+});
 /** The most file ids read from one person's list (a guard; a person has a few files). */
 export const MAX_FILES = 100;
 /** A person id as the CRM contract allows it (personKey of src/contracts/crm-connector.mjs): the kind, then 1 to 40 letters, digits, "_" or "-". */
@@ -24,12 +31,15 @@ const LOG = "[person-cv]";
 
 /** A line of the log: a route, a code and numbers. */
 export function cvLog(code, counts = {}) {
-  const extra = Object.entries(counts).filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v)).map(([k, v]) => ` ${k}=${Math.round(v)}`).join("");
+  const extra = Object.entries(counts)
+    .filter(([k, v]) => /^[a-zA-Z]+$/.test(k) && typeof v === "number" && Number.isFinite(v))
+    .map(([k, v]) => ` ${k}=${Math.round(v)}`)
+    .join("");
   console.log(`${LOG} cv: ${/^[a-z-]{1,20}$/.test(code) ? code : "ok"}${extra}`);
 }
 
 /** "<kind>:<crmId>" of a request, or null. */
-export const parseCvPerson = (v) => (typeof v === "string" && PERSON.test(v) ? v : null);
+export const parseCvPerson = v => (typeof v === "string" && PERSON.test(v) ? v : null);
 
 /* ONE statement, by keys only. $1 the list's key, $2 the person. */
 export const CV_SQL = `with list as (select value->'files' as files from app_state where key = $1),
@@ -45,11 +55,12 @@ const str = (v, max = Infinity) => {
   return t.length > max ? t.slice(0, max).trimEnd() : t;
 };
 /** The items of a list as objects with the named texts; an item with no text at all is left out; at most `max`. */
-const listOf = (v, keys, max, cut = {}) => (Array.isArray(v) ? v : [])
-  .filter((x) => x && typeof x === "object" && !Array.isArray(x))
-  .map((x) => Object.fromEntries(keys.map((k) => [k, str(x[k], cut[k])])))
-  .filter((x) => keys.some((k) => x[k] !== ""))
-  .slice(0, max);
+const listOf = (v, keys, max, cut = {}) =>
+  (Array.isArray(v) ? v : [])
+    .filter(x => x && typeof x === "object" && !Array.isArray(x))
+    .map(x => Object.fromEntries(keys.map(k => [k, str(x[k], cut[k])])))
+    .filter(x => keys.some(k => x[k] !== ""))
+    .slice(0, max);
 
 /** One stored record in the CvRecord shape. */
 export function toCvRecord(file, fileName, r) {
@@ -59,20 +70,33 @@ export function toCvRecord(file, fileName, r) {
     name: str(v.name) || str(fileName),
     lang: str(v.lang),
     role: str(v.role),
-    experiences: listOf(v.experiences, ["role", "org", "start", "end", "place", "text"], LIMITS.experiences, { text: LIMITS.experienceText }),
+    experiences: listOf(v.experiences, ["role", "org", "start", "end", "place", "text"], LIMITS.experiences, {
+      text: LIMITS.experienceText
+    }),
     degrees: listOf(v.degrees, ["title", "school", "year"], LIMITS.degrees),
     certifications: listOf(v.certifications, ["title"], LIMITS.certifications),
     languages: listOf(v.languages, ["language", "level"], LIMITS.languages),
-    tools: listOf(v.tools, ["tool"], LIMITS.tools),
+    tools: listOf(v.tools, ["tool"], LIMITS.tools)
   };
 }
 
-const noTable = (e) => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
+const noTable = e => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
 /** The CV records of a person, best first: [CvRecord]; [] when none or no table. ONE statement. */
 export async function readPersonCv(db, person) {
   let rows;
-  try { rows = (await db.query(CV_SQL, [LIST_PREFIX + person, person])).rows; } catch (e) { if (noTable(e)) return []; throw e; }
-  return rows.map((r) => toCvRecord(r.file, r.fileName, r.cv))
-    .sort((x, y) => y.experiences.length - x.experiences.length || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0) || (x.file < y.file ? -1 : 1));
+  try {
+    rows = (await db.query(CV_SQL, [LIST_PREFIX + person, person])).rows;
+  } catch (e) {
+    if (noTable(e)) return [];
+    throw e;
+  }
+  return rows
+    .map(r => toCvRecord(r.file, r.fileName, r.cv))
+    .sort(
+      (x, y) =>
+        y.experiences.length - x.experiences.length ||
+        (x.name < y.name ? -1 : x.name > y.name ? 1 : 0) ||
+        (x.file < y.file ? -1 : 1)
+    );
 }

@@ -22,13 +22,7 @@
               "secs": null,
               "groups": [
                 {
-                  "words": [
-                    "projectplanner",
-                    "projectplan*",
-                    "project plann*",
-                    "planificat*",
-                    "planning de projet"
-                  ],
+                  "words": ["projectplanner", "projectplan*", "project plann*", "planificat*", "planning de projet"],
                   "not": null
                 }
               ],

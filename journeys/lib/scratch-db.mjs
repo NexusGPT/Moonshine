@@ -38,9 +38,13 @@ export function assertLocal(connectionString) {
    runner part L2): <prefix><time>_<pid of the runner, JOURNEYS_RUNNER_PID>_<tag>, so the runner can find and
    drop what a test left. */
 export function scratchName(prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_", tag = "") {
-  if (!/^[a-z][a-z0-9_]*$/.test(prefix)) throw new Error("scratch-db: the prefix must be lower-case letters, digits and underscores");
+  if (!/^[a-z][a-z0-9_]*$/.test(prefix))
+    throw new Error("scratch-db: the prefix must be lower-case letters, digits and underscores");
   const stamp = new Date().toISOString().replace(/\D/g, "").slice(2, 14);
-  const t = String(tag).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 12);
+  const t = String(tag)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 12);
   if (!t) return `${prefix}${stamp}_${process.pid}`.slice(0, 60);
   return `${prefix}${stamp}_${process.env.JOURNEYS_RUNNER_PID || process.pid}_${t}`.slice(0, 63);
 }
@@ -74,7 +78,7 @@ function processRuns(pid) {
 }
 
 const SAFE_NAME = /^[a-z_][a-z0-9_]*$/;
-const quote = (text) => `'${text.replace(/'/g, "''")}'`;
+const quote = text => `'${text.replace(/'/g, "''")}'`;
 
 async function withAdmin(adminUrl, fn) {
   assertLocal(adminUrl);
@@ -97,7 +101,11 @@ function stopAll() {
   if (!stopping) {
     stopping = (async () => {
       for (const fn of [...stops].reverse()) {
-        try { await fn(); } catch (e) { console.error(`scratch-db: at stop: ${e.message}`); }
+        try {
+          await fn();
+        } catch (e) {
+          console.error(`scratch-db: at stop: ${e.message}`);
+        }
       }
     })();
   }
@@ -127,7 +135,7 @@ let crashSet = false;
 export function stopOnCrash() {
   if (crashSet) return;
   crashSet = true;
-  const crash = (e) => {
+  const crash = e => {
     console.error(`scratch-db: uncaught: ${e?.stack || e}`);
     exitAfterStop(1);
   };
@@ -138,8 +146,9 @@ export function stopOnCrash() {
 /** Makes an empty database `name`, marks it and drops it when the process is stopped. Answers its drop (one drop, however
     often it is called). */
 async function makeMarked(adminUrl, name) {
-  if (!SAFE_NAME.test(name)) throw new Error(`scratch-db: ${name} is not a database name of letters, digits and underscores`);
-  await withAdmin(adminUrl, async (c) => {
+  if (!SAFE_NAME.test(name))
+    throw new Error(`scratch-db: ${name} is not a database name of letters, digits and underscores`);
+  await withAdmin(adminUrl, async c => {
     await c.query(`create database ${name}`);
     await c.query(`comment on database ${name} is ${quote(scratchMark())}`);
   });
@@ -147,7 +156,9 @@ async function makeMarked(adminUrl, name) {
   let untie = () => {};
   const drop = () => {
     if (!dropping) {
-      dropping = withAdmin(adminUrl, (c) => c.query(`drop database if exists ${name} with (force)`)).then(() => { untie(); });
+      dropping = withAdmin(adminUrl, c => c.query(`drop database if exists ${name} with (force)`)).then(() => {
+        untie();
+      });
     }
     return dropping;
   };
@@ -160,13 +171,17 @@ async function makeMarked(adminUrl, name) {
  * database, one marked on another host and one whose maker runs.
  * @returns {Promise<string[]>} the names dropped
  */
-export async function reapOrphans({ adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_" } = {}) {
-  if (!SAFE_NAME.test(prefix)) throw new Error("scratch-db: the prefix must be lower-case letters, digits and underscores");
+export async function reapOrphans({
+  adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
+  prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_"
+} = {}) {
+  if (!SAFE_NAME.test(prefix))
+    throw new Error("scratch-db: the prefix must be lower-case letters, digits and underscores");
   const host = os.hostname();
-  return withAdmin(adminUrl, async (c) => {
+  return withAdmin(adminUrl, async c => {
     const r = await c.query(
       "select datname, shobj_description(oid, 'pg_database') as mark from pg_database where datname like $1 order by 1",
-      [`${prefix.replace(/_/g, "\\_")}%`],
+      [`${prefix.replace(/_/g, "\\_")}%`]
     );
     const dropped = [];
     for (const { datname, mark } of r.rows) {
@@ -205,7 +220,12 @@ function urlFor(adminUrl, name) {
  * Makes the database and applies the migrations of `repoRoot` (the copy the app runs from).
  * @returns {Promise<{ name: string, url: string, drop: () => Promise<void>, applied: string[] }>}
  */
-export async function createScratchDb({ repoRoot, adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix, tag = "" } = {}) {
+export async function createScratchDb({
+  repoRoot,
+  adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
+  prefix,
+  tag = ""
+} = {}) {
   if (!adminUrl) throw new Error("scratch-db: set JOURNEYS_ADMIN_URL or DATABASE_URL (a database on this machine)");
   assertLocal(adminUrl);
   const name = scratchName(prefix, tag);
@@ -222,9 +242,16 @@ export async function createScratchDb({ repoRoot, adminUrl = process.env.JOURNEY
 }
 
 /** Drops one scratch database by name; the name must start with the prefix. */
-export async function dropScratch(name, { adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_" } = {}) {
+export async function dropScratch(
+  name,
+  {
+    adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
+    prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_"
+  } = {}
+) {
   assertLocal(adminUrl);
-  if (!name.startsWith(prefix) || !/^[a-z0-9_]+$/.test(name)) throw new Error(`scratch-db: ${name} is not a scratch database of the prefix ${prefix}`);
+  if (!name.startsWith(prefix) || !/^[a-z0-9_]+$/.test(name))
+    throw new Error(`scratch-db: ${name} is not a scratch database of the prefix ${prefix}`);
   const { Client } = pgModule();
   const c = new Client({ connectionString: adminUrl });
   await c.connect();
@@ -236,14 +263,19 @@ export async function dropScratch(name, { adminUrl = process.env.JOURNEYS_ADMIN_
 }
 
 /** The names of the databases on the server that start with `prefix` (to show none is left). */
-export async function listScratch({ adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL, prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_" } = {}) {
+export async function listScratch({
+  adminUrl = process.env.JOURNEYS_ADMIN_URL || process.env.DATABASE_URL,
+  prefix = process.env.JOURNEYS_DB_PREFIX || "ms_journeys_"
+} = {}) {
   assertLocal(adminUrl);
   const { Client } = pgModule();
   const c = new Client({ connectionString: adminUrl });
   await c.connect();
   try {
-    const r = await c.query("select datname from pg_database where datname like $1 order by 1", [`${prefix.replace(/_/g, "\\_")}%`]);
-    return r.rows.map((x) => x.datname);
+    const r = await c.query("select datname from pg_database where datname like $1 order by 1", [
+      `${prefix.replace(/_/g, "\\_")}%`
+    ]);
+    return r.rows.map(x => x.datname);
   } finally {
     await c.end();
   }

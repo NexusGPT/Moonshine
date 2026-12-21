@@ -32,10 +32,10 @@ export const FIELD_DEFS = Object.freeze([
   ["school", "Schools", "free", null, null, null],
   ["degree", "Degrees", "free", null, null, null],
   ["field", "Fields of study", "free", null, null, null],
-  ["grad", "Year of graduation", "range", null, 1985, 2025],
+  ["grad", "Year of graduation", "range", null, 1985, 2025]
 ]);
-export const IDS = Object.freeze(FIELD_DEFS.map((f) => f[0]));
-export const RANGE_IDS = Object.freeze(FIELD_DEFS.filter((f) => f[2] === "range").map((f) => f[0]));
+export const IDS = Object.freeze(FIELD_DEFS.map(f => f[0]));
+export const RANGE_IDS = Object.freeze(FIELD_DEFS.filter(f => f[2] === "range").map(f => f[0]));
 /** The fixed-list fields whose values must be list members. Places (loc) are the one exception (input-schema.json). */
 export const FIXED_IDS = Object.freeze(["level", "func", "ind", "lang", "emp", "work", "csize", "ctype"]);
 export const PROTECTED_KIND = "protected_trait";
@@ -54,8 +54,15 @@ export function loadFields(listsFile) {
   vm.runInContext(readFileSync(listsFile, "utf8"), ctx, { timeout: 5000 });
   const L = ctx.window.O01LISTS;
   if (!L || typeof L !== "object") throw new Error("the lists file defines no window.O01LISTS");
-  const list = (k) => (L[k] && Array.isArray(L[k].values) ? L[k].values : []).map((x) => (typeof x === "string" ? x : x.v));
-  return FIELD_DEFS.map(([id, label, kind, lk, min, max]) => ({ id, label, kind, values: lk ? list(lk) : null, min, max }));
+  const list = k => (L[k] && Array.isArray(L[k].values) ? L[k].values : []).map(x => (typeof x === "string" ? x : x.v));
+  return FIELD_DEFS.map(([id, label, kind, lk, min, max]) => ({
+    id,
+    label,
+    kind,
+    values: lk ? list(lk) : null,
+    min,
+    max
+  }));
 }
 
 export const OPTIONAL_KEYS = Object.freeze(["evaluate", "reasons", "research"]);
@@ -79,23 +86,29 @@ export const COVERAGE_EVALUATE_WHY = "few profiles state this";
 /** Dropped items of these keys are named in `dropped` but are never a lost criterion (R-again). */
 const SIDE_KEYS = new Set(OPTIONAL_KEYS);
 
-const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
-const sameKeys = (o, keys) => Object.keys(o).length === keys.length && keys.every((k) => Object.hasOwn(o, k));
-const filled = (s) => typeof s === "string" && s.length > 0;
-const isNum = (n) => n === null || (typeof n === "number" && Number.isFinite(n));
+const isObj = v => v !== null && typeof v === "object" && !Array.isArray(v);
+const sameKeys = (o, keys) => Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
+const filled = s => typeof s === "string" && s.length > 0;
+const isNum = n => n === null || (typeof n === "number" && Number.isFinite(n));
 
 /** Fault of the top level, or null. The answer is { criteria: [], set_aside: [{ words, kind, label }] }, with the optional
     keys of the new shape (design.md section 5): evaluate, reasons, research. Any other key is a fault. */
 const TOP_KEYS = new Set(["criteria", "set_aside", ...OPTIONAL_KEYS]);
 function formFault(a) {
   if (!isObj(a)) return "the answer is not an object";
-  if (!Object.hasOwn(a, "criteria") || !Object.hasOwn(a, "set_aside") || Object.keys(a).some((k) => !TOP_KEYS.has(k))) {
+  if (!Object.hasOwn(a, "criteria") || !Object.hasOwn(a, "set_aside") || Object.keys(a).some(k => !TOP_KEYS.has(k))) {
     return "top-level keys are not exactly criteria, set_aside (and optionally evaluate, reasons, research)";
   }
   if (!Array.isArray(a.criteria)) return "criteria is not a list";
   if (!Array.isArray(a.set_aside)) return "set_aside is not a list";
   for (const [i, s] of a.set_aside.entries()) {
-    if (!isObj(s) || !sameKeys(s, ["words", "kind", "label"]) || !filled(s.words) || !filled(s.label) || !SET_ASIDE_KINDS.has(s.kind)) {
+    if (
+      !isObj(s) ||
+      !sameKeys(s, ["words", "kind", "label"]) ||
+      !filled(s.words) ||
+      !filled(s.label) ||
+      !SET_ASIDE_KINDS.has(s.kind)
+    ) {
       return `set_aside[${i}] is not { words, kind, label } with a kind of soft_trait, protected_trait or no_field`;
     }
   }
@@ -104,7 +117,12 @@ function formFault(a) {
 
 /** The fault of one include or exclude value, or null. */
 function valueFault(v, fid, ctx) {
-  if (!isObj(v) || !sameKeys(v, ["value", "words", "origin", "sure", "intended_field"]) || !filled(v.value) || !filled(v.words)) {
+  if (
+    !isObj(v) ||
+    !sameKeys(v, ["value", "words", "origin", "sure", "intended_field"]) ||
+    !filled(v.value) ||
+    !filled(v.words)
+  ) {
     return "value does not have the declared form";
   }
   if (ctx.protectedWords.has(v.words)) return "protected trait";
@@ -112,7 +130,8 @@ function valueFault(v, fid, ctx) {
   if (!ORIGINS.has(v.origin)) return "origin is not said or added";
   if (typeof v.sure !== "boolean") return "sure is not true or false";
   if (fid === "key") {
-    if (v.intended_field !== null && !FIXED_IDS.includes(v.intended_field)) return "intended_field is not a fixed-list field";
+    if (v.intended_field !== null && !FIXED_IDS.includes(v.intended_field))
+      return "intended_field is not a fixed-list field";
     if (v.value.trim().split(/\s+/).length > KEY_MAX_WORDS) return `keyword of more than ${KEY_MAX_WORDS} words`;
   } else if (v.intended_field !== null) return "intended_field outside the Keywords field";
   if (FIXED_IDS.includes(fid) && !ctx.lists.get(fid).has(v.value)) return "not a member of the field's list";
@@ -121,7 +140,13 @@ function valueFault(v, fid, ctx) {
 
 /** The fault of a range on a range field, or null. */
 function rangeFault(r, ctx) {
-  if (!isObj(r) || !sameKeys(r, ["min", "max", "words", "origin"]) || !isNum(r.min) || !isNum(r.max) || !filled(r.words)) {
+  if (
+    !isObj(r) ||
+    !sameKeys(r, ["min", "max", "words", "origin"]) ||
+    !isNum(r.min) ||
+    !isNum(r.max) ||
+    !filled(r.words)
+  ) {
     return "range does not have the declared form";
   }
   if (ctx.protectedWords.has(r.words)) return "protected trait";
@@ -149,16 +174,32 @@ export const LEVEL_CONCEPTS = Object.freeze({
   junior: { words: ["junior", "jr", "débutant", "júnior"] },
   lead: { words: ["lead", "leader"], ends: ["leader"] },
   head: { words: ["head", "chief", "hoofd", "chefe"], starts: ["hoofd"] },
-  director: { words: ["director", "directeur", "directrice", "direktor", "direktorin", "directora", "direttore", "direttrice", "diretor", "diretora"], ends: ["directeur", "director", "direktor"] },
+  director: {
+    words: [
+      "director",
+      "directeur",
+      "directrice",
+      "direktor",
+      "direktorin",
+      "directora",
+      "direttore",
+      "direttrice",
+      "diretor",
+      "diretora"
+    ],
+    ends: ["directeur", "director", "direktor"]
+  },
   manager: { words: ["manager", "gerente", "encargado", "encargada"], ends: ["manager"] },
   cxo: { words: ["ceo", "cfo", "coo", "cto", "cio", "cmo", "cco", "chro", "cxo"] },
-  supervisor: { words: ["supervisor", "superviseur", "toezichter", "opzichter", "supervisora", "supervisore", "capataz"] },
+  supervisor: {
+    words: ["supervisor", "superviseur", "toezichter", "opzichter", "supervisora", "supervisore", "capataz"]
+  },
   principal: { words: ["principal"] },
   key: { words: ["key"] },
   vp: { words: ["vp"], phrases: [["vice", "president"]] },
   assistant: { words: ["assistant", "assistent", "adjoint", "adjointe"] },
   associate: { words: ["associate"] },
-  trainee: { words: ["trainee", "stagiaire", "intern"] },
+  trainee: { words: ["trainee", "stagiaire", "intern"] }
 });
 /* ROLE_CONCEPTS: a broad role named as an experience is also searched
    through its kind of employer. A SAID job title holding one of `forms` as a whole word (after folding) makes the titles criterion carry
@@ -173,35 +214,49 @@ export const ROLE_CONCEPTS = Object.freeze({
     industries: Object.freeze(["management consulting"]),
     subroles: Object.freeze(["consulting", "business_analyst", "strategy", "advisor", "project_management"]),
     label: "Any consulting job at a consulting firm",
-    why: "consultant is a broad role: also searched through consulting firms, whatever the title",
-  }),
+    why: "consultant is a broad role: also searched through consulting firms, whatever the title"
+  })
 });
 export const EMPLOYER_WHY = "searched through the employer kind";
 /** The role concept a title names (a whole word of one of its forms, after folding), or null. */
-export function roleConcept(title) { const w = new Set(words(title)); return Object.keys(ROLE_CONCEPTS).find((k) => ROLE_CONCEPTS[k].forms.some((f) => w.has(fold(f)))) ?? null; }
+export function roleConcept(title) {
+  const w = new Set(words(title));
+  return Object.keys(ROLE_CONCEPTS).find(k => ROLE_CONCEPTS[k].forms.some(f => w.has(fold(f)))) ?? null;
+}
 /* Spanish "jefe", "jefa" and Italian "capo" are in BOTH_WAYS only, never in a concept's words: listed in head as well,
    they would always carry head and never read as manager alone. */
 export const BOTH_WAYS = Object.freeze([
   Object.freeze({ ends: ["leiter", "leiterin", "leider"], words: [], concepts: ["lead", "manager", "head"] }),
   Object.freeze({ ends: [], words: ["chef", "cheffe"], concepts: ["head", "manager", "lead"] }),
-  Object.freeze({ ends: [], words: ["responsable", "verantwoordelijke", "responsabile", "responsável"], concepts: ["head", "manager"] }),
-  Object.freeze({ ends: [], words: ["jefe", "jefa", "capo"], concepts: ["head", "manager"] }),
+  Object.freeze({
+    ends: [],
+    words: ["responsable", "verantwoordelijke", "responsabile", "responsável"],
+    concepts: ["head", "manager"]
+  }),
+  Object.freeze({ ends: [], words: ["jefe", "jefa", "capo"], concepts: ["head", "manager"] })
 ]);
 export const CXO_SPAN = Object.freeze(["chief", "officer"]);
 /** A said title that is an acronym (2 to 6 capitals, or capitals and digits): its expansion keeps the task's mark. */
 const ACRONYM = /^(?=.*[A-Z])[A-Z0-9]{2,6}$/;
 
-const fold = (t) => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const words = (t) => fold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const fold = t => String(t).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+const words = t =>
+  fold(t)
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
 const TABLE = Object.entries(LEVEL_CONCEPTS).map(([concept, e]) => ({
   concept,
   words: new Set((e.words ?? []).map(fold)),
   starts: (e.starts ?? []).map(fold),
   ends: (e.ends ?? []).map(fold),
-  phrases: (e.phrases ?? []).map((ph) => ph.map(fold)),
+  phrases: (e.phrases ?? []).map(ph => ph.map(fold))
 }));
 
-const BOTH_TABLE = BOTH_WAYS.map((g) => ({ ends: g.ends.map(fold), words: new Set(g.words.map(fold)), concepts: g.concepts }));
+const BOTH_TABLE = BOTH_WAYS.map(g => ({
+  ends: g.ends.map(fold),
+  words: new Set(g.words.map(fold)),
+  concepts: g.concepts
+}));
 
 /** Every set of level concepts a title can stand for (more than one only when it holds a both-ways word). */
 export function levelReadings(title) {
@@ -214,29 +269,34 @@ export function levelReadings(title) {
   if (cxoSpan) base.add("cxo");
   for (const [i, token] of w.entries()) {
     if (cxoSpan && (token === CXO_SPAN[0] || token === CXO_SPAN[1])) continue;
-    for (const g of BOTH_TABLE) if (g.ends.some((e) => token.endsWith(e)) || g.words.has(token)) both.push(g.concepts);
+    for (const g of BOTH_TABLE) if (g.ends.some(e => token.endsWith(e)) || g.words.has(token)) both.push(g.concepts);
     for (const t of TABLE) {
-      if (t.words.has(token) || t.starts.some((x) => token.startsWith(x)) || t.ends.some((x) => token.endsWith(x))
-        || t.phrases.some((ph) => ph.every((p, k) => w[i + k] === p))) base.add(t.concept);
+      if (
+        t.words.has(token) ||
+        t.starts.some(x => token.startsWith(x)) ||
+        t.ends.some(x => token.endsWith(x)) ||
+        t.phrases.some(ph => ph.every((p, k) => w[i + k] === p))
+      )
+        base.add(t.concept);
     }
   }
   let readings = [base];
-  for (const concepts of both) readings = readings.flatMap((r) => concepts.map((c) => new Set([...r, c])));
+  for (const concepts of both) readings = readings.flatMap(r => concepts.map(c => new Set([...r, c])));
   return readings;
 }
-const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+const sameSet = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
 /** Two titles agree when some reading of one equals some reading of the other (no level word on both sides: equal). */
-export const levelsAgree = (a, b) => levelReadings(a).some((ra) => levelReadings(b).some((rb) => sameSet(ra, rb)));
+export const levelsAgree = (a, b) => levelReadings(a).some(ra => levelReadings(b).some(rb => sameSet(ra, rb)));
 export const LEVEL_WHY = "level words differ from every said title";
 
 /** The titles criterion with each sure ADDED value whose level disagrees with EVERY said title turned unsure.
     Nothing happens without a said title, or when a said title is an acronym. Returns { include, demoted }. */
 function demoteLevels(include) {
-  const said = include.filter((v) => v.origin === "said").map((v) => v.value);
-  if (!said.length || said.some((t) => ACRONYM.test(t.trim()))) return { include, demoted: [] };
+  const said = include.filter(v => v.origin === "said").map(v => v.value);
+  if (!said.length || said.some(t => ACRONYM.test(t.trim()))) return { include, demoted: [] };
   const demoted = [];
-  const out = include.map((v) => {
-    if (v.origin !== "added" || v.sure !== true || said.some((t) => levelsAgree(t, v.value))) return v;
+  const out = include.map(v => {
+    if (v.origin !== "added" || v.sure !== true || said.some(t => levelsAgree(t, v.value))) return v;
     demoted.push({ field: "titles", value: v.value, why: LEVEL_WHY });
     return { ...v, sure: false };
   });
@@ -254,35 +314,46 @@ function demoteLevels(include) {
    Each removal is named in `dropped` ("found through <the other title>"); it is no lost criterion (R-again) and is
    removed before the limit of 10 added titles. */
 export const TITLE_FOUND_WHY = "found through";
-const titleWords = (t) => fold(t).replace(/[\s-]+/g, " ").trim().split(" ").filter(Boolean);
+const titleWords = t =>
+  fold(t)
+    .replace(/[\s-]+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
 const holdsPhrase = (big, small) => {
   for (let i = 0; i + small.length <= big.length; i++) if (small.every((w, k) => big[i + k] === w)) return true;
   return false;
 };
 export function titleGuard(include, onRemove) {
-  const items = include.map((v) => ({ v, w: titleWords(v.value) }));
+  const items = include.map(v => ({ v, w: titleWords(v.value) }));
   /* Pass 1: the first of each run of equal titles stays; pass 2 names the removals in the answer's order. */
   const firsts = [];
   for (const it of items) {
-    it.twin = firsts.find((k) => k.w.join(" ") === it.w.join(" ")) ?? null;
+    it.twin = firsts.find(k => k.w.join(" ") === it.w.join(" ")) ?? null;
     if (!it.twin) firsts.push(it);
   }
-  return items.filter((it) => {
-    if (it.twin) { onRemove(it.v, `${TITLE_FOUND_WHY} ${it.twin.v.value}`); return false; }
-    if (it.v.origin !== "added") return true;
-    const inner = firsts.filter((o) => o !== it && o.w.length > 0 && o.w.length < it.w.length && holdsPhrase(it.w, o.w))
-      .sort((a, b) => a.w.length - b.w.length)[0];
-    if (!inner) return true;
-    onRemove(it.v, `${TITLE_FOUND_WHY} ${inner.v.value}`);
-    return false;
-  }).map((it) => it.v);
+  return items
+    .filter(it => {
+      if (it.twin) {
+        onRemove(it.v, `${TITLE_FOUND_WHY} ${it.twin.v.value}`);
+        return false;
+      }
+      if (it.v.origin !== "added") return true;
+      const inner = firsts
+        .filter(o => o !== it && o.w.length > 0 && o.w.length < it.w.length && holdsPhrase(it.w, o.w))
+        .sort((a, b) => a.w.length - b.w.length)[0];
+      if (!inner) return true;
+      onRemove(it.v, `${TITLE_FOUND_WHY} ${inner.v.value}`);
+      return false;
+    })
+    .map(it => it.v);
 }
 
 /** How many WHOLE criteria and ranges a checked answer lost: a dropped item with no value (a whole criterion) or a range
     fault (every range reason starts with "range "). A dropped value alone does not count. The route asks the task once
     more when the first answer lost one (R-again). */
 export function lostParts(dropped) {
-  return dropped.filter((d) => !SIDE_KEYS.has(d.field) && (d.value === null || d.why.startsWith("range "))).length;
+  return dropped.filter(d => !SIDE_KEYS.has(d.field) && (d.value === null || d.why.startsWith("range "))).length;
 }
 
 /** True when two pieces of the sentence overlap: their first places in the sentence share a character, or one holds the
@@ -290,7 +361,8 @@ export function lostParts(dropped) {
 function overlaps(a, b, sentence) {
   if (!filled(a) || !filled(b)) return false;
   if (a.includes(b) || b.includes(a)) return true;
-  const i = sentence.indexOf(a), j = sentence.indexOf(b);
+  const i = sentence.indexOf(a),
+    j = sentence.indexOf(b);
   return i >= 0 && j >= 0 && i < j + b.length && j < i + a.length;
 }
 
@@ -298,7 +370,10 @@ function overlaps(a, b, sentence) {
     named in `dropped` under the key's name. */
 function readList(list, key, max, ok, drop) {
   if (list === undefined) return [];
-  if (!Array.isArray(list)) { drop(key, null, `${key} is not a list`); return []; }
+  if (!Array.isArray(list)) {
+    drop(key, null, `${key} is not a list`);
+    return [];
+  }
   const kept = [];
   for (const x of list) {
     const value = isObj(x) && typeof (x.words ?? x.term) === "string" ? (x.words ?? x.term) : null;
@@ -314,21 +389,35 @@ function readList(list, key, max, ok, drop) {
     overlap a protected trait's words is removed. */
 function readEvaluate(answer, ctx, drop) {
   const protectedWords = [...ctx.protectedWords];
-  const isProtected = (words) => protectedWords.some((p) => overlaps(words, p, ctx.sentence));
+  const isProtected = words => protectedWords.some(p => overlaps(words, p, ctx.sentence));
   if (!Object.hasOwn(answer, "evaluate")) {
-    return answer.set_aside.filter((s) => s.kind === "soft_trait" && !isProtected(s.words)).map((s) => ({ label: s.label || s.words, words: s.words, why: "" }));
+    return answer.set_aside
+      .filter(s => s.kind === "soft_trait" && !isProtected(s.words))
+      .map(s => ({ label: s.label || s.words, words: s.words, why: "" }));
   }
-  if (!Array.isArray(answer.evaluate)) { drop("evaluate", null, "evaluate is not a list"); return []; }
+  if (!Array.isArray(answer.evaluate)) {
+    drop("evaluate", null, "evaluate is not a list");
+    return [];
+  }
   const kept = [];
   for (const e of answer.evaluate) {
     const label = isObj(e) && typeof e.label === "string" ? e.label : null;
-    const why = !isObj(e) || typeof e.label !== "string" || typeof e.words !== "string" || typeof e.why !== "string" ? "evaluate item does not have the declared form"
-      : e.label.length < 1 || e.label.length > EVALUATE_LABEL_MAX ? `evaluate label is not 1 to ${EVALUATE_LABEL_MAX} characters`
-      : e.why.length > EVALUATE_WHY_MAX ? `evaluate why is over ${EVALUATE_WHY_MAX} characters`
-      : !filled(e.words) || !ctx.sentence.includes(e.words) ? "evaluate words are not a piece of the sentence"
-      : isProtected(e.words) ? "protected trait"
-      : kept.length >= EVALUATE_MAX ? `more than ${EVALUATE_MAX} evaluate items` : null;
-    if (why) drop("evaluate", label, why); else kept.push({ label: e.label, words: e.words, why: e.why });
+    const why =
+      !isObj(e) || typeof e.label !== "string" || typeof e.words !== "string" || typeof e.why !== "string"
+        ? "evaluate item does not have the declared form"
+        : e.label.length < 1 || e.label.length > EVALUATE_LABEL_MAX
+          ? `evaluate label is not 1 to ${EVALUATE_LABEL_MAX} characters`
+          : e.why.length > EVALUATE_WHY_MAX
+            ? `evaluate why is over ${EVALUATE_WHY_MAX} characters`
+            : !filled(e.words) || !ctx.sentence.includes(e.words)
+              ? "evaluate words are not a piece of the sentence"
+              : isProtected(e.words)
+                ? "protected trait"
+                : kept.length >= EVALUATE_MAX
+                  ? `more than ${EVALUATE_MAX} evaluate items`
+                  : null;
+    if (why) drop("evaluate", label, why);
+    else kept.push({ label: e.label, words: e.words, why: e.why });
   }
   return kept;
 }
@@ -340,9 +429,9 @@ function readEvaluate(answer, ctx, drop) {
 export const NOT_SAID_FIELDS = Object.freeze(["ind", "ctype"]);
 export const NOT_SAID_WHY = "not said";
 function notSaidGuard(criteria, demoted) {
-  return criteria.map((c) => {
+  return criteria.map(c => {
     if (!NOT_SAID_FIELDS.includes(c.field)) return c;
-    const include = c.include.map((v) => {
+    const include = c.include.map(v => {
       if (v.origin !== "added" || v.sure !== true) return v;
       demoted.push({ field: c.field, value: v.value, why: NOT_SAID_WHY });
       return { ...v, sure: false };
@@ -358,16 +447,17 @@ function notSaidGuard(criteria, demoted) {
 function coverageGuard(criteria, evaluate, demoted, sentence) {
   const shares = {};
   for (const c of criteria) if (Object.hasOwn(COVERAGE, c.field)) shares[c.field] = COVERAGE[c.field];
-  const handle = criteria.some((c) => HANDLE_FIELDS.includes(c.field) && c.include.some((v) => v.sure === true));
+  const handle = criteria.some(c => HANDLE_FIELDS.includes(c.field) && c.include.some(v => v.sure === true));
   if (!handle) return { criteria, evaluate, shares };
   const ev = [...evaluate];
-  const out = criteria.map((c) => {
+  const out = criteria.map(c => {
     const share = COVERAGE[c.field];
     if (share === undefined || share >= COVERAGE_FLOOR) return c;
-    const include = c.include.map((v) => {
+    const include = c.include.map(v => {
       if (v.sure !== true) return v;
       demoted.push({ field: c.field, value: v.value, why: COVERAGE_WHY });
-      if (!ev.some((e) => overlaps(e.words, v.words, sentence))) ev.push({ label: v.value, words: v.words, why: COVERAGE_EVALUATE_WHY });
+      if (!ev.some(e => overlaps(e.words, v.words, sentence)))
+        ev.push({ label: v.value, words: v.words, why: COVERAGE_EVALUATE_WHY });
       return { ...v, sure: false, share };
     });
     return { ...c, include };
@@ -378,7 +468,11 @@ function coverageGuard(criteria, evaluate, demoted, sentence) {
 /** At most REASONS_MAX. */
 function withRoleReasons(reasons, roleReasons, sentence) {
   let out = [...reasons];
-  for (const rr of roleReasons) { const i = out.findIndex((x) => x.use === "widened" && overlaps(x.words, rr.words, sentence)); if (i >= 0) out[i] = rr; else out = [rr, ...out]; }
+  for (const rr of roleReasons) {
+    const i = out.findIndex(x => x.use === "widened" && overlaps(x.words, rr.words, sentence));
+    if (i >= 0) out[i] = rr;
+    else out = [rr, ...out];
+  }
   return out.slice(0, REASONS_MAX);
 }
 /** { ok: false, fault } when the top level is not the declared form; else { ok: true, criteria, set_aside, dropped }.
@@ -388,40 +482,55 @@ export function checkAnswer(sentence, answer, fields) {
   if (fault) return { ok: false, fault };
   const ctx = {
     sentence,
-    lists: new Map(fields.filter((f) => Array.isArray(f.values)).map((f) => [f.id, new Set(f.values)])),
-    protectedWords: new Set(answer.set_aside.filter((s) => s.kind === PROTECTED_KIND).map((s) => s.words)),
+    lists: new Map(fields.filter(f => Array.isArray(f.values)).map(f => [f.id, new Set(f.values)])),
+    protectedWords: new Set(answer.set_aside.filter(s => s.kind === PROTECTED_KIND).map(s => s.words))
   };
   const dropped = [];
   const demoted = [];
   const drop = (field, value, why) => dropped.push({ field, value, why });
   const criteria = [];
   const seen = new Set();
-  const employer = {}, roleReasons = [];
+  const employer = {},
+    roleReasons = [];
 
   for (const c of answer.criteria) {
     const fid = isObj(c) && typeof c.field === "string" ? c.field : null;
-    const keys = isObj(c) && Object.hasOwn(c, "when") ? ["field", "when", "include", "exclude", "range"] : ["field", "include", "exclude", "range"];
+    const keys =
+      isObj(c) && Object.hasOwn(c, "when")
+        ? ["field", "when", "include", "exclude", "range"]
+        : ["field", "include", "exclude", "range"];
     if (!isObj(c) || !sameKeys(c, keys) || !Array.isArray(c.include) || !Array.isArray(c.exclude)) {
-      drop(fid, null, "criterion does not have the declared form"); continue;
+      drop(fid, null, "criterion does not have the declared form");
+      continue;
     }
-    if (!IDS.includes(fid)) { drop(fid, null, "field not one of the 22 ids"); continue; }
-    if (seen.has(fid)) { drop(fid, null, "field appears twice"); continue; }
+    if (!IDS.includes(fid)) {
+      drop(fid, null, "field not one of the 22 ids");
+      continue;
+    }
+    if (seen.has(fid)) {
+      drop(fid, null, "field appears twice");
+      continue;
+    }
     seen.add(fid);
-    if (!c.include.length && !c.exclude.length && c.range === null) { drop(fid, null, "criterion is empty"); continue; }
+    if (!c.include.length && !c.exclude.length && c.range === null) {
+      drop(fid, null, "criterion is empty");
+      continue;
+    }
 
     const keep = { include: [], exclude: [] };
     for (const side of ["include", "exclude"]) {
       for (const v of c[side]) {
         const why = valueFault(v, fid, ctx);
-        if (why) drop(fid, isObj(v) && typeof v.value === "string" ? v.value : null, why); else keep[side].push(v);
+        if (why) drop(fid, isObj(v) && typeof v.value === "string" ? v.value : null, why);
+        else keep[side].push(v);
       }
     }
     /* A value both included and left out: both copies dropped (keeping either would be a guess). */
-    const inc = new Set(keep.include.map((v) => v.value));
-    const both = new Set(keep.exclude.filter((v) => inc.has(v.value)).map((v) => v.value));
+    const inc = new Set(keep.include.map(v => v.value));
+    const both = new Set(keep.exclude.filter(v => inc.has(v.value)).map(v => v.value));
     if (both.size) {
       for (const side of ["include", "exclude"]) {
-        keep[side] = keep[side].filter((v) => {
+        keep[side] = keep[side].filter(v => {
           if (!both.has(v.value)) return true;
           drop(fid, v.value, "both included and left out");
           return false;
@@ -434,17 +543,32 @@ export function checkAnswer(sentence, answer, fields) {
       const lv = demoteLevels(keep.include);
       keep.include = titleGuard(lv.include, (v, why) => drop(fid, v.value, why));
       let added = 0;
-      keep.include = keep.include.filter((v) => {
+      keep.include = keep.include.filter(v => {
         if (v.origin !== "added" || ++added <= ADDED_TITLES_MAX) return true;
         drop(fid, v.value, `more than ${ADDED_TITLES_MAX} added job titles in the answer`);
         return false;
       });
-      demoted.push(...lv.demoted.filter((d) => keep.include.some((v) => v.value === d.value && v.origin === "added" && v.sure === false)));
-      const said = keep.include.find((v) => v.origin === "said" && roleConcept(v.value));
+      demoted.push(
+        ...lv.demoted.filter(d =>
+          keep.include.some(v => v.value === d.value && v.origin === "added" && v.sure === false)
+        )
+      );
+      const said = keep.include.find(v => v.origin === "said" && roleConcept(v.value));
       if (said) {
-        const concept = roleConcept(said.value), row = ROLE_CONCEPTS[concept];
-        keep.include = keep.include.filter((v) => { if (v.origin !== "added" || roleConcept(v.value) === concept) return true; drop(fid, v.value, EMPLOYER_WHY); return false; });
-        employer.titles = { concept, industries: [...row.industries], subroles: [...row.subroles], label: row.label, why: row.why };
+        const concept = roleConcept(said.value),
+          row = ROLE_CONCEPTS[concept];
+        keep.include = keep.include.filter(v => {
+          if (v.origin !== "added" || roleConcept(v.value) === concept) return true;
+          drop(fid, v.value, EMPLOYER_WHY);
+          return false;
+        });
+        employer.titles = {
+          concept,
+          industries: [...row.industries],
+          subroles: [...row.subroles],
+          label: row.label,
+          why: row.why
+        };
         roleReasons.push({ use: "widened", why: row.why, words: said.words });
       }
     }
@@ -452,19 +576,48 @@ export function checkAnswer(sentence, answer, fields) {
     if (c.range !== null) {
       const words = isObj(c.range) && typeof c.range.words === "string" ? c.range.words : null;
       const why = RANGE_IDS.includes(fid) ? rangeFault(c.range, ctx) : "range on a field that is not a range field";
-      if (why) drop(fid, words, why); else range = c.range;
+      if (why) drop(fid, words, why);
+      else range = c.range;
     }
     if (keep.include.length || keep.exclude.length || range) {
       const when = WHEN_FIELDS.includes(fid) ? { when: WHEN_VALUES.includes(c.when) ? c.when : "current" } : {};
-      criteria.push({ field: fid, ...when, ...(fid === "titles" && employer.titles ? { employer: employer.titles } : {}), include: keep.include, exclude: keep.exclude, range });
+      criteria.push({
+        field: fid,
+        ...when,
+        ...(fid === "titles" && employer.titles ? { employer: employer.titles } : {}),
+        include: keep.include,
+        exclude: keep.exclude,
+        range
+      });
     }
   }
   const evaluate = readEvaluate(answer, ctx, drop);
   const out = coverageGuard(notSaidGuard(criteria, demoted), evaluate, demoted, sentence);
   return {
-    ok: true, criteria: out.criteria, set_aside: answer.set_aside, dropped, demoted, evaluate: out.evaluate,
-    reasons: withRoleReasons(readList(answer.reasons, "reasons", REASONS_MAX, (x) => isObj(x) && typeof x.words === "string" && REASON_USES.includes(x.use) && typeof x.why === "string", drop), roleReasons, sentence),
-    research: readList(answer.research, "research", RESEARCH_MAX, (x) => isObj(x) && typeof x.term === "string" && typeof x.question === "string", drop),
-    shares: out.shares,
+    ok: true,
+    criteria: out.criteria,
+    set_aside: answer.set_aside,
+    dropped,
+    demoted,
+    evaluate: out.evaluate,
+    reasons: withRoleReasons(
+      readList(
+        answer.reasons,
+        "reasons",
+        REASONS_MAX,
+        x => isObj(x) && typeof x.words === "string" && REASON_USES.includes(x.use) && typeof x.why === "string",
+        drop
+      ),
+      roleReasons,
+      sentence
+    ),
+    research: readList(
+      answer.research,
+      "research",
+      RESEARCH_MAX,
+      x => isObj(x) && typeof x.term === "string" && typeof x.question === "string",
+      drop
+    ),
+    shares: out.shares
   };
 }

@@ -12,20 +12,33 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { parseDocument } from "yaml";
 
-const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
+const L2 =
+  "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
 const L5 = "stand-in outside services on 127.0.0.1 for the connectors the settings name (app.standIn.service)";
-const WANT = { name: "Lumenhal Talent", colour: "#2f6f4e", logo: "brand/lumenhal-logo.svg", recruiter: "Sourcer", lead: "Desk lead", days: 9 };
-const LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#2f6f4e"/></svg>\n';
+const WANT = {
+  name: "Lumenhal Talent",
+  colour: "#2f6f4e",
+  logo: "brand/lumenhal-logo.svg",
+  recruiter: "Sourcer",
+  lead: "Desk lead",
+  days: 9
+};
+const LOGO_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" rx="12" fill="#2f6f4e"/></svg>\n';
 
 const section = (md, headingRe) => {
   const lines = md.split("\n");
-  const at = lines.findIndex((l) => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
+  const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
   const out = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 };
-const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd, args) =>
+  spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], {
+    cwd,
+    encoding: "utf8"
+  });
 
 test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoCopy }) => {
   const copy = repoCopy();
@@ -59,9 +72,19 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     doc.setIn(["contact_rules", "days_between_contacts"], WANT.days);
     writeFileSync(settingsFile, String(doc));
     const now = parseDocument(readFileSync(settingsFile, "utf8")).toJS();
-    expect([now.product?.name, now.product?.colour, now.product?.logo, now.roles?.recruiter, now.roles?.lead, now.contact_rules?.days_between_contacts], msg)
-      .toEqual([WANT.name, WANT.colour, WANT.logo, WANT.recruiter, WANT.lead, WANT.days]);
-    for (const part of ["stages", "contact_rules", "connectors", "ai_steps", "timer"]) expect(now[part] !== undefined, msg).toBe(true);
+    expect(
+      [
+        now.product?.name,
+        now.product?.colour,
+        now.product?.logo,
+        now.roles?.recruiter,
+        now.roles?.lead,
+        now.contact_rules?.days_between_contacts
+      ],
+      msg
+    ).toEqual([WANT.name, WANT.colour, WANT.logo, WANT.recruiter, WANT.lead, WANT.days]);
+    for (const part of ["stages", "contact_rules", "connectors", "ai_steps", "timer"])
+      expect(now[part] !== undefined, msg).toBe(true);
     expect(Object.keys(now.connectors ?? {}).includes("sign-in"), msg).toBe(true);
     expect(readFileSync(settingsFile, "utf8"), msg).not.toMatch(/invented-key|sk-[A-Za-z0-9]{10,}|[A-Za-z0-9+/]{40,}/);
     // a second copy where one setting holds a key-shaped value: the settings check names that setting
@@ -71,7 +94,10 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     writeFileSync(path.join(second, "moonshine.settings.yaml"), String(bad));
     // moonshine.settings.yaml line 4: "Check it: node server/settings/check.mjs". Real output (server/settings/check.mjs:11-14; run on a key-shaped colour: out/logs/cmd-settings-check-bad.log):
     // "product.colour: a secret does not go in the settings file: use the environment or Connections", exit 1; a good file prints "settings: ok", exit 0.
-    const head = readFileSync(settingsFile, "utf8").split("\n").find((l) => /check it:/i.test(l)) ?? "";
+    const head =
+      readFileSync(settingsFile, "utf8")
+        .split("\n")
+        .find(l => /check it:/i.test(l)) ?? "";
     const check = /check it:\s*(node [^\s]+)/i.exec(head);
     expect(check, msg).toBeTruthy();
     const r = spawnSync("bash", ["-c", check[1]], { cwd: second, encoding: "utf8" });
@@ -90,14 +116,23 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
   });
 
   await step("J5#4", async () => {
-    const msg = "J5: expected: git lists only the settings file and the brand files, 0 code files; the terminal prints the app's address";
+    const msg =
+      "J5: expected: git lists only the settings file and the brand files, 0 code files; the terminal prints the app's address";
     expect(typeof app.startCopy, `J5#4: needs the runner part L2: ${L2}`).toBe("function");
     // the secrets of the connectors go in the .env file, which git ignores
-    writeFileSync(path.join(copy, ".env"), `# invented keys of the journey test J5\nINVENTED_J5_KEY=invented-key-J5-${String(ids.next()).slice(-4)}\n`);
+    writeFileSync(
+      path.join(copy, ".env"),
+      `# invented keys of the journey test J5\nINVENTED_J5_KEY=invented-key-J5-${String(ids.next()).slice(-4)}\n`
+    );
     git(copy, ["add", "-N", "."]);
     const files = git(copy, ["diff", "--stat", "--name-only"]).stdout.split("\n").filter(Boolean);
-    expect(files.length > 0 && files.every((f) => f === "moonshine.settings.yaml" || f.startsWith("brand/")), msg).toBe(true);
-    expect(files.some((f) => /\.(mjs|js|ts|json)$/.test(f)), msg).toBe(false);
+    expect(files.length > 0 && files.every(f => f === "moonshine.settings.yaml" || f.startsWith("brand/")), msg).toBe(
+      true
+    );
+    expect(
+      files.some(f => /\.(mjs|js|ts|json)$/.test(f)),
+      msg
+    ).toBe(false);
     // brand/README.md "restart to apply" does not exist today (finding 17 of HANDOFF.md); the start command is package.json scripts.up (pnpm run up).
     const brandReadme = path.join(copy, "brand", "README.md");
     expect(existsSync(brandReadme), msg).toBe(true);
@@ -108,7 +143,10 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const bad = parseDocument(readFileSync(path.join(second, "moonshine.settings.yaml"), "utf8"));
     bad.setIn(["product", "colour"], "invented-key-J5-0000-aaaaaaaaaaaaaaaaaaaa");
     writeFileSync(path.join(second, "moonshine.settings.yaml"), String(bad));
-    const refused = await app.startCopy(second, { settings: path.join(second, "moonshine.settings.yaml") }).then(() => ({ output: "" }), (e) => ({ output: String(e?.message ?? e) }));
+    const refused = await app.startCopy(second, { settings: path.join(second, "moonshine.settings.yaml") }).then(
+      () => ({ output: "" }),
+      e => ({ output: String(e?.message ?? e) })
+    );
     expect(`${refused.output ?? ""}`, msg).toMatch(/colour/);
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
@@ -133,10 +171,13 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
     await expect(page.locator("[data-brand-name]").first(), msg).toHaveText(WANT.name);
     await expect(page.locator("img.logo").first(), msg).toHaveAttribute("src", /lumenhal-logo\.svg/);
-    const accent = () => page.evaluate(() => [...document.querySelectorAll("*")].some((e) => {
-      const s = getComputedStyle(e);
-      return [s.backgroundColor, s.color, s.borderTopColor].includes("rgb(47, 111, 78)");
-    }));
+    const accent = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll("*")].some(e => {
+          const s = getComputedStyle(e);
+          return [s.backgroundColor, s.color, s.borderTopColor].includes("rgb(47, 111, 78)");
+        })
+      );
     await expect.poll(accent, { message: msg }).toBe(true);
     await page.reload();
     await expect(page.locator("[data-me-menu]"), msg).toBeVisible();
@@ -145,7 +186,18 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     const usersOf = () => st.db.sql('select administrator from "user" where email = $1', [account.email]);
     await expect.poll(async () => (await usersOf()).length, { message: msg }).toBe(1);
     await expect.poll(async () => (await usersOf())[0]?.administrator, { message: msg }).toBe(true);
-    await expect.poll(async () => { const kept = await st.db.sql('select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1', [account.email]); return kept.length > 0 && kept.every((k) => !String(k.password ?? "").includes(password)); }, { message: msg }).toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const kept = await st.db.sql(
+            'select a.password from "account" a join "user" u on u.id = a."userId" where u.email = $1',
+            [account.email]
+          );
+          return kept.length > 0 && kept.every(k => !String(k.password ?? "").includes(password));
+        },
+        { message: msg }
+      )
+      .toBe(true);
   });
 
   await step("J5#6", async () => {
@@ -173,11 +225,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
   });
 
   await step("J5#8", async () => {
-    const msg = "J5: expected: every card says \"connected\"; a saved key shows only its last 4 characters";
+    const msg = 'J5: expected: every card says "connected"; a saved key shows only its last 4 characters';
     expect(typeof app.startCopy, `J5#8: needs the runner part L2: ${L2}`).toBe("function");
     expect(typeof app.standIn?.service, `J5#8: needs the runner part L5: ${L5}`).toBe("function");
     const connectors = parseDocument(readFileSync(settingsFile, "utf8")).toJS().connectors ?? {};
-    const kinds = Object.keys(connectors).filter((k) => k !== "ai-steps");
+    const kinds = Object.keys(connectors).filter(k => k !== "ai-steps");
     // side menu "Setup" > "Connections": a[data-go="o01-connections"] (routes.js:14). The Connections screen (public/app/ui/screen-connections.js):
     // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
     // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
@@ -185,9 +237,11 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     await page.locator('a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
     const bodies = [];
-    page.on("response", (r) => { bodies.push(r.text().catch(() => "")); });
-    const tileOf = (kind) => page.locator(`[data-cx-tile^="${kind}/"]`);
-    const said = async (kind) => String(await tileOf(kind).getAttribute("aria-label"));
+    page.on("response", r => {
+      bodies.push(r.text().catch(() => ""));
+    });
+    const tileOf = kind => page.locator(`[data-cx-tile^="${kind}/"]`);
+    const said = async kind => String(await tileOf(kind).getAttribute("aria-label"));
     for (const kind of kinds) {
       await expect(tileOf(kind), msg).toHaveCount(1);
       await expect(tileOf(kind), msg).toHaveAttribute("data-cx-tile", `${kind}/${connectors[kind]}`);
@@ -212,14 +266,42 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
       expect(shown.includes(key.slice(-4)) && !shown.includes("invented"), msg).toBe(true);
     }
     const all = await Promise.all(bodies);
-    for (const { key } of st.typedKeys) expect(all.some((b) => b.includes(key)), msg).toBe(false);
+    for (const { key } of st.typedKeys)
+      expect(
+        all.some(b => b.includes(key)),
+        msg
+      ).toBe(false);
     await page.reload();
     for (const kind of kinds) await expect(tileOf(kind), msg).toHaveAttribute("aria-label", /: Connected$/);
-    const keysText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {});
-    for (const { kind, key } of st.typedKeys) await expect.poll(async () => { const keys = await keysText(); return keys.includes(kind) && !keys.includes(key); }, { message: msg }).toBe(true);
+    const keysText = async () =>
+      JSON.stringify(
+        (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
+      );
+    for (const { kind, key } of st.typedKeys)
+      await expect
+        .poll(
+          async () => {
+            const keys = await keysText();
+            return keys.includes(kind) && !keys.includes(key);
+          },
+          { message: msg }
+        )
+        .toBe(true);
     // x.connections is the person's own document, one row per person (server/app/routes/v3/state.mjs PERSONAL)
-    const connsText = async () => JSON.stringify((await st.db.sql("select value from app_state where key like 'own/%/x.connections'")).map((r) => r.value));
-    for (const { kind } of st.typedKeys) await expect.poll(async () => { const conns = await connsText(); return conns.includes(kind) && /connected/.test(conns); }, { message: msg }).toBe(true);
+    const connsText = async () =>
+      JSON.stringify(
+        (await st.db.sql("select value from app_state where key like 'own/%/x.connections'")).map(r => r.value)
+      );
+    for (const { kind } of st.typedKeys)
+      await expect
+        .poll(
+          async () => {
+            const conns = await connsText();
+            return conns.includes(kind) && /connected/.test(conns);
+          },
+          { message: msg }
+        )
+        .toBe(true);
     await st.db.close();
   });
 });

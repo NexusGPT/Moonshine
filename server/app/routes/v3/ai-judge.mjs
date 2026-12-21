@@ -19,7 +19,14 @@ import { resolveCaller } from "../../identity/caller.mjs";
 import { askStep, stepReason } from "./_ai-map.mjs";
 
 const STEP = "judge-criterion";
-export const JUDGE_LIMITS = Object.freeze({ questionChars: 400, levels: 11, levelTextChars: 200, lines: 300, lineChars: 1000, jsonChars: 60000 });
+export const JUDGE_LIMITS = Object.freeze({
+  questionChars: 400,
+  levels: 11,
+  levelTextChars: 200,
+  lines: 300,
+  lineChars: 1000,
+  jsonChars: 60000
+});
 /** The time the step may take. Tests shorten it. */
 export const JUDGE_TIMING = { timeoutMs: 25000 };
 const LOG = "[app:v3-ai]";
@@ -35,27 +42,46 @@ export function checkJudgeBody(b) {
   const L = JUDGE_LIMITS;
   if (!b || typeof b !== "object" || Array.isArray(b)) return { field: null, message: "the body is an object" };
   if (b.kind !== "must" && b.kind !== "nice") return { field: "kind", message: 'kind is "must" or "nice"' };
-  if (typeof b.question !== "string" || !b.question.trim()) return { field: "question", message: "question is required" };
-  if (b.question.length > L.questionChars) return { field: "question", message: `question is at most ${L.questionChars} characters` };
+  if (typeof b.question !== "string" || !b.question.trim())
+    return { field: "question", message: "question is required" };
+  if (b.question.length > L.questionChars)
+    return { field: "question", message: `question is at most ${L.questionChars} characters` };
   const levels = b.levels == null ? [] : b.levels;
   if (!Array.isArray(levels)) return { field: "levels", message: "levels is a list of { s, t }" };
-  if (b.kind === "nice" && levels.length < 2) return { field: "levels", message: "a nice-to-have needs at least 2 level texts" };
+  if (b.kind === "nice" && levels.length < 2)
+    return { field: "levels", message: "a nice-to-have needs at least 2 level texts" };
   if (levels.length > L.levels) return { field: "levels", message: `at most ${L.levels} levels` };
   for (const l of levels) {
-    if (!l || !Number.isInteger(l.s) || l.s < 1 || l.s > 10) return { field: "levels", message: "levels: each level has s, a whole number from 1 to 10 (the decision model scores 2 to 10 levels; 0 is refused)" };
-    if (typeof l.t !== "string" || !l.t.trim() || l.t.length > L.levelTextChars) return { field: "levels", message: `each level has t, a text of 1 to ${L.levelTextChars} characters` };
+    if (!l || !Number.isInteger(l.s) || l.s < 1 || l.s > 10)
+      return {
+        field: "levels",
+        message:
+          "levels: each level has s, a whole number from 1 to 10 (the decision model scores 2 to 10 levels; 0 is refused)"
+      };
+    if (typeof l.t !== "string" || !l.t.trim() || l.t.length > L.levelTextChars)
+      return { field: "levels", message: `each level has t, a text of 1 to ${L.levelTextChars} characters` };
   }
   if (!Array.isArray(b.lines)) return { field: "lines", message: "lines is a list of texts" };
   if (b.lines.length > L.lines) return { field: "lines", message: `at most ${L.lines} lines` };
-  if (b.lines.some((x) => typeof x !== "string" || x.length > L.lineChars)) return { field: "lines", message: `each line is a text of at most ${L.lineChars} characters` };
-  if (JSON.stringify(b.lines).length > L.jsonChars) return { field: "lines", message: `lines is at most ${L.jsonChars} characters as JSON` };
+  if (b.lines.some(x => typeof x !== "string" || x.length > L.lineChars))
+    return { field: "lines", message: `each line is a text of at most ${L.lineChars} characters` };
+  if (JSON.stringify(b.lines).length > L.jsonChars)
+    return { field: "lines", message: `lines is at most ${L.jsonChars} characters as JSON` };
   return null;
 }
 
 /** The task input: only these four fields, the lines numbered. */
 export function judgeInput(b) {
-  const lines = b.lines.map((x) => x.trim()).filter(Boolean).map((x, i) => `${i + 1}. ${x}`);
-  return { kind: b.kind, question: b.question.trim(), levels: (b.levels || []).map((l) => ({ s: l.s, t: l.t.trim() })), lines };
+  const lines = b.lines
+    .map(x => x.trim())
+    .filter(Boolean)
+    .map((x, i) => `${i + 1}. ${x}`);
+  return {
+    kind: b.kind,
+    question: b.question.trim(),
+    levels: (b.levels || []).map(l => ({ s: l.s, t: l.t.trim() })),
+    lines
+  };
 }
 
 /** The decision task's answer, checked: { ok, answer, level, reading } or { ok: false, fault }.
@@ -64,9 +90,11 @@ export function judgeInput(b) {
 export function checkJudgeAnswer(kind, out) {
   if (!out || typeof out !== "object" || Array.isArray(out)) return { ok: false, fault: "the answer is not an object" };
   const keys = Object.keys(out).sort();
-  if (keys.length !== 2 || keys[0] !== "answer" || keys[1] !== "level") return { ok: false, fault: 'the answer holds exactly two fields, "answer" and "level"' };
+  if (keys.length !== 2 || keys[0] !== "answer" || keys[1] !== "level")
+    return { ok: false, fault: 'the answer holds exactly two fields, "answer" and "level"' };
   if (typeof out.answer !== "boolean") return { ok: false, fault: "answer must be true or false" };
-  if (!Number.isInteger(out.level) || out.level < 1 || out.level > 10) return { ok: false, fault: "level must be a whole number from 1 to 10" };
+  if (!Number.isInteger(out.level) || out.level < 1 || out.level > 10)
+    return { ok: false, fault: "level must be a whole number from 1 to 10" };
   if (kind === "must") return { ok: true, answer: out.answer, level: null, reading: out.answer ? 10 : 0 };
   return { ok: true, answer: null, level: out.level, reading: out.level };
 }
@@ -82,13 +110,23 @@ async function runJudge(ctx, input) {
   }
 }
 
-const empty = (kind, extra) => ({ available: true, stated: false, kind, answer: null, level: null, reading: null, reason: null, sample: false, ...extra });
+const empty = (kind, extra) => ({
+  available: true,
+  stated: false,
+  kind,
+  answer: null,
+  level: null,
+  reading: null,
+  reason: null,
+  sample: false,
+  ...extra
+});
 
 export const routes = [
   {
     method: "POST",
     path: "/api/v3/ai/judge",
-    handler: async (ctx) => {
+    handler: async ctx => {
       await caller(ctx);
       const b = await ctx.readJson();
       const bad = checkJudgeBody(b);
@@ -102,7 +140,16 @@ export const routes = [
         console.error(`${LOG} req=${ctx.requestId} judge: refused, ${v.fault}`);
         ctx.fail("unavailable", `the AI judge answered outside its type or range: ${v.fault}`, "answer");
       }
-      return { available: true, stated: true, kind: b.kind, answer: v.answer, level: v.level, reading: v.reading, reason: null, sample: got.sample };
-    },
-  },
+      return {
+        available: true,
+        stated: true,
+        kind: b.kind,
+        answer: v.answer,
+        level: v.level,
+        reading: v.reading,
+        reason: null,
+        sample: got.sample
+      };
+    }
+  }
 ];

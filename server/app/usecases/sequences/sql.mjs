@@ -8,10 +8,10 @@ import { DEFAULT_SEQUENCE } from "./constants.mjs";
 export { ISO };
 
 /** The need's title: the first non-empty line of the client's text (same reading as api-inbox). */
-export const needTitleSql = (n) => `coalesce(nullif(btrim(split_part(btrim(${n}.client_text), E'\\n', 1)), ''), 'Need')`;
+export const needTitleSql = n => `coalesce(nullif(btrim(split_part(btrim(${n}.client_text), E'\\n', 1)), ''), 'Need')`;
 
 /** The sequence head as JSON: label "<client or need title>, <n> step(s)", need, status, owner, wait. */
-export const headSql = (s) => `json_build_object(
+export const headSql = s => `json_build_object(
   'id', ${s}.id, 'needId', ${s}.need_id, 'status', ${s}.status, 'ownerMemberId', ${s}.owner_member_id,
   'ownerName', coalesce((select b.name from member b where b.id = ${s}.owner_member_id), ''),
   'defaultDelayDays', ${s}.default_delay_days, 'sample', ${s}.sample,
@@ -20,13 +20,16 @@ export const headSql = (s) => `json_build_object(
   'stepCount', (select count(*) from sequence_step x where x.sequence_id = ${s}.id))`;
 
 /** The days a step waits: its own days, or the sequence default when it says 0; step 1 never waits. */
-export const waitDaysSql = (step, s) => `(case when ${step}.number = 1 then 0 when ${step}.days_after_previous > 0 then ${step}.days_after_previous else ${s}.default_delay_days end)`;
+export const waitDaysSql = (step, s) =>
+  `(case when ${step}.number = 1 then 0 when ${step}.days_after_previous > 0 then ${step}.days_after_previous else ${s}.default_delay_days end)`;
 
 /** The next local midnight after `t` in the zone, as a timestamptz (end of "today" for that person). */
-export const endOfDaySql = (t, zone) => `((date_trunc('day', (${t})::timestamptz at time zone ${zone}) + interval '1 day') at time zone ${zone})`;
+export const endOfDaySql = (t, zone) =>
+  `((date_trunc('day', (${t})::timestamptz at time zone ${zone}) + interval '1 day') at time zone ${zone})`;
 
 /** The membership team in force of a member (identity's rule: latest effective_from on or before today). */
-export const teamOfSql = (member) => `(select mm.team_id from membership mm where mm.member_id = ${member} and mm.effective_from <= current_date
+export const teamOfSql =
+  member => `(select mm.team_id from membership mm where mm.member_id = ${member} and mm.effective_from <= current_date
   order by mm.effective_from desc, mm.id desc limit 1)`;
 
 /** The label from the head JSON (one rule, used by every read). */
@@ -41,7 +44,17 @@ export function head(h) {
   return { ...rest, label: labelOf(h) };
 }
 
-export const WAIT = Object.freeze({ defaultDays: DEFAULT_SEQUENCE.delayDays, minDays: DEFAULT_SEQUENCE.minDays, maxDays: DEFAULT_SEQUENCE.maxDays });
+export const WAIT = Object.freeze({
+  defaultDays: DEFAULT_SEQUENCE.delayDays,
+  minDays: DEFAULT_SEQUENCE.minDays,
+  maxDays: DEFAULT_SEQUENCE.maxDays
+});
 
-export const personFacts = (p) => ({ id: p.id, name: `${p.firstName} ${p.lastName}`.trim(), headline: p.headline ?? null, sample: p.sample });
-export const personJsonSql = (p) => `json_build_object('id', ${p}.id, 'firstName', ${p}.first_name, 'lastName', ${p}.last_name, 'headline', ${p}.headline, 'sample', ${p}.sample)`;
+export const personFacts = p => ({
+  id: p.id,
+  name: `${p.firstName} ${p.lastName}`.trim(),
+  headline: p.headline ?? null,
+  sample: p.sample
+});
+export const personJsonSql = p =>
+  `json_build_object('id', ${p}.id, 'firstName', ${p}.first_name, 'lastName', ${p}.last_name, 'headline', ${p}.headline, 'sample', ${p}.sample)`;

@@ -13,8 +13,9 @@ export const SCAN_DIRS = ["server/app/seed", "journeys", "src/app"];
 const SKIP = new Set(["node_modules", ".git"]);
 
 /** Lower case, no accents, curly apostrophes made straight, spaces collapsed. */
-export const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’ʼ]/g, "'").toLowerCase().replace(/\s+/g, " ");
-const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+export const fold = s =>
+  s.normalize("NFD").replace(/\p{M}/gu, "").replace(/[‘’ʼ]/g, "'").toLowerCase().replace(/\s+/g, " ");
+const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 function* files(dir) {
   for (const name of readdirSync(dir)) {
@@ -31,9 +32,12 @@ export function scan({ listPath, root }) {
   const out = [];
   if (!listPath) return { code: 1, lines: ["APP_NAME_LIST is not set: the scan needs the list of names"] };
   if (!existsSync(listPath)) return { code: 1, lines: ["the list named by APP_NAME_LIST does not exist"] };
-  const names = readFileSync(listPath, "utf8").split(/\r?\n/).map((l) => fold(l.trim())).filter(Boolean);
+  const names = readFileSync(listPath, "utf8")
+    .split(/\r?\n/)
+    .map(l => fold(l.trim()))
+    .filter(Boolean);
   if (names.length === 0) return { code: 1, lines: ["the list named by APP_NAME_LIST is empty"] };
-  const patterns = names.map((n) => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(n)}($|[^\\p{L}\\p{N}])`, "u"));
+  const patterns = names.map(n => new RegExp(`(^|[^\\p{L}\\p{N}])${escape(n)}($|[^\\p{L}\\p{N}])`, "u"));
   let read = 0;
   let hits = 0;
   for (const d of SCAN_DIRS) {

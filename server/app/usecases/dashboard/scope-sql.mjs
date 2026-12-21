@@ -36,14 +36,14 @@ waiting as (
 )`;
 
 /** An ISO UTC time with Z, as the contract wants it, from a timestamptz SQL expression. */
-export const iso = (expr) => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
+export const iso = expr => `to_char((${expr}) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')`;
 
 /** The title of a need: the first non-empty line of its client text, at most 80 characters. */
-export const needTitle = (alias) =>
+export const needTitle = alias =>
   `left(coalesce(nullif(btrim(split_part(btrim(${alias}.client_text), E'\\n', 1)), ''), 'Need without a title'), 80)`;
 
 /** A person's display name. */
-export const personName = (alias) => `btrim(${alias}.first_name || ' ' || ${alias}.last_name)`;
+export const personName = alias => `btrim(${alias}.first_name || ' ' || ${alias}.last_name)`;
 
 /** The parameter list of a scoped statement. */
 export const scopeParams = ({ me, scope, now }) => [me.member.id, scope, me.team?.id ?? null, now];

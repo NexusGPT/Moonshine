@@ -15,26 +15,37 @@ const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
 const LINK = "https://account.invented.test/sign-in/invented-link-0001";
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 20));
 
 /** Renders the window with the server answering `answers[path]` for each call. */
 async function render(answers) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
-  const calls = [], opened = [], done = [];
+  const calls = [],
+    opened = [],
+    done = [];
   dom.window.fetch = async (url, init) => {
     calls.push({ url, method: init.method, body: JSON.parse(init.body) });
     const p = String(url).split("/").pop();
     return { json: async () => answers[p] };
   };
-  dom.window.open = (url, name, features) => { opened.push({ url, features }); return { closed: false, close() {} }; };
+  dom.window.open = (url, name, features) => {
+    opened.push({ url, features });
+    return { closed: false, close() {} };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   /* the window's module runs as in a page: its document and window are this page's, until the next render */
   globalThis.document = dom.window.document;
   globalThis.window = dom.window;
   const mod = await import(pathToFileURL(WIN).href);
-  dom.window.ConnectKit.open(mod, { kind: "messaging", name: "unipile", state: { state: "not-connected" }, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "messaging",
+    name: "unipile",
+    state: { state: "not-connected" },
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   const doc = dom.window.document;
-  const button = (words) => [...doc.querySelectorAll("button")].find((b) => b.textContent === words);
+  const button = words => [...doc.querySelectorAll("button")].find(b => b.textContent === words);
   return { doc, calls, opened, done, button, dom };
 }
 
@@ -60,7 +71,10 @@ test("Sign in asks the connector's own link route and opens the hosted sign-in i
   const { calls, opened, button, done } = await render({ link: { url: LINK, expiresAt: "2026-12-09T12:30:00.000Z" } });
   button("Sign in").click();
   await tick();
-  assert.deepEqual(calls.map((c) => [c.url, c.method]), [["/api/v3/connections/messaging/unipile/link", "POST"]]);
+  assert.deepEqual(
+    calls.map(c => [c.url, c.method]),
+    [["/api/v3/connections/messaging/unipile/link", "POST"]]
+  );
   assert.equal(opened.length, 1);
   assert.equal(opened[0].url, LINK);
   assert.match(opened[0].features, /popup/);
@@ -71,21 +85,31 @@ test("after the sign-in, Test answers connected", async () => {
   const { doc, calls, button, done } = await render({ test: { state: "connected" } });
   button("Test").click();
   await tick();
-  assert.deepEqual(calls.map((c) => c.url), ["/api/v3/connections/messaging/unipile/test"]);
+  assert.deepEqual(
+    calls.map(c => c.url),
+    ["/api/v3/connections/messaging/unipile/test"]
+  );
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });
 
 test("a failed test answers failed with the reason, in words", async () => {
-  const { doc, button, done } = await render({ test: { state: "failed", reason: "no messaging account is signed in yet" } });
+  const { doc, button, done } = await render({
+    test: { state: "failed", reason: "no messaging account is signed in yet" }
+  });
   button("Test").click();
   await tick();
-  assert.equal(doc.querySelector(".ck-state").textContent, "Not connected: the test failed: no messaging account is signed in yet");
+  assert.equal(
+    doc.querySelector(".ck-state").textContent,
+    "Not connected: the test failed: no messaging account is signed in yet"
+  );
   assert.deepEqual(done, [{ result: "failed", reason: "no messaging account is signed in yet" }]);
 });
 
 test("a link the server could not make answers failed with the reason, and opens nothing", async () => {
-  const { opened, button, done } = await render({ link: { error: { code: "unavailable", message: "the address of the messaging service is not set" } } });
+  const { opened, button, done } = await render({
+    link: { error: { code: "unavailable", message: "the address of the messaging service is not set" } }
+  });
   button("Sign in").click();
   await tick();
   assert.equal(opened.length, 0);

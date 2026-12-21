@@ -20,9 +20,16 @@ export async function readPeek(db, { memberId, needId, personId }) {
   const raw = await readPeopleData(db, { memberId, needId, personId, withRecord: true });
   const { record } = recordOf(raw, needId);
   const r = record.row;
-  const decision = r && r.decision && r.decisionBy && r.decisionAt
-    ? { kind: r.decision, label: r.decision === "keep" ? "Kept" : "Skipped", reason: r.decisionReason, by: r.decisionBy, at: r.decisionAt }
-    : null;
+  const decision =
+    r && r.decision && r.decisionBy && r.decisionAt
+      ? {
+          kind: r.decision,
+          label: r.decision === "keep" ? "Kept" : "Skipped",
+          reason: r.decisionReason,
+          by: r.decisionBy,
+          at: r.decisionAt
+        }
+      : null;
   return { ...record, decision, latestNote: raw.notes[0] ?? null };
 }
 

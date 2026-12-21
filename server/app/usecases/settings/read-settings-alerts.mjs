@@ -67,7 +67,7 @@ export async function readSettingsAlerts(db, nexusIdentity, { timeZone, now }) {
       unread: row.unread,
       week: row.week,
       timeZone,
-      saved: pref.saved,
-    },
+      saved: pref.saved
+    }
   };
 }

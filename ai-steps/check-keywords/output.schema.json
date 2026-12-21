@@ -14,7 +14,16 @@
           "term": { "type": "string", "minLength": 1 },
           "reason": {
             "type": "string",
-            "enum": ["ok", "protected", "not_written", "other_specialty", "ambiguous", "unnamed_tool", "sector_wide", "generic"]
+            "enum": [
+              "ok",
+              "protected",
+              "not_written",
+              "other_specialty",
+              "ambiguous",
+              "unnamed_tool",
+              "sector_wide",
+              "generic"
+            ]
           }
         },
         "required": ["keep", "term", "reason"],

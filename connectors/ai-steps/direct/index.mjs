@@ -25,18 +25,34 @@ import { protectedPaths } from "../../../server/connectors/protected.mjs";
 import { schemaIssues } from "./lib/json-schema.mjs";
 import { httpChat } from "./lib/chat-http.mjs";
 
-export const ENV = Object.freeze({ address: "MOONSHINE_AI_DIRECT_ADDRESS", key: "MOONSHINE_AI_DIRECT_KEY", model: "MOONSHINE_AI_DIRECT_MODEL" });
+export const ENV = Object.freeze({
+  address: "MOONSHINE_AI_DIRECT_ADDRESS",
+  key: "MOONSHINE_AI_DIRECT_KEY",
+  model: "MOONSHINE_AI_DIRECT_MODEL"
+});
 export const LABEL = "A model through the common chat interface";
 const ASKS = 2;
 
 /** The request, checked: the contract's shape, the input's format, no protected field. Throws ConnectorError invalid. */
 function checkRequest(req) {
   const p = runInput.safeParse(req);
-  if (!p.success) throw new ConnectorError("invalid", `the request does not have the ai-steps contract's shape: ${p.error.issues[0].path.join(".") || "request"}: ${p.error.issues[0].message}`);
+  if (!p.success)
+    throw new ConnectorError(
+      "invalid",
+      `the request does not have the ai-steps contract's shape: ${p.error.issues[0].path.join(".") || "request"}: ${p.error.issues[0].message}`
+    );
   const leak = protectedPaths(p.data.input);
-  if (leak.length) throw new ConnectorError("invalid", `the input has a protected field (${leak.join(", ")}): no AI input carries age, gender, origin, religion, health or family situation`);
+  if (leak.length)
+    throw new ConnectorError(
+      "invalid",
+      `the input has a protected field (${leak.join(", ")}): no AI input carries age, gender, origin, religion, health or family situation`
+    );
   const issues = schemaIssues(p.data.input, p.data.inputSchema);
-  if (issues.length) throw new ConnectorError("invalid", `the input is not in the step's input format: ${issues.slice(0, 5).join("; ")}`);
+  if (issues.length)
+    throw new ConnectorError(
+      "invalid",
+      `the input is not in the step's input format: ${issues.slice(0, 5).join("; ")}`
+    );
   return p.data;
 }
 
@@ -46,13 +62,18 @@ export function readAnswer(text) {
   try {
     const v = JSON.parse(m ? m[1] : String(text));
     return v && typeof v === "object" && !Array.isArray(v) ? v : undefined;
-  } catch { return undefined; }
+  } catch {
+    return undefined;
+  }
 }
 
 async function answer(chat, model, { step, prompt, input, outputSchema }) {
   const messages = [
-    { role: "system", content: `${prompt.trim()}\n\nAnswer with one JSON object and nothing else. Its output format (JSON Schema):\n${JSON.stringify(outputSchema)}` },
-    { role: "user", content: JSON.stringify({ step, input }) },
+    {
+      role: "system",
+      content: `${prompt.trim()}\n\nAnswer with one JSON object and nothing else. Its output format (JSON Schema):\n${JSON.stringify(outputSchema)}`
+    },
+    { role: "user", content: JSON.stringify({ step, input }) }
   ];
   let issues = [];
   for (let ask = 1; ask <= ASKS; ask++) {
@@ -60,20 +81,28 @@ async function answer(chat, model, { step, prompt, input, outputSchema }) {
     const out = readAnswer(content);
     issues = out === undefined ? ["(the answer): is not one JSON object"] : schemaIssues(out, outputSchema);
     if (!issues.length) return { output: out, sample: false };
-    messages.push({ role: "assistant", content: String(content) },
-      { role: "user", content: `That answer is not in the output format: ${issues.slice(0, 5).join("; ")}. Answer again with one JSON object in the output format, and nothing else.` });
+    messages.push(
+      { role: "assistant", content: String(content) },
+      {
+        role: "user",
+        content: `That answer is not in the output format: ${issues.slice(0, 5).join("; ")}. Answer again with one JSON object in the output format, and nothing else.`
+      }
+    );
   }
-  throw new ConnectorError("invalid", `the model's answer is not in the step's output format after ${ASKS} asks: ${issues.slice(0, 5).join("; ")}`);
+  throw new ConnectorError(
+    "invalid",
+    `the model's answer is not in the step's output format after ${ASKS} asks: ${issues.slice(0, 5).join("; ")}`
+  );
 }
 
 export function createDirectRunner({ chat, model: defaultModel } = {}) {
   return {
     label: LABEL,
     connect: { test: async () => ({ state: "connected" }) },
-    run: async (req) => {
+    run: async req => {
       const r = checkRequest(req);
       return answer(chat, r.model || defaultModel, r);
-    },
+    }
   };
 }
 
@@ -82,22 +111,32 @@ function addressOf(env) {
   const raw = typeof env[ENV.address] === "string" ? env[ENV.address].trim() : "";
   if (!raw) return { problem: `no address of the chat service: set ${ENV.address} in the server's environment` };
   let u;
-  try { u = new URL(raw); } catch { return { problem: `${ENV.address} is not an address: write http:// or https:// and the part before /chat/completions` }; }
-  if (u.protocol !== "http:" && u.protocol !== "https:") return { problem: `${ENV.address} must start with http:// or https://` };
-  if (u.username || u.password) return { problem: `${ENV.address} must not hold a name or a password: the key goes in ${ENV.key} or on Connections` };
+  try {
+    u = new URL(raw);
+  } catch {
+    return {
+      problem: `${ENV.address} is not an address: write http:// or https:// and the part before /chat/completions`
+    };
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:")
+    return { problem: `${ENV.address} must start with http:// or https://` };
+  if (u.username || u.password)
+    return {
+      problem: `${ENV.address} must not hold a name or a password: the key goes in ${ENV.key} or on Connections`
+    };
   return { address: raw };
 }
 
 /** Loaded with no settings (the kind's contract tests: pnpm run test:connector -- ai-steps <name>), the runner answers
     from the request's own cases, the first one when none has this input, and no call leaves the machine. */
 function recordedAnswer({ input, cases }) {
-  const hit = cases.find((c) => isDeepStrictEqual(c.input, input)) ?? cases[0];
+  const hit = cases.find(c => isDeepStrictEqual(c.input, input)) ?? cases[0];
   return { output: hit ? hit.expected : {}, sample: true };
 }
 
 export default function create({ settings, env = process.env, typedKey, timeoutMs } = {}) {
   const recorded = settings === null;
-  const keyNow = async (given) => {
+  const keyNow = async given => {
     const typed = typeof given === "string" && given.trim() ? given : typedKey ? await typedKey() : null;
     return keyFor({ typed, env: env[ENV.key] }).key;
   };
@@ -114,11 +153,14 @@ export default function create({ settings, env = process.env, typedKey, timeoutM
           await httpChat({ address: a.address, key: k, timeoutMs }).models();
           return { state: "connected" };
         } catch (e) {
-          return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the chat service could not be reached" };
+          return {
+            state: "failed",
+            reason: e instanceof ConnectorError ? e.message : "the chat service could not be reached"
+          };
         }
-      },
+      }
     },
-    run: async (req) => {
+    run: async req => {
       const r = checkRequest(req);
       if (recorded) return recordedAnswer(r);
       const a = addressOf(env);
@@ -126,8 +168,12 @@ export default function create({ settings, env = process.env, typedKey, timeoutM
       const k = await keyNow();
       if (!k) throw new ConnectorError("not-connected", noKey);
       const model = r.model || (typeof env[ENV.model] === "string" ? env[ENV.model].trim() : "");
-      if (!model) throw new ConnectorError("not-connected", `no model: name it for the step in the settings file (ai_steps.${r.step}.model) or set ${ENV.model} in the server's environment`);
+      if (!model)
+        throw new ConnectorError(
+          "not-connected",
+          `no model: name it for the step in the settings file (ai_steps.${r.step}.model) or set ${ENV.model} in the server's environment`
+        );
       return answer(httpChat({ address: a.address, key: k, timeoutMs }), model, r);
-    },
+    }
   };
 }

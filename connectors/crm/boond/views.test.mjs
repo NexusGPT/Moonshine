@@ -16,18 +16,27 @@ const namesOf = async (c, id) => {
   const page = await c.viewPeople({ id });
   assert.ok(F.viewPeople.output.safeParse(page).success, JSON.stringify(page));
   assert.equal(page.next, null);
-  return page.items.map((p) => p.name).sort();
+  return page.items.map(p => p.name).sort();
 };
 
 test("views() answers the contract's shape, with the sample's ids and labels, in-need left out", async () => {
   const v = await connector().views({});
   assert.ok(F.views.output.safeParse(v).success, JSON.stringify(v));
-  assert.deepEqual(v.map((x) => x.id), ["consultants", "bench", "free-60", "not-contacted"]);
-  for (const x of v) assert.equal(x.label, SAMPLE_VIEWS.find((s) => s.id === x.id).label, x.id);
+  assert.deepEqual(
+    v.map(x => x.id),
+    ["consultants", "bench", "free-60", "not-contacted"]
+  );
+  for (const x of v) assert.equal(x.label, SAMPLE_VIEWS.find(s => s.id === x.id).label, x.id);
 });
 
 test("consultants: every resource but the one who left", async () => {
-  assert.deepEqual(await namesOf(connector(), "consultants"), ["Bram Tolvaneer", "Dariusz Feltrane", "Elric Mavendor", "Ines Vandaal", "Tobiah Quellmar"]);
+  assert.deepEqual(await namesOf(connector(), "consultants"), [
+    "Bram Tolvaneer",
+    "Dariusz Feltrane",
+    "Elric Mavendor",
+    "Ines Vandaal",
+    "Tobiah Quellmar"
+  ]);
 });
 
 test("bench: state Bench, and a Mission whose free day is today or before", async () => {
@@ -48,13 +57,13 @@ test("not-contacted: the candidates with no action in the last 90 days", async (
 
 test("viewPeople: an unknown view throws not-found, a bad cursor invalid, a page after the last is empty", async () => {
   const c = connector();
-  await assert.rejects(c.viewPeople({ id: "no-such-view" }), (e) => e.code === "not-found");
-  await assert.rejects(c.viewPeople({ id: "in-need" }), (e) => e.code === "not-found");
-  await assert.rejects(c.viewPeople({ id: "bench", after: "x" }), (e) => e.code === "invalid");
+  await assert.rejects(c.viewPeople({ id: "no-such-view" }), e => e.code === "not-found");
+  await assert.rejects(c.viewPeople({ id: "in-need" }), e => e.code === "not-found");
+  await assert.rejects(c.viewPeople({ id: "bench", after: "x" }), e => e.code === "invalid");
   assert.deepEqual(await c.viewPeople({ id: "bench", after: "2" }), { items: [], next: null });
 });
 
 test("a view's line holds no e-mail and no history", async () => {
   const page = await connector().viewPeople({ id: "consultants" });
-  assert.ok(page.items.every((p) => p.email === null && p.history.length === 0));
+  assert.ok(page.items.every(p => p.email === null && p.history.length === 0));
 });

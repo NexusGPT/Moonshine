@@ -12,7 +12,7 @@ export function streamHeaders(requestId) {
     "cache-control": "no-store",
     "x-accel-buffering": "no",
     connection: "keep-alive",
-    "x-app-request-id": requestId,
+    "x-app-request-id": requestId
   };
 }
 
@@ -20,4 +20,4 @@ export function streamHeaders(requestId) {
 export const firstFlush = () => `retry: ${RETRY_MS}\n\n`;
 
 /** One event as one frame. JSON.stringify never emits a raw newline, so `data:` stays one line. */
-export const frameOf = (event) => `id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;
+export const frameOf = event => `id: ${event.seq}\ndata: ${JSON.stringify(event)}\n\n`;

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { RULES, countAll } from "./check-code-rules.mjs";
 import { compare } from "./lib/ratchet.mjs";
 
-const rule = (id) => RULES.find((r) => r.id === id);
+const rule = id => RULES.find(r => r.id === id);
 const one = (id, text, file) => rule(id).count(text, file);
 
 test("no-casts: `as X` in TypeScript and JSDoc casts in JavaScript count; `as const` and renamed imports do not", () => {
@@ -33,7 +33,7 @@ test("the screen rules count globals, synchronous requests and raw HTML", () => 
   assert.equal(one("sync-requests", 'x.open("GET", "/api/v3/crm", false); y.open("GET", u);', screen), 1);
   assert.equal(
     one("raw-html", 'el.innerHTML = s; el.insertAdjacentHTML("afterend", h); if (el.innerHTML == "") {}', screen),
-    2,
+    2
   );
 });
 
@@ -43,9 +43,7 @@ test("file-lines counts the lines past 800; plain-comments reads labels in comme
 });
 
 test("compare: a count over its allowance grew, under it shrank, a new file allows 0", () => {
-  const counts = countAll(["a.mjs", "b.mjs"], (f) =>
-    f === "a.mjs" ? "// @ts-ignore\n// @ts-ignore" : "// @ts-ignore",
-  );
+  const counts = countAll(["a.mjs", "b.mjs"], f => (f === "a.mjs" ? "// @ts-ignore\n// @ts-ignore" : "// @ts-ignore"));
   const { grew, shrank } = compare(counts, { "no-ts-ignore": { "a.mjs": 3 } });
   assert.deepEqual(grew, [["no-ts-ignore", "b.mjs", 1, 0]]);
   assert.deepEqual(shrank, [["no-ts-ignore", "a.mjs", 2, 3]]);

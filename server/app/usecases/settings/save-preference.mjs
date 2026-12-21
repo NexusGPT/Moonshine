@@ -19,7 +19,11 @@ const COLUMNS = "id, member_id, signature, language, sending_hours, weekly_targe
 
 function check(input) {
   if (input.signature !== undefined && input.signature.length > SIGNATURE_MAX) {
-    throw new SettingsRefusal("invalid", `the signature has ${input.signature.length} characters; at most ${SIGNATURE_MAX}`, "signature");
+    throw new SettingsRefusal(
+      "invalid",
+      `the signature has ${input.signature.length} characters; at most ${SIGNATURE_MAX}`,
+      "signature"
+    );
   }
   if (input.sendingHours && clockMinutes(input.sendingHours.from) >= clockMinutes(input.sendingHours.to)) {
     throw new SettingsRefusal("invalid", "sending hours must start before they end", "sendingHours");
@@ -31,26 +35,46 @@ function check(input) {
 
 export async function savePreference(db, { memberId, input }) {
   check(input);
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     const id = `pref-${memberId}`;
     await tx.query(
       `insert into preference (${COLUMNS}) values ($1, $2, $3, $4, $5, $6, $7, $8, false) on conflict (member_id) do nothing`,
-      [id, memberId, DEFAULT_PREFERENCE.signature, DEFAULT_PREFERENCE.language, JSON.stringify(DEFAULT_PREFERENCE.sendingHours),
-        JSON.stringify(DEFAULT_PREFERENCE.weeklyTargets), JSON.stringify(DEFAULT_PREFERENCE.alerts), null],
+      [
+        id,
+        memberId,
+        DEFAULT_PREFERENCE.signature,
+        DEFAULT_PREFERENCE.language,
+        JSON.stringify(DEFAULT_PREFERENCE.sendingHours),
+        JSON.stringify(DEFAULT_PREFERENCE.weeklyTargets),
+        JSON.stringify(DEFAULT_PREFERENCE.alerts),
+        null
+      ]
     );
     const { rows } = await tx.query(`select ${COLUMNS} from preference where member_id = $1 for update`, [memberId]);
     const before = rows[0];
     const after = { ...before };
-    for (const f of PREFERENCE_FIELDS) if (input[f] !== undefined) after[f] = f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f];
+    for (const f of PREFERENCE_FIELDS)
+      if (input[f] !== undefined) after[f] = f === "alerts" ? { ...before.alerts, ...input.alerts } : input[f];
     preferenceSchema.parse(after);
     await tx.query(
       "update preference set signature = $2, language = $3, sending_hours = $4, weekly_targets = $5, alerts = $6, quiet_hours = $7 where id = $1",
-      [before.id, after.signature, after.language, JSON.stringify(after.sendingHours), JSON.stringify(after.weeklyTargets),
-        JSON.stringify(after.alerts), after.quietHours === null ? null : JSON.stringify(after.quietHours)],
+      [
+        before.id,
+        after.signature,
+        after.language,
+        JSON.stringify(after.sendingHours),
+        JSON.stringify(after.weeklyTargets),
+        JSON.stringify(after.alerts),
+        after.quietHours === null ? null : JSON.stringify(after.quietHours)
+      ]
     );
-    const changes = PREFERENCE_FIELDS
-      .filter((f) => !isDeepStrictEqual(before[f] ?? null, after[f] ?? null))
-      .map((f) => ({ record: "preference", id: before.id, field: f, before: before[f] ?? null, after: after[f] ?? null }));
+    const changes = PREFERENCE_FIELDS.filter(f => !isDeepStrictEqual(before[f] ?? null, after[f] ?? null)).map(f => ({
+      record: "preference",
+      id: before.id,
+      field: f,
+      before: before[f] ?? null,
+      after: after[f] ?? null
+    }));
     return { id: before.id, changes };
   });
 }

@@ -26,10 +26,15 @@ export async function readNeedScreen({ db, memberId, clientId }) {
   const r = rows[0];
   return {
     client: r.client ?? null,
-    pastNeeds: r.pastNeeds.map((p) => ({
-      id: p.id, title: titleOf(p.clientText, p.clientName), clientText: p.clientText,
-      client: clientRef(p.clientId, p.clientName, p.clientUnit), status: p.status, createdAt: p.createdAt, sample: p.sample,
+    pastNeeds: r.pastNeeds.map(p => ({
+      id: p.id,
+      title: titleOf(p.clientText, p.clientName),
+      clientText: p.clientText,
+      client: clientRef(p.clientId, p.clientName, p.clientUnit),
+      status: p.status,
+      createdAt: p.createdAt,
+      sample: p.sample
     })),
-    clients: r.clients,
+    clients: r.clients
   };
 }

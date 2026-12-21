@@ -3,7 +3,11 @@
    key (or nothing, to test the kept one) to the connector's own test; the window answers once: connected, failed with
    the reason, or closed. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect the CRM", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect the CRM",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const key = kit.keyBox({ label: "Nexus key of the CRM tool", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

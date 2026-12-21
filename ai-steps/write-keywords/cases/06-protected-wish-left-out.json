@@ -59,23 +59,9 @@
     "keywords": [
       {
         "concept": "Accounting",
-        "fr": [
-          "comptabilité",
-          "comptable",
-          "comptabilité générale",
-          "aide-comptable"
-        ],
-        "nl": [
-          "boekhouding",
-          "boekhouder",
-          "accountant"
-        ],
-        "en": [
-          "accounting",
-          "accountant",
-          "bookkeeping",
-          "general ledger"
-        ],
+        "fr": ["comptabilité", "comptable", "comptabilité générale", "aide-comptable"],
+        "nl": ["boekhouding", "boekhouder", "accountant"],
+        "en": ["accounting", "accountant", "bookkeeping", "general ledger"],
         "from": "comptable"
       }
     ],
@@ -88,8 +74,6 @@
       "max": null,
       "from": "2 ans d'expérience"
     },
-    "notes": [
-      "The text names no tool, method or domain."
-    ]
+    "notes": ["The text names no tool, method or domain."]
   }
 }

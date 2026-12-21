@@ -35,11 +35,11 @@ export function makeRepoCopy(dest, { source = REPO } = {}) {
     if (!keep(from)) continue;
     cpSync(from, path.join(dest, name), {
       recursive: true,
-      filter: (s) => {
+      filter: s => {
         if (!keep(s)) return false;
         if (statSync(s).isFile()) files += 1;
         return true;
-      },
+      }
     });
   }
   const modules = path.join(source, "node_modules");

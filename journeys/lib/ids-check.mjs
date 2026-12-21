@@ -24,38 +24,47 @@ const doc = JSON.parse(raw);
 // a key written twice in the same object is silently merged by JSON.parse: count those from the text
 for (const section of ["ranges", "seams"]) {
   const body = doc[section] ? raw.slice(raw.indexOf(`"${section}"`)) : "";
-  const keys = [...body.matchAll(/^\s{4}"([^"]+)":\s*\{/gm)].map((m) => m[1]);
+  const keys = [...body.matchAll(/^\s{4}"([^"]+)":\s*\{/gm)].map(m => m[1]);
   const seen = new Set();
   for (const k of keys) {
-    if (seen.has(k)) { duplicates += 1; problems.push(`duplicate key "${k}" in ${section}`); }
+    if (seen.has(k)) {
+      duplicates += 1;
+      problems.push(`duplicate key "${k}" in ${section}`);
+    }
     seen.add(k);
   }
 }
 
 const ranges = loadRanges(file);
 for (const r of ranges) {
-  if (!Number.isInteger(r.from) || !Number.isInteger(r.to) || r.from > r.to) problems.push(`range ${r.key}: from ${r.from} to ${r.to} is not a range`);
+  if (!Number.isInteger(r.from) || !Number.isInteger(r.to) || r.from > r.to)
+    problems.push(`range ${r.key}: from ${r.from} to ${r.to} is not a range`);
 }
 const sorted = [...ranges].sort((a, b) => a.from - b.from);
 for (let i = 1; i < sorted.length; i += 1) {
   if (sorted[i].from <= sorted[i - 1].to) {
     duplicates += 1;
-    problems.push(`ranges ${sorted[i - 1].key} (${sorted[i - 1].from}..${sorted[i - 1].to}) and ${sorted[i].key} (${sorted[i].from}..${sorted[i].to}) overlap`);
+    problems.push(
+      `ranges ${sorted[i - 1].key} (${sorted[i - 1].from}..${sorted[i - 1].to}) and ${sorted[i].key} (${sorted[i].from}..${sorted[i].to}) overlap`
+    );
   }
 }
 
 // every journey of the journey list has its range: docs/JOURNEYS.md when it is there, else journeys/steps.json
 const root = path.resolve(path.dirname(file), "..");
-const source = readJourneySource({ md: path.join(root, "docs", "JOURNEYS.md"), json: path.join(root, "journeys", "steps.json") });
+const source = readJourneySource({
+  md: path.join(root, "docs", "JOURNEYS.md"),
+  json: path.join(root, "journeys", "steps.json")
+});
 if (source) {
-  const keys = new Set(ranges.map((r) => r.key));
+  const keys = new Set(ranges.map(r => r.key));
   const where = path.relative(root, source.from);
   for (const h of source.heads) if (!keys.has(h)) problems.push(`journey ${h} of ${where} has no range`);
   console.log(`ids-check: ${source.heads.length} journeys in ${where}, each needs a range`);
 }
 
 if (usedFile) {
-  const byKey = new Map(ranges.map((r) => [r.key, r]));
+  const byKey = new Map(ranges.map(r => [r.key, r]));
   const seen = new Map();
   let lines = 0;
   for (const line of readFileSync(usedFile, "utf8").split("\n").filter(Boolean)) {
@@ -63,7 +72,10 @@ if (usedFile) {
     const { key, n } = JSON.parse(line);
     const r = byKey.get(key);
     if (!r || n < r.from || n > r.to) problems.push(`number ${n} handed out for ${key} lies outside its range`);
-    if (seen.has(n)) { duplicates += 1; problems.push(`number ${n} handed out twice (${seen.get(n)} and ${key})`); }
+    if (seen.has(n)) {
+      duplicates += 1;
+      problems.push(`number ${n} handed out twice (${seen.get(n)} and ${key})`);
+    }
     seen.set(n, key);
   }
   console.log(`ids-check: ${lines} handed-out numbers read from ${usedFile}`);

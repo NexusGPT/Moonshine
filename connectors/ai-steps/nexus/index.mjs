@@ -15,14 +15,18 @@ import { KEY_VAR, BASE_VAR, PROVIDERS, taskVar, settingOf, callTasks, unwrap } f
 
 export { taskVar };
 
-const isMap = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const isMap = v => v !== null && typeof v === "object" && !Array.isArray(v);
 
 /** The task's answer as a map: `data.output` (or `output`), a JSON text of an object read as that object. */
 export function outputOf(body) {
   const data = unwrap(body);
   let out = isMap(data) && data.output != null ? data.output : isMap(body) ? body.output : undefined;
   if (typeof out === "string") {
-    try { out = JSON.parse(out); } catch { throw new ConnectorError("refused", "the task answered a text that is not JSON"); }
+    try {
+      out = JSON.parse(out);
+    } catch {
+      throw new ConnectorError("refused", "the task answered a text that is not JSON");
+    }
   }
   if (!isMap(out)) throw new ConnectorError("refused", "the task answered no output object");
   return out;
@@ -31,23 +35,32 @@ export function outputOf(body) {
 /** Loaded with no settings (the kind's contract tests: pnpm run test:connector -- ai-steps <name>), the runner answers
     from the request's own cases, the first one when none has this input, and no call leaves the machine. */
 function recordedAnswer({ input, cases }) {
-  const hit = cases.find((c) => isDeepStrictEqual(c.input, input)) ?? cases[0];
+  const hit = cases.find(c => isDeepStrictEqual(c.input, input)) ?? cases[0];
   return { output: hit ? hit.expected : {}, sample: true };
 }
 
 /** The modelOverride of one run: the step's model and the provider of the connector's settings. */
 export function modelOverrideOf(model, own = {}) {
   const provider = typeof own?.model_provider === "string" ? own.model_provider.trim() : "";
-  if (!provider) throw new ConnectorError("invalid", "a model is named for this step but no provider: set connector_settings.ai-steps.nexus.model_provider in the settings file");
-  if (!PROVIDERS.includes(provider)) throw new ConnectorError("invalid", `the model provider must be one of ${PROVIDERS.join(", ")}`);
+  if (!provider)
+    throw new ConnectorError(
+      "invalid",
+      "a model is named for this step but no provider: set connector_settings.ai-steps.nexus.model_provider in the settings file"
+    );
+  if (!PROVIDERS.includes(provider))
+    throw new ConnectorError("invalid", `the model provider must be one of ${PROVIDERS.join(", ")}`);
   return { modelName: model, modelProvider: provider };
 }
 
 export default function create({ settings, own = {}, env = process.env } = {}) {
   const recorded = settings === null;
-  const need = (name) => {
+  const need = name => {
     const v = settingOf(env, name);
-    if (!v) throw new ConnectorError("not-connected", `the Nexus runner is not set up: the environment variable ${name} is not set`);
+    if (!v)
+      throw new ConnectorError(
+        "not-connected",
+        `the Nexus runner is not set up: the environment variable ${name} is not set`
+      );
     return v;
   };
   return {
@@ -59,29 +72,48 @@ export default function create({ settings, own = {}, env = process.env } = {}) {
         const base = settingOf(env, BASE_VAR);
         if (!base) return { state: "failed", reason: `no address of the task API: set ${BASE_VAR}` };
         try {
-          await callTasks({ base, key: k }, "GET", "/skills/tasks?limit=1", undefined, { timeoutMs: 10000, what: "the test" });
+          await callTasks({ base, key: k }, "GET", "/skills/tasks?limit=1", undefined, {
+            timeoutMs: 10000,
+            what: "the test"
+          });
         } catch (e) {
-          if (e?.status === 401 || e?.status === 403) return { state: "failed", reason: "the task API refused the key: check that it is the organisation's key, whole" };
-          if (e?.code === "not-found") return { state: "failed", reason: `the task API was not found at this address: check ${BASE_VAR}` };
+          if (e?.status === 401 || e?.status === 403)
+            return {
+              state: "failed",
+              reason: "the task API refused the key: check that it is the organisation's key, whole"
+            };
+          if (e?.code === "not-found")
+            return { state: "failed", reason: `the task API was not found at this address: check ${BASE_VAR}` };
           if (e?.code === "refused") return { state: "failed", reason: "the task API refused the test" };
-          if (e?.code === "rate-limited") return { state: "failed", reason: "the task API asks to wait before the next call" };
+          if (e?.code === "rate-limited")
+            return { state: "failed", reason: "the task API asks to wait before the next call" };
           return { state: "failed", reason: "the task API did not answer" };
         }
         return { state: "connected" };
-      },
+      }
     },
-    run: async (req) => {
+    run: async req => {
       const p = runInput.safeParse(req);
-      if (!p.success) throw new ConnectorError("invalid", `run(): ${p.error.issues[0].path.join(".") || "the input"}: ${p.error.issues[0].message}`);
+      if (!p.success)
+        throw new ConnectorError(
+          "invalid",
+          `run(): ${p.error.issues[0].path.join(".") || "the input"}: ${p.error.issues[0].message}`
+        );
       if (recorded) return recordedAnswer(p.data);
       const { step, input, model } = p.data;
       const key = need(KEY_VAR);
       const base = need(BASE_VAR);
       const id = settingOf(env, taskVar(step));
-      if (!id) throw new ConnectorError("not-connected", `no Nexus task for the step ${step}: set ${taskVar(step)} (pnpm run setup:nexus-ai prints it)`);
+      if (!id)
+        throw new ConnectorError(
+          "not-connected",
+          `no Nexus task for the step ${step}: set ${taskVar(step)} (pnpm run setup:nexus-ai prints it)`
+        );
       const sent = { input, ...(model ? { modelOverride: modelOverrideOf(model, own) } : {}) };
-      const { body } = await callTasks({ base, key }, "POST", `/skills/tasks/${encodeURIComponent(id)}/execute`, sent, { what: `the step ${step}` });
+      const { body } = await callTasks({ base, key }, "POST", `/skills/tasks/${encodeURIComponent(id)}/execute`, sent, {
+        what: `the step ${step}`
+      });
       return { output: outputOf(body), sample: false };
-    },
+    }
   };
 }

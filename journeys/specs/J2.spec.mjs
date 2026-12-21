@@ -10,21 +10,59 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, write
 import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 
-const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
+const L2 =
+  "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
 const L3 = "a signed-in person by cast account, through the app's own sign-in (app.signIn)";
 const L5 = "a stand-in of the agency's CRM on 127.0.0.1 that answers only with its key (app.standIn.service)";
 const KEY = "invented-key-J2-7f3a";
 const PEOPLE = [
-  { id: "p21", name: "Ines Vandaal", headline: "Planner", email: "ines.vandaal@example.com", location: "Ghent", skills: ["planning"], positions: [], history: [] },
-  { id: "p22", name: "Quillon Varga", headline: "Site engineer", email: "quillon.varga@example.com", location: "Leuven", skills: ["sites"], positions: [], history: [] },
-  { id: "p23", name: "Quillon Feltrane", headline: "Cost engineer", email: "quillon.feltrane@example.com", location: "Brussels", skills: ["costs"], positions: [], history: [] },
+  {
+    id: "p21",
+    name: "Ines Vandaal",
+    headline: "Planner",
+    email: "ines.vandaal@example.com",
+    location: "Ghent",
+    skills: ["planning"],
+    positions: [],
+    history: []
+  },
+  {
+    id: "p22",
+    name: "Quillon Varga",
+    headline: "Site engineer",
+    email: "quillon.varga@example.com",
+    location: "Leuven",
+    skills: ["sites"],
+    positions: [],
+    history: []
+  },
+  {
+    id: "p23",
+    name: "Quillon Feltrane",
+    headline: "Cost engineer",
+    email: "quillon.feltrane@example.com",
+    location: "Brussels",
+    skills: ["costs"],
+    positions: [],
+    history: []
+  }
 ];
 
-const NEEDS = [{ id: "n21", title: "Site engineer", client: { id: "c1", name: "Talmerei Systems" }, state: "open", openedOn: null, owner: null, description: null }];
+const NEEDS = [
+  {
+    id: "n21",
+    title: "Site engineer",
+    client: { id: "c1", name: "Talmerei Systems" },
+    state: "open",
+    openedOn: null,
+    owner: null,
+    description: null
+  }
+];
 
 function section(md, headingRe) {
   const lines = md.split("\n");
-  const at = lines.findIndex((l) => /^#{2,3}\s+/.test(l) && headingRe.test(l.replace(/^#+\s+/, "")));
+  const at = lines.findIndex(l => /^#{2,3}\s+/.test(l) && headingRe.test(l.replace(/^#+\s+/, "")));
   if (at < 0) return "";
   const level = /^#+/.exec(lines[at])[0].length;
   const out = [];
@@ -35,26 +73,46 @@ function section(md, headingRe) {
   }
   return out.join("\n");
 }
-const firstCommand = (text) => {
+const firstCommand = text => {
   const fence = /```[a-z]*\n([^`]+?)```/s.exec(text);
-  if (fence) return fence[1].split("\n").map((l) => l.replace(/^\$\s*/, "").trim()).find((l) => l && !l.startsWith("#")) ?? "";
+  if (fence)
+    return (
+      fence[1]
+        .split("\n")
+        .map(l => l.replace(/^\$\s*/, "").trim())
+        .find(l => l && !l.startsWith("#")) ?? ""
+    );
   const span = /`([^`\n]+)`/.exec(text);
   return span ? span[1].trim() : "";
 };
 /* A command in its own process, awaited without blocking this one: the CRM stand-in answers from this process. */
-const runAsync = (cmd, args, { cwd, env, timeout = 120_000 }) => new Promise((resolve) => {
-  const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
-  let out = "", stdout = "";
-  child.stdout.on("data", (c) => { out += c; stdout += c; });
-  child.stderr.on("data", (c) => { out += c; });
-  const timer = setTimeout(() => child.kill("SIGTERM"), timeout);
-  child.once("close", (code) => { clearTimeout(timer); resolve({ out, stdout, code }); });
-});
+const runAsync = (cmd, args, { cwd, env, timeout = 120_000 }) =>
+  new Promise(resolve => {
+    const child = spawn(cmd, args, { cwd, env, stdio: ["ignore", "pipe", "pipe"] });
+    let out = "",
+      stdout = "";
+    child.stdout.on("data", c => {
+      out += c;
+      stdout += c;
+    });
+    child.stderr.on("data", c => {
+      out += c;
+    });
+    const timer = setTimeout(() => child.kill("SIGTERM"), timeout);
+    child.once("close", code => {
+      clearTimeout(timer);
+      resolve({ out, stdout, code });
+    });
+  });
 const run = (cwd, command, extraEnv = {}) => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
   return runAsync("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv } });
 };
-const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd, args) =>
+  spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], {
+    cwd,
+    encoding: "utf8"
+  });
 
 /** The source of the agency's connector folder, as the CRM guide says: create({ env, key }) answers the connector, the key comes
     from create's key, the environment variable keyVar or connect.test({ key }); with a key the five functions read the stand-in,
@@ -75,12 +133,14 @@ function connectorSource(url, wrongShape, keyVar) {
     `  connect: { needsKey: true, test: async ({ key: typed } = {}) => { if (!(typed ?? key)) return { state: "failed", reason: "no key" }; try { await call("/people", typed ?? key); if (typed) key = typed; return { state: "connected" }; } catch (e) { return { state: "failed", reason: String(e.message) }; } } },`,
     `  listNeeds: async () => ({ items: (await call("/needs")).items, next: null }),`,
     `  getNeed: async ({ id }) => { const n = (await call("/needs")).items.find((x) => x.id === id); if (!n) throw new ConnectorError("not-found"); return n; },`,
-    wrongShape ? `  listPeople: async () => (await call("/people")).items,` : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
+    wrongShape
+      ? `  listPeople: async () => (await call("/people")).items,`
+      : `  listPeople: async () => ({ items: (await call("/people")).items, next: null }),`,
     `  getPerson: async ({ id }) => { const p = (await call("/people")).items.find((x) => x.id === id); if (!p) throw new ConnectorError("not-found"); return p; },`,
     `  listClients: async () => ({ items: [{ id: "c1", name: "Talmerei Systems", site: null, own: true }], next: null }),`,
     `};`,
     `}`,
-    ``,
+    ``
   ].join("\n");
 }
 
@@ -89,8 +149,19 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   const readme = () => readFileSync(path.join(copy, "README.md"), "utf8");
   const folder = path.join(copy, "connectors", "crm", "talmerei");
   // the CRM product's word is found at run time: the connector folders under connectors/crm other than the sample
-  const productWords = readdirSync(path.join(copy, "connectors", "crm")).filter((n) => n !== "sample").map((n) => n.toLowerCase());
-  const st = { guide: "", standIn: null, keyVar: "", started: null, db: null, cardTime: "", settingsBefore: "", productWords };
+  const productWords = readdirSync(path.join(copy, "connectors", "crm"))
+    .filter(n => n !== "sample")
+    .map(n => n.toLowerCase());
+  const st = {
+    guide: "",
+    standIn: null,
+    keyVar: "",
+    started: null,
+    db: null,
+    cardTime: "",
+    settingsBefore: "",
+    productWords
+  };
   // "her own copy": a clone stand-in, so that git can say what changed (the runner's copy carries no .git)
   git(copy, ["init", "-q"]);
   git(copy, ["add", "-A"]);
@@ -99,12 +170,17 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#1", async () => {
     const msg = "J2: expected: README holds 'Where things are' with 'Write a connector' › 'CRM'";
     const where = section(readme(), /^where things are$/i);
-    const kinds = readdirSync(path.join(copy, "connectors"), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith("_")).map((d) => d.name);
-    expect(where !== "" && kinds.every((k) => where.includes(`connectors/${k}`)), msg).toBe(true);
+    const kinds = readdirSync(path.join(copy, "connectors"), { withFileTypes: true })
+      .filter(d => d.isDirectory() && !d.name.startsWith("_"))
+      .map(d => d.name);
+    expect(where !== "" && kinds.every(k => where.includes(`connectors/${k}`)), msg).toBe(true);
     const lines = where.split("\n");
-    const from = lines.findIndex((l) => /write a connector/i.test(l));
+    const from = lines.findIndex(l => /write a connector/i.test(l));
     expect(from >= 0, msg).toBe(true);
-    const link = lines.slice(from).join("\n").match(/\[([^\]]*CRM[^\]]*)\]\(([^)#]+)(#[^)]*)?\)/i);
+    const link = lines
+      .slice(from)
+      .join("\n")
+      .match(/\[([^\]]*CRM[^\]]*)\]\(([^)#]+)(#[^)]*)?\)/i);
     expect(link, msg).toBeTruthy();
     const target = path.resolve(copy, link[2]);
     expect(existsSync(target) && path.basename(target) === "crm.md", msg).toBe(true);
@@ -114,11 +190,11 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   await step("J2#2", async () => {
     const msg = "J2: expected: a new folder connectors/crm/talmerei";
     const names = ["listNeeds", "getNeed", "listPeople", "getPerson", "listClients"];
-    expect(names.every((n) => st.guide.includes(n)) && /contract test|test:connector/i.test(st.guide), msg).toBe(true);
+    expect(names.every(n => st.guide.includes(n)) && /contract test|test:connector/i.test(st.guide), msg).toBe(true);
     expect(existsSync(folder), msg).toBe(false);
     cpSync(path.join(copy, "connectors", "crm", "sample"), folder, { recursive: true });
     expect(existsSync(folder), msg).toBe(true);
-    const list = (d) => readdirSync(d, { recursive: true }).map(String).sort();
+    const list = d => readdirSync(d, { recursive: true }).map(String).sort();
     expect(list(folder), msg).toEqual(list(path.join(copy, "connectors", "crm", "sample")));
   });
 
@@ -133,22 +209,46 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     writeFileSync(path.join(folder, "index.mjs"), connectorSource(st.standIn.url, false, st.keyVar));
     // the recorded replies, in the CRM's own shape and keyed by request, that the connector answers from when it has no key
     mkdirSync(path.join(folder, "recorded"), { recursive: true });
-    writeFileSync(path.join(folder, "recorded", "replies.json"), `${JSON.stringify({ "/needs": { items: NEEDS }, "/people": { items: PEOPLE } }, null, 2)}\n`);
+    writeFileSync(
+      path.join(folder, "recorded", "replies.json"),
+      `${JSON.stringify({ "/needs": { items: NEEDS }, "/people": { items: PEOPLE } }, null, 2)}\n`
+    );
     // the row reads the key from an environment variable; it writes no key: the key arrives at J2#8 through the key box of Connections
-    const script = "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
+    const script =
+      "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));
     const callsBefore = st.standIn.calls().length;
-    const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.mjs")], { cwd: copy, env: { ...env, [st.keyVar]: KEY } });
-    const names = (() => { try { return JSON.parse(r.stdout).items.map((p) => p.name); } catch { return []; } })();
-    expect(names, msg).toEqual(PEOPLE.map((p) => p.name));
-    expect(st.standIn.calls().slice(callsBefore).some((c) => c.path === "/people" && c.status === 200), msg).toBe(true);
+    const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.mjs")], {
+      cwd: copy,
+      env: { ...env, [st.keyVar]: KEY }
+    });
+    const names = (() => {
+      try {
+        return JSON.parse(r.stdout).items.map(p => p.name);
+      } catch {
+        return [];
+      }
+    })();
+    expect(names, msg).toEqual(PEOPLE.map(p => p.name));
+    expect(
+      st.standIn
+        .calls()
+        .slice(callsBefore)
+        .some(c => c.path === "/people" && c.status === 200),
+      msg
+    ).toBe(true);
     expect(existsSync(path.join(copy, ".env")), msg).toBe(false);
-    const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((d) => d.isFile()).map((d) => path.join(d.parentPath ?? d.path, d.name));
-    expect(files.some((f) => readFileSync(f, "utf8").includes(KEY)), msg).toBe(false);
+    const files = readdirSync(folder, { recursive: true, withFileTypes: true })
+      .filter(d => d.isFile())
+      .map(d => path.join(d.parentPath ?? d.path, d.name));
+    expect(
+      files.some(f => readFileSync(f, "utf8").includes(KEY)),
+      msg
+    ).toBe(false);
   });
 
   await step("J2#4", async () => {
-    const msg = "J2: expected: pass or fail per contract test, then \"all pass\" and the settings key to set";
+    const msg = 'J2: expected: pass or fail per contract test, then "all pass" and the settings key to set';
     expect(typeof app.standIn?.service, `J2#4: needs the runner part L5: ${L5}`).toBe("function");
     // The command is read from connectors/crm/talmerei/README.md > "Test it" (the row); that file is made by the builder of the connector folder, not by the sample copy (finding 16 of HANDOFF.md).
     // The real command: package.json scripts["test:connector"] = node scripts/test-connector.mjs; it prints "pass  <test>" or "FAIL  <test>: <detail>" per test, then "all pass" and
@@ -156,7 +256,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const readmeOfFolder = path.join(folder, "README.md");
     expect(existsSync(readmeOfFolder), msg).toBe(true);
     // the README was copied from the sample's folder: its command names the sample; the builder types the agency's folder
-    const command = firstCommand(section(readFileSync(readmeOfFolder, "utf8"), /test it/i)).replace(/\bcrm sample\b/, "crm talmerei");
+    const command = firstCommand(section(readFileSync(readmeOfFolder, "utf8"), /test it/i)).replace(
+      /\bcrm sample\b/,
+      "crm talmerei"
+    );
     expect(command, msg).toMatch(/crm talmerei/);
     const good = await run(copy, command, { [st.keyVar]: KEY });
     expect(good.out, msg).toMatch(/pass/i);
@@ -188,12 +291,22 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   });
 
   await step("J2#6", async () => {
-    const msg = "J2: expected: git lists only connectors/crm/talmerei/ and the settings file; the terminal prints the app's address";
+    const msg =
+      "J2: expected: git lists only connectors/crm/talmerei/ and the settings file; the terminal prints the app's address";
     expect(typeof app.startCopy, `J2#6: needs the runner part L2: ${L2}`).toBe("function");
-    const status = git(copy, ["status", "--short"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(3)).sort();
+    const status = git(copy, ["status", "--short"])
+      .stdout.split("\n")
+      .filter(Boolean)
+      .map(l => l.slice(3))
+      .sort();
     expect(status, msg).toEqual(["connectors/crm/talmerei/", "moonshine.settings.yaml"]);
     // head comment of moonshine.settings.yaml line 3: "Restart to apply: the app reads this file when it starts (pnpm run up)." (package.json scripts.up)
-    const head = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(st.settingsBefore.split("\n").filter((l) => l.startsWith("#")).join("\n"));
+    const head = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(
+      st.settingsBefore
+        .split("\n")
+        .filter(l => l.startsWith("#"))
+        .join("\n")
+    );
     expect(head, msg).toBeTruthy();
     st.started = await app.startCopy(copy, { settings: path.join(copy, "moonshine.settings.yaml") });
     expect(st.started.url ?? "", msg).toMatch(/http:\/\/127\.0\.0\.1:\d+/);
@@ -216,17 +329,20 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
   });
 
   await step("J2#8", async () => {
-    const msg = "J2: expected: the key box shows only the key's last 4 characters; the CRM card says \"connected\"";
+    const msg = 'J2: expected: the key box shows only the key\'s last 4 characters; the CRM card says "connected"';
     expect(typeof app.standIn?.service, `J2#8: needs the runner part L5: ${L5}`).toBe("function");
     expect(typeof app.startCopy, `J2#8: needs the runner part L2: ${L2}`).toBe("function");
     // CARD = the card [data-cx-card="crm/talmerei"] of the connector the settings name (public/app/ui/screen-connections.js card()): its kind and
     // name, its state in words (chip), key box input[data-cx-key], [data-cx-test] (Test keeps a key the connector accepts). A connected connector is
     // one row [data-cx-row] under "Connected"; a click on the row opens its card in place, the key box then shows "•••• <last 4>".
-    const card = page.locator('[data-cx-card="crm/talmerei"]'), row = page.locator('[data-cx-row="crm/talmerei"]');
+    const card = page.locator('[data-cx-card="crm/talmerei"]'),
+      row = page.locator('[data-cx-row="crm/talmerei"]');
     await expect(card, msg).toContainText(/waits for its key/i);
     await expect(card, msg).toContainText("CRM");
     const bodies = [];
-    page.on("response", (r) => { bodies.push(r.text().catch(() => "")); });
+    page.on("response", r => {
+      bodies.push(r.text().catch(() => ""));
+    });
     await card.locator("[data-cx-key]").fill(KEY);
     await card.locator("[data-cx-test]").click();
     await expect(row, msg).toContainText(/connected/i);
@@ -235,16 +351,46 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     await expect(card, msg).not.toContainText(/waits for its key/i);
     const shown = (await card.locator("[data-cx-key]").getAttribute("placeholder")) ?? "";
     expect(shown.includes("7f3a") && !shown.includes("invented"), msg).toBe(true);
-    expect((await Promise.all(bodies)).some((b) => b.includes(KEY)), msg).toBe(false);
-    for (const word of st.productWords) expect(((await card.textContent()) ?? "").toLowerCase(), msg).not.toContain(word);
+    expect(
+      (await Promise.all(bodies)).some(b => b.includes(KEY)),
+      msg
+    ).toBe(false);
+    for (const word of st.productWords)
+      expect(((await card.textContent()) ?? "").toLowerCase(), msg).not.toContain(word);
     await page.reload();
     await expect(row, msg).toContainText(/connected/i);
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on
-    const keysText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {});
-    await expect.poll(async () => { const text = await keysText(); return text.includes("talmerei") && !text.includes(KEY); }, { message: msg }).toBe(true);
-    await expect.poll(async () => { const text = await keysText(); return /noor/i.test(text) && /20\d\d/.test(text); }, { message: msg }).toBe(true);
+    const keysText = async () =>
+      JSON.stringify(
+        (await st.db.sql("select value from app_state where key = '@server/connector-keys'"))[0]?.value ?? {}
+      );
+    await expect
+      .poll(
+        async () => {
+          const text = await keysText();
+          return text.includes("talmerei") && !text.includes(KEY);
+        },
+        { message: msg }
+      )
+      .toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const text = await keysText();
+          return /noor/i.test(text) && /20\d\d/.test(text);
+        },
+        { message: msg }
+      )
+      .toBe(true);
     // x.connections is the person's own document, one row per person: "own/<user id>/x.connections" (server/app/routes/v3/state.mjs PERSONAL)
-    const connsText = async () => JSON.stringify((await st.db.sql("select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"))[0]?.value ?? {});
+    const connsText = async () =>
+      JSON.stringify(
+        (
+          await st.db.sql(
+            "select value from app_state where key = 'own/' || (select id from \"user\" where lower(email) = 'noor@example.com') || '/x.connections'"
+          )
+        )[0]?.value ?? {}
+      );
     await expect.poll(connsText, { message: msg }).toMatch(/talmerei/);
     await expect.poll(connsText, { message: msg }).toMatch(/connected/);
   });
@@ -256,7 +402,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const before = (await st.db.sql("select count(*)::int as n from crm_sync_run"))[0].n;
     expect(before, msg).toBe(0);
     // "Copy now" [data-cx-copy] is on the card of the connected CRM, opened from its row (public/app/ui/screen-connections.js copyBlock())
-    const card = page.locator('[data-cx-card="crm/talmerei"]'), row = page.locator('[data-cx-row="crm/talmerei"]');
+    const card = page.locator('[data-cx-card="crm/talmerei"]'),
+      row = page.locator('[data-cx-row="crm/talmerei"]');
     if (!(await card.count())) await row.click();
     await card.locator("[data-cx-copy]").click();
     // waits for the end: the card says how the last copy ended, and when
@@ -268,7 +415,9 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(st.cardTime !== "", msg).toBe(true);
     // the run's record may land a moment after the card says so: read until it holds (expect.poll), then read it once more
     await expect.poll(async () => (await st.db.sql("select * from crm_sync_run")).length, { message: msg }).toBe(1);
-    await expect.poll(async () => (await st.db.sql("select * from crm_sync_run"))[0]?.state, { message: msg }).toBe("done");
+    await expect
+      .poll(async () => (await st.db.sql("select * from crm_sync_run"))[0]?.state, { message: msg })
+      .toBe("done");
     const runs = await st.db.sql("select * from crm_sync_run");
     // the run's record holds, per object, read, written and failed in its progress (server/app/crm-copy/contract-copy.mjs)
     const people = runs[0].progress?.objects?.people ?? {};
@@ -276,7 +425,8 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     expect(JSON.stringify(runs[0]), msg).toMatch(/noor/i);
     const persons = () => st.db.sql("select * from crm_person where removed_at is null"); // the lines the lists show
     await expect.poll(async () => (await persons()).length, { message: msg }).toBe(3);
-    for (const p of PEOPLE) await expect.poll(async () => JSON.stringify(await persons()), { message: msg }).toContain(p.name);
+    for (const p of PEOPLE)
+      await expect.poll(async () => JSON.stringify(await persons()), { message: msg }).toContain(p.name);
   });
 
   await step("J2#10", async () => {

@@ -33,12 +33,24 @@ async function askStep(runStep, input) {
     got = await runStep(READ_NEED_STEP, input);
   } catch (e) {
     const code = e?.code === "refused" ? "refused" : "unavailable";
-    const reason = e?.name === "StepError" ? `the AI step ${READ_NEED_STEP} is not ready on this server`
-      : code === "refused" ? `the AI step ${READ_NEED_STEP} refused the request` : `the AI step ${READ_NEED_STEP} could not be reached`;
+    const reason =
+      e?.name === "StepError"
+        ? `the AI step ${READ_NEED_STEP} is not ready on this server`
+        : code === "refused"
+          ? `the AI step ${READ_NEED_STEP} refused the request`
+          : `the AI step ${READ_NEED_STEP} could not be reached`;
     throw Object.assign(new NeedActionError(code, reason, null), { stepError: String(e?.message ?? e) });
   }
   const p = readNeedOutputSchema.safeParse(got?.output);
-  if (!p.success) throw Object.assign(new NeedActionError("internal", `the AI step ${READ_NEED_STEP} answered something ${productName()} cannot read`, null), { stepError: p.error.issues[0]?.message ?? "outside the schema" });
+  if (!p.success)
+    throw Object.assign(
+      new NeedActionError(
+        "internal",
+        `the AI step ${READ_NEED_STEP} answered something ${productName()} cannot read`,
+        null
+      ),
+      { stepError: p.error.issues[0]?.message ?? "outside the schema" }
+    );
   return { output: p.data, sample: got.sample === true };
 }
 
@@ -48,17 +60,22 @@ export async function readNeed({ db, memberId, input, runStep, publish, now }) {
   const { output, sample } = await askStep(runStep, { needText: need.clientText, today: at.slice(0, 10) });
   if (output.noNeed) throw new NeedActionError("refused", NO_NEED_MESSAGE, null);
 
-  const rows = output.criteria.map((c) => ({
-    id: `crit-${randomUUID()}`, text: c.text.trim(), priority: c.priority, factor: c.factor, origin: c.origin, quote: c.quote,
+  const rows = output.criteria.map(c => ({
+    id: `crit-${randomUUID()}`,
+    text: c.text.trim(),
+    priority: c.priority,
+    factor: c.factor,
+    origin: c.origin,
+    quote: c.quote
   }));
-  const deadline = output.conditions.find((c) => c.kind === "deadline" && c.date)?.date ?? null;
+  const deadline = output.conditions.find(c => c.kind === "deadline" && c.date)?.date ?? null;
 
-  const changes = await db.transaction(async (tx) => {
+  const changes = await db.transaction(async tx => {
     const removed = (await tx.query(DELETE_READ_SQL, [need.id])).rows;
     if (rows.length) await tx.query(INSERT_SQL, [need.id, JSON.stringify(rows), sample]);
     const out = [
-      ...removed.map((r) => change("criterion", r.id, "text", r.text, null)),
-      ...rows.map((r) => change("criterion", r.id, "text", null, r.text)),
+      ...removed.map(r => change("criterion", r.id, "text", r.text, null)),
+      ...rows.map(r => change("criterion", r.id, "text", null, r.text))
     ];
     if (deadline && deadline !== need.deadline) {
       await tx.query(DEADLINE_SQL, [need.id, deadline]);

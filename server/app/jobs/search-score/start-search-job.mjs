@@ -15,7 +15,7 @@ import { launchJob } from "./run-job.mjs";
 const LOG = "[app:search-job]";
 const ACTION = "start-search-job";
 
-const isoSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+const isoSecond = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /**
  * @param {{ db: object, memberId: string, input: { needId: string }, publish: Function, steps: object, now?: () => Date }} a
@@ -23,11 +23,19 @@ const isoSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 export async function startSearchJob({ db, memberId, input, publish, steps, now = () => new Date() }) {
   const need = await writableNeed(db, memberId, input.needId);
   const at = now();
-  const { job, created } = await openOrCreateJob(db, { needId: need.id, memberId, now: at, sample: Boolean(steps.sample) });
+  const { job, created } = await openOrCreateJob(db, {
+    needId: need.id,
+    memberId,
+    now: at,
+    sample: Boolean(steps.sample)
+  });
   launchJob({ db, job, publish, steps });
   if (created) {
     try {
-      publish(memberId, { event: "search-job.progress", payload: { jobId: job.id, needId: job.needId, profilesDone: 0, status: "queued" } });
+      publish(memberId, {
+        event: "search-job.progress",
+        payload: { jobId: job.id, needId: job.needId, profilesDone: 0, status: "queued" }
+      });
     } catch (e) {
       console.error(`${LOG} job ${job.id}: the queued event was not published: ${e.message}`);
     }
@@ -36,8 +44,10 @@ export async function startSearchJob({ db, memberId, input, publish, steps, now 
     ok: true,
     action: ACTION,
     at: isoSecond(at),
-    changes: [{ record: "search-job", id: job.id, field: "status", before: created ? null : job.status, after: job.status }],
+    changes: [
+      { record: "search-job", id: job.id, field: "status", before: created ? null : job.status, after: job.status }
+    ],
     undoId: null,
-    screens: [...ACTIONS[ACTION].screens],
+    screens: [...ACTIONS[ACTION].screens]
   };
 }

@@ -10,7 +10,12 @@ const INVENTED = ["sample", "folio", "hubspot", "salesforce"];
 export function crmWord(repo) {
   if (process.env.CRM_WORD) return process.env.CRM_WORD.toLowerCase();
   const dir = join(repo, "connectors", "crm");
-  const names = readdirSync(dir).filter((n) => !INVENTED.includes(n) && !n.startsWith(".") && lstatSync(join(dir, n)).isDirectory());
-  if (names.length !== 1) throw new Error(`crmWord: expected one CRM connector folder beside the invented and the named ones, found ${names.length}`);
+  const names = readdirSync(dir).filter(
+    n => !INVENTED.includes(n) && !n.startsWith(".") && lstatSync(join(dir, n)).isDirectory()
+  );
+  if (names.length !== 1)
+    throw new Error(
+      `crmWord: expected one CRM connector folder beside the invented and the named ones, found ${names.length}`
+    );
   return names[0];
 }

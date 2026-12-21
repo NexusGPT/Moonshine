@@ -5,15 +5,25 @@
 
 import { z } from "zod";
 
-export const runInput = z.object({
-  step: z.string().regex(/^[a-z0-9-]{1,40}$/),
-  prompt: z.string(),
-  input: z.record(z.string(), z.unknown()),
-  inputSchema: z.record(z.string(), z.unknown()),
-  outputSchema: z.record(z.string(), z.unknown()),
-  cases: z.array(z.object({ name: z.string(), input: z.record(z.string(), z.unknown()), expected: z.record(z.string(), z.unknown()) }).strict()),
-  model: z.string().optional(),
-}).strict();
+export const runInput = z
+  .object({
+    step: z.string().regex(/^[a-z0-9-]{1,40}$/),
+    prompt: z.string(),
+    input: z.record(z.string(), z.unknown()),
+    inputSchema: z.record(z.string(), z.unknown()),
+    outputSchema: z.record(z.string(), z.unknown()),
+    cases: z.array(
+      z
+        .object({
+          name: z.string(),
+          input: z.record(z.string(), z.unknown()),
+          expected: z.record(z.string(), z.unknown())
+        })
+        .strict()
+    ),
+    model: z.string().optional()
+  })
+  .strict();
 
 export const runOutput = z.object({ output: z.record(z.string(), z.unknown()), sample: z.boolean() }).strict();
 
@@ -30,9 +40,9 @@ export default {
         input: { text: "invented" },
         inputSchema: { type: "object" },
         outputSchema: { type: "object" },
-        cases: [{ name: "one", input: { text: "invented" }, expected: { echo: "invented" } }],
+        cases: [{ name: "one", input: { text: "invented" }, expected: { echo: "invented" } }]
       },
-      words: "the output of one step for one input; sample true when the answer is not the model's own",
-    },
-  },
+      words: "the output of one step for one input; sample true when the answer is not the model's own"
+    }
+  }
 };

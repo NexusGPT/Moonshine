@@ -77,7 +77,12 @@ export const READ_PAGES = 20;
 const MOST = { invitations: 29, messages: 100 };
 /* [id, label] pairs, the dry-run connector's ids: scripts/check-policies.mjs (service-names) reads each `label: "..."` of an
    index.mjs as a service's name, and the page draws a phrase as its neutral words */
-export const CHANNELS = Object.freeze([["network", "a network message"], ["invitation", "an invitation"]].map(([id, label]) => Object.freeze({ id, label })));
+export const CHANNELS = Object.freeze(
+  [
+    ["network", "a network message"],
+    ["invitation", "an invitation"]
+  ].map(([id, label]) => Object.freeze({ id, label }))
+);
 const ROUTE_OF = { network: "/messages", linkedin: "/messages", invitation: "/invitations" };
 const ACCEPTED = new Set(["queued", "sending", "sent", "held"]);
 const PROFILE = /^(https?:\/\/)?([a-z0-9-]+\.)?linkedin\.com\/in\/[^/?#\s]+\/?([?#]\S*)?$/i;
@@ -89,29 +94,41 @@ const STATE_OF = {
   active: ["connected", null],
   needs_reconnect: ["stopped", "the account was signed out: its member signs in again"],
   paused: ["out of date", "the account is paused at the messaging service"],
-  disconnected: ["not connected", "the account was removed at the messaging service"],
+  disconnected: ["not connected", "the account was removed at the messaging service"]
 };
 const NO_KEY = `no key: type the key on Connections, or set ${KEY_VAR} on the server`;
 /* the service's reason a person was not added to a campaign -> the contract's word (docs/connectors/messaging.md addPeople);
    a reason it adds later goes as it is */
-const SKIP_OF = { recipient_opted_out: "said-no", opted_out: "said-no", in_another_campaign: "in-another-campaign", missing_variables: "missing-values",
-  text_refused: "text-refused", invalid_person: "not-a-profile", already_in_campaign: "already-in" };
+const SKIP_OF = {
+  recipient_opted_out: "said-no",
+  opted_out: "said-no",
+  in_another_campaign: "in-another-campaign",
+  missing_variables: "missing-values",
+  text_refused: "text-refused",
+  invalid_person: "not-a-profile",
+  already_in_campaign: "already-in"
+};
 /* a person's status in a campaign -> where they stand for the core: still going, replied (or asked not to be written to),
    or ended for another reason */
 const PERSON_OF = {
-  active: ["going", null], finished: ["going", null], replied: ["replied", null], opted_out: ["replied", null],
-  not_accepted: ["ended", "the invitation was not accepted"], stopped: ["ended", "taken out of the campaign"], failed: ["ended", "the campaign could not reach them"],
+  active: ["going", null],
+  finished: ["going", null],
+  replied: ["replied", null],
+  opted_out: ["replied", null],
+  not_accepted: ["ended", "the invitation was not accepted"],
+  stopped: ["ended", "taken out of the campaign"],
+  failed: ["ended", "the campaign could not reach them"]
 };
 
-const filled = (v) => typeof v === "string" && v.trim() !== "";
+const filled = v => typeof v === "string" && v.trim() !== "";
 /** The do-not-contact list a key writes to: the first 12 hex characters of its sha256, never the key. */
-const listId = (k) => createHash("sha256").update(k).digest("hex").slice(0, 12);
+const listId = k => createHash("sha256").update(k).digest("hex").slice(0, 12);
 /** A send that did not go: real sending is off. */
 const dryRun = () => ({ id: `dry-run-${randomUUID()}`, state: "dry-run" });
 const enc = encodeURIComponent;
-const list = (r) => (Array.isArray(r?.data) ? r.data : []);
+const list = r => (Array.isArray(r?.data) ? r.data : []);
 /** The address a reply is matched by: the one this app's first send named, else LinkedIn's own; a bare handle as an address. */
-const addressOf = (p) => {
+const addressOf = p => {
   const v = [p?.person, p?.profile_url].find(filled) ?? null;
   return v && !/linkedin\.com\//i.test(v) ? `https://www.linkedin.com/in/${v.trim()}` : v;
 };
@@ -149,7 +166,10 @@ export default function create({ settings = null, env = process.env, db = null, 
     const out = [];
     let cursor = null;
     for (let page = 0; page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await call("GET", `${route}?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`);
+      const r = await call(
+        "GET",
+        `${route}?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`
+      );
       out.push(...list(r));
       cursor = filled(r?.next_cursor) ? r.next_cursor : null;
     }
@@ -158,20 +178,36 @@ export default function create({ settings = null, env = process.env, db = null, 
   }
 
   async function ownAccount(id) {
-    if (!filled(id)) throw new ConnectorError("invalid", "nothing was sent: name the member's own account to send from");
+    if (!filled(id))
+      throw new ConnectorError("invalid", "nothing was sent: name the member's own account to send from");
     let a;
-    try { a = await call("GET", `/accounts/${enc(id)}`); } catch (e) {
-      if (e.code === "not-found") throw new ConnectorError("not-connected", "nothing was sent: the member's LinkedIn account is not at the messaging service: they sign in on Connections");
+    try {
+      a = await call("GET", `/accounts/${enc(id)}`);
+    } catch (e) {
+      if (e.code === "not-found")
+        throw new ConnectorError(
+          "not-connected",
+          "nothing was sent: the member's LinkedIn account is not at the messaging service: they sign in on Connections"
+        );
       throw e;
     }
-    if (a?.id !== id || a.status !== "active") throw new ConnectorError("not-connected", `nothing was sent: the member's LinkedIn account is not active (${a?.status ?? "unknown"}): they sign in again on Connections`);
+    if (a?.id !== id || a.status !== "active")
+      throw new ConnectorError(
+        "not-connected",
+        `nothing was sent: the member's LinkedIn account is not active (${a?.status ?? "unknown"}): they sign in again on Connections`
+      );
     return id;
   }
 
   async function accountState(id, type) {
     if (type === "account.disconnected") return STATE_OF.disconnected;
     let a;
-    try { a = await call("GET", `/accounts/${enc(id)}`); } catch (e) { if (e.code !== "not-found") throw e; a = { status: "disconnected" }; }
+    try {
+      a = await call("GET", `/accounts/${enc(id)}`);
+    } catch (e) {
+      if (e.code !== "not-found") throw e;
+      a = { status: "disconnected" };
+    }
     return STATE_OF[a?.status] ?? ["out of date", "the messaging service names a state this app does not know"];
   }
 
@@ -180,43 +216,83 @@ export default function create({ settings = null, env = process.env, db = null, 
      message not found in them is reply-unread, so the core reads it again later and never takes it for another event */
   async function replyOf(head, d) {
     const t = await call("GET", `/threads/${enc(d.thread_id)}`);
-    const last = t?.last_message, who = { accountId: t.account_id ?? d.account_id, threadId: d.thread_id, messageId: d.message_id,
-      from: { name: filled(t.participant?.name) ? t.participant.name : null, profileUrl: addressOf(t.participant) } };
-    let m = last?.message_id === d.message_id ? { ...last, direction: last.from === "them" ? "inbound" : "outbound", sent_at: last.at } : null;
+    const last = t?.last_message,
+      who = {
+        accountId: t.account_id ?? d.account_id,
+        threadId: d.thread_id,
+        messageId: d.message_id,
+        from: { name: filled(t.participant?.name) ? t.participant.name : null, profileUrl: addressOf(t.participant) }
+      };
+    let m =
+      last?.message_id === d.message_id
+        ? { ...last, direction: last.from === "them" ? "inbound" : "outbound", sent_at: last.at }
+        : null;
     for (let page = 0, cursor = null; !m && page < READ_PAGES && (page === 0 || cursor); page++) {
-      const r = await call("GET", `/threads/${enc(d.thread_id)}/messages?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`);
-      m = list(r).find((x) => x?.message_id === d.message_id) ?? null;
+      const r = await call(
+        "GET",
+        `/threads/${enc(d.thread_id)}/messages?${new URLSearchParams({ limit: String(PAGE), ...(cursor ? { cursor } : {}) })}`
+      );
+      m = list(r).find(x => x?.message_id === d.message_id) ?? null;
       cursor = filled(r?.next_cursor) ? r.next_cursor : null;
     }
     if (!m) return { ...head, type: "reply-unread", ...who };
     if (m.direction !== "inbound") return null;
-    return { ...head, at: filled(m.sent_at) ? m.sent_at : head.at, type: "reply", ...who, text: typeof m.text === "string" ? m.text : "", optOut: m.intent === "do_not_contact" };
+    return {
+      ...head,
+      at: filled(m.sent_at) ? m.sent_at : head.at,
+      type: "reply",
+      ...who,
+      text: typeof m.text === "string" ? m.text : "",
+      optOut: m.intent === "do_not_contact"
+    };
   }
 
   async function eventOf(e) {
     const d = e.data && typeof e.data === "object" ? e.data : {};
     const head = { id: e.id, at: e.created_at };
     if (e.type === "message.received" && filled(d.thread_id) && filled(d.message_id)) {
-      const reply = await replyOf(head, d).catch((err) => { if (err?.code === "not-found") return null; throw err; });
+      const reply = await replyOf(head, d).catch(err => {
+        if (err?.code === "not-found") return null;
+        throw err;
+      });
       if (reply) return reply;
     }
     if (ACCOUNT_EVENTS.has(e.type) && filled(d.id)) {
       const [state, reason] = await accountState(d.id, e.type);
       /* signed in through a sign-in link: the link's id, so the core finds the member's row even after a restart */
-      return { ...head, type: "account", accountId: d.id, state, reason, ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {}) };
+      return {
+        ...head,
+        type: "account",
+        accountId: d.id,
+        state,
+        reason,
+        ...(filled(d.connect_link_id) ? { linkId: d.connect_link_id } : {})
+      };
     }
     if (e.type === "campaign.person_updated" && filled(d.id) && filled(d.campaign_id)) {
-      const one = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch((err) => { if (err?.code === "not-found") return null; throw err; });
+      const one = await call("GET", `/campaigns/${enc(d.campaign_id)}/people/${enc(d.id)}`).catch(err => {
+        if (err?.code === "not-found") return null;
+        throw err;
+      });
       if (one && Number.isInteger(one.step)) {
-        const sent = one.current_send?.status === "sent", [state, reason] = PERSON_OF[one.status] ?? ["going", null];
-        return { ...head, at: (sent && filled(one.current_send.sent_at) && one.current_send.sent_at) || head.at, type: "campaign-person",
-          campaignId: d.campaign_id, personId: d.id, done: one.step + (sent ? 1 : 0), state, reason };
+        const sent = one.current_send?.status === "sent",
+          [state, reason] = PERSON_OF[one.status] ?? ["going", null];
+        return {
+          ...head,
+          at: (sent && filled(one.current_send.sent_at) && one.current_send.sent_at) || head.at,
+          type: "campaign-person",
+          campaignId: d.campaign_id,
+          personId: d.id,
+          done: one.step + (sent ? 1 : 0),
+          state,
+          reason
+        };
       }
     }
     return { ...head, type: "other", name: String(e.type) };
   }
 
-  const done = (r) => {
+  const done = r => {
     if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered without an id");
     return { id: r.id, status: String(r.status) };
   };
@@ -234,7 +310,7 @@ export default function create({ settings = null, env = process.env, db = null, 
         } catch (e) {
           return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the test could not be made" };
         }
-      },
+      }
     },
 
     async send(input) {
@@ -243,13 +319,26 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
       if (!live()) return dryRun();
       const route = ROUTE_OF[String(channel).toLowerCase()];
-      if (!route) throw new ConnectorError("invalid", `Not sent: the channel must be one of ${CHANNELS.map((c) => c.id).join(", ")}`);
-      if (!PROFILE.test(to.trim())) throw new ConnectorError("invalid", "Not sent: a LinkedIn send goes to a LinkedIn profile address (linkedin.com/in/...)");
+      if (!route)
+        throw new ConnectorError(
+          "invalid",
+          `Not sent: the channel must be one of ${CHANNELS.map(c => c.id).join(", ")}`
+        );
+      if (!PROFILE.test(to.trim()))
+        throw new ConnectorError(
+          "invalid",
+          "Not sent: a LinkedIn send goes to a LinkedIn profile address (linkedin.com/in/...)"
+        );
       const account_id = await ownAccount(account);
       const body = route === "/messages" ? { account_id, person: to.trim(), text } : { account_id, person: to.trim() };
       const r = await call("POST", route, body, { idem: randomUUID() });
-      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
+      if (!filled(r?.id))
+        throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
+      if (!ACCEPTED.has(r.status))
+        throw new ConnectorError(
+          "refused",
+          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
+        );
       return { id: r.id, state: "sent" };
     },
 
@@ -259,24 +348,41 @@ export default function create({ settings = null, env = process.env, db = null, 
     async reply({ account, threadId, text, key } = {}) {
       if (!filled(threadId)) throw new ConnectorError("invalid", "Not sent: name the conversation to answer");
       if (!filled(text)) throw new ConnectorError("invalid", "Not sent: the text is empty");
-      if (!filled(key)) throw new ConnectorError("invalid", "a reply is asked with the caller's own key, so asking again answers the same message");
+      if (!filled(key))
+        throw new ConnectorError(
+          "invalid",
+          "a reply is asked with the caller's own key, so asking again answers the same message"
+        );
       if (!live()) return dryRun();
       const account_id = await ownAccount(account);
       const r = await call("POST", "/messages", { account_id, thread_id: threadId, text }, { idem: key });
-      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
-      if (!ACCEPTED.has(r.status)) throw new ConnectorError("refused", `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`);
+      if (!filled(r?.id))
+        throw new ConnectorError("unavailable", "the messaging service answered the send without an id");
+      if (!ACCEPTED.has(r.status))
+        throw new ConnectorError(
+          "refused",
+          `Not sent: the messaging service answered ${r.status}${filled(r.error?.code) ? ` (${r.error.code})` : ""}`
+        );
       return { id: r.id, state: "sent" };
     },
 
     /* the person on the team's own do-not-contact list (POST /opt-outs, kept per customer team): an entry already there answers as it
        is, so asking again is safe; it sends nothing, so it is not behind the live switch. Only a LinkedIn profile address is asked. */
     async optOut({ person } = {}) {
-      if (!filled(person) || !PROFILE.test(person.trim())) throw new ConnectorError("invalid", "a do-not-contact entry names a LinkedIn profile address (linkedin.com/in/...)");
+      if (!filled(person) || !PROFILE.test(person.trim()))
+        throw new ConnectorError(
+          "invalid",
+          "a do-not-contact entry names a LinkedIn profile address (linkedin.com/in/...)"
+        );
       /* the key is read once for this send, so the list it names is the one the entry went to, even if the key changes meanwhile */
       const k = await keyNow();
       if (!k) throw new ConnectorError("not-connected", NO_KEY);
       const r = await call("POST", "/opt-outs", { person: person.trim() }, { key: k });
-      if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the do-not-contact entry without an id");
+      if (!filled(r?.id))
+        throw new ConnectorError(
+          "unavailable",
+          "the messaging service answered the do-not-contact entry without an id"
+        );
       return { id: r.id, list: listId(k) };
     },
 
@@ -288,20 +394,30 @@ export default function create({ settings = null, env = process.env, db = null, 
     },
 
     async listThreads({ since } = {}) {
-      if (since !== undefined && !(typeof since === "string" && ISO.test(since) && !Number.isNaN(Date.parse(since)))) throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
+      if (since !== undefined && !(typeof since === "string" && ISO.test(since) && !Number.isNaN(Date.parse(since))))
+        throw new ConnectorError("invalid", "since must be a time as YYYY-MM-DDThh:mm");
       if (!(await keyNow())) return { threads: [] };
-      const q = new URLSearchParams({ limit: String(PAGE), ...(since ? { since: new Date(since).toISOString() } : {}) });
-      const threads = list(await call("GET", `/threads?${q}`)).filter((t) => filled(t?.id)).map((t) => ({
-        id: t.id,
-        with: [t.participant?.name, t.participant?.person, t.participant?.profile_url].find(filled) ?? "someone",
-        channel: "network",
-        last: { at: t.last_message?.at ?? t.updated_at, from: t.last_message?.from === "them" ? "them" : "me", text: t.last_message?.text ?? "" },
-      }));
+      const q = new URLSearchParams({
+        limit: String(PAGE),
+        ...(since ? { since: new Date(since).toISOString() } : {})
+      });
+      const threads = list(await call("GET", `/threads?${q}`))
+        .filter(t => filled(t?.id))
+        .map(t => ({
+          id: t.id,
+          with: [t.participant?.name, t.participant?.person, t.participant?.profile_url].find(filled) ?? "someone",
+          channel: "network",
+          last: {
+            at: t.last_message?.at ?? t.updated_at,
+            from: t.last_message?.from === "them" ? "them" : "me",
+            text: t.last_message?.text ?? ""
+          }
+        }));
       return { threads };
     },
 
     async channels() {
-      return CHANNELS.map((c) => ({ ...c }));
+      return CHANNELS.map(c => ({ ...c }));
     },
 
     async live() {
@@ -310,8 +426,12 @@ export default function create({ settings = null, env = process.env, db = null, 
 
     async signInLink({ member, accountId } = {}) {
       if (!filled(member)) throw new ConnectorError("invalid", "a sign-in link names its member");
-      const r = await call("POST", "/accounts/connect-links", { name: member.trim().slice(0, 100), ...(filled(accountId) ? { account_id: accountId } : {}) });
-      if (!filled(r?.id) || !/^https:\/\//.test(String(r.url))) throw new ConnectorError("unavailable", "the messaging service answered the sign-in link without a link");
+      const r = await call("POST", "/accounts/connect-links", {
+        name: member.trim().slice(0, 100),
+        ...(filled(accountId) ? { account_id: accountId } : {})
+      });
+      if (!filled(r?.id) || !/^https:\/\//.test(String(r.url)))
+        throw new ConnectorError("unavailable", "the messaging service answered the sign-in link without a link");
       return { id: r.id, url: r.url, expiresAt: r.expires_at };
     },
 
@@ -319,15 +439,23 @@ export default function create({ settings = null, env = process.env, db = null, 
       if (!filled(id)) throw new ConnectorError("invalid", "a sign-in link is read by its id");
       const r = await call("GET", `/accounts/connect-links/${enc(id)}`);
       /* a state the service adds later reads as pending: the link still expires */
-      return { state: LINK_STATES.has(r?.status) ? r.status : "pending", accountId: filled(r?.account_id) ? r.account_id : null };
+      return {
+        state: LINK_STATES.has(r?.status) ? r.status : "pending",
+        accountId: filled(r?.account_id) ? r.account_id : null
+      };
     },
 
     async events({ after } = {}) {
-      if (after !== undefined && !filled(after)) throw new ConnectorError("invalid", "after is the id of the last event read");
-      const read = (since) => call("GET", `/events?${new URLSearchParams({ limit: String(PAGE), ...(since ? { since } : {}) })}`);
+      if (after !== undefined && !filled(after))
+        throw new ConnectorError("invalid", "after is the id of the last event read");
+      const read = since =>
+        call("GET", `/events?${new URLSearchParams({ limit: String(PAGE), ...(since ? { since } : {}) })}`);
       /* the service keeps 30 days and refuses an event it no longer keeps as a cursor: read again from the oldest kept */
-      const r = await read(after).catch((e) => { if (after && e.code === "refused") return read(); throw e; });
-      const page = list(r).filter((e) => filled(e?.id) && filled(e.created_at));
+      const r = await read(after).catch(e => {
+        if (after && e.code === "refused") return read();
+        throw e;
+      });
+      const page = list(r).filter(e => filled(e?.id) && filled(e.created_at));
       const events = [];
       for (const e of page) events.push(await eventOf(e));
       return { events, after: page.at(-1)?.id ?? after ?? null, more: r?.has_more === true && page.length > 0 };
@@ -337,17 +465,34 @@ export default function create({ settings = null, env = process.env, db = null, 
       return { id: done(await call("POST", "/clients", { name })).id };
     },
     async ensureRole({ clientId, title, description, mustHaves, key } = {}) {
-      if (!filled(key)) throw new ConnectorError("invalid", "a role is asked with the caller's own key, so asking again answers the same role");
+      if (!filled(key))
+        throw new ConnectorError(
+          "invalid",
+          "a role is asked with the caller's own key, so asking again answers the same role"
+        );
       const body = { client_id: clientId, title, description, must_haves: mustHaves };
       return { id: done(await call("POST", "/roles", body, { idem: key })).id };
     },
     async startCampaign({ roleId, accountId, name, steps, schedule, key, metadata } = {}) {
       if (!live()) return dryRun();
-      if (!filled(key)) throw new ConnectorError("invalid", "a campaign is asked with the caller's own key, so asking again answers the same campaign");
+      if (!filled(key))
+        throw new ConnectorError(
+          "invalid",
+          "a campaign is asked with the caller's own key, so asking again answers the same campaign"
+        );
       /* a step's {variable} is the service's {{variable}}, filled from each person's variables (addPeople) */
-      const body = { role_id: roleId, account_id: await ownAccount(accountId), name,
-        steps: (steps ?? []).map((s) => (s.type === "message" ? { type: "message", text: String(s.text).replace(/\{(\w+)\}/g, "{{$1}}"), delay_hours: s.delayHours } : { type: s.type })),
-        ...(schedule ? { schedule: { ...schedule, in_recipient_time: false } } : {}), ...(metadata ? { metadata } : {}) };
+      const body = {
+        role_id: roleId,
+        account_id: await ownAccount(accountId),
+        name,
+        steps: (steps ?? []).map(s =>
+          s.type === "message"
+            ? { type: "message", text: String(s.text).replace(/\{(\w+)\}/g, "{{$1}}"), delay_hours: s.delayHours }
+            : { type: s.type }
+        ),
+        ...(schedule ? { schedule: { ...schedule, in_recipient_time: false } } : {}),
+        ...(metadata ? { metadata } : {})
+      };
       return done((await call("POST", "/campaigns", body, { idem: key }))?.campaign);
     },
     /* the campaigns whose metadata holds every pair given (GET /campaigns, page after page up to READ_PAGES) */
@@ -355,8 +500,12 @@ export default function create({ settings = null, env = process.env, db = null, 
       const want = Object.entries(metadata && typeof metadata === "object" ? metadata : {});
       const campaigns = [];
       for (const c of await every("/campaigns")) {
-        const m = c?.metadata && typeof c.metadata === "object" ? Object.fromEntries(Object.entries(c.metadata).filter(([, v]) => typeof v === "string")) : {};
-        if (filled(c?.id) && want.every(([k, v]) => m[k] === v)) campaigns.push({ id: c.id, status: String(c.status), metadata: m });
+        const m =
+          c?.metadata && typeof c.metadata === "object"
+            ? Object.fromEntries(Object.entries(c.metadata).filter(([, v]) => typeof v === "string"))
+            : {};
+        if (filled(c?.id) && want.every(([k, v]) => m[k] === v))
+          campaigns.push({ id: c.id, status: String(c.status), metadata: m });
       }
       return { campaigns };
     },
@@ -365,27 +514,48 @@ export default function create({ settings = null, env = process.env, db = null, 
     },
     /* every person of the campaign, every page: where each stands, as a campaign-person event says it */
     async listPeople({ campaignId } = {}) {
-      const people = (await every(`/campaigns/${enc(campaignId)}/people`)).filter((x) => filled(x?.id) && filled(x.person)).map((x) => {
-        const sent = x.current_send?.status === "sent", [state, reason] = PERSON_OF[x.status] ?? ["going", null];
-        return { id: x.id, person: x.person, active: x.status === "active", done: (Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0), state, reason,
-          joinedAt: filled(x.created_at) ? x.created_at : null };
-      });
+      const people = (await every(`/campaigns/${enc(campaignId)}/people`))
+        .filter(x => filled(x?.id) && filled(x.person))
+        .map(x => {
+          const sent = x.current_send?.status === "sent",
+            [state, reason] = PERSON_OF[x.status] ?? ["going", null];
+          return {
+            id: x.id,
+            person: x.person,
+            active: x.status === "active",
+            done: (Number.isInteger(x.step) ? x.step : 0) + (sent ? 1 : 0),
+            state,
+            reason,
+            joinedAt: filled(x.created_at) ? x.created_at : null
+          };
+        });
       return { people };
     },
     async addPeople({ campaignId, people } = {}) {
       const all = Array.isArray(people) ? people : [];
-      const ok = all.filter((p) => filled(p?.person) && PROFILE.test(p.person.trim()));
-      const notProfile = all.filter((p) => !ok.includes(p)).map((p) => ({ person: String(p?.person ?? ""), reason: "not a LinkedIn profile address" }));
-      if (!ok.length) throw new ConnectorError("invalid", "nobody was added: each person needs a LinkedIn profile address (linkedin.com/in/...)");
+      const ok = all.filter(p => filled(p?.person) && PROFILE.test(p.person.trim()));
+      const notProfile = all
+        .filter(p => !ok.includes(p))
+        .map(p => ({ person: String(p?.person ?? ""), reason: "not a LinkedIn profile address" }));
+      if (!ok.length)
+        throw new ConnectorError(
+          "invalid",
+          "nobody was added: each person needs a LinkedIn profile address (linkedin.com/in/...)"
+        );
       if (!live()) return dryRun();
-      const r = await call("POST", `/campaigns/${enc(campaignId)}/people`, { people: ok.map((p) => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) })) });
-      const added = list({ data: r.added }).map((a) => ({ id: a.id, person: a.person }));
-      const skipped = list({ data: r.skipped }).map((x) => ({ person: x.person, reason: SKIP_OF[x.reason] ?? x.reason }));
+      const r = await call("POST", `/campaigns/${enc(campaignId)}/people`, {
+        people: ok.map(p => ({ person: p.person.trim(), ...(p.variables ? { variables: p.variables } : {}) }))
+      });
+      const added = list({ data: r.added }).map(a => ({ id: a.id, person: a.person }));
+      const skipped = list({ data: r.skipped }).map(x => ({ person: x.person, reason: SKIP_OF[x.reason] ?? x.reason }));
       /* asked again after an answer that was lost: the people it took then are read back, with their ids */
-      if (skipped.some((x) => x.reason === "already-in")) {
+      if (skipped.some(x => x.reason === "already-in")) {
         for (const x of await every(`/campaigns/${enc(campaignId)}/people`)) {
-          const k = skipped.findIndex((y) => y.reason === "already-in" && y.person === x?.person);
-          if (k >= 0 && filled(x.id)) { added.push({ id: x.id, person: x.person }); skipped.splice(k, 1); }
+          const k = skipped.findIndex(y => y.reason === "already-in" && y.person === x?.person);
+          if (k >= 0 && filled(x.id)) {
+            added.push({ id: x.id, person: x.person });
+            skipped.splice(k, 1);
+          }
         }
       }
       return { added, skipped: [...skipped, ...notProfile] };
@@ -400,13 +570,16 @@ export default function create({ settings = null, env = process.env, db = null, 
     async setDailyLimits({ accountId, invitations, messages } = {}) {
       if (!filled(accountId)) throw new ConnectorError("invalid", "the daily limits are of one account");
       const a = await call("GET", `/accounts/${enc(accountId)}`);
-      const want = { daily_limit: Math.max(1, Math.min(MOST.invitations, Math.floor(invitations))), message_daily_limit: Math.max(1, Math.min(MOST.messages, Math.floor(messages))) };
+      const want = {
+        daily_limit: Math.max(1, Math.min(MOST.invitations, Math.floor(invitations))),
+        message_daily_limit: Math.max(1, Math.min(MOST.messages, Math.floor(messages)))
+      };
       const change = Object.fromEntries(Object.entries(want).filter(([k, v]) => Number.isFinite(v) && a?.[k] !== v));
       const now = Object.keys(change).length ? await call("PATCH", `/accounts/${enc(accountId)}`, change) : a;
       return { invitations: now.daily_limit, messages: now.message_daily_limit };
     },
     async removePerson({ campaignId, personId } = {}) {
       return done(await call("DELETE", `/campaigns/${enc(campaignId)}/people/${enc(personId)}`));
-    },
+    }
   };
 }

@@ -23,11 +23,15 @@ export async function callNexus(path, opts = {}, env = process.env) {
     Every key the server holds is scrubbed from each log line and error text.
     quiet: true writes NO log line at all (the firm's tool calls carry people: their caller logs the action and an
     outcome class only). */
-export async function callNexusWith({ key, base: rawBase, env = process.env, tag = "" }, path, { method = "POST", body, timeoutMs = 20000, label = "call", quiet = false } = {}) {
+export async function callNexusWith(
+  { key, base: rawBase, env = process.env, tag = "" },
+  path,
+  { method = "POST", body, timeoutMs = 20000, label = "call", quiet = false } = {}
+) {
   const keys = [key, ...knownKeys(env)];
-  const scrub = (text) => scrubAll(text, keys);
+  const scrub = text => scrubAll(text, keys);
   const base = String(rawBase).replace(/\/+$/, "");
-  const log = quiet ? () => {} : (line) => console.error(line);
+  const log = quiet ? () => {} : line => console.error(line);
   label = tag ? `${label} (${tag})` : label;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -38,11 +42,13 @@ export async function callNexusWith({ key, base: rawBase, env = process.env, tag
       method,
       signal: ctrl.signal,
       headers: { "api-key": key, "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body)
     });
     text = await res.text();
   } catch (err) {
-    const reason = ctrl.signal.aborted ? `no answer within ${timeoutMs} ms` : scrub(err?.cause?.message ?? err?.message ?? err);
+    const reason = ctrl.signal.aborted
+      ? `no answer within ${timeoutMs} ms`
+      : scrub(err?.cause?.message ?? err?.message ?? err);
     log(`${LOG} ${label}: Nexus unreachable: ${reason}`);
     throw new NexusAdapterError("unavailable", `Nexus is unreachable for ${label}: ${reason}`);
   } finally {
@@ -50,20 +56,32 @@ export async function callNexusWith({ key, base: rawBase, env = process.env, tag
   }
 
   let parsed = null;
-  try { parsed = text ? JSON.parse(text) : null; } catch { parsed = null; }
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
 
   if (!res.ok || parsed?.success === false) {
     const reason = scrub(nexusReason(parsed ?? text) ?? `status ${res.status} with an empty body`);
     log(`${LOG} ${label}: Nexus answered ${res.status}: ${scrub(text ?? "").slice(0, 2000)}`);
     const code = res.status >= 500 ? "unavailable" : "refused";
-    throw new NexusAdapterError(code, `Nexus refused ${label} (${res.status}): ${reason}`, { nexusStatus: res.status, nexusBody: parsed ?? text });
+    throw new NexusAdapterError(code, `Nexus refused ${label} (${res.status}): ${reason}`, {
+      nexusStatus: res.status,
+      nexusBody: parsed ?? text
+    });
   }
   if (parsed === null) {
-    log(`${LOG} ${label}: Nexus answered ${res.status} with a body that is not JSON: ${scrub(text ?? "").slice(0, 500)}`);
-    throw new NexusAdapterError("internal", `Nexus answered ${label} with a body that is not JSON`, { nexusStatus: res.status, nexusBody: text });
+    log(
+      `${LOG} ${label}: Nexus answered ${res.status} with a body that is not JSON: ${scrub(text ?? "").slice(0, 500)}`
+    );
+    throw new NexusAdapterError("internal", `Nexus answered ${label} with a body that is not JSON`, {
+      nexusStatus: res.status,
+      nexusBody: text
+    });
   }
   return parsed;
 }
 
 /** The payload of a Nexus envelope: `data` when present, else the body itself. */
-export const unwrap = (body) => (body && typeof body === "object" && "data" in body ? body.data : body);
+export const unwrap = body => (body && typeof body === "object" && "data" in body ? body.data : body);

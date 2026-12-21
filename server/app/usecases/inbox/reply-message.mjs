@@ -26,7 +26,8 @@ export const SERVICE_THREAD = "@server/messaging-thread.";
 const PUT = `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, $3)
   on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`;
 /* $1 the conversation, $2 its kept thread's key, $3 the caller's team, $4 the start of the said-no window; crm: the CRM copy is there */
-const threadSql = (crm) => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
+const threadSql =
+  crm => `select t.id, t.status, t.sample, t.connection_id, c.member_id, c.provider_account_id as account_id, s.value as kept,
     ${ruleSql("p", "$3")} as rule, ${saidNoSql("p", "$4")} as said_no,
     ${crm ? `exists (select 1 from crm_person b where b.do_not_contact and ${handleSql("b.linkedin_url")} = ${handleSql("p.profile_url")})` : "false"} as crm_do_not_contact
   from thread t join connection c on c.id = t.connection_id join person p on p.id = t.person_id left join app_state s on s.key = $2 where t.id = $1`;
@@ -38,16 +39,23 @@ export const SAY_REPLY = {
   noReply: "Not sent: this messaging connection does not answer conversations from the Inbox.",
   sample: "Not sent: a sample conversation sends nothing.",
   crmDoNotContact: "Not sent: the CRM marks this person Do not contact.",
-  noThread: "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
+  noThread:
+    "Not sent: this conversation is not linked to its LinkedIn thread yet. Answer it on LinkedIn, or here after their next reply.",
   notConnected: "Not sent: your LinkedIn account is not connected. Sign in again on Connections.",
   refused: "Not sent: the messaging service refused the message.",
   unavailable: "Not sent: the messaging service did not answer. Try again in a few minutes.",
   gone: "Not sent: this conversation is no longer on your LinkedIn account.",
-  outsideContract: "Not sent: the messaging connector answered outside its contract.",
+  outsideContract: "Not sent: the messaging connector answered outside its contract."
 };
-const ERROR_OF = { "not-connected": ["refused", SAY_REPLY.notConnected], refused: ["refused", SAY_REPLY.refused], invalid: ["refused", SAY_REPLY.refused],
-  unavailable: ["unavailable", SAY_REPLY.unavailable], "rate-limited": ["unavailable", SAY_REPLY.unavailable], busy: ["unavailable", SAY_REPLY.unavailable],
-  "not-found": ["not-found", SAY_REPLY.gone] };
+const ERROR_OF = {
+  "not-connected": ["refused", SAY_REPLY.notConnected],
+  refused: ["refused", SAY_REPLY.refused],
+  invalid: ["refused", SAY_REPLY.refused],
+  unavailable: ["unavailable", SAY_REPLY.unavailable],
+  "rate-limited": ["unavailable", SAY_REPLY.unavailable],
+  busy: ["unavailable", SAY_REPLY.unavailable],
+  "not-found": ["not-found", SAY_REPLY.gone]
+};
 
 /** Keep the service's thread of a conversation (and the account it is on): the messaging events job, when a reply lands. */
 export async function keepServiceThread(db, threadId, { threadId: serviceThread, accountId }) {
@@ -59,9 +67,14 @@ export async function keepServiceThread(db, threadId, { threadId: serviceThread,
  * @param {{ memberId: string, teamId?: string | null, threadId: string, text: string, key: string, now?: Date }} input
  * @returns {Promise<{ changes: object[], sendMode: "live" | "dry run" }>}
  */
-export async function replyMessage({ db, publish, messaging: connector }, { memberId, teamId = null, threadId, text, key, now = new Date() }) {
+export async function replyMessage(
+  { db, publish, messaging: connector },
+  { memberId, teamId = null, threadId, text, key, now = new Date() }
+) {
   const crm = (await db.query("select to_regclass('public.crm_person') is not null as crm")).rows[0]?.crm === true;
-  const t = (await db.query(threadSql(crm), [threadId, SERVICE_THREAD + threadId, teamId, monthsBefore(now, SAID_NO_MONTHS)])).rows[0];
+  const t = (
+    await db.query(threadSql(crm), [threadId, SERVICE_THREAD + threadId, teamId, monthsBefore(now, SAID_NO_MONTHS)])
+  ).rows[0];
   if (!t) throw new InboxError("not-found", SAY_REPLY.notHere, "threadId");
   if (t.memberId !== memberId) throw new InboxError("forbidden", SAY_REPLY.colleague, "threadId");
   if (typeof connector?.reply !== "function") throw new InboxError("refused", SAY_REPLY.noReply, null);
@@ -71,7 +84,8 @@ export async function replyMessage({ db, publish, messaging: connector }, { memb
   if (t.crmDoNotContact === true) throw new InboxError("refused", SAY_REPLY.crmDoNotContact, "threadId");
   /* the kept thread must be of this very account: a conversation never goes out through a thread another account holds */
   const kept = t.kept && typeof t.kept === "object" ? t.kept : {};
-  if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId) throw new InboxError("refused", SAY_REPLY.noThread, "threadId");
+  if (typeof kept.threadId !== "string" || !kept.threadId || !t.accountId || kept.accountId !== t.accountId)
+    throw new InboxError("refused", SAY_REPLY.noThread, "threadId");
 
   let answer;
   try {
@@ -90,8 +104,11 @@ export async function replyMessage({ db, publish, messaging: connector }, { memb
   const ins = await db.query(
     `insert into message (id, connection_id, thread_id, text, at, sample, direction, send_mode, provider_message_id)
      values ($1, $2, $3, $4, $5, false, 'out', 'live', $6) on conflict do nothing returning id`,
-    [messageId, t.connectionId, threadId, text, now.toISOString(), got.data.id],
+    [messageId, t.connectionId, threadId, text, now.toISOString(), got.data.id]
   );
   if (ins.rows.length) publish(memberId, { event: "message.sent", payload: { threadId, messageId, sendMode: "live" } });
-  return { changes: [{ record: "message", id: messageId, field: "sendMode", before: null, after: "live" }], sendMode: "live" };
+  return {
+    changes: [{ record: "message", id: messageId, field: "sendMode", before: null, after: "live" }],
+    sendMode: "live"
+  };
 }

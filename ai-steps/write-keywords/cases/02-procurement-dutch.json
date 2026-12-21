@@ -64,54 +64,23 @@
     "keywords": [
       {
         "concept": "Maintenance planning",
-        "fr": [
-          "planification de maintenance",
-          "planification maintenance",
-          "planificateur maintenance"
-        ],
-        "nl": [
-          "onderhoudsplanning",
-          "onderhoudsplanner",
-          "maintenance planner"
-        ],
-        "en": [
-          "maintenance planning",
-          "maintenance planner",
-          "maintenance scheduling"
-        ],
+        "fr": ["planification de maintenance", "planification maintenance", "planificateur maintenance"],
+        "nl": ["onderhoudsplanning", "onderhoudsplanner", "maintenance planner"],
+        "en": ["maintenance planning", "maintenance planner", "maintenance scheduling"],
         "from": "onderhoudsplanning op SAP PM"
       },
       {
         "concept": "SAP PM",
-        "fr": [
-          "SAP PM"
-        ],
-        "nl": [
-          "SAP PM"
-        ],
-        "en": [
-          "SAP PM"
-        ],
+        "fr": ["SAP PM"],
+        "nl": ["SAP PM"],
+        "en": ["SAP PM"],
         "from": "SAP PM"
       },
       {
         "concept": "Sector: food industry",
-        "fr": [
-          "industrie alimentaire",
-          "agroalimentaire",
-          "alimentation"
-        ],
-        "nl": [
-          "voedingsindustrie",
-          "voeding",
-          "food"
-        ],
-        "en": [
-          "food industry",
-          "food production",
-          "food manufacturing",
-          "food"
-        ],
+        "fr": ["industrie alimentaire", "agroalimentaire", "alimentation"],
+        "nl": ["voedingsindustrie", "voeding", "food"],
+        "en": ["food industry", "food production", "food manufacturing", "food"],
         "from": "voedingsindustrie"
       }
     ],
@@ -129,8 +98,6 @@
       "max": 8,
       "from": "5 tot 8 jaar ervaring"
     },
-    "notes": [
-      "The text accepts an equivalent degree by experience."
-    ]
+    "notes": ["The text accepts an equivalent degree by experience."]
   }
 }

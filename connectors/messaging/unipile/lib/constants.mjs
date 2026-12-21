@@ -29,7 +29,7 @@ export const LOG = "[app:unipile]";
 export const PRODUCT_PROVIDER = Object.freeze({
   "LinkedIn": "LINKEDIN",
   "LinkedIn Recruiter": "LINKEDIN",
-  "Outlook": "OUTLOOK",
+  "Outlook": "OUTLOOK"
 });
 
 /** The four routes that send to a person. The client counts every request to one of them. */
@@ -37,7 +37,7 @@ export const SEND_ROUTES = Object.freeze([
   { method: "POST", re: /^\/api\/v1\/chats$/, what: "start a chat (message or InMail)" },
   { method: "POST", re: /^\/api\/v1\/chats\/[^/]+\/messages$/, what: "send a message in a chat" },
   { method: "POST", re: /^\/api\/v1\/users\/invite$/, what: "send an invitation" },
-  { method: "POST", re: /^\/api\/v1\/emails$/, what: "send an email" },
+  { method: "POST", re: /^\/api\/v1\/emails$/, what: "send an email" }
 ]);
 
 /** Exact refusal words of signed choice 10 and the brief. */

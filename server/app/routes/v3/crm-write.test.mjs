@@ -8,42 +8,77 @@ import { ApiError, ERROR_STATUS } from "../../router.mjs";
 import { ConnectorError } from "../../../connectors/errors.mjs";
 
 /* The route file is loaded softly so that, before it exists, every test fails on its assertion (no route), not on an import crash. */
-let routes = [], wireCrmWriter = () => {}, NO_WRITE = "", KIND_OFF = "";
-try { ({ routes, wireCrmWriter, NO_WRITE, KIND_OFF } = await import("./crm-write.mjs")); } catch (e) { routes = []; }
+let routes = [],
+  wireCrmWriter = () => {},
+  NO_WRITE = "",
+  KIND_OFF = "";
+try {
+  ({ routes, wireCrmWriter, NO_WRITE, KIND_OFF } = await import("./crm-write.mjs"));
+} catch (e) {
+  routes = [];
+}
 
 const PATH = "/api/v3/crm/write";
 let writes = [];
 const held = new Set();
-const writing = { label: "Invented CRM", async writeCandidate(a) { writes.push(a); const crmId = `candidate-${a.personId}`; if (held.has(crmId)) return { crmId, created: false }; held.add(crmId); return { crmId, created: true }; } };
+const writing = {
+  label: "Invented CRM",
+  async writeCandidate(a) {
+    writes.push(a);
+    const crmId = `candidate-${a.personId}`;
+    if (held.has(crmId)) return { crmId, created: false };
+    held.add(crmId);
+    return { crmId, created: true };
+  }
+};
 const reading = { label: "Invented CRM" };
 const env = { ...process.env };
 
 async function call(method, { body, signedIn = true } = {}) {
-  const route = routes.find((r) => r.method === method && r.path === PATH);
+  const route = routes.find(r => r.method === method && r.path === PATH);
   assert.ok(route, `no route ${method} ${PATH}`);
   let sent = null;
   const ctx = {
-    requestId: "test-req", twin: false, params: {}, query: new URLSearchParams(""),
+    requestId: "test-req",
+    twin: false,
+    params: {},
+    query: new URLSearchParams(""),
     req: { headers: signedIn ? { "x-vibe-auth-via": "session", "x-vibe-user-id": "invented-user" } : {} },
     readJson: async () => body,
-    json: (status, b) => { sent = { status, body: b }; },
-    fail: (code, message, field = null) => { throw new ApiError(code, message, field); },
+    json: (status, b) => {
+      sent = { status, body: b };
+    },
+    fail: (code, message, field = null) => {
+      throw new ApiError(code, message, field);
+    }
   };
   try {
     const value = await route.handler(ctx);
     return sent ?? { status: 200, body: value };
   } catch (e) {
-    if (!(e instanceof ApiError)) return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } } };
+    if (!(e instanceof ApiError))
+      return { status: 500, body: { error: { code: "internal", message: String(e?.message ?? e) } } };
     return { status: ERROR_STATUS[e.code], body: { error: { code: e.code, message: e.message, field: e.field } } };
   }
 }
 
-const good = (over = {}) => ({ kind: "candidate", person: { id: "sample-7", name: "Invented Person" }, fields: { name: "Invented Person", title: "Invented title", email: "invented@example.com" }, leftOut: [], ...over });
+const good = (over = {}) => ({
+  kind: "candidate",
+  person: { id: "sample-7", name: "Invented Person" },
+  fields: { name: "Invented Person", title: "Invented title", email: "invented@example.com" },
+  leftOut: [],
+  ...over
+});
 
-beforeEach(() => { writes = []; held.clear(); wireCrmWriter(async () => writing); });
+beforeEach(() => {
+  writes = [];
+  held.clear();
+  wireCrmWriter(async () => writing);
+});
 afterEach(() => {
   wireCrmWriter(null);
-  if (env.CRM_MODE === undefined) delete process.env.CRM_MODE; else process.env.CRM_MODE = env.CRM_MODE;
+  if (env.CRM_MODE === undefined) delete process.env.CRM_MODE;
+  else process.env.CRM_MODE = env.CRM_MODE;
 });
 
 test("W6 GET: enabled true when the CRM connector can write, false with the reason when it only reads", async () => {
@@ -54,7 +89,9 @@ test("W6 GET: enabled true when the CRM connector can write, false with the reas
   wireCrmWriter(async () => reading);
   r = await call("GET");
   assert.deepEqual(r.body, { mode: "sample", enabled: false, reason: NO_WRITE });
-  wireCrmWriter(async () => { throw new Error("invented load failure"); });
+  wireCrmWriter(async () => {
+    throw new Error("invented load failure");
+  });
   r = await call("GET");
   assert.equal(r.body.enabled, false);
   assert.ok(r.body.reason);
@@ -65,7 +102,13 @@ test("W6 POST: a candidate is written once through the connector; the second wri
   let r = await call("POST", { body: good() });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body, { written: true, crmId: "candidate-sample-7" });
-  assert.deepEqual(writes, [{ personId: "sample-7", name: "Invented Person", fields: { name: "Invented Person", title: "Invented title", email: "invented@example.com" } }]);
+  assert.deepEqual(writes, [
+    {
+      personId: "sample-7",
+      name: "Invented Person",
+      fields: { name: "Invented Person", title: "Invented title", email: "invented@example.com" }
+    }
+  ]);
   r = await call("POST", { body: good() });
   assert.equal(r.status, 409);
   assert.deepEqual(r.body, { exists: true, crmId: "candidate-sample-7" });
@@ -78,7 +121,10 @@ test("W6 POST: a field left out is not written; the name falls back to person.na
 });
 
 test("W6 POST: note and state are not written; a connector that only reads answers { available: false, reason }", async () => {
-  for (const b of [good({ kind: "note", fields: { type: "Call", text: "Invented note" } }), good({ kind: "state", fields: { state: "1st Interview" } })]) {
+  for (const b of [
+    good({ kind: "note", fields: { type: "Call", text: "Invented note" } }),
+    good({ kind: "state", fields: { state: "1st Interview" } })
+  ]) {
     const r = await call("POST", { body: b });
     assert.deepEqual(r.body, { available: false, reason: KIND_OFF });
   }
@@ -89,21 +135,37 @@ test("W6 POST: note and state are not written; a connector that only reads answe
 });
 
 test("W6 POST: the CRM's refusal is a 422, its silence a 503", async () => {
-  wireCrmWriter(async () => ({ async writeCandidate() { throw new ConnectorError("refused", "invented refusal"); } }));
+  wireCrmWriter(async () => ({
+    async writeCandidate() {
+      throw new ConnectorError("refused", "invented refusal");
+    }
+  }));
   assert.equal((await call("POST", { body: good() })).status, 422);
-  wireCrmWriter(async () => ({ async writeCandidate() { throw new ConnectorError("unavailable"); } }));
+  wireCrmWriter(async () => ({
+    async writeCandidate() {
+      throw new ConnectorError("unavailable");
+    }
+  }));
   assert.equal((await call("POST", { body: good() })).status, 503);
 });
 
 test("W6 POST: a wrong body is a 400 naming its field", async () => {
   const cases = [
-    [null, null], [[], null], ["text", null],
-    [good({ kind: "delete" }), "kind"], [good({ kind: undefined }), "kind"],
-    [good({ person: null }), "person"], [good({ person: "x" }), "person"], [good({ person: {} }), "person"],
-    [good({ fields: null }), "fields"], [good({ fields: [] }), "fields"], [good({ fields: {} }), "fields"],
+    [null, null],
+    [[], null],
+    ["text", null],
+    [good({ kind: "delete" }), "kind"],
+    [good({ kind: undefined }), "kind"],
+    [good({ person: null }), "person"],
+    [good({ person: "x" }), "person"],
+    [good({ person: {} }), "person"],
+    [good({ fields: null }), "fields"],
+    [good({ fields: [] }), "fields"],
+    [good({ fields: {} }), "fields"],
     [good({ person: { id: "sample-7" }, fields: { title: "Invented title" } }), "fields"],
-    [good({ leftOut: "email" }), "leftOut"], [good({ leftOut: [3] }), "leftOut"],
-    [good({ leftOut: ["email"], fields: { first: "A", email: "invented@example.com" } }), "leftOut"],
+    [good({ leftOut: "email" }), "leftOut"],
+    [good({ leftOut: [3] }), "leftOut"],
+    [good({ leftOut: ["email"], fields: { first: "A", email: "invented@example.com" } }), "leftOut"]
   ];
   for (const [b, field] of cases) {
     const r = await call("POST", { body: b });

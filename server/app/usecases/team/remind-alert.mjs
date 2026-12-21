@@ -10,12 +10,18 @@ export async function remindAlert({ tx, me, input, at }) {
   if (input.kind !== REMIND_KIND) throw refuse("invalid", "A reminder is an alert of kind remind.", "kind");
   const b = await memberOfMyTeam(tx, me, input.memberId);
   const alert = await insertRecord(tx, "alert", {
-    id: newId("alert"), memberId: b.id, kind: REMIND_KIND, target: { record: "member", id: me.member.id }, read: false, at, sample: false,
+    id: newId("alert"),
+    memberId: b.id,
+    kind: REMIND_KIND,
+    target: { record: "member", id: me.member.id },
+    read: false,
+    at,
+    sample: false
   });
   return {
     changes: [change("alert", alert.id, "at", null, alert.at)],
     undoId: null,
     touched: [b.id],
-    events: [{ to: b.id, event: { event: "alert.raised", payload: { alertId: alert.id, kind: REMIND_KIND } } }],
+    events: [{ to: b.id, event: { event: "alert.raised", payload: { alertId: alert.id, kind: REMIND_KIND } } }]
   };
 }

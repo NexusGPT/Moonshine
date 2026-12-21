@@ -53,34 +53,16 @@
     "keywords": [
       {
         "concept": "Customer support",
-        "fr": [
-          "support client",
-          "service client",
-          "assistance clientèle"
-        ],
-        "nl": [
-          "klantenondersteuning",
-          "klantendienst",
-          "klantenservice"
-        ],
-        "en": [
-          "customer support",
-          "customer service",
-          "helpdesk"
-        ],
+        "fr": ["support client", "service client", "assistance clientèle"],
+        "nl": ["klantenondersteuning", "klantendienst", "klantenservice"],
+        "en": ["customer support", "customer service", "helpdesk"],
         "from": "support client"
       },
       {
         "concept": "Zendesk",
-        "fr": [
-          "Zendesk"
-        ],
-        "nl": [
-          "Zendesk"
-        ],
-        "en": [
-          "Zendesk"
-        ],
+        "fr": ["Zendesk"],
+        "nl": ["Zendesk"],
+        "en": ["Zendesk"],
         "from": "Zendesk"
       }
     ],

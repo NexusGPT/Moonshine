@@ -7,7 +7,7 @@ import { TWIN_COOKIE, TWIN_PERSON_HEADER, TWIN_PERSON_RE } from "./constants.mjs
 
 const SECRET = randomBytes(32);
 
-const mac = (id) => createHmac("sha256", SECRET).update(id).digest("base64url");
+const mac = id => createHmac("sha256", SECRET).update(id).digest("base64url");
 
 /** The Set-Cookie value that signs this identity in. */
 export function twinSessionCookie(identityId) {

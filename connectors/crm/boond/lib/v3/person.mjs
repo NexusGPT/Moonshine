@@ -8,7 +8,7 @@ import { toPerson } from "./map-person.mjs";
 
 const ACTIONS = {
   candidate: ["getCandidateInformation", "getCandidateTechnicalData"],
-  resource: ["getResourceInformation", "getResourceTechnicalData"],
+  resource: ["getResourceInformation", "getResourceTechnicalData"]
 };
 
 /** @param {{ execute: any, now: () => Date }} deps @param {string} id */

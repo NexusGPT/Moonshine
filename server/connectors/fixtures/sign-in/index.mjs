@@ -12,10 +12,11 @@ export default {
   connect: { test: async () => ({ state: "connected" }) },
   start: async () => ({ kind: "form" }),
   signIn: async ({ email, password }) => {
-    if (email.toLowerCase() !== PERSON.email || password !== PASSWORD) return { ok: false, reason: "the e-mail or the password is wrong" };
+    if (email.toLowerCase() !== PERSON.email || password !== PASSWORD)
+      return { ok: false, reason: "the e-mail or the password is wrong" };
     const session = randomBytes(24).toString("hex");
     sessions.set(session, PERSON);
     return { ok: true, person: PERSON, session };
   },
-  personOf: async ({ session }) => sessions.get(session) ?? null,
+  personOf: async ({ session }) => sessions.get(session) ?? null
 };

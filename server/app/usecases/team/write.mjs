@@ -11,7 +11,7 @@ import { ApiError } from "../../router.mjs";
 export const refuse = (code, message, field = null) => new ApiError(code, message, field);
 
 /** A new record id: `<prefix>-<uuid>`. */
-export const newId = (prefix) => `${prefix}-${randomUUID()}`;
+export const newId = prefix => `${prefix}-${randomUUID()}`;
 
 /** Now as the contract's ISO UTC moment, without milliseconds. */
 export const nowIso = (now = new Date()) => now.toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -24,9 +24,9 @@ export const nowIso = (now = new Date()) => now.toISOString().replace(/\.\d{3}Z$
 export async function insertRecord(tx, record, row) {
   const parsed = RECORD_SCHEMAS[record].parse(row);
   const { columns, values } = wireToColumns(parsed);
-  const sqlValues = values.map((v) => (v !== null && typeof v === "object" ? JSON.stringify(v) : v));
+  const sqlValues = values.map(v => (v !== null && typeof v === "object" ? JSON.stringify(v) : v));
   const table = record.replace(/-/g, "_");
-  const cols = columns.map((c) => `"${c}"`).join(", ");
+  const cols = columns.map(c => `"${c}"`).join(", ");
   const marks = columns.map((_, i) => `$${i + 1}`).join(", ");
   await tx.query(`insert into ${table} (${cols}) values (${marks})`, sqlValues);
   return parsed;

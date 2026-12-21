@@ -32,8 +32,11 @@ export async function scratchDatabase() {
 }
 
 export async function putDoc(db, key, value) {
-  await db.query(`insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'test')
-    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`, [key, JSON.stringify(value)]);
+  await db.query(
+    `insert into app_state (key, value, updated_by) values ($1, $2::jsonb, 'test')
+    on conflict (key) do update set value = excluded.value, updated_at = now(), updated_by = excluded.updated_by`,
+    [key, JSON.stringify(value)]
+  );
 }
 export async function getDoc(db, key) {
   const { rows } = await db.query("select value, updated_at::text as at from app_state where key = $1", [key]);

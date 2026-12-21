@@ -13,15 +13,24 @@ const KIT = readFileSync(new URL("../../../public/app/_kit/connect-kit.js", impo
 async function openWindow(answer) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only", url: "http://127.0.0.1/" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method });
+    return { json: async () => answer };
+  };
   dom.window.eval(KIT);
   globalThis.document = dom.window.document;
   const mod = await import("./connect-window.js");
   const done = [];
-  const frame = dom.window.ConnectKit.open(mod, { kind: "company-logos", name: "site", state: { state: "not-connected" }, brand: {}, done: (a) => done.push(a) });
+  const frame = dom.window.ConnectKit.open(mod, {
+    kind: "company-logos",
+    name: "site",
+    state: { state: "not-connected" },
+    brand: {},
+    done: a => done.push(a)
+  });
   return { dom, doc: dom.window.document, calls, done, frame };
 }
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const settle = () => new Promise(r => setTimeout(r, 0));
 
 test("connected: the Test button calls the connector's own test path and the window answers connected", async () => {
   const w = await openWindow({ state: "connected" });

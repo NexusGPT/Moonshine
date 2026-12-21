@@ -18,58 +18,168 @@ import { test, expect, step } from "../lib/journey.mjs";
 
 /*LOC-BEGIN*/
 const LOC = {
-  sbNeed: ["css", '.side .o01cl-n:has-text("Data engineer")', "shell.js:104|the need line's title, as a person sees it", "home", true],
-  sbNeedN3: ["css", '.side .o01cl-n:has-text("Product analyst")', "shell.js:104|the need line's title, as a person sees it", "home", true],
-  calibrate: ["css", '[data-go="o01-criteria"]', "screen-need.js:314|data-go=\"o01-criteria\"", "need", true],
+  sbNeed: [
+    "css",
+    '.side .o01cl-n:has-text("Data engineer")',
+    "shell.js:104|the need line's title, as a person sees it",
+    "home",
+    true
+  ],
+  sbNeedN3: [
+    "css",
+    '.side .o01cl-n:has-text("Product analyst")',
+    "shell.js:104|the need line's title, as a person sees it",
+    "home",
+    true
+  ],
+  calibrate: ["css", '[data-go="o01-criteria"]', 'screen-need.js:314|data-go="o01-criteria"', "need", true],
   stop: ["css", "[data-s-stop]", "screen-criteria.js:889|data-s-stop", "criteria-round", true],
   confirmedLine: ["text", "Confirmed on", "screen-criteria.js:62|Confirmed on", "criteria-list", true],
   rowAny: ["css", "[data-cr-row]", "screen-criteria.js:561|data-cr-row", "criteria-list", true],
   rowMust: ["css", '[data-cr-row][data-type="must"]', "screen-criteria.js:561|data-type", "criteria-list", true],
   rowNice: ["css", '[data-cr-row][data-type="nice"]', "screen-criteria.js:561|data-type", "criteria-list", true],
-  rowWeight: ["css", "[data-cr-row] td.nr b", "screen-criteria.js:561|td class=\"nr\"", "criteria-list", true],
+  rowWeight: ["css", "[data-cr-row] td.nr b", 'screen-criteria.js:561|td class="nr"', "criteria-list", true],
   weightNote: ["css", "[data-cr-wnote]", "screen-criteria.js:66|data-cr-wnote", "criteria-list", true],
   detail: ["css", "[data-detail]", "screen-criteria.js:561|data-detail", "criteria-detail", true],
   edit: ["css", "[data-cr-edit]", "screen-criteria.js:561|data-cr-edit", "criteria-detail", true],
   addCriterion: ["css", "[data-cr-add]", "screen-criteria.js:176|data-cr-add", "criteria-list", true],
-  note: ["css", ".o01ya .mh .note", "screen-criteria.js:562|class=\"note\"", "criteria-saved", true],
+  note: ["css", ".o01ya .mh .note", 'screen-criteria.js:562|class="note"', "criteria-saved", true],
   win: ["css", "[data-cr-win]", "screen-criteria.js:557|data-cr-win", "criteria-window", true],
-  nameField: ["css", '[data-cr-win] [data-fid="name"]', "screen-criteria.js:535|data-fid=\"name\"", "criteria-window", true],
+  nameField: [
+    "css",
+    '[data-cr-win] [data-fid="name"]',
+    'screen-criteria.js:535|data-fid="name"',
+    "criteria-window",
+    true
+  ],
   scaleLine: ["css", "[data-cr-win] [data-cr-scale]", "screen-criteria.js:533|data-cr-scale", "criteria-window", true],
-  leastLine: ["css", "[data-cr-win] [data-cr-least]", "screen-criteria.js:533|data-cr-least", "criteria-window-must", true],
-  gateText: ["text", "no weight: it is a gate", "screen-criteria.js:353|no weight: it is a gate", "criteria-window-must", true],
+  leastLine: [
+    "css",
+    "[data-cr-win] [data-cr-least]",
+    "screen-criteria.js:533|data-cr-least",
+    "criteria-window-must",
+    true
+  ],
+  gateText: [
+    "text",
+    "no weight: it is a gate",
+    "screen-criteria.js:353|no weight: it is a gate",
+    "criteria-window-must",
+    true
+  ],
   tab: ["css", "[data-cr-win] .g5-tab", "screen-criteria.js:532|g5-tab", "criteria-window", true],
-  formula: ["css", '[data-cr-win] [data-live="formula"]', "screen-criteria.js:541|data-live=\"formula\"", "criteria-window", true],
+  formula: [
+    "css",
+    '[data-cr-win] [data-live="formula"]',
+    'screen-criteria.js:541|data-live="formula"',
+    "criteria-window",
+    true
+  ],
   close: ["css", '[data-cr-win] .ed-foot [data-a="close"]', "screen-criteria.js:398|ed-foot", "criteria-window", true],
   save: ["css", "[data-cr-win] [data-cr-save]", "screen-criteria.js:398|data-cr-save", "criteria-window", true],
-  keep: ["css", '[data-cr-win] [data-ch="keep"]', "screen-criteria.js:398|data-ch=\"keep\"", "criteria-window", true],
-  addPartJudged: ["css", '[data-cr-win] [data-a="addpart"][data-v="read"]', "screen-criteria.js:399|data-a=\"addpart\"", "criteria-window", true],
-  levelInput: ["css", '[data-cr-win] [data-in="lv"]', "screen-criteria.js:388|data-in=\"lv\"", "criteria-window-judged", true],
-  lvRemove: ["css", '[data-cr-win] [data-a="lvrm"]', "screen-criteria.js:388|data-a=\"lvrm\"", "criteria-window-judged", true],
-  levelAdd: ["css", '[data-cr-win] [data-a="lvadd"]', "screen-criteria.js:388|data-a=\"lvadd\"", "criteria-window-judged", true],
-  askField: ["css", '[data-cr-win] [data-in="ask"]', "screen-criteria.js:372|data-in=\"ask\"", "criteria-window-judged", true],
-  finder: ["css", '[data-cr-win] [data-fid="q"]', "screen-criteria.js:555|data-fid=\"q\"", "criteria-picker", true],
+  keep: ["css", '[data-cr-win] [data-ch="keep"]', 'screen-criteria.js:398|data-ch="keep"', "criteria-window", true],
+  addPartJudged: [
+    "css",
+    '[data-cr-win] [data-a="addpart"][data-v="read"]',
+    'screen-criteria.js:399|data-a="addpart"',
+    "criteria-window",
+    true
+  ],
+  levelInput: [
+    "css",
+    '[data-cr-win] [data-in="lv"]',
+    'screen-criteria.js:388|data-in="lv"',
+    "criteria-window-judged",
+    true
+  ],
+  lvRemove: [
+    "css",
+    '[data-cr-win] [data-a="lvrm"]',
+    'screen-criteria.js:388|data-a="lvrm"',
+    "criteria-window-judged",
+    true
+  ],
+  levelAdd: [
+    "css",
+    '[data-cr-win] [data-a="lvadd"]',
+    'screen-criteria.js:388|data-a="lvadd"',
+    "criteria-window-judged",
+    true
+  ],
+  askField: [
+    "css",
+    '[data-cr-win] [data-in="ask"]',
+    'screen-criteria.js:372|data-in="ask"',
+    "criteria-window-judged",
+    true
+  ],
+  finder: ["css", '[data-cr-win] [data-fid="q"]', 'screen-criteria.js:555|data-fid="q"', "criteria-picker", true],
   ownTop: ["css", "[data-cr-win] [data-owntop]", "screen-criteria.js:555|data-owntop", "criteria-picker", true],
-  savedCriterion: ["css", "[data-cr-win] [data-libadd]", "screen-criteria.js:553|data-libadd", "criteria-picker-saved", true],
-  savedWord: ["text", "Saved criteria, ready to reuse", "screen-criteria.js:553|Saved criteria, ready to reuse", "criteria-picker-saved", true],
+  savedCriterion: [
+    "css",
+    "[data-cr-win] [data-libadd]",
+    "screen-criteria.js:553|data-libadd",
+    "criteria-picker-saved",
+    true
+  ],
+  savedWord: [
+    "text",
+    "Saved criteria, ready to reuse",
+    "screen-criteria.js:553|Saved criteria, ready to reuse",
+    "criteria-picker-saved",
+    true
+  ],
   yours: ["css", "[data-cr-win] .o01cr-yours", "screen-criteria.js:269|o01cr-yours", "criteria-picker-saved", true],
-  templateYears: ["css", '[data-cr-win] [data-tpl="years"]', "screen-criteria.js:551|data-tpl", "criteria-picker", true],
+  templateYears: [
+    "css",
+    '[data-cr-win] [data-tpl="years"]',
+    "screen-criteria.js:551|data-tpl",
+    "criteria-picker",
+    true
+  ],
   templateRead: ["css", '[data-cr-win] [data-tpl="read"]', "screen-criteria.js:551|data-tpl", "criteria-picker", true],
-  genMark: ["css", "[data-cr-win] [data-cr-genmark]", "screen-criteria.js:497|data-cr-genmark", "criteria-sentence", true],
+  genMark: [
+    "css",
+    "[data-cr-win] [data-cr-genmark]",
+    "screen-criteria.js:497|data-cr-genmark",
+    "criteria-sentence",
+    true
+  ],
   pill: ["css", ".o01cr-smp", "screen-criteria.js:171|o01cr-smp", "criteria-added", true],
   confirm: ["css", "[data-cr-confirm]", "screen-criteria.js:62|data-cr-confirm", "criteria-unconfirmed", true],
-  noScoreLine: ["text", "No person of this need has a score yet.", "screen-criteria.js:62|No person of this need has a score yet.", "criteria-unconfirmed", true],
+  noScoreLine: [
+    "text",
+    "No person of this need has a score yet.",
+    "screen-criteria.js:62|No person of this need has a score yet.",
+    "criteria-unconfirmed",
+    true
+  ],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
-  peopleBack: ["css", '[data-go="o01-need"]', "screen-criteria.js:789|data-go=\"o01-need\"", "criteria-list", true],
+  peopleBack: ["css", '[data-go="o01-need"]', 'screen-criteria.js:789|data-go="o01-need"', "criteria-list", true],
   columnHead: ["css", '[data-t-sort^="c-"]', "screen-table.js:169|data-t-sort", "need-people", true],
-  rowRing: ["css", ".o01tb.ppl [data-t-row] .ring b", "journeys/seed-drives/drive-need.mjs:23|.ring b", "need-people", true],
+  rowRing: [
+    "css",
+    ".o01tb.ppl [data-t-row] .ring b",
+    "journeys/seed-drives/drive-need.mjs:23|.ring b",
+    "need-people",
+    true
+  ]
 };
 /*LOC-END*/
 
-const M = (t) => `J12: expected: ${t}`;
-const NEED = "Data engineer", CLIENT = "Brivane Group", N3NAME = "Product analyst", N3CLIENT = "Ibervane NV";
+const M = t => `J12: expected: ${t}`;
+const NEED = "Data engineer",
+  CLIENT = "Brivane Group",
+  N3NAME = "Product analyst",
+  N3CLIENT = "Ibervane NV";
 const QUESTION = "Has the person built data pipelines in production?";
-const SCALE = [[1, "One pipeline named, no detail (invented text)"], [3, "Pipelines built for one team (invented text)"],
-  [5, "Pipelines run in production for one team (invented text)"], [7, "Pipelines run in production for several teams (invented text)"], [10, "Owns the platform of pipelines of a company (invented text)"]];
+const SCALE = [
+  [1, "One pipeline named, no detail (invented text)"],
+  [3, "Pipelines built for one team (invented text)"],
+  [5, "Pipelines run in production for one team (invented text)"],
+  [7, "Pipelines run in production for several teams (invented text)"],
+  [10, "Owns the platform of pipelines of a company (invented text)"]
+];
 /* R1 on the need, as the page keeps a need's members (n.own, the signed-in one marked me: data.js:55, :463) */
 const R1OWN = { n: "Ilse Marvent", i: "IM", me: true };
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
@@ -77,24 +187,158 @@ const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 /** Plants the head of the journey (invented records). */
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
-  const n1 = ids.next(), n3 = ids.next();
-  const calc = (words, steps) => ({ kind: "calc", measure: "found", groups: [{ words }], steps: steps.map(([at, s]) => ({ at, s })) });
+  const n1 = ids.next(),
+    n3 = ids.next();
+  const calc = (words, steps) => ({
+    kind: "calc",
+    measure: "found",
+    groups: [{ words }],
+    steps: steps.map(([at, s]) => ({ at, s }))
+  });
   const judged = { kind: "read", secs: ["exp"], ask: QUESTION, levels: SCALE.map(([s, t]) => ({ s, t })) };
-  const crit = (id, name, w, must, part) => ({ id, name, must: !!must, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [] , rule: { parts: [part], gate: "all", mix: "avg", rules: [] } });
-  const need1 = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, own: [R1OWN], added: people.map((p) => p.id), critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
-    crit: [crit("m1", "Python in production", 0, true, { ...calc(["python"], [[0, 0], [1, 10]]), min: 1 }), crit("m2", "Works in Dutch", 0, true, { ...calc(["dutch"], [[0, 0], [1, 10]]), min: 1 }),
-      crit("c1", "Data pipelines", 50, false, judged), crit("c2", "Cloud platforms", 30, false, calc(["cloud", "aws"], [[0, 0], [1, 5], [2, 10]])), crit("c3", "Mentoring", 20, false, calc(["mentor", "coach"], [[0, 0], [1, 6], [2, 10]]))],
-    spec: { _mine: [{ id: "u0", mine: true, name: "Learns fast", def: "Picks up new tools quickly (invented definition)", assess: [], keys: [], must: false }] } };
-  const need3 = { id: n3, need: N3NAME, client: N3CLIENT, clientTeam: "Analytics", invented: true, own: [R1OWN], added: people.slice(6, 10).map((p) => p.id), critOK: null,
-    crit: [crit("m1", "Works with SQL daily", 0, true, { ...calc(["sql"], [[0, 0], [1, 10]]), min: 1 }), crit("c1", "Dashboards", 60, false, calc(["dashboard"], [[0, 0], [1, 10]])), crit("c2", "Stakeholders", 40, false, calc(["stakeholder"], [[0, 0], [1, 10]]))] };
+  const crit = (id, name, w, must, part) => ({
+    id,
+    name,
+    must: !!must,
+    w,
+    def: `${name} (invented definition)`,
+    assess: [`Read ${name} (invented rule)`],
+    keys: [],
+    rule: { parts: [part], gate: "all", mix: "avg", rules: [] }
+  });
+  const need1 = {
+    id: n1,
+    need: NEED,
+    client: CLIENT,
+    clientTeam: "Data platform",
+    invented: true,
+    own: [R1OWN],
+    added: people.map(p => p.id),
+    critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
+    crit: [
+      crit("m1", "Python in production", 0, true, {
+        ...calc(
+          ["python"],
+          [
+            [0, 0],
+            [1, 10]
+          ]
+        ),
+        min: 1
+      }),
+      crit("m2", "Works in Dutch", 0, true, {
+        ...calc(
+          ["dutch"],
+          [
+            [0, 0],
+            [1, 10]
+          ]
+        ),
+        min: 1
+      }),
+      crit("c1", "Data pipelines", 50, false, judged),
+      crit(
+        "c2",
+        "Cloud platforms",
+        30,
+        false,
+        calc(
+          ["cloud", "aws"],
+          [
+            [0, 0],
+            [1, 5],
+            [2, 10]
+          ]
+        )
+      ),
+      crit(
+        "c3",
+        "Mentoring",
+        20,
+        false,
+        calc(
+          ["mentor", "coach"],
+          [
+            [0, 0],
+            [1, 6],
+            [2, 10]
+          ]
+        )
+      )
+    ],
+    spec: {
+      _mine: [
+        {
+          id: "u0",
+          mine: true,
+          name: "Learns fast",
+          def: "Picks up new tools quickly (invented definition)",
+          assess: [],
+          keys: [],
+          must: false
+        }
+      ]
+    }
+  };
+  const need3 = {
+    id: n3,
+    need: N3NAME,
+    client: N3CLIENT,
+    clientTeam: "Analytics",
+    invented: true,
+    own: [R1OWN],
+    added: people.slice(6, 10).map(p => p.id),
+    critOK: null,
+    crit: [
+      crit("m1", "Works with SQL daily", 0, true, {
+        ...calc(
+          ["sql"],
+          [
+            [0, 0],
+            [1, 10]
+          ]
+        ),
+        min: 1
+      }),
+      crit(
+        "c1",
+        "Dashboards",
+        60,
+        false,
+        calc(
+          ["dashboard"],
+          [
+            [0, 0],
+            [1, 10]
+          ]
+        )
+      ),
+      crit(
+        "c2",
+        "Stakeholders",
+        40,
+        false,
+        calc(
+          ["stakeholder"],
+          [
+            [0, 0],
+            [1, 10]
+          ]
+        )
+      )
+    ]
+  };
   await plant.doc("x.needs", await plant.criteria([need1, need3])); // the criteria where the page's writer stores them
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, email: p.email, score: SCORES[i], stage: "Sourced" })) });
+  await plant.data({
+    invented: true,
+    people: people.map((p, i) => ({ id: p.id, name: p.name, email: p.email, score: SCORES[i], stage: "Sourced" }))
+  });
   return { n1, n3, people };
 }
 
 test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
-  const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
+  const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
   /** The entry a person has today to the criteria list of a need: the need in the side bar (its client's group opened
       with the arrow when it is closed, shell.js:179), "Calibrate", then "Stop" when the 10 choices open. */
   const reachList = async (sbKey, msg) => {
@@ -105,7 +349,8 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await L(sbKey).click();
     await expect(L("calibrate").first(), msg).toBeVisible();
     await L("calibrate").first().click();
-    if (sbKey !== "sbNeedN3") { // the 10 choices open only on a need whose criteria are confirmed (screen-need.js:440)
+    if (sbKey !== "sbNeedN3") {
+      // the 10 choices open only on a need whose criteria are confirmed (screen-need.js:440)
       await expect(L("stop"), msg).toBeVisible();
       await L("stop").click();
     }
@@ -121,11 +366,28 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
   };
   /** Waits until the page's store has written every change it holds (store.js groups the writes 0.4 s after the last change). */
   const written = () => page.evaluate(() => window.AppStore.flush());
-  const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
   /** The documents that hold the criteria of the needs (docs/DATA-MAP.md): the needs, the criteria's texts and their rules. */
-  const criteriaDocs = async () => ({ needs: await stored("x.needs"), spec: await stored("x.spec"), rules: await stored("x.rules") });
-  const deepFind = (doc, test2) => { const out = []; const walk = (o) => { if (o && typeof o === "object") { if (test2(o)) out.push(o); Object.values(o).forEach(walk); } }; walk(doc); return out; };
-  const levelsOf = (doc, text) => deepFind(doc, (o) => Array.isArray(o.levels) && o.levels.some((l) => l && l.t === text)).map((o) => o.levels.map((l) => l.s).sort((a, b) => a - b));
+  const criteriaDocs = async () => ({
+    needs: await stored("x.needs"),
+    spec: await stored("x.spec"),
+    rules: await stored("x.rules")
+  });
+  const deepFind = (doc, test2) => {
+    const out = [];
+    const walk = o => {
+      if (o && typeof o === "object") {
+        if (test2(o)) out.push(o);
+        Object.values(o).forEach(walk);
+      }
+    };
+    walk(doc);
+    return out;
+  };
+  const levelsOf = (doc, text) =>
+    deepFind(doc, o => Array.isArray(o.levels) && o.levels.some(l => l && l.t === text)).map(o =>
+      o.levels.map(l => l.s).sort((a, b) => a - b)
+    );
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
@@ -135,9 +397,13 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await reachList("sbNeed", m);
     await expect(L("rowMust"), m).toHaveCount(2);
     await expect(L("rowNice"), m).toHaveCount(3);
-    for (const name of ["Python in production", "Works in Dutch", "Data pipelines", "Cloud platforms", "Mentoring"]) await expect(page.getByText(name).first(), m).toBeVisible();
+    for (const name of ["Python in production", "Works in Dutch", "Data pipelines", "Cloud platforms", "Mentoring"])
+      await expect(page.getByText(name).first(), m).toBeVisible();
     const weights = (await L("rowWeight").allInnerTexts()).map(Number);
-    expect(weights.reduce((a, b) => a + b, 0), m).toBe(100);
+    expect(
+      weights.reduce((a, b) => a + b, 0),
+      m
+    ).toBe(100);
     await expect(L("weightNote"), m).toHaveCount(0);
     await expect(L("confirmedLine"), m).toBeVisible();
     await expect(L("win"), m).toHaveCount(0); // absent before the act
@@ -164,9 +430,9 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await openWindow("Data pipelines", m);
     await L("tab").filter({ hasText: "Judged" }).click();
     await expect(L("levelInput"), m).toHaveCount(5);
-    const numbers = await L("levelInput").evaluateAll((els) => els.map((e) => Number(e.dataset.j)));
+    const numbers = await L("levelInput").evaluateAll(els => els.map(e => Number(e.dataset.j)));
     expect(numbers, m).toEqual(SCALE.map(([n]) => n));
-    expect(await L("levelInput").evaluateAll((els) => els.map((e) => e.value)), m).toEqual(SCALE.map(([, t]) => t));
+    expect(await L("levelInput").evaluateAll(els => els.map(e => e.value)), m).toEqual(SCALE.map(([, t]) => t));
     await expect(L("lvRemove"), m).toHaveCount(3); // 1 and 10 have no remove control
     await expect(L("levelAdd"), m).toHaveText(["2", "4", "6", "8", "9"]); // the free numbers
   });
@@ -178,7 +444,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("levelInput"), m).toHaveCount(6);
     await page.locator('[data-cr-win] [data-in="lv"][data-j="8"]').fill("Has run pipelines for several teams");
     await page.locator('[data-cr-win] [data-a="lvrm"][data-v="3"]').click(); // remove level 3
-    expect(await L("levelInput").evaluateAll((els) => els.map((e) => Number(e.dataset.j))), m).toEqual([1, 5, 7, 8, 10]);
+    expect(await L("levelInput").evaluateAll(els => els.map(e => Number(e.dataset.j))), m).toEqual([1, 5, 7, 8, 10]);
     await L("save").click();
     await expect(L("win"), m).toHaveCount(0);
     await expect(L("note"), m).toContainText("Data pipelines");
@@ -188,9 +454,12 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await reachList("sbNeed", m);
     await openWindow("Data pipelines", m);
     await L("tab").filter({ hasText: "Judged" }).click();
-    expect(await L("levelInput").evaluateAll((els) => els.map((e) => Number(e.dataset.j))), m).toEqual([1, 5, 7, 8, 10]);
+    expect(await L("levelInput").evaluateAll(els => els.map(e => Number(e.dataset.j))), m).toEqual([1, 5, 7, 8, 10]);
     const doc = await criteriaDocs(); // data home: the need's rules in x.rules, level 8 with its text
-    expect(levelsOf(doc, "Has run pipelines for several teams").some((s) => s.join(",") === "1,5,7,8,10"), m).toBe(true);
+    expect(
+      levelsOf(doc, "Has run pipelines for several teams").some(s => s.join(",") === "1,5,7,8,10"),
+      m
+    ).toBe(true);
     await L("close").click();
   });
 
@@ -252,8 +521,11 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("savedCriterion").filter({ hasText: "Explains clearly" }).locator(".o01cr-yours"), m).toBeVisible();
     await page.keyboard.press("Escape");
     const doc = await criteriaDocs(); // data home: the spec (_mine, _add) in x.spec; level 6 with its text in x.rules
-    expect(deepFind(doc, (o) => o.name === "Explains clearly" && o.mine === true).length, m).toBeGreaterThan(0);
-    expect(levelsOf(doc, "Explains a design to a client alone").some((s) => s.includes(6)), m).toBe(true);
+    expect(deepFind(doc, o => o.name === "Explains clearly" && o.mine === true).length, m).toBeGreaterThan(0);
+    expect(
+      levelsOf(doc, "Explains a design to a client alone").some(s => s.includes(6)),
+      m
+    ).toBe(true);
   });
 
   await step("J12#9", async () => {
@@ -283,7 +555,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     await expect(L("columnHead").filter({ hasText: "Explains clearly" }), m).toBeVisible(); // the same name as in the list
     await written();
     const doc = await criteriaDocs(); // the criterion of the need in x.spec._add
-    const added = deepFind(doc, (o) => o.name === "Explains clearly" && typeof o.id === "string" && o.mine !== true);
+    const added = deepFind(doc, o => o.name === "Explains clearly" && typeof o.id === "string" && o.mine !== true);
     expect(added.length, m).toBeGreaterThan(0);
     expect(JSON.stringify(await stored("data")), m).toContain(added[0].id); // data home: the readings under the new criterion (people[].judged)
   });
@@ -304,7 +576,7 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant }) => {
     expect(JSON.stringify(doc), m).toContain("Ilse Marvent");
     /* N3 itself carries the confirmation; its criteria are computed ones, so the scores are computed on the page and no
        reading of a judged part is written (screen-criteria.js:1062, data.js:465) */
-    const n3 = deepFind(doc, (o) => o.id === head.n3 && o.need === N3NAME)[0];
+    const n3 = deepFind(doc, o => o.id === head.n3 && o.need === N3NAME)[0];
     expect(n3?.critOK?.by, m).toBe("Ilse Marvent");
     expect(Number.isNaN(Date.parse(n3?.critOK?.at ?? "")), m).toBe(false);
   });

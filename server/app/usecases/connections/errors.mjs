@@ -20,7 +20,11 @@ export function apiErrorOf(err) {
     return { code: err.code, message: err.message, field: err.field ?? null };
   }
   if (err?.name === "ConnectorError") {
-    return { code: ["invalid", "refused", "not-found"].includes(err.code) ? err.code : "unavailable", message: ERROR_CODES[err.code] ?? ERROR_CODES.unavailable, field: null };
+    return {
+      code: ["invalid", "refused", "not-found"].includes(err.code) ? err.code : "unavailable",
+      message: ERROR_CODES[err.code] ?? ERROR_CODES.unavailable,
+      field: null
+    };
   }
   return null;
 }

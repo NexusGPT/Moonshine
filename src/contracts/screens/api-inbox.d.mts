@@ -1593,4 +1593,4 @@ export const candidateConversationReadSchema: z.ZodObject<{
         }, z.core.$strict>;
     }, z.core.$strict>;
 }, z.core.$strict>;
-import { z } from 'zod';
+import { z } from "zod";

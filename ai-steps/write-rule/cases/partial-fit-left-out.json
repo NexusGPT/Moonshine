@@ -19,16 +19,10 @@
               "kind": "calc",
               "measure": "flag",
               "key": null,
-              "secs": [
-                "loc"
-              ],
+              "secs": ["loc"],
               "groups": [
                 {
-                  "words": [
-                    "antwerp",
-                    "antwerpen",
-                    "anvers"
-                  ],
+                  "words": ["antwerp", "antwerpen", "anvers"],
                   "not": null
                 }
               ],

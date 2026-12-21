@@ -38,9 +38,15 @@ test("a known person: their member row, team and role, from one statement", asyn
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(r.body, {
     member: { id: "member-zz-ada", nexusIdentity: "nx-user-ada", name: "Ada Quillfeather", unit: null, sample: true },
-    team: { id: "team-zz-harbour", name: "Team Zz Harbour", entityId: "entity-zz", partnerId: "member-zz-pia", sample: true },
+    team: {
+      id: "team-zz-harbour",
+      name: "Team Zz Harbour",
+      entityId: "entity-zz",
+      partnerId: "member-zz-pia",
+      sample: true
+    },
     role: "member",
-    access: "member",
+    access: "member"
   });
   assert.equal(r.headers.get("x-app-sql"), "1");
 });
@@ -93,13 +99,21 @@ test("no route answers without an identity: no header, app-token, public, empty 
     ["session with a blank id", edge("   ", "session")],
     ["an id under a via that is not session", edge("nx-user-ada", "app-token")],
     ["an unknown via", edge("nx-user-ada", "Session")],
-    ["the twin header off the twin", { "x-app-test-person": "nx-user-ada" }],
+    ["the twin header off the twin", { "x-app-test-person": "nx-user-ada" }]
   ];
   for (const [name, headers] of cases) {
-    for (const [method, p] of [["GET", PROBE], ["POST", MEMBER_ACTION], ["POST", PARTNER_ACTION]]) {
+    for (const [method, p] of [
+      ["GET", PROBE],
+      ["POST", MEMBER_ACTION],
+      ["POST", PARTNER_ACTION]
+    ]) {
       const r = await call(app.base, method, p, { headers });
       assert.equal(r.status, 401, `${name} ${method} ${p}: ${JSON.stringify(r.body)}`);
-      assert.deepEqual(r.body, { error: { code: "unauthenticated", message: "sign in with Nexus to use Moonshine", field: null } }, name);
+      assert.deepEqual(
+        r.body,
+        { error: { code: "unauthenticated", message: "sign in with Nexus to use Moonshine", field: null } },
+        name
+      );
       assert.equal(r.headers.get("x-app-sql"), "0", `${name}: no statement without an identity`);
     }
   }
@@ -129,7 +143,13 @@ test("a person on first sign-in passes no role check", async () => {
 });
 
 test("resolvePerson: the member id, or null", async () => {
-  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("nx-user-ada") })).body, { personId: "member-zz-ada" });
-  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("nx-user-new") })).body, { personId: null });
-  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("", "app-token") })).body, { personId: null });
+  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("nx-user-ada") })).body, {
+    personId: "member-zz-ada"
+  });
+  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("nx-user-new") })).body, {
+    personId: null
+  });
+  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: edge("", "app-token") })).body, {
+    personId: null
+  });
 });

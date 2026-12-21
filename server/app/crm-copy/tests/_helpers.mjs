@@ -1,7 +1,13 @@
 /* Shared pieces of the tests of the import engine (the file name starts with "_": not a test file). */
 
 export const OBJECTS = ["company", "contact", "opportunity", "candidate", "resource", "positioning", "action"];
-export const TABLE = { company: "crm_company", contact: "crm_contact", opportunity: "crm_opportunity", positioning: "crm_positioning", action: "crm_action" };
+export const TABLE = {
+  company: "crm_company",
+  contact: "crm_contact",
+  opportunity: "crm_opportunity",
+  positioning: "crm_positioning",
+  action: "crm_action"
+};
 
 /** The lines of the copy not marked removed, per object (the same shape as `counts` of GET /api/v3/crm-sync). */
 export async function copyCounts(db) {
@@ -12,7 +18,7 @@ export async function copyCounts(db) {
     union all select kind, count(*) from crm_person where removed_at is null group by kind
     union all select 'positioning', count(*) from crm_positioning where removed_at is null
     union all select 'action', count(*) from crm_action where removed_at is null`);
-  const out = Object.fromEntries(OBJECTS.map((o) => [o, 0]));
+  const out = Object.fromEntries(OBJECTS.map(o => [o, 0]));
   for (const r of rows) out[r.object] = Number(r.n);
   return out;
 }
@@ -23,14 +29,25 @@ export async function tableText(db, table) {
   return rows[0].text ?? "";
 }
 
-export const ALL_TABLES = ["crm_company", "crm_contact", "crm_opportunity", "crm_person", "crm_positioning", "crm_action", "crm_sync_run", "crm_sync_error"];
+export const ALL_TABLES = [
+  "crm_company",
+  "crm_contact",
+  "crm_opportunity",
+  "crm_person",
+  "crm_positioning",
+  "crm_action",
+  "crm_sync_run",
+  "crm_sync_error"
+];
 
 /**
  * A clock that waits no real time: sleep(ms) resolves when the clock reaches its time, and the clock jumps to the earliest waiting
  * time as soon as Node has nothing else ready to run (setImmediate). Timers resolve in time order; the clock never goes back.
  */
 export function virtualClock(startMs = Date.parse("2026-12-06T09:00:00Z")) {
-  let t = startMs, seq = 0, scheduled = false;
+  let t = startMs,
+    seq = 0,
+    scheduled = false;
   const timers = [];
   const fire = () => {
     scheduled = false;
@@ -40,16 +57,27 @@ export function virtualClock(startMs = Date.parse("2026-12-06T09:00:00Z")) {
     while (timers.length && timers[0].at <= t) timers.shift().resolve();
     if (timers.length) schedule();
   };
-  const schedule = () => { if (!scheduled) { scheduled = true; setImmediate(fire); } };
+  const schedule = () => {
+    if (!scheduled) {
+      scheduled = true;
+      setImmediate(fire);
+    }
+  };
   return {
     now: () => t,
     /** Moves the clock forward (a test's "the next day"). */
-    advance: (ms) => { t += ms; },
-    sleep: (ms) => new Promise((resolve) => {
-      if (!(ms > 0)) { setImmediate(resolve); return; }
-      timers.push({ at: t + ms, seq: seq++, resolve });
-      schedule();
-    }),
+    advance: ms => {
+      t += ms;
+    },
+    sleep: ms =>
+      new Promise(resolve => {
+        if (!(ms > 0)) {
+          setImmediate(resolve);
+          return;
+        }
+        timers.push({ at: t + ms, seq: seq++, resolve });
+        schedule();
+      })
   };
 }
 
@@ -58,7 +86,14 @@ export function virtualClock(startMs = Date.parse("2026-12-06T09:00:00Z")) {
 export function engineOf(createSyncEngine, db, fake, env = {}, clock = fake.clock ?? virtualClock()) {
   fake.clock = clock;
   if (typeof fake.useClock === "function") fake.useClock(clock);
-  return createSyncEngine({ db, execute: fake.execute, env: { CRM_SYNC_PARALLEL: "6", ...env }, retryWaitMs: 0, now: clock.now, sleep: clock.sleep });
+  return createSyncEngine({
+    db,
+    execute: fake.execute,
+    env: { CRM_SYNC_PARALLEL: "6", ...env },
+    retryWaitMs: 0,
+    now: clock.now,
+    sleep: clock.sleep
+  });
 }
 
 /** One whole run, started and driven to its end in the test's own flow. */

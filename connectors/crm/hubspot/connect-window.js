@@ -2,9 +2,14 @@
    With no key the connector answers from its recorded invented replies; a key is the access token of a HubSpot private app,
    tested with one read of a contact. ctx: { state, brand, call(path, body), done(answer) }. */
 export default function mount(kit, ctx) {
-  const frame = kit.frame({ title: "Connect HubSpot", brand: ctx.brand, onClose: () => ctx.done({ result: "closed" }) });
+  const frame = kit.frame({
+    title: "Connect HubSpot",
+    brand: ctx.brand,
+    onClose: () => ctx.done({ result: "closed" })
+  });
   const words = document.createElement("p");
-  words.textContent = "Without a key, HubSpot answers from recorded invented replies and nothing leaves this machine. Type the access token of a HubSpot private app with read scopes to use your HubSpot.";
+  words.textContent =
+    "Without a key, HubSpot answers from recorded invented replies and nothing leaves this machine. Type the access token of a HubSpot private app with read scopes to use your HubSpot.";
   const key = kit.keyBox({ label: "Private app access token", last4: ctx.state.last4 });
   const line = kit.stateLine(ctx.state.state);
   const test = kit.testButton(async () => {

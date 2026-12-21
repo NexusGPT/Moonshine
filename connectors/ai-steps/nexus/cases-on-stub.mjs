@@ -15,13 +15,20 @@ import { taskVar } from "./client.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const step = process.argv[2];
-if (!step) { console.log("usage: node connectors/ai-steps/nexus/cases-on-stub.mjs <step>"); process.exit(2); }
+if (!step) {
+  console.log("usage: node connectors/ai-steps/nexus/cases-on-stub.mjs <step>");
+  process.exit(2);
+}
 
 const id = `task-${step}`;
 const api = await startTaskApiStub({ answers: { [id]: readStep(step).cases[0]?.expected ?? {} } });
 const env = { ...process.env, NEXUS_BASE_URL: api.url, NEXUS_API_KEY: "invented-stand-in-key", [taskVar(step)]: id };
-const code = await new Promise((resolve) => {
-  const p = spawn(process.execPath, [path.join(ROOT, "scripts/cases.mjs"), step, "--runner", "nexus"], { cwd: ROOT, env, stdio: "inherit" });
+const code = await new Promise(resolve => {
+  const p = spawn(process.execPath, [path.join(ROOT, "scripts/cases.mjs"), step, "--runner", "nexus"], {
+    cwd: ROOT,
+    env,
+    stdio: "inherit"
+  });
   p.on("close", resolve);
 });
 await api.close();

@@ -9,12 +9,18 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const run = (...args) => { const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" }); return { code: r.status, out: (r.stdout + r.stderr).trim() }; };
+const run = (...args) => {
+  const r = spawnSync(process.execPath, args, { cwd: ROOT, encoding: "utf8" });
+  return { code: r.status, out: (r.stdout + r.stderr).trim() };
+};
 
 test("check-invented: the planted record's name is not in the list: exit 1 naming it", () => {
   const r = run("scripts/check-invented.mjs", "scripts/fixtures/check-invented/planted-name");
   assert.equal(r.code, 1);
-  assert.equal(r.out, "scripts/fixtures/check-invented/planted-name/record.json: person.name = Zorvanth Pellucid is not in sample/invented-names.json");
+  assert.equal(
+    r.out,
+    "scripts/fixtures/check-invented/planted-name/record.json: person.name = Zorvanth Pellucid is not in sample/invented-names.json"
+  );
 });
 
 test("check-invented: sample/ holds only invented names: exit 0", () => {
@@ -35,10 +41,16 @@ test("the roster: 10 invented people, each from the list, each e-mail on example
 });
 
 /* a public copy holds neither docs/verify nor docs/surfaces: no index to check there */
-test("verify-index: each index lists every .md of its folder, and --check finds them up to date", { skip: !existsSync(path.join(ROOT, "docs/verify")) }, () => {
-  assert.equal(run("scripts/verify-index.mjs", "--check").code, 0, "the indexes are up to date (--check writes nothing, so no other test sees a file change)");
+test("verify-index: each index lists every .md of its folder, and --check finds them up to date", {
+  skip: !existsSync(path.join(ROOT, "docs/verify"))
+}, () => {
+  assert.equal(
+    run("scripts/verify-index.mjs", "--check").code,
+    0,
+    "the indexes are up to date (--check writes nothing, so no other test sees a file change)"
+  );
   for (const folder of ["docs/verify", "docs/surfaces"]) {
-    const files = readdirSync(path.join(ROOT, folder)).filter((f) => f.endsWith(".md") && f !== "INDEX.md");
+    const files = readdirSync(path.join(ROOT, folder)).filter(f => f.endsWith(".md") && f !== "INDEX.md");
     const index = readFileSync(path.join(ROOT, folder, "INDEX.md"), "utf8");
     for (const f of files) assert.ok(index.includes(`- [${f}](${f}): `), `${folder}/INDEX.md lists ${f}`);
   }

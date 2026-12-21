@@ -18,7 +18,7 @@ export function actionRoute(action, run) {
   return {
     method: "POST",
     path: actionApiFor(action),
-    handler: async (ctx) => {
+    handler: async ctx => {
       const me = await requireRole(ctx, "member");
       if (!me) return undefined;
       const parsed = parseActionInput(action, await ctx.readJson());
@@ -48,8 +48,9 @@ export function actionRoute(action, run) {
       }
       const result = { ok: true, action, at, changes: out.changes, undoId: null, screens: [...screens] };
       const checked = actionResultSchema.safeParse(result);
-      if (!checked.success) throw new Error(`${action} result breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`);
+      if (!checked.success)
+        throw new Error(`${action} result breaks its contract: ${JSON.stringify(checked.error.issues.slice(0, 3))}`);
       return result;
-    },
+    }
   };
 }

@@ -33,33 +33,55 @@ export async function scratch(_tag, opts = {}) {
   if (!/^app_found_scratch_[0-9]+_[0-9]+$/.test(name)) throw new Error("bad scratch name");
   const admin = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
   await admin.connect();
-  try { await admin.query(`drop database if exists ${name} with (force)`); await admin.query(`create database ${name}`); } finally { await admin.end(); }
+  try {
+    await admin.query(`drop database if exists ${name} with (force)`);
+    await admin.query(`create database ${name}`);
+  } finally {
+    await admin.end();
+  }
   const url = `postgres://${HOST}/${name}`;
   const db = new pg.Client({ connectionString: url });
   await db.connect();
-  if (opts.app !== false) { await db.query(STATE_SQL); await db.query(CRM_COPY_SQL); }
+  if (opts.app !== false) {
+    await db.query(STATE_SQL);
+    await db.query(CRM_COPY_SQL);
+  }
   if (opts.found !== false) await ensureFoundSchema(db);
   return {
-    url, db, name,
+    url,
+    db,
+    name,
     async drop() {
       await db.end();
       const a = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
       await a.connect();
-      try { await a.query(`drop database if exists ${name} with (force)`); } finally { await a.end(); }
-    },
+      try {
+        await a.query(`drop database if exists ${name} with (force)`);
+      } finally {
+        await a.end();
+      }
+    }
   };
 }
 
 /** Every row of the two tables, as text, in order (to compare a state before and after). */
 export async function storeSnapshot(db) {
-  const a = await db.query(`select to_jsonb(f) - 'search_text' as r, search_text::text as t from found_person f order by key`);
+  const a = await db.query(
+    `select to_jsonb(f) - 'search_text' as r, search_text::text as t from found_person f order by key`
+  );
   const b = await db.query("select to_jsonb(s) as r from found_person_source s order by person_key, run_id");
   return JSON.stringify([a.rows, b.rows]);
 }
 
 /** A db wrapper that counts the statements sent. */
 export function counting(db) {
-  const w = { n: 0, query: (...a) => { w.n += 1; return db.query(...a); } };
+  const w = {
+    n: 0,
+    query: (...a) => {
+      w.n += 1;
+      return db.query(...a);
+    }
+  };
   return w;
 }
 
@@ -67,19 +89,59 @@ export function counting(db) {
 export const PIC = "https://media.licdn.example/dms/image/zz-invented-picture.jpg";
 /** A People Data Labs record holding a gender, a birth date, a birth year and a picture address. */
 export const pdlRecord = (n, o = {}) => ({
-  id: `pdlid-${n}`, full_name: `zorvan quillet${n}`, first_name: "zorvan", last_name: `quillet${n}`, job_title: "data platform engineer",
-  job_company_name: "invented works", linkedin_url: `linkedin.com/in/zorvan-quillet-${n}`, skills: ["kafka", "dbt"], summary: "Builds invented pipelines.",
-  experience: [{ title: { name: "data engineer" }, company: { name: "invented works" }, start_date: "2019-01", end_date: null, summary: "Invented work." }],
-  sex: "female", birth_year: 1987, birth_date: "1987-03-14", profile_pic_url: PIC, work_email: `zq${n}@invented.example`,
-  location_name: "ghent, flanders, belgium", ...o,
+  id: `pdlid-${n}`,
+  full_name: `zorvan quillet${n}`,
+  first_name: "zorvan",
+  last_name: `quillet${n}`,
+  job_title: "data platform engineer",
+  job_company_name: "invented works",
+  linkedin_url: `linkedin.com/in/zorvan-quillet-${n}`,
+  skills: ["kafka", "dbt"],
+  summary: "Builds invented pipelines.",
+  experience: [
+    {
+      title: { name: "data engineer" },
+      company: { name: "invented works" },
+      start_date: "2019-01",
+      end_date: null,
+      summary: "Invented work."
+    }
+  ],
+  sex: "female",
+  birth_year: 1987,
+  birth_date: "1987-03-14",
+  profile_pic_url: PIC,
+  work_email: `zq${n}@invented.example`,
+  location_name: "ghent, flanders, belgium",
+  ...o
 });
 /** A renidly search row (lite). */
 export const renidlyRow = (n, o = {}) => ({
-  id: `rn-${n}`, handle: `Vellis-Ardon-${n}`, first_name: "Vellis", last_name: `Ardon${n}`, headline: "Invented cloud architect", summary: "Designs invented clouds.",
-  geo: { full: "Leuven, Belgium", city: "Leuven", country: "Belgium", countryCode: "be" }, profile_pictures: { small: PIC }, languages: [{ name: "Dutch", proficiency: "native" }], ...o,
+  id: `rn-${n}`,
+  handle: `Vellis-Ardon-${n}`,
+  first_name: "Vellis",
+  last_name: `Ardon${n}`,
+  headline: "Invented cloud architect",
+  summary: "Designs invented clouds.",
+  geo: { full: "Leuven, Belgium", city: "Leuven", country: "Belgium", countryCode: "be" },
+  profile_pictures: { small: PIC },
+  languages: [{ name: "Dutch", proficiency: "native" }],
+  ...o
 });
 /** A renidly full record. */
 export const renidlyFull = (n, o = {}) => ({
-  ...renidlyRow(n), full_positions: [{ title: "Cloud architect", organization_name: "Invented Cloud", organization_logo: PIC, is_current: true, start: { year: 2020, month: 2 }, description: "Invented migrations." }],
-  education: [{ school_name: "Invented School", degree: "MSc" }], skills: [{ name: "terraform" }], ...o,
+  ...renidlyRow(n),
+  full_positions: [
+    {
+      title: "Cloud architect",
+      organization_name: "Invented Cloud",
+      organization_logo: PIC,
+      is_current: true,
+      start: { year: 2020, month: 2 },
+      description: "Invented migrations."
+    }
+  ],
+  education: [{ school_name: "Invented School", degree: "MSc" }],
+  skills: [{ name: "terraform" }],
+  ...o
 });

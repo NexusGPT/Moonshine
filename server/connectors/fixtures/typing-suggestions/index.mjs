@@ -4,5 +4,7 @@ const WORDS = ["Planner", "Planning engineer", "Project planner", "Site engineer
 export default {
   label: "Fixture typing suggestions",
   connect: { test: async () => ({ state: "connected" }) },
-  suggest: async ({ text }) => ({ suggestions: WORDS.filter((w) => w.toLowerCase().includes(String(text).toLowerCase())).slice(0, 10) }),
+  suggest: async ({ text }) => ({
+    suggestions: WORDS.filter(w => w.toLowerCase().includes(String(text).toLowerCase())).slice(0, 10)
+  })
 };

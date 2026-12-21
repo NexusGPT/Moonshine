@@ -11,4 +11,4 @@ export const TEST_SERVER = `${url.protocol}//${who}${url.host}`;
 export const TEST_HOST = `${who}${url.host}`;
 
 /** The address of one database on the test server. */
-export const testDatabaseUrl = (name) => `${TEST_SERVER}/${name}`;
+export const testDatabaseUrl = name => `${TEST_SERVER}/${name}`;

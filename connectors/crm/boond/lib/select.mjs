@@ -26,12 +26,16 @@ export const wiredCrmExecute = () => wiredExecute;
 
 /** "sample" | "real". */
 export function crmMode(env = process.env) {
-  const raw = String(env[CRM_MODE_VAR] ?? "").trim().toLowerCase();
+  const raw = String(env[CRM_MODE_VAR] ?? "")
+    .trim()
+    .toLowerCase();
   if (raw === "") return "sample";
   if (MODES.includes(raw)) return /** @type {'sample'|'real'} */ (raw);
   if (!warned.has(raw)) {
     warned.add(raw);
-    console.error(`[crm] ${CRM_MODE_VAR} must be "sample" or "real"; it is something else, so the sample adapter is used`);
+    console.error(
+      `[crm] ${CRM_MODE_VAR} must be "sample" or "real"; it is something else, so the sample adapter is used`
+    );
   }
   return "sample";
 }
@@ -59,7 +63,9 @@ export function createCrmPort({ db, env = process.env, now, execute } = {}) {
       now: now ?? (() => new Date()),
       writes: env.CRM_WRITES === "1",
       units: unitsFrom(env),
-      findNeed: db ? async (needId) => (await db.query("select id from need where id = $1", [needId])).rows[0] ?? null : undefined,
+      findNeed: db
+        ? async needId => (await db.query("select id from need where id = $1", [needId])).rows[0] ?? null
+        : undefined
     });
   }
   return createCrmSampleAdapter({ db: /** @type {any} */ (db), now });

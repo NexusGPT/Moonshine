@@ -12,29 +12,63 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../../../../server/app/router.mjs")).href);
 const U = await import(pathToFileURL(path.join(here, "unipile.mjs")).href);
 const ENV = [U.BASE_VAR, U.KEY_FILE_VAR, U.KEY_VAR, U.REDIRECT_VAR];
-const saved = {}, bodies = [];
+const saved = {},
+  bodies = [];
 const realFetch = globalThis.fetch;
 let server, base;
 before(async () => {
   for (const k of ENV) saved[k] = process.env[k];
-  server = http.createServer((req, res) => { let t = ""; req.on("data", (c) => { t += c; }); req.on("end", () => { bodies.push(JSON.parse(t || "{}")); res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ object: "HostedAuthLink", link: "https://invented.invalid/unipile.com/link" })); }); });
-  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  server = http.createServer((req, res) => {
+    let t = "";
+    req.on("data", c => {
+      t += c;
+    });
+    req.on("end", () => {
+      bodies.push(JSON.parse(t || "{}"));
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ object: "HostedAuthLink", link: "https://invented.invalid/unipile.com/link" }));
+    });
+  });
+  await new Promise(ok => server.listen(0, "127.0.0.1", ok));
   base = `http://127.0.0.1:${server.address().port}/v2`;
 });
-after(async () => { for (const [k, v] of Object.entries(saved)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } await new Promise((ok) => server.close(ok)); });
-beforeEach(() => {
-  bodies.length = 0; for (const k of ENV) delete process.env[k];
-  process.env[U.BASE_VAR] = base; process.env[U.KEY_FILE_VAR] = path.join(here, "no-such-unipile-key-file"); process.env[U.KEY_VAR] = "invented-unipile-key-0001";
-  globalThis.fetch = async (url, init) => { if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return realFetch(url, init); throw new Error("an outside call in a test: refused"); };
+after(async () => {
+  for (const [k, v] of Object.entries(saved)) {
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  }
+  await new Promise(ok => server.close(ok));
 });
-afterEach(() => { globalThis.fetch = realFetch; });
+beforeEach(() => {
+  bodies.length = 0;
+  for (const k of ENV) delete process.env[k];
+  process.env[U.BASE_VAR] = base;
+  process.env[U.KEY_FILE_VAR] = path.join(here, "no-such-unipile-key-file");
+  process.env[U.KEY_VAR] = "invented-unipile-key-0001";
+  globalThis.fetch = async (url, init) => {
+    if (/^https?:\/\/127\.0\.0\.1[:/]/.test(String(url))) return realFetch(url, init);
+    throw new Error("an outside call in a test: refused");
+  };
+});
+afterEach(() => {
+  globalThis.fetch = realFetch;
+});
 
-const connect = U.routes.find((r) => r.method === "POST" && r.path === "/api/v3/unipile/connect");
+const connect = U.routes.find(r => r.method === "POST" && r.path === "/api/v3/unipile/connect");
 /** The redirect_uri the route sends for a request with these headers (the server itself speaks plain http, as behind the edge). */
 async function redirectFor(headers) {
   const host = headers.host || "localhost:5173";
-  const ctx = { req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-o11", ...headers } }, res: {}, url: new URL(`http://${host}/api/v3/unipile/connect`), requestId: "o11", twin: false,
-    readJson: async () => ({ provider: "LINKEDIN" }), fail: (c, m, f = null) => { throw new ApiError(c, m, f); } };
+  const ctx = {
+    req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-o11", ...headers } },
+    res: {},
+    url: new URL(`http://${host}/api/v3/unipile/connect`),
+    requestId: "o11",
+    twin: false,
+    readJson: async () => ({ provider: "LINKEDIN" }),
+    fail: (c, m, f = null) => {
+      throw new ApiError(c, m, f);
+    }
+  };
   await connect.handler(ctx);
   return bodies[bodies.length - 1].redirect_uri;
 }
@@ -44,12 +78,22 @@ test("O11 a public host with no x-forwarded-proto: the return address is https",
   assert.equal(await redirectFor({ host: "app.invented.example" }), "https://app.invented.example" + TAIL);
 });
 test("O11 a public host named by x-forwarded-host, the edge saying http: still https", async () => {
-  assert.equal(await redirectFor({ host: "10.0.0.7:8080", "x-forwarded-host": "app.invented.example", "x-forwarded-proto": "http" }), "https://app.invented.example" + TAIL);
+  assert.equal(
+    await redirectFor({
+      host: "10.0.0.7:8080",
+      "x-forwarded-host": "app.invented.example",
+      "x-forwarded-proto": "http"
+    }),
+    "https://app.invented.example" + TAIL
+  );
 });
 test("O11 localhost and 127.0.0.1 keep what they have today", async () => {
   assert.equal(await redirectFor({ host: "localhost:5173" }), "http://localhost:5173" + TAIL);
   assert.equal(await redirectFor({ host: "127.0.0.1:8787" }), "http://127.0.0.1:8787" + TAIL);
-  assert.equal(await redirectFor({ host: "localhost:5173", "x-forwarded-proto": "https" }), "https://localhost:5173" + TAIL);
+  assert.equal(
+    await redirectFor({ host: "localhost:5173", "x-forwarded-proto": "https" }),
+    "https://localhost:5173" + TAIL
+  );
 });
 test("O11 the setting APP_UNIPILE_REDIRECT wins", async () => {
   process.env[U.REDIRECT_VAR] = "http://app.invented.example/back";

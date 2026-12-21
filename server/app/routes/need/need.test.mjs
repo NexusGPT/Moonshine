@@ -20,7 +20,11 @@ import { mockReadNeed } from "../../../../journeys/fixtures/mock-nexus.mjs";
 import { runStep, StepError, promptText } from "../../../ai/step.mjs";
 import { useStepRunner } from "./_deps.mjs";
 import {
-  needReadSchema, needCriteriaReadSchema, needsReadSchema, needPageReadSchema, clientReadSchema,
+  needReadSchema,
+  needCriteriaReadSchema,
+  needsReadSchema,
+  needPageReadSchema,
+  clientReadSchema
 } from "../../../../src/contracts/screens/api-need.mjs";
 import { actionResultSchema } from "../../../../src/contracts/index.mjs";
 
@@ -33,15 +37,26 @@ const JORIS = { "x-app-test-person": "member-joris" };
 const ELIA_NEED = "need-hollisant";
 const ELIA_CLIENT = "client-hollisant";
 const seen = [];
-const fixtureRunner = { run: async (req) => { seen.push(req); return { output: mockReadNeed(req.input), sample: false }; } };
-const useFixture = () => useStepRunner((step, input) => runStep(step, input, { settings: {}, connector: fixtureRunner }));
+const fixtureRunner = {
+  run: async req => {
+    seen.push(req);
+    return { output: mockReadNeed(req.input), sample: false };
+  }
+};
+const useFixture = () =>
+  useStepRunner((step, input) => runStep(step, input, { settings: {}, connector: fixtureRunner }));
 
-let scratchName; let adminUrl; let db; let server; let base;
+let scratchName;
+let adminUrl;
+let db;
+let server;
+let base;
 
 async function call(method, pathname, { headers = LENA, body } = {}) {
   const res = await fetch(`${base}${pathname}`, {
-    method, headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    method,
+    headers: { ...(body === undefined ? {} : { "content-type": "application/json" }), ...headers },
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
   const text = await res.text();
   return { status: res.status, body: text ? JSON.parse(text) : null, sql: Number(res.headers.get("x-app-sql")) };
@@ -58,8 +73,12 @@ describe("api-need", () => {
     await admin.connect();
     await admin.query(`create database "${scratchName}"`);
     await admin.end();
-    const u = new URL(adminUrl); u.pathname = `/${scratchName}`;
-    const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: u.toString() }, encoding: "utf8" });
+    const u = new URL(adminUrl);
+    u.pathname = `/${scratchName}`;
+    const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+      env: { ...process.env, DATABASE_URL: u.toString() },
+      encoding: "utf8"
+    });
     assert.equal(m.status, 0, `migrations failed: ${m.stderr}`);
     db = createDatabase({ connectionString: u.toString(), applicationName: "app-api-need-test" });
     await loadState("J4", { db, now: NOW, env: { APP_TWIN: "1" } });
@@ -67,12 +86,16 @@ describe("api-need", () => {
     const router = await createAppRouter({ db, twin: true, roots: [HERE] });
     assert.deepEqual(router.report.failed ?? [], [], "every need route file loads");
     server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    await new Promise(r => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${server.address().port}`;
   });
 
   after(async () => {
-    if (server) await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+    if (server)
+      await new Promise(r => {
+        server.closeAllConnections();
+        server.close(r);
+      });
     useStepRunner(null);
     if (db) await db.close();
     if (!scratchName) return;
@@ -88,7 +111,7 @@ describe("api-need", () => {
     const r = await call("GET", "/api/screens/needs?scope=team");
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.ok(needsReadSchema.safeParse(r.body).success);
-    const card = r.body.data.needs.find((n) => n.id === ELIA_NEED);
+    const card = r.body.data.needs.find(n => n.id === ELIA_NEED);
     assert.equal(card.title, "Contract & Claim Manager, Hollisant");
     assert.equal(card.deadline, "2026-12-11");
     assert.equal(card.found, 12);
@@ -101,7 +124,10 @@ describe("api-need", () => {
   it("needs: scope me of another member holds no Hollisant card", async () => {
     const r = await call("GET", "/api/screens/needs?scope=me", { headers: JORIS });
     assert.equal(r.status, 200);
-    assert.equal(r.body.data.needs.some((n) => n.id === ELIA_NEED), false);
+    assert.equal(
+      r.body.data.needs.some(n => n.id === ELIA_NEED),
+      false
+    );
   });
 
   it("need-page: funnel, deadline, limit, criteria with met counts, best people, in one data statement", async () => {
@@ -116,7 +142,7 @@ describe("api-need", () => {
     assert.equal(d.kept, 2);
     assert.equal(d.criteria.length, 4);
     assert.equal(d.criteria[0].priority, "must-have");
-    assert.ok(d.criteria.some((c) => c.metCount > 0));
+    assert.ok(d.criteria.some(c => c.metCount > 0));
     assert.equal(d.bestPeople.length, 5);
     assert.equal(d.owners[0].name, "Lena Marivaux");
     assert.equal(r.sql, 2);
@@ -136,7 +162,10 @@ describe("api-need", () => {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.ok(clientReadSchema.safeParse(r.body).success);
     assert.equal(r.body.data.client.name, "Hollisant");
-    assert.deepEqual(r.body.data.needs.map((n) => n.title), ["Contract & Claim Manager, Hollisant"]);
+    assert.deepEqual(
+      r.body.data.needs.map(n => n.title),
+      ["Contract & Claim Manager, Hollisant"]
+    );
     assert.equal(r.sql, 2);
   });
 
@@ -146,7 +175,7 @@ describe("api-need", () => {
     assert.ok(needReadSchema.safeParse(r.body).success);
     assert.equal(r.body.data.client.name, "Hollisant");
     assert.equal(r.body.data.pastNeeds[0].id, ELIA_NEED);
-    assert.ok(r.body.data.clients.some((c) => c.id === ELIA_CLIENT));
+    assert.ok(r.body.data.clients.some(c => c.id === ELIA_CLIENT));
     assert.equal(r.sql, 2);
   });
 
@@ -159,9 +188,12 @@ describe("api-need", () => {
   });
 
   it("need-criteria and need-page without a need id: the caller's own latest open need before a teammate's newer one; another team's need never; none is not-found", async () => {
-    const add = (id, owner, status, createdAt) => db.query(
-      `insert into need (id, client_text, client_id, unit, owner_member_id, deadline, status, decider, created_at, sample)
-       values ($1, 'Invented role for the absent-id test', null, null, $2, null, $3, null, $4, true)`, [id, owner, status, createdAt]);
+    const add = (id, owner, status, createdAt) =>
+      db.query(
+        `insert into need (id, client_text, client_id, unit, owner_member_id, deadline, status, decider, created_at, sample)
+       values ($1, 'Invented role for the absent-id test', null, null, $2, null, $3, null, $4, true)`,
+        [id, owner, status, createdAt]
+      );
     await add("zz-need-old-lena", "member-lena", "open", "2026-01-01T09:00:00Z");
     await add("zz-need-won-lena", "member-lena", "won", "2027-01-02T09:00:00Z");
     await add("zz-need-new-ruben", "member-ruben", "open", "2027-01-03T09:00:00Z");
@@ -169,7 +201,11 @@ describe("api-need", () => {
       for (const id of ["need-criteria", "need-page"]) {
         const absent = await call("GET", `/api/screens/${id}`);
         assert.equal(absent.status, 200, JSON.stringify(absent.body));
-        assert.equal(absent.body.data.need.id, ELIA_NEED, `${id}: Lena's latest open need, not teammate Ruben's newer one, not her won one`);
+        assert.equal(
+          absent.body.data.need.id,
+          ELIA_NEED,
+          `${id}: Lena's latest open need, not teammate Ruben's newer one, not her won one`
+        );
         assert.equal(absent.sql, 2, `${id}: still one data statement`);
         const present = await call("GET", `/api/screens/${id}?needId=zz-need-old-lena`);
         assert.equal(present.status, 200);
@@ -192,7 +228,7 @@ describe("api-need", () => {
     assert.equal(r.body.error.field, "clientText");
   });
 
-  it("read-need writes one need and its criteria from the AI task output", async (t) => {
+  it("read-need writes one need and its criteria from the AI task output", async t => {
     t.mock.timers.enable({ apis: ["Date"], now: NOW.getTime() });
     const created = await call("POST", "/api/actions/create-need", { body: { clientText: NEED_TEXT, clientId: null } });
     assert.equal(created.status, 200, JSON.stringify(created.body));
@@ -203,27 +239,50 @@ describe("api-need", () => {
     const read = await call("POST", "/api/actions/read-need", { body: { needId } });
     assert.equal(read.status, 200, JSON.stringify(read.body));
     assert.ok(actionResultSchema.safeParse(read.body).success);
-    const crit = await rows("select text, priority, factor, origin, quote from criterion where need_id = $1 order by text", [needId]);
-    assert.deepEqual(crit.map((c) => [c.text, c.priority, c.origin]), [
-      ["5 years in contract or claim management", "must-have", "stated"],
-      ["Master, technical, commercial or legal, or equivalent", "must-have", "stated"],
-    ]);
-    assert.ok(crit.every((c) => NEED_TEXT.includes(c.quote)), "each quote is word for word from the text");
+    const crit = await rows(
+      "select text, priority, factor, origin, quote from criterion where need_id = $1 order by text",
+      [needId]
+    );
+    assert.deepEqual(
+      crit.map(c => [c.text, c.priority, c.origin]),
+      [
+        ["5 years in contract or claim management", "must-have", "stated"],
+        ["Master, technical, commercial or legal, or equivalent", "must-have", "stated"]
+      ]
+    );
+    assert.ok(
+      crit.every(c => NEED_TEXT.includes(c.quote)),
+      "each quote is word for word from the text"
+    );
     assert.equal((await rows("select deadline from need where id = $1", [needId]))[0].deadline, "2026-12-11");
-    const stepCalls = seen.filter((r) => r.step === "read-need");
+    const stepCalls = seen.filter(r => r.step === "read-need");
     assert.equal(stepCalls.length, 1, "one run of the step read-need");
-    assert.equal(stepCalls[0].prompt, promptText(readFileSync(path.resolve(HERE, "../../../../ai-steps/read-need/prompt.md"), "utf8")), "the step's own folder");
+    assert.equal(
+      stepCalls[0].prompt,
+      promptText(readFileSync(path.resolve(HERE, "../../../../ai-steps/read-need/prompt.md"), "utf8")),
+      "the step's own folder"
+    );
     assert.deepEqual(Object.keys(stepCalls[0].input).sort(), ["needText", "today"]);
-    assert.equal((await rows("select count(*)::int as n from criterion where need_id = $1 and sample", [needId]))[0].n, 0, "the runner's own answer is no sample");
+    assert.equal(
+      (await rows("select count(*)::int as n from criterion where need_id = $1 and sample", [needId]))[0].n,
+      0,
+      "the runner's own answer is no sample"
+    );
 
     const again = await call("POST", "/api/actions/read-need", { body: { needId } });
     assert.equal(again.status, 200);
-    assert.equal((await rows("select count(*)::int as n from criterion where need_id = $1", [needId]))[0].n, 2, "a second read replaces, never doubles");
+    assert.equal(
+      (await rows("select count(*)::int as n from criterion where need_id = $1", [needId]))[0].n,
+      2,
+      "a second read replaces, never doubles"
+    );
   });
 
   it("a criterion with no text is refused with its field name, and nothing is written", async () => {
     const before = (await rows("select count(*)::int as n from criterion where need_id = $1", [ELIA_NEED]))[0].n;
-    const add = await call("POST", "/api/actions/add-criterion", { body: { needId: ELIA_NEED, text: "   ", priority: "nice-to-have" } });
+    const add = await call("POST", "/api/actions/add-criterion", {
+      body: { needId: ELIA_NEED, text: "   ", priority: "nice-to-have" }
+    });
     assert.equal(add.status, 400, JSON.stringify(add.body));
     assert.equal(add.body.error.code, "invalid");
     assert.equal(add.body.error.field, "text");
@@ -235,14 +294,20 @@ describe("api-need", () => {
   });
 
   it("add, switch and remove a criterion; another team's member is refused", async () => {
-    const add = await call("POST", "/api/actions/add-criterion", { body: { needId: ELIA_NEED, text: "infrastructure projects", priority: "nice-to-have" } });
+    const add = await call("POST", "/api/actions/add-criterion", {
+      body: { needId: ELIA_NEED, text: "infrastructure projects", priority: "nice-to-have" }
+    });
     assert.equal(add.status, 200, JSON.stringify(add.body));
     const id = add.body.changes[0].id;
     const [row] = await rows("select origin, factor from criterion where id = $1", [id]);
     assert.deepEqual(row, { origin: "added", factor: null });
-    const sw = await call("POST", "/api/actions/update-criterion", { body: { criterionId: id, priority: "must-have" } });
+    const sw = await call("POST", "/api/actions/update-criterion", {
+      body: { criterionId: id, priority: "must-have" }
+    });
     assert.equal(sw.status, 200);
-    assert.deepEqual(sw.body.changes, [{ record: "criterion", id, field: "priority", before: "nice-to-have", after: "must-have" }]);
+    assert.deepEqual(sw.body.changes, [
+      { record: "criterion", id, field: "priority", before: "nice-to-have", after: "must-have" }
+    ]);
     const other = await call("POST", "/api/actions/remove-criterion", { headers: JORIS, body: { criterionId: id } });
     assert.equal(other.status, 403, JSON.stringify(other.body));
     const rm = await call("POST", "/api/actions/remove-criterion", { body: { criterionId: id } });
@@ -251,7 +316,9 @@ describe("api-need", () => {
   });
 
   it("read-need through the canned runner: the sample answer writes its criteria marked sample", async () => {
-    const created = await call("POST", "/api/actions/create-need", { body: { clientText: `${NEED_TEXT}\nInvented canned run.`, clientId: null } });
+    const created = await call("POST", "/api/actions/create-need", {
+      body: { clientText: `${NEED_TEXT}\nInvented canned run.`, clientId: null }
+    });
     assert.equal(created.status, 200, JSON.stringify(created.body));
     const needId = created.body.changes[0].id;
     useStepRunner((step, input) => runStep(step, input, { settings: {}, runner: "canned" }));
@@ -264,12 +331,17 @@ describe("api-need", () => {
     }
     const crit = await rows("select sample from criterion where need_id = $1", [needId]);
     assert.ok(crit.length > 0, "the canned answer's criteria are written");
-    assert.ok(crit.every((c) => c.sample === true), "every criterion of a sample answer is marked sample");
+    assert.ok(
+      crit.every(c => c.sample === true),
+      "every criterion of a sample answer is marked sample"
+    );
   });
 
   it("read-need when the step is not ready answers unavailable naming the step, and writes nothing", async () => {
     const before = (await rows("select count(*)::int as n from criterion where need_id = $1", [ELIA_NEED]))[0].n;
-    useStepRunner(async () => { throw new StepError("read-need", "no folder ai-steps/read-need/"); });
+    useStepRunner(async () => {
+      throw new StepError("read-need", "no folder ai-steps/read-need/");
+    });
     try {
       const r = await call("POST", "/api/actions/read-need", { body: { needId: ELIA_NEED } });
       assert.equal(r.status, 503, JSON.stringify(r.body));

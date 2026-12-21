@@ -22,7 +22,7 @@ const INVENTED = [
   "| J7.3 | gardener · rests | screen | then | a bed |  | none |",
   "",
   "## J8: Pick invented apples   (roles: picker)",
-  "",
+  ""
 ].join("\n");
 
 test("the words of each step come from the does column, without backticks and ?Q marks", () => {
@@ -81,8 +81,12 @@ test("--check fails on a stale steps file and passes on a fresh one (an invented
   }
 });
 
-test("journeys/steps.json is up to date with docs/JOURNEYS.md", { skip: existsSync(JOURNEYS_MD) ? false : "no docs/JOURNEYS.md in this copy" }, () => {
-  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "journey-steps.mjs"), "--check"], { encoding: "utf8" });
+test("journeys/steps.json is up to date with docs/JOURNEYS.md", {
+  skip: existsSync(JOURNEYS_MD) ? false : "no docs/JOURNEYS.md in this copy"
+}, () => {
+  const r = spawnSync(process.execPath, [path.join(ROOT, "scripts", "journey-steps.mjs"), "--check"], {
+    encoding: "utf8"
+  });
   assert.equal(r.status, 0, r.stdout);
 });
 
@@ -93,7 +97,10 @@ test("the passing list: each journey has its spec file, a range and step words",
   const source = readJourneySource();
   const ids = JSON.parse(readFileSync(path.join(ROOT, "journeys", "ids.json"), "utf8"));
   for (const j of list) {
-    assert.ok(existsSync(path.join(ROOT, "journeys", "specs", `${j}.spec.mjs`)), `${j}: no journeys/specs/${j}.spec.mjs`);
+    assert.ok(
+      existsSync(path.join(ROOT, "journeys", "specs", `${j}.spec.mjs`)),
+      `${j}: no journeys/specs/${j}.spec.mjs`
+    );
     assert.ok(ids.ranges?.[j], `${j}: no range in journeys/ids.json`);
     assert.ok(source.heads.includes(j), `${j}: not a journey of ${path.relative(ROOT, source.from)}`);
   }
@@ -101,10 +108,16 @@ test("the passing list: each journey has its spec file, a range and step words",
 
 test("a journey that passed whole outside the list is named; a failed or listed one is not", async () => {
   const { passedOutsideList, passingList } = await import("../journeys/run.mjs");
-  const results = { tests: [
-    { journey: "J91", status: "passed" }, { journey: "J92", status: "failed" }, { journey: "J93", status: "passed" },
-    { journey: "J93", status: "timedOut" }, { journey: "J10", status: "passed" }, { journey: "crm-door", status: "passed" },
-  ] };
+  const results = {
+    tests: [
+      { journey: "J91", status: "passed" },
+      { journey: "J92", status: "failed" },
+      { journey: "J93", status: "passed" },
+      { journey: "J93", status: "timedOut" },
+      { journey: "J10", status: "passed" },
+      { journey: "crm-door", status: "passed" }
+    ]
+  };
   assert.deepEqual(passedOutsideList(results, ["J10"]), ["J91"]);
   const dir = mkdtempSync(path.join(os.tmpdir(), "journeys-passing-"));
   try {
@@ -121,8 +134,10 @@ test("the survey counts each step: held, failed, or not run (which does not hold
   const { surveyOf, surveyLineOf } = await import("../journeys/run.mjs");
   const steps = { "J91#1": "plants", "J91#2": "waters", "J91#3": "picks", "J91#4": "rests", "J92#1": "opens" };
   const lines = [
-    { journey: "J91", step: 1, hold: true }, { journey: "J91", step: 2, hold: false, message: "invented failure" },
-    { journey: "J91", step: 3, hold: true }, { journey: "J93", step: 1, hold: true },
+    { journey: "J91", step: 1, hold: true },
+    { journey: "J91", step: 2, hold: false, message: "invented failure" },
+    { journey: "J91", step: 3, hold: true },
+    { journey: "J93", step: 1, hold: true }
   ];
   const s = surveyOf(lines, steps, ["J91", "J92"]);
   assert.equal(s.hold, 2);
@@ -131,4 +146,3 @@ test("the survey counts each step: held, failed, or not run (which does not hold
   assert.equal(surveyLineOf(s.rows[1]), "J92: 0 of 1 steps hold; did not run #1");
   assert.equal(s.rows[0].messages[2], "invented failure");
 });
-

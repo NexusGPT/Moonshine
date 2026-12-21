@@ -16,12 +16,19 @@ export const HELENE = "partner-helene";
 
 /** The in-group people of the fixture, as { id, name, role, teamId, unit }. */
 export function testPeople() {
-  return fixture("identities.json").people.filter((p) => p.inGroup).map((p) => ({
-    id: p.id, name: p.name, role: p.role, team: p.team, teamId: TEAM_IDS[p.team], unit: TEAM_UNIT[p.team],
-  }));
+  return fixture("identities.json")
+    .people.filter(p => p.inGroup)
+    .map(p => ({
+      id: p.id,
+      name: p.name,
+      role: p.role,
+      team: p.team,
+      teamId: TEAM_IDS[p.team],
+      unit: TEAM_UNIT[p.team]
+    }));
 }
 
-export const nameOf = (id) => testPeople().find((p) => p.id === id).name;
+export const nameOf = id => testPeople().find(p => p.id === id).name;
 
 /**
  * Teams, member rows, memberships, preferences, onboarding and accounts of the test identities.
@@ -29,18 +36,24 @@ export const nameOf = (id) => testPeople().find((p) => p.id === id).name;
  */
 export function identities(now, per = {}) {
   const people = testPeople();
-  const partnerOf = (team) => people.find((p) => p.team === team && p.role === "partner")?.id ?? null;
+  const partnerOf = team => people.find(p => p.team === team && p.role === "partner")?.id ?? null;
   return [
     ...Object.entries(TEAM_IDS).map(([name, id]) => teamRow({ id, name, partnerId: partnerOf(name) })),
-    ...people.flatMap((p) => memberRows(now, p, { nexusIdentity: p.id, ...(per[p.id] ?? {}) })),
+    ...people.flatMap(p => memberRows(now, p, { nexusIdentity: p.id, ...(per[p.id] ?? {}) }))
   ];
 }
 
 /** Industries of the identities (J12 reads a member's industries). */
 export function industries() {
   return [
-    row("member-industry", { id: "ind-lena-energy", memberId: LENA, industry: "Energy", focus: "Contract management", sample: true }),
+    row("member-industry", {
+      id: "ind-lena-energy",
+      memberId: LENA,
+      industry: "Energy",
+      focus: "Contract management",
+      sample: true
+    }),
     row("member-industry", { id: "ind-ruben-rail", memberId: RUBEN, industry: "Rail", focus: null, sample: true }),
-    row("member-industry", { id: "ind-joris-pharma", memberId: JORIS, industry: "Pharma", focus: null, sample: true }),
+    row("member-industry", { id: "ind-joris-pharma", memberId: JORIS, industry: "Pharma", focus: null, sample: true })
   ];
 }

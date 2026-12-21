@@ -19,10 +19,24 @@ const SEARCH_RE = /^search/;
 /** A missing setting of the firm's tool client: its message names variables only, so it is passed on as it is. */
 const NOT_SET_UP_RE = /^The firm's (CRM tool|Nexus) is not set up/;
 /** Error codes a log line may name; any other code text could carry a body and is logged as "other". */
-const SAFE_CODES = new Set(["unavailable", "refused", "not-found", "invalid", "internal", "forbidden", "conflict", "unauthenticated", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "EAI_AGAIN"]);
+const SAFE_CODES = new Set([
+  "unavailable",
+  "refused",
+  "not-found",
+  "invalid",
+  "internal",
+  "forbidden",
+  "conflict",
+  "unauthenticated",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+  "ENOTFOUND",
+  "EAI_AGAIN"
+]);
 
 /** The status of the first upstream error, as text, or null. */
-const upstreamStatus = (errors) => {
+const upstreamStatus = errors => {
   const first = Array.isArray(errors) ? errors[0] : null;
   const s = first && (first.status ?? first.code);
   return /^\d{3}$/.test(String(s)) ? String(s) : "other";
@@ -40,18 +54,23 @@ export async function callCrm({ execute }, action, input) {
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   }
   const page = Number.isInteger(input.page) && input.page >= 1 ? Math.min(input.page, MAX_PAGE) : 1;
-  const sent = SEARCH_RE.test(action) ? { ...input, page, maxResults: Math.min(Number(input.maxResults) || MAX_ROWS, MAX_ROWS) } : input;
+  const sent = SEARCH_RE.test(action)
+    ? { ...input, page, maxResults: Math.min(Number(input.maxResults) || MAX_ROWS, MAX_ROWS) }
+    : input;
   let result;
   try {
     result = await execute(action, sent);
   } catch (e) {
     const code = /** @type {{ code?: unknown }} */ (e ?? {}).code;
-    console.error(`${LOG} ${action}: the tool call failed, code ${SAFE_CODES.has(/** @type {any} */ (code)) ? code : "other"}`);
+    console.error(
+      `${LOG} ${action}: the tool call failed, code ${SAFE_CODES.has(/** @type {any} */ (code)) ? code : "other"}`
+    );
     // The firm's tool client throws "not-found" for an HTTP 404 of the tool endpoint (an id CRM does not hold) and
     // "refused" for a 401 or 403 of that endpoint, which the person cannot fix: it reads as CRM not answering.
     if (code === "not-found") throw new CrmAdapterError("not-found", "CRM does not hold this record.");
     const message = String(/** @type {{ message?: unknown }} */ (e ?? {}).message ?? "");
-    if (code === "unavailable" && NOT_SET_UP_RE.test(message)) throw new CrmAdapterError("unavailable", message.slice(0, 300));
+    if (code === "unavailable" && NOT_SET_UP_RE.test(message))
+      throw new CrmAdapterError("unavailable", message.slice(0, 300));
     throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   }
   if (!result || typeof result !== "object") {
@@ -62,7 +81,8 @@ export async function callCrm({ execute }, action, input) {
     const status = upstreamStatus(result.errors);
     console.error(`${LOG} ${action}: CRM answered an error, status ${status}`);
     if (status === "404") throw new CrmAdapterError("not-found", "CRM does not hold this record.");
-    if (status === "401" || status === "403" || status.startsWith("5")) throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
+    if (status === "401" || status === "403" || status.startsWith("5"))
+      throw new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
     if (status === "422" || status === "409") throw new CrmAdapterError("refused", "CRM refused this change.");
     throw new CrmAdapterError("internal", UNREADABLE);
   }
@@ -70,7 +90,11 @@ export async function callCrm({ execute }, action, input) {
     console.error(`${LOG} ${action}: the answer has no data`);
     throw new CrmAdapterError("internal", UNREADABLE);
   }
-  return { data: result.data, included: Array.isArray(result.included) ? result.included : [], meta: result.meta ?? null };
+  return {
+    data: result.data,
+    included: Array.isArray(result.included) ? result.included : [],
+    meta: result.meta ?? null
+  };
 }
 
 /** A get that answers null for a record CRM does not hold. */

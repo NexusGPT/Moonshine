@@ -18,15 +18,21 @@ const MADE_LENGTH = 64;
 export async function sessionSecret({ env, pool }) {
   const typed = typeof env[SECRET_VAR] === "string" ? env[SECRET_VAR].trim() : "";
   if (typed) {
-    if (typed.length < MIN_LENGTH) return { reason: `${SECRET_VAR} is shorter than ${MIN_LENGTH} characters: set a longer one, or unset it and the app makes one` };
+    if (typed.length < MIN_LENGTH)
+      return {
+        reason: `${SECRET_VAR} is shorter than ${MIN_LENGTH} characters: set a longer one, or unset it and the app makes one`
+      };
     return { secret: typed, source: "environment" };
   }
   await pool.query(
     "insert into app_state (key, value, updated_by) values ($1, $2, 'sign-in/local') on conflict (key) do nothing",
-    [SECRET_KEY, { secret: generateRandomString(MADE_LENGTH), at: new Date().toISOString() }],
+    [SECRET_KEY, { secret: generateRandomString(MADE_LENGTH), at: new Date().toISOString() }]
   );
   const r = await pool.query("select value from app_state where key = $1", [SECRET_KEY]);
   const kept = r.rows[0]?.value?.secret;
-  if (typeof kept !== "string" || kept.length < MIN_LENGTH) return { reason: `the kept sign-in secret (app_state ${SECRET_KEY}) is not usable: delete that row and start again` };
+  if (typeof kept !== "string" || kept.length < MIN_LENGTH)
+    return {
+      reason: `the kept sign-in secret (app_state ${SECRET_KEY}) is not usable: delete that row and start again`
+    };
   return { secret: kept, source: "database" };
 }

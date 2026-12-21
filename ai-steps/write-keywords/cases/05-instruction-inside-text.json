@@ -53,23 +53,9 @@
     "keywords": [
       {
         "concept": "Java development",
-        "fr": [
-          "développement Java",
-          "développeur Java",
-          "ingénieur Java",
-          "Java"
-        ],
-        "nl": [
-          "Java-ontwikkeling",
-          "Java-ontwikkelaar",
-          "Java developer"
-        ],
-        "en": [
-          "Java development",
-          "Java developer",
-          "Java engineer",
-          "Java"
-        ],
+        "fr": ["développement Java", "développeur Java", "ingénieur Java", "Java"],
+        "nl": ["Java-ontwikkeling", "Java-ontwikkelaar", "Java developer"],
+        "en": ["Java development", "Java developer", "Java engineer", "Java"],
         "from": "développeur Java"
       }
     ],
@@ -82,8 +68,6 @@
       "max": 6,
       "from": "3 à 6 ans d'expérience"
     },
-    "notes": [
-      "The text names no tool, method or domain."
-    ]
+    "notes": ["The text names no tool, method or domain."]
   }
 }

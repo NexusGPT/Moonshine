@@ -26,7 +26,14 @@ export async function runDueCampaigns({ db, now, publish, steps }) {
       console.error(`[app:campaigns] campaign ${c.id} has no owner: not run`);
       continue;
     }
-    const out = await runCampaign({ db, campaign: { id: c.id, needId: c.needId, ownerMemberId: c.ownerMemberId, ownerUnit: c.ownerUnit }, now, manual: false, publish, steps });
+    const out = await runCampaign({
+      db,
+      campaign: { id: c.id, needId: c.needId, ownerMemberId: c.ownerMemberId, ownerUnit: c.ownerUnit },
+      now,
+      manual: false,
+      publish,
+      steps
+    });
     runs.push({ campaignId: c.id, runId: out.runId, created: out.created, done: out.done });
   }
   return { weekday: true, day, runs };

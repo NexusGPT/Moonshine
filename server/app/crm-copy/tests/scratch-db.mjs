@@ -14,13 +14,23 @@ const HOST = TEST_HOST;
 export function captureConsole() {
   const lines = [];
   const orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
-  const grab = (kind) => (...args) => {
-    const line = args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
-    lines.push(line);
-    if (!line.startsWith("[sql]")) orig[kind](...args);
+  const grab =
+    kind =>
+    (...args) => {
+      const line = args.map(a => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
+      lines.push(line);
+      if (!line.startsWith("[sql]")) orig[kind](...args);
+    };
+  console.log = grab("log");
+  console.error = grab("error");
+  console.warn = grab("warn");
+  console.info = grab("info");
+  return {
+    lines,
+    restore() {
+      Object.assign(console, orig);
+    }
   };
-  console.log = grab("log"); console.error = grab("error"); console.warn = grab("warn"); console.info = grab("info");
-  return { lines, restore() { Object.assign(console, orig); } };
 }
 
 export async function makeScratch() {
@@ -31,31 +41,43 @@ export async function makeScratch() {
   try {
     await admin.query(`drop database if exists ${name} with (force)`);
     await admin.query(`create database ${name}`);
-  } finally { await admin.end(); }
+  } finally {
+    await admin.end();
+  }
   const db = createDatabase({ connectionString: `postgres://${HOST}/${name}`, applicationName: "crm-copy-test" });
   return {
-    name, db,
+    name,
+    db,
     async drop() {
       await db.close();
       const a = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
       await a.connect();
-      try { await a.query(`drop database if exists ${name} with (force)`); } finally { await a.end(); }
+      try {
+        await a.query(`drop database if exists ${name} with (force)`);
+      } finally {
+        await a.end();
+      }
     },
     /** Empty every table of the copy (the tables stay). */
     async empty() {
       const { rows } = await db.query("select to_regclass('crm_sync_error') as t");
       if (rows[0].t === null) return; /* the tables are not made yet */
-      await db.query("truncate crm_sync_error, crm_sync_run, crm_action, crm_positioning, crm_person, crm_opportunity, crm_contact, crm_company");
-    },
+      await db.query(
+        "truncate crm_sync_error, crm_sync_run, crm_action, crm_positioning, crm_person, crm_opportunity, crm_contact, crm_company"
+      );
+    }
   };
 }
 
 /** The module `rel` of the engine (relative to server/app/crm-copy/), or a stand-in that fails each use with the missing file's name. */
 export async function loadEngine(rel) {
-  try { return await import(new URL(`../${rel}`, import.meta.url).href); }
-  catch (e) {
+  try {
+    return await import(new URL(`../${rel}`, import.meta.url).href);
+  } catch (e) {
     if (e && e.code === "ERR_MODULE_NOT_FOUND" && String(e.message).includes(rel)) {
-      const boom = () => { throw new Error(`crm-copy/${rel} is missing (the code does not exist yet)`); };
+      const boom = () => {
+        throw new Error(`crm-copy/${rel} is missing (the code does not exist yet)`);
+      };
       const standIn = new Proxy(function () {}, { get: boom, apply: boom, construct: boom });
       return new Proxy({}, { get: (_t, k) => (k === "then" || typeof k === "symbol" ? undefined : standIn) });
     }

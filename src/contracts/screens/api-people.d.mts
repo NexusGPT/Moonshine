@@ -3785,4 +3785,4 @@ export const peopleSplitReadSchema: z.ZodObject<{
 }, z.core.$strict>;
 /** The stages of a pipeline, in board order (re-exported for the board columns). */
 export const PEOPLE_STAGES: readonly ["Sourced", "Contacted", "Replied", "Interview", "In the CRM", "Presented", "Accepted"];
-import { z } from 'zod';
+import { z } from "zod";

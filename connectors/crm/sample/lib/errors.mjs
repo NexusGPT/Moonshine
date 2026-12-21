@@ -35,6 +35,7 @@ export function storeFailure(where, e) {
   if (e instanceof CrmAdapterError) return e;
   const err = /** @type {{ code?: string, pgCode?: string, message?: string }} */ (e ?? {});
   console.error(`[crm-sample] ${where} failed: ${err.code ?? "-"} ${err.pgCode ?? ""} ${err.message ?? String(e)}`);
-  if (err.code === "unavailable" || err.code === "not-configured") return new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
+  if (err.code === "unavailable" || err.code === "not-configured")
+    return new CrmAdapterError("unavailable", UNAVAILABLE_WORDS);
   return new CrmAdapterError("internal", `CRM answered something ${productName()} cannot read.`);
 }

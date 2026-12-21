@@ -17,6 +17,7 @@ export function knownError(err) {
   if (["OutreachError", "NexusAdapterError", "UnipileAdapterError", "ApiError"].includes(err.name)) {
     return { code: err.code, message: err.message, field: err.field ?? null };
   }
-  if (err.name === "DatabaseError" && err.code === "unavailable") return { code: "unavailable", message: err.message, field: null };
+  if (err.name === "DatabaseError" && err.code === "unavailable")
+    return { code: "unavailable", message: err.message, field: null };
   return null;
 }

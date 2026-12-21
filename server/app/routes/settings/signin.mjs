@@ -8,9 +8,11 @@ import { envelope } from "./_screen.mjs";
 
 async function handler(ctx) {
   const caller = await resolveCaller(ctx);
-  const payload = !caller.userId ? signedOut()
-    : !caller.inGroup ? noAccess(caller.email)
-    : await readSignin(ctx.db, caller);
+  const payload = !caller.userId
+    ? signedOut()
+    : !caller.inGroup
+      ? noAccess(caller.email)
+      : await readSignin(ctx.db, caller);
   return envelope("signin", payload, signinReadSchema);
 }
 

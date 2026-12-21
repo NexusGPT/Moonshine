@@ -30,7 +30,7 @@ export async function readSettings(db, nexusIdentity) {
       signatureMax: SIGNATURE_MAX,
       defaultSequence: { ...DEFAULT_SEQUENCE },
       timeZone: DEFAULT_TIME_ZONE,
-      outlook: row.outlookState ?? null,
-    },
+      outlook: row.outlookState ?? null
+    }
   };
 }

@@ -27,8 +27,10 @@ export function connectionOf(own = {}, password = null) {
   const port = Number(own.port);
   const from = typeof own.from === "string" ? own.from.trim() : "";
   if (!host) return { reason: "no mail server: set connector_settings.email.smtp.host in the settings file" };
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return { reason: "no port: set connector_settings.email.smtp.port in the settings file (465 or 587)" };
-  if (!contract.functions.send.input.shape.to.safeParse(from).success) return { reason: "no from address: set connector_settings.email.smtp.from in the settings file" };
+  if (!Number.isInteger(port) || port < 1 || port > 65535)
+    return { reason: "no port: set connector_settings.email.smtp.port in the settings file (465 or 587)" };
+  if (!contract.functions.send.input.shape.to.safeParse(from).success)
+    return { reason: "no from address: set connector_settings.email.smtp.from in the settings file" };
   const security = own.security === undefined ? (port === 465 ? "tls" : "starttls") : String(own.security);
   if (!SECURITY.includes(security)) return { reason: "security is tls or starttls" };
   if (!password) return { reason: NO_PASSWORD };
@@ -38,7 +40,7 @@ export function connectionOf(own = {}, password = null) {
 
 /** ca: certificates to trust instead of the system's (the tests' stand-in only; the registry never passes it). */
 export default function create({ own = {}, key = null, ca = null } = {}) {
-  const conn = (typed) => connectionOf(own, (typeof typed === "string" && typed.trim()) || key);
+  const conn = typed => connectionOf(own, (typeof typed === "string" && typed.trim()) || key);
   return {
     label: "E-mail through a mail server",
     connect: {
@@ -49,17 +51,24 @@ export default function create({ own = {}, key = null, ca = null } = {}) {
           await session({ ...c, ca }, async () => {});
           return { state: "connected" };
         } catch (e) {
-          return { state: "failed", reason: e instanceof ConnectorError ? e.message : "the mail server could not be reached" };
+          return {
+            state: "failed",
+            reason: e instanceof ConnectorError ? e.message : "the mail server could not be reached"
+          };
         }
-      },
+      }
     },
     async send(input) {
       const p = contract.functions.send.input.safeParse(input);
-      if (!p.success) throw new ConnectorError("invalid", `send(): ${p.error.issues[0].path.join(".") || "input"} does not have the contract's shape`);
+      if (!p.success)
+        throw new ConnectorError(
+          "invalid",
+          `send(): ${p.error.issues[0].path.join(".") || "input"} does not have the contract's shape`
+        );
       const c = conn(null);
       if (c.reason) throw new ConnectorError("not-connected", c.reason);
       const id = await sendMail({ ...c, ca }, { from: c.from, ...p.data });
       return { id };
-    },
+    }
   };
 }

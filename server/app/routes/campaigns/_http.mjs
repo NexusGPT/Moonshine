@@ -15,12 +15,14 @@ export function nowOf(ctx) {
   return new Date();
 }
 
-export const isoSecond = (d) => d.toISOString().replace(/\.\d{3}Z$/, "Z");
+export const isoSecond = d => d.toISOString().replace(/\.\d{3}Z$/, "Z");
 
 export function checked(ctx, schema, envelope) {
   const r = schema.safeParse(envelope);
   if (!r.success) {
-    console.error(`[app:campaigns] ${envelope.screen} answer outside its contract: ${JSON.stringify(r.error.issues.slice(0, 3))}`);
+    console.error(
+      `[app:campaigns] ${envelope.screen} answer outside its contract: ${JSON.stringify(r.error.issues.slice(0, 3))}`
+    );
     ctx.fail("internal", `the ${envelope.screen} read is outside its contract`);
   }
   return r.data;

@@ -894,4 +894,4 @@ export const writeMessageOutputSchema: z.ZodObject<{
     subject: z.ZodNullable<z.ZodString>;
     text: z.ZodString;
 }, z.core.$strict>;
-import { z } from 'zod';
+import { z } from "zod";

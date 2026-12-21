@@ -15,10 +15,16 @@ export function listPayload(raw, needId) {
   const list = shapeList({ need: raw.need, people: raw.people, crm: raw.crm });
   return {
     payload: {
-      need: raw.need, needs: raw.needs, rows: list.rows, ruledOut: list.ruledOut, crm: list.crm,
-      counts: list.counts, views: raw.views, timeZone: PEOPLE_TIME_ZONE,
+      need: raw.need,
+      needs: raw.needs,
+      rows: list.rows,
+      ruledOut: list.ruledOut,
+      crm: list.crm,
+      counts: list.counts,
+      views: raw.views,
+      timeZone: PEOPLE_TIME_ZONE
     },
-    extras: list.extras,
+    extras: list.extras
   };
 }
 

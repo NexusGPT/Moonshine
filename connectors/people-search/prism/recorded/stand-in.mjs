@@ -22,45 +22,94 @@ import { reply, recorded } from "./replay.mjs";
 
 export async function startStandIn({ port = 0 } = {}) {
   const S = { calls: [], script: [], recorded, pool: null, charged: [], byPlace: false, byLanguage: false };
-  const searches = new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
+  const searches =
+    new Map(); /* search id -> its chain { held: the ids its chain returned or left out, max: the first page's max_results } */
   /* one search of S.pool: the first page (from null) or the next of the chain of search `from` */
   const poolSearch = (from, body) => {
     const before = from ? searches.get(from) : null;
     if (from && !before) return { status: 404, body: recorded("error-404.json") };
     const chain = before || { held: new Set(body?.exclude_person_ids || []), max: body?.max_results ?? 25 };
     const places = S.byPlace && Array.isArray(body?.requirements?.locations) ? body.requirements.locations : null;
-    const at = (p) => !places || places.some((x) => String(x).split(",").every((part) => String(p.location ?? "").toLowerCase().includes(part.trim().toLowerCase())));
-    const langs = S.byLanguage && Array.isArray(body?.requirements?.languages) ? body.requirements.languages.map((l) => String(l.language).toLowerCase()) : null;
-    const speaks = (p) => !langs || langs.every((l) => (p.languages || []).some((x) => String(x).toLowerCase() === l));
-    const results = S.pool.filter((p) => !chain.held.has(p.id) && at(p) && speaks(p)).slice(0, body?.max_results ?? chain.max);
-    for (const p of results) { chain.held.add(p.id); S.charged.push(p.id); }
+    const at = p =>
+      !places ||
+      places.some(x =>
+        String(x)
+          .split(",")
+          .every(part =>
+            String(p.location ?? "")
+              .toLowerCase()
+              .includes(part.trim().toLowerCase())
+          )
+      );
+    const langs =
+      S.byLanguage && Array.isArray(body?.requirements?.languages)
+        ? body.requirements.languages.map(l => String(l.language).toLowerCase())
+        : null;
+    const speaks = p => !langs || langs.every(l => (p.languages || []).some(x => String(x).toLowerCase() === l));
+    const results = S.pool
+      .filter(p => !chain.held.has(p.id) && at(p) && speaks(p))
+      .slice(0, body?.max_results ?? chain.max);
+    for (const p of results) {
+      chain.held.add(p.id);
+      S.charged.push(p.id);
+    }
     const id = `00000000-0000-4000-9000-${String(searches.size + 1).padStart(12, "0")}`;
     searches.set(id, chain);
-    return { status: 200, body: { ...recorded("search-page1.json"), id, parent_id: from, credits_charged: results.length, results } };
+    return {
+      status: 200,
+      body: { ...recorded("search-page1.json"), id, parent_id: from, credits_charged: results.length, results }
+    };
   };
-  const send = (res, status, body, headers = {}) => { res.writeHead(status, { "content-type": "application/json", ...headers }); res.end(typeof body === "string" ? body : JSON.stringify(body)); };
+  const send = (res, status, body, headers = {}) => {
+    res.writeHead(status, { "content-type": "application/json", ...headers });
+    res.end(typeof body === "string" ? body : JSON.stringify(body));
+  };
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", (c) => { raw += c; });
+    req.on("data", c => {
+      raw += c;
+    });
     req.on("end", () => {
       const u = new URL(req.url, "http://127.0.0.1");
       let body = null;
-      try { body = raw ? JSON.parse(raw) : null; } catch { body = null; }
-      S.calls.push({ method: req.method, path: u.pathname, body, auth: req.headers.authorization || null, idem: req.headers["idempotency-key"] || null });
-      if (u.pathname.startsWith("/moved/")) return send(res, 302, "", { location: S.base + u.pathname.slice("/moved".length) });
+      try {
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        body = null;
+      }
+      S.calls.push({
+        method: req.method,
+        path: u.pathname,
+        body,
+        auth: req.headers.authorization || null,
+        idem: req.headers["idempotency-key"] || null
+      });
+      if (u.pathname.startsWith("/moved/"))
+        return send(res, 302, "", { location: S.base + u.pathname.slice("/moved".length) });
       const s = S.script.shift();
       if (s?.drop) return req.socket.destroy();
-      if (s?.truncate) { res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" }); return res.write('{"error":{"co', () => req.socket.destroy()); }
-      if (s) { const go = () => send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers); return s.delayMs ? void setTimeout(go, s.delayMs) : go(); }
+      if (s?.truncate) {
+        res.writeHead(s.status, { "content-type": "application/json", "content-length": "4000" });
+        return res.write('{"error":{"co', () => req.socket.destroy());
+      }
+      if (s) {
+        const go = () => send(res, s.status, s.reply ? s.reply(body) : s.file ? recorded(s.file) : s.body, s.headers);
+        return s.delayMs ? void setTimeout(go, s.delayMs) : go();
+      }
       const PREFIX = "/api/v1";
       if (!u.pathname.startsWith(PREFIX)) return send(res, 404, recorded("error-404.json"));
-      const m = S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));
+      const m =
+        S.pool && req.method === "POST" && /^\/searches(?:\/([^/]+)\/more)?$/.exec(u.pathname.slice(PREFIX.length));
       const r = m ? poolSearch(m[1] ?? null, body) : reply(req.method, u.pathname.slice(PREFIX.length), body);
       return send(res, r.status, r.body);
     });
   });
-  await new Promise((ok) => server.listen(port, "127.0.0.1", ok));
+  await new Promise(ok => server.listen(port, "127.0.0.1", ok));
   S.base = `http://127.0.0.1:${server.address().port}/api/v1`;
-  S.stop = () => new Promise((ok) => { server.closeAllConnections(); server.close(ok); });
+  S.stop = () =>
+    new Promise(ok => {
+      server.closeAllConnections();
+      server.close(ok);
+    });
   return S;
 }

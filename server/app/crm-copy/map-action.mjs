@@ -12,7 +12,17 @@ export function mapActionList(row) {
   const kind = KINDS.has(type) ? type : "other";
   const aboutId = relId(row, "dependsOn");
   return {
-    crm_id: idOf(row), type_of: int(a.typeOf), about_kind: kind, about_id: aboutId, company_id: kind === "company" ? aboutId : relId(row, "company"), body: text(a.text), action_date: isoTs(a.startDate),
-    created_by: relId(row, "createdBy"), main_manager_id: relId(row, "mainManager"), crm_created_at: isoTs(a.creationDate), crm_updated_at: isoTs(a.updateDate) ?? isoTs(a.creationDate), raw: row,
+    crm_id: idOf(row),
+    type_of: int(a.typeOf),
+    about_kind: kind,
+    about_id: aboutId,
+    company_id: kind === "company" ? aboutId : relId(row, "company"),
+    body: text(a.text),
+    action_date: isoTs(a.startDate),
+    created_by: relId(row, "createdBy"),
+    main_manager_id: relId(row, "mainManager"),
+    crm_created_at: isoTs(a.creationDate),
+    crm_updated_at: isoTs(a.updateDate) ?? isoTs(a.creationDate),
+    raw: row
   };
 }

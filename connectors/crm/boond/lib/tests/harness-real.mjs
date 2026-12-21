@@ -19,7 +19,7 @@ export async function openHarness() {
     now: () => new Date(clock),
     writes: true,
     units: { "Unit North": { perimeterPoles: 31 } },
-    findNeed: async (id) => (NEEDS.has(id) ? { id } : null),
+    findNeed: async id => (NEEDS.has(id) ? { id } : null)
   });
   const build = () => {
     fake = startFakeCrm();
@@ -31,7 +31,7 @@ export async function openHarness() {
     },
     expectSample: false,
     capabilities: { createsPerson: false },
-    advance: (ms) => {
+    advance: ms => {
       clock += ms;
     },
     async reset() {
@@ -46,8 +46,8 @@ export async function openHarness() {
       crmPersonId: "candidate:8",
       newPerson: { id: "person-app-invented-1", name: "Quentoor Invented" },
       needId: "need-invented-1",
-      unknownId: "candidate:99999",
-    },
+      unknownId: "candidate:99999"
+    }
   };
   return h;
 }

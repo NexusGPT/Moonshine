@@ -17,10 +17,21 @@
 import { LinkdapiError, codeOfThrow, codeOfResult } from "./classify.mjs";
 
 const LOG = "[app:linkdapi]";
-export const ACTIONS = Object.freeze({ resolve: "Get_URN", similar: "Similar", enrich: "Get_Full_Profile", search: "Search_People" });
-export const PICTURE_FIELDS = Object.freeze(["profilePicture", "profilePictures", "profilePictureURL", "backgroundImage", "backgroundImages"]);
+export const ACTIONS = Object.freeze({
+  resolve: "Get_URN",
+  similar: "Similar",
+  enrich: "Get_Full_Profile",
+  search: "Search_People"
+});
+export const PICTURE_FIELDS = Object.freeze([
+  "profilePicture",
+  "profilePictures",
+  "profilePictureURL",
+  "backgroundImage",
+  "backgroundImages"
+]);
 
-const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
 
 /** The handle of a LinkedIn profile address ("https://www.linkedin.com/in/<handle>/", with or without scheme or "www."), or null. */
 export function handleOf(address) {
@@ -29,11 +40,19 @@ export function handleOf(address) {
   const m = /^(?:https?:\/\/)?(?:[a-z]{2,3}\.)?linkedin\.com\/in\/([^\s/?#]+)\/?(?:[?#]\S*)?$/i.exec(a);
   if (!m) return null;
   let h;
-  try { h = decodeURIComponent(m[1]); } catch { return null; }
+  try {
+    h = decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
   return /^[\p{L}\p{N}_.%-]{1,100}$/u.test(h) ? h : null;
 }
 
-const withoutPictures = (rec) => { const out = { ...rec }; for (const k of PICTURE_FIELDS) delete out[k]; return out; };
+const withoutPictures = rec => {
+  const out = { ...rec };
+  for (const k of PICTURE_FIELDS) delete out[k];
+  return out;
+};
 
 export function createLinkdapi({ toolId, credentialId, execute } = {}) {
   if (typeof execute !== "function") throw new TypeError("createLinkdapi: execute (the tool call) is required");
@@ -56,12 +75,18 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
     }
     return result.data;
   }
-  const bad = (kind) => { console.error(`${LOG} ${ACTIONS[kind]} code=error status=shape`); return new LinkdapiError("error", ACTIONS[kind]); };
+  const bad = kind => {
+    console.error(`${LOG} ${ACTIONS[kind]} code=error status=shape`);
+    return new LinkdapiError("error", ACTIONS[kind]);
+  };
 
   return {
     async resolve(address) {
       const username = handleOf(address);
-      if (!username) { console.error(`${LOG} ${ACTIONS.resolve} code=error status=no-handle`); throw new LinkdapiError("error", ACTIONS.resolve); }
+      if (!username) {
+        console.error(`${LOG} ${ACTIONS.resolve} code=error status=no-handle`);
+        throw new LinkdapiError("error", ACTIONS.resolve);
+      }
       const data = await call("resolve", { username });
       const urn = text(data?.urn);
       if (!urn) throw bad("resolve");
@@ -76,7 +101,13 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
         if (!id) continue;
         const handle = text(p.publicIdentifier);
         if (handle) handles.set(id, handle);
-        people.push({ entityId: id, handle, firstName: text(p.firstName), lastName: text(p.lastName), headline: text(p.headline) });
+        people.push({
+          entityId: id,
+          handle,
+          firstName: text(p.firstName),
+          lastName: text(p.lastName),
+          headline: text(p.headline)
+        });
       }
       return { people };
     },
@@ -95,9 +126,16 @@ export function createLinkdapi({ toolId, credentialId, execute } = {}) {
         if (!id) continue;
         const handle = text(p.publicIdentifier);
         if (handle) handles.set(id, handle);
-        people.push({ urn: id, publicIdentifier: handle, firstName: text(p.firstName), lastName: text(p.lastName), headline: text(p.headline), location: text(p.location) });
+        people.push({
+          urn: id,
+          publicIdentifier: handle,
+          firstName: text(p.firstName),
+          lastName: text(p.lastName),
+          headline: text(p.headline),
+          location: text(p.location)
+        });
       }
       return { people, total: Number.isInteger(data.total) && data.total >= 0 ? data.total : null };
-    },
+    }
   };
 }

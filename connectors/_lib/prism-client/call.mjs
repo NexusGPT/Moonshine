@@ -29,7 +29,8 @@ export function retryAfter(res) {
   const n = Number(v);
   return v != null && v !== "" && Number.isFinite(n) && n >= 0 ? Math.ceil(n) : null;
 }
-const waitWords = (s) => (s == null ? "wait a moment and try again" : `wait ${s} second${s === 1 ? "" : "s"} and try again`);
+const waitWords = s =>
+  s == null ? "wait a moment and try again" : `wait ${s} second${s === 1 ? "" : "s"} and try again`;
 
 /** The service's error codes (its developer page, "Errors and retries") -> the contract's error word and a plain sentence.
     Only insufficient_credits names credits: the core shows its out-of-credits sentence for a refusal that does
@@ -38,9 +39,20 @@ export const CODES = Object.freeze({
   invalid_json: ["refused", (s, who) => `${who} could not read this request`],
   invalid_request: ["refused", (s, who) => `${who} refused this search: a field of it is missing or invalid`],
   unauthorized: ["refused", (s, who) => `${who} refused the key: it is wrong or revoked`],
-  insufficient_credits: ["refused", (s, who) => `${who} has no credits left for this: ask for fewer people, or add credits`],
-  spending_limit_reached: ["refused", (s, who) => `this search could pass the account's monthly spending limit at ${who}: ask for fewer people, or wait for the next month`],
-  monthly_cap_reached: ["refused", (s, who) => `the account's monthly cap at ${who} is reached: paid searches open again on the 1st of the month (UTC), or contact ${who} to raise it`],
+  insufficient_credits: [
+    "refused",
+    (s, who) => `${who} has no credits left for this: ask for fewer people, or add credits`
+  ],
+  spending_limit_reached: [
+    "refused",
+    (s, who) =>
+      `this search could pass the account's monthly spending limit at ${who}: ask for fewer people, or wait for the next month`
+  ],
+  monthly_cap_reached: [
+    "refused",
+    (s, who) =>
+      `the account's monthly cap at ${who} is reached: paid searches open again on the 1st of the month (UTC), or contact ${who} to raise it`
+  ],
   account_disabled: ["refused", (s, who) => `the account at ${who} is switched off: contact ${who}`],
   not_found: ["not-found", (s, who) => `no person or search with this id at ${who}`],
   method_not_allowed: ["unavailable", (s, who) => `${who} does not take this request`],
@@ -48,9 +60,17 @@ export const CODES = Object.freeze({
   /* busy, only with the status the service gives these codes (a third entry: the status a code needs): nothing was started or
      charged, so a run waits and asks the same page again (server/connectors/errors.mjs); another status is read by its status */
   rate_limited: ["busy", (s, who) => `too many requests to ${who}: ${waitWords(s)}`, 429],
-  search_running: ["busy", (s, who) => `a search of this chain is still running at ${who}: ${waitWords(s)} once it is done`, 409],
-  too_many_running: ["busy", (s, who) => `too many searches are running on the account: ${waitWords(s)} once one is done`, 429],
-  internal_error: ["unavailable", (s, who) => `${who} failed on its side: try again later`],
+  search_running: [
+    "busy",
+    (s, who) => `a search of this chain is still running at ${who}: ${waitWords(s)} once it is done`,
+    409
+  ],
+  too_many_running: [
+    "busy",
+    (s, who) => `too many searches are running on the account: ${waitWords(s)} once one is done`,
+    429
+  ],
+  internal_error: ["unavailable", (s, who) => `${who} failed on its side: try again later`]
 });
 
 function byStatus(status) {
@@ -60,8 +80,20 @@ function byStatus(status) {
   return "unavailable";
 }
 
-const parse = (text) => { try { return text ? JSON.parse(text) : null; } catch { return null; } };
-const plain = (v, n) => (typeof v === "string" && v.trim() ? v.replace(/[^\x20-\x7e]/g, "").trim().slice(0, n) || null : null);
+const parse = text => {
+  try {
+    return text ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+};
+const plain = (v, n) =>
+  typeof v === "string" && v.trim()
+    ? v
+        .replace(/[^\x20-\x7e]/g, "")
+        .trim()
+        .slice(0, n) || null
+    : null;
 
 /** The id the service gave this answer: its Request-Id header, else the error's request_id; null when neither. */
 export function requestIdOf(res, parsed) {
@@ -72,55 +104,104 @@ export function requestIdOf(res, parsed) {
 /** A ConnectorError that keeps the service's own references (only those the answer gave); only the request id is named in its sentence. */
 function errorOf(word, sentence, { requestId, param, details, failure, wait }) {
   const keep = {};
-  if (failure && typeof failure === "object" && plain(failure.code, 40)) keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
+  if (failure && typeof failure === "object" && plain(failure.code, 40))
+    keep.failure = { code: plain(failure.code, 40), message: plain(failure.message, 300) };
   if (plain(param, 200)) keep.param = plain(param, 200);
-  const nums = details && typeof details === "object" ? Object.entries(details).filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 10) : [];
+  const nums =
+    details && typeof details === "object"
+      ? Object.entries(details)
+          .filter(([k, v]) => /^[a-z_]{1,40}$/.test(k) && Number.isFinite(v))
+          .slice(0, 10)
+      : [];
   if (nums.length) keep.details = Object.fromEntries(nums);
   if (requestId) keep.requestId = requestId;
-  if (word === "busy" && wait != null) keep.retryAfter = wait; /* the contract's: the seconds the service asks to wait */
+  if (word === "busy" && wait != null)
+    keep.retryAfter = wait; /* the contract's: the seconds the service asks to wait */
   return Object.assign(new ConnectorError(word, requestId ? `${sentence} (request ${requestId})` : sentence), keep);
 }
 
-export async function prismCall({ base, key, method = "GET", route, body, idem, fetch: f = globalThis.fetch, timeoutMs = TIMEOUT_MS, who = "the people search" }) {
+export async function prismCall({
+  base,
+  key,
+  method = "GET",
+  route,
+  body,
+  idem,
+  fetch: f = globalThis.fetch,
+  timeoutMs = TIMEOUT_MS,
+  who = "the people search"
+}) {
   if (!key) throw new ConnectorError("not-connected");
   let url;
-  try { url = new URL(String(base).replace(/\/+$/, "") + route); } catch { throw new ConnectorError("unavailable", `the address of ${who} on this server is not a web address`); }
+  try {
+    url = new URL(String(base).replace(/\/+$/, "") + route);
+  } catch {
+    throw new ConnectorError("unavailable", `the address of ${who} on this server is not a web address`);
+  }
   const headers = { authorization: `Bearer ${key}`, accept: "application/json" };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (idem) headers["idempotency-key"] = idem;
   /* { res, parsed }, or { dropped: true } when the connection ended before any status came */
   const once = async () => {
-    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const ctrl = new AbortController(),
+      timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       let res;
-      try { res = await f(url, { method, redirect: "manual", signal: ctrl.signal, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) }); } catch {
-        if (ctrl.signal.aborted) throw new ConnectorError("unavailable", `${who} did not answer within ${timeoutMs / 1000} seconds`);
+      try {
+        res = await f(url, {
+          method,
+          redirect: "manual",
+          signal: ctrl.signal,
+          headers,
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+        });
+      } catch {
+        if (ctrl.signal.aborted)
+          throw new ConnectorError("unavailable", `${who} did not answer within ${timeoutMs / 1000} seconds`);
         return { dropped: true };
       }
       if (res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400)) {
-        throw new ConnectorError("refused", `${who} answered with a redirect: the key is never sent to another address`);
+        throw new ConnectorError(
+          "refused",
+          `${who} answered with a redirect: the key is never sent to another address`
+        );
       }
       /* a body cut off after its status keeps that status (a 402 is never sent again) */
       let text = null;
-      try { text = await res.text(); } catch { text = null; }
+      try {
+        text = await res.text();
+      } catch {
+        text = null;
+      }
       return { res, parsed: parse(text) };
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+    }
   };
-  const brief = (g) => g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");
+  const brief = g =>
+    g.dropped || AGAIN.includes(g.res.status) || (g.res.ok && g.parsed?.failure?.code === "search_unavailable");
   let got = await once();
   if (brief(got)) got = await once();
   if (got.dropped) throw new ConnectorError("unavailable", `${who} could not be reached`);
-  const { res, parsed } = got, requestId = requestIdOf(res, parsed);
+  const { res, parsed } = got,
+    requestId = requestIdOf(res, parsed);
   if (res.ok) {
-    if (!parsed || typeof parsed !== "object") throw errorOf("unavailable", `${who} answered something that is not JSON`, { requestId });
+    if (!parsed || typeof parsed !== "object")
+      throw errorOf("unavailable", `${who} answered something that is not JSON`, { requestId });
     /* a search's failure only: the messaging connector's sends answer their own status, read by that connector */
-    if (parsed.status === "failed" && route.startsWith("/searches")) throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parsed.failure });
+    if (parsed.status === "failed" && route.startsWith("/searches"))
+      throw errorOf("unavailable", `the search failed at ${who}`, { requestId, failure: parsed.failure });
     return parsed;
   }
   const err = parsed && parsed.error && typeof parsed.error === "object" ? parsed.error : {};
   const code = typeof err.code === "string" ? err.code : null;
-  const known = code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
+  const known =
+    code && Object.hasOwn(CODES, code) && (!CODES[code][2] || CODES[code][2] === res.status) ? CODES[code] : null;
   const word = known ? known[0] : byStatus(res.status);
-  const sentence = known ? known[1](retryAfter(res), who) : word === "rate-limited" ? `${who} asks to ${waitWords(retryAfter(res))}` : `${who} answered ${res.status}`;
+  const sentence = known
+    ? known[1](retryAfter(res), who)
+    : word === "rate-limited"
+      ? `${who} asks to ${waitWords(retryAfter(res))}`
+      : `${who} answered ${res.status}`;
   throw errorOf(word, sentence, { requestId, param: err.param, details: err.details, wait: retryAfter(res) });
 }

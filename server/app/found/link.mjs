@@ -16,7 +16,8 @@ import { STORE_LOCK, LOCK_WAIT_MS } from "./store.mjs";
 /** The handle expression of the CRM person `b`, cut out of ALLOWED_SQL (similar.mjs) with matchLinkSql (person-linkedin.mjs) inside.
     Throws when ALLOWED_SQL no longer holds it (the two must stay one comparison). */
 export function crmHandleSql({ ALLOWED_SQL, matchLinkSql }, withState = true) {
-  if (typeof ALLOWED_SQL !== "function" || typeof matchLinkSql !== "function") throw new TypeError("linkCrm needs ALLOWED_SQL of similar.mjs and matchLinkSql of person-linkedin.mjs");
+  if (typeof ALLOWED_SQL !== "function" || typeof matchLinkSql !== "function")
+    throw new TypeError("linkCrm needs ALLOWED_SQL of similar.mjs and matchLinkSql of person-linkedin.mjs");
   const all = ALLOWED_SQL(true, withState);
   const inner = withState ? matchLinkSql("b.linkedin_url", "b.id") : "b.linkedin_url";
   const want = handleSql(inner);
@@ -40,7 +41,8 @@ export function crmByHandle(rows) {
     by.get(h).push(r);
   }
   return [...by].map(([h, list]) => {
-    const sorted = list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)), marked = sorted.filter((x) => x.dnc === true);
+    const sorted = list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+      marked = sorted.filter(x => x.dnc === true);
     const pick = marked[0] || sorted[0];
     return { h, id: pick.id, basis: pick.own ? "crm-link" : "file-link", dnc: marked.length > 0 };
   });
@@ -63,18 +65,57 @@ const CHECKED_SQL = "update found_person set crm_checked_at = $1::timestamptz";
     { skipped: "no-crm-copy" } with no crm_person. db: a pg client or the app's database (with transaction). */
 export async function linkCrm(db, rule) {
   crmHandleSql(rule || {}); /* refuses before any statement when the comparison is not given */
-  const t = await db.query("select to_regclass('public.crm_person') is not null as crm, to_regclass('public.app_state') is not null as state");
-  if (!t.rows[0] || !t.rows[0].crm) return { linked: 0, changed: 0, doNotContact: 0, people: [], skipped: "no-crm-copy" };
+  const t = await db.query(
+    "select to_regclass('public.crm_person') is not null as crm, to_regclass('public.app_state') is not null as state"
+  );
+  if (!t.rows[0] || !t.rows[0].crm)
+    return { linked: 0, changed: 0, doNotContact: 0, people: [], skipped: "no-crm-copy" };
   await ensureFoundSchema(db);
   const link = crmLinkSql(rule, t.rows[0].state === true);
-  const crm = (await db.query(`select b.id, coalesce(b.do_not_contact, false) as dnc, nullif(btrim(b.linkedin_url), '') is not null as own, ${link} as link
-    from crm_person b where ${link} is not null`)).rows;
+  const crm = (
+    await db.query(`select b.id, coalesce(b.do_not_contact, false) as dnc, nullif(btrim(b.linkedin_url), '') is not null as own, ${link} as link
+    from crm_person b where ${link} is not null`)
+  ).rows;
   const lines = crmByHandle(crm);
-  const run = async (tx) => { await tx.query("select set_config('lock_timeout', $1, true), pg_advisory_xact_lock($2)", [`${LOCK_WAIT_MS}ms`, STORE_LOCK]); const cleared = await tx.query(CLEAR_SQL, [lines.map((x) => x.h)]); const w = await tx.query(WRITE_SQL, [JSON.stringify(lines)]);
-    await tx.query(CHECKED_SQL, [new Date().toISOString()]); w.cleared = cleared.rows.length; return w; };
+  const run = async tx => {
+    await tx.query("select set_config('lock_timeout', $1, true), pg_advisory_xact_lock($2)", [
+      `${LOCK_WAIT_MS}ms`,
+      STORE_LOCK
+    ]);
+    const cleared = await tx.query(CLEAR_SQL, [lines.map(x => x.h)]);
+    const w = await tx.query(WRITE_SQL, [JSON.stringify(lines)]);
+    await tx.query(CHECKED_SQL, [new Date().toISOString()]);
+    w.cleared = cleared.rows.length;
+    return w;
+  };
   let r;
   if (typeof db.transaction === "function") r = await db.transaction(run);
-  else { await db.query("begin"); try { r = await run(db); await db.query("commit"); } catch (e) { try { await db.query("rollback"); } catch { /* first error */ } throw e; } }
-  const people = r.rows.map((x) => ({ key: x.key, crmPersonId: x.crm_person_id, basis: x.crm_link_basis, doNotContact: x.dnc === true, changed: x.changed === true }));
-  return { linked: people.length, changed: people.filter((p) => p.changed).length, doNotContact: people.filter((p) => p.doNotContact).length, cleared: r.cleared || 0, people };
+  else {
+    await db.query("begin");
+    try {
+      r = await run(db);
+      await db.query("commit");
+    } catch (e) {
+      try {
+        await db.query("rollback");
+      } catch {
+        /* first error */
+      }
+      throw e;
+    }
+  }
+  const people = r.rows.map(x => ({
+    key: x.key,
+    crmPersonId: x.crm_person_id,
+    basis: x.crm_link_basis,
+    doNotContact: x.dnc === true,
+    changed: x.changed === true
+  }));
+  return {
+    linked: people.length,
+    changed: people.filter(p => p.changed).length,
+    doNotContact: people.filter(p => p.doNotContact).length,
+    cleared: r.cleared || 0,
+    people
+  };
 }

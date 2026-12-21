@@ -18,18 +18,27 @@ import { NexusAdapterError } from "./errors.mjs";
 
 const LOG = "[app:nexus]";
 export const SEND_ACTION_RE = /(^|[-_.:])(send|invite|invitation|inmail)([-_.:]|$)/i;
-const STRING_FAILURE_RE = /^(Pipedream action failed:|Pipedream action returned an error:|The action completed but returned no data)/;
+const STRING_FAILURE_RE =
+  /^(Pipedream action failed:|Pipedream action returned an error:|The action completed but returned no data)/;
 
 export async function executeTool(tool, action, input = {}, { timeoutMs = 120000 } = {}, env = process.env) {
   const { tool: toolVar, credential: credentialVar } = toolEnvVars(tool);
-  if (typeof action !== "string" || action.trim() === "") throw new NexusAdapterError("invalid", "A tool action key is required");
+  if (typeof action !== "string" || action.trim() === "")
+    throw new NexusAdapterError("invalid", "A tool action key is required");
   if (SEND_ACTION_RE.test(action)) {
-    throw new NexusAdapterError("refused", `Not sent: dry run. The action "${action}" sends to a person and every send is a dry run`);
+    throw new NexusAdapterError(
+      "refused",
+      `Not sent: dry run. The action "${action}" sends to a person and every send is a dry run`
+    );
   }
   const toolId = requireEnv(toolVar, env);
   const credentialId = requireEnv(credentialVar, env);
   const label = `the ${tool} action "${action}"`;
-  const body = await callNexus(`/tools/${encodeURIComponent(toolId)}/execute`, { method: "POST", body: { action, input, credentialId }, timeoutMs, label }, env);
+  const body = await callNexus(
+    `/tools/${encodeURIComponent(toolId)}/execute`,
+    { method: "POST", body: { action, input, credentialId }, timeoutMs, label },
+    env
+  );
   const data = unwrap(body);
   if (data?.success === false) {
     const reason = typeof data.error === "string" ? data.error : JSON.stringify(data.error ?? data);
@@ -37,9 +46,15 @@ export async function executeTool(tool, action, input = {}, { timeoutMs = 120000
     throw new NexusAdapterError("refused", `The tool refused ${label}: ${reason}`, { nexusBody: body });
   }
   const result = data?.result;
-  const osErrors = Array.isArray(result?.os) ? result.os.filter((o) => o?.k === "error") : [];
+  const osErrors = Array.isArray(result?.os) ? result.os.filter(o => o?.k === "error") : [];
   if (osErrors.length > 0) {
-    const reason = osErrors.map((o) => (typeof o.err === "string" ? o.err : [o.err?.name, o.err?.message].filter(Boolean).join(": ") || JSON.stringify(o.err))).join("; ");
+    const reason = osErrors
+      .map(o =>
+        typeof o.err === "string"
+          ? o.err
+          : [o.err?.name, o.err?.message].filter(Boolean).join(": ") || JSON.stringify(o.err)
+      )
+      .join("; ");
     console.error(`${LOG} ${label}: the tool reported an error: ${JSON.stringify(osErrors).slice(0, 2000)}`);
     throw new NexusAdapterError("refused", `The tool refused ${label}: ${reason}`, { nexusBody: body });
   }

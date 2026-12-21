@@ -13,11 +13,12 @@ import { ISO, WAIT, head, headSql, personFacts, personJsonSql } from "./sql.mjs"
 import { SAY } from "./constants.mjs";
 import { publishProblems, waitDays } from "./problems.mjs";
 
-const STEPS = (s) => `(select coalesce(json_agg(json_build_object('id', x.id, 'number', x.number, 'channel', x.channel,
+const STEPS = s => `(select coalesce(json_agg(json_build_object('id', x.id, 'number', x.number, 'channel', x.channel,
     'daysAfterPrevious', x.days_after_previous, 'text', x.text, 'stopRule', x.stop_rule, 'sample', x.sample,
     'peopleHere', (select count(*) from sequence_enrolment e where e.sequence_id = ${s}.id and e.stopped is null and e.current_step = x.number))
     order by x.number, x.id), '[]'::json) from sequence_step x where x.sequence_id = ${s}.id)`;
-const COUNTS = (s) => `(select json_build_object('peopleIn', count(*), 'active', count(*) filter (where e.stopped is null),
+const COUNTS =
+  s => `(select json_build_object('peopleIn', count(*), 'active', count(*) filter (where e.stopped is null),
     'replied', count(*) filter (where e.stopped = 'replied'), 'refused', count(*) filter (where e.stopped = 'refused'),
     'done', count(*) filter (where e.stopped = 'done')) from sequence_enrolment e where e.sequence_id = ${s}.id)`;
 
@@ -47,31 +48,51 @@ select me.id as member_id, ${headSql("s")} as head, ${STEPS("s")} as steps, ${CO
       where e.sequence_id = s.id and e.stopped = 'replied' and e.current_step > 1 group by e.current_step) x) as replied_after
 from me join sequence s on s.id = $2 and s.owner_member_id = me.id`;
 
-const stepRows = (steps, defaultDelayDays) => steps.map((x) => ({ ...x, peopleHere: Number(x.peopleHere), waitDays: waitDays(x, defaultDelayDays) }));
+const stepRows = (steps, defaultDelayDays) =>
+  steps.map(x => ({ ...x, peopleHere: Number(x.peopleHere), waitDays: waitDays(x, defaultDelayDays) }));
 
 export async function readSequence(db, { userId, sequenceId }) {
-  const { rows: [r] } = await db.query(EDITOR_SQL, [userId, sequenceId]);
+  const {
+    rows: [r]
+  } = await db.query(EDITOR_SQL, [userId, sequenceId]);
   if (!r) return null;
   const problems = publishProblems(r.steps, r.head.defaultDelayDays);
   return {
-    sequence: head(r.head), steps: stepRows(r.steps, r.head.defaultDelayDays), problems, canPublish: problems.length === 0,
-    peopleIn: Number(r.counts.peopleIn), active: Number(r.counts.active), wait: WAIT, stopsWhen: SAY.stopsWhen,
+    sequence: head(r.head),
+    steps: stepRows(r.steps, r.head.defaultDelayDays),
+    problems,
+    canPublish: problems.length === 0,
+    peopleIn: Number(r.counts.peopleIn),
+    active: Number(r.counts.active),
+    wait: WAIT,
+    stopsWhen: SAY.stopsWhen
   };
 }
 
 export async function readSequencePeople(db, { userId, sequenceId, now }) {
-  const { rows: [r] } = await db.query(PEOPLE_SQL, [userId, sequenceId, now.toISOString()]);
+  const {
+    rows: [r]
+  } = await db.query(PEOPLE_SQL, [userId, sequenceId, now.toISOString()]);
   if (!r) return null;
   const stepCount = r.steps.length;
   return {
     sequence: head(r.head),
-    lane: r.steps.map((x) => ({ step: x.number, channel: x.channel, people: Number(x.peopleHere) })),
-    stoppedCounts: { replied: Number(r.counts.replied), refused: Number(r.counts.refused), done: Number(r.counts.done) },
-    rows: r.rows.map((x) => ({ ...x, person: personFacts(x.person), stage: x.stage ?? null, stepCount })),
+    lane: r.steps.map(x => ({ step: x.number, channel: x.channel, people: Number(x.peopleHere) })),
+    stoppedCounts: {
+      replied: Number(r.counts.replied),
+      refused: Number(r.counts.refused),
+      done: Number(r.counts.done)
+    },
+    rows: r.rows.map(x => ({ ...x, person: personFacts(x.person), stage: x.stage ?? null, stepCount })),
     waitingToStart: r.waiting.map(personFacts),
     stats: {
       replyRate: { replied: Number(r.counts.replied), of: Number(r.counts.peopleIn) },
-      perStep: r.steps.map((x) => ({ step: x.number, channel: x.channel, sent: Number(r.sent[x.number] ?? 0), replied: Number(r.repliedAfter[x.number] ?? 0) })),
-    },
+      perStep: r.steps.map(x => ({
+        step: x.number,
+        channel: x.channel,
+        sent: Number(r.sent[x.number] ?? 0),
+        replied: Number(r.repliedAfter[x.number] ?? 0)
+      }))
+    }
   };
 }

@@ -6,12 +6,24 @@
       "name": "Brivane Group",
       "site": "https://brivane.example.test",
       "own": true,
-      "contacts": [
-        { "id": "contact-brivane-1", "role": "Head of projects", "email": "projects.brivane@example.test" }
-      ],
+      "contacts": [{ "id": "contact-brivane-1", "role": "Head of projects", "email": "projects.brivane@example.test" }],
       "requests": [
-        { "id": "need-brivane-1", "title": "Senior data engineer", "state": "open", "openedOn": "2026-11-02", "owner": "Ines Vandaal", "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English." },
-        { "id": "need-brivane-2", "title": "Design engineer, bridges", "state": "won", "openedOn": "2026-06-10", "owner": "Ines Vandaal", "description": "Invented need, filled in July." }
+        {
+          "id": "need-brivane-1",
+          "title": "Senior data engineer",
+          "state": "open",
+          "openedOn": "2026-11-02",
+          "owner": "Ines Vandaal",
+          "description": "Senior data engineer in Lyon. Builds and runs the data pipelines of the team. Python and SQL, five years of experience or more. French and English."
+        },
+        {
+          "id": "need-brivane-2",
+          "title": "Design engineer, bridges",
+          "state": "won",
+          "openedOn": "2026-06-10",
+          "owner": "Ines Vandaal",
+          "description": "Invented need, filled in July."
+        }
       ]
     },
     {
@@ -24,7 +36,14 @@
         { "id": "contact-lumenhal-2", "role": "Buyer", "email": "buying.lumenhal@example.test" }
       ],
       "requests": [
-        { "id": "need-lumenhal-1", "title": "Site works manager", "state": "open", "openedOn": "2026-11-20", "owner": "Quillon Varga", "description": "Site works manager in Nantes. Leads two building sites from start to handover. Ten years of experience. French." }
+        {
+          "id": "need-lumenhal-1",
+          "title": "Site works manager",
+          "state": "open",
+          "openedOn": "2026-11-20",
+          "owner": "Quillon Varga",
+          "description": "Site works manager in Nantes. Leads two building sites from start to handover. Ten years of experience. French."
+        }
       ]
     },
     {
@@ -32,12 +51,24 @@
       "name": "Ostrelle SA",
       "site": null,
       "own": false,
-      "contacts": [
-        { "id": "contact-ostrelle-1", "role": "Hiring desk", "email": "hiring.ostrelle@example.test" }
-      ],
+      "contacts": [{ "id": "contact-ostrelle-1", "role": "Hiring desk", "email": "hiring.ostrelle@example.test" }],
       "requests": [
-        { "id": "need-ostrelle-1", "title": "Quantity surveyor", "state": "open", "openedOn": "2026-11-15", "owner": "Quillon Varga", "description": "Invented need: a quantity surveyor for two office buildings." },
-        { "id": "need-ostrelle-2", "title": "Site engineer, tunnels", "state": "lost", "openedOn": "2026-09-01", "owner": "Quillon Varga", "description": null }
+        {
+          "id": "need-ostrelle-1",
+          "title": "Quantity surveyor",
+          "state": "open",
+          "openedOn": "2026-11-15",
+          "owner": "Quillon Varga",
+          "description": "Invented need: a quantity surveyor for two office buildings."
+        },
+        {
+          "id": "need-ostrelle-2",
+          "title": "Site engineer, tunnels",
+          "state": "lost",
+          "openedOn": "2026-09-01",
+          "owner": "Quillon Varga",
+          "description": null
+        }
       ]
     },
     {
@@ -47,7 +78,14 @@
       "own": false,
       "contacts": [],
       "requests": [
-        { "id": "need-talmerei-1", "title": "Project manager, water works", "state": "closed", "openedOn": "2026-04-03", "owner": null, "description": "Invented need, closed by the client." }
+        {
+          "id": "need-talmerei-1",
+          "title": "Project manager, water works",
+          "state": "closed",
+          "openedOn": "2026-04-03",
+          "owner": null,
+          "description": "Invented need, closed by the client."
+        }
       ]
     },
     {
@@ -55,11 +93,16 @@
       "name": "Kadenwyck",
       "site": null,
       "own": false,
-      "contacts": [
-        { "id": "contact-kadenwyck-1", "role": "Plant manager", "email": "plant.kadenwyck@example.test" }
-      ],
+      "contacts": [{ "id": "contact-kadenwyck-1", "role": "Plant manager", "email": "plant.kadenwyck@example.test" }],
       "requests": [
-        { "id": "need-kadenwyck-1", "title": "Safety engineer for a food plant", "state": "open", "openedOn": "2026-10-28", "owner": "Ines Vandaal", "description": "Invented need: safety of a food plant during its extension." }
+        {
+          "id": "need-kadenwyck-1",
+          "title": "Safety engineer for a food plant",
+          "state": "open",
+          "openedOn": "2026-10-28",
+          "owner": "Ines Vandaal",
+          "description": "Invented need: safety of a food plant during its extension."
+        }
       ]
     }
   ]

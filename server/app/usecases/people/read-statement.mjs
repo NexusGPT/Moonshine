@@ -6,7 +6,15 @@
    { person, sources, atAgency, notes, activity, mentionable }. */
 
 import { NEED_CTES, NEED_JSON, PEOPLE_JSON, CRM_JSON, NEEDS_JSON, VIEWS_JSON } from "./sql.mjs";
-import { CANDIDATE_CTES, PERSON_JSON, SOURCES_JSON, AT_AGENCY_JSON, NOTES_JSON, ACTIVITY_JSON, MENTIONABLE_JSON } from "./sql-candidate.mjs";
+import {
+  CANDIDATE_CTES,
+  PERSON_JSON,
+  SOURCES_JSON,
+  AT_AGENCY_JSON,
+  NOTES_JSON,
+  ACTIVITY_JSON,
+  MENTIONABLE_JSON
+} from "./sql-candidate.mjs";
 
 const LIST_COLUMNS = `${NEED_JSON} as need, ${PEOPLE_JSON} as people, ${CRM_JSON} as crm, ${NEEDS_JSON} as needs, ${VIEWS_JSON} as views`;
 const RECORD_COLUMNS = `${PERSON_JSON} as person, ${SOURCES_JSON} as sources, ${AT_AGENCY_JSON} as at_agency,

@@ -67,7 +67,8 @@ export async function requireRole(ctx, role, reason = `only a ${role} can do thi
   if (!ROLES.includes(role)) throw new ApiError("internal", `requireRole: unknown role ${JSON.stringify(role)}`);
   const me = await requirePerson(ctx);
   if (!me) return null;
-  if (me.access === ACCESS_NO_ACCESS) return answer(ctx, "forbidden", `no access: you are not in the ${productName()} group`);
+  if (me.access === ACCESS_NO_ACCESS)
+    return answer(ctx, "forbidden", `no access: you are not in the ${productName()} group`);
   if (me.access !== ACCESS_MEMBER) return answer(ctx, "forbidden", "finish your first sign-in: you have no team yet");
   if (!passes(me.role, role)) return answer(ctx, "forbidden", reason);
   return me;

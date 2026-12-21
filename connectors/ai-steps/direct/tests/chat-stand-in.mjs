@@ -21,14 +21,23 @@ export async function startChatStandIn({ port = 0, chat = createChatStub() } = {
   let override = null;
   const server = http.createServer((req, res) => {
     let raw = "";
-    req.on("data", (c) => { raw += c; });
+    req.on("data", c => {
+      raw += c;
+    });
     req.on("end", async () => {
       let body = null;
-      try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
+      try {
+        body = raw ? JSON.parse(raw) : null;
+      } catch {
+        body = raw;
+      }
       const auth = /^Bearer \S+/.test(req.headers.authorization || "");
       const path = (req.url || "").replace(/^\/v1/, "");
       calls.push({ method: req.method, path, auth, last4: auth ? req.headers.authorization.slice(-4) : null, body });
-      const send = (code, obj) => { res.writeHead(code, { "content-type": "application/json" }); res.end(JSON.stringify(obj)); };
+      const send = (code, obj) => {
+        res.writeHead(code, { "content-type": "application/json" });
+        res.end(JSON.stringify(obj));
+      };
       const o = override ? await override({ method: req.method, path, body }) : null;
       if (o) return send(o.status, o.body);
       if (!auth) return send(401, { error: { message: "invented: no key" } });
@@ -40,13 +49,19 @@ export async function startChatStandIn({ port = 0, chat = createChatStub() } = {
       return send(404, { error: { message: "invented: no such path" } });
     });
   });
-  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  await new Promise(r => server.listen(port, "127.0.0.1", r));
   return {
     url: `http://127.0.0.1:${server.address().port}/v1`,
     calls,
     chat,
-    answerWith: (fn) => { override = fn; },
-    close: () => new Promise((r) => { server.closeAllConnections(); server.close(r); }),
+    answerWith: fn => {
+      override = fn;
+    },
+    close: () =>
+      new Promise(r => {
+        server.closeAllConnections();
+        server.close(r);
+      })
   };
 }
 

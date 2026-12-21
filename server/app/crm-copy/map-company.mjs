@@ -7,8 +7,20 @@ export function mapCompanyList(row) {
   const a = attrsOf(row);
   const name = text(a.name) ?? "";
   return {
-    crm_id: idOf(row), name, state: int(a.state), town: text(a.town), country: text(a.country), website: text(a.website), expertise_area: text(a.expertiseArea), phone: text(a.phone1),
-    main_manager_id: relId(row, "mainManager"), agency_id: relId(row, "agency"), crm_created_at: isoTs(a.creationDate), crm_updated_at: isoTs(a.updateDate), raw: row, name_search: plain(name),
+    crm_id: idOf(row),
+    name,
+    state: int(a.state),
+    town: text(a.town),
+    country: text(a.country),
+    website: text(a.website),
+    expertise_area: text(a.expertiseArea),
+    phone: text(a.phone1),
+    main_manager_id: relId(row, "mainManager"),
+    agency_id: relId(row, "agency"),
+    crm_created_at: isoTs(a.creationDate),
+    crm_updated_at: isoTs(a.updateDate),
+    raw: row,
+    name_search: plain(name)
   };
 }
 
@@ -16,7 +28,15 @@ export function mapCompanyList(row) {
 export function mapCompanyDetail(info) {
   const a = attrsOf(info);
   return {
-    crm_id: idOf(info), website: text(a.website), phone: text(a.phone1), expertise_area: text(a.expertiseArea), town: text(a.town), country: text(a.country), state: int(a.state),
-    staff: text(a.staff), parent_company_id: relId(info, "parentCompany"), information: info,
+    crm_id: idOf(info),
+    website: text(a.website),
+    phone: text(a.phone1),
+    expertise_area: text(a.expertiseArea),
+    town: text(a.town),
+    country: text(a.country),
+    state: int(a.state),
+    staff: text(a.staff),
+    parent_company_id: relId(info, "parentCompany"),
+    information: info
   };
 }

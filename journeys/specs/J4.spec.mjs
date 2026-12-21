@@ -12,34 +12,52 @@ import { spawn, spawnSync } from "node:child_process";
 import path from "node:path";
 import { parseEnv } from "node:util";
 
-const L2 = "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
+const L2 =
+  "start an app from a repoCopy() with that copy's settings file and its own empty scratch database, give its address to the step and stop it at the end (app.startCopy)";
 const L3 = "a signed-in person by cast account, through the app's own sign-in (app.signIn)";
 const L4 = "a stand-in AI provider on 127.0.0.1 that speaks the common chat interface (app.standIn.ai)";
 const KEY = "invented-key-J4-5c1e";
 const LINE = "Invented line of the journey test J4: write the keywords in the language of the job text.";
 const KEYWORDS = ["pipeline orchestration", "dutch speaking", "python services"];
 const STEP_DIR = "ai-steps/write-keywords";
-const CANNED_SAYS = "the canned runner replays the cases' own answers; set the Nexus or the direct runner to test a prompt";
+const CANNED_SAYS =
+  "the canned runner replays the cases' own answers; set the Nexus or the direct runner to test a prompt";
 
 const section = (md, headingRe) => {
   const lines = md.split("\n");
-  const at = lines.findIndex((l) => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
+  const at = lines.findIndex(l => /^##\s+/.test(l) && headingRe.test(l.replace(/^##\s+/, "")));
   if (at < 0) return "";
   const out = [];
   for (let i = at + 1; i < lines.length && !/^##\s+/.test(lines[i]); i += 1) out.push(lines[i]);
   return out.join("\n");
 };
-const git = (cwd, args) => spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], { cwd, encoding: "utf8" });
+const git = (cwd, args) =>
+  spawnSync("git", ["-c", "user.name=Invented Builder", "-c", "user.email=builder@example.com", ...args], {
+    cwd,
+    encoding: "utf8"
+  });
 /* A command in its own process, awaited without blocking this one: the AI stand-in answers from this process. */
-const run = (cwd, command, extraEnv = {}) => new Promise((resolve) => {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
-  const child = spawn("bash", ["-c", command], { cwd, env: { ...env, ...extraEnv }, stdio: ["ignore", "pipe", "pipe"] });
-  let out = "";
-  child.stdout.on("data", (c) => { out += c; });
-  child.stderr.on("data", (c) => { out += c; });
-  const timer = setTimeout(() => child.kill("SIGTERM"), 80_000);
-  child.once("close", (code) => { clearTimeout(timer); resolve({ out, code }); });
-});
+const run = (cwd, command, extraEnv = {}) =>
+  new Promise(resolve => {
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/(KEY|TOKEN|SECRET)$/i.test(k)));
+    const child = spawn("bash", ["-c", command], {
+      cwd,
+      env: { ...env, ...extraEnv },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let out = "";
+    child.stdout.on("data", c => {
+      out += c;
+    });
+    child.stderr.on("data", c => {
+      out += c;
+    });
+    const timer = setTimeout(() => child.kill("SIGTERM"), 80_000);
+    child.once("close", code => {
+      clearTimeout(timer);
+      resolve({ out, code });
+    });
+  });
 
 test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   const copy = repoCopy();
@@ -58,18 +76,33 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const raw = readFileSync(path.join(casesDir, files[0]), "utf8");
     try {
       const doc = JSON.parse(raw);
-      return doc.input?.needText ?? doc.input?.text ?? doc.input?.jobText ?? doc.text ?? doc.jobText ?? (typeof doc.input === "string" ? doc.input : raw);
-    } catch { return raw; } /* a plain text case */
+      return (
+        doc.input?.needText ??
+        doc.input?.text ??
+        doc.input?.jobText ??
+        doc.text ??
+        doc.jobText ??
+        (typeof doc.input === "string" ? doc.input : raw)
+      );
+    } catch {
+      return raw;
+    } /* a plain text case */
   };
-  const caseFiles = () => (existsSync(path.join(copy, STEP_DIR, "cases")) ? readdirSync(path.join(copy, STEP_DIR, "cases")).sort() : []);
+  const caseFiles = () =>
+    existsSync(path.join(copy, STEP_DIR, "cases")) ? readdirSync(path.join(copy, STEP_DIR, "cases")).sort() : [];
 
   await step("J4#1", async () => {
-    const msg = "J4: expected: README \"Where things are\" lists \"AI steps\" with \"write keywords\"";
+    const msg = 'J4: expected: README "Where things are" lists "AI steps" with "write keywords"';
     const where = section(readme(), /^where things are$/i);
     expect(/AI steps/.test(where), msg).toBe(true);
-    const steps = readdirSync(path.join(copy, "ai-steps"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    const steps = readdirSync(path.join(copy, "ai-steps"), { withFileTypes: true })
+      .filter(d => d.isDirectory())
+      .map(d => d.name);
     expect(steps.length, msg).toBe(12);
-    expect(steps.every((n) => where.includes(n) || where.toLowerCase().includes(n.replace(/-/g, " "))), msg).toBe(true);
+    expect(
+      steps.every(n => where.includes(n) || where.toLowerCase().includes(n.replace(/-/g, " "))),
+      msg
+    ).toBe(true);
     const link = /\[[^\]]*write keywords[^\]]*\]\(([^)#]+)\)/i.exec(where);
     expect(link, msg).toBeTruthy();
     const target = path.resolve(copy, link[1]);
@@ -79,7 +112,8 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   await step("J4#2", async () => {
     const msg = "J4: expected: folder ai-steps/write-keywords/ holds prompt.md, the two formats and cases/";
     const dir = path.join(copy, STEP_DIR);
-    for (const f of ["prompt.md", "input.schema.json", "output.schema.json"]) expect(existsSync(path.join(dir, f)), msg).toBe(true);
+    for (const f of ["prompt.md", "input.schema.json", "output.schema.json"])
+      expect(existsSync(path.join(dir, f)), msg).toBe(true);
     expect(caseFiles().length, msg).toBeGreaterThan(0);
     expect(readFileSync(promptFile, "utf8").trim().length, msg).toBeGreaterThan(0);
   });
@@ -88,7 +122,13 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const msg = "J4: expected: the changed prompt is saved";
     expect(git(copy, ["status", "--short"]).stdout.trim(), msg).toBe("");
     appendFileSync(promptFile, `\n${LINE}\n`);
-    expect(git(copy, ["status", "--short"]).stdout.split("\n").filter(Boolean).map((l) => l.slice(3)), msg).toEqual([`${STEP_DIR}/prompt.md`]);
+    expect(
+      git(copy, ["status", "--short"])
+        .stdout.split("\n")
+        .filter(Boolean)
+        .map(l => l.slice(3)),
+      msg
+    ).toEqual([`${STEP_DIR}/prompt.md`]);
     expect(readFileSync(promptFile, "utf8").trimEnd().endsWith(LINE), msg).toBe(true);
   });
 
@@ -96,17 +136,35 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const msg = "J4: expected: the settings name a real runner for the step";
     expect(typeof app.standIn?.ai, `J4#4: needs the runner part L4: ${L4}`).toBe("function");
     // the model a builder picks, played on 127.0.0.1: it answers each case of the step with that case's expected answer (a prompt that works), any other text with the invented keywords
-    const cases = caseFiles().map((f) => JSON.parse(readFileSync(path.join(copy, STEP_DIR, "cases", f), "utf8")));
+    const cases = caseFiles().map(f => JSON.parse(readFileSync(path.join(copy, STEP_DIR, "cases", f), "utf8")));
     // any other text: an answer in the step's output format whose keywords are the test's; each "from" is copied letter for letter
     // from the job text J4#8 pastes (the route drops an entry whose "from" is not in the text), every other key empty
     const words = jobTextOf().split(/\s+/).filter(Boolean);
     const other = {
       plan: { reading: "Invented reading of the journey test J4.", mainFunction: null, objectOfWork: null },
-      noSearch: false, location: [], languages: [],
-      keywords: KEYWORDS.map((k, i) => ({ concept: k, fr: [k], nl: [k], en: [k], from: words.slice(i * 2, i * 2 + 2).join(" ") })),
-      pastCompanies: [], currentCompanies: [], schools: [], fieldsOfStudy: [], years: null, notes: [],
+      noSearch: false,
+      location: [],
+      languages: [],
+      keywords: KEYWORDS.map((k, i) => ({
+        concept: k,
+        fr: [k],
+        nl: [k],
+        en: [k],
+        from: words.slice(i * 2, i * 2 + 2).join(" ")
+      })),
+      pastCompanies: [],
+      currentCompanies: [],
+      schools: [],
+      fieldsOfStudy: [],
+      years: null,
+      notes: []
     };
-    st.standIn = await aiCasesStandIn({ key: KEY, model: "invented-model-j4", cases: { "write-keywords": cases }, answers: { "write-keywords": other } });
+    st.standIn = await aiCasesStandIn({
+      key: KEY,
+      model: "invented-model-j4",
+      cases: { "write-keywords": cases },
+      answers: { "write-keywords": other }
+    });
     // The head comment of prompt.md "Set a real runner in the settings file" does not exist today (ai-steps/write-keywords/prompt.md starts with the prompt itself; finding 17 of HANDOFF.md).
     const head = readFileSync(promptFile, "utf8").split("\n").slice(0, 12).join("\n");
     expect(/set a real runner in the settings file/i.test(head), msg).toBe(true);
@@ -117,30 +175,43 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     expect(st.urlVar !== "", msg).toBe(true);
     const before = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*canned/.test(before), msg).toBe(true);
-    const after = before.replace(/(write-keywords:\s*\{\s*runner:\s*)canned[^}]*\}/, `$1direct, model: ${st.standIn.model} }`);
+    const after = before.replace(
+      /(write-keywords:\s*\{\s*runner:\s*)canned[^}]*\}/,
+      `$1direct, model: ${st.standIn.model} }`
+    );
     writeFileSync(settingsFile, after);
     // the address is the part before /chat/completions (connectors/ai-steps/direct/index.mjs); the stand-in answers POST /v1/chat/completions
     writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar}=${st.standIn.url}/v1\n`);
     const now = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*direct/.test(now), msg).toBe(true);
-    expect((now.match(/runner:\s*canned/g) ?? []).length, msg).toBe((before.match(/runner:\s*canned/g) ?? []).length - 1);
+    expect((now.match(/runner:\s*canned/g) ?? []).length, msg).toBe(
+      (before.match(/runner:\s*canned/g) ?? []).length - 1
+    );
     expect(now.includes(KEY), msg).toBe(false);
-    expect(git(copy, ["status", "--short"]).stdout.split("\n").some((l) => l.includes(".env")), msg).toBe(false);
+    expect(
+      git(copy, ["status", "--short"])
+        .stdout.split("\n")
+        .some(l => l.includes(".env")),
+      msg
+    ).toBe(false);
   });
 
   await step("J4#5", async () => {
-    const msg = "J4: expected: pass or fail per case, then a total such as \"18 of 18 pass\"";
+    const msg = 'J4: expected: pass or fail per case, then a total such as "18 of 18 pass"';
     expect(typeof app.standIn?.ai, `J4#5: needs the runner part L4: ${L4}`).toBe("function");
     // moonshine.settings.yaml line 5 today: "Run the cases of an AI step after you change its runner or model: pnpm run cases -- <step>". Real output (scripts/cases.mjs:34-54): "pass  case <name>" or
     // "FAIL  case <name>: ..." per case, then "<n> of <m> pass"; the canned runner prints "case <name>: replayed, not run" and the sentence of server/ai/step.test.mjs:33.
-    const headLine = readFileSync(settingsFile, "utf8").split("\n").find((l) => /run the cases/i.test(l)) ?? "";
+    const headLine =
+      readFileSync(settingsFile, "utf8")
+        .split("\n")
+        .find(l => /run the cases/i.test(l)) ?? "";
     const found = /(pnpm run [^\n]*)/.exec(headLine);
     expect(found, msg).toBeTruthy();
     const command = found[1].replace(/<step>/g, "write-keywords").trim();
     const n = caseFiles().length;
     const real = await run(copy, command);
     st.casesRun = real.out;
-    expect(real.out.split("\n").filter((l) => /^(pass|FAIL)/i.test(l.trim())).length, msg).toBe(n);
+    expect(real.out.split("\n").filter(l => /^(pass|FAIL)/i.test(l.trim())).length, msg).toBe(n);
     expect(real.out, msg).toContain(`${n} of ${n} pass`);
     expect(real.code, msg).toBe(0);
     // the same command with the runner set back to canned: it runs nothing and says so
@@ -148,7 +219,10 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     writeFileSync(settingsFile, direct.replace(/(write-keywords:\s*\{\s*runner:\s*)direct[^}]*\}/, "$1canned }"));
     const canned = await run(copy, command);
     expect(canned.out, msg).toContain(CANNED_SAYS);
-    expect(canned.out.split("\n").some((l) => /^pass/i.test(l.trim())), msg).toBe(false);
+    expect(
+      canned.out.split("\n").some(l => /^pass/i.test(l.trim())),
+      msg
+    ).toBe(false);
     writeFileSync(settingsFile, direct);
   });
 
@@ -156,7 +230,10 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
     const msg = "J4: expected: the terminal prints the app's address";
     expect(typeof app.startCopy, `J4#6: needs the runner part L2: ${L2}`).toBe("function");
     // head comment of moonshine.settings.yaml line 3: "Restart to apply: ... (pnpm run up)"
-    const head = readFileSync(settingsFile, "utf8").split("\n").filter((l) => l.startsWith("#")).join("\n");
+    const head = readFileSync(settingsFile, "utf8")
+      .split("\n")
+      .filter(l => l.startsWith("#"))
+      .join("\n");
     const start = /restart to apply[^(\n]*\(([^)]+)\)/i.exec(head);
     expect(start, msg).toBeTruthy();
     // pnpm run up hands the copy's .env to the app it starts (scripts/up.mjs, --env-file .env); the runner's start reads .env.local only, so the step hands it the same names
@@ -181,7 +258,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
   });
 
   await step("J4#8", async () => {
-    const msg = "J4: expected: the keywords the \"write keywords\" step wrote";
+    const msg = 'J4: expected: the keywords the "write keywords" step wrote';
     expect(typeof app.standIn?.ai, `J4#8: needs the runner part L4: ${L4}`).toBe("function");
     expect(typeof app.startCopy, `J4#8: needs the runner part L2: ${L2}`).toBe("function");
     const jobText = jobTextOf();

@@ -31,11 +31,20 @@ const realConnect = net.Socket.prototype.connect;
 net.Socket.prototype.connect = function guarded(...args) {
   const a = Array.isArray(args[0]) ? args[0] : args;
   const o = a[0] && typeof a[0] === "object" ? a[0] : null;
-  const host = o ? (o.path ? null : o.host ?? o.hostname ?? "localhost")
-    : (typeof a[0] === "string" && !/^\d+$/.test(a[0]) ? null : (typeof a[1] === "string" ? a[1] : "localhost"));
+  const host = o
+    ? o.path
+      ? null
+      : (o.host ?? o.hostname ?? "localhost")
+    : typeof a[0] === "string" && !/^\d+$/.test(a[0])
+      ? null
+      : typeof a[1] === "string"
+        ? a[1]
+        : "localhost";
   if (host !== null && !LOOPBACK.has(host)) {
     outsideSockets.push(`${host}:${o ? o.port : a[0]}`);
-    process.nextTick(() => this.destroy(Object.assign(new Error("a test opened a socket outside this machine"), { code: "ECONNREFUSED" })));
+    process.nextTick(() =>
+      this.destroy(Object.assign(new Error("a test opened a socket outside this machine"), { code: "ECONNREFUSED" }))
+    );
     return this;
   }
   return realConnect.apply(this, args);
@@ -49,37 +58,64 @@ const LENA = "member-lena";
 const DRAFTS = ["draft-matheo", "draft-ines", "draft-pieter-jan"];
 const DRY = /^Not sent: dry run\. Would go from your LinkedIn at \d{2}:\d{2}$/;
 
-let adminUrl; let scratch; let db; let server; let base; let messaging; let realSend;
+let adminUrl;
+let scratch;
+let db;
+let server;
+let base;
+let messaging;
+let realSend;
 const sends = [];
 
 async function call(method, route, body) {
   const res = await fetch(`${base}${route}`, {
-    method, headers: { "x-app-test-person": LENA, ...(body === undefined ? {} : { "content-type": "application/json" }) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    method,
+    headers: { "x-app-test-person": LENA, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
   return { status: res.status, body: await res.json() };
 }
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const count = async (sql, params = []) => Number((await one(sql, params)).n);
 const confirm = () => ({ confirmed: true, by: LENA, at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z") });
-const approve = async (ids) => assert.equal((await call("POST", "/api/actions/approve-message-draft", { draftIds: ids })).status, 200);
-const send = (ids) => call("POST", "/api/actions/send-message", { draftIds: ids, sendMode: "dry run", confirm: confirm() });
-const lenaMessages = () => db.query("select m.send_mode, m.provider_message_id as message_ref from message m join thread t on t.id = m.thread_id where t.owner_member_id = $1 order by m.id", [LENA]);
+const approve = async ids =>
+  assert.equal((await call("POST", "/api/actions/approve-message-draft", { draftIds: ids })).status, 200);
+const send = ids =>
+  call("POST", "/api/actions/send-message", { draftIds: ids, sendMode: "dry run", confirm: confirm() });
+const lenaMessages = () =>
+  db.query(
+    "select m.send_mode, m.provider_message_id as message_ref from message m join thread t on t.id = m.thread_id where t.owner_member_id = $1 order by m.id",
+    [LENA]
+  );
 /** The fixture's send answers, one per call, in turn; the default is the fixture's own send. */
-const answers = (...fns) => { let i = 0; messaging.send = async (input) => { sends.push(input); const fn = fns[i++] ?? realSend; return fn(input); }; };
+const answers = (...fns) => {
+  let i = 0;
+  messaging.send = async input => {
+    sends.push(input);
+    const fn = fns[i++] ?? realSend;
+    return fn(input);
+  };
+};
 
 describe("send-message through the messaging connector of the settings", () => {
   before(async () => {
     adminUrl = process.env.DATABASE_URL;
     assert.ok(adminUrl && LOOPBACK.has(new URL(adminUrl).hostname), "local Postgres only");
     scratch = `ms_scratch_core_messaging_send_${process.pid}_${randomBytes(3).toString("hex")}`;
-    const u = new URL(adminUrl); u.pathname = `/${scratch}`;
-    const admin = new pg.Client({ connectionString: adminUrl }); await admin.connect();
-    await admin.query(`create database "${scratch}"`); await admin.end();
-    const m = spawnSync(process.execPath, [MIGRATE, "up"], { env: { ...process.env, DATABASE_URL: u.toString() }, encoding: "utf8" });
+    const u = new URL(adminUrl);
+    u.pathname = `/${scratch}`;
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
+    await admin.query(`create database "${scratch}"`);
+    await admin.end();
+    const m = spawnSync(process.execPath, [MIGRATE, "up"], {
+      env: { ...process.env, DATABASE_URL: u.toString() },
+      encoding: "utf8"
+    });
     assert.equal(m.status, 0, m.stderr);
     process.env.MOONSHINE_SETTINGS = FIXTURE_SETTINGS;
-    forgetSettings(); forgetConnectors();
+    forgetSettings();
+    forgetConnectors();
     const connectors = await currentConnectors(loadSettings());
     assert.equal(connectors.messaging.name, "fixture");
     messaging = connectors.messaging.connector;
@@ -88,7 +124,7 @@ describe("send-message through the messaging connector of the settings", () => {
     const router = await createAppRouter({ db, twin: true, roots: [ROUTES] });
     assert.equal(router.report().failed.length, 0, JSON.stringify(router.report().failed));
     server = http.createServer((req, res) => router.handle(req, res, new URL(req.url, "http://127.0.0.1")));
-    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    await new Promise(r => server.listen(0, "127.0.0.1", r));
     base = `http://127.0.0.1:${server.address().port}`;
   });
 
@@ -100,9 +136,14 @@ describe("send-message through the messaging connector of the settings", () => {
 
   after(async () => {
     if (messaging) messaging.send = realSend;
-    if (server) await new Promise((r) => { server.closeAllConnections(); server.close(r); });
+    if (server)
+      await new Promise(r => {
+        server.closeAllConnections();
+        server.close(r);
+      });
     if (db) await db.close();
-    const admin = new pg.Client({ connectionString: adminUrl }); await admin.connect();
+    const admin = new pg.Client({ connectionString: adminUrl });
+    await admin.connect();
     await admin.query(`drop database if exists "${scratch}" with (force)`);
     const left = await admin.query("select count(*)::int as n from pg_database where datname = $1", [scratch]);
     await admin.end();
@@ -125,18 +166,27 @@ describe("send-message through the messaging connector of the settings", () => {
     assert.equal(r.status, 200, JSON.stringify(r.body));
     assert.equal(sends.length, 3, "one send() per draft");
     for (const input of sends) {
-      assert.deepEqual(Object.keys(messagingContract.functions.send.input.parse(input)).sort(), ["channel", "text", "to"]);
+      assert.deepEqual(Object.keys(messagingContract.functions.send.input.parse(input)).sort(), [
+        "channel",
+        "text",
+        "to"
+      ]);
       assert.equal(input.channel, "LinkedIn");
     }
-    assert.ok(sends.some((s) => s.text.startsWith("Hello Mathéo,")));
-    const records = r.body.changes.filter((c) => c.record === "message");
+    assert.ok(sends.some(s => s.text.startsWith("Hello Mathéo,")));
+    const records = r.body.changes.filter(c => c.record === "message");
     assert.equal(records.length, 3);
-    for (const c of records) assert.deepEqual({ field: c.field, after: c.after }, { field: "sendMode", after: "dry run" });
+    for (const c of records)
+      assert.deepEqual({ field: c.field, after: c.after }, { field: "sendMode", after: "dry run" });
     const msgs = (await lenaMessages()).rows;
     assert.equal(msgs.length, 3);
-    for (const m of msgs) { assert.equal(m.sendMode, "dry run"); assert.equal(m.messageRef, null); }
+    for (const m of msgs) {
+      assert.equal(m.sendMode, "dry run");
+      assert.equal(m.messageRef, null);
+    }
     const after = await call("GET", "/api/screens/outreach-send");
-    for (const x of after.body.data.recipients) assert.match(x.sent.line, DRY, "the screen's dry-run line is unchanged");
+    for (const x of after.body.data.recipients)
+      assert.match(x.sent.line, DRY, "the screen's dry-run line is unchanged");
     assert.deepEqual(outsideSockets, []);
   });
 
@@ -146,12 +196,20 @@ describe("send-message through the messaging connector of the settings", () => {
     const r = await send(["draft-matheo"]);
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const msgs = (await lenaMessages()).rows;
-    assert.deepEqual(msgs.map((m) => [m.sendMode, m.messageRef]), [["live", "fixture-message-live-1"]]);
-    assert.deepEqual(r.body.changes.filter((c) => c.record === "message").map((c) => c.after), ["live"]);
+    assert.deepEqual(
+      msgs.map(m => [m.sendMode, m.messageRef]),
+      [["live", "fixture-message-live-1"]]
+    );
+    assert.deepEqual(
+      r.body.changes.filter(c => c.record === "message").map(c => c.after),
+      ["live"]
+    );
   });
 
   it("a connector not set up refuses the send in the core's words, never the connector's, and writes nothing", async () => {
-    answers(async () => { throw new ConnectorError("not-connected", "invented raw words of a connector"); });
+    answers(async () => {
+      throw new ConnectorError("not-connected", "invented raw words of a connector");
+    });
     await approve(DRAFTS);
     const r = await send(DRAFTS);
     assert.equal(r.status, 422, JSON.stringify(r.body));
@@ -163,7 +221,9 @@ describe("send-message through the messaging connector of the settings", () => {
   });
 
   it("a connector that stops answering after one message: the one answered is recorded, the rest stay approved, the route answers unavailable", async () => {
-    answers(realSend, async () => { throw new ConnectorError("unavailable"); });
+    answers(realSend, async () => {
+      throw new ConnectorError("unavailable");
+    });
     await approve(DRAFTS);
     const r = await send(DRAFTS);
     assert.equal(r.status, 503, JSON.stringify(r.body));

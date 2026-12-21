@@ -22,16 +22,24 @@ import { NO_ACCESS_MESSAGE } from "./_screen.mjs";
 export const NAME_MAX = 120;
 const SCREENS = ["home", "signin", "onboarding"];
 
-export const createProfileInputSchema = z.object({
-  name: z.string().trim().min(1, "name is empty").max(NAME_MAX, `name is longer than ${NAME_MAX} characters`),
-  unit: z.string().trim().min(1, "unit is empty"),
-}).strict();
+export const createProfileInputSchema = z
+  .object({
+    name: z.string().trim().min(1, "name is empty").max(NAME_MAX, `name is longer than ${NAME_MAX} characters`),
+    unit: z.string().trim().min(1, "unit is empty")
+  })
+  .strict();
 
 /** The answer: the contract's success envelope, with this action's name (it is not in the shared ACTIONS list). */
-const createProfileResultSchema = z.object({
-  ok: z.literal(true), action: z.literal(CREATE_PROFILE_ACTION), at: z.string().datetime(), changes: z.array(changeSchema),
-  undoId: z.null(), screens: z.array(screenIdSchema),
-}).strict();
+const createProfileResultSchema = z
+  .object({
+    ok: z.literal(true),
+    action: z.literal(CREATE_PROFILE_ACTION),
+    at: z.string().datetime(),
+    changes: z.array(changeSchema),
+    undoId: z.null(),
+    screens: z.array(screenIdSchema)
+  })
+  .strict();
 
 function refuse(ctx, code, message, field = null) {
   ctx.json(ERROR_STATUS[code], { ok: false, action: CREATE_PROFILE_ACTION, error: { code, message, field } });
@@ -51,25 +59,37 @@ async function handler(ctx) {
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue.path.length ? String(issue.path[0]) : (issue.keys?.[0] ?? null);
-    const message = issue.code === "unrecognized_keys" ? `${field}: this field cannot be set` : `${field ?? "input"}: ${issue.message}`;
+    const message =
+      issue.code === "unrecognized_keys"
+        ? `${field}: this field cannot be set`
+        : `${field ?? "input"}: ${issue.message}`;
     return refuse(ctx, "invalid", message, field);
   }
 
   let done;
   try {
-    done = await ctx.db.transaction((tx) => createProfile(tx, p.caller.userId, parsed.data));
+    done = await ctx.db.transaction(tx => createProfile(tx, p.caller.userId, parsed.data));
   } catch (e) {
     if (e instanceof SettingsRefusal) return refuse(ctx, e.code, e.message, e.field);
     throw e;
   }
   try {
-    publish(done.memberId, { event: "record.changed", payload: { record: "member", id: done.memberId, screens: SCREENS } });
+    publish(done.memberId, {
+      event: "record.changed",
+      payload: { record: "member", id: done.memberId, screens: SCREENS }
+    });
   } catch (e) {
-    console.error(`[settings] req=${ctx.requestId} create-profile saved member ${done.memberId} but the live event failed: ${e.message}`);
+    console.error(
+      `[settings] req=${ctx.requestId} create-profile saved member ${done.memberId} but the live event failed: ${e.message}`
+    );
   }
   return createProfileResultSchema.parse({
-    ok: true, action: CREATE_PROFILE_ACTION, at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
-    changes: done.changes, undoId: null, screens: SCREENS,
+    ok: true,
+    action: CREATE_PROFILE_ACTION,
+    at: new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+    changes: done.changes,
+    undoId: null,
+    screens: SCREENS
   });
 }
 

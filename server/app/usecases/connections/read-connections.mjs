@@ -34,19 +34,24 @@ export function lineOf(product, row, memberName) {
   const live = row && row.state !== "not connected";
   const waiting = row && NEEDS_SIGN_IN.includes(row.state);
   return {
-    key: meta.key, product, label: meta.label, partOf: null,
+    key: meta.key,
+    product,
+    label: meta.label,
+    partOf: null,
     connectionId: row?.id ?? null,
     state: row?.state ?? "not connected",
     connectedAs: live ? memberName : null,
     lastSyncAt: row?.lastSyncAt ?? null,
     lastTestAt: row?.lastTestAt ?? null,
-    lastTest: row?.testKind ? { kind: row.testKind, at: row.testAt, reason: row.testReason ?? null, detail: row.testDetail } : null,
-    stoppedAt: waiting ? row.stopAt ?? null : null,
-    stopReason: waiting ? row.stopReason ?? null : null,
+    lastTest: row?.testKind
+      ? { kind: row.testKind, at: row.testAt, reason: row.testReason ?? null, detail: row.testDetail }
+      : null,
+    stoppedAt: waiting ? (row.stopAt ?? null) : null,
+    stopReason: waiting ? (row.stopReason ?? null) : null,
     recruiterContract: row?.recruiterContract ?? null,
     inmailCreditsLeft: row?.inmailCreditsLeft ?? null,
     messagesSentToday: row?.sentToday ?? 0,
-    sample: row?.sample ?? false,
+    sample: row?.sample ?? false
   };
 }
 
@@ -60,23 +65,34 @@ export async function readConnections(db, { memberId, env = process.env, own = f
   const head = rows[0] ?? { memberName: memberId, crmRecords: 0 };
   const byProduct = new Map();
   for (const r of rows) if (r.id && !byProduct.has(r.product)) byProduct.set(r.product, r);
-  const accounts = Object.fromEntries(PRODUCTS.map((p) => [p, lineOf(p, byProduct.get(p), head.memberName)]));
-  const lines = LINE_ORDER.map((p) => p === "SN"
-    ? { ...accounts.LinkedIn, key: SALES_NAVIGATOR.key, label: SALES_NAVIGATOR.label, partOf: SALES_NAVIGATOR.partOf, messagesSentToday: 0 }
-    : accounts[p]);
-  const three = PRODUCTS.map((p) => accounts[p]);
-  const testTimes = three.map((l) => l.lastTest?.at).filter(Boolean).sort();
+  const accounts = Object.fromEntries(PRODUCTS.map(p => [p, lineOf(p, byProduct.get(p), head.memberName)]));
+  const lines = LINE_ORDER.map(p =>
+    p === "SN"
+      ? {
+          ...accounts.LinkedIn,
+          key: SALES_NAVIGATOR.key,
+          label: SALES_NAVIGATOR.label,
+          partOf: SALES_NAVIGATOR.partOf,
+          messagesSentToday: 0
+        }
+      : accounts[p]
+  );
+  const three = PRODUCTS.map(p => accounts[p]);
+  const testTimes = three
+    .map(l => l.lastTest?.at)
+    .filter(Boolean)
+    .sort();
   return connectionsPayloadSchema.parse({
     memberId,
     unipile,
     summary: {
-      connected: three.filter((l) => l.state === "connected").length,
+      connected: three.filter(l => l.state === "connected").length,
       total: three.length,
-      needSignIn: three.filter((l) => NEEDS_SIGN_IN.includes(l.state)).length,
+      needSignIn: three.filter(l => NEEDS_SIGN_IN.includes(l.state)).length,
       lastTestAt: testTimes.at(-1) ?? null,
-      allTestsPassed: three.every((l) => l.lastTest?.kind === "test passed"),
+      allTestsPassed: three.every(l => l.lastTest?.kind === "test passed")
     },
     lines,
-    crm: { label: "CRM", records: head.crmRecords ?? 0, sample: true },
+    crm: { label: "CRM", records: head.crmRecords ?? 0, sample: true }
   });
 }

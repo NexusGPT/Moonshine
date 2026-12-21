@@ -12,23 +12,42 @@
   /* A pair is two people who differ in opposite directions on two scored criteria: the choice then says which criterion weighs more. */
   function pairs(read, scored, top) {
     const out = [];
-    for (let a = 0; a < top.length; a++) for (let b = a + 1; b < top.length; b++) {
-      const d = scored.map(c => read(top[a], c).v - read(top[b], c).v), up = Math.max(...d), dn = Math.min(...d);
-      if (up > 0 && dn < 0) out.push([Math.min(up, -dn), top[a], top[b]]);
-    }
+    for (let a = 0; a < top.length; a++)
+      for (let b = a + 1; b < top.length; b++) {
+        const d = scored.map(c => read(top[a], c).v - read(top[b], c).v),
+          up = Math.max(...d),
+          dn = Math.min(...d);
+        if (up > 0 && dn < 0) out.push([Math.min(up, -dn), top[a], top[b]]);
+      }
     return out.length ? out.sort((x, y) => y[0] - x[0]) : [[0, top[0], top[1]]];
   }
   function why(read, scored, win, lose) {
     const s = new Set();
-    scored.forEach(c => { if (read(win, c).v - read(lose, c).v >= 2) s.add(c.id); });
+    scored.forEach(c => {
+      if (read(win, c).v - read(lose, c).v >= 2) s.add(c.id);
+    });
     return s;
   }
   /* The weights move toward what the chosen person has more of, then they are brought back to a total of 100. No language model. */
   function learn(w0, scored, counts, win, lose, yes, no) {
-    const w = {}, out = {};
-    scored.forEach(c => { w[c.id] = Math.max(5, w0[c.id] + .35 * (counts(win, c) - counts(lose, c)) + (yes && yes.has(c.id) ? 1 : 0) + (no && no.has(c.id) ? .5 : 0)); });
-    const s = scored.reduce((x, c) => x + w[c.id], 0); let acc = 0;
-    scored.forEach((c, i) => { const v = i === scored.length - 1 ? 100 - acc : Math.round(w[c.id] * 100 / s); out[c.id] = v; acc += v; });
+    const w = {},
+      out = {};
+    scored.forEach(c => {
+      w[c.id] = Math.max(
+        5,
+        w0[c.id] +
+          0.35 * (counts(win, c) - counts(lose, c)) +
+          (yes && yes.has(c.id) ? 1 : 0) +
+          (no && no.has(c.id) ? 0.5 : 0)
+      );
+    });
+    const s = scored.reduce((x, c) => x + w[c.id], 0);
+    let acc = 0;
+    scored.forEach((c, i) => {
+      const v = i === scored.length - 1 ? 100 - acc : Math.round((w[c.id] * 100) / s);
+      out[c.id] = v;
+      acc += v;
+    });
     return out;
   }
   window.O01CALIB = { pairs, why, learn };

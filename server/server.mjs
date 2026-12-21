@@ -38,8 +38,9 @@ import { createRequire } from "node:module";
 const pg = createRequire(import.meta.url)("pg");
 /** The sample connectors of the settings: the sample's documents are written for them on an empty database. */
 
-const NO_DATABASE_SETTING = "database: no database is set: set DATABASE_URL to a Postgres database (postgres://<role>@<host>:<port>/<database>) and start again; the server does not start";
-const isTestConnector = (name) => name === FIXTURE || String(name).startsWith(FIXTURE + "-");
+const NO_DATABASE_SETTING =
+  "database: no database is set: set DATABASE_URL to a Postgres database (postgres://<role>@<host>:<port>/<database>) and start again; the server does not start";
+const isTestConnector = name => name === FIXTURE || String(name).startsWith(FIXTURE + "-");
 import { testIdentityOn, TEST_IDENTITY_LINE } from "./app/identity/test-opening.mjs";
 import { listenPlan, wideLine, narrowLine } from "./app/identity/listen.mjs";
 
@@ -73,12 +74,16 @@ try {
 }
 /* One line per kind at every start, as --check prints them: the kind, the connector's name and its label (never a key, never an
    address). With --check the listening line comes first, as before. */
-const connectorLines = () => { for (const c of Object.values(connectors)) console.log(`connector ${c.kind}/${c.name} loaded: ${c.label}`); };
+const connectorLines = () => {
+  for (const c of Object.values(connectors)) console.log(`connector ${c.kind}/${c.name} loaded: ${c.label}`);
+};
 if (!CHECK_ONLY) connectorLines();
 if (CHECK_ONLY) {
   if (!LISTEN.wide) console.log(narrowLine(LISTEN));
   connectorLines();
-  console.log(`${Object.keys(connectors).length} connectors loaded from ${path.relative(process.cwd(), settingsFile()) || settingsFile()}`);
+  console.log(
+    `${Object.keys(connectors).length} connectors loaded from ${path.relative(process.cwd(), settingsFile()) || settingsFile()}`
+  );
   process.exit(0);
 }
 
@@ -108,12 +113,23 @@ const VERSION = readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
    APP_MIGRATE_ALLOW_REMOTE=1) stops the start with its line; a database that does not answer is logged and the start goes on. */
 if (env.DATABASE_URL) {
   try {
-    for (const l of await applyDatabaseSteps({ connectionString: env.DATABASE_URL, allowRemote: process.env.APP_MIGRATE_ALLOW_REMOTE === "1" })) console.log(`[server] database steps: ${l}`);
+    for (const l of await applyDatabaseSteps({
+      connectionString: env.DATABASE_URL,
+      allowRemote: process.env.APP_MIGRATE_ALLOW_REMOTE === "1"
+    }))
+      console.log(`[server] database steps: ${l}`);
   } catch (e) {
-    if (e instanceof MigrationError) { console.log(`[server] database steps: ${e.message}`); process.exit(1); }
+    if (e instanceof MigrationError) {
+      console.log(`[server] database steps: ${e.message}`);
+      process.exit(1);
+    }
     // Never listen with no step applied: a database that does not exist or does not answer stops the start.
     const code = e?.code ?? e?.cause?.code ?? "";
-    console.log(code === "3D000" ? "database: the database does not exist: create it, or check DATABASE_URL; the server does not start" : `database: the database does not answer${code ? ` (${code})` : ""}: check DATABASE_URL and that the database server runs; the server does not start`);
+    console.log(
+      code === "3D000"
+        ? "database: the database does not exist: create it, or check DATABASE_URL; the server does not start"
+        : `database: the database does not answer${code ? ` (${code})` : ""}: check DATABASE_URL and that the database server runs; the server does not start`
+    );
     console.error(`[server] database steps not applied: ${code} ${e?.message ?? e}`);
     process.exit(1);
   }
@@ -125,7 +141,9 @@ if (env.DATABASE_URL) {
     try {
       await client.connect();
       const r = await seedSample(client);
-      console.log(r.wrote ? `[server] sample data: wrote ${r.wrote} documents` : `[server] sample data: wrote nothing (${r.why})`);
+      console.log(
+        r.wrote ? `[server] sample data: wrote ${r.wrote} documents` : `[server] sample data: wrote nothing (${r.why})`
+      );
     } catch (e) {
       console.error(`[server] sample data: not written: ${e?.code ?? e?.name ?? "error"}`);
     } finally {
@@ -140,7 +158,10 @@ if (!CHECK_ONLY) await MAY_JOIN.announce();
 /* Never open by absence: a start that cannot hand over a sign-in connector able to read a session does not listen.
    (The loader already stops a connector that does not exist, does not load, or lacks the contract's personOf.) */
 const SIGN_IN = connectors["sign-in"];
-if (!SIGN_IN?.connector || (typeof SIGN_IN.connector.sessionOf !== "function" && typeof SIGN_IN.connector.personOf !== "function")) {
+if (
+  !SIGN_IN?.connector ||
+  (typeof SIGN_IN.connector.sessionOf !== "function" && typeof SIGN_IN.connector.personOf !== "function")
+) {
   console.log(`sign-in: the connector ${SIGN_IN?.name ?? "(none)"} cannot read a session; the server does not start`);
   process.exit(1);
 }
@@ -148,10 +169,14 @@ if (!SIGN_IN?.connector || (typeof SIGN_IN.connector.sessionOf !== "function" &&
    (MOONSHINE_TEST_HOOKS=1, not production), said loudly; otherwise the start refuses and says why. */
 if (isTestConnector(SIGN_IN.name)) {
   if (!testIdentityOn()) {
-    console.log(`sign-in: the settings name a test connector (${SIGN_IN.name}); name a real one (for example sign-in: local), or start a test with MOONSHINE_TEST_HOOKS=1`);
+    console.log(
+      `sign-in: the settings name a test connector (${SIGN_IN.name}); name a real one (for example sign-in: local), or start a test with MOONSHINE_TEST_HOOKS=1`
+    );
     process.exit(1);
   }
-  console.log(`[server] TEST SIGN-IN CONNECTOR (${SIGN_IN.name}) under MOONSHINE_TEST_HOOKS=1: its invented people sign in. Never on a real installation.`);
+  console.log(
+    `[server] TEST SIGN-IN CONNECTOR (${SIGN_IN.name}) under MOONSHINE_TEST_HOOKS=1: its invented people sign in. Never on a real installation.`
+  );
 }
 /* No database setting at all: the start stops, it never listens with no database step applied. The one exception is for tests:
    the test switch (MOONSHINE_TEST_HOOKS=1, not production), said loudly. */
@@ -160,14 +185,23 @@ if (!env.DATABASE_URL) {
     console.log(NO_DATABASE_SETTING);
     process.exit(1);
   }
-  console.log("[server] NO DATABASE under MOONSHINE_TEST_HOOKS=1: the server starts for tests without one; nobody can sign in. Never on a real installation.");
+  console.log(
+    "[server] NO DATABASE under MOONSHINE_TEST_HOOKS=1: the server starts for tests without one; nobody can sign in. Never on a real installation."
+  );
 }
 useSignIn(SIGN_IN.connector, SIGN_IN.name);
 const TWIN = APP_TWIN && testIdentityOn();
 if (TWIN) console.log(TEST_IDENTITY_LINE);
-else if (APP_TWIN) console.log("[server] APP_TWIN=1 is ignored: the test identity needs MOONSHINE_TEST_HOOKS=1 outside production");
+else if (APP_TWIN)
+  console.log("[server] APP_TWIN=1 is ignored: the test identity needs MOONSHINE_TEST_HOOKS=1 outside production");
 const app = await createAppRouter({ db: appDb, twin: TWIN });
-const handleApi = createRequestHandler({ app, signIn: connectors["sign-in"].connector, scheduledJobs: connectors["scheduled-jobs"].connector, twin: TWIN, productName: settings.product.name });
+const handleApi = createRequestHandler({
+  app,
+  signIn: connectors["sign-in"].connector,
+  scheduledJobs: connectors["scheduled-jobs"].connector,
+  twin: TWIN,
+  productName: settings.product.name
+});
 const databaseState = () => (appDb.configured ? "configured" : "not configured");
 console.log(`[server] database ${databaseState()}${TWIN ? "; test twin ON" : ""}`);
 /* The tables a request would otherwise make on its first use (app_state; the CRM copy's in real CRM mode) are made now, in the
@@ -179,8 +213,10 @@ const tablesReady = prepareTables(appDb, { copy: crmMode() === "real" });
 if (appDb.configured) {
   tablesReady
     .then(() => startSchedule({ db: appDb, connectors, settings }))
-    .then((o) => console.log(`[server] scheduled jobs (${connectors["scheduled-jobs"].name}): ${(o?.running ?? []).join(", ")}`))
-    .catch((e) => console.error(`[server] scheduled jobs did not start: ${String(e?.message ?? e).split("\n")[0]}`));
+    .then(o =>
+      console.log(`[server] scheduled jobs (${connectors["scheduled-jobs"].name}): ${(o?.running ?? []).join(", ")}`)
+    )
+    .catch(e => console.error(`[server] scheduled jobs did not start: ${String(e?.message ?? e).split("\n")[0]}`));
 }
 /* The real CRM adapter reads the firm's CRM tool through the firm's Nexus key when CRM_MODE is "real";
    "sample" (the default) wires nothing. A missing tool or credential id is logged by name; the server still boots. */
@@ -190,10 +226,10 @@ wireCrmAtBoot();
    stops the server (for example: the tables are not created yet). */
 if (appDb.configured) {
   resumeOpenJobs({ db: appDb, publish: publishAppEvent, steps: searchJobSteps })
-    .then((ids) => {
+    .then(ids => {
       if (Array.isArray(ids) && ids.length) console.log(`[server] resumed ${ids.length} open search job(s)`);
     })
-    .catch((e) => console.error(`[server] search job resume failed: ${e?.message ?? e}`));
+    .catch(e => console.error(`[server] search job resume failed: ${e?.message ?? e}`));
 }
 
 // The type of a static file lives in static-mime.mjs (with ".mjs": the PDF reader's script modules), checked by server/app/static/static-mime.test.mjs.
@@ -218,14 +254,16 @@ function hashedAssets() {
   try {
     const manifest = JSON.parse(readFileSync(path.join(DIST, ".vite", "manifest.json"), "utf8"));
     return new Set(
-      Object.values(manifest).flatMap((entry) => [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])]).filter(Boolean),
+      Object.values(manifest)
+        .flatMap(entry => [entry.file, ...(entry.css ?? []), ...(entry.assets ?? [])])
+        .filter(Boolean)
     );
   } catch {
     return new Set();
   }
 }
 const HASHED_ASSETS = hashedAssets();
-const isHashedAsset = (fp) => HASHED_ASSETS.has(path.relative(DIST, fp).split(path.sep).join("/"));
+const isHashedAsset = fp => HASHED_ASSETS.has(path.relative(DIST, fp).split(path.sep).join("/"));
 
 /* A screen page (an .html under dist/app/) names its scripts and stylesheets by plain address, and
    the hosting edge keeps a .js or .css for 4 hours. So the page is sent with each local address
@@ -240,10 +278,14 @@ function send(res, code, body, type = "application/json", filePath = null) {
   // for 60s after every write — the "moved card still in the old column" class
   // (measured by this repo's own journey suite).
   // index.html must never be cached either — it is what names the current asset hashes.
-  const cache = type === "application/json" ? "no-store"
-    : type === "text/html" ? "no-cache"
-    : filePath && isHashedAsset(filePath) ? "public, max-age=31536000, immutable"
-    : "public, max-age=60";
+  const cache =
+    type === "application/json"
+      ? "no-store"
+      : type === "text/html"
+        ? "no-cache"
+        : filePath && isHashedAsset(filePath)
+          ? "public, max-age=31536000, immutable"
+          : "public, max-age=60";
   res.writeHead(code, { "content-type": type, "cache-control": cache });
   res.end(data);
 }
@@ -256,7 +298,13 @@ async function handler(req, res) {
     // Readiness, not just liveness: a production container without a built UI is a failed delivery (503).
     // The database is never queried here (the container probe, every 30 s): GET /api/health does that.
     const ready = uiBuilt() || !IS_PROD;
-    return send(res, ready ? 200 : 503, { ok: ready, version: VERSION, app: APP.slug, uiBuilt: uiBuilt(), database: databaseState() });
+    return send(res, ready ? 200 : 503, {
+      ok: ready,
+      version: VERSION,
+      app: APP.slug,
+      uiBuilt: uiBuilt(),
+      database: databaseState()
+    });
   }
   // Every /api request: /api/auth/* to the sign-in connector before any body is read, the allow list, else a session.
   if (url.pathname.startsWith("/api/")) return handleApi(req, res, url);
@@ -290,9 +338,12 @@ async function handler(req, res) {
   // Round 3 of the hardening: the first page is <screens>/app/ui/index.html (before: DIST/app/app/ui/index.html, one "app"
   // too many, never true). The screens are dist/ when a build made it, else public/ itself (no build step ships today).
   if (url.pathname === "/" && existsSync(path.join(SCREENS(), "app", "ui", "index.html"))) {
-    return send(res, 200,
+    return send(
+      res,
+      200,
       `<!doctype html><meta charset="utf-8"><title>${APP.name}</title><meta http-equiv="refresh" content="0;url=/app/ui/index.html"><script>location.replace("/app/ui/index.html")</script>`,
-      "text/html");
+      "text/html"
+    );
   }
 
   // static: dist/ with SPA fallback; placeholder when dist is missing
@@ -302,12 +353,16 @@ async function handler(req, res) {
     // Still explain it in HTML — a human hitting this needs to know why the app
     // is blank. But in production the status must say the truth the page says:
     // 503, so probes and platforms see a failed delivery instead of a live app.
-    return send(res, IS_PROD ? 503 : 200,
+    return send(
+      res,
+      IS_PROD ? 503 : 200,
       `<!doctype html><meta charset="utf-8"><title>${APP.name}</title>
        <body style="font-family:system-ui;display:grid;place-items:center;height:100vh;margin:0">
        <div style="text-align:center"><h1>${APP.name}</h1>
        <p>UI bundle not built yet — run <code>pnpm run build</code>. API is live at <code>/api/healthz</code> (v${VERSION}).</p>
-       </div></body>`, "text/html");
+       </div></body>`,
+      "text/html"
+    );
   }
   try {
     let data = await readFile(fp);
@@ -328,8 +383,10 @@ const servers = [];
 if (!LISTEN.wide) console.log(narrowLine(LISTEN));
 for (const p of LISTEN.ports) {
   const srv = http.createServer(handler);
-  srv.on("error", (e) => console.error(`[server] port ${p}: ${e.code}`));
-  srv.listen(p, LISTEN.host, () => console.log(`[server] ${APP.slug} v${VERSION} on :${p} (${LISTEN.host ?? "every interface"})`));
+  srv.on("error", e => console.error(`[server] port ${p}: ${e.code}`));
+  srv.listen(p, LISTEN.host, () =>
+    console.log(`[server] ${APP.slug} v${VERSION} on :${p} (${LISTEN.host ?? "every interface"})`)
+  );
   servers.push(srv);
 }
 
@@ -337,9 +394,15 @@ for (const p of LISTEN.ports) {
 // Postgres sees clean disconnects instead of dropped sockets.
 process.once("SIGTERM", () => {
   for (const srv of servers) srv.close();
-  stopSchedule().catch(() => {}).then(() => appDb.close()).then(
-    () => process.exit(0),
-    (e) => { console.error(`[db] pool close failed: ${e.message}`); process.exit(1); },
-  );
+  stopSchedule()
+    .catch(() => {})
+    .then(() => appDb.close())
+    .then(
+      () => process.exit(0),
+      e => {
+        console.error(`[db] pool close failed: ${e.message}`);
+        process.exit(1);
+      }
+    );
   setTimeout(() => process.exit(0), 5_000).unref();
 });

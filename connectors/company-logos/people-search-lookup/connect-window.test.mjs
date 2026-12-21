@@ -13,16 +13,25 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
-const tick = () => new Promise((r) => setTimeout(r, 20));
+const tick = () => new Promise(r => setTimeout(r, 20));
 
 async function render(answer, state = { state: "not-connected", last4: "invented9xyz" }) {
   const dom = new JSDOM("<!doctype html><body></body>", { runScripts: "outside-only" });
   const calls = [];
-  dom.window.fetch = async (url, init) => { calls.push({ url, method: init.method, body: JSON.parse(init.body) }); return { json: async () => answer }; };
+  dom.window.fetch = async (url, init) => {
+    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+    return { json: async () => answer };
+  };
   dom.window.eval(readFileSync(KIT, "utf8"));
   const mod = await import(pathToFileURL(WIN).href);
   const done = [];
-  dom.window.ConnectKit.open(mod, { kind: "company-logos", name: "people-search-lookup", state, brand: { colour: "#336699" }, done: (a) => done.push(a) });
+  dom.window.ConnectKit.open(mod, {
+    kind: "company-logos",
+    name: "people-search-lookup",
+    state,
+    brand: { colour: "#336699" },
+    done: a => done.push(a)
+  });
   return { doc: dom.window.document, calls, done };
 }
 
@@ -46,7 +55,13 @@ test("Test posts to the connector's own route and answers connected", async () =
   doc.querySelector(".ck-key").value = "invented-key";
   doc.querySelector(".ck-test").click();
   await tick();
-  assert.deepEqual(calls, [{ url: "/api/v3/connections/company-logos/people-search-lookup/test", method: "POST", body: { key: "invented-key" } }]);
+  assert.deepEqual(calls, [
+    {
+      url: "/api/v3/connections/company-logos/people-search-lookup/test",
+      method: "POST",
+      body: { key: "invented-key" }
+    }
+  ]);
   assert.equal(doc.querySelector(".ck-state").textContent, "Connected");
   assert.deepEqual(done, [{ result: "connected" }]);
 });

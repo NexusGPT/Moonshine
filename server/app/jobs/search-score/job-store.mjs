@@ -7,7 +7,7 @@ import { randomBytes } from "node:crypto";
 export const OPEN_STATUSES = ["queued", "running"];
 
 /** A job id: prefix, time in ms (13 digits, so a later id sorts after), random hex. */
-export const newJobId = (now) => `sj-${String(now.getTime()).padStart(13, "0")}-${randomBytes(4).toString("hex")}`;
+export const newJobId = now => `sj-${String(now.getTime()).padStart(13, "0")}-${randomBytes(4).toString("hex")}`;
 
 const COLUMNS = "id, need_id, started_by, status, profiles_done, failure_reason, started_at, sample";
 
@@ -16,17 +16,17 @@ const COLUMNS = "id, need_id, started_by, status, profiles_done, failure_reason,
  * moment cannot both create a job. Out: { job, created }.
  */
 export async function openOrCreateJob(db, { needId, memberId, now, sample }) {
-  return db.transaction(async (tx) => {
+  return db.transaction(async tx => {
     await tx.query("select pg_advisory_xact_lock(hashtext('search_job:' || $1))", [needId]);
     const open = await tx.query(
       `select ${COLUMNS} from search_job where need_id = $1 and status = any($2::text[]) order by started_at desc, id desc limit 1`,
-      [needId, OPEN_STATUSES],
+      [needId, OPEN_STATUSES]
     );
     if (open.rows[0]) return { job: open.rows[0], created: false };
     const id = newJobId(now);
     const ins = await tx.query(
       `insert into search_job (${COLUMNS}) values ($1, $2, $3, 'queued', 0, null, $4, $5) returning ${COLUMNS}`,
-      [id, needId, memberId, now.toISOString(), sample],
+      [id, needId, memberId, now.toISOString(), sample]
     );
     return { job: ins.rows[0], created: true };
   });
@@ -36,7 +36,7 @@ export async function openOrCreateJob(db, { needId, memberId, now, sample }) {
 export async function listOpenJobs(db) {
   const { rows } = await db.query(
     `select ${COLUMNS} from search_job where status = any($1::text[]) order by started_at, id`,
-    [OPEN_STATUSES],
+    [OPEN_STATUSES]
   );
   return rows;
 }
@@ -59,7 +59,7 @@ export async function setProfilesDone(db, jobId, done) {
 export async function markDone(db, jobId, done) {
   await db.query(
     "update search_job set status = 'done', profiles_done = greatest(profiles_done, $2), failure_reason = null where id = $1",
-    [jobId, done],
+    [jobId, done]
   );
 }
 

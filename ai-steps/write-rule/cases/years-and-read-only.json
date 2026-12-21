@@ -44,9 +44,7 @@
               "kind": "read",
               "measure": null,
               "key": "own-project-budget",
-              "secs": [
-                "exp"
-              ],
+              "secs": ["exp"],
               "groups": null,
               "join": null,
               "steps": null,

@@ -8,7 +8,8 @@ export const NEVER_STORED = Object.freeze(["dateOfBirth", "civility", "thumbnail
 const FORBIDDEN = new Set(NEVER_STORED);
 
 export function strip(value) {
-  if (typeof value === "string") return value.includes("\u0000") ? value.replaceAll("\u0000", "").toWellFormed() : value.toWellFormed();
+  if (typeof value === "string")
+    return value.includes("\u0000") ? value.replaceAll("\u0000", "").toWellFormed() : value.toWellFormed();
   if (Array.isArray(value)) return value.map(strip);
   if (value && typeof value === "object") {
     const out = {};

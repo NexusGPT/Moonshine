@@ -22,7 +22,7 @@ let app; // twin, fake seed
 let noSeed; // twin, seed module absent
 let fixture;
 
-const cookieOf = (r) => {
+const cookieOf = r => {
   const set = r.headers.get("set-cookie");
   assert.ok(set, "sign-in sets a cookie");
   return set.split(";")[0];
@@ -38,7 +38,11 @@ before(async () => {
   await s.member("member-row-helene", "partner-helene", "Hélène Ter Borcht");
   await s.membership("mem-zz-helene", "member-row-helene", "team-zz-harbour", "partner", "2026-01-05");
   await s.member("member-row-kasper", "outsider-kasper", "Kasper Nimmo"); // a row exists, the fixture still says outside the group
-  app = await serve({ db: s.db, twin: true, roots: [path.join(FIXTURES, "twin-fake-seed"), path.join(FIXTURES, "probe")] });
+  app = await serve({
+    db: s.db,
+    twin: true,
+    roots: [path.join(FIXTURES, "twin-fake-seed"), path.join(FIXTURES, "probe")]
+  });
   noSeed = await serve({ db: s.db, twin: true, roots: [path.join(FIXTURES, "twin-no-seed")] });
 });
 
@@ -91,14 +95,19 @@ test("the outsider Kasper Nimmo gets the 'no access' state", async () => {
   const act = await call(app.base, "POST", PARTNER_ACTION, { headers: { cookie: cookieOf(r) } });
   assert.equal(act.status, 403);
   assert.equal(act.body.error.code, "forbidden");
-  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: { cookie: cookieOf(r) } })).body, { personId: null });
+  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: { cookie: cookieOf(r) } })).body, {
+    personId: null
+  });
 });
 
 test("the test header names the person for server tests of other parts", async () => {
   const read = await call(app.base, "GET", PROBE, { headers: { "x-app-test-person": "member-lena" } });
   assert.equal(read.status, 200);
   assert.equal(read.body.member.id, "member-row-lena");
-  assert.deepEqual((await call(app.base, "GET", STREAM_PERSON, { headers: { "x-app-test-person": "partner-helene" } })).body, { personId: "member-row-helene" });
+  assert.deepEqual(
+    (await call(app.base, "GET", STREAM_PERSON, { headers: { "x-app-test-person": "partner-helene" } })).body,
+    { personId: "member-row-helene" }
+  );
 });
 
 test("a forged or unsigned cookie is no identity", async () => {
@@ -169,7 +178,11 @@ test("safety: the twin switch on a request through the edge hides the twin route
     const reset = await call(app.base, "POST", T.reset, { headers: h, body: { state: "J1" } });
     assert.equal(reset.status, 404, `reset via=${via}`);
     const cookie = cookieOf(await call(app.base, "POST", T.signIn, { body: { identity: "member-lena" } }));
-    for (const [method, p] of [["GET", PROBE], ["POST", PARTNER_ACTION], ["GET", STREAM_PERSON]]) {
+    for (const [method, p] of [
+      ["GET", PROBE],
+      ["POST", PARTNER_ACTION],
+      ["GET", STREAM_PERSON]
+    ]) {
       const r = await call(app.base, method, p, { headers: { ...h, cookie, "x-app-test-person": "member-lena" } });
       assert.equal(r.status, 503, `${method} ${p} via=${via}: ${JSON.stringify(r.body)}`);
       assert.equal(r.body.error.code, "unavailable");

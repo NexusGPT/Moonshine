@@ -22,7 +22,13 @@ const CRM_WORD = crmWord(process.cwd()); // the CRM product's word, found at run
 
 /*LOC-BEGIN*/
 const LOC = {
-  sbNeed: ["css", '.side .o01cl-n:has-text("Data engineer")', "shell.js:104|the need line's title, as a person sees it", "home", true],
+  sbNeed: [
+    "css",
+    '.side .o01cl-n:has-text("Data engineer")',
+    "shell.js:104|the need line's title, as a person sees it",
+    "home",
+    true
+  ],
   tabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
   tableRow: ["css", ".o01tb.ppl [data-t-row]", "screen-need.js:357|data-t-row", "need-people", true],
   rowName: ["css", ".who .t", "screen-need.js:152|who", "need-people", true],
@@ -30,7 +36,13 @@ const LOC = {
   ring: ["css", ".ring b", "screen-need.js:14|ring", "need-people", true],
   panel: ["css", "aside.o01pn.person", "screen-need.js:324|o01pn", "need-panel", true],
   panelPlace: ["css", "aside.o01pn .o01nt-pg", "screen-need.js:324|o01nt-pg", "need-panel", true],
-  expand: ["css", 'aside.o01pn.person [data-go="o01-profile"]', "screen-need.js:325|data-go=\"o01-profile\"", "need-panel", true],
+  expand: [
+    "css",
+    'aside.o01pn.person [data-go="o01-profile"]',
+    'screen-need.js:325|data-go="o01-profile"',
+    "need-panel",
+    true
+  ],
   who: ["css", ".o01pf-who h1", "screen-profile.js:89|o01pf-who", "profile", true],
   scoreCard: ["css", ".o01pf-sc", "screen-profile.js:93|o01pf-sc", "profile", true],
   tabScore: ["css", '.tab[data-pf-tab="score"]', "screen-profile.js:93|data-pf-tab", "profile", true], // .tab: the score card of the head carries data-pf-tab="score" too
@@ -48,72 +60,183 @@ const LOC = {
   mustLine: ["text", "Passes the 2 must-haves", "screen-profile.js:81|Passes the", "profile", true],
   draft: ["css", "[data-pf-draft]", "screen-profile.js:195|data-pf-draft", "profile-messages", true],
   write: ["css", "[data-pf-write]", "screen-profile.js:195|data-pf-write", "profile-messages", true],
-  sampleLine: ["text", "AI not reached: sample shown", "screen-profile.js:41|AI not reached: sample shown", "profile-messages", true], // the profile's own sample line (the plan writes "Sample answer: no AI is connected")
+  sampleLine: [
+    "text",
+    "AI not reached: sample shown",
+    "screen-profile.js:41|AI not reached: sample shown",
+    "profile-messages",
+    true
+  ], // the profile's own sample line (the plan writes "Sample answer: no AI is connected")
   send: ["css", "[data-pf-send]", "screen-profile.js:195|data-pf-send", "profile-messages", true],
   dryMsg: ["css", ".o01pf-msg.dry", "screen-profile.js:199|o01pf-msg", "profile-messages", true],
   dryText: ["text", "Not sent: dry run", "screen-profile.js:199|Not sent: dry run", "profile-messages", true],
   noteBox: ["css", "[data-pf-note]", "screen-profile.js:257|data-pf-note", "profile-notes", true],
   noteAdd: ["css", "[data-pf-addnote]", "screen-profile.js:257|data-pf-addnote", "profile-notes", true],
-  crmWould: ["text", productName() + " would create this candidate record", "screen-profile.js:219|would create this candidate record", "profile-crm", true],
+  crmWould: [
+    "text",
+    productName() + " would create this candidate record",
+    "screen-profile.js:219|would create this candidate record",
+    "profile-crm",
+    true
+  ],
   crmAdd: ["css", ".o01pf-wide[data-pf-crm]", "screen-profile.js:222|o01pf-wide", "profile-crm", true],
   inCrm: ["css", '[data-pf-crm]:has-text("CRM record")', "screen-profile.js:98|CRM record", "profile-crm", true], // signed J14.6: the head shows the button "CRM record"
   nextToast: ["css", "[data-pf-nx]", "screen-profile.js:88|data-pf-nx", "profile", true],
   select: ["css", "[data-pf-select]", "screen-profile.js:95|data-pf-select", "profile", true],
   skip: ["css", "[data-pf-skip]", "screen-profile.js:96|data-pf-skip", "profile", true],
-  journalCalls: ["css", "app.journal.calls", "docs/TEST-PLAN.md:27|L9", "runner", false],
+  journalCalls: ["css", "app.journal.calls", "docs/TEST-PLAN.md:27|L9", "runner", false]
 };
 /*LOC-END*/
 
 const M = (n, t) => `J14: expected: ${t}`;
-const NEED = "Data engineer", CLIENT = "Brivane Group";
+const NEED = "Data engineer",
+  CLIENT = "Brivane Group";
 const SCORES = [91, 87, 84, 80, 76, 71, 65, 65, 52, 47];
 const NOTE = "Asked for a call on Tuesday";
 
 async function plantHead({ plant, ids }) {
   const people = plant.roster().people.slice(0, 10);
-  const n1 = ids.next(), seq = ids.next(), thread = ids.next();
+  const n1 = ids.next(),
+    seq = ids.next(),
+    thread = ids.next();
   /* The criteria as the page stores them (plant.criteria), confirmed, each with a computed rule on the profile's words: the
      page computes every score from these rules (data.js computed, decide.js calc), so the words of each profile give its score:
      P01 to P03 all three scored criteria (100), P04 "Data pipelines" and "Cloud platforms" (50 + 30 = 80), the others less. */
-  const found = (words) => ({ kind: "calc", measure: "found", groups: [{ words }], steps: [{ at: 0, s: 0 }, { at: 1, s: 10 }] });
-  const crit = (id, name, w, must, words) => ({ id, name, must: !!must, w, def: `${name} (invented definition)`, assess: [`Read ${name} (invented rule)`], keys: [],
+  const found = words => ({
+    kind: "calc",
+    measure: "found",
+    groups: [{ words }],
+    steps: [
+      { at: 0, s: 0 },
+      { at: 1, s: 10 }
+    ]
+  });
+  const crit = (id, name, w, must, words) => ({
+    id,
+    name,
+    must: !!must,
+    w,
+    def: `${name} (invented definition)`,
+    assess: [`Read ${name} (invented rule)`],
+    keys: [],
     scale: Array.from({ length: 11 }, (_, n) => [n, `${name}: level ${n} (invented text)`, ""]), // the levels as the sample's stored criteria carry them (sample/state/x.spec.json)
-    rule: { parts: [{ ...found(words), ...(must ? { min: 1 } : {}) }], gate: "all", mix: "avg", rules: [] } });
-  const need = { id: n1, need: NEED, client: CLIENT, clientTeam: "Data platform", invented: true, added: people.map((p) => p.id),
-    own: [{ n: "Ilse Marvent", i: "IM", me: true }], critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
-    crit: [crit("m1", "Python in production", 0, true, ["python"]), crit("m2", "Works in Dutch", 0, true, ["dutch"]), crit("c1", "Data pipelines", 50, false, ["pipeline", "pipelines"]),
-      crit("c2", "Cloud platforms", 30, false, ["cloud"]), crit("c3", "Mentoring", 20, false, ["mentor", "mentoring"])] };
+    rule: { parts: [{ ...found(words), ...(must ? { min: 1 } : {}) }], gate: "all", mix: "avg", rules: [] }
+  });
+  const need = {
+    id: n1,
+    need: NEED,
+    client: CLIENT,
+    clientTeam: "Data platform",
+    invented: true,
+    added: people.map(p => p.id),
+    own: [{ n: "Ilse Marvent", i: "IM", me: true }],
+    critOK: { at: "2026-12-01T09:00:00Z", by: "Ilse Marvent" },
+    crit: [
+      crit("m1", "Python in production", 0, true, ["python"]),
+      crit("m2", "Works in Dutch", 0, true, ["dutch"]),
+      crit("c1", "Data pipelines", 50, false, ["pipeline", "pipelines"]),
+      crit("c2", "Cloud platforms", 30, false, ["cloud"]),
+      crit("c3", "Mentoring", 20, false, ["mentor", "mentoring"])
+    ]
+  };
   const p4 = people[3];
-  const aboutOf = (i) => (i === 3 ? "Built data pipelines for two teams in Python (invented). Moved a data pipeline to production on a cloud platform; works in Dutch (invented)."
-    : i < 3 ? "Python and Dutch; pipeline work on a cloud platform; mentoring of juniors (invented)."
-      : i < 6 ? "Python and Dutch; pipeline work; mentoring of juniors (invented)." : "Python and Dutch; pipeline work (invented).");
+  const aboutOf = i =>
+    i === 3
+      ? "Built data pipelines for two teams in Python (invented). Moved a data pipeline to production on a cloud platform; works in Dutch (invented)."
+      : i < 3
+        ? "Python and Dutch; pipeline work on a cloud platform; mentoring of juniors (invented)."
+        : i < 6
+          ? "Python and Dutch; pipeline work; mentoring of juniors (invented)."
+          : "Python and Dutch; pipeline work (invented).";
   await plant.doc("x.needs", await plant.criteria([need]));
   /* the sample agency's found people (x.found.<k>, sample/state/x.found.0.json) would join the planted need in the place of
      the sample need: N1's people are the ten planted ones only */
   await plant.sql("delete from app_state where key = 'x.found' or key like 'x.found.%'");
-  await plant.data({ invented: true, people: people.map((p, i) => ({ id: p.id, name: p.name, headline: p.headline, email: p.email, score: SCORES[i], stage: i === 3 ? "Replied" : "Sourced", kept: i === 3, bo: false, // P04 kept and stopped on the reply (the stage keys: words.js:39-40; app.js:31)
-    about: aboutOf(i),
-    /* the two team notes on P04 where the Person page reads and writes them: p.pf[<place of the need>].notes in "data"
+  await plant.data({
+    invented: true,
+    people: people.map((p, i) => ({
+      id: p.id,
+      name: p.name,
+      headline: p.headline,
+      email: p.email,
+      score: SCORES[i],
+      stage: i === 3 ? "Replied" : "Sourced",
+      kept: i === 3,
+      bo: false, // P04 kept and stopped on the reply (the stage keys: words.js:39-40; app.js:31)
+      about: aboutOf(i),
+      /* the two team notes on P04 where the Person page reads and writes them: p.pf[<place of the need>].notes in "data"
        (screen-profile.js:31-35, :253, :368), each { t, at, by: { userId, email } } */
-    ...(i === 3 ? { pf: { 0: { st: null, out: false, seq: null, bo: false, draft: null, sent: [], act: [], notes: [
-      { t: "Spoke with him in 2025 for another role (invented note)", at: "2026-12-02T10:05:00Z", by: { userId: null, email: "jodie@example.com" } },
-      { t: "Dutch to check before we present (invented note)", at: "2026-12-03T10:05:00Z", by: { userId: null, email: "jodie@example.com" } }] } } } : {}),
-    judged: { [n1]: { c1: { v: i === 3 ? 7 : 5, passages: i === 3 ? ["Built data pipelines for two teams", "Moved a data pipeline to production"] : [] } } } })) });
-  await plant.doc("x.inbox", { [p4.id]: { id: thread, need: n1, seq: { id: seq, name: "Data engineer first contact", done: 2, stoppedOnReply: true },
-    replies: [{ from: p4.name, text: "Thanks, I am open to a call next week", at: "2026-12-08T09:00:00Z" }], draft: null, dry: [] } });
-  await plant.doc("ui.person", { notes: { [p4.id]: [
-    { by: "Jodie Varn", text: "Spoke with him in 2025 for another role (invented note)", at: "2026-12-02T10:05:00Z" },
-    { by: "Jodie Varn", text: "Dutch to check before we present (invented note)", at: "2026-12-03T10:05:00Z" }] } });
+      ...(i === 3
+        ? {
+            pf: {
+              0: {
+                st: null,
+                out: false,
+                seq: null,
+                bo: false,
+                draft: null,
+                sent: [],
+                act: [],
+                notes: [
+                  {
+                    t: "Spoke with him in 2025 for another role (invented note)",
+                    at: "2026-12-02T10:05:00Z",
+                    by: { userId: null, email: "jodie@example.com" }
+                  },
+                  {
+                    t: "Dutch to check before we present (invented note)",
+                    at: "2026-12-03T10:05:00Z",
+                    by: { userId: null, email: "jodie@example.com" }
+                  }
+                ]
+              }
+            }
+          }
+        : {}),
+      judged: {
+        [n1]: {
+          c1: {
+            v: i === 3 ? 7 : 5,
+            passages: i === 3 ? ["Built data pipelines for two teams", "Moved a data pipeline to production"] : []
+          }
+        }
+      }
+    }))
+  });
+  await plant.doc("x.inbox", {
+    [p4.id]: {
+      id: thread,
+      need: n1,
+      seq: { id: seq, name: "Data engineer first contact", done: 2, stoppedOnReply: true },
+      replies: [{ from: p4.name, text: "Thanks, I am open to a call next week", at: "2026-12-08T09:00:00Z" }],
+      draft: null,
+      dry: []
+    }
+  });
+  await plant.doc("ui.person", {
+    notes: {
+      [p4.id]: [
+        {
+          by: "Jodie Varn",
+          text: "Spoke with him in 2025 for another role (invented note)",
+          at: "2026-12-02T10:05:00Z"
+        },
+        { by: "Jodie Varn", text: "Dutch to check before we present (invented note)", at: "2026-12-03T10:05:00Z" }
+      ]
+    }
+  });
   return { n1, people, p4, thread };
 }
 
 test("J14: Read the full profile of a person", async ({ page, app, ids, plant }) => {
   const head = await plantHead({ plant, ids });
-  const L = (k) => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
-  const stored = async (key) => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
-  const stages = async () => Object.fromEntries(((await stored("data"))?.d?.people ?? []).map((p) => [p.id, p.stage]));
-  const name4 = head.p4.name, name5 = head.people[4].name;
-  let tableScore4 = null, stagesAtHead = null;
+  const L = k => (LOC[k][0] === "css" ? page.locator(LOC[k][1]) : page.getByText(LOC[k][1]));
+  const stored = async key => (await plant.sql("select value from app_state where key = $1", [key]))[0]?.value;
+  const stages = async () => Object.fromEntries(((await stored("data"))?.d?.people ?? []).map(p => [p.id, p.stage]));
+  const name4 = head.p4.name,
+    name5 = head.people[4].name;
+  let tableScore4 = null,
+    stagesAtHead = null;
 
   if (typeof app.signIn === "function") await app.signIn(page, "R1");
   await page.goto("/app/ui/index.html");
@@ -142,9 +265,10 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     expect(Number(tableScore4), m).toBe(80); // compare: the score ring equals the Need table
     await expect(L("scoreCard"), m).toContainText("Rank 4 of 10");
     await expect(L("mustLine"), m).toBeVisible();
-    for (const t of [L("tabScore"), L("tabActivity"), L("tabMessages"), L("tabCrm"), L("tabNotes")]) await expect(t, m).toBeVisible();
+    for (const t of [L("tabScore"), L("tabActivity"), L("tabMessages"), L("tabCrm"), L("tabNotes")])
+      await expect(t, m).toBeVisible();
     await expect(L("critOpen"), m).toHaveCount(3);
-    const points = (await L("stepRow").allInnerTexts()).map((t) => Number((/\+(\d+(?:\.\d+)?)/.exec(t) || [])[1]));
+    const points = (await L("stepRow").allInnerTexts()).map(t => Number((/\+(\d+(?:\.\d+)?)/.exec(t) || [])[1]));
     expect(points.length, m).toBe(3);
     expect(Math.round(points.reduce((a, b) => a + b, 0)), m).toBe(80); // the points add up to the score
     for (const t of await L("critOpen").allInnerTexts()) expect(t, m).toMatch(/weight \d+/);
@@ -167,7 +291,10 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
 
   await step("J14#4", async () => {
     const m = M(4, "the reply shows as a dry run; nothing leaves (messaging connector, dry run)");
-    expect(typeof app.journal?.calls, "J14#4: needs the runner part L9: a journal of the outside calls the server made during a step, per connector").toBe("function");
+    expect(
+      typeof app.journal?.calls,
+      "J14#4: needs the runner part L9: a journal of the outside calls the server made during a step, per connector"
+    ).toBe("function");
     await L("tabMessages").click();
     await expect(page.getByText("Thanks, I am open to a call next week"), m).toBeVisible(); // the reply that stopped the sequence
     await expect(L("draft"), m).toBeVisible();
@@ -200,7 +327,7 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
   });
 
   await step("J14#6", async () => {
-    const m = M(6, "the head shows the button \"CRM record\"; the table's column \"In CRM\" says so");
+    const m = M(6, 'the head shows the button "CRM record"; the table\'s column "In CRM" says so');
     await L("tabCrm").click();
     await expect(L("crmWould"), m).toBeVisible();
     await expect(L("inCrm"), m).toHaveCount(0);
@@ -212,7 +339,9 @@ test("J14: Read the full profile of a person", async ({ page, app, ids, plant })
     await expect(L("crmWould"), m).toHaveCount(0);
     const shown = (await page.locator("body").innerText()).toLowerCase();
     expect(shown.includes(CRM_WORD), m).toBe(false); // every word says "CRM", never the product's name (read at run time)
-    await expect.poll(async () => (await plant.sql("select count(*)::int as n from crm_record"))[0].n, { message: m }).toBeGreaterThan(0); // the row's data home: table crm_record (read until the write has landed)
+    await expect
+      .poll(async () => (await plant.sql("select count(*)::int as n from crm_record"))[0].n, { message: m })
+      .toBeGreaterThan(0); // the row's data home: table crm_record (read until the write has landed)
   });
 
   await step("J14#7", async () => {

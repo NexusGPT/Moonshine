@@ -11,5 +11,7 @@ export default {
   label: "No e-mail: the app sends none",
   off: true,
   connect: { test: async () => ({ state: "connected" }) },
-  send: async () => { throw new ConnectorError("not-connected", OFF_WORDS); },
+  send: async () => {
+    throw new ConnectorError("not-connected", OFF_WORDS);
+  }
 };
