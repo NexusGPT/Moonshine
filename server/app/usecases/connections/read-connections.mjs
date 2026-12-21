@@ -1,7 +1,8 @@
 /* Screen `connections` (My accounts): the member's own accounts in ONE statement.
    In: the member id, Unipile's configuration. Computation: the member's connection rows, each with its
    latest test and latest stop, the messages it sent today, and the firm's CRM record count.
-   When Unipile is not configured only sample rows are read. Out: the `connections` payload. */
+   When Unipile is not configured only sample rows are read, unless the messaging connector signs the member in itself (`own`,
+   request-sign-in.mjs signsInItself): its rows are real. Out: the `connections` payload. */
 
 import { connectionsPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
 import { PRODUCTS } from "../../../../src/contracts/index.mjs";
@@ -51,11 +52,11 @@ export function lineOf(product, row, memberName) {
 
 /**
  * @param {{ query: Function }} db
- * @param {{ memberId: string, env?: object }} input
+ * @param {{ memberId: string, env?: object, own?: boolean }} input
  */
-export async function readConnections(db, { memberId, env = process.env }) {
+export async function readConnections(db, { memberId, env = process.env, own = false }) {
   const unipile = unipileStatus(env);
-  const { rows } = await db.query(CONNECTIONS_SQL, [memberId, unipile.ok]);
+  const { rows } = await db.query(CONNECTIONS_SQL, [memberId, unipile.ok || own]);
   const head = rows[0] ?? { memberName: memberId, crmRecords: 0 };
   const byProduct = new Map();
   for (const r of rows) if (r.id && !byProduct.has(r.product)) byProduct.set(r.product, r);

@@ -2,7 +2,8 @@
    In: the caller's member id and team id. Computation: every member whose membership in force (latest
    effective_from on or before today) is that team, their three accounts (a missing row reads
    "not connected"), the latest stop and test of each, and the tests of today. Never a password:
-   the connection table holds none. Out: the `connections-team` payload. */
+   the connection table holds none. Real rows are read when Unipile is configured or the messaging connector signs members in
+   itself (`own`, as read-connections.mjs), else the sample rows only. Out: the `connections-team` payload. */
 
 import { connectionsTeamPayloadSchema } from "../../../../src/contracts/screens/api-connections.mjs";
 import { PRODUCTS } from "../../../../src/contracts/index.mjs";
@@ -32,8 +33,8 @@ left join lateral (select e.kind from connection_event e
 where mb.team_id = $2 or (b.id = $1 and $2::text is null)
 order by b.name, b.id, c.product, c.id`;
 
-export async function readConnectionsTeam(db, { memberId, teamId, env = process.env }) {
-  const { rows } = await db.query(TEAM_SQL, [memberId, teamId, unipileStatus(env).ok]);
+export async function readConnectionsTeam(db, { memberId, teamId, env = process.env, own = false }) {
+  const { rows } = await db.query(TEAM_SQL, [memberId, teamId, unipileStatus(env).ok || own]);
   const people = new Map();
   for (const r of rows) {
     if (!people.has(r.memberId)) people.set(r.memberId, { name: r.memberName, rows: new Map() });

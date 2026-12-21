@@ -10,9 +10,11 @@
    network: the messaging account (accounts.li) is connected (ok, fresh or fixed) and not paused.
    email: the e-mail account (accounts.ol) is connected for real (real: true) and not paused.
    No copy of the CRM yet (no table crm_person): no person. members: the app's own members (table member, the Team tab of
-   Connections and the Team screen's list): a member is the person whose user id is the member's identity. */
+   Connections and the Team screen's list), from their connection rows, the one record of a member's own accounts that the
+   sign-in, its callback and the messaging events write: network, a LinkedIn row connected; email, an Outlook row connected;
+   a sample row never counts. A member with no row is not named (not connected). */
 
-import { OWN, ownPrefix } from "../../routes/v3/state.mjs";
+import { OWN } from "../../routes/v3/state.mjs";
 import { ensureState } from "../../crm-copy/schema.mjs";
 
 const CONNECTED = new Set(["ok", "fresh", "fixed"]);
@@ -36,19 +38,18 @@ export function statesOf(value) {
   return { network: on(acc.li, false), email: on(acc.ol, true) };
 }
 
-const OWN_DOCS = `select key, value from app_state where left(key, ${OWN.length}) = '${OWN}' and right(key, 14) = '/x.connections'`;
+export const MEMBER_ROWS_SQL = `select c.member_id,
+    bool_or(c.product = 'LinkedIn' and c.state = 'connected') as network, bool_or(c.product = 'Outlook' and c.state = 'connected') as email
+  from connection c join member b on b.id = c.member_id where not c.sample group by c.member_id order by c.member_id`;
 const noTable = (e) => e?.pgCode === NO_TABLE || e?.code === NO_TABLE;
 
 export async function readTeamAccounts(db) {
   await ensureState(db);
   let rows = [], mem = [];
   try { rows = (await db.query(TEAM_ACCOUNTS_SQL)).rows; } catch (e) { if (!noTable(e)) throw e; }
-  try { mem = (await db.query("select id, identity as owner from member where identity is not null")).rows; } catch (e) { if (!noTable(e)) throw e; }
+  try { mem = (await db.query(MEMBER_ROWS_SQL)).rows; } catch (e) { if (!noTable(e)) throw e; }
   const people = {}, members = {};
   for (const r of rows) people[r.id] = statesOf(r.doc);
-  if (mem.length) {
-    const own = new Map((await db.query(OWN_DOCS)).rows.map((r) => [r.key, r.value]));
-    for (const m of mem) { const d = own.get(ownPrefix(m.owner) + "x.connections"); if (d) members[m.id] = statesOf(d); }
-  }
+  for (const m of mem) members[m.memberId] = { network: m.network === true, email: m.email === true };
   return { people, members };
 }

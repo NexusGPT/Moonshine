@@ -25,7 +25,8 @@ export const routes = [
     method: "GET", path: "/api/screens/connections",
     handler: async (ctx) => {
       const me = await requireMember(ctx); if (!me) return;
-      return envelope(connectionsReadSchema, "connections", await readConnections(ctx.db, { memberId: me.member.id, env: deps.env }));
+      const own = signsInItself(await deps.messaging());
+      return envelope(connectionsReadSchema, "connections", await readConnections(ctx.db, { memberId: me.member.id, env: deps.env, own }));
     },
   },
   {
@@ -41,7 +42,8 @@ export const routes = [
     method: "GET", path: "/api/screens/connections-team",
     handler: async (ctx) => {
       const me = await requireMember(ctx); if (!me) return;
-      const data = await readConnectionsTeam(ctx.db, { memberId: me.member.id, teamId: me.team?.id ?? null, env: deps.env });
+      const own = signsInItself(await deps.messaging());
+      const data = await readConnectionsTeam(ctx.db, { memberId: me.member.id, teamId: me.team?.id ?? null, env: deps.env, own });
       return envelope(connectionsTeamReadSchema, "connections-team", data);
     },
   },
