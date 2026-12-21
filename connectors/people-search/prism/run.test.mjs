@@ -287,3 +287,15 @@ test("a similar call Prism took but whose readings all failed is counted toward 
     assert.match(b.note || "", /1 call was paid but its people could not be read/);
   } finally { Object.assign(SIM.SIMILAR_RETRY, retry); S.script.length = 0; }
 });
+
+test("the similar cost estimate refuses more places than a run takes, with the run's own words", async () => {
+  const [seed] = ids(0, 1);
+  const filter = { countries: ["Belgium", "France", "Spain", "Italy", "Germany", "Austria"], towns: ["Ghent", "Lyon", "Bilbao", "Turin", "Bonn"] };
+  let runWords = null, estimateWords = null;
+  try { await call("POST", "/api/v3/similar/run", { need: "need-inv-1", seeds: [{ id: seed }], depth: 1, max: 6, filter }); } catch (e) { runWords = e.message; }
+  try { await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 1, max: 6, filter }); } catch (e) { estimateWords = e instanceof ApiError && e.code === "invalid" ? e.message : `not refused: ${e.message}`; }
+  assert.match(String(estimateWords), /25 or fewer/);
+  assert.equal(estimateWords, runWords, "the same words as the run");
+  const ok = await call("POST", "/api/v3/similar/estimate", { seeds: [{ id: seed }], depth: 1, max: 6, filter: { countries: ["Belgium"], towns: [] } });
+  assert.ok(Number.isFinite(ok.ceiling), "25 places or fewer: the cost as before");
+});

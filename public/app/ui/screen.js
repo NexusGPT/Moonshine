@@ -459,15 +459,17 @@
     if (c.over) return `The similar search of the server takes at most ${f(c.over)} profiles: lower the maximum to see its cost.`;
     if (c.down) return "The server did not answer: the cost of this search is not known." + tail;
     if (c.refused) return `The server refused a profile: ${K.esc(c.refused)}. Remove it to run the search.`; /* similar-wire S3 */
+    if (c.places) return K.esc(c.places); /* too many places: the run's own words, and the search is off */
     if (c.free) return tail.trim(); /* the people search answers no cost: no credits line */
     return `At most <b class="num">${f(c.ceiling)}</b> credits.${tail}`; };
-  const spCost = (K, s, paint) => { const seeds = spOut(K, s).filter(Boolean), body = JSON.stringify({ seeds, depth: s.depth, max: s.max }); if (SPU.cost.key === body) return; SPU.cost = { key: body, ans: null };
+  /* the estimate is asked with the run's own filter (screen-searches.js simFilter), so it refuses what the run would refuse */
+  const spCost = (K, s, paint) => { const seeds = spOut(K, s).filter(Boolean), flt = window.O01SIM && window.O01SIM.filter ? window.O01SIM.filter(spSnap(K, s)) : null, body = JSON.stringify({ seeds, depth: s.depth, max: s.max, ...(flt ? { filter: flt } : {}) }); if (SPU.cost.key === body) return; SPU.cost = { key: body, ans: null };
     if (!seeds.length) { SPU.cost.ans = { none: true }; return paint(); }
     fetch("/api/v3/similar/estimate", { method: "POST", headers: { "content-type": "application/json" }, body }).then(async r => { let j = null; try { j = await r.json(); } catch (e) { j = null; } return { ok: r.ok, j }; }).catch(() => ({ ok: false, j: null }))
       .then(({ ok, j }) => { if (SPU.cost.key !== body) return; const e = j && j.error, lim = e && e.field === "max" && String(e.message || "").match(/to\s+([\d,]+)/);
-        SPU.cost.ans = ok && j && Number.isFinite(j.ceiling) ? { likely: j.likely, ceiling: j.ceiling, available: j.available } : ok && j && j.ceiling == null && !e ? { free: true } : lim ? { over: +lim[1].replace(/,/g, "") } : e && e.field === "seeds" ? { refused: String(e.message || "this address is not a profile").slice(0, 200) } /* similar-wire S3 */ : { down: true }; paint(); }); };
+        SPU.cost.ans = ok && j && Number.isFinite(j.ceiling) ? { likely: j.likely, ceiling: j.ceiling, available: j.available } : ok && j && j.ceiling == null && !e ? { free: true } : lim ? { over: +lim[1].replace(/,/g, "") } : e && e.field === "seeds" ? { refused: String(e.message || "this address is not a profile").slice(0, 200) } /* similar-wire S3 */ : e && e.field === "filter" ? { places: String(e.message || "").slice(0, 200) } : { down: true }; paint(); }); };
   /* similar-wire S3: no profile the server can start from, or the server refused one: the search is off */
-  const swOff = K => { const s = spS(K); return !spOut(K, s).some(Boolean) || !!(SPU.cost.ans && SPU.cost.ans.refused); };
+  const swOff = K => { const s = spS(K); return !spOut(K, s).some(Boolean) || !!(SPU.cost.ans && (SPU.cost.ans.refused || SPU.cost.ans.places)); };
   const spFoot = s => `${s.seeds.length}`, spFootHTML = (K, s) => `<span class="o01cnt o01sp-foot" data-sp-foot>${K.ic("users")}<b class="num">Up to ${fmt(s.max)}</b> people, ${s.depth} deep, from ${spFoot(s)} ${s.seeds.length === 1 ? "profile" : "profiles"}</span>`;
   const swWhy = (K, z) => z.t === "cv" ? `A resume cannot start the similar search: it needs the person's ${window.APPSERVICE.searchName} address` : z.t === "p" && !spHandle((spPerson(K, z.id) || {}).linkedin) ? `No ${window.APPSERVICE.searchName} address for this person: the similar search cannot start from them` : z.t === "li" && SPU.cost.ans && SPU.cost.ans.refused ? `The server refused this address: ${SPU.cost.ans.refused}` : "";
   const swNote = (K, z) => { const w = swWhy(K, z); return w ? `<small class="o01sw-why" data-o01sw-why>${K.ic("circle-alert")}${K.esc(w)}</small>` : ""; };

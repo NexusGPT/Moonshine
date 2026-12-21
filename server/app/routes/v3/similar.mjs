@@ -1,7 +1,7 @@
 /* The similar search: people like one to five seeds, by the similar() of the people-search connector of the settings
    (server/app/found/people-connector.mjs, the one door). A connector without similar() answers available false.
 
-   POST /api/v3/similar/estimate  { seeds, depth?, max }
+   POST /api/v3/similar/estimate  { seeds, depth?, max, filter? }  (filter: as the run's; more than PLACES_MAX places is refused, as the run refuses it)
         200 { likely, ceiling, unit, available, reason?, label, limits: { seedsMax, maxProfiles } }: before any call. likely and ceiling are
         the connector's credits (found/people-connector.mjs similarCostOf: the ceiling grows with max); all null for a connector with no cost.
    POST /api/v3/similar/run  { need, seeds: [{ id }] (1 to SEEDS_MAX ids of the connector), depth? (DEPTH_MIN to DEPTH_MAX, default 1),
@@ -123,6 +123,8 @@ export const SIMILAR_RETRY = { tries: 3, waitMs: 3000 };
 const AGAIN = new Set(["busy", "unavailable"]);
 /** The most places one call asks (a people search's list of places): a run that needs more is refused before anything is asked. */
 export const PLACES_MAX = 25;
+/** The refusal of a run, and of its cost estimate, whose places come to more than PLACES_MAX: one sentence for both. */
+export const TOO_MANY_PLACES = `Narrow the places to ${PLACES_MAX} or fewer: each town counts once with each country.`;
 export const placesOf = (f) => (f.towns.length && f.countries.length ? f.towns.flatMap((t) => f.countries.map((c) => `${t}, ${c}`)) : [...f.towns, ...f.countries]);
 function maxOf(ctx, b) {
   if (!Number.isInteger(b.max) || b.max < 1 || b.max > MAX_PROFILES) ctx.fail("invalid", `max must be a whole number from 1 to ${MAX_PROFILES}`, "max");
@@ -296,6 +298,8 @@ export const routes = [
       await caller(ctx);
       const b = (await ctx.readJson()) || {};
       const seeds = seedsOf(ctx, b), max = maxOf(ctx, b);
+      /* the run's filter, when the screen gives it: what the run would refuse, the estimate refuses in the same words */
+      if (b.filter != null && placesOf(filterOf(ctx, b)).length > PLACES_MAX) ctx.fail("invalid", TOO_MANY_PLACES, "filter");
       const pc = await connectorOf(ctx), on = typeof pc.connector.similar === "function";
       const c = await similarCostOf(pc, { seeds: seeds.map((id) => ({ id })), depth: depthOf(ctx, b), max });
       return { likely: c.likely, ceiling: c.ceiling, unit: c.unit, available: on, ...(on ? {} : { reason: NO_SIMILAR }), label: pc.label,
@@ -310,7 +314,7 @@ export const routes = [
       const b = (await ctx.readJson()) || {};
       if (typeof b.need !== "string" || !NEED_RE.test(b.need)) ctx.fail("invalid", "need must be the id of the need this search is for", "need");
       const seeds = seedsOf(ctx, b), max = maxOf(ctx, b), depth = depthOf(ctx, b), filter = filterOf(ctx, b);
-      if (placesOf(filter).length > PLACES_MAX) ctx.fail("invalid", `Narrow the places to ${PLACES_MAX} or fewer: each town counts once with each country.`, "filter");
+      if (placesOf(filter).length > PLACES_MAX) ctx.fail("invalid", TOO_MANY_PLACES, "filter");
       const exclude = b.exclude == null ? [] : idList(ctx, b.exclude, "exclude", 10000);
       if (!exclude) ctx.fail("invalid", "exclude must be a list of ids", "exclude");
       const pc = await connectorOf(ctx);

@@ -532,7 +532,7 @@
   const simSeeds = (K, sim) => sim.seeds.map(z => z && z.t === "li" && simHandle(z.url) ? { address: z.url } : z && z.t === "p" ? (p => p && p.id != null ? { id: svcId(p), ...(simHandle(p.linkedin) ? { address: p.linkedin } : {}) } : null)(K.P.find(p => p && p.id === z.id)) : null).filter(Boolean).slice(0, 5);
   /* the people this search already holds, by the people search's own ids: the run leaves them out, so it pays for none of them again */
   const simExclude = S => [...new Set((S && Array.isArray(S.people) ? S.people : []).filter(p => p && p.pdl).map(svcId).filter(Boolean))].slice(-10000);
-  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: S => simExclude(S) };
+  window.O01SIM = { seeds: (K, sim) => simSeeds(K, sim), exclude: S => simExclude(S), filter: sim => simFilter(sim) };
   /* S2: Location and Languages are the route's filter (a country by name, else a town); the four other parts are not taken by the route */
   const simFilter = sim => { const P = sim.parts || {}, on = k => P[k] && !P[k].off ? (P[k].inc || []).map(str).filter(Boolean) : [], loc = on("loc"), f = {};
     const c = loc.filter(v => SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.toLowerCase()), t = loc.filter(v => !SIM_COUNTRIES.has(v.toLowerCase())).map(v => v.split(",")[0].trim()).filter(Boolean);

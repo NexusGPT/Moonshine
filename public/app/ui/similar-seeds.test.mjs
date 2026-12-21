@@ -30,3 +30,10 @@ test("the people this search already holds are left out, by the same ids", () =>
   const w = page(), S = { people: [found("per_aaaaaaaaaaaaaaaaaaaaaaaa", "a-invented"), found("per_bbbbbbbbbbbbbbbbbbbbbbbb", "b-invented"), { pdl: false, id: "crm-7" }, found("per_aaaaaaaaaaaaaaaaaaaaaaaa", "a-invented")] };
   assert.deepEqual(JSON.parse(JSON.stringify(w.O01SIM.exclude(S))), ["per_aaaaaaaaaaaaaaaaaaaaaaaa", "per_bbbbbbbbbbbbbbbbbbbbbbbb"]);
 });
+
+test("the cost estimate is asked with the run's own filter, so it refuses what the run refuses", () => {
+  const w = page();
+  assert.deepEqual(JSON.parse(JSON.stringify(w.O01SIM.filter({ parts: { loc: { inc: ["Ghent", "Belgium"] }, lang: { inc: ["Dutch"] } } }))), { countries: ["belgium"], towns: ["Ghent"], languages: ["Dutch"] });
+  const src = fs.readFileSync(path.join(HERE, "screen.js"), "utf8"), cost = src.split("\n").find((l) => l.includes("const spCost = "));
+  assert.ok(cost && cost.includes("window.O01SIM.filter(spSnap(K, s))"), "the estimate's body holds the filter");
+});
