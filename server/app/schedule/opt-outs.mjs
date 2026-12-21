@@ -12,6 +12,9 @@
       so no person's refusals are counted for it. Each answer is written on its entry at once. An outage, a rate limit or a missing key
       stops the tick: the rest wait for the next one. A refusal of one person (the service refused their address) stops nobody else: that
       entry is asked again after BACKOFF_MS, doubled each time, and parked with its reason after PARK_AFTER refusals.
+   3. The list. Each entry sent keeps the list it went to (the connector's listOf(): a fingerprint of the key, never the key). When the
+      key changes (test to live, another team), the list is another one: each person sent is sent again to the new list, once (the
+      service keeps an entry already there as it is, and asks no credits for it). A parked entry stays parked.
    Nothing is ever taken off the list, neither here nor at the service. */
 
 import { handleOfValue } from "../found/identity.mjs";
@@ -55,22 +58,28 @@ export async function runOptOuts({ db, messaging, crm = {}, now = new Date() }) 
   if (captured) entries = await readOutbox(db);
 
   const at = now.toISOString(), t = now.getTime();
-  const due = Object.entries(entries).filter(([, e]) => e && e.state === "waiting" && !(Date.parse(e.nextAt) > t))
+  /* the list the entries go to now; a connector that names none keeps one list */
+  let list = null, stop = null;
+  if (typeof messaging.listOf === "function") {
+    try { list = (await messaging.listOf({}))?.id ?? null; } catch (err) { if (err?.name !== "ConnectorError") throw err; stop = "key"; }
+  }
+  const again = (e) => e.state === "sent" && list != null && e.list !== list;
+  const due = Object.entries(entries).filter(([, e]) => e && ((e.state === "waiting" && !(Date.parse(e.nextAt) > t)) || again(e)))
     .sort(([, a], [, b]) => String(a.at).localeCompare(String(b.at)));
   const parkedAll = () => Object.values(entries).filter((e) => e?.state === "parked").length;
-  let added = 0, parked = 0, refused = 0, stop = null;
-  if (due.length && typeof messaging.connect?.test === "function" && (await messaging.connect.test({}))?.state !== "connected") stop = "key";
+  let added = 0, parked = 0, refused = 0;
+  if (!stop && due.length && typeof messaging.connect?.test === "function" && (await messaging.connect.test({}))?.state !== "connected") stop = "key";
   for (const [h, e] of stop ? [] : due.slice(0, PER_TICK)) {
     try {
       await messaging.optOut({ person: `https://www.linkedin.com/in/${h}` });
-      entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null };
+      entries[h] = { ...e, state: "sent", sentAt: at, nextAt: null, ...(list != null ? { list } : {}) };
       added++;
     } catch (err) {
       if (err?.name !== "ConnectorError") throw err;
       if (Object.hasOwn(STOPS, err.code)) { stop = err.code; break; }
-      const tries = (Number(e.tries) || 0) + 1;
+      const tries = (e.state === "sent" ? 0 : Number(e.tries) || 0) + 1;
       entries[h] = tries >= PARK_AFTER ? { ...e, tries, state: "parked", parkedAt: at, nextAt: null, reason: REFUSED(tries) }
-        : { ...e, tries, nextAt: new Date(t + BACKOFF_MS * 2 ** (tries - 1)).toISOString(), reason: REFUSED(tries) };
+        : { ...e, tries, state: "waiting", nextAt: new Date(t + BACKOFF_MS * 2 ** (tries - 1)).toISOString(), reason: REFUSED(tries) };
       if (tries >= PARK_AFTER) { parked++; console.log(`${LOG} ${h} parked: ${REFUSED(tries)}`); } else refused++;
     }
     await setEntry(db, h, entries[h], JOB_WRITER);

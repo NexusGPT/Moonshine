@@ -72,6 +72,13 @@ The list is the agency's own: the service keeps one per customer team, by the ke
 - input: `{ person: text }`: a LinkedIn profile address
 - answer: `{ id: text }`
 
+### listOf() (optional)
+
+optional: the do-not-contact list optOut() writes to now, as a short fingerprint of what chooses it (for `prism`, the first 12 hex characters of the key's sha256: never the key); no request; `not-connected` with no key. The opt-outs job keeps it on each entry it sends. When it changes (a test key replaced by a live one, or another team's key), each person sent is sent again to the new list, once; a parked one stays parked.
+
+- input: `{}`
+- answer: `{ id: text }`: 6 to 64 hex characters
+
 ### signInLink() (optional)
 
 optional: a link where a member signs in their own account (accountId: that account again), with no address of this app called back; not-connected with no key.

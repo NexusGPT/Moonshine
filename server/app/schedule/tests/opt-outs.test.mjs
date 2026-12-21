@@ -113,3 +113,36 @@ test("at most PER_TICK asks a tick; the rest at the next one", async () => {
   await runOptOuts({ db, messaging: c, now: later(0.1) });
   assert.equal(c.asked.length, PER_TICK + 3);
 });
+
+test("the list a person went to is the key's: switching keys (test to live) sends each person again to the new key's list, once; a parked one stays parked", async () => {
+  const db = rows({ people: [at("a-invented"), at("b-invented")] });
+  let list = "aaaaaaaaaaaa";
+  const c = connector((p) => (p === at("b-invented") ? err("refused") : null));
+  c.listOf = async () => ({ id: list });
+  for (const h of [0, 2, 8]) await runOptOuts({ db, messaging: c, now: later(h) });
+  assert.deepEqual(c.asked.filter((x) => x === at("a-invented")).length, 1, "sent once under the first key");
+  c.asked.length = 0;
+  await runOptOuts({ db, messaging: c, now: later(10) });
+  assert.deepEqual(c.asked, [], "the same key: not sent again");
+  list = "bbbbbbbbbbbb";
+  await runOptOuts({ db, messaging: c, now: later(11) });
+  assert.deepEqual(c.asked, [at("a-invented")], "a new key: sent again to its list; the parked one stays parked");
+  await runOptOuts({ db, messaging: c, now: later(12) });
+  assert.deepEqual(c.asked, [at("a-invented")], "and only once");
+});
+
+test("a person sent again to a new key's list and refused there waits for their own next try, as any refusal does", async () => {
+  const db = rows({ people: [at("a-invented")] });
+  let list = "aaaaaaaaaaaa", refuse = false;
+  const c = connector(() => (refuse ? err("refused") : null));
+  c.listOf = async () => ({ id: list });
+  await runOptOuts({ db, messaging: c, now: NOW });
+  list = "bbbbbbbbbbbb"; refuse = true;
+  await runOptOuts({ db, messaging: c, now: later(1) });
+  await runOptOuts({ db, messaging: c, now: later(1.5) });
+  assert.equal(c.asked.length, 2, "refused under the new key at 1 h: not asked again before its wait passes");
+  refuse = false;
+  await runOptOuts({ db, messaging: c, now: later(2.5) });
+  assert.equal(c.asked.length, 3, "asked again once its wait passed");
+});
+

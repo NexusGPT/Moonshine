@@ -24,6 +24,8 @@
      optOut({ person })            -> { id }: the person on the team's own do-not-contact list at the service (POST /opt-outs): the
                                      list of this key's team only; an entry already there answers as it is. It sends nothing, so it
                                      goes with real sending off. Nothing here takes anyone off the list.
+     listOf()                      -> { id }: the list optOut() writes to now: the first 12 hex characters of the key's sha256, never
+                                     the key; no request. Another key (test to live, another team) is another list.
      connectedWith() and repliedSince() are not offered: the service runs a campaign's acceptance waits and its reply
                                      stop itself, and the core asks neither when it sends a sequence as a campaign.
      events({ after? })            -> { events, after, more }: one page of GET /events after the event id `after`, oldest first
@@ -61,7 +63,7 @@
    naming the messaging service. Loaded without settings (the kind's contract
    tests) it has no key and calls nothing. Errors: ConnectorError with the words of server/connectors/errors.mjs. */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { ConnectorError } from "../../../server/connectors/errors.mjs";
 import { BASE, BASE_VAR, KEY_VAR, settingKey } from "../../_lib/prism-client/config.mjs";
 import { prismCall } from "../../_lib/prism-client/call.mjs";
@@ -270,6 +272,13 @@ export default function create({ settings = null, env = process.env, db = null, 
       const r = await call("POST", "/opt-outs", { person: person.trim() });
       if (!filled(r?.id)) throw new ConnectorError("unavailable", "the messaging service answered the do-not-contact entry without an id");
       return { id: r.id };
+    },
+
+    /* the list optOut() writes to: the key's team's, named by a fingerprint of the key (never the key); no request */
+    async listOf() {
+      const k = await keyNow();
+      if (!k) throw new ConnectorError("not-connected", NO_KEY);
+      return { id: createHash("sha256").update(k).digest("hex").slice(0, 12) };
     },
 
     async listThreads({ since } = {}) {

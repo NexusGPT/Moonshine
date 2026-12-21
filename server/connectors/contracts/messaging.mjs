@@ -1,4 +1,4 @@
-/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith(), reply() and optOut(); for
+/* The messaging contract: send() and listThreads(); optional channels(), live(), repliedSince(), connectedWith(), reply(), optOut() and listOf(); for
    a service that signs each member in on its own page and keeps what happened: signInLink(), readSignInLink() and events();
    for one that runs campaigns of steps itself: ensureClient(), ensureRole(), startCampaign(), addPeople(),
    setCampaignStatus(), removePerson(). A connector sends nothing for real unless the person turned real sending on: by
@@ -106,6 +106,13 @@ export default {
       output: z.object({ id }).strict(),
       example: { person: "https://www.linkedin.com/in/invented-person" },
       words: `optional: a person, by their profile address, on the team's own do-not-contact list at the service: this team's list only, never another company's; asked again, the entry already there; it sends nothing, so it goes with real sending off; the core never takes anyone off it${KEYLESS}`,
+    },
+    listOf: {
+      required: false,
+      input: z.object({}).strict(),
+      output: z.object({ id: z.string().min(6).max(64).regex(/^[0-9a-f]+$/) }).strict(),
+      example: {},
+      words: `optional: the do-not-contact list optOut() writes to now, as a short fingerprint of what chooses it (the key: never the key itself); no request. A person sent to one list is sent again when it changes (another key, another team's list)${KEYLESS}`,
     },
     signInLink: {
       required: false,
