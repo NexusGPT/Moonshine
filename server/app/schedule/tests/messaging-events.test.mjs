@@ -26,6 +26,8 @@ function tables() {
     if (s.startsWith("insert into app_state") || s.startsWith("update app_state")) { t.state.set(p[0], JSON.parse(p[1])); return { rowCount: 1 }; }
     if (s.startsWith("select id, member_id from connection")) return { rows: t.connections.filter((c) => c.messagingAccountId === p[0]).map(({ id, memberId }) => ({ id, memberId })) };
     if (s.startsWith("select id from person")) return { rows: t.people.filter((x) => handle(x.profileUrl) === p[0]).map(({ id }) => ({ id })) };
+    if (s.startsWith("select 1 from person where id")) return { rows: t.people.filter((x) => x.id === p[0]).map(() => ({ one: 1 })) };
+    if (s.startsWith("insert into person")) { if (!t.people.some((x) => x.id === p[0])) t.people.push({ id: p[0], firstName: p[1], lastName: p[2], profileUrl: p[5] }); return { rowCount: 1 }; }
     if (s.startsWith("select member_id from connection")) return { rows: t.connections.filter((c) => c.id === p[0]).map(({ memberId }) => ({ memberId })) };
     if (s.startsWith("insert into message")) { if (t.messages.has(p[0])) return { rows: [] }; t.messages.set(p[0], { thread: p[2], text: p[3], at: p[4] }); return { rows: [{ id: p[0] }] }; }
     if (s.startsWith("insert into thread")) {
@@ -69,7 +71,31 @@ test("replies land in the Inbox of the account's member, matched by the LinkedIn
   assert.deepEqual([...db.messages.values()].map((m) => m.text), ["Invented: yes, tell me more."]);
   assert.deepEqual([...db.threads.values()], [{ person: "person-ines", owner: "member-lena", status: "open" }]);
   assert.deepEqual(published, [["member-lena", "message.received"]]);
-  assert.deepEqual(db.state.get(CURSOR_KEY), { after: "evt_4", at: NOW.toISOString() });
+  const left = (id, why) => ({ id, at: "2026-12-18T10:00:00.000Z", threadId: "thr_1", accountId: id === "evt_4" ? "acc_other" : "acc_1", why });
+  assert.deepEqual(db.state.get(CURSOR_KEY), { after: "evt_4", at: NOW.toISOString(), left: [left("evt_2", "no one known has its LinkedIn handle"),
+    left("evt_3", "two people have its LinkedIn handle"), left("evt_4", "no connection of this app has its account")] }, "each reply left out is kept with why, never passed over silently");
+});
+
+test("a reply from someone only the sequences know (a person added on the People screen, or a run record that joined a campaign) lands in the Inbox as that person; two of them at one handle are left, never guessed", async () => {
+  const db = tables(), at = (h) => `https://www.linkedin.com/in/${h}`;
+  db.state.set("data", { v: 1, d: { people: [{ id: "roster-7", firstName: "Hanne", lastName: "Doclin", headline: "Planner", linkedin: at("hanne-doclin-invented") }] } });
+  db.state.set("ui.people", { v: 1, d: { added: [{ id: "app-1", name: "Odile Handvast", linkedin: at("odile-handvast-invented") }, { id: "app-2", name: "Twin One", linkedin: at("twin-docs-invented") }] } });
+  db.state.set("x.sequences", { v: 1, d: { list: [], enrolled: {}, runs: { s1: { "@campaign": { campaign: "cmp_1" }, "roster-9": { steps: {}, to: at("joined-only-invented") }, "roster-10": { steps: {}, to: at("twin-docs-invented") } } } } });
+  const from = (h, name = "Invented Sender") => ({ from: { name, profileUrl: at(h) } });
+  const c = connector({ "": { events: [said("evt_1", "Invented: yes.", from("hanne-doclin-invented")), said("evt_2", "Invented: hello.", from("odile-handvast-invented")),
+    said("evt_3", "Invented: from a run record.", from("joined-only-invented", "Jorn Joined")), said("evt_4", "Invented: one of two.", from("twin-docs-invented"))], after: "evt_4", more: false } });
+  const out = await runMessagingEvents({ db, messaging: c, publish: () => {}, now: NOW });
+  assert.match(out.note, /^3 replies in the Inbox .* left as they are: 1 replies of no one known/);
+  assert.deepEqual([...db.threads.values()].map((x) => x.person), ["roster-7", "app-1", "roster-9"]);
+  assert.deepEqual(db.people.filter((x) => ["roster-7", "app-1", "roster-9"].includes(x.id)).map((x) => [x.id, x.firstName, x.lastName, x.profileUrl]),
+    [["roster-7", "Hanne", "Doclin", at("hanne-doclin-invented")], ["app-1", "Odile", "Handvast", at("odile-handvast-invented")], ["roster-9", "Jorn", "Joined", at("joined-only-invented")]],
+    "each written as a person, so the next reply finds them as before");
+  assert.deepEqual(db.state.get(CURSOR_KEY).left.map((x) => [x.id, x.why]), [["evt_4", "two people have its LinkedIn handle"]]);
+  const again = tables();
+  again.state.set("data", { v: 1, d: { people: [{ id: "person-ines", name: "Someone Else", linkedin: at("someone-else-invented") }] } });
+  await runMessagingEvents({ db: again, messaging: connector({ "": { events: [said("evt_5", "Invented.", from("someone-else-invented"))], after: "evt_5", more: false } }), publish: () => {}, now: NOW });
+  assert.equal(again.messages.size, 0, "an id a person row of another handle holds is never written over");
+  assert.deepEqual(again.state.get(CURSOR_KEY).left.map((x) => x.why), ["a person of another LinkedIn handle has the id of the person at it"]);
 });
 
 test("the cursor: each page goes on from the last, it is kept, and the next tick reads on from it; an event read twice writes nothing twice", async () => {
