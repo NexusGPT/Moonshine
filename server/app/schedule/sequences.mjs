@@ -94,7 +94,7 @@ const pad = (n) => String(n).padStart(2, "0");
 export const str = (v) => (typeof v === "string" && !NO_VALUE.has(v.trim()) ? v.trim() : "");
 export const inner = (V) => (V && typeof V === "object" && !Array.isArray(V) && V.d && typeof V.d === "object" ? V.d : V);
 export const ruleOn = (s, k) => (Array.isArray(s.rules) && typeof s.rules[k] === "boolean" ? s.rules[k] : RULES[k]) === true; /* each rule its own default */
-const went = (r) => !!r && r.dry === false && !r.failed && !r.already;
+export const went = (r) => !!r && r.dry === false && !r.failed && !r.already;
 /* a step that reached the person: a real send, or an invitation step they had no need of (already: connected or invited) */
 const reached = (r) => !!r && r.dry === false && !r.failed;
 /** Whether a step's record counts in this mode: live, a real send only; dry runs, a dry run or a real send. */
@@ -359,7 +359,7 @@ export async function runSequences({ db, messaging, now, clock = () => now, name
     const who = ctx.people.get(p.person), id = handleOf(who), mail = p.channel === "email";
     return !id ? "who this is is unknown, so the rules of contact cannot be checked"
       : !mail && handleOfValue(p.to) !== id ? "this person's LinkedIn details don't agree"
-      : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")));
+      : rules.refusal(ruleOf(who, id, mail ? p.to : addressOf(who, "email")), p.seq);
   };
   for (const p of plans) if (!p.why) p.why = await refused(p);
   for (const p of plans) if (!p.why && ruleOn(D0.list.find((x) => x.id === p.seq), 2) && contactedElsewhere(D0, p, now)) p.why = ELSEWHERE;

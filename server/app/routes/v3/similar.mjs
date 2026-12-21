@@ -25,7 +25,9 @@
 
    The rules of contact come from the team-rules reader, contactRules({ db }) of server/app/rules/contact-rules.mjs (the team's rules,
    else the settings' first values). A person the connector answers is dropped when (1) the app holds a person with the same profile
-   address this app sent a message to in the last daysBetweenContacts days (a message they sent us, or a dry run, is no contact of ours), (2) contactOwnClientsPeople is false and their current employer is a
+   address this app sent a message to in the last daysBetweenContacts days (a message they sent us, or a dry run, is no contact of ours),
+   or a sequence sent a step to that address in that time (its run record: the timer's own setup or the service's campaign; a sequence
+   asking for its own next step is not held by its own), (2) contactOwnClientsPeople is false and their current employer is a
    client of the app, (3) a rule of contact (firm or team) names an app person with that address or a client of that name, (4) an app
    person with that address closed a conversation as refused in the last SAID_NO_MONTHS months, (5) a CRM person with that address is
    marked do not contact (CRM's own link, else the link kept from their files: crm-copy/person-linkedin.mjs).
@@ -45,6 +47,8 @@ import { handleOfValue } from "../../found/identity.mjs";
 import { DEPTH_MIN, DEPTH_MAX } from "../../similar/levels.mjs";
 /* The similar run writes the store in its own background work, after its POST answered: its misses are in the server log only. */
 import { afterPage, storeBudget } from "../../found/hooks.mjs";
+import { readDoc } from "../../schedule/docs.mjs";
+import { KEY as SEQUENCES, inner, went } from "../../schedule/sequences.mjs"; /* used at call time only: sequences.mjs imports this file */
 import { matchLinkSql } from "../../crm-copy/person-linkedin.mjs"; /* the contact rule only (a refusal): a CRM person's link kept from their files */
 /* The older tool's switch, for server/app/logos/logo-find.mjs only (no route here calls it). */
 export { availability, neverLeft } from "../../similar/live-switch.mjs";
@@ -156,8 +160,16 @@ export const ALLOWED_SQL = (crm, state = false) => `select exists (select 1 from
 const REFUSALS = [["crmdnc", "marked do not contact in the CRM"], ["crmdncmail", "marked do not contact in the CRM"], ["personrule", "a rule of contact names this person"], ["clientrule", "a rule of contact names their employer"],
   ["saidno", `said no in the last ${SAID_NO_MONTHS} months`], ["recent", "contacted within the team's wait between contacts"], ["ownclient", "works at a client of the agency"]];
 
-/** { allowed(person), refusal(person), rules } for one run: allowed is true when no rule of contact refuses the person; refusal
-    names the first rule that does, or null. Throws on a database failure. */
+/* The sequences' real sends since `since`, which only their run records hold (no message row): [sequence, LinkedIn handle, address
+   lower case] of each step sent (sequences.mjs went: never a dry run, a failure or an invitation not needed), the step's own
+   address, else the one its person joined the campaign at. The document is written by pages too: any odd value counts for nothing. */
+const sequenceSends = (D, since) => Object.entries(D?.runs ?? {}).flatMap(([seq, people]) => Object.values(people ?? {}).flatMap((r) =>
+  Object.values(r?.steps ?? {}).filter((x) => went(x) && Date.parse(x.on) >= since.getTime())
+    .map((x) => { const to = String(x.to ?? r.to ?? ""); return [seq, handleOfValue(to), to.trim().toLowerCase()]; })));
+
+/** { allowed(person), refusal(person, sequence?), rules } for one run: allowed is true when no rule of contact refuses the person;
+    refusal names the first rule that does, or null. A sequence asking for its own step names itself: its own sends never hold it.
+    Throws on a database failure. */
 export async function contactRules(db, now) {
   const r = await teamRules({ db });
   const { rows } = await db.query("select to_regclass('crm_person') is not null as crm, to_regclass('app_state') is not null as state");
@@ -166,11 +178,13 @@ export async function contactRules(db, now) {
   const recent = new Date(now.getTime() - r.daysBetweenContacts * 86400000);
   const rules = { daysBetweenContacts: r.daysBetweenContacts, contactOwnClientsPeople: r.contactOwnClientsPeople, from: r.from };
   const notApplied = [{ rule: "maxOpenNeedsPerPerson", value: r.maxOpenNeedsPerPerson ?? null, line: OPEN_NEEDS_NOT_APPLIED }];
-  const refusal = async (person) => {
+  const sent = rows[0] && rows[0].state === false ? [] : sequenceSends(inner((await readDoc(db, SEQUENCES))?.value), recent);
+  const refusal = async (person, sequence = null) => {
     const url = handleOfValue(person.url);
     const employers = [...new Set((person.experience || []).filter((e) => e && e.current && typeof e.company === "string" && e.company.trim()).map((e) => e.company.trim().toLowerCase()))];
     const email = typeof person.email === "string" && person.email.trim() ? person.email.trim() : null;
     const x = (await db.query(sql, [url, employers, saidNo.toISOString(), recent.toISOString(), r.contactOwnClientsPeople === true, email])).rows[0] || {};
+    x.recent ||= sent.some(([seq, handle, to]) => seq !== sequence && ((url && handle === url) || (email && to === email.toLowerCase())));
     return REFUSALS.find(([k]) => x[k])?.[1] ?? null;
   };
   return { allowed: async (person) => !(await refusal(person)), refusal, rules, notApplied };

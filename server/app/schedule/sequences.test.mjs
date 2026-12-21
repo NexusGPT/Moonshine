@@ -480,7 +480,8 @@ test("the day's limit counts claims not answered yet: one left, two runs at once
 });
 
 test("a person due in two sequences gets one step this run; the next run, Skip people contacted in 90 days holds the other", async () => {
-  const db = world({}, OWNED), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
+  /* the team's wait between contacts at 0 days: only the sequence's own rule can hold them (the wait would hold them first) */
+  const db = world({}, { ...OWNED, "x.team": { v: 1, d: { rules: { wait: 0 } } } }), m = messaging(SENT, undefined, true), D = db.doc("x.sequences").d;
   D.list.push({ ...structuredClone(D.list[0]), id: "s2", name: "Planners again" });
   D.enrolled.s2 = ["roster-1"];
   await run(db, m);
@@ -1066,4 +1067,40 @@ test("a step a campaign's people list shows done, before its event came, keeps a
   assert.deepEqual([r.steps[0].on, r.steps[0].guessed], ["2026-12-20T10:15:00.000Z", undefined], "the send's own time, no longer a guess");
   applyMove(s, r, { at: "2026-12-21T08:00:00.000Z", done: 1, state: "going", reason: null, guessed: true });
   assert.equal(r.steps[0].on, "2026-12-20T10:15:00.000Z", "a guess never replaces a known time");
+});
+
+/* The team's wait between contacts (moonshine.settings.yaml: 30 days) counts the real sends of every other sequence, which only their
+   run records hold: member A's campaign wrote to Ysolde on day 1 and ended; on day 10 member B's sequence must not take her. "Skip
+   people contacted in 90 days" is turned off on B, so only the team's wait can hold her. A sequence's own steps never hold its next
+   one (the test "before a later step..." above). */
+const WAIT = "contacted within the team's wait between contacts";
+const CAMPAIGN_A = (dry) => ({ "roster-1": { to: YSOLDE.linkedin, enrolment: "enr_9", stopped: "ended in the campaign",
+  steps: { 0: { ch: "inv", at: "10:30", on: "2026-11-30T09:30:00.000Z", by: "campaign", dry }, 1: { ch: "msg", at: "10:30", on: "2026-11-30T09:30:00.000Z", by: "campaign", dry } } } });
+
+test("the team's wait counts what another sequence's campaign sent: the own setup holds the person with the wait, and a dry run holds no one", async () => {
+  for (const [dry, want] of [[false, WAIT], [true, undefined]]) {
+    const db = world({ rules: [true, true, false, false] }, OWNED), m = messaging(SENT, undefined, true);
+    db.doc("x.sequences").d.runs.s0 = CAMPAIGN_A(dry);
+    await run(db, m);
+    assert.equal(runOf(db).held, want, `a campaign step ${dry ? "dry run" : "sent"}`);
+    assert.equal(m.sends.length, want ? 0 : 1);
+  }
+});
+
+test("the team's wait counts what another sequence's campaign sent: a campaign of the managed service does not take the person, and says why", async () => {
+  for (const [dry, want] of [[false, WAIT], [true, undefined]]) {
+    const db = campaignWorld({ rules: [true, true, false, false] }), S = service();
+    db.doc("x.sequences").d.runs.s0 = CAMPAIGN_A(dry);
+    await run(db, S);
+    assert.equal(runOf(db).held, want, `a campaign step ${dry ? "dry run" : "sent"}`);
+    assert.deepEqual([...S.campaigns.values()].flatMap((c) => c.people.map((x) => x.person)), want ? [] : [YSOLDE.linkedin]);
+  }
+});
+
+test("a campaign's own steps never take its person out of it: the team's wait counts another sequence's sends only", async () => {
+  const sent = { "roster-1": { to: YSOLDE.linkedin, enrolment: "enr_0", steps: { 0: { ch: "inv", at: "10:30", on: "2026-12-08T09:30:00.000Z", by: "campaign", dry: false } } } };
+  const db = campaignWorld({}, { "@campaign": BOUND, ...sent }), S = service();
+  S.hold("cmp_1", "active", [["enr_0", YSOLDE.linkedin]]);
+  await run(db, S);
+  assert.deepEqual([inIt(S), fns(S).includes("removePerson"), runOf(db).held], [[YSOLDE.linkedin], false, undefined]);
 });

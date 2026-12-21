@@ -222,7 +222,7 @@ export async function runCampaigns({ db, messaging, now, name = null, cleanup = 
       const p = ctx.people.get(id), r = own(runs, id), to = p && !p.twice ? addressOf(p, "network") : null, k = handleOfValue(to);
       const x = r?.stopped ? true : p?.removed ? REMOVED : !p || p.twice ? (p ? "two people share this id" : "the person is not found by their own id") : !to ? "no profile link"
         : !handleOf(p) ? "who this is is unknown, so the rules of contact cannot be checked" : k !== handleOf(p) ? "this person's LinkedIn details don't agree"
-        : await rules.refusal(ruleOf(p, k, addressOf(p, "email")));
+        : await rules.refusal(ruleOf(p, k, addressOf(p, "email")), seq);
       if (!x) { wanted.set(k, { id, p, to }); continue; }
       if (x !== true) hold(id, x);
       for (const b of [k, handleOfValue(r?.to)]) if (b) { blocked.add(b); if (x !== true) refused.set(b, x); }
