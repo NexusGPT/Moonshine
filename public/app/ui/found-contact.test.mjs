@@ -74,3 +74,15 @@ test("a refusal is said in the server's words, with Try again", async () => {
   assert.equal(now.querySelector("[data-ct-fail]").textContent, words);
   assert.match(now.querySelector("[data-ct-ask]").textContent, /Try again/);
 });
+
+test("a person read again with the contact details kept for them shows them at once, with no button", () => {
+  const w = page(true);
+  const p = w.O01PDL.person({ id: "per_a1b2c3d4e5f6a7b8c9d0e1f2", name: "Ines Vandaal", linkedin: "https://www.linkedin.com/in/ines-vandaal-invented",
+    contactKept: { email: "ines.vandaal@example.com", phone: "+44 7700 900123", askedAt: "2026-12-21T10:00:00.000Z" } });
+  const box = w.document.createElement("div");
+  box.innerHTML = w.O01SRP.ctBox(w.APP, p, "run-invented-1");
+  assert.match(box.textContent, /ines\.vandaal@example\.com/);
+  assert.match(box.textContent, /\+44 7700 900123/);
+  assert.equal(box.querySelector("[data-ct-ask]"), null, "asked before: no button");
+});
+

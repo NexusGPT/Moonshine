@@ -208,6 +208,12 @@ export async function readPeople(db, id, run, from, count) {
     }
     at = end;
   }
+  /* the contact details kept for them ("Get contact details", contactOnce), in one read, so a page read again shows them with nothing asked */
+  const keys = out.map((p) => p && p.id != null && `${CONTACT_PREFIX}${run.source}:${p.id}`).filter(Boolean);
+  if (keys.length && run.source) {
+    const kept = new Map((await db.query("select key, value from app_state where key = any($1::text[])", [keys])).rows.map((r) => [r.key, r.value]));
+    return out.map((p) => { const c = p && kept.get(`${CONTACT_PREFIX}${run.source}:${p.id}`); return c && typeof c.askedAt === "string" ? { ...p, contactKept: { email: c.email ?? null, phone: c.phone ?? null, askedAt: c.askedAt } } : p; });
+  }
   return out;
 }
 /** A run document holds no search id; this is the only link: the caller's earlier runs of the same criteria. */

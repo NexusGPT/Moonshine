@@ -21,6 +21,7 @@ function fakeDb() {
     const s = sql.replace(/\s+/g, " ").trim();
     if (/^select value from app_state where key = \$1/.test(s)) return { rows: rows.has(params[0]) ? [{ value: JSON.parse(rows.get(params[0])) }] : [] };
     if (/^insert into app_state/.test(s) && /excluded\.value/.test(s)) { rows.set(params[0], typeof params[1] === "string" ? params[1] : JSON.stringify(params[1])); return { rows: [] }; }
+    if (/^select key, value from app_state where key = any\(\$1::text\[\]\)/.test(s)) return { rows: params[0].filter((k) => rows.has(k)).map((key) => ({ key, value: JSON.parse(rows.get(key)) })) };
     if (/^select to_regclass/.test(s)) return { rows: [{ crm: false, state: true }] };
     if (/^select exists/.test(s)) return { rows: [{}] };
     if (/^insert into app_state \(key, value\) values/.test(s) && /do nothing returning 1/.test(s)) { if (rows.has(params[0])) return { rows: [] }; rows.set(params[0], JSON.stringify({ holder: params[1] })); return { rows: [{ "?column?": 1 }] }; }
@@ -85,3 +86,17 @@ test("a person being asked by another request: busy is a conflict, never a secon
   try { await assert.rejects(call("POST", "/api/v3/people-search/contact", { runId: a.runId, id: "ps-1" }), fails("conflict")); } finally { RUN.WAIT.askMs = wait; }
   assert.equal(PC.connectorCalls("fixture", "contact"), 0);
 });
+
+test("the run's people carry the contact details kept for them, so a page read again shows them with nothing asked", async () => {
+  PC.plantForTests("fixture", "contact", async () => FOUND);
+  const a = await call("POST", "/api/v3/people-search/run", PLACE);
+  await call("POST", "/api/v3/people-search/contact", { runId: a.runId, id: "ps-1" });
+  const r = RUN.routes.find((x) => x.method === "GET" && x.path === "/api/v3/people-search/run/:id");
+  const b = await r.handler({ req: { headers: { "x-vibe-auth-via": "session", "x-vibe-user-id": "u-run" } }, res: {}, requestId: "r1", twin: false, params: { id: a.runId }, query: new URLSearchParams(), db,
+    readJson: async () => null, json: () => {}, fail: (c, m, f = null) => { throw new ApiError(c, m, f); } });
+  const one = b.people.find((p) => p.id === "ps-1"), two = b.people.find((p) => p.id === "ps-2");
+  assert.deepEqual([one.contactKept?.email, one.contactKept?.phone, typeof one.contactKept?.askedAt], [FOUND.email, FOUND.phone, "string"]);
+  assert.equal(two.contactKept, undefined, "nobody asked: nothing kept");
+  assert.equal(PC.connectorCalls("fixture", "contact"), 1, "the read asks nothing");
+});
+
