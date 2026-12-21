@@ -14,6 +14,9 @@
    One request advances a run at a time (its lease, LEASE_SECONDS): a continue or a tick that finds the run leased answers it as it
    stands and asks nothing (a continue's higher max waits for its next ask).
    POST /api/v3/people-search/person  { runId, id | ids } -> { people, cost }: the connector's getProfile() of people of the run
+   POST /api/v3/people-search/contact { runId, id } -> { contact: { email, phone, askedAt }, paid }: "Get contact details" of one person of
+        the run, the connector's contact() (refused with none): paid once and kept by connector and person id (contactOnce), so a second
+        press, by anyone, asks nothing; what was not found is null, and kept too.
    GET  /api/v3/people-search/person/cost -> { action: "profile", amount, unit, label }: the connector's cost() of one profile, in its own
         unit word (amount and unit null when the connector has no cost()). No call of search() or getProfile().
 
@@ -59,7 +62,8 @@ export function maxOf(b) {
 }
 export { OUT_OF_CREDITS };
 export const COUNT_UNKNOWN = "The count is not asked: on this people search a count would be a paid search.";
-/** The person route's answer to contact: true. The people-search contract reads no e-mail and no phone, whatever the connector. */
+/** The person route's answer to contact: true (it reads no e-mail and no phone, whatever the connector), and the contact route's refusal on
+    a connector with no contact(). */
 export const NO_CONTACT = "This people search reads no e-mail and no phone: only the full profile is read.";
 export const PLACE_ONLY = "No job title, skill, keyword or company: these people are not ranked.";
 /** The largest people document, in characters of JSON (under the 1 MB limit of a state document, with room to spare). */
@@ -93,31 +97,45 @@ const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
     STORE_PREFIX + the vendor id, with no colon: the two never meet). */
 export const fullKey = (name, id) => `${STORE_PREFIX}${name}:${id}`;
 const askKey = (name, id) => `${ASK_PREFIX}${name}:${id}.record`;
-async function readFull(db, name, id) {
-  const { rows } = await db.query("select value from app_state where key = $1", [fullKey(name, id)]);
-  const v = rows[0] && rows[0].value;
-  return v && v.person && typeof v.person === "object" ? v : null;
-}
-/** One person's full profile: { person, paid: false } from the store, { person, paid: true } after ONE getProfile() under the claim,
-    { busy: true } when another request holds the claim past WAIT.askMs. A connector failure is thrown (the claim is let go). */
-export async function profileOnce(db, pc, id) {
-  const holder = randomUUID(), ck = askKey(pc.name, id), t0 = Date.now();
+/** A paid answer kept at `key`: { value, paid: false } when kept (ok(value)), else { value, paid: true } after ONE ask() under the claim
+    `ck`, kept at once; { busy: true } when another request holds the claim past WAIT.askMs. A failure of ask() is thrown and nothing is
+    kept (the claim is let go). */
+async function keptOnce(db, key, ck, ok, ask) {
+  const holder = randomUUID(), t0 = Date.now();
   let held = false;
   try {
     for (;;) {
-      const s = await readFull(db, pc.name, id);
-      if (s) return { person: s.person, readAt: s.readAt || null, paid: false };
+      const { rows } = await db.query("select value from app_state where key = $1", [key]);
+      const v = rows[0] && rows[0].value;
+      if (ok(v)) return { value: v, paid: false };
       if (held) break;
       if (await claim(db, ck, holder)) { held = true; continue; } /* read once more: kept between the read and the claim means no call */
       if (Date.now() - t0 >= WAIT.askMs) return { busy: true };
       await sleep(WAIT.pollMs);
     }
-    const person = personOf(await pc.connector.getProfile({ id }), pc.name), readAt = new Date().toISOString();
-    await put(db, fullKey(pc.name, id), { person, readAt });
-    return { person, readAt, paid: true };
+    const value = await ask();
+    await put(db, key, value);
+    return { value, paid: true };
   } finally {
     if (held) { try { await unclaim(db, ck, holder); } catch { /* the claim ages out after CLAIM_STALE_SECONDS */ } }
   }
+}
+/** One person's full profile: { person, paid: false } from the store, { person, paid: true } after ONE getProfile() under the claim,
+    { busy: true } when another request holds the claim past WAIT.askMs. A connector failure is thrown (the claim is let go). */
+export async function profileOnce(db, pc, id) {
+  const r = await keptOnce(db, fullKey(pc.name, id), askKey(pc.name, id), (v) => !!(v && v.person && typeof v.person === "object"),
+    async () => ({ person: personOf(await pc.connector.getProfile({ id }), pc.name), readAt: new Date().toISOString() }));
+  return r.busy ? r : { person: r.value.person, readAt: r.value.readAt || null, paid: r.paid };
+}
+
+/* ---- pay once: a person's e-mail and phone (the connector's contact()), kept by connector and person id, never asked twice, by anyone ---- */
+export const CONTACT_PREFIX = "@server/people-contact.";
+const text = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** One person's contact { email, phone, askedAt } (null where none was found): { contact, paid } as profileOnce answers, or { busy: true }. */
+export async function contactOnce(db, pc, id) {
+  const r = await keptOnce(db, `${CONTACT_PREFIX}${pc.name}:${id}`, `${ASK_PREFIX}${pc.name}:${id}.contact`, (v) => !!(v && typeof v.askedAt === "string"),
+    async () => { const c = await pc.connector.contact({ id }); return { email: text(c?.email), phone: text(c?.phone), askedAt: new Date().toISOString() }; });
+  return r.busy ? r : { contact: r.value, paid: r.paid };
 }
 
 /* ---- one run per click: the screen sends one click key per press of Search; a second start with the same key answers the same run ---- */
@@ -419,6 +437,32 @@ export const routes = [
       return { people, paid, cost: { amount: c.amount == null ? null : c.amount * paid, unit: c.unit }, ...(busy.length ? { busy } : {}),
         ...(fail ? { error: fail.message, ...(fail.outOfCredits ? { outOfCredits: true } : {}) } : {}),
         ...(b.contact === true ? { contact: { read: false, line: NO_CONTACT } } : {}), ...(run.storeMisses ? { storeMisses: run.storeMisses } : {}) };
+    },
+  },
+  {
+    /* "Get contact details" of one person of the caller's own run: the connector's contact(), asked once a person and kept. */
+    method: "POST",
+    path: "/api/v3/people-search/contact",
+    handler: async (ctx) => {
+      const who = await caller(ctx);
+      const b = (await ctx.readJson()) || {};
+      if (typeof b.id !== "string" || !b.id) ctx.fail("invalid", "give the id of one person of the run", "id");
+      const run = await ownRun(ctx, who, b.runId);
+      if (!(run.ids || []).includes(b.id)) ctx.fail("not-found", "this person is not in this run");
+      const pc = await connectorOf(ctx);
+      if (typeof pc.connector.contact !== "function") ctx.fail("refused", NO_CONTACT);
+      const t0 = Date.now();
+      let r;
+      try { r = await contactOnce(ctx.db, pc, b.id); } catch (err) {
+        if (!(err && (err.name === "ConnectorError" || err.name === "KeyFault"))) throw err;
+        const fail = failOf(err); console.error(`${LOG} run=${b.runId} contact lookup answered ${fail.code}${fail.outOfCredits ? " (no credits left)" : ""}`);
+        ctx.fail(fail.code, fail.message);
+      }
+      if (r.busy) ctx.fail("conflict", "This person is being asked by another request: try again in a moment.");
+      /* a paid lookup counts in the month's usage, as a paid search does */
+      if (r.paid) try { await recordUsage(ctx.db, { at: new Date(t0).toISOString(), userId: run.userId, vendor: pc.name, size: 0, profiles: 0, contacts: 1, total: null, status: 200, ms: Date.now() - t0 }); }
+        catch (err) { console.error(`${LOG} run=${b.runId} usage record not written: ${logSafe(err?.message ?? err)}`); }
+      return { contact: r.contact, paid: r.paid };
     },
   },
   {

@@ -11,7 +11,7 @@
   const netName = (n, u) => { const v = str(n).toLowerCase() || (str(u).match(/^https?:\/\/(?:www\.)?([^./]+)\./i) || [])[1] || ""; const M = { linkedin: window.APPSERVICE.searchHead, github: "GitHub", stackoverflow: "Stack Overflow", twitter: "Twitter", x: "X", facebook: "Facebook", wordpress: "WordPress", gitlab: "GitLab", medium: "Medium" };
     return M[v.replace(/[\s_-]/g, "")] || (v ? v[0].toUpperCase() + v.slice(1) : "Profile"); };
   /* each email and phone once, with its kind; each link once (the person's address in the people search counts) */
-  function contact(K, p) {
+  function contact(K, p, notAsked) {
     const c = p.contact || {}, E = K.esc;
     const mails = [...new Set([c.recommendedPersonalEmail, ...(c.personalEmails || []), c.workEmail, ...(c.emails || []).map(e => e && e.address), p.email].map(str).filter(Boolean))];
     const kind = a => a === str(c.recommendedPersonalEmail) ? "Personal, recommended" : (c.personalEmails || []).map(str).includes(a) ? "Personal" : a === str(c.workEmail) ? "Professional" : str(((c.emails || []).find(e => e && str(e.address) === a) || {}).type) || "Email";
@@ -20,7 +20,7 @@
     const line = (ic, v, l, href) => `<div class="o01sr-ct" data-ct="${ic}">${K.ic(ic)}<a class="e" href="${E(href)}" data-tip="${E(v)}">${E(v)}</a><small>${E(l)}</small><button class="btn icon xs" data-sr-copy="${E(v)}" aria-label="Copy ${E(v)}" data-tip="Copy">${K.ic("copy")}</button></div>`;
     const body = [...mails.map(a => line("mail", a, kind(a), "mailto:" + a)), ...tels.map(t => line("phone", t, t === str(c.mobilePhone) ? "Mobile" : "Phone", "tel:" + t.replace(/[^\d+]/g, "")))].join("");
     const ch = links.map(q => { const nm = netName(q.network, q.url); return `<a class="chip sm" href="${E(q.url)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(q.url.replace(/^https?:\/\//i, ""))}">${K.ic(nm === window.APPSERVICE.searchHead ? "search" : "link")}${E(nm)}</a>`; }).join("");
-    return (body || `<p class="o01na" data-ct-none>No email or phone found for this person.</p>`) + (ch ? `<div class="o01sr-cl">${ch}</div>` : "");
+    return (body || (notAsked ? "" : `<p class="o01na" data-ct-none>No email or phone found for this person.</p>`)) + (ch ? `<div class="o01sr-cl">${ch}</div>` : ""); /* notAsked: the e-mail and phone can still be asked (ctBox) */
   }
   const born = v => { if (!v) return ""; const d = str(v.birthDate), m = d.match(/^(\d{4})/); return m ? m[1] : v.birthYear ? String(v.birthYear) : ""; };
   /* the whole birth date as the record gives it ("14 March 1979"), for the chip's tip: the chip shows the year as drawn, nothing is lost */
@@ -58,7 +58,7 @@
     return `<div class="o01sr-full o01sr-pf2" data-sr-fullbox role="dialog" aria-label="Full profile of ${E(p.name || p.short || "")}">
       <header class="o01sr-fh">${K.av(p, 64)}<div class="tt"><h2>${E(p.name || p.short || "Name not stated")}${marks}</h2><small>${E(role || "Role not stated")}</small><span class="o01sr-facts">${facts}</span></div><span class="sp"></span>
         <button class="btn" data-sr-skip="${h.i}">${K.ic("minus")}Skip</button>${h.inNeed ? `<span class="pill t-ink">${K.ic("check")}In the need</span>` : `<button class="btn pri" data-sr-add="${h.i}">${K.ic("bookmark")}Add to the need</button>`}<button class="btn" data-sr-full data-tip="Back to the list  Esc">${K.ic("minimize-2")}Back to the list</button></header>
-      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${sf ? sec("fit", "Search fit", "search", sf) : ""}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("search")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", contact(K, p))}</div></div></div>`;
+      <div class="o01sr-fb">${quiet ? `<div class="o01sr-fq">${quiet}</div>` : ""}<div class="o01sr-fl">${left}</div><div class="o01sr-fr2">${sec("match", "Match with this need", "scale", match)}${sf ? sec("fit", "Search fit", "search", sf) : ""}${rnp ? sec("contact", "Contact", "mail", window.O01SRP.block(K, p) + (p.linkedin ? `<div class="o01sr-cl"><a class="chip sm" href="${E(p.linkedin)}" target="_blank" rel="noopener" data-ct-link data-tip="${E(p.linkedin.replace(/^https?:\/\//i, ""))}">${K.ic("search")}${window.APPSERVICE.searchHead}</a></div>` : "")) : lite ? "" : sec("contact", "Contact", "mail", ctBox(K, p, S.runId))}</div></div></div>`;
   }
   /* A person whose source is renidly (vendor "renidly") gets, in its Contact box, ONE button
      "Get full info": the email and the phones are asked only on its click (POST people-search/person { runId, id, contact: true }), never by a
@@ -184,14 +184,44 @@
     }
     list.forEach(p => redrawOne(str(p.id))); RN.hooks.forEach(f => { try { f(); } catch (e) { /* a page's redraw */ } });
   }
+  /* "Get contact details": a person a run found, on a people search that gives a found person's e-mail and phone (boot.mjs app.search.contact,
+     window.APPSERVICE.searchContact). Asked only on its click (POST people-search/contact { runId, id }), never by a load or a redraw; the
+     server keeps the answer, so a press again, here or anywhere, costs nothing. The answer is laid on the person (contact.emails, .phones,
+     .askedAt) and on the found record of a person kept in a need (X.foundContact); the box is drawn again in place (data-ct-box): the lines
+     found, or contact()'s "No email or phone found". A refusal is said in the server's words, with Try again. */
+  const CT = new Map(), CTP = new Map(); /* person id -> { k: "ask" } | { k: "fail", msg }; person id -> [person, run id] */
+  const canAsk = (p, runId) => !!(window.APPSERVICE.searchContact && p && p.pdl && !p.vendor && !p.lite && runId);
+  function ctBox(K, p, runId) {
+    const id = str(p.id), E = K.esc, s = CT.get(id) || {}, done = !!(p.contact && p.contact.askedAt);
+    if (!canAsk(p, runId) && !done) return contact(K, p);
+    CTP.set(id, [p, runId]);
+    const btn = done ? "" : s.k === "ask" ? `<button class="btn pri o01rn-b" disabled aria-busy="true"><span class="o01sr-spin"></span>Asking ${window.APPSERVICE.search}…</button>`
+      : `<button class="btn pri o01rn-b" data-ct-ask="${E(id)}">${K.ic(s.k === "fail" ? "rotate-cw" : "mail")}${s.k === "fail" ? "Try again" : "Get contact details"}</button>${s.k === "fail" ? `<p class="o01rn-ln o01rn-warn" data-ct-fail>${E(s.msg)}</p>` : `<p class="muted o01rn-ln">Email and phone from ${window.APPSERVICE.search}, paid with its credits once a person</p>`}`;
+    return `<div class="o01rn" data-ct-box="${E(id)}">${contact(K, p, !done)}${btn}</div>`;
+  }
+  function ctRedraw(id) { const K = KK(), [p, runId] = CTP.get(id) || []; if (!K || !p) return;
+    document.querySelectorAll(`[data-ct-box="${ATT(id).replace(/["\\]/g, "\\$&")}"]`).forEach(el => { const w = document.createElement("div"); w.innerHTML = ctBox(K, p, runId); const n = w.firstElementChild; if (n) { el.replaceWith(n); K.icons && K.icons(); } }); }
+  async function ctAsk(id) {
+    const [p, runId] = CTP.get(id) || []; if (!p || (CT.get(id) || {}).k === "ask") return;
+    CT.set(id, { k: "ask" }); ctRedraw(id);
+    let res;
+    try { const r = await fetch("/api/v3/people-search/contact", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ runId, id: rnId(p) }) }); res = await errOf(r); }
+    catch (e) { res = { st: 0, j: null, msg: "the server could not be reached" }; }
+    const c = res.st === 200 && res.j && res.j.contact;
+    if (c) { CT.delete(id); p.contact = { ...(p.contact || {}), emails: c.email ? [{ address: c.email }] : [], phones: c.phone ? [c.phone] : [], askedAt: c.askedAt };
+      const X = window.O01X; if (X && X.foundOf && X.foundOf(p.id) && typeof X.foundContact === "function") X.foundContact(p.id, p.contact); }
+    else CT.set(id, { k: "fail", msg: res.msg || `the server answered ${res.st}` });
+    ctRedraw(id);
+  }
   /* one listener for the three places (the search screen's panel and full profile, the person page): the button, its copy buttons, and
      "Try again" of a full record that could not be read (the page draws again, which asks once more) */
   document.addEventListener("click", e => {
     const b = e.target.closest("[data-rn-ask]"); if (b && !b.disabled) { e.preventDefault(); e.stopPropagation(); const p = SEEN.get(b.dataset.rnAsk); if (p) ask(p); return; }
+    const ca = e.target.closest("[data-ct-ask]"); if (ca && !ca.disabled) { e.preventDefault(); e.stopPropagation(); ctAsk(ca.dataset.ctAsk); return; }
     const c = e.target.closest("[data-rn-copy]"); if (c) { e.preventDefault(); e.stopPropagation(); const v = c.dataset.rnCopy; try { navigator.clipboard.writeText(v).catch(() => {}); } catch (x) { /* no clipboard */ } const K = KK(); if (K) K.toast(`Copied ${v}`); return; }
     const bk = e.target.closest("[data-rn-bulk]"); if (bk) { e.preventDefault(); e.stopPropagation(); const K = KK(), ps = RN.ticked ? RN.ticked() : []; if (K && ps.length) bulk(K, ps, bk); return; }
     const f = e.target.closest("[data-rn-refull]"); if (f) { e.preventDefault(); e.stopPropagation(); const fn = RN.refull; if (fn) fn(f.dataset.rnRefull); }
   }, true);
   const block = (K, p) => rnBlock(K, seen(p));
-  window.O01SRP = { full, contact, fit, born, MONTHS, rnContact, isRn, rnId, block, ask, bulk, cost, RN, redrawAll };
+  window.O01SRP = { full, contact, fit, born, MONTHS, rnContact, isRn, rnId, block, ask, bulk, cost, RN, redrawAll, canAsk, ctBox };
 })();

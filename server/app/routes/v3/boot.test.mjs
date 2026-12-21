@@ -387,7 +387,7 @@ test("B14 GET /api/v3/boot?with=app answers words.roles, words.stages, brand.nam
   assert.equal(alone.status, 200, "the settings part alone answers a signed-out caller");
   /* Before: the same part as with a session, views and channels included (two connector calls for anybody). Now, with no session: the
      settings' words, brand and the connectors' names and labels only, no view and no channel (no connector call); with a session: all. */
-  assert.deepEqual(app.search, { defaultPlace: "" }, "no default place in the settings: a search with no place looks everywhere");
+  assert.deepEqual(app.search, { defaultPlace: "", contact: false }, "no default place in the settings: a search with no place looks everywhere; the fixture people search gives no contact details");
   const { crm: _views, messaging: _channels, connectors: _connectors, search: _search, ...bare } = app; /* round 2 (F3): no connectors' names either */
   assert.deepEqual(alone.body, bare);
   const noOne = await get("/api/v3/boot?with=app");

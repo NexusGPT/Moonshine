@@ -1410,6 +1410,7 @@
       sk.length ? sec("skills", "Skills", "wrench", `<div class="o01sr-fc">${sk.slice(0, 12).map(x => `<span class="chip sm">${E(x)}</span>`).join("")}${sk.length > 12 ? `<span class="chip sm o01sr-pmr" data-tip="${E(sk.slice(12).join(", "))}">+${sk.length - 12}</span>` : ""}</div>`) : "",
       lg.length ? sec("lang", "Languages", "languages", `<div class="o01sr-fc">${lg.map(l => langChip(K, l)).join("")}</div>`) : "",
       p.vendor === "renidly" ? sec("contact", "Contact", "contact", window.O01SRP.block(K, p) + contactRows(K, { linkedin: p.linkedin, contact: { profiles: [] } }, true).join("")) /* renidly-info B3 */
+      : p.pdl && window.O01SRP && window.O01SRP.canAsk(p, S.runId) ? sec("contact", "Contact", "contact", window.O01SRP.ctBox(K, p, S.runId)) /* "Get contact details" (screen-searches-prof.js ctBox) */
       : p.pdl ? (r => r.length ? sec("contact", "Contact", "contact", r.join("")) : "")(contactRows(K, p, true)) : "",
     ].filter(Boolean);
     const fst = p && p.vendor === "renidly" ? RNF.get(p.id) || "wait" : S.fullState; /* renidly-info B1: the person's own read */

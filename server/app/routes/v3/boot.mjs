@@ -14,7 +14,7 @@
    The three parts run in parallel. A refused part never refuses the others: the route answers 200 unless ?skip or ?scope is wrong.
    - app (only with ?with=app, so the answer without it is unchanged): the settings part, appPart() below:
      { words: { roles, stages }, brand: { name, logo, colour, accent, chart? }, connectors: { <kind>: { name, label } },
-       crm: { views }, messaging: { channels, live, campaigns, replies }, search: { defaultPlace } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
+       crm: { views }, messaging: { channels, live, campaigns, replies }, search: { defaultPlace, contact } } (brand.chart only when the settings name one; with none the pages draw #0078d7; connectors, crm,
        messaging and search only for a caller with a session; defaultPlace "" when the settings name none). GET /api/v3/boot/app answers the same
      part alone. */
 
@@ -122,7 +122,7 @@ export async function appPart({ withSession = false } = {}) {
     connectors: Object.fromEntries(KINDS.map((k) => [k, { name: connectors[k].name, label: connectors[k].label }])),
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
     messaging: { channels: channels.list, live: live.list?.live === true, campaigns: typeof connectors.messaging.connector.startCampaign === "function", replies: typeof connectors.messaging.connector.reply === "function", ...(channels.error ? { error: channels.error } : {}) }, /* live: the connector sends for real now; one without live() never does; campaigns: it runs a sequence as its own campaign; replies: it answers a conversation of the Inbox */
-    search: { defaultPlace: settings.search?.defaultPlace ?? "" },
+    search: { defaultPlace: settings.search?.defaultPlace ?? "", contact: typeof connectors["people-search"].connector.contact === "function" }, /* contact: it gives a found person's e-mail and phone, on a click */
   };
 }
 

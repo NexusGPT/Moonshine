@@ -3,6 +3,7 @@
      POST /searches                     like_person_ids given: search-similar.json; else search-page1.json
      POST /searches/{id}/more           search-more.json
      POST /people/{person_id}/refresh   the one recorded person, else the 404 reply
+     POST /people/{person_id}/contact   contact-a1b2.json for the first person of search-page1.json, else the 404 reply
      GET  /balance                      balance.json
    reply(method, route, body) -> { status, body }   (pure: no network) */
 
@@ -23,6 +24,11 @@ export function reply(method, route, body = null) {
   if (method === "POST" && r) {
     const rec = recorded("refresh-ysolde-vantreck.json");
     return decodeURIComponent(r[1]) === rec.person.id ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
+  }
+  const ct = /^\/people\/([^/]+)\/contact$/.exec(route);
+  if (method === "POST" && ct) {
+    const rec = recorded("contact-a1b2.json");
+    return decodeURIComponent(ct[1]) === rec.person_id ? { status: 200, body: rec } : { status: 404, body: recorded("error-404.json") };
   }
   if (method === "GET" && route === "/balance") return { status: 200, body: recorded("balance.json") };
   return { status: 404, body: recorded("error-404.json") };
