@@ -1,7 +1,7 @@
 /* The brand's own file: the product's mark, and the brand of the settings applied to the page.
-   It runs after ui/words.js (window.APPBRAND, from the boot answer: { name, logo, colour, accent, chart }) and before the kit.
+   It runs after ui/words.js (APPBRAND, from the boot answer: { name, logo, colour, accent, chart }) and before the kit.
 
-   window.APPMARK
+   APPMARK
      svg(size, fill) the product's mark, the first shape of brand/moonshine.svg, in a square box: 24 and up, or 16. Black, or the
                    fill given (white on a dark picture). The same drawings as brand/mark-24.svg and brand/mark-16.svg
                    (brand/tests/brand.test.mjs keeps them equal).

@@ -2,7 +2,7 @@
  own record of members and memberships, GET /api/screens/team (usecases/team/read-team.mjs). Nothing else draws people
  on this screen when a person is signed in (no sample document, no second list).
  A line: the initial, the name ("you" on the signed-in person's own line), the e-mail, the role in the settings' role
- words (window.APPWORDS, ui/words.js) and the state in words: "Active", "Invited" with the day the code ends,
+ words (APPWORDS, ui/words.js) and the state in words: "Active", "Invited" with the day the code ends,
  "Invitation ended".
  A team lead also gets, on each line: "Withdraw" on an invitation, "Remove" on a member, "Change role" (a recruiter
  becomes a team lead and back; the last team lead of the team keeps the role, and the line says why), and above the

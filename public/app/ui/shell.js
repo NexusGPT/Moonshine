@@ -93,7 +93,7 @@ export function start() {
       true
     );
     /* A text cut with an ellipsis shows its full wording on hover. The title is set when the pointer reaches the text, so no screen has to carry it.
-     Skipped when the text already has a tip of its own. A check can switch it off with window.O01AUTOTIP = false. */
+     Skipped when the text already has a tip of its own. A check can switch it off with O01AUTOTIP = false. */
     O01AUTOTIP = true;
     document.addEventListener(
       "mouseover",
@@ -120,7 +120,7 @@ export function start() {
    Clients and needs come from what the app already holds: X.needs (each with its client), plus the optional list X.clients for a client that has no need yet.
    What waits per need: the people to review (n.new), the replies waiting (the Inbox's own count, by need), a closing date within 3 days.
    Kept for the person: the open clients and the scroll place (X.ui in real mode; the visit's session storage in sample mode).
-   window.O01SIDEBAR.refresh() draws the group again from X.needs; .sync() patches it after a click; .drawMs, .lastDrawMs are the draw times in milliseconds. */
+   O01SIDEBAR.refresh() draws the group again from X.needs; .sync() patches it after a click; .drawMs, .lastDrawMs are the draw times in milliseconds. */
   (function () {
     const K = APP,
       nav = document.querySelector(".side .nav"),
@@ -211,7 +211,7 @@ export function start() {
     };
     const NN = O01NEED;
     /* REAL mode: only true things. A need whose client is a client of the sample data
-     (window.APP.NEEDS(), the kit's invented needs) is left out unless it was made in this app (O01NEEDMADE) or from a CRM request (boId): a
+     (APP.NEEDS(), the kit's invented needs) is left out unless it was made in this app (O01NEEDMADE) or from a CRM request (boId): a
      database saved while the app ran on the sample data keeps those needs. Clients stand most recent need first (a need made later stands later in
      X.needs). SAMPLE mode: unchanged (by name, every need). */
     const normC = s =>
@@ -219,7 +219,7 @@ export function start() {
         .trim()
         .toLowerCase();
     const SAMPLEC =
-      null; /* empty-states r3: a sample need a store kept is hidden by window.O01X itself (data.js, hideList); a real need of a client the sample also names shows */
+      null; /* empty-states r3: a sample need a store kept is hidden by O01X itself (data.js, hideList); a real need of a client the sample also names shows */
     const trueNeed = n =>
       !SAMPLEC || !SAMPLEC.has(normC(n.client)) || !!n.boId || !!(O01NEEDMADE && O01NEEDMADE.has(n));
     /* need-close r1 (C7, C10): the side bar lists the open needs only; a closed need is under Closed on the Needs page */
@@ -304,7 +304,7 @@ export function start() {
       }
       if (c.textContent !== String(v)) c.textContent = String(v);
     };
-    /* REAL: the person chip at the foot reads the app's own sign-in answer (window.O01ME: the name read from the email, or CRM's team read),
+    /* REAL: the person chip at the foot reads the app's own sign-in answer (O01ME: the name read from the email, or CRM's team read),
      "Signed-in person" when the name is unknown; never a name of the sample data */
     const meChip = () => {
       const M0 = O01ME || {},

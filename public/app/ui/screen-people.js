@@ -1,5 +1,5 @@
 /* Moonshine version: People, the full people database of the firm, across every need (view o01-people).
-   The table is window.O01TABLE (screen-table.js), the same table as the page of one need. This file gives it its columns and rows, and adds
+   The table is O01TABLE (screen-table.js), the same table as the page of one need. This file gives it its columns and rows, and adds
    what the need table left to this page: possible duplicates with a merge review, and removed people with restore.
    REAL: the ten people (name, photo, place, years, title, company, languages, skills, profile link), the need "Contract & Claim Manager" with
    each person's score and stage in it, the needs, clients, client teams and members of data.js.
@@ -216,7 +216,7 @@ export function start() {
         })
       );
       /* SAVED: the people added to a need on this page (X.needs[i].added). A score is shown only when one is known. */
-      /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, window.O01NEEDPPL.who) is not in it */
+      /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, O01NEEDPPL.who) is not in it */
       const aid = a => (a && typeof a === "object" ? a.id : a),
         W = O01NEEDPPL,
         outOf = (n, p) => !!(W && p && Array.isArray(n.gone) && n.gone.includes(W.who(p)));
@@ -230,7 +230,7 @@ export function start() {
             m.push({ n: n.i, s: a.s || 0, sc: a.sc == null ? null : a.sc, t: 30 + j, at: a.at || "Today" });
         })
       );
-      /* real mode: also the people the need lists (n.people, by identity), as the need page reads them (window.O01NEEDPPL.of, one answer) */
+      /* real mode: also the people the need lists (n.people, by identity), as the need page reads them (O01NEEDPPL.of, one answer) */
       if (X.real && W && typeof W.of === "function")
         X.needs.forEach(n => {
           let ppl = [];
@@ -3177,7 +3177,7 @@ export function start() {
       saveAdded();
       return p;
     }
-    /* Add to a sequence: the sequences screen gives window.O01SEQ.enroll(sequenceId, [personIds]). Every send stays a dry run. */
+    /* Add to a sequence: the sequences screen gives O01SEQ.enroll(sequenceId, [personIds]). Every send stays a dry run. */
     function enroll(K, ids) {
       const S = O01SEQ;
       if (!S || typeof S.enroll !== "function") {

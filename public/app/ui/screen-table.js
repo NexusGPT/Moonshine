@@ -4,7 +4,7 @@
    CSV export, the keyboard), plus what Moonshine adds: rows grouped by a column with a count and an average per group.
    The People page and the results of a search use it the same way as the page of one need. HANDOFF.md of lane draw-need-r says how.
 
-   const T = window.O01TABLE({
+   const T = O01TABLE({
      id, title, file,                    // file: the start of the exported file name
      cols(K) -> [{ id, g, l, w, td(p), v(p), t: "text"|"num"|"enum"|"list", opts, th, cl, group, quick, link, edit, gl(v) }],
      name: { l, w, td(p, rank), v(p), q(p) },  // the first column, fixed while the table moves sideways

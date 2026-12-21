@@ -1,5 +1,5 @@
-/* window.O01COPY: the browser's reader of Moonshine's own copy of CRM (lane copy-client).
-   Every call resolves to the server's answer or { available: false, reason }; none throws. Its mode is the PAGE's mode (window.O01MODE.mode
+/* O01COPY: the browser's reader of Moonshine's own copy of CRM (lane copy-client).
+   Every call resolves to the server's answer or { available: false, reason }; none throws. Its mode is the PAGE's mode (O01MODE.mode
    of data.js: "real" whenever the store is on and a person is signed in), never the server's word "sample": in real mode every call asks
    the server's copy, and an empty copy answers its own empty shapes. In sample mode (nostore=1, or no person signed in) nothing leaves the
    page: copy-sample.js answers.

@@ -2,7 +2,7 @@
    interaction and transition EVERYWHERE and really fast"; "all the viewing of files and all".
 
    The contract with the page (frozen):
-     window.O01NEEDDOC = { mount(el, ctx), unmount(el), addNote(needId, text, tag), notes(needId), count(needId) }
+     O01NEEDDOC = { mount(el, ctx), unmount(el), addNote(needId, text, tag), notes(needId), count(needId) }
      ctx = { K, X, need, readOnly, onChange(kind) }
    documentId(need) keeps existing keys and separates later needs with the same client and title.
    onChange kinds: "edit" (the document changed, sent once the save is due), "saving", "saved", "note", "file", "criteria", "viewer" (detail {mode}),
@@ -10,7 +10,7 @@
      "calibrate" (calibration finished), "reorder".
    Also exported (not part of the frozen contract): state(needId) = "idle" | "saving" | "saved" | "memory".
 
-   Saved as one document under "needdoc.<need id>" through window.AppStore: { blocks: [...], notes: [...], files: [...] }. The bytes of a file
+   Saved as one document under "needdoc.<need id>" through AppStore: { blocks: [...], notes: [...], files: [...] }. The bytes of a file
    are not in that document (a stored document stays under 1 MB): each file is cut into pieces of 600 000 characters kept under
    "needdoc-f.<need id>.<file id>.<n>". Sample mode (nostore=1) keeps everything in memory and writes nothing.
    Motion: transform and opacity only, one easing, nothing re-animates on a redraw (only the element that changed plays). */
@@ -3007,8 +3007,8 @@ export function start() {
         G.go("o01-criteria");
       }
 
-      /* "From your choices": what Moonshine proposes from the reasons of the recruiter's choices. Read from window.O01REASON.proposals(needId), acted on through
-       window.O01REASON.decide(needId, key, accept); nothing changes in the criteria before an accept. The card is its own element, so a redraw of the
+      /* "From your choices": what Moonshine proposes from the reasons of the recruiter's choices. Read from O01REASON.proposals(needId), acted on through
+       O01REASON.decide(needId, key, accept); nothing changes in the criteria before an accept. The card is its own element, so a redraw of the
        bars never replays its motion. */
       const RZ = () =>
         O01REASON && typeof O01REASON.proposals === "function" && typeof O01REASON.decide === "function"

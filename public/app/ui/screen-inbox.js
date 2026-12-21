@@ -6,7 +6,7 @@
    SAMPLE: every message text, time, channel, next step, earlier contact and application. Real mode shows none of them: the screen is then its
    calm empty state. No control sends anything: a send is a dry run ("Not sent: dry run. Would go from your network account at 15:42"),
    except one case: a conversation of the app's database on the reader's own account, while the messaging connection answers
-   conversations itself and real sending is on (window.APPSERVICE.replies and .live): Send posts it (POST /api/actions/reply-message). */
+   conversations itself and real sending is on (APPSERVICE.replies and .live): Send posts it (POST /api/actions/reply-message). */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE, APPWORDS } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -69,7 +69,7 @@ export function start() {
 
     /* ---------------- the conversations (SAMPLE texts, written for the real people of the data) ---------------- */
     let TH = null;
-    /* the recruiter a sample message greets is the signed-in person: first name from window.O01TEAM.me() (as the Sequences sender); the kit's first member is the fallback */
+    /* the recruiter a sample message greets is the signed-in person: first name from O01TEAM.me() (as the Sequences sender); the kit's first member is the fallback */
     const meFirst = K => {
       let t = null;
       try {
@@ -815,7 +815,7 @@ export function start() {
     };
     const archN = () => (TH || []).filter(t => DD && C(t).archived).length;
     /* ONE count of the people who wait for an answer, for every screen (Home, Dashboard, Inbox): conversations of the saved x.inbox
-     with status "waiting", not snoozed, not archived. Read it with window.O01INBOX.waiting(K) (list: .waitingIds(K)). */
+     with status "waiting", not snoozed, not archived. Read it with O01INBOX.waiting(K) (list: .waitingIds(K)). */
     const waitIds = K => {
       data(K);
       threads(K);
@@ -963,7 +963,7 @@ export function start() {
     const avc = (K, t, s) =>
       `<span class="o01ib-avw">${K.av(K.P[t.p], s)}<i class="o01ib-chb c-${CH[t.ch][2]}" data-tip="${CH[t.ch][0]}">${K.ic(CH[t.ch][1])}</i></span>`;
     const SMP = `<em class="o01ib-sl" data-tip="Comes from a connected account; none is connected, so this is drawn">sample</em>`;
-    /* the accounts the Connections screen shows as connected (window.O01CONN). Only the network and the e-mail accounts bring messages here.
+    /* the accounts the Connections screen shows as connected (O01CONN). Only the network and the e-mail accounts bring messages here.
      An account is named only when its `live` is true (a real connection the servers confirmed); a sample state never counts.
      O01CONN.refresh() asks the servers once (never with nostore=1); an "o01conn" event fires after each answer, then the Inbox draws again. */
     let askedConn = false;
@@ -1730,7 +1730,7 @@ export function start() {
           const was = SEL.get();
           if (!Q.sel && was && TH.some(x => x.id === was)) Q.sel = was;
         }
-        /* 6 Dec (side bar, "Replies waiting" of a need): the desk opens filtered on that need (window.O01INBOXNEED = the need's place, read once) */
+        /* 6 Dec (side bar, "Replies waiting" of a need): the desk opens filtered on that need (O01INBOXNEED = the need's place, read once) */
         if (shared.O01INBOXNEED != null) {
           const ni = +shared.O01INBOXNEED;
           shared.O01INBOXNEED = null;

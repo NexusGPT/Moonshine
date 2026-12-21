@@ -1,7 +1,7 @@
 /*
    Person, Score, Current role, Search words found, Languages, Skills, Education, Contact. Everything is read from the person in the page:
    no call. The words found are the words of the search's keyword groups found in the person's title, summary, skills or experience lines.
-   window.O01SRC: cols(K, S, h), words(S), found(p, ws), mail(p), tel(p), otw(p), filters(rows, R, S, h). */
+   O01SRC: cols(K, S, h), words(S), found(p, ws), mail(p), tel(p), otw(p), filters(rows, R, S, h). */
 import { O01CO } from "./data.js";
 
 export let O01SRC;

@@ -1,10 +1,10 @@
 /* One picker for every input marked data-o01pk: the Location field of a search's criteria
    (screen-searches-crit.js) and of New need's search step (screen-newneed.js). Typing shows at most 8 of the people search's own place names
-   (window.O01PLACES, li-places.js): those with a word that starts with what was typed, compared without case and accents; the country first
+   (O01PLACES, li-places.js): those with a word that starts with what was typed, compared without case and accents; the country first
    when it matches, then the most carried places first. Arrow keys move, Enter or a click puts the exact name in the field and lets the field's
    own Enter add it as a chip (the input is then marked data-o01pk-exact: the name is one value); Escape closes. Free text stays: Enter with no
    suggestion chosen adds what was typed, as before. The list is drawn under the field in a fixed layer on the body (nothing of the page moves).
-   window.O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value) }. valuesOf: the values a field's Enter
+   O01PK: { suggest(text) -> [{ name, kind, n }], kindOf(name), valuesOf(input), nameOf(value) }. valuesOf: the values a field's Enter
    adds: a picked place whole ("Ghent, Belgium" is one place), else what was typed, cut at each comma or semicolon; every screen's Enter
    reads it. nameOf: the picker's own name for a value, or null: a place the picker offers is a place of the people search, and every
    screen sends it as it is written, whatever the page's own place list holds (screen-searches.js listVal). */

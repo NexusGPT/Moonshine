@@ -18,7 +18,7 @@
                                        written in that separate test scope, never in the normal documents. A badly formed name turns the store off.
 
    A key is 1 to 80 characters: a to z, 0 to 9, dot, dash, underscore. A document is plain JSON, under 1 MB.
-   Shared documents: "data" (window.DATA: people, need, criteria, home) and "x.<name>" (see data.js). A screen keeps its own under "ui.<screen>".
+   Shared documents: "data" (DATA: people, need, criteria, home) and "x.<name>" (see data.js). A screen keeps its own under "ui.<screen>".
 
    Two pages saving the same document: each save sends the version this page read. When another page saved in between,
    the server refuses (409) and sends the current document; this page then merges (AppStore.merge: records of a list
@@ -67,7 +67,7 @@ export function start() {
     let startStatus = 0; /* the status of the start read: 401 = no person is signed in (data.js reads it for the page's mode) */
     /* The start read (lane perf-start, 6 Dec): ONE synchronous request, GET v3/boot (server/app/routes/v3/boot.mjs). Its top level is the state
      answer plus `status`; its parts `crm` (the mode question of data.js), `signin` (who signs in, screen-welcome.js) and `app` (the settings part, asked with with=app: the words of words.js, the connectors of
-     data.js, the CRM views of screen-people.js) wait on window.APPBOOT for those files, which then ask nothing. No answer 200 from the boot route (an older server: 404): the state route,
+     data.js, the CRM views of screen-people.js) wait on APPBOOT for those files, which then ask nothing. No answer 200 from the boot route (an older server: 404): the state route,
      as before, and those files ask their own routes. */
     if (!OFF) {
       try {
@@ -822,7 +822,7 @@ export function start() {
         }
         return;
       }
-      /* the page in its real mode (data.js, window.O01MODE) that could not read the app's data, or a stored document it could not read */
+      /* the page in its real mode (data.js, O01MODE) that could not read the app's data, or a stored document it could not read */
       const M = O01MODE,
         unread = !!(M && M.mode === "real" && M.unread) || unreadable.length > 0;
       /* only the CRM's mode answer failed and the app's own documents were read: the line says that, not "the app's data" */

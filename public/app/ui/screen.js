@@ -51,7 +51,7 @@ export function start() {
     };
     /* Home reads X live: the needs of the client chosen in "All clients" (kept in ui.home), their sums, the tasks. */
     const HOME = () => AppStore.get("ui.home", { client: "" }, 1);
-    /* closed-everywhere r1 (K2): the needs of Home are the open needs; a closed need is neither listed nor counted (the Needs page's rule, window.O01NEEDSHUT of screen-dash.js) */
+    /* closed-everywhere r1 (K2): the needs of Home are the open needs; a closed need is neither listed nor counted (the Needs page's rule, O01NEEDSHUT of screen-dash.js) */
     const homeNeeds = X => {
       const h = HOME(),
         c = h.client;
@@ -72,7 +72,7 @@ export function start() {
       return FK.map(k => +n[k] || 0);
     };
     const sumC = (K, ns, i) => ns.reduce((a, n) => a + cnts(K, n)[i], 0);
-    /* "you" among the owners is window.O01TEAM.me() (the person the sidebar shows), as on the Dashboard */
+    /* "you" among the owners is O01TEAM.me() (the person the sidebar shows), as on the Dashboard */
     const youOwn = (K, list) => {
       const m = O01TEAM && typeof O01TEAM.me === "function" ? O01TEAM.me() : null;
       if (!m || !m.n) return list || [];
@@ -189,8 +189,8 @@ export function start() {
      holds no need: the Needs page's own test for its "No need yet" state (screen-need.js, html of o01-needs: !X.count(X.needs)). Sample mode never.
      The two buttons carry the attributes of the Needs page's two buttons (data-e29-crm, data-e29-jd): empty-popups.js opens the same popups.
      The three tiles are REAL counts of the app's copy of CRM, one cheap read each, once per page load (the copy keeps an answer 60 s):
-     people  window.O01COPY.people({ limit: 0, removed: "without" })  the People page's own count form (no line read);
-     clients window.O01COPY.clients({ limit: 1, offset: 0 })          the Clients page's route, one line (the route's least);
+     people  O01COPY.people({ limit: 0, removed: "without" })  the People page's own count form (no line read);
+     clients O01COPY.clients({ limit: 1, offset: 0 })          the Clients page's route, one line (the route's least);
      requests POST /api/v3/copy/requests { open: true, limit: 1 } the Needs page's route, one line (the route's least).
      A count that cannot be read (the copy off, the route failing, no number) hides its tile; no tile left, no row, and the sentence is
      "Moonshine is ready." alone. No number is ever made up. */
@@ -420,7 +420,7 @@ export function start() {
       ["Skills", "wrench", /\b(fidic|nec|primavera|claims handling|negotiation|public procurement|sap|ms project)\b/gi]
     ];
     O01DET =
-      DET; /* one vocabulary: the sentence reading of screen-searches.js (window.O01READ) reads the Industry and Skills patterns from here */
+      DET; /* one vocabulary: the sentence reading of screen-searches.js (O01READ) reads the Industry and Skills patterns from here */
     const ADD = {
       Location: ["Belgium", "Brussels"],
       "Job title": ["contract managers"],
@@ -476,7 +476,7 @@ export function start() {
       return keep;
     };
     /* read gives found (true) or missing (false) per field. */
-    /* One reading of the sentence for the whole product: the rules of the search list (screen-searches.js, window.O01READ), so the chips here
+    /* One reading of the sentence for the whole product: the rules of the search list (screen-searches.js, O01READ), so the chips here
      and the criteria there never disagree. A field is found only when that reading takes a value for it. Industry has no rule there: "not said". */
     const RID = {
       Location: "loc",
@@ -502,7 +502,7 @@ export function start() {
      /api/v3/autocomplete (the sentence service): M.svc = { text, fields: [{ field, type, text, unsure }], identified, session } is its
      latest answer for this typing. Nothing is read on the computer; no answer means no mark. */
     let SVC =
-      null; /* r12: while the box of a need's Searches tab is drawn (window.O01SEARCHFOR.box), its own answer of the service: { q, fields } */
+      null; /* r12: while the box of a need's Searches tab is drawn (O01SEARCHFOR.box), its own answer of the service: { q, fields } */
     const svcOf = s =>
       SVC
         ? s === SVC.q && SVC.fields.length
@@ -575,7 +575,7 @@ export function start() {
     };
     /* the marks: the service's pieces only; where two overlap, the longer wins */
     /* J9.1: when the service reads no sentence (svcOf null: live false, the sample connectors), the page's own reader lights the fields
-     (server/app/routes/v3/autocomplete.mjs:11-13): the values of window.O01READ placed where they are in the text, then the patterns of DET */
+     (server/app/routes/v3/autocomplete.mjs:11-13): the values of O01READ placed where they are in the text, then the patterns of DET */
     const localSpans = s => {
       s = String(s || "");
       if (!s.trim()) return [];
@@ -998,7 +998,7 @@ export function start() {
 
     /* One writer for two places:
      New search (the row "Scored by", drawing 16 alternative B) and the page of a need (one line above the people, drawing 17 alternative C,
-     drawn by screen-need.js through window.O01CW). One sentence goes to POST ai/write-formula { text, kind: null }, the path of the window
+     drawn by screen-need.js through O01CW). One sentence goes to POST ai/write-formula { text, kind: null }, the path of the window
      "Add criteria" of the Criteria screen (with nostore=1 it is not asked, as there). The proposals are shown for review in place; they score
      nobody until the confirm click, which adds them to the one model (X.addCrit, data.js) and confirms the criteria of the need. ---- */
     const CW = {
@@ -1227,7 +1227,7 @@ export function start() {
     /* One draft per need
      (ui.search.byNeed, by the need's key) and one for the general New search (ui.search.q, as before); both stay after a reload.
      New search opened by a click on a link to it from the page of a need (the four ways, the top bar, Run a search) shows and keeps that need's draft;
-     opened any other way, the general one. window.O01SEARCHFOR: draft(key), setDraft(key, text), run(key, text): New search for that need, then its own
+     opened any other way, the general one. O01SEARCHFOR: draft(key), setDraft(key, text), run(key, text): New search for that need, then its own
      Run search (the confirm step): with the sentence when there is one, else the search written in chips (Select manually). */
     const Q0 = M.q,
       DR = { for: null, at: 0, shown: undefined };
@@ -1440,7 +1440,7 @@ export function start() {
               (null until a person changes them: sample mode starts from the need's first two people, as before; real mode from none)
        ed     { <part>: { add: [values], rm: [values] } }   the values a person added or removed, by part
        off    { <part>: true }                              a part not used ("Do not use keywords")
-       depth  1 to 10 (the engine's DEPTH_MIN, DEPTH_MAX, server/app/similar/levels.mjs)   max  1 to window.O01RUNMAX (a search run's limit)
+       depth  1 to 10 (the engine's DEPTH_MIN, DEPTH_MAX, server/app/similar/levels.mjs)   max  1 to O01RUNMAX (a search run's limit)
      The six parts come from the seeds by the code that reads a profile today: a person's own fields (location, languages, skills, positions' titles and
      industries, years_total: the shape of data.js toPerson); a resume's text by the sentence service (/api/v3/autocomplete), as the box reads a
      sentence. A profile address is not read before a run: a part no seed gives says so; nothing is invented.
@@ -1535,7 +1535,7 @@ export function start() {
       AppStore.save("ui.search");
       if (s && !s.dflt) spDraft(s);
     };
-    /* the people kept on the need the window is for (window.O01NEEDPPL, the need page's one answer), by score; no need: the people of Moonshine by score */
+    /* the people kept on the need the window is for (O01NEEDPPL, the need page's one answer), by score; no need: the people of Moonshine by score */
     const spNeedPeople = (K, X) => {
       const n = forNeed(X) || X.open,
         P = n && O01NEEDPPL ? O01NEEDPPL.of(n).people : null,
@@ -3718,7 +3718,7 @@ export function start() {
           const c = O01SREAD.critOf(X, R.fields),
             body = O01PDL.body(c, R.kg),
             sig = JSON.stringify(body.criteria);
-          /* renidly-run A2: on renidly (GET people-search/status, source; window.O01PSVEND of screen-searches.js) no count is asked: renidly has none */
+          /* renidly-run A2: on renidly (GET people-search/status, source; O01PSVEND of screen-searches.js) no count is asked: renidly has none */
           if (R.count && R.count.sig === sig) return;
           R.count = { sig, wait: true };
           (O01PSVEND ? O01PSVEND() : Promise.resolve(""))
@@ -4003,7 +4003,7 @@ export function start() {
         root.addEventListener("change", e => {
           const R = M.read;
           if (!R || !e.target.matches || !e.target.matches("[data-s-max]"))
-            return; /* renidly-full G2: a whole number from 1 to window.O01RUNMAX (screen-search-read.js); separators are read; an empty field, 0 or a text keeps the last good number; over the limit: the limit, and a line says so */
+            return; /* renidly-full G2: a whole number from 1 to O01RUNMAX (screen-search-read.js); separators are read; an empty field, 0 or a text keeps the last good number; over the limit: the limit, and a line says so */
           const v = Number(String(e.target.value).replace(/[\s,\u00a0\u202f]/g, ""));
           R.maxOver = false;
           if (Number.isInteger(v) && v >= 1) {

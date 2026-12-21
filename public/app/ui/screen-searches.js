@@ -1267,7 +1267,7 @@ export function start() {
             cut(new RegExp("\\b(?:(?:speaks|speaking|speak|fluent in|fluent)\\s+)?" + short + "\\b", "i"));
           }
         });
-      /* industries and skills: the patterns of the sentence detector of New search (screen.js, window.O01DET: field 3 Industry, field 5 Skills). One vocabulary. */
+      /* industries and skills: the patterns of the sentence detector of New search (screen.js, O01DET: field 3 Industry, field 5 Skills). One vocabulary. */
       const DET = Array.isArray(O01DET) ? O01DET : [];
       [
         [3, "ind"],
@@ -1367,7 +1367,7 @@ export function start() {
     /* A place or a language goes to the people search as a value of its own list (lists.js): "Antwerp" is "Antwerp Area, Belgium"; a place
      the picker offers ("Leuven, Flemish Region", place-pick.js nameOf) goes as the picker writes it, whatever the list holds; a value
      neither holds is left out of the search (listOut names it). With no list loaded the value goes as it is. New need's count reads
-     this rule too (window.O01LISTVAL). */
+     this rule too (O01LISTVAL). */
     const LISTED = ["loc", "lang"];
     const listVal = (id, v) => {
       const L = window.O01LISTS && window.O01LISTS[id],
@@ -1393,9 +1393,9 @@ export function start() {
         .flatMap(c => [...(c.inc || []), ...(c.exc || [])].map(str).filter(v => v && !listVal(c.id, v)));
     O01LISTOUT = listOut;
     /* The ONE decision on the default place, read by the search's list of places and its field (pdlBody, fieldsBody) and by the criteria
-     line's "default" chip (screen-searches-crit.js, window.O01DFLTPLACE): a search that names no place to look in (no location and no
+     line's "default" chip (screen-searches-crit.js, O01DFLTPLACE): a search that names no place to look in (no location and no
      postal code included, as the recruiter wrote them; a place left out is not one) looks in its need's own place, else the settings'
-     search.defaultPlace (window.APPSEARCH, words.js), else everywhere; none once the recruiter chose "Search everywhere" (D6, noPlace).
+     search.defaultPlace (APPSEARCH, words.js), else everywhere; none once the recruiter chose "Search everywhere" (D6, noPlace).
      The default goes to the people search as a typed place does, as a value of its own list (listIn: "Lyon" is "Lyon Area, France"); one
      the list does not hold is sent nowhere and named as not used (unlisted), as a typed one is. { place, why } or { place: null,
      unlisted, why } or null. */
@@ -2602,7 +2602,7 @@ export function start() {
       return `<div class="o01sk-strip" data-o01sk-strip>${out.join("")}${panel ? `<button type="button" class="lnk o01sk-det" data-o01sk-details>Details</button>` : ""}<span class="sp"></span>${link}${panel}</div>`;
     };
 
-    /* A 200 answer of people-search shown on search i. Also window.O01PDL.apply(answer) for the headless checks (no call is made by it). */
+    /* A 200 answer of people-search shown on search i. Also O01PDL.apply(answer) for the headless checks (no call is made by it). */
     /* one page's own checks (filtered, leftOutBy, notSearched) are kept as a run's are, a page with nobody included: it says why. true when
      the answer carried them */
     function pageWhy(S, j, n) {
@@ -4459,7 +4459,7 @@ export function start() {
      with how sure the reading is, times the weight: data.js model.pts), then the sum of the points that makes the score. */
     function matchParts(K, X, p, v) {
       /* The numbers of the Score table of Criteria, from the same functions (X.model.read, counts, pts, score; computed readings come from
-       window.AppDecide through X.model.read). One row per criterion; the sum line holds the match number, shown once with the ring. */
+       AppDecide through X.model.read). One row per criterion; the sum line holds the match number, shown once with the ring. */
       const MD = X.model,
         W = MD.scored.reduce((a, c) => a + (MD.S.w[c.id] || 0), 0);
       let sum = 0;
@@ -5501,7 +5501,7 @@ export function start() {
         } /* the window drawn by the page already sits at the kept scroll: it moves only when it does not cover the screen */
         /* The address names the search shown and its state (state=one or confirm, s=<place in X.searches>), so a reload shows the same
          results and creates nothing. The flags of the address (chrome, nostore, nopdl, store) are kept. */
-        /* need-search (N6): drawn inside a need's Searches tab (window.O01SRHOST.on), the address is the need's own and is not rewritten here;
+        /* need-search (N6): drawn inside a need's Searches tab (O01SRHOST.on), the address is the need's own and is not rewritten here;
          opened full screen from a need (from=need), the address keeps it, so "Back to the need" is still there after a reload */
         if (!(O01SRHOST && O01SRHOST.on)) {
           const q = new URLSearchParams(location.search),

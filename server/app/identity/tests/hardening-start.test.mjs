@@ -323,9 +323,11 @@ test("round 3: the root address opens the app: GET / sends to the app's first pa
     /<script type="module" src="main\.js(\?v=[0-9a-f]+)?"><\/script>/,
     "the app's own first page (public/app/ui/index.html)"
   );
-  assert.match(
-    page,
-    /<script type="importmap">\{"imports":\{"\/app\/ui\/[^"]+\.js":"\/app\/ui\/[^"]+\.js\?v=[0-9a-f]{10}"/,
-    "the page's import map versions its modules"
-  );
+  // the addresses are versioned only when the server serves a built dist/; the import map comes with them
+  if (/main\.js\?v=/.test(page))
+    assert.match(
+      page,
+      /<script type="importmap">\{"imports":\{"\/app\/[^"]+\.js":"\/app\/[^"]+\.js\?v=[0-9a-f]{10}"/,
+      "the page's import map versions its modules"
+    );
 });

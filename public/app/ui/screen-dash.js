@@ -33,7 +33,7 @@ export function start() {
     let XX;
     const data = K => XX || (XX = shared.O01(K));
     /* closed-everywhere r1 (K4) and open-rule: the Dashboard, Home and the client page ask the doorway of the data layer
-     (data.js window.O01NEEDSHUT); no rule, outcome word or day format is kept here. */
+     (data.js O01NEEDSHUT); no rule, outcome word or day format is kept here. */
     const SHUT = O01NEEDSHUT;
     const F = O01FLOW;
     /* the six stage names of the settings (ui/words.js) and their short forms; a person's step is kept as its number 0 to 5 */
@@ -171,7 +171,7 @@ export function start() {
       const s = K.stage(p);
       return s === "Interview" ? 4 : s === AW.KEY.replied ? 3 : s === AW.KEY.contacted ? 2 : s === "Kept" ? 1 : 0;
     };
-    /* lane need-people (M1): the people of a need and their steps come from the need page's one function (window.O01NEEDPPL, screen-need.js: by identity, the added
+    /* lane need-people (M1): the people of a need and their steps come from the need page's one function (O01NEEDPPL, screen-need.js: by identity, the added
      people and the removals read, skipped people out), so the Dashboard, Home and Team say what the need's People tab lists */
     const NPPL = () => (O01NEEDPPL && typeof O01NEEDPPL.of === "function" ? O01NEEDPPL : null);
     const stepOf = (K, n, p) => {
@@ -700,7 +700,7 @@ export function start() {
         })
         .join("")}</div>`;
     };
-    /* one line per open need: client, title, owners and its counts at five steps, from the shared counts (cnt, window.O01FIG) */
+    /* one line per open need: client, title, owners and its counts at five steps, from the shared counts (cnt, O01FIG) */
     const openNeeds = X => X.needs.filter(n => X.needOpen(n));
     T.needs = (K, X, sz) => {
       const ns = openNeeds(X);
@@ -1082,7 +1082,7 @@ export function start() {
           X = { ...X0, needs: X0.needs.filter(n => SHUT.open(n) && in_(n)) };
         D.closed = X0.needs.filter(
           n => !SHUT.open(n) && in_(n)
-        ).length; /* closed-everywhere r1 (K4): the Needs page's rule, window.O01NEEDSHUT below */
+        ).length; /* closed-everywhere r1 (K4): the Needs page's rule, O01NEEDSHUT below */
         D.vx = X;
         const side = D.lib ? library(K) : D.pn ? panel(K, X) : "";
         return `<div class="o01 o01ds ${D.edit ? "o01ds-ed" : ""} ${D.count ? "" : "o01ds-q"}">${header(K, X)}

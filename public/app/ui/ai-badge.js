@@ -2,7 +2,7 @@
    of the step's cases, docs/ai-steps.md) is never shown as the model's own: the screen puts the sample-answer line
    beside it. SAMPLE_LINE is the one copy of that text in the app (docs/CONTRACT.md "Sample-answer line").
 
-   window.AiBadge
+   AiBadge
      SAMPLE_LINE           the text of the line
      badge(answer)         the HTML of the badge for an answer { sample }: the sample-answer line, or "" for a model's answer
      place(el, answer)     puts the badge right after the element that shows the answer (once) */

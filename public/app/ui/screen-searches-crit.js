@@ -1,5 +1,5 @@
 /* Keywords are groups: a person matches with at least one word of each group (any of, and any of).
-   The order: location, languages, keywords, experience, then the rest. window.O01SRL: line(K, X, S, o), rows(K, X, S, o), KG_MAX, KW_MAX. */
+   The order: location, languages, keywords, experience, then the rest. O01SRL: line(K, X, S, o), rows(K, X, S, o), KG_MAX, KW_MAX. */
 import { APPSERVICE } from "./words.js";
 import { O01SRC } from "./screen-searches-cols.js";
 import { O01DFLTPLACE } from "./screen-searches.js";

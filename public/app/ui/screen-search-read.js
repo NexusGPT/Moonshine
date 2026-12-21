@@ -1,6 +1,6 @@
 /* After the sentence is read, its criteria show inside the same box as rows, with the count of people
    and "Run the search"; no other page opens before the run. The reading (screen.js) asks POST ai/write-search first, read-search only when it
-   answers available: false. This file draws the box's read state and applies the edits of its rows. window.O01SREAD. */
+   answers available: false. This file draws the box's read state and applies the edits of its rows. O01SREAD. */
 import { APPBRAND } from "./words.js";
 import { O01WW } from "./writer-wait.js";
 import { O01SRL } from "./screen-searches-crit.js";

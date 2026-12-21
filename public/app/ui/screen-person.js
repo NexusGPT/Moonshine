@@ -811,7 +811,7 @@ export function start() {
     PC.photo = PH;
     /* A person whose profile address the page shows (CRM's own link, or a found
      person's own link; never a link read from a file) gets ONE button "Get full info" in the header's button group, and in the People side panel
-     (screen-people.js calls window.O01PFULL.panel). Its price shows before the click with the search list's cost line (the class o01rn-ln and the
+     (screen-people.js calls O01PFULL.panel). Its price shows before the click with the search list's cost line (the class o01rn-ln and the
      price list the search list read, O01SRP.RN.cost, record: 1 credit). A click asks POST /api/v3/person/full
      { personId, linkedin, linkedinFrom, vendorId }: one request per person at a time. The block "From" the people search sits first in the Profile tab,
      beside the CRM's blocks (they stay as they are). Never shown: a picture, a birth date, an age, a gender. */
@@ -1121,7 +1121,7 @@ export function start() {
         })
       );
       /* SAVED: the people added to a need on People or here (X.needs[i].added, the source People reads). */
-      /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, window.O01NEEDPPL.who) is not in it */
+      /* lane need-people (A3): an added entry is read in each stored shape ({ id, s, sc, at } or a plain id); a person removed from the need by identity (n.gone, O01NEEDPPL.who) is not in it */
       const aid = a => (a && typeof a === "object" ? a.id : a),
         outOf = (n, p) => {
           const W = O01NEEDPPL;

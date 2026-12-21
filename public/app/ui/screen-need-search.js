@@ -7,7 +7,7 @@
      - The page of one search (screen-searches.js, SCREENS["o01-searches"].html(K, "one") and .mount) for step 2, with its kit KR; screen-searches.js
        entry point: O01SRHOST (on while hosted: the address stays the need's; open(): the next drawing picks the search the address names).
    The address: the need page keeps view=o01-need and tab=searches; an open search adds s=<its place in the list of searches> (a reload reopens it).
-   Step 1 is not in the address. window.O01NSX, used by screen-need.js (searchesHTML, mountSearches, esc). */
+   Step 1 is not in the address. O01NSX, used by screen-need.js (searchesHTML, mountSearches, esc). */
 import { O01SEARCHFOR } from "./screen.js";
 import { O01SRHOST } from "./screen-searches.js";
 import { APP } from "../_kit/app.js";

@@ -2,7 +2,7 @@
    Two scenes, the shapes, sizes, colours and timings of the drawing: `card` (704 x 236, the New need search card) and `line` (774 x 64, the search
    box). The text is read by a moving band; words leave its lines as BLANK pills; the pills gather in the groups of the search. No word, count or
    percent shows before the real answer (W5): the pills' text nodes stay empty until `handover` gives the real words.
-   API (window.O01WW):
+   API (O01WW):
      card(key) / line(key)        the HTML of a waiting state; the scene's clock starts at the first call for `key` and survives redraws
      handover(key, words, redraw, sel)  words { place, lang, kw }: the pills take the real first words (2, 2, 4), each group its check; at 380 ms
                                   `redraw()` runs and the card `sel` takes the place of the scene with one cross-fade (180 ms); resolves after

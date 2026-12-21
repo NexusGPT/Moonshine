@@ -563,7 +563,7 @@ export function start() {
       return s;
     };
 
-    /* ---------- the connection state, as the Connections screen saves it (x.connections, read through window.O01CONN) ---------- */
+    /* ---------- the connection state, as the Connections screen saves it (x.connections, read through O01CONN) ---------- */
     const ACC = { "LinkedIn": "li", "LinkedIn Recruiter": "li", "Outlook": "ol" },
       ACCN = {
         li: APPSERVICE.networkCap,

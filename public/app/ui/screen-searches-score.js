@@ -1,7 +1,7 @@
 /* A framed bar in the People card says it, with a link to the Criteria page, "Set the criteria" and "Later"; each line shows a
    dashed ring. "Set the criteria" opens the need's assessment criteria beside the list. The criteria come from the need (data.js model) or,
-   when it has none, from the writer of New search (window.O01CW: POST ai/write-formula, never with nostore=1). One confirm scores the list
-   with the page's own scoring (decide.js through data.js). No rule of the score changes here. window.O01SRS: bar, ring, panel. */
+   when it has none, from the writer of New search (O01CW: POST ai/write-formula, never with nostore=1). One confirm scores the list
+   with the page's own scoring (decide.js through data.js). No rule of the score changes here. O01SRS: bar, ring, panel. */
 import { APPBRAND } from "./words.js";
 import { O01CW } from "./screen.js";
 

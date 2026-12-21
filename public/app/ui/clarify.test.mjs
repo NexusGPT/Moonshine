@@ -3,9 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import { scriptOf } from "../../../scripts/lib/module-as-script.mjs";
 
 const win = {};
-vm.runInNewContext(readFileSync(new URL("./clarify.js", import.meta.url), "utf8"), { window: win });
+vm.runInNewContext(scriptOf(new URL("./clarify.js", import.meta.url)), { window: win });
 const { rows, decide, card, questions } = win.NeedClarification;
 
 test("only matching follow-ups retain their answers on a fresh reading", () => {

@@ -382,7 +382,7 @@ export function start() {
     const snap = c =>
       JSON.stringify({ def: c.def, assess: c.assess, keys: c.keys, lv: c.lv, name: c.name, must: !!c.must });
     const libAll = () => [...C.mine, ...LIB];
-    /* Saved (store.js): the weights, the unsure value and their origin in X.model (window.O01M), saved as "model".
+    /* Saved (store.js): the weights, the unsure value and their origin in X.model (O01M), saved as "model".
      The texts in X.spec, saved as "spec": a criterion of the need keeps its edits under spec[id].my, a criterion added by a person
      is kept whole in spec._add, a removed criterion of the need is listed in spec._rm, the intrinsics of the team in spec._mine.
      The drawing states (state=... other than loaded) show the drawn data and never save. */

@@ -1,8 +1,8 @@
 /* The view is o01-client, opened by the address "client=<name or id>". consistent with the rest of UI"; "I like 6"; "an unfold to see
    more and also an expand button to see it in a popup". Arrangement 6: left the client card and the nine tabs as a menu with their counts, middle the open tab,
    right "About this client" then the linked records (Needs, Contacts, Teams, Placed now).
-   The data is window.O01COPY (copy.js). A tab switch, a fold and a key make no call: the answer of the client is read once per visit.
-   The contract of the eight other tabs is window.O01CLIENT (below). It is frozen: a part may gain an option, never lose one.
+   The data is O01COPY (copy.js). A tab switch, a fold and a key make no call: the answer of the client is read once per visit.
+   The contract of the eight other tabs is O01CLIENT (below). It is frozen: a part may gain an option, never lose one.
    New classes carry the prefix o01cl2- (o01cl- is the side bar's); the cards reuse the need page's classes (o01nt-cd, o01nt-ch, o01nt-props, o01nt-none, o01nt-sk). */
 import { AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
@@ -107,7 +107,7 @@ export function start() {
       return isFinite(t) && t <= Date.now();
     };
 
-    /* ================= the parts (window.O01CLIENT.parts): every one returns a string ================= */
+    /* ================= the parts (O01CLIENT.parts): every one returns a string ================= */
     const av = (name, size) =>
       `<span class="av bd" style="--s:${size || 30}px">${esc(
         String(name || "?")

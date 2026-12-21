@@ -3,7 +3,7 @@
    5 Dec: "Keep and show them"), Skip, Add to the need, Back to the list. Left: About, Experience, Education, Skills. Right: the match box
    and one compact Contact box (each email and phone on one line with a copy button, then the links as chips, each address once).
    While the person is only the list line (lite: loading, or its record could not load) no Contact box is drawn: the list holds no contact
-   (part F, F3). Gender and birth date come from the page's PRIV store only, never from the person object the score reads. window.O01SRP: full, contact. */
+   (part F, F3). Gender and birth date come from the page's PRIV store only, never from the person object the score reads. O01SRP: full, contact. */
 import { APPSERVICE } from "./words.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
@@ -612,7 +612,7 @@ export function start() {
       });
     }
     /* "Get contact details": a person a run found, on a people search that gives a found person's e-mail and phone (boot.mjs app.search.contact,
-     window.APPSERVICE.searchContact). Asked only on its click (POST people-search/contact { runId, id }), never by a load or a redraw; the
+     APPSERVICE.searchContact). Asked only on its click (POST people-search/contact { runId, id }), never by a load or a redraw; the
      server keeps the answer, so a press again, here or anywhere, costs nothing. The answer is laid on the person (contact.emails, .phones,
      .askedAt) and on the found record of a person kept in a need (X.foundContact); the box is drawn again in place (data-ct-box): the lines
      found, or contact()'s "No email or phone found". A refusal is said in the server's words, with Try again. */

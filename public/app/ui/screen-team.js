@@ -30,8 +30,8 @@ export function start() {
     const W = APPWORDS;
     let XX;
     const data = K => XX || (XX = shared.O01(K));
-    /* A signed-in person: the mode answer of the server says real (data.js window.O01MODE). Read here without building the
-     screens' shared document (window.O01), so the Team screen's list does not depend on it. */
+    /* A signed-in person: the mode answer of the server says real (data.js O01MODE). Read here without building the
+     screens' shared document (O01), so the Team screen's list does not depend on it. */
     const signedIn = () => !!(O01MODE && O01MODE.mode === "real");
     /* a phone: a window of 760 px or less */
     const PH = () => !!window.matchMedia && matchMedia("(max-width:760px)").matches;
@@ -223,14 +223,14 @@ export function start() {
     let KK = null;
 
     /* ---------- the people of the team ---------- */
-    /* Figures per member. Needs, people contacted and replies: computed from the needs each member owns (X.needs) and, when it exists, window.O01SEQ.
+    /* Figures per member. Needs, people contacted and replies: computed from the needs each member owns (X.needs) and, when it exists, O01SEQ.
      Interviews and people to review: from the kit's team. Sends a day and account states: SAMPLE. */
     /*
      The need with i===0 counts its people K.P by the step saved on the person (p.o01st[key of the need], written by the need page), else by K.stage;
      every other need reads its saved fields. The same rule as cnt(n, "d30") of screen-dash.js. */
     const STEPKEYS = ["found", "kept", "contacted", "replied", "interview", "submitted"];
     function counts(K, n) {
-      /* One computation: the Dashboard's count when it is loaded (screen-dash.js sets window.O01FIG), this copy otherwise. */
+      /* One computation: the Dashboard's count when it is loaded (screen-dash.js sets O01FIG), this copy otherwise. */
       if (O01FIG && typeof O01FIG.needCounts === "function") {
         try {
           const c = O01FIG.needCounts(K, n);
@@ -1384,10 +1384,10 @@ export function start() {
     });
   })();
 
-  /* window.O01RTEAM.html(K, { page }) draws the people of the team read of CRM
+  /* O01RTEAM.html(K, { page }) draws the people of the team read of CRM
    (data.js X.team) with the states of their network, e-mail and CRM accounts, for the Team screen and the Team tab of Connections.
    CRM not available: only the signed-in person, and the line that says why. Each person keeps their own accounts: the signed-in
-   person's states come from the account routes (window.O01CONN); another member's from GET /api/v3/connections/team-accounts
+   person's states come from the account routes (O01CONN); another member's from GET /api/v3/connections/team-accounts
    (two states per member, read once: no key and no log of another person); a member that route does not name reads "Not connected".
    CRM is the firm's link: one state for everyone. No figure without a real source is drawn. ---- */
   (() => {

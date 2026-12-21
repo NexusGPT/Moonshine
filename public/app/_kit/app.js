@@ -335,7 +335,7 @@ export function start() {
           { g: "Setup", items: [["connections", "Connections", "plug", "", "!"]] }
         ];
     const okAcc = H.accounts.filter(a => a.state === "connected").length;
-    /* The brand comes from the settings through the boot read (ui/words.js: window.APPBRAND): its logo when the settings name one, else
+    /* The brand comes from the settings through the boot read (ui/words.js: APPBRAND): its logo when the settings name one, else
    the product's mark (drawn by the brand's own file into [data-brand-mark]); the product's name beside it. */
     const BR = () => APPBRAND || { name: "", logo: null };
     /* The product's own name with no logo of the settings: the whole logo, the mark and the word in its own lettering
@@ -361,7 +361,7 @@ export function start() {
     };
     const navItem0 = ([id, label, icon, keys, n]) =>
       `<a class="ni ${navOn() === id ? "on" : ""}" data-go="${id}" data-tip-r="${esc(label)}">${ic(icon)}<span class="t">${label}</span>${n ? `<span class="cnt ${n === "!" ? "alert" : ""}">${n}</span>` : ""}${keys ? kbd(keys) : ""}</a>`;
-    /* Real mode (app/ui/data.js, window.O01ME): the signed-in person from the server, and "No team yet" when no team is known. data.js rewrites
+    /* Real mode (app/ui/data.js, O01ME): the signed-in person from the server, and "No team yet" when no team is known. data.js rewrites
    the [data-me-*] parts when the team read of CRM answers. Sample mode: the sample person of the data file. */
     const meSub = () => {
       const M = O01ME;
@@ -1874,7 +1874,7 @@ export function start() {
       }
     });
 
-    /* ---------- the kit handed to each screen (window.SCREENS[id].html(K, state), .mount(root, K, state)) ---------- */
+    /* ---------- the kit handed to each screen (SCREENS[id].html(K, state), .mount(root, K, state)) ---------- */
     const K = (APP = {
       D,
       P,

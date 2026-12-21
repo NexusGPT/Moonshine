@@ -1,4 +1,4 @@
-/* They plug into window.O01CLIENT (screen-client.js). consistent with the rest of UI"; "the flow is not as good as our funnel. You need to do better and consistent with the rest".
+/* They plug into O01CLIENT (screen-client.js). consistent with the rest of UI"; "the flow is not as good as our funnel. You need to do better and consistent with the rest".
    A tab is built once per drawing of the page; a chip, a page of lines or a fold redraws only the part of the tab it changes, from the answer already in the page (no network call).
    The only calls: "Load older" (Activity) and "Show more" past the loaded proposals (Candidates), each on a click. New classes carry the prefix o01cl2t-. Listeners sit on the root of the tab. */
 import { APPBRAND } from "./words.js";
@@ -925,7 +925,7 @@ export function start() {
       return `<div class="o01cl2-r o01cl2t-need" data-o01cl2t-need="${esc(bn.title)}">${tile(c)}<span class="o01cl2-t"><b>${esc(bn.title)}</b><small>${esc(sub)}</small></span>${mini(bn.byOutcome)}<span class="pill t-${won ? "good" : "mute"}">${won ? "Won" : "Lost"}</span><span class="o01cl2t-end o01cl2-when">${g ? plural(g, "placed", "placed") : ""}</span></div>`;
     }
     /* closed-everywhere r1 (K3, K4): a need closed in Moonshine reads the Needs page's words ("Filled by us · 7 Dec", "Lost · 7 Dec", "Cancelled · 7 Dec",
-     "Closed · 7 Dec"; window.O01NEEDSHUT of screen-dash.js) and counts among the past needs of the client, never among the open ones */
+     "Closed · 7 Dec"; O01NEEDSHUT of screen-dash.js) and counts among the past needs of the client, never among the open ones */
     const SH = () => O01NEEDSHUT,
       shut = a => !!a && !!SH() && !SH().open(a);
     const shutPill = a => `<span class="pill t-${SH().tone(a)}">${esc(SH().label(a))}</span>`;

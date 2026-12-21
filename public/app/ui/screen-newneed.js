@@ -43,7 +43,7 @@ export function start() {
       );
     const fmt = n => Number(n).toLocaleString("en-US");
     /* "Always left out" of a signed-in person: the team's rules of contact in words. The first values are the server's reader (GET
-     /api/v3/rules/contact: the settings start, the stored x.team wins), asked once; the Team screen's rules (window.O01TEAM, the same
+     /api/v3/rules/contact: the settings start, the stored x.team wins), asked once; the Team screen's rules (O01TEAM, the same
      x.team d.rules object: wait, cliEdited, clients) count over them as the Team screen changes them. */
     let TRC = null;
     const teamRules = () => {
@@ -1138,7 +1138,7 @@ export function start() {
       });
       norm();
     }
-    /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js window.O01CRPOP), shared. A criterion it adds
+    /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js O01CRPOP), shared. A criterion it adds
      carries its rule (how Moonshine checks it, its scale from 0 to 10, or the least to pass), which create() hands to X.addCrit: the created need has it. */
     function winHost(K) {
       return {
@@ -3993,7 +3993,7 @@ export function start() {
     const srcWord = s =>
       s === "CRM" ? "CRM" : APPSERVICE.searchName; /* the two sources: the CRM and the people search */
 
-    /* firstFive: the first 5 people of the created need in the order of its page (window.O01NEEDPPL: the need's ranking, best score
+    /* firstFive: the first 5 people of the created need in the order of its page (O01NEEDPPL: the need's ranking, best score
      first, a person who fails a must-have after the others), each with the score ring of the need */
     const needTop = X => {
       const n = X.open,
@@ -4138,7 +4138,7 @@ export function start() {
         const X = data(K);
         XR = X.real === true;
         /* A request or a client is carried only when the person arrives from that request's or client's own button
-         (window.O01NNPICK). Coming from another screen starts again from nothing; the draft of a reload on this very screen is the only thing kept. */
+         (O01NNPICK). Coming from another screen starts again from nothing; the draft of a reload on this very screen is the only thing kept. */
         const here = !!document.querySelector("#view .scr.v-o01-newneed");
         let boot = false;
         try {
@@ -4739,7 +4739,7 @@ export function start() {
           if (st === "calibrate" && t.matches("[data-s-next],[data-s-step],[data-s-back]") && CL.dock?.pending()) {
             return K.toast("Save or clear your decision before moving on");
           }
-          /* renidly-run A8: "Run the search now" opens the need's first search on the Searches screen and starts its run there (window.O01SRGO, as the need page's Run now) */
+          /* renidly-run A8: "Run the search now" opens the need's first search on the Searches screen and starts its run there (O01SRGO, as the need page's Run now) */
           if (t.hasAttribute("data-s-runnow")) {
             const at = S.madeAt,
               s = at != null ? X.searches[at] : null;

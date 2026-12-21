@@ -116,7 +116,7 @@ export function start() {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
     /* open-rule: this page WRITES the closed state (closeNeeds, reopenNeeds); every READ of it asks the data layer through its
-     doorway (data.js window.O01NEEDSHUT.shut), like every other screen. */
+     doorway (data.js O01NEEDSHUT.shut), like every other screen. */
     const SHUT = n => !!O01NEEDSHUT && O01NEEDSHUT.shut(n);
     let XX;
     const data = K => XX || (XX = shared.O01(K));
@@ -260,7 +260,7 @@ export function start() {
       (Array.isArray(n.people) && n.people.length > 0);
     const critOkN = X => critOwn(X.open) && X.critOK();
     O01NEEDCRIT = n => critOwn(n);
-    /* lane need-people (A4): in real mode a card shows the figures of the need's people now (window.O01FIG.needCounts, the Dashboard's, built on window.O01NEEDPPL), never a stored n.found */
+    /* lane need-people (A4): in real mode a card shows the figures of the need's people now (O01FIG.needCounts, the Dashboard's, built on O01NEEDPPL), never a stored n.found */
     const counts = n => {
       if (REAL() && O01FIG && typeof O01FIG.needCounts === "function" && APP) {
         try {
@@ -1013,7 +1013,7 @@ export function start() {
       K.redraw();
     };
     /* One sentence, then
-     "Propose criteria": the writer of screen.js (window.O01CW, the path of the Criteria screen) proposes; the proposals are reviewed in a
+     "Propose criteria": the writer of screen.js (O01CW, the path of the Criteria screen) proposes; the proposals are reviewed in a
      small panel under the input and score nobody until "Confirm N criteria". Then the line goes and the people get their score. */
     const CWN = () => (O01CW || { CW: { need: { st: "edit", text: "", props: [] } } }).CW.need;
     const noCrit = (K, X) => {
@@ -1108,7 +1108,7 @@ export function start() {
     }
     /* 4 Dec about 03:00: "Keep as drawn, make sure we can make it AS THOROUGH and COMPOSABLE as the
      app starter table with all the information and the categories and ranking and export and search and all".
-     The table itself is window.O01TABLE (screen-table.js); this page gives it its columns. The funnel stays above.
+     The table itself is O01TABLE (screen-table.js); this page gives it its columns. The funnel stays above.
      REAL: name, photo, place, years, title, company, school, languages, skills and the readings of the criteria.
      SAMPLE: status, sequence, CRM, owner, source, dates, last activity, the saved views. */
     const RUN0 = "Today " + O01CLOCK.todayAt(250);
@@ -1298,7 +1298,7 @@ export function start() {
     );
     /* the people of the open need: a need with a list of people (K.idx) shows those; a new need with nothing found shows no one */
     /* 4 Dec 13:55 (v3-dash finding, decision A): a sample need other than the first has no people list of its own. Its page shows its saved
-     figures (the same source as its card, Team, the Dashboard and window.O01FIG) and no person of another need. */
+     figures (the same source as its card, Team, the Dashboard and O01FIG) and no person of another need. */
     const savedOnly = n => !REAL() && !!n && !Array.isArray(n.people) && n.i !== 0 && (n.found || 0) > 0;
     /* The faults H1, H2, M1, M2, L2: the people of a need are kept by IDENTITY, never by their place in K.P (in real mode that list
      is the firm's database: it grows and changes order with every import). One identity per person in the whole app, the Inbox's (screen-inbox.js whoOf):
@@ -1307,8 +1307,8 @@ export function start() {
        n.added   [{ id, s, sc, at }] (People, the person page) or a plain id: the person whose id (or identity) it names, once, with its status s
      A place applies in SAMPLE mode only (the sample's list never changes); in real mode a stored place is read as nothing: nobody is shown, hidden
      or ticked by a guess. Nothing here writes: a load reads the stored need as it is.
-     window.O01NEEDPPL.of(n) is the ONE answer to "who are the people of this need now": the need page (table, counts, side bar, to review, the per-search
-     count), the Dashboard, Home and Team (window.O01FIG.needCounts, screen-dash.js) and the Needs list cards read it. */
+     O01NEEDPPL.of(n) is the ONE answer to "who are the people of this need now": the need page (table, counts, side bar, to review, the per-search
+     count), the Dashboard, Home and Team (O01FIG.needCounts, screen-dash.js) and the Needs list cards read it. */
     const whoOf = p =>
       !p
         ? null
@@ -1464,8 +1464,8 @@ export function start() {
     const peopleCount = n => needPeople(APP, n).count;
     const reviewCount = n => needPeople(APP, n).review;
     /* 4 Dec 14:10, for other screens (v3-dash): open a need by its key and go to its page.
-     window.O01NEED.key(n) -> the key of a need (n.id, else "client|title"); window.O01NEED.open(key or place) -> true when opened;
-     window.O01NEED.count(n) -> the people figure above */
+     O01NEED.key(n) -> the key of a need (n.id, else "client|title"); O01NEED.open(key or place) -> true when opened;
+     O01NEED.count(n) -> the people figure above */
     O01NEED = {
       key: n => NKEY(n),
       navigationKey,
@@ -2886,7 +2886,7 @@ export function start() {
       bulk: K =>
         `<button class="btn sm pri" data-t-bedit="status" data-v="${K.esc(STEPS[1])}" data-s-keep>${K.ic("bookmark")}Mark as selected</button><button class="btn sm" data-s-bskip>${K.ic("minus")}Skip</button><button class="btn sm" data-s-bseq>${K.ic("workflow")}Add to a sequence</button><button class="btn sm" data-s-bbd ${REAL() ? `disabled data-tip="${NOWRITE}"` : ""}>${K.ic("database")}Add to the CRM</button>`
     });
-    /* a reason with each Select and each Skip (reason.js, window.O01REASON): the pop-up for the table, the line in the side panel. Nothing is applied before a reason is saved. */
+    /* a reason with each Select and each Skip (reason.js, O01REASON): the pop-up for the table, the line in the side panel. Nothing is applied before a reason is saved. */
     /* spec.beforeEdit: asked by the table before a status edit; a promise that resolves to false (Cancel) cancels it, the table applies the edit otherwise */
     function reasonBefore(ids, field, v) {
       const RS = O01REASON;
@@ -3137,14 +3137,14 @@ export function start() {
       return false;
     }
     /* 4 Dec 13:20, for the assistant's Keep and Undo (v3-agent): the real table of the need page, read and changed in place.
-     window.O01NEEDTABLE.get()                 -> { f, sort, group, hide, q, by }   a copy of what the table shows now
-     window.O01NEEDTABLE.set(patch, by)        patch: any of f, sort, group, hide, q; by: "app" (default) or "person". Returns the step id.
-     window.O01NEEDTABLE.undo(id)              puts the table back as it was before that step (the last step when no id); true when done
-     window.O01NEEDTABLE.keep(id)              Keep: the step stays, it leaves the undo list; true when done
-     window.O01NEEDTABLE.by()                  "app" while the table shows a step of Moonshine not yet kept or undone, else "person"
-     window.O01NEEDTABLE.steps()               [{ id, by, at, patch }] the steps that can still be undone, oldest first
-     window.O01NEEDTABLE.rows()                the ids (K.idx) of the rows on screen, in their order
-     window.O01NEEDTABLE.cols()                [{ id, l, t, opts }] the columns a filter or a sort can use ("name" too)
+     O01NEEDTABLE.get()                 -> { f, sort, group, hide, q, by }   a copy of what the table shows now
+     O01NEEDTABLE.set(patch, by)        patch: any of f, sort, group, hide, q; by: "app" (default) or "person". Returns the step id.
+     O01NEEDTABLE.undo(id)              puts the table back as it was before that step (the last step when no id); true when done
+     O01NEEDTABLE.keep(id)              Keep: the step stays, it leaves the undo list; true when done
+     O01NEEDTABLE.by()                  "app" while the table shows a step of Moonshine not yet kept or undone, else "person"
+     O01NEEDTABLE.steps()               [{ id, by, at, patch }] the steps that can still be undone, oldest first
+     O01NEEDTABLE.rows()                the ids (K.idx) of the rows on screen, in their order
+     O01NEEDTABLE.cols()                [{ id, l, t, opts }] the columns a filter or a sort can use ("name" too)
      A filter is { c: column id, op, v }; op by type: text and list has, not, empty, full; enum in, out (v an array); num gte, lte, eq.
      A change the person makes in the table is theirs: it does not enter the undo list. Saved like any change of the table (ui.table). */
     const HSTEPS = [];
@@ -3250,7 +3250,7 @@ export function start() {
     /* The funnel stays on top (it folds to one line); under it four tabs, Brief, People,
      Searches, Notes, all drawn once: a tab switch only moves a class, so the table of People is never rebuilt. The address keeps the tab (?tab=),
      the keys 1 to 4 switch it, F folds the funnel (on the People tab F stays the table's filter). The document of the Brief tab is the one of
-     window.O01NEEDDOC (need-doc.js, a frozen contract: mount, unmount, addNote, notes, count); its element is kept alive across redraws. ---------------- */
+     O01NEEDDOC (need-doc.js, a frozen contract: mount, unmount, addNote, notes, count); its element is kept alive across redraws. ---------------- */
     const EASE = "cubic-bezier(.2,.8,.2,1)";
     const TABS = [
       ["brief", "file-text", "Brief"],
@@ -3336,7 +3336,7 @@ export function start() {
     const srcIs = (nm, s) => nm === s.name || (nm === "CRM" && s.name === "CRM");
     const peopleOfSearch = (K, X, s) => (s ? ranked(K).filter(p => srcIs(srcOfP(K, X, p).name, s)).length : 0);
     /* r12: the same count for a need that is not open (its list of people, the sample's every-third-person-in-CRM in list order), and the two for
-     New search's list "Searches of this need" (screen.js): window.O01NEEDSRCH.of(n), .people(n, s) */
+     New search's list "Searches of this need" (screen.js): O01NEEDSRCH.of(n), .people(n, s) */
     /* lane need-people (M2): the people of a need that is not open come from the one function (by identity, the added ones and removals read), the same list as its People tab */
     const peopleOfSearchN = (K, X, n, s) => {
       if (!s || !n) return 0;
@@ -4018,7 +4018,7 @@ export function start() {
         : cl.slice(0, -1).join(", ") + ` <span class="o01nt-lw">and</span> ` + cl[cl.length - 1];
     }
     /*
-     What is typed is this need's draft (window.O01SEARCHFOR, screen.js: one draft per need, kept after a reload, never the general New search's);
+     What is typed is this need's draft (O01SEARCHFOR, screen.js: one draft per need, kept after a reload, never the general New search's);
      Run search runs it for this need through New search's own confirm step; with no sentence it runs the search written in chips; with neither it is off. */
     const SXPH = "Write who you look for, in one sentence, or start from one of the four ways.",
       SXOFF = "Write who you look for first";
@@ -4166,7 +4166,7 @@ export function start() {
           setUrlTab("people");
           again(K);
         };
-      /* need-found (W7): "Run now" on a search that was never run opens it on the Searches screen and starts its run there (window.O01SRGO, the path of
+      /* need-found (W7): "Run now" on a search that was never run opens it on the Searches screen and starts its run there (O01SRGO, the path of
        New search: the screen's own run). Clicking it is the person's go: the search's criteria are confirmed with it, as "Confirm and search" does. */
       const runNow = b => {
         const s = searchesOf(X, n)[+b.dataset.sRunnow],

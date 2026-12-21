@@ -10,7 +10,7 @@
    A connector is named only by its kind, its name in the settings and the label the connector declares.
    With ?nostore=1 (the pages' own sample mode) no server is asked: the cards are an invented sample and the head says so.
 
-   window.O01CONN stays as the other screens read it (Inbox, Sequences, Team): accounts(), live(kind), refresh(), and the
+   O01CONN stays as the other screens read it (Inbox, Sequences, Team): accounts(), live(kind), refresh(), and the
    "o01conn" event after each answer. */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE } from "./words.js";
@@ -27,7 +27,7 @@ export function start() {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
 
-    /* ---------- the accounts other screens read (window.O01CONN), unchanged in what they answer ---------- */
+    /* ---------- the accounts other screens read (O01CONN), unchanged in what they answer ---------- */
     const ST = AppStore;
     /* a person's own accounts (li: messaging, pd: people search) start not connected; the sample of ?nostore=1 draws messaging connected */
     const SEED = () => ({
@@ -788,7 +788,7 @@ export function start() {
     }
 
     /* ---------- the signed-in member's own network account: its connection row (GET /api/screens/connect-signin?a=li, the
-     member is the session's), the one source of the network account other screens read through window.O01CONN ("li"). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
+     member is the session's), the one source of the network account other screens read through O01CONN ("li"). Connect, or Sign in again when it stopped, asks the action connect-connection for a sign-in link
      (the server takes the member from the session: the page names only the product) and opens it; the line is read again
      every 5 seconds until the account is connected or the link expires. A read that fails forgets the last answer; a failed
      read is asked again by refresh(), by Try again and when the screen is drawn anew. A sample row is never connected.

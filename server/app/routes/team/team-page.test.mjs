@@ -148,7 +148,10 @@ const lines = page =>
     }))
   );
 const roleWords = page =>
-  page.evaluate(() => ({ lead: window.APPWORDS.roleOf("lead"), recruiter: window.APPWORDS.roleOf("recruiter") }));
+  page.evaluate(() => ({
+    lead: window.moonshine.APPWORDS.roleOf("lead"),
+    recruiter: window.moonshine.APPWORDS.roleOf("recruiter")
+  }));
 const shot = async (page, name) => {
   if (PICS) await page.screenshot({ path: path.join(PICS, name), fullPage: false });
 };

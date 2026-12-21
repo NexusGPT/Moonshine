@@ -1,7 +1,7 @@
 /* Moonshine evidence linker (contract version "1"). No AI, no network, no random.
    Links one assessment criterion of a need to the passages of a person's profile that speak to it.
-   window.AppLink.link(criterion, person) -> [{ field, label, quote, terms, strength }] best first, at most 3.
-   window.AppLink.html(criterion, person) -> quiet HTML, "" when nothing links. */
+   AppLink.link(criterion, person) -> [{ field, label, quote, terms, strength }] best first, at most 3.
+   AppLink.html(criterion, person) -> quiet HTML, "" when nothing links. */
 export let AppLink;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */

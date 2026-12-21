@@ -1,4 +1,4 @@
-/* window.O01COPYSAMPLE: the invented copy of the CRM that copy.js answers from in the page's own sample mode (nostore=1, or no person signed in).
+/* O01COPYSAMPLE: the invented copy of the CRM that copy.js answers from in the page's own sample mode (nostore=1, or no person signed in).
    Nothing leaves the page. Its records are the sample agency's: the 10 people of sample/roster.json with their CRM part (the sample CRM connector's
    people: kind, skills, jobs, the day a consultant is free), the clients of sample/crm/clients.json and of the connector (same ids, names, towns,
    contacts) and their open requests (sample/crm/requests.json). Every name is one of sample/invented-names.json; every mail is on example.test.

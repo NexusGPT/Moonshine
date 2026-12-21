@@ -1,5 +1,5 @@
 /*
-   Use: const X = window.O01(K);   K = window.APP.
+   Use: const X = O01(K);   K = APP.
    REAL: need 0 (the need of data.js), its four criteria, its ten people.
    Sources of a search: the people search and the CRM. Earlier searches are always included.
    SAMPLE: every other need, every team of a client, every search, week figure, task, CRM record and filter value. */
@@ -31,7 +31,7 @@ export let O01CLOCK,
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  /* The page's mode (the agreement of the page and the server, points 5 and 6). window.O01MODE = { mode, available, reason, unread }.
+  /* The page's mode (the agreement of the page and the server, points 5 and 6). O01MODE = { mode, available, reason, unread }.
    - The store on (no nostore=1) and a person signed in (the start read of store.js did not answer 401): mode "real", whatever the
      mode answer says. The page reads what the app's database holds; no built-in sample record anywhere, with or without CRM.
      The mode answer (GET /api/v3/crm, or the crm part of the start read) only says whether a CRM can be read: available, reason.
@@ -81,15 +81,15 @@ export function start() {
       return crm(String((e && e.message) || e));
     }
   })();
-  /* REAL: the kit's team (window.TEAM) holds placeholder members, a team lead, other teams and week figures. Trimmed in place here, before the
+  /* REAL: the kit's team (TEAM) holds placeholder members, a team lead, other teams and week figures. Trimmed in place here, before the
    screen files load (the Team screen seeds its document from it at load): the member marked me (the signed-in person the sidebar shows)
    without figures, the team lead "Not stated" and left out of the members, no other member, need or team. */
-  /* REAL: the signed-in person, from the server (AppStore.me(): { userId, email } of the state route). window.O01ME = { name, email, role, team, id }:
-   the name is read from the email until the team read of CRM names the person (window.O01 below); role and team stay null until then.
+  /* REAL: the signed-in person, from the server (AppStore.me(): { userId, email } of the state route). O01ME = { name, email, role, team, id }:
+   the name is read from the email until the team read of CRM names the person (O01 below); role and team stay null until then.
    The kit shows it in the sidebar ("No team yet" without a team) and everywhere it says "you" (K.H.member). */
-  /* empty-states r3: the sample's own records, read here before real mode trims the kit's team below, so window.O01X can tell a
+  /* empty-states r3: the sample's own records, read here before real mode trims the kit's team below, so O01X can tell a
    sample record a store kept from a real one. A sample need is a PAIR (its title AND its client, of the SAME sample need); the sample mode moves
-   two needs to another client (window.O01, put()), so those two pairs are named too. pairs: "title|client" of the needs; crm: of the requests. */
+   two needs to another client (O01, put()), so those two pairs are named too. pairs: "title|client" of the needs; crm: of the requests. */
   O01SAMPLEN = (() => {
     const nm = s =>
         String(s == null ? "" : s)
@@ -216,7 +216,7 @@ export function start() {
   /*
    todayAt(minutesAgo, rank) "HH:MM" of now minus minutesAgo, never after now; before midnight it shows 00:00 plus rank minutes (rank keeps the
    order of several times that fall before midnight). todayIn(minutesAhead) "HH:MM" of now plus minutesAhead, at most 23:59 of today.
-   A global like window.O01ICON: the kit object (K) is made later, by the kit's app.js, and screen files read these at their own load. */
+   A global like O01ICON: the kit object (K) is made later, by the kit's app.js, and screen files read these at their own load. */
   O01CLOCK = (() => {
     const hm = t => `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`;
     const todayAt = (ago, rank = 0) => {
@@ -257,7 +257,7 @@ export function start() {
      Whether CRM can be read is a separate fact: CRM = REAL and available true; it sits on X.crm (available, reason). Only CRM lets a
      CRM data route be called. Any other answer, an error, or nostore=1: the sample mode of today. */
     const MODE =
-      O01MODE; /* asked once when this file loads (above window.O01), so a screen file can read it at its own load */
+      O01MODE; /* asked once when this file loads (above O01), so a screen file can read it at its own load */
     const REAL = MODE.mode === "real",
       CRM = REAL && MODE.available === true;
     const NOCRM = "The CRM is not connected",
@@ -2478,8 +2478,8 @@ export function start() {
       });
     };
     /*
-     Read once, only when CRM can be read. Roles: the CRM's director is the lead role of the settings, every other role the recruiter role (ui/words.js, window.APPWORDS).
-     The signed-in person is the line the server flagged with me: true (the answer holds no email); then window.O01ME gets the name, role and team. The event "app:team" fires. */
+     Read once, only when CRM can be read. Roles: the CRM's director is the lead role of the settings, every other role the recruiter role (ui/words.js, APPWORDS).
+     The signed-in person is the line the server flagged with me: true (the answer holds no email); then O01ME gets the name, role and team. The event "app:team" fires. */
     const RW = k => (APPWORDS ? APPWORDS.role(k) : ""),
       ROLEL = {
         get director() {
@@ -2719,7 +2719,7 @@ export function start() {
         : Object.prototype.hasOwnProperty.call(SEQ0, s.id) && s.name === SEQ0[s.id][0] && s.ready === SEQ0[s.id][1]) &&
       sampleSame(s);
     /* lane need-people B4: a sample sequence is hidden only while the person has not made it their own: its steps (JSON of the stored steps), its state and its count of people
-     equal the sample's (window.O01SEQSAMPLE, screen-sequences.js: the steps build() writes, as JSON text, the state and the people count it sets). Edited steps, another state or other
+     equal the sample's (O01SEQSAMPLE, screen-sequences.js: the steps build() writes, as JSON text, the state and the people count it sets). Edited steps, another state or other
      people: it shows (as a need the person changed shows). Without that reference (screen-sequences.js not loaded) the name rule above stands alone. Read only, nothing written. */
     function sampleSame(s) {
       const R = typeof O01SEQSAMPLE === "function" ? O01SEQSAMPLE(s.id) : null;

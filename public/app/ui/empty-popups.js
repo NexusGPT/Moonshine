@@ -1,10 +1,10 @@
 /*
    - "Start from a request in CRM" (Needs and Dashboard empty states, and "See all" of the requests box): the copy's open requests, 5 at a time,
-     found by typing, narrowed by client or to mine; one is picked; "Start the need" opens New need with it (window.O01NNPICK).
+     found by typing, narrowed by client or to mine; one is picked; "Start the need" opens New need with it (O01NNPICK).
    - "From a job description": a client (from the copy) and a pasted text or a file; "Read it" opens New need on its job description step with
      both handed over. Nothing is searched here.
    - "New sequence" (the Sequences empty state): a name and one ready sequence of the app, or Blank; "Create the sequence" makes the draft as
-     today's "Use" of the New sequence sheet does (window.O01SEQNEW, screen-sequences.js).
+     today's "Use" of the New sequence sheet does (O01SEQNEW, screen-sequences.js).
    Every popup is an .o01ov layer: shell.js lifts it into the browser's top layer, whose ::backdrop darkens and blurs the WHOLE window (screen.css).
    It rises with the app's popup motion (o01pop); Escape, the cross, Cancel and a click outside close it; Tab stays inside; the focus goes back
    to the button that opened it. Reads only the app's copy of CRM (POST /api/v3/copy/requests and /copy/clients); no live call. */

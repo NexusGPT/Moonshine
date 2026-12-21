@@ -1,6 +1,6 @@
 /*
 
-   window.O01REASON = {
+   O01REASON = {
      line(el, ctx)   mounts a reason line in el; ctx = { K, X, need, person, kind: "yes" | "no", up, onChange(reason), onSave(reason) };
                      returns { get(), set(reason), focus(), valid(), destroy() }
      ask(K, X, need, people, kind)   opens the pop-up (shared dark blurred layer); resolves [{ person, reason }] or null on Cancel

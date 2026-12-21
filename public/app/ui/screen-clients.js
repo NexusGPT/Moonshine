@@ -1,7 +1,7 @@
 /* I need a style consistent with the rest of UI"; "performance is important";
    a click on a line opens the record "first with a side panel then expanded if needed". This page follows the frame of the People page
-   (screen-people.js): the strip of tiles, the views bar, the find box, the quick filters and ONE table (window.O01TABLE, used as it is).
-   DATA: window.O01COPY.clients(query), .client(key), .status(), .sync.start(kind). The page reads the 1,624 lines in pages of 200 (the first page
+   (screen-people.js): the strip of tiles, the views bar, the find box, the quick filters and ONE table (O01TABLE, used as it is).
+   DATA: O01COPY.clients(query), .client(key), .status(), .sync.start(kind). The page reads the 1,624 lines in pages of 200 (the first page
    draws at once, the others follow in parallel) and the table filters, finds and sorts them in memory; its windowing draws only the lines near the screen.
    FROM THE LINES (real or sample): name, sector, town, owner, last contact and its type, sent, accepted, placed now, the relationship level.
    JOINED IN THE BROWSER (PLAN 1.7): the needs of Moonshine of a client, by the name of the client with no accent and in lower case.
@@ -179,7 +179,7 @@ export function start() {
         _n: null
       };
     }
-    /* the mark of a client: its letter, with its logo over it when the line says a logo was found (the app's own route, through window.O01ICON; a logo that fails is removed and the letter stays) */
+    /* the mark of a client: its letter, with its logo over it when the line says a logo was found (the app's own route, through O01ICON; a logo that fails is removed and the letter stays) */
     const markOf = (K, r, size) =>
       O01LOGO(
         K,

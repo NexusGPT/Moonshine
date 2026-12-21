@@ -2,7 +2,7 @@
    inside a need) gets two ways: "Best matches" (the measured model: POST /api/v3/copy/match, server/app/routes/v3/copy-match.mjs)
    and "Words" (today's text search of screen-searches.js, unchanged). screen-searches.js calls this file through a few seam lines
    (WIRING.md of the lane): load (the stored fields), the switch, the Run branch, the bar, the Match column, the order of the rows.
-   window.O01SO: hook(h), on(K, S), best(K, S), load(S, it), sw(K, S), run(K, S), bar(K, S), cols(K, S), order(K, S).
+   O01SO: hook(h), on(K, S), best(K, S), load(S, it), sw(K, S), run(K, S), bar(K, S), cols(K, S), order(K, S).
    The route's answer read: available, reason, building, retryAfterMs, indexed.people, indexed.withCv, total, people[] (the line of
    copy/people: id and what X.crm.toPerson reads; rank, hasCv, reasons). Nothing else is read. No vendor call, no AI call, no paid read.
    Kind: the switch "Candidates | On the bench" sends kind "candidate" | "consultant" (the route keeps people whose id starts "candidate:" or

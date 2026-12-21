@@ -1,16 +1,16 @@
 /* The words of the settings file for the screens: the two role names, the six stage names and the brand
    (product name, logo, colours). They come from the boot read (GET /api/v3/boot?with=app, part "app"; or
    GET /api/v3/boot/app when the start read did not carry it). The settings file gives the first words; the Team
-   screen's own words win where it keeps them (window.APPWORDS.setRoles).
+   screen's own words win where it keeps them (APPWORDS.setRoles).
 
-   window.APPWORDS
+   APPWORDS
      roles            { recruiter, lead }
      stages           the six stage names, in order
      role(key)        the name of a role: "recruiter" or "lead" (any other key: the recruiter's name)
      stage(i)         the name of stage i (0 to 5)
      setRoles(r)      the Team screen's words win: { recruiter?, lead? }
-   window.APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
-   window.APPSEARCH   { defaultPlace }: where a people search looks when neither it nor its need names a place (the settings'
+   APPBRAND    { name, logo, colour, accent, chart } (logo: an address of the picture, or null)
+   APPSEARCH   { defaultPlace }: where a people search looks when neither it nor its need names a place (the settings'
                       search.defaultPlace); "" when the settings name none, or with no session: such a search looks everywhere
    With no answer at all (the server is not reached), the words of the product itself: Moonshine, Recruiter,
    Team lead and the six stage names below. */

@@ -1,4 +1,4 @@
-/* They plug into window.O01CLIENT (screen-client.js). consistent with the rest of UI"; "performance is important".
+/* They plug into O01CLIENT (screen-client.js). consistent with the rest of UI"; "performance is important".
    Teams: one card per team of the answer, its contacts, its numbers, and the criteria and weights of the team's newest need in Moonshine (named); no weight for a team with no need.
    Contacts: the table, chips, the "decides" mark (ctx.doc().decides, one document with the frame's right card); "Add" says that writing to CRM is not on yet.
    Notes: CRM's notes (the client's activity of type Note) and Moonshine's own, each signed; a new note is kept in Moonshine (ctx.doc().notes), never sent to CRM.

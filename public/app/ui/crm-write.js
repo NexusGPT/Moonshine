@@ -1,7 +1,7 @@
 /* The "Add to CRM" side panel: what Moonshine will write to CRM, read before anything is written (board 15-crm-write, drawing A1
    "Read first"; the other states drawn in alternative A, built here in the A1 look). Styles: lane-crm-write.css, classes bwp-.
 
-   Opens only on a recruiter's action: window.AppCrmWrite.open(person, opts), or a click on an element carrying data-crm-write
+   Opens only on a recruiter's action: AppCrmWrite.open(person, opts), or a click on an element carrying data-crm-write
    (its value is the kind: "candidate", "note" or "state"; data-crm-person="<index in People>" names the person, else the person of
    the open person page). It never opens by itself and sends nothing on open but one read: GET /api/v3/crm/write. One click sends exactly one
    POST /api/v3/crm/write { kind, person, fields, leftOut }; a field left out is in leftOut and never in fields.
