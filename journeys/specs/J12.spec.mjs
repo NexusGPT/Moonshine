@@ -102,6 +102,13 @@ const LOC = {
   ],
   needTabPeople: ["css", '[data-s-tab="people"]', "screen-need.js:236|data-s-tab", "need", true],
   peopleBack: ["css", '[data-go="o01-need"]', 'screen-criteria.js:789|data-go="o01-need"', "criteria-list", true],
+  toCheck: [
+    "text",
+    "Must-have to check",
+    "screen-need.js:2533|Must-have to check",
+    "need-people",
+    true
+  ],
   rowRing: [
     "css",
     ".o01tb.ppl [data-t-row] .ring b",
@@ -122,7 +129,7 @@ const R1OWN = { n: "Ilse Marvent", i: "IM", me: true };
 const WHAT = "Has built data pipelines that ran in production (invented definition)";
 
 /* What the stand-in finds for each of the ten people, criterion by criterion in the order the page sends them (the two must-haves, the
-   three scored ones, then a criterion added): P02 fits best but fails the first must-have, the others go down from P01 to P10. */
+   three scored ones, then a criterion added): P02 fits best but fails the first must-have, P08 leaves the second one open, the others go down from P01 to P10. */
 const FOUND = [
   ["met", "met", "met", "met", "met", "met"],
   ["not met", "met", "met", "met", "met", "met"],
@@ -131,7 +138,7 @@ const FOUND = [
   ["met", "met", "likely", "likely", "likely", "met"],
   ["met", "met", "likely", "likely", "not met", "met"],
   ["met", "met", "likely", "not met", "not met", "met"],
-  ["met", "met", "not met", "likely", "not met", "met"],
+  ["met", "not stated", "not met", "likely", "not met", "met"],
   ["met", "met", "not met", "not met", "likely", "met"],
   ["met", "met", "not met", "not met", "not met", "met"]
 ];
@@ -153,7 +160,11 @@ function judge(input) {
   const i = FOUND.findIndex((_, k) => input.profileLines.some(l => l.includes(markOf(k)))),
     line = input.profileLines.find(l => l.includes(markOf(i)));
   return {
-    marks: input.criteria.map((c, k) => ({ criterionId: c.id, status: FOUND[i][k], profileLine: line })),
+    marks: input.criteria.map((c, k) => ({
+      criterionId: c.id,
+      status: FOUND[i][k],
+      profileLine: FOUND[i][k] === "not stated" ? null : line
+    })),
     traits: [],
     factorMarks: FACTORS.map(factor => ({ factor, mark: null, basisLine: null })),
     reasonLine: "Invented reason."
@@ -443,7 +454,8 @@ test("J12: Set the criteria of a need", async ({ page, app, ids, plant, repoCopy
     await L("needTabPeople").click();
     await expect(L("rowRing"), m).toHaveCount(10);
     expect(asked(), m + " (each person asked once)").toBe(10);
-    expect((await ranking()).join(" "), m).toBe("1 3 4 5 6 7 8 9 10 2");
+    expect((await ranking()).join(" "), m).toBe("1 3 4 5 6 7 9 10 8 2");
+    await expect(L("toCheck"), m).toHaveCount(1);
   });
 
   await step("J12#9", async () => {

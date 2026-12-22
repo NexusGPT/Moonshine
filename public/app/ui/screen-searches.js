@@ -3424,21 +3424,16 @@ export function start() {
     /* Such a person sits in one folded group at the bottom, greyed, with no rank and a grey ring. */
     const askLine = (K, i) =>
       `<span class="o01sr-ask" data-ask-add>Fails a must-have. Add anyway?<button class="o01lk" data-sr-add-yes="${i}">Add anyway</button><button class="o01lk" data-sr-add-no>Cancel</button></span>`;
-    const isOut = (K, p) => {
-      if (p && p.lite && p.vendor === "renidly") return false;
+    /* The order before the score: 0 every must-have is met, 1 one is to check, 2 one is failed */
+    const mustRankOf = (K, p) => {
+      if (p && p.lite && p.vendor === "renidly") return 0;
       if (p && RDH.has(p))
-        return false; /* renidly-full F2: a person read during a round still going stays in its place until the end */
+        return 0; /* renidly-full F2: a person read during a round still going stays in its place until the end */
       const X = data(K);
-      return (
-        !!X.critOK() &&
-        (X.model.outOf
-          ? X.model.outOf(p)
-          : X.model.musts.some(c => {
-              const r = X.model.read(p, c);
-              return r.status === "not_met";
-            }))
-      );
-    }; /* Part C: outOf keeps the answer per person (data.js) */
+      return X.critOK() ? X.model.mustRank(p) : 0;
+    };
+    /** @param {object} K @param {object} p */
+    const isOut = (K, p) => mustRankOf(K, p) === 2;
     /* Add to the need: a person of Moonshine still "To review" becomes kept in the need (K.D, saved as "data"), so the need and its pipeline show it.
      A person further on (contacted, replied) keeps the stage. A person from People Data Labs stays on this screen only. */
     const keepInNeed = K => {
@@ -3854,7 +3849,7 @@ export function start() {
         (x, y) =>
           (dnc(K, x) ? 1 : 0) - (dnc(K, y) ? 1 : 0) ||
           (nm(x) ? 1 : 0) - (nm(y) ? 1 : 0) /* search-keep K7 */ ||
-          (isOut(K, x) ? 1 : 0) - (isOut(K, y) ? 1 : 0) ||
+          mustRankOf(K, x) - mustRankOf(K, y) ||
           (od(y) ? 1 : 0) - (od(x) ? 1 : 0) ||
           (() => {
             const u = f(x),

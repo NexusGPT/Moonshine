@@ -1,0 +1,100 @@
+{
+  "note": "Work described in other words is likely, never silence: planning the rota, briefing and reviewing twelve pickers is leading a team",
+  "input": {
+    "asOf": "2026-12-22",
+    "needTitle": "Warehouse team lead",
+    "criteria": [
+      {
+        "id": "c1",
+        "text": "At least 2 years leading a team",
+        "priority": "must-have",
+        "factor": "experience"
+      },
+      {
+        "id": "c2",
+        "text": "Forklift licence",
+        "priority": "must-have",
+        "factor": "certifications"
+      },
+      {
+        "id": "c3",
+        "text": "Runs stock counts",
+        "priority": "nice-to-have",
+        "factor": null
+      }
+    ],
+    "profileLines": [
+      "headline: Shift coordinator",
+      "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter",
+      "certification: Reach truck and forklift licence, 2022"
+    ]
+  },
+  "expected": {
+    "marks": [
+      {
+        "criterionId": "c1",
+        "status": "likely",
+        "profileLine": "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter"
+      },
+      {
+        "criterionId": "c2",
+        "status": "met",
+        "profileLine": "certification: Reach truck and forklift licence, 2022"
+      },
+      {
+        "criterionId": "c3",
+        "status": "likely",
+        "profileLine": "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter"
+      }
+    ],
+    "traits": [
+      {
+        "trait": "Briefs and reviews staff",
+        "basisLine": "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter"
+      }
+    ],
+    "factorMarks": [
+      {
+        "factor": "experience",
+        "mark": 4,
+        "basisLine": "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter"
+      },
+      {
+        "factor": "studies",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "languages",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "location",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "certifications",
+        "mark": 4,
+        "basisLine": "certification: Reach truck and forklift licence, 2022"
+      },
+      {
+        "factor": "sector",
+        "mark": null,
+        "basisLine": null
+      },
+      {
+        "factor": "seniority",
+        "mark": 2,
+        "basisLine": "experience: Shift coordinator, Brivane, 2021-04 to present: industry Logistics: Plans the rota of twelve pickers, briefs them each morning and holds their yearly reviews; checks the shelves against the system every quarter"
+      },
+      {
+        "factor": "availability",
+        "mark": null,
+        "basisLine": null
+      }
+    ],
+    "reasonLine": "5 years planning rota and reviews for twelve pickers; reach truck and forklift licence 2022."
+  }
+}

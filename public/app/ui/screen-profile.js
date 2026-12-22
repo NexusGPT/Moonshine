@@ -1680,8 +1680,8 @@ export function start() {
       /* one must-have */
       const must = c => {
         const r = M.read(p, c),
-          hw = saidOf(r),
           nj = !!r.pending,
+          hw = !nj && r.status === "not_stated" ? "To check" : saidOf(r),
           v = nj ? H.EV.not_stated : H.EV[r.status] || H.EV.not_stated,
           out = !nj && r.status === "not_met" && r.sure >= 0.8,
           on = !!ST.must[c.id];

@@ -13,7 +13,7 @@ import { O01SEQSAMPLE } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
-import { NOAI, UNREAD, profileReader, verdictOf } from "./verdicts.js";
+import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.js";
 
 export let O01CLOCK,
   O01CO,
@@ -1164,7 +1164,7 @@ export function start() {
         }, 0);
       WAIT.add(p);
     };
-    const gateOf = p => !!p && musts.some(c => verdict(p, c)?.status === "not_met");
+    const rankOfMusts = p => (p ? mustRank(musts.map(c => verdict(p, c)?.status)) : 0);
     const READ = { met: 10, probable: 7, not_stated: null, not_met: 0 };
     const read = (p, c) => {
       const e = verdict(p, c);
@@ -1214,8 +1214,7 @@ export function start() {
       score,
       apply,
       /* the decision for one person: sets and returns the score; the musts are read with model.read(p, c) */
-      gateOf,
-      outOf: gateOf,
+      mustRank: rankOfMusts,
       decide: p => {
         p.score = score(p);
         p.gate = musts.every(c => read(p, c).status !== "not_met");

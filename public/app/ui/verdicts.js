@@ -148,6 +148,10 @@ const SAID = { met: "Met", probable: "Likely", not_stated: "Not stated", not_met
     @param {{ status: Status, pending?: boolean }} r */
 export const saidOf = r => (r.pending ? "Not read yet" : SAID[r.status]);
 
+/** Where a person stands on the must-haves: 0 none is open, 1 one is to check (the profile does not say), 2 one is failed.
+    @param {Array<Status | undefined>} musts */
+export const mustRank = musts => (musts.includes("not_met") ? 2 : musts.includes("not_stated") ? 1 : 0);
+
 /** A name for a criterion typed as a sentence: its first words. The sentence itself stays the description the AI reads. @param {string} text */
 export const nameOf = text => {
   const w = String(text).split(/[,.;]/)[0].trim().split(/\s+/).slice(0, 5).join(" ");

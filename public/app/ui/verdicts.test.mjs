@@ -1,7 +1,7 @@
 /* The AI's verdicts on a person (public/app/ui/verdicts.js). Invented data only. Run: node --test public/app/ui/verdicts.test.mjs */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { profileReader, signature, verdictOf, verdictsFrom } from "./verdicts.js";
+import { mustRank, profileReader, signature, verdictOf, verdictsFrom } from "./verdicts.js";
 
 const CRIT = [
   { id: "n1", name: "Fluent English", must: true },
@@ -93,4 +93,12 @@ test("at most four people are read at once, and one failure leaves the others re
     people.filter(p => !verdictOf(p, NEED.key, CRIT, "n1")).map(p => p.id),
     ["p3"]
   );
+});
+
+test("a must-have the profile does not state comes after the met ones and before a failed one", () => {
+  assert.equal(mustRank([]), 0);
+  assert.equal(mustRank([undefined]), 0, "not read yet: nothing to say");
+  assert.equal(mustRank(["met", "probable"]), 0);
+  assert.equal(mustRank(["met", "not_stated"]), 1);
+  assert.equal(mustRank(["not_stated", "not_met"]), 2);
 });

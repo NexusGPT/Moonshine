@@ -2263,25 +2263,18 @@ export function start() {
     /* On the need table the row shows the
      label beside the score, is greyed, ranks and sorts by score after every person who passes; the funnel counts are unchanged. */
     const GATE_WORD = "Fails a must-have";
-    const failsGate = (K, p) => {
-      if (!K || !p) return false;
-      const X = data(K);
-      if (X.scoreOf(p) == null) return false;
-      return X.model.gateOf
-        ? X.model.gateOf(p)
-        : X.model.crit.some(c => c.must && X.model.read(p, c).status === "not_met");
-    }; /* Part C Step 0: X.model.gateOf keeps the answer per person (data.js) */
-    const gateTip = (K, p) => {
-      const X = data(K);
-      return (
-        "Out of the list: fails a must-have (" +
-        X.model.crit
-          .filter(c => c.must && X.model.read(p, c).status === "not_met")
-          .map(c => c.name)
-          .join(", ") +
-        ")"
-      );
-    }; /* wording of v3-searches, 14:52 */
+    /* 0 every must-have is met, 1 one is to check, 2 one is failed: the order of the people before their score */
+    const mustRankOf = (K, p) => (K && p && data(K).scoreOf(p) != null ? data(K).model.mustRank(p) : 0);
+    /** @param {object} K @param {object} p */
+    const failsGate = (K, p) => mustRankOf(K, p) === 2;
+    /** The must-haves with this status, by name. @param {object} K @param {object} p @param {string} status */
+    const mustsOf = (K, p, status) => {
+      const { musts, read } = data(K).model;
+      return musts
+        .filter(c => read(p, c).status === status)
+        .map(c => c.name)
+        .join(", ");
+    };
     /* data.js sends "app:readings" { id } when a judged answer is saved on a person: redraw that person's line only (score, criterion
      cells, the class of a person who fails a must-have) and the panel of that person, keeping scroll, sort and any open menu.
      When the new score moves the person in the current order, the table is redrawn quietly (scroll and sort kept). */
@@ -2373,7 +2366,7 @@ export function start() {
         r = mm.filter(p => !skipOf(K, p));
       const fg = new Map();
       if (ok) {
-        r.forEach(p => fg.set(p, failsGate(K, p) ? 1 : 0));
+        r.forEach(p => fg.set(p, mustRankOf(K, p)));
         r.sort((a, b) => fg.get(a) - fg.get(b) || b.score - a.score);
       }
       const pos = new Map(r.map((p, i) => [p, i])),
@@ -2537,7 +2530,7 @@ export function start() {
           t: "num",
           v: p => X.scoreOf(p),
           td: p =>
-            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="${K.esc(gateTip(K, p))}">${GATE_WORD}</span>` : ""}`
+            `${X.ringOf(p, 30)}${failsGate(K, p) ? `<span class="pill t-bad o01gate" data-tip="Out of the list: fails a must-have (${K.esc(mustsOf(K, p, "not_met"))})">${GATE_WORD}</span>` : mustRankOf(K, p) === 1 ? `<span class="pill t-soft o01gate" data-tip="The profile does not say: ${K.esc(mustsOf(K, p, "not_stated"))}">Must-have to check</span>` : ""}`
         },
         ...crit,
         {
@@ -2777,12 +2770,12 @@ export function start() {
         const K = APP,
           X = data(K);
         if (!critOkN(X)) return 0;
-        const g = (failsGate(K, a) ? 1 : 0) - (failsGate(K, b) ? 1 : 0);
+        const g = mustRankOf(K, a) - mustRankOf(K, b);
         return g || b.score - a.score;
       },
       /* 4 Dec 14:47, lead: a person who fails a must-have comes after every person who passes in any sort by score, and in the rank */
       always: p => !!skipOf(APP, p),
-      last: { col: "score", is: p => !!skipOf(APP, p) || failsGate(APP, p) },
+      last: { col: "score", is: p => (skipOf(APP, p) ? 3 : mustRankOf(APP, p)) },
       rowCls: p => {
         const K = APP;
         return skipOf(K, p)

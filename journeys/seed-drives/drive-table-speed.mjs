@@ -483,7 +483,7 @@ if (PART !== "H" && (!PART || PART === "I")) {
         P.map(p => [
           p.id,
           M.score(p),
-          M.gateOf(p),
+          M.mustRank(p),
           M.outOf(p),
           C.map(c => {
             const x = M.read(p, c);
