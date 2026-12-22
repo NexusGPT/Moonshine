@@ -1,5 +1,6 @@
 /* Moonshine, the full product. Where each screen lives.
    A screen not listed here is drawn inside app.js (home, people) or not drawn yet. */
+/** @type {{ [view: string]: string }} */
 export let ROUTES;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */

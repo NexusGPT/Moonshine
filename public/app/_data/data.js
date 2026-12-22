@@ -1,5 +1,6 @@
 import { shared } from "../ui/shared.js";
 
+/** @type {number} */
 export let DATA_VERSION;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */

@@ -4,7 +4,7 @@
  * @typedef {{ cols: string, rows: string, areas: string[], mods: string[] }} AltHome
  * @typedef {{ id: string, name: string, nav: string, ai: string, table: string, fields: string[], home: AltHome,
  *   dense?: boolean, group?: string, tview?: string, side?: { needs?: boolean, accounts?: boolean, search?: boolean }, scoreStyle?: string,
- *   kpiSkip?: string[], filtersPanel?: boolean, dash?: boolean, hero?: boolean }} Alt
+ *   kpiSkip?: string[], filtersPanel?: boolean, dash?: boolean, hero?: boolean, darkNav?: boolean }} Alt
  * @typedef {Counts & { need: string, client: string, closes: string, state?: string }} TeamNeed
  * @typedef {TeamNeed & { owners: number[] }} TeamExtra
  * @typedef {TeamNeed & { team: string, own: Member[] }} TeamOther

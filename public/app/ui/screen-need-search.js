@@ -8,17 +8,30 @@
        entry point: O01SRHOST (on while hosted: the address stays the need's; open(): the next drawing picks the search the address names).
    The address: the need page keeps view=o01-need and tab=searches; an open search adds s=<its place in the list of searches> (a reload reopens it).
    Step 1 is not in the address. O01NSX, used by screen-need.js (searchesHTML, mountSearches, esc). */
-/** @import { App, Needs } from "../../../src/screen-types.ts" */
+/** @import { App, Need, Needs, Search } from "../../../src/screen-types.ts" */
+/** @typedef {{ s1: string | null, st1: string, way: string | null, auto: boolean, shown: number | null, focus: string | null, top: number | null }} HostState */
+/** @typedef {{ K: App, X: Needs, n: Need, key: string, list: () => Search[], panel: () => HTMLElement | null, repaint: (anim?: boolean) => void, fold: (v: boolean) => void }} NeedHandles */
+/** @typedef {{ at: number, s: Search }} OpenSearch */
 import { O01SEARCHFOR } from "./screen.js";
 import { O01SRHOST } from "./screen-searches.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { near, one, oneOf } from "./dom.js";
 
+/**
+ * @type {{
+ *   openOf: (X: Needs, list: Search[]) => OpenSearch | null, s1On: (key: string) => boolean,
+ *   openHTML: (K: App, o: OpenSearch, count: number) => string, s1HTML: (K: App, head: (inner: string) => string) => string,
+ *   wayHTML: (K: App) => string, fold: () => boolean, mount: (ctx: NeedHandles) => void, run: (text: string) => boolean,
+ *   open: (at: number) => void, esc: (K: App) => boolean, enter: () => void, keepTop: () => void, putTop: () => void, _H: HostState
+ * }}
+ */
 export let O01NSX;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
+    /** @type {HostState} */
     const H = { s1: null, st1: "loaded", way: null, auto: false, shown: null, focus: null, top: null };
     const SC = (/** @type {string} */ id) => (shared.SCREENS || {})[id];
     const SF = () => O01SEARCHFOR || null;
@@ -26,7 +39,7 @@ export function start() {
     const EASE = "cubic-bezier(.2,.8,.2,1)";
     const still = () =>
       document.documentElement.classList.contains("still") ||
-      !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     const NSTATES = new Set([
       "loaded",
       "file",
@@ -43,6 +56,7 @@ export function start() {
       "m-lang",
       "m-live"
     ]);
+    /** @type {NeedHandles | null} */
     let CTX =
       null; /* the need page's handles, given at each mount of the tab: { K, X, n, key, root, repaint(), fold(v), count() } */
 
@@ -51,7 +65,7 @@ export function start() {
       const v = new URLSearchParams(location.search).get("s");
       return v != null && /^\d+$/.test(v) ? +v : null;
     };
-    const setS = at => {
+    const setS = (/** @type {number | null} */ at) => {
       try {
         const u = new URL(location.href);
         if (at == null) u.searchParams.delete("s");
@@ -65,7 +79,7 @@ export function start() {
       }
     };
     /* the open search of this need: the one the address names, when it is one of this need's searches */
-    const openOf = (/** @type {Needs} */ X, list) => {
+    const openOf = (/** @type {Needs} */ X, /** @type {Search[]} */ list) => {
       const at = sOf();
       if (at == null) return null;
       const s = X.searches[at];
@@ -76,7 +90,7 @@ export function start() {
     const KS = (/** @type {App} */ K) =>
       Object.assign(Object.create(K), {
         state: () => H.st1,
-        setState: s => {
+        setState: (/** @type {string} */ s) => {
           if (!NSTATES.has(s)) return; /* "one" after go(o01-searches): the search is already open in the tab */
           if (s === "loaded" && H.way) {
             H.way = null;
@@ -92,7 +106,7 @@ export function start() {
         },
         redraw: () => paintS(K),
         arg: () => null,
-        go: (v, tab, arg) => {
+        go: (/** @type {string} */ v, /** @type {string | null} */ tab, /** @type {string} */ arg) => {
           const at = v === "o01-searches" ? (String(arg || "").match(/(?:^|&)s=(\d+)/) || [])[1] : null;
           if (at != null && CTX) return openSearch(+at);
           return K.go(v, tab, arg);
@@ -103,20 +117,20 @@ export function start() {
           H.st1 = "loaded";
           const w = document.querySelector("#view [data-nsx-hostw]");
           if (w) w.innerHTML = "";
-          const ta = document.querySelector('#view [data-tp="searches"] [data-s-sq]');
+          const ta = one(document, '#view [data-tp="searches"] [data-s-sq]');
           if (ta) ta.focus({ preventScroll: true });
         }
       });
     const KR = (/** @type {App} */ K) =>
       Object.assign(Object.create(K), {
         state: () => "one",
-        setState: s => {
+        setState: (/** @type {string} */ s) => {
           if (s === "loaded") return closeSearch();
           paintR(K);
         },
         redraw: () => paintR(K),
-        arg: n => (n === "state" ? "one" : null),
-        go: (v, tab, arg) => {
+        arg: (/** @type {string} */ n) => (n === "state" ? "one" : null),
+        go: (/** @type {string} */ v, /** @type {string | null} */ tab, /** @type {string} */ arg) => {
           const at = v === "o01-searches" ? (String(arg || "").match(/(?:^|&)s=(\d+)/) || [])[1] : null;
           if (at != null && CTX) return openSearch(+at);
           return K.go(v, tab, arg);
@@ -142,29 +156,30 @@ export function start() {
         if (h) h.on = false;
       }
     }
-    function mountNew(/** @type {App} */ K, el) {
+    function mountNew(/** @type {App} */ K, /** @type {HTMLElement | null} */ el) {
       const sc = SC("o01-search"),
-        r = el && el.querySelector(".o01nsx-in");
+        r = el && one(el, ".o01nsx-in");
       if (!sc || !r) return;
-      sc.mount(r, KS(K), H.st1);
+      sc.mount?.(r, KS(K), H.st1);
     }
-    function mountSearch(/** @type {App} */ K, el) {
+    function mountSearch(/** @type {App} */ K, /** @type {HTMLElement | null} */ el) {
       const sc = SC("o01-searches"),
         h = SRH(),
-        r = el && el.querySelector(".o01nsx-in");
+        r = el && one(el, ".o01nsx-in");
       if (!sc || !r) return;
       if (h) h.on = true;
       try {
-        sc.mount(r, KR(K));
+        sc.mount?.(r, KR(K));
       } finally {
         if (h) h.on = false;
       }
     }
     /* a redraw asked by New search inside the tab: only its host is drawn again (the box grows from its old height to its new one) */
     function paintS(/** @type {App} */ K) {
-      const el = document.querySelector("#view [data-nsx-host1],#view [data-nsx-hostw]");
+      const el = one(document, "#view [data-nsx-host1],#view [data-nsx-hostw]");
       if (!el) return;
-      const card = el.closest("[data-nsx-s1]"),
+      const c0 = el.closest("[data-nsx-s1]"),
+        card = c0 instanceof HTMLElement ? c0 : null,
         h0 = card ? card.offsetHeight : 0;
       const html = newSearchInner(K, H.st1);
       el.innerHTML = html;
@@ -175,7 +190,7 @@ export function start() {
       focusStep();
     }
     function paintR(/** @type {App} */ K) {
-      const el = document.querySelector("#view [data-nsx-host2]");
+      const el = one(document, "#view [data-nsx-host2]");
       if (!el) return;
       const html = searchInner(K);
       el.innerHTML = html;
@@ -183,7 +198,7 @@ export function start() {
       mountSearch(K, el);
       focusStep();
     }
-    const grow = (/** @type {Element | null} */ card, h0) => {
+    const grow = (/** @type {HTMLElement | null} */ card, /** @type {number} */ h0) => {
       if (!card || !h0 || still() || !card.animate) return;
       const h1 = card.offsetHeight;
       if (Math.abs(h1 - h0) < 4) return;
@@ -201,8 +216,8 @@ export function start() {
       if (!f) return;
       const el =
         f === "read"
-          ? document.querySelector("#view [data-nsx-s1] [data-s-sent]")
-          : document.querySelector("#view [data-nsx-open] .o01sr-hd2 h1");
+          ? one(document, "#view [data-nsx-s1] [data-s-sent]")
+          : one(document, "#view [data-nsx-open] .o01sr-hd2 h1");
       if (!el) return;
       H.focus = null;
       el.setAttribute("tabindex", "-1");
@@ -210,13 +225,13 @@ export function start() {
     }
 
     /* the card of step 1: the need's card, its head with Full screen, and New search's own box in its read state */
-    const s1HTML = (/** @type {App} */ K, head) =>
+    const s1HTML = (/** @type {App} */ K, /** @type {(inner: string) => string} */ head) =>
       `<section class="card o01nt-sx o01nsx-s1" data-nsx-s1>${head(`<button type="button" class="btn xs o01nsx-fs" data-nsx-full data-tip="Open this reading on the New search screen">${K.ic("maximize-2")}Full screen</button>`)}<div class="o01nsx-host o01nsx-h1" data-nsx-host1>${newSearchInner(K, "loaded")}</div></section>`;
     /* a start window over the need: New search drawn in that way's state; only its window shows (lifted to the top layer by shell.js, one backdrop) */
     const wayHTML = (/** @type {App} */ K) =>
       `<div class="o01nsx-host o01nsx-hw ${H.auto ? "auto" : ""}" data-nsx-hostw>${H.way ? newSearchInner(K, H.st1) : ""}</div>`;
     /* step 2: the link back and Full screen, then the page of the search as it is today */
-    function openHTML(/** @type {App} */ K, o, count) {
+    function openHTML(/** @type {App} */ K, /** @type {OpenSearch} */ o, /** @type {number} */ count) {
       const h = SRH();
       if (H.shown !== o.at) {
         H.shown = o.at;
@@ -227,7 +242,7 @@ export function start() {
     }
 
     /* ---- the moves ---- */
-    function startRead(text) {
+    function startRead(/** @type {string} */ text) {
       const C = CTX,
         f = SF();
       if (!C || !f || !f.host) return false;
@@ -249,14 +264,14 @@ export function start() {
       return press(".o01nsx-hw .o01sheet [data-s-run]");
     } /* the need's own criteria: Select manually's Run search, its window never shown */
     const press = (/** @type {string} */ sel) => {
-      const b = document.querySelector("#view " + sel);
-      if (b && !b.disabled) {
+      const b = one(document, "#view " + sel);
+      if (b instanceof HTMLButtonElement && !b.disabled) {
         b.click();
         return true;
       }
       return false;
     };
-    function openWay(w) {
+    function openWay(/** @type {string} */ w) {
       const C = CTX;
       if (!C) return;
       const f = SF();
@@ -273,14 +288,14 @@ export function start() {
       H.st1 = "loaded";
       if (CTX) {
         CTX.repaint();
-        const ta = document.querySelector('#view [data-tp="searches"] [data-s-sq]');
+        const ta = oneOf(document, '#view [data-tp="searches"] [data-s-sq]', HTMLTextAreaElement);
         if (ta) {
           ta.focus({ preventScroll: true });
           ta.setSelectionRange(ta.value.length, ta.value.length);
         }
       }
     }
-    function openSearch(at) {
+    function openSearch(/** @type {number} */ at) {
       const C = CTX;
       if (!C) return;
       const f = SF();
@@ -302,7 +317,7 @@ export function start() {
       if (!C) return;
       C.fold(false);
       C.repaint(true);
-      const b = document.querySelector('#view [data-tp="searches"] [data-s-runsearch]');
+      const b = one(document, '#view [data-tp="searches"] [data-s-runsearch]');
       if (b) b.focus({ preventScroll: true });
     }
     function full() {
@@ -316,7 +331,7 @@ export function start() {
     document.addEventListener(
       "click",
       e => {
-        const b = e.target.closest && e.target.closest("[data-nsx-back]");
+        const b = near(e, "[data-nsx-back]");
         if (!b) return;
         e.preventDefault();
         e.stopPropagation();
@@ -335,20 +350,20 @@ export function start() {
       openHTML,
       s1HTML,
       wayHTML,
-      fold: X => sOf() != null,
+      fold: () => sOf() != null,
       /* the need page's mount of the tab: the handles, then the hosted screens' own mounts */
       mount(ctx) {
         CTX = ctx;
         const K = ctx.K,
           p = ctx.panel();
         if (!p) return;
-        const w = p.querySelector("[data-nsx-hostw]");
+        const w = one(p, "[data-nsx-hostw]");
         if (w && H.way) {
           mountNew(K, w);
         }
-        const h1 = p.querySelector("[data-nsx-host1]");
+        const h1 = one(p, "[data-nsx-host1]");
         if (h1) mountNew(K, h1);
-        const h2 = p.querySelector("[data-nsx-host2]");
+        const h2 = one(p, "[data-nsx-host2]");
         if (h2) mountSearch(K, h2);
         if (H.s1 && H.s1 !== ctx.key) H.s1 = null; /* another need: its own typing state */
         if (p.__nsx) return focusStep();
@@ -356,7 +371,7 @@ export function start() {
         p.addEventListener(
           "click",
           e => {
-            const t = e.target.closest("[data-nsx-list],[data-nsx-full],[data-nsx-s1] [data-s-edit],[data-nsx-way]");
+            const t = near(e, "[data-nsx-list],[data-nsx-full],[data-nsx-s1] [data-s-edit],[data-nsx-way]");
             if (!t || !p.contains(t)) return;
             if (t.matches("[data-s-edit]")) {
               e.preventDefault();
@@ -367,7 +382,7 @@ export function start() {
             e.stopPropagation();
             if (t.matches("[data-nsx-list]")) return closeSearch();
             if (t.matches("[data-nsx-full]")) return full();
-            if (t.matches("[data-nsx-way]")) return openWay(t.dataset.nsxWay);
+            if (t.matches("[data-nsx-way]")) return openWay(t.dataset.nsxWay ?? "");
           },
           true
         );

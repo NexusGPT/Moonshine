@@ -14,7 +14,7 @@
    are not in that document (a stored document stays under 1 MB): each file is cut into pieces of 600 000 characters kept under
    "needdoc-f.<need id>.<file id>.<n>". Sample mode (nostore=1) keeps everything in memory and writes nothing.
    Motion: transform and opacity only, one easing, nothing re-animates on a redraw (only the element that changed plays). */
-/** @import { App, Criterion, Need, Needs } from "../../../src/screen-types.ts" */
+/** @import { App, Criterion, Need, Needs, ReadNeedAnswer } from "../../../src/screen-types.ts" */
 /** @typedef {{ x: string, s: number, o: number }} DocLine one line of a job text: the line, the paragraph it came from, where it starts in it */
 /** @typedef {{ x: string, m: string, s: number, o: number }} DocItem one entry of a list found in a job text (m: its mark) */
 /** @typedef {{ k: "title" | "intro" | "p", x: string, s: number, o: number } | { k: "list", items: DocItem[] }} DocShape */
@@ -32,10 +32,10 @@
  * }} DocNote */
 /** @typedef {{
  *   id: string, name: string, kind: string, size: number, mime?: string, n?: number, at?: string, by?: string, ready?: boolean,
- *   read?: () => Promise<Uint8Array>
+ *   read?: () => Promise<Uint8Array<ArrayBuffer>>
  * }} DocFile */
 /** @typedef {{ blocks: DocBlock[], notes: DocNote[], files: DocFile[], start?: string }} Doc the document of one need, as stored */
-/** @typedef {{ [key: string]: unknown }} Detail what an onChange call carries */
+/** @typedef {{ [key: string]: unknown; slot?: Element | null; way?: string }} Detail what an onChange call carries */
 /** @typedef {{
  *   K?: App, X: Needs | null, need: Partial<Need>, readOnly?: boolean, onChange?: (kind: string, detail?: Detail) => void,
  *   viewerOnly?: { files: DocFile[], slot: HTMLElement | null }, jobNote?: () => string, noCriteria?: () => boolean
@@ -409,7 +409,7 @@ export function start() {
     const mem = new Map(),
       /** @type {Map<string, Set<NeedInst>>} */
       mounted = new Map(),
-      /** @type {Map<string, Uint8Array>} */
+      /** @type {Map<string, Uint8Array<ArrayBuffer>>} */
       bytesC = new Map(),
       /** @type {Map<string, string>} */
       saveMark = new Map(),
@@ -1466,8 +1466,8 @@ export function start() {
         else if (b.t === "file") fillFile(r, b);
         else if (b.t === "rec") fillRec(r, b);
         else if (b.t === "job") fillJob(r, b);
-        else if (b.t === "crit") fillCrit(r, b);
-        else if (b.t === "notes") fillNotes(r, b);
+        else if (b.t === "crit") fillCrit(r);
+        else if (b.t === "notes") fillNotes(r);
         return r;
       }
       function renumber() {
@@ -2830,7 +2830,7 @@ export function start() {
         } /* the need was closed while its Brief stayed open: the button goes */
         rd = "busy";
         redrawCrit();
-        /** @type {{ criteria?: AiCriterion[], sample?: boolean } | null} */
+        /** @type {ReadNeedAnswer | null} */
         let a = null;
         try {
           const answer = await ST.ai("read-need", { text: jobTxt() });
@@ -4944,7 +4944,10 @@ export function start() {
         [...sheet.childNodes].forEach(n => fr.doc.head.appendChild(fr.doc.adoptNode(n)));
         fr.doc.body.appendChild(fr.doc.adoptNode(doc));
         tame(fr.doc.body);
-        const secs = [...doc.querySelectorAll("section.ned-dx")],
+        /** @type {NodeListOf<HTMLElement>} */
+        const found =
+          doc.querySelectorAll("section.ned-dx"); /* in the frame now: no instanceof this window's HTMLElement */
+        const secs = [...found],
           pages = secs.map((el, i) => ({ n: i + 1, el }));
         pm.textContent = String(pages.length);
         const W = Math.max(1, ...secs.map(s => s.offsetWidth));

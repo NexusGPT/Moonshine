@@ -3,7 +3,7 @@
    REAL: need 0 (the need of data.js), its four criteria, its ten people.
    Sources of a search: the people search and the CRM. Earlier searches are always included.
    SAMPLE: every other need, every team of a client, every search, week figure, task, CRM record and filter value. */
-/** @import { App, EvaluationStatus, Need, Needs, Person, ScoreSettings } from "../../../src/screen-types.ts" */
+/** @import { App, CrmLine, Confirmation, FoundRecord, TeamGroup, TeamPerson, Counts, Criterion, CritSpec, EvaluationStatus, Need, Needs, Person, ScoreRead, ScoreSettings, Search, SearchField } from "../../../src/screen-types.ts" */
 import { DATA_VERSION } from "../_data/data.js";
 import { APPBOOT, AppStore } from "./store.js";
 import { APPSERVICE, APPWORDS } from "./words.js";
@@ -15,6 +15,7 @@ import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
 import { answerOf } from "./read-ahead.js";
 import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.js";
+import { qsa } from "./dom.js";
 
 /**
  * @typedef {{ mode: string, available: boolean, reason: string | null, unread?: boolean, part?: string }} ModeAnswer
@@ -24,6 +25,14 @@ import { NOAI, UNREAD, mustRank, profileReader, verdictOf } from "./verdicts.js"
  * @typedef {{ host(d: unknown): string, src(d: unknown): string, img(d: unknown, edge?: number): string, box(d: unknown): string }} CompanyIcon
  * @typedef {{ id: string, at: string, name: string }} KeptLogo
  * @typedef {{ find(id: unknown, name: unknown): KeptLogo | null, img(e: KeptLogo): string, attrs(id: unknown, name: unknown): string, url(e: KeptLogo): string, state(): string, size(): number }} KeptLogos
+ * @typedef {{ state?: string, kind?: string, q?: string, page?: number }} CrmQuery
+ * @typedef {{ id?: unknown, name?: unknown, ready?: unknown, real?: unknown, state?: unknown, people?: unknown, steps?: unknown }} SeqRow
+ * @typedef {{ id: string | number, firstName?: string | null, lastName?: string | null, role?: string | null, managerId?: string | number | null, team?: string | number | null, me?: boolean }} TeamLine
+ * @typedef {{ id: string | number, partnerId?: string | number | null, name?: string | null, members?: (string | number)[] }} TeamGroupLine
+ * @typedef {{ people?: TeamLine[], teams?: TeamGroupLine[], at?: string }} TeamAnswer
+ * @typedef {{ title?: string, company?: string, from?: string | number | null, to?: string | number | null, location?: string, description?: string }} CrmPosition
+ * @typedef {Partial<Omit<CrmLine, "languages" | "skills">> & { languages?: (string | { name?: string, level?: string })[], skills?: unknown[], positions?: CrmPosition[], education?: { degree?: string }[], summary?: string, years_total?: number | null, overdue?: boolean }} CrmPerson
+ * @typedef {{ title?: string, client?: { name?: string }, received?: string, id?: string | number, place?: string }} CrmRequestLine
  * @typedef {{ open(n: Need | null | undefined): boolean, shut(n: Need | null | undefined): boolean, label(n: Need | null | undefined): string, tone(n: Need | null | undefined): string }} NeedShut
  */
 /** @type {Clock} */
@@ -38,7 +47,7 @@ export let O01FOUNDRAWS;
 export let O01ICON;
 /** @type {KeptLogos} */
 export let O01KEPT;
-/** @type {(K: App, n: Need | null | undefined, size?: string) => string} */
+/** @type {(K: App, n: Pick<Need, "client" | "clientId" | "domain" | "tone"> | null | undefined, size?: string) => string} */
 export let O01LOGO;
 /** @type {ScoreSettings} */
 export let O01M;
@@ -50,7 +59,7 @@ export let O01MODE;
 export let O01NEEDSHUT;
 /** @type {SampleNeeds} */
 export let O01SAMPLEN;
-/** @type {(s: unknown) => unknown} */
+/** @type {(s: { name?: unknown } | string | null | undefined) => unknown} */
 export let O01SNAME;
 /** @type {Needs} */
 export let O01X;
@@ -75,7 +84,7 @@ export function start() {
     const ST = AppStore;
     if (!ST || ST.off) return { mode: "sample", available: false, reason: "store off" };
     const start = typeof ST.startStatus === "function" ? ST.startStatus() : 0;
-    /** @param {boolean} [unread] */
+    /** @param {unknown} available @param {string | null | undefined} reason @param {boolean} [unread] */
     const real = (available, reason, unread) => ({
       mode: "real",
       available: available === true,
@@ -101,7 +110,7 @@ export function start() {
       const j = B ? B.body : JSON.parse(x.responseText);
       return j && typeof j === "object" ? real(j.available, j.reason) : crm("the mode question gave no answer");
     } catch (e) {
-      return crm(String((e && e.message) || e));
+      return crm(String((e instanceof Error && e.message) || e));
     }
   })();
   /* REAL: the kit's team (TEAM) holds placeholder members, a team lead, other teams and week figures. Trimmed in place here, before the
@@ -114,7 +123,7 @@ export function start() {
    sample record a store kept from a real one. A sample need is a PAIR (its title AND its client, of the SAME sample need); the sample mode moves
    two needs to another client (O01, put()), so those two pairs are named too. pairs: "title|client" of the needs; crm: of the requests. */
   O01SAMPLEN = (() => {
-    const nm = s =>
+    const nm = (/** @type {unknown} */ s) =>
         String(s == null ? "" : s)
           .trim()
           .toLowerCase(),
@@ -122,13 +131,13 @@ export function start() {
       T = TEAM || {},
       C = (H && H.campaigns) || [];
     const L = [...C, ...(T.extra || []), ...(T.other || [])].filter(Boolean),
-      pk = (t, c) => nm(t) + "|" + nm(c),
+      pk = (/** @type {unknown} */ t, /** @type {unknown} */ c) => nm(t) + "|" + nm(c),
       c0 = C[0] || {},
-      ve = C.find(x => x && x.need === "Validation Engineer") || {};
+      ve = C.find(x => x && x.need === "Validation Engineer");
     const pairs = new Set([
       ...L.map(x => pk(x.need, x.client)),
       pk("Bid Manager", c0.client),
-      pk("HSE Advisor", ve.client)
+      pk("HSE Advisor", ve?.client)
     ]);
     const crm = new Set([
       pk(c0.need, c0.client),
@@ -167,10 +176,10 @@ export function start() {
     };
     if (shared.DATA) {
       if (!O01OWN()) shared.DATA.need = null;
-      shared.DATA.home = { ...(shared.DATA.home || {}), member: nm };
+      Object.assign(shared.DATA, { home: { ...(shared.DATA.home || {}), member: nm } });
     } /* no sample need: the AI panel names none */
   }
-  const O01INI = n =>
+  const O01INI = (/** @type {unknown} */ n) =>
     String(n || "")
       .split(/\s+/)
       .filter(Boolean)
@@ -211,16 +220,22 @@ export function start() {
     shared.DATA.people.forEach(p => {
       if (p && p.xf && p.id != null && (O01OWN() || p.pdl || p.src === "crm")) {
         const k = String(p.id);
-        if (!O01FOUNDRAWS.has(k)) O01FOUNDRAWS.set(k, []);
-        O01FOUNDRAWS.get(k).push(JSON.stringify(p));
+        let l = O01FOUNDRAWS.get(k);
+        if (!l) {
+          l = [];
+          O01FOUNDRAWS.set(k, l);
+        }
+        l.push(JSON.stringify(p));
       }
     });
   if (O01MODE.mode === "real" && shared.DATA && Array.isArray(shared.DATA.people))
     shared.DATA.people.forEach(p => {
       if (p && (p.xf || O01OWN()))
-        ["positions", "languages", "skills", "education", "evaluation", "to_check"].forEach(k => {
-          if (!Array.isArray(p[k])) p[k] = [];
-        });
+        /** @type {const} */ (["positions", "languages", "skills", "education", "evaluation", "to_check"]).forEach(
+          k => {
+            if (!Array.isArray(p[k])) Object.assign(p, { [k]: [] });
+          }
+        );
     });
   /* A people document of the database that a sample-mode page saved earlier still holds the built-in sample people (ids "sample-<n>"):
    in real mode they leave too; a stored person that is not an object leaves. */
@@ -247,7 +262,7 @@ export function start() {
       const now = new Date(),
         m = new Date(now);
       m.setHours(0, 0, 0, 0);
-      let t = new Date(now.getTime() - (+ago || 0) * 6e4);
+      let t = new Date(now.getTime() - (Number(ago) || 0) * 6e4);
       if (t < m) t = new Date(m.getTime() + (+rank || 0) * 6e4);
       return hm(t > now ? now : t);
     };
@@ -255,7 +270,7 @@ export function start() {
       const now = new Date(),
         e = new Date(now);
       e.setHours(23, 59, 0, 0);
-      const t = new Date(now.getTime() + (+ahead || 0) * 6e4);
+      const t = new Date(now.getTime() + (Number(ahead) || 0) * 6e4);
       return hm(t > e ? e : t);
     };
     return { todayAt, todayIn };
@@ -267,7 +282,8 @@ export function start() {
      A screen changes one of them in place, then calls X.save("<name>"), for example X.save("needs"). People live in K.D: X.save("data"). */
     const ST = AppStore,
       XV = "1." + (DATA_VERSION || 1),
-      keep = (/** @type {string} */ k, v) => ST.get("x." + k, v, XV);
+      /** @type {<T>(k: string, v: T) => T} */
+      keep = (k, v) => ST.get("x." + k, v, XV);
     const CT = [
       "Team North",
       "Team South",
@@ -296,7 +312,7 @@ export function start() {
      no list, the people written back as read at every save of "data" (SASIDE, added by the people list's toJSON), never deleted. */
     const sampleP = (/** @type {Person} */ p) =>
         !!p && /^sample-\d+$/.test(String(p.id)) && typeof p.roster === "string",
-      sampleN = n => !!n && n.seed === "sample";
+      sampleN = (/** @type {Need | null | undefined} */ n) => !!n && n.seed === "sample";
     let /** @type {boolean | null} */ otherCrm =
         null; /* asked once, only when a sample line is held: the settings' CRM connector (the app part of the start read of store.js, else GET /api/v3/boot/app, with the session) */
     const OTHERCRM = () => {
@@ -313,6 +329,7 @@ export function start() {
         })();
       return otherCrm;
     };
+    /** @type {Person[]} */
     const SASIDE = [];
     if (REAL && O01OWN() && K.P.some(sampleP) && OTHERCRM())
       for (let i = K.P.length - 1; i >= 0; i--) if (sampleP(K.P[i])) SASIDE.unshift(K.P.splice(i, 1)[0]);
@@ -324,8 +341,11 @@ export function start() {
           return [...this, ...SASIDE];
         }
       });
+    /** @type {Need[]} */
     let needs = (REAL ? [] : K.NEEDS()).map((n, i) => ({
       ...n,
+      i,
+      state: n.state ?? "",
       clientTeam: CT[i % CT.length],
       submitted: SUB[i] || 0,
       last_run: (r =>
@@ -397,12 +417,26 @@ export function start() {
      read by place still gives the record of that place, and a spread, Array.from, a Set, Math.max(...), for...of, join, entries, keys, values and at
      never meet a hidden place. A method that would read hidden places as undefined (toSorted, toReversed, toSpliced, with, sort, reverse on a
      derived list) works on the records that show. The stored list itself is never reordered or written by the view. */
-    const VMETH = new Set(["map", "slice", "concat", "filter", "flatMap", "flat", "fill", "copyWithin"]),
-      VDENSE = new Set(["toSorted", "toReversed", "toSpliced", "with"]);
+    const /** @type {Set<string | symbol>} */ VMETH = new Set([
+        "map",
+        "slice",
+        "concat",
+        "filter",
+        "flatMap",
+        "flat",
+        "fill",
+        "copyWithin"
+      ]),
+      /** @type {Set<string | symbol>} */ VDENSE = new Set(["toSorted", "toReversed", "toSpliced", "with"]);
+    /**
+     * @template T
+     * @param {T[]} raw @param {(item: T, i: number) => boolean} hid
+     * @returns {T[]}
+     */
     const hideList = (raw, hid) => {
       if (!HIDE_SAMPLE || !Array.isArray(raw)) return raw;
       const num = (/** @type {string | symbol} */ k) => typeof k === "string" && /^\d+$/.test(k),
-        H = i => hid(raw[i], i);
+        H = (/** @type {number} */ i) => hid(raw[i], i);
       {
         let any = false;
         for (let i = 0; i < raw.length && !any; i++) any = H(i);
@@ -414,22 +448,22 @@ export function start() {
         return o;
       };
       const px = new Proxy(raw, {
-        has: (t, k) => (num(k) && H(+k) ? false : Reflect.has(t, k)),
+        has: (t, k) => (num(k) && H(Number(k)) ? false : Reflect.has(t, k)),
         get: (t, k, r) => {
-          if (num(k)) return H(+k) ? undefined : t[k];
+          if (num(k)) return H(Number(k)) ? undefined : t[Number(k)];
           if (k === "find" || k === "findIndex")
-            return (f, th) => {
+            return (/** @type {(v: T, i: number, a: T[]) => unknown} */ f, /** @type {unknown} */ th) => {
               for (let i = 0; i < t.length; i++)
                 if (i in t && !H(i) && f.call(th, t[i], i, r)) return k === "find" ? t[i] : i;
               return k === "find" ? undefined : -1;
             };
           if (k === "findLast" || k === "findLastIndex")
-            return (f, th) => {
+            return (/** @type {(v: T, i: number, a: T[]) => unknown} */ f, /** @type {unknown} */ th) => {
               for (let i = t.length - 1; i >= 0; i--)
                 if (i in t && !H(i) && f.call(th, t[i], i, r)) return k === "findLast" ? t[i] : i;
               return k === "findLast" ? undefined : -1;
             };
-          if (k === "includes") return v => shown().includes(v);
+          if (k === "includes") return (/** @type {T} */ v) => shown().includes(v);
           if (k === Symbol.iterator || k === "values")
             return function* () {
               for (let i = 0; i < t.length; i++) if (i in t && !H(i)) yield t[i];
@@ -443,23 +477,28 @@ export function start() {
               for (let i = 0; i < t.length; i++) if (i in t && !H(i)) yield [i, t[i]];
             };
           if (k === "at")
-            return i => {
-              const n = Math.trunc(+i || 0);
+            return (/** @type {number | undefined} */ i) => {
+              const n = Math.trunc(Number(i) || 0);
               if (n >= 0) return n in t && !H(n) ? t[n] : undefined;
               const L = shown();
               return L[L.length + n];
             };
-          if (k === "join") return sep => shown().join(sep === undefined ? "," : sep);
+          if (k === "join")
+            return (/** @type {string | undefined} */ sep) => shown().join(sep === undefined ? "," : sep);
           if (k === "toString" || k === "toLocaleString") return () => shown().join(",");
           if (k === "with")
-            return (p, v) => {
+            return (/** @type {number} */ p, /** @type {T} */ v) => {
               const o = [];
               for (let i = 0; i < t.length; i++) if (i in t && !H(i)) o.push(i === p ? v : t[i]);
               return o;
             }; /* with(place, record) */
-          if (VDENSE.has(k)) return (...a) => shown()[k](...a);
+          if (VDENSE.has(k)) {
+            if (k === "toSorted") return (/** @type {[((a: T, b: T) => number)?]} */ ...a) => shown().toSorted(...a);
+            if (k === "toReversed") return () => shown().toReversed();
+            if (k === "toSpliced") return (/** @type {[number, number, ...T[]]} */ ...a) => shown().toSpliced(...a);
+          }
           if ((k === "sort" || k === "reverse") && DER.has(t))
-            return (...a) => {
+            return (/** @type {[((a: T, b: T) => number)?]} */ ...a) => {
               const L = shown()[k](...a);
               t.length = 0;
               L.forEach(x => t.push(x));
@@ -467,7 +506,7 @@ export function start() {
             };
           const v = Reflect.get(t, k, r);
           if (typeof v === "function" && VMETH.has(k))
-            return (...a) => {
+            return (/** @type {unknown[]} */ ...a) => {
               const o = v.apply(r, a);
               return Array.isArray(o) ? holes(o) : o;
             };
@@ -479,7 +518,7 @@ export function start() {
     };
     /* a derived array: its hidden places are its empty slots (a dense one needs no view) */
     const DER = new WeakSet(),
-      holes = o => {
+      holes = (/** @type {unknown[]} */ o) => {
         for (let i = 0; i < o.length; i++)
           if (!(i in o)) {
             DER.add(o);
@@ -487,6 +526,7 @@ export function start() {
           }
         return o;
       };
+    /** @type {Search[] | null} */
     const SRAW = REAL ? ST.get("x.searches", [], XV) : null;
     const SSR = [
       {
@@ -517,17 +557,17 @@ export function start() {
         state: "Done"
       }
     ];
-    const sameAs = (
-      r,
-      /** @type {{ name: string; src: string; ic: string; sched: string; found: number; fresh: number; state: string; }} */ o
-    ) => {
+    const sameAs = (/** @type {Search} */ r, /** @type {Search} */ o) => {
       const a = Object.keys(r).sort(),
-        b = Object.keys(o).sort();
-      return JSON.stringify(a) === JSON.stringify(b) && a.every(k => JSON.stringify(r[k]) === JSON.stringify(o[k]));
+        b = Object.keys(o).sort(),
+        R = Object.fromEntries(Object.entries(r)),
+        O = Object.fromEntries(Object.entries(o));
+      return JSON.stringify(a) === JSON.stringify(b) && a.every(k => JSON.stringify(R[k]) === JSON.stringify(O[k]));
     };
-    const atPlace = v => (v != null && v !== "" && Number.isInteger(+v) ? +v : null);
+    const atPlace = (/** @type {unknown} */ v) =>
+      v != null && v !== "" && Number.isInteger(Number(v)) ? Number(v) : null;
     const pairNeed = (/** @type {Need} */ n) => !!n && !n.boId && SN.pairs.has(SN.pk(n.need, n.client));
-    const sampleSearch0 = s => !!s && atPlace(s.need) == null && SSR.some(o => sameAs(s, o));
+    const sampleSearch0 = (/** @type {Search} */ s) => !!s && atPlace(s.need) == null && SSR.some(o => sameAs(s, o));
     const changed = (/** @type {Need} */ n, /** @type {number} */ i) =>
       (Array.isArray(n.people) && n.people.length > 0) ||
       (Array.isArray(n.added) && n.added.length > 0) ||
@@ -543,8 +583,9 @@ export function start() {
     );
     if (REAL && HN.size) needs = hideList(needs, (n, i) => HN.has(i));
     const UI = keep("ui", { open: 0 });
-    const sum = k => needs.reduce((a, n) => a + (n[k] || 0), 0);
+    const sum = (/** @type {keyof Counts} */ k) => needs.reduce((a, n) => a + (n[k] || 0), 0);
     const AWS = APPWORDS.stage; /* the stage names of the settings (ui/words.js) */
+    /** @type {Needs["funnel"]} */
     const funnel = [
       [AWS(0), sum("found"), "search"],
       [AWS(1), sum("kept"), "bookmark"],
@@ -1056,6 +1097,7 @@ export function start() {
     const MS = (O01M = O01M || keep("model", { neutral: 3, w: { c3: 40, c4: 25, i1: 35 }, from: "team" }));
     /* what each scored criterion of the sample need means, and the edits made on Criteria (spec); keys: read by a tab still open on the
      version before, which stops without it */
+    /** @type {CritSpec} */
     const SPEC = keep("spec", {
       c3: {
         type: "Experience",
@@ -1077,6 +1119,12 @@ export function start() {
         keys: []
       }
     });
+    /** the texts of a criterion in the spec (the lists kept under an underscore are not criteria) */
+    const specOf = (/** @type {string} */ id) => {
+      const e = SPEC[id];
+      return Array.isArray(e) ? undefined : e;
+    };
+    /** @type {Criterion[]} */
     const crit = [
       ...(K.D.criteria || []).map(c =>
         c.kind === "must"
@@ -1088,9 +1136,9 @@ export function start() {
               type: c.factor,
               ic: c.factor === "Studies" ? "graduation-cap" : "briefcase"
             }
-          : { id: c.id, name: c.short, ...SPEC[c.id] }
+          : { id: c.id, name: c.short, ...specOf(c.id) }
       ),
-      ...(REAL ? [] : [{ id: "i1", ...SPEC.i1 }])
+      ...(REAL ? [] : [{ id: "i1", ...specOf("i1") }])
     ]; /* REAL: no sample intrinsic either */
     const scored = crit.filter(c => !c.must),
       musts = crit.filter(c => c.must);
@@ -1124,7 +1172,7 @@ export function start() {
       !REAL &&
       !!n &&
       n.i < SEED0 &&
-      (n.i === 0 || (+n.found || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
+      (n.i === 0 || (Number(n.found) || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
     const NOST = { ids: [], so: [], S: { w: {}, neutral: 3, from: "hand" } }; /* real mode with no need: nothing */
     const stateOf = (/** @type {Need} */ n) => {
       if (!n) return REAL ? NOST : SAM;
@@ -1149,9 +1197,9 @@ export function start() {
     const critFill = (
       /** @type {{ ids: string[] | undefined; so: string[] | undefined; readonly S: ScoreSettings; }} */ st
     ) => {
-      const cs = (st.ids || []).filter(id => POOL.has(id)).map(id => POOL.get(id)),
+      const cs = (st.ids || []).filter(id => POOL.has(id)).flatMap(id => POOL.get(id) ?? []),
         so = Array.isArray(st.so) ? st.so : [],
-        at = c => {
+        at = (/** @type {Criterion} */ c) => {
           const i = so.indexOf(c.id);
           return i < 0 ? 1e6 + cs.indexOf(c) : i;
         };
@@ -1167,7 +1215,7 @@ export function start() {
     const needKey = (/** @type {Need} */ n) => `${(n && (n.need || n.title)) || "need"}|${(n && n.client) || ""}`;
     const openNeed = () => needs[UI.open] || needs.find(() => true);
     const noAi = APPBOOT?.app?.connectors?.["ai-steps"]?.sample === true;
-    const verdict = (/** @type {Person} */ p, c) => {
+    const verdict = (/** @type {Person} */ p, /** @type {Criterion} */ c) => {
       const own = (p.evaluation || []).find(e => e.criterion === c.id); /* a criterion id is used by one need only */
       return own ? { status: own.status, ev: own.evidence } : verdictOf(p, needKey(openNeed()), crit, c.id);
     };
@@ -1179,7 +1227,7 @@ export function start() {
         window.dispatchEvent(new CustomEvent("app:readings", { detail: { id: p.id } }));
       }
     });
-    const readPeople = (ps, n = openNeed()) =>
+    const readPeople = (/** @type {Person[]} */ ps, n = openNeed()) =>
       ST.off || noAi || n !== openNeed() || !O01X?.critOK?.(n)
         ? Promise.resolve()
         : reader(
@@ -1189,7 +1237,7 @@ export function start() {
           );
     const WAIT = new Set();
     /* a person drawn with no score: read when they are in the need */
-    const askFor = p => {
+    const askFor = (/** @type {Person} */ p) => {
       if (!WAIT.size)
         setTimeout(() => {
           const mine = new Set(O01NEEDPPL?.of(openNeed())?.people);
@@ -1198,8 +1246,9 @@ export function start() {
         }, 0);
       WAIT.add(p);
     };
-    const rankOfMusts = p => (p ? mustRank(musts.map(c => verdict(p, c)?.status)) : 0);
+    const rankOfMusts = (/** @type {Person} */ p) => (p ? mustRank(musts.map(c => verdict(p, c)?.status)) : 0);
     const READ = { met: 10, probable: 7, not_stated: null, not_met: 0 };
+    /** @param {Person} p @param {Criterion} c @returns {ScoreRead} */
     const read = (p, c) => {
       const e = verdict(p, c);
       if (!e)
@@ -1221,13 +1270,14 @@ export function start() {
         r: { parts: [{ kind: "read", why: e.ev }] }
       };
     };
-    const cnts = (p, c, n = SS.neutral) => {
+    const cnts = (/** @type {Person} */ p, /** @type {Criterion} */ c, n = SS.neutral) => {
       const r = read(p, c);
       return r.sure * r.v + (1 - r.sure) * n;
     };
-    const pts = (p, c, w = SS.w, n = SS.neutral) => (w[c.id] * cnts(p, c, n)) / 10;
+    const pts = (/** @type {Person} */ p, /** @type {Criterion} */ c, w = SS.w, n = SS.neutral) =>
+      (w[c.id] * cnts(p, c, n)) / 10;
     /* null (no score) until the AI has read the person */
-    const score = (p, w = SS.w, n = SS.neutral) => {
+    const score = (/** @type {Person} */ p, w = SS.w, n = SS.neutral) => {
       if (crit.some(c => !verdict(p, c))) return null;
       const all = scored.reduce((a, c) => a + (w[c.id] || 0), 0);
       return all ? Math.round((scored.reduce((a, c) => a + pts(p, c, w, n), 0) * 100) / all) : 0;
@@ -1249,15 +1299,15 @@ export function start() {
       apply,
       /* the decision for one person: sets and returns the score; the musts are read with model.read(p, c) */
       mustRank: rankOfMusts,
-      decide: p => {
+      decide: (/** @type {Person} */ p) => {
         p.score = score(p);
         p.gate = musts.every(c => read(p, c).status !== "not_met");
         return p;
       }
     };
     /* empty-states r3: the sample's tasks, searches, week figures and CRM requests, hidden the same way (read only, never written) */
-    const titleShown = t => needs.some(n => nm(n.need) === nm(t));
-    const hideTasks = L =>
+    const titleShown = (/** @type {unknown} */ t) => needs.some(n => nm(n.need) === nm(t));
+    const hideTasks = (/** @type {Needs["tasks"]} */ L) =>
       !REAL || !HIDE_SAMPLE
         ? L
         : hideList(
@@ -1269,10 +1319,11 @@ export function start() {
                 nm(t.s) === "replied yesterday on linkedin" ||
                 nm(t.s) === nm(`${AWS(3)} yesterday on ${APPSERVICE.network}`))
           );
-    const hideSearches = L =>
-      !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need)) || sampleSearch0(s)));
-    const hideCrm = L => (!REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c))));
-    const hideWeeks = W =>
+    const hideSearches = (/** @type {Search[]} */ L) =>
+      !REAL || !HIDE_SAMPLE ? L : hideList(L, s => !!s && (HN.has(atPlace(s.need) ?? -1) || sampleSearch0(s)));
+    const hideCrm = (/** @type {Needs["crm"]} */ L) =>
+      !REAL || !HIDE_SAMPLE ? L : hideList(L, b => !!b && !b.id && SN.crm.has(SN.pk(b.t, b.c)));
+    const hideWeeks = (/** @type {Needs["weeks"]} */ W) =>
       !REAL ||
       !HIDE_SAMPLE ||
       !W ||
@@ -1333,25 +1384,28 @@ export function start() {
      mode starts from the fields as written (G0); any other need starts with none. X.groups is the owner's set of the screen in view: New search
      reads X.sgFor (the need it was opened for, or null), the need page and the criteria page the open need, any other screen the general set. */
     const GA = X.groups,
-      GV = ["inc", "exc", "range", "expr", "pin", "oi", "prof"],
-      GC = new WeakMap();
-    const sgShared = (/** @type {Need} */ n) => !n || (!REAL && n.i === 0);
-    const sgOwn = (/** @type {null | Need} */ n) => !!n && !sgShared(n);
-    const sgOf = (/** @type {null | Need} */ n) => {
+      GV = /** @type {const} */ (["inc", "exc", "range", "expr", "pin", "oi", "prof"]),
+      /** @type {WeakMap<Need, SearchField[]>} */ GC = new WeakMap();
+    const sgShared = (/** @type {Need | null} */ n) => !n || (!REAL && n.i === 0);
+    /** @param {Need | null} n @returns {n is Need} */
+    const sgOwn = n => !!n && !sgShared(n);
+    const sgOf = (/** @type {Need} */ n) => {
       if (n.sg && typeof n.sg === "object" && !Array.isArray(n.sg)) return n.sg;
-      const seed = !REAL && n.i < SEED0 && ((+n.found || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
+      const seed =
+        !REAL && n.i < SEED0 && ((Number(n.found) || 0) > 0 || (Array.isArray(n.people) && n.people.length > 0));
       n.sg = {};
+      const sg = n.sg;
       if (seed)
-        JSON.parse(G0).forEach(g => {
-          const v = {};
+        JSON.parse(G0).forEach((/** @type {SearchField} */ g) => {
+          const /** @type {Partial<SearchField>} */ v = {};
           GV.forEach(k => {
-            if (k in g) v[k] = g[k];
+            if (k in g) Object.assign(v, { [k]: g[k] });
           });
-          n.sg[g.id] = v;
+          sg[g.id] = v;
         });
-      return n.sg;
+      return sg;
     };
-    const groupsOf = (/** @type {null | Need} */ n) => {
+    const groupsOf = (/** @type {Need | null} */ n) => {
       if (!sgOwn(n)) return GA;
       let a = GC.get(n);
       if (a) return a;
@@ -1409,7 +1463,7 @@ export function start() {
     X.critOf = n => {
       const st = n === X.open ? (critUse(n), CUR) : stateOf(n);
       if (st === CUR) critBack();
-      return (st.ids || []).filter(id => POOL.has(id)).map(id => POOL.get(id));
+      return (st?.ids || []).filter(id => POOL.has(id)).flatMap(id => POOL.get(id) ?? []);
     };
     X.critNewId = () => {
       let k = 1;
@@ -1447,31 +1501,32 @@ export function start() {
        X.okDate(ok)           "1 December" */
     const SEEDN = REAL ? 0 : K.NEEDS().length,
       SAMPLE_AT = "2026-12-01T09:00:00.000Z";
-    const meName = n => {
+    const meName = (/** @type {Need | null | undefined} */ n) => {
       const o = ((n && n.own) || []).find(b => b && b.me) || ((n && n.own) || [])[0] || {};
       return o.n || o.name || o.short || "the member of the need";
     };
-    const critOK = (/** @type {Need} */ n) => {
+    const critOK = (/** @type {Need | undefined} */ n) => {
       n = n || X.open;
       if (!n) return null;
       if (n.critOK && n.critOK.at) return n.critOK;
       return n.critOK === undefined && n.i < SEEDN ? { at: SAMPLE_AT, by: meName(n), sample: true } : null;
     };
-    const confirmCrit = (/** @type {Need} */ n) => {
+    const confirmCrit = (/** @type {Need | undefined} */ n) => {
       n = n || X.open;
       if (!n) return null;
       n.critOK = { at: new Date().toISOString(), by: meName(n) };
       X.save("needs");
       return n.critOK;
     };
-    const searchOK = s =>
+    const searchOK = (/** @type {Search} */ s) =>
       s.ok && s.ok.at ? s.ok : s.ok === undefined && !s.at ? { at: SAMPLE_AT, by: "", sample: true } : null;
-    const confirmSearch = (s, n) => {
+    const confirmSearch = (/** @type {Search} */ s, /** @type {Need | undefined} */ n) => {
       s.ok = { at: new Date().toISOString(), by: meName(n || X.open) };
       X.save("searches");
       return s.ok;
     };
-    const okDate = ok => (ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "");
+    const okDate = (/** @type {Confirmation | null} */ ok) =>
+      ok ? new Date(ok.at).toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : "";
     const noScore = (
       s = 34,
       why = "No score yet. Scores appear when the assessment criteria of this need are confirmed."
@@ -1485,14 +1540,14 @@ export function start() {
       confirmSearch,
       okDate,
       noScore,
-      scoreOf: (p, n) => {
+      scoreOf: (/** @type {Person} */ p, /** @type {Need | undefined} */ n) => {
         if (!critOK(n)) return null;
         if (p.score == null) askFor(p);
         return p.score;
       },
-      ringOf: (p, s, n) =>
+      ringOf: (/** @type {Person} */ p, /** @type {number | undefined} */ s, /** @type {Need | undefined} */ n) =>
         !critOK(n) ? noScore(s) : X.scoreOf(p, n) == null ? noScore(s, noAi ? NOAI : UNREAD) : K.ring(p, s),
-      critLine: n =>
+      critLine: (/** @type {Need | undefined} */ n) =>
         critOK(n)
           ? ""
           : `<p class="muted" data-critline style="display:flex;align-items:center;gap:8px;margin:0">${K.ic("scale")}<span>Scores appear when the assessment criteria of this need are confirmed.</span><a class="lnk" data-go="o01-criteria">Review the criteria</a></p>`
@@ -1502,7 +1557,7 @@ export function start() {
     const bo =
       X.crm; /* stays the list of open CRM requests the screens read (empty in real mode); the helpers hang on it */
     const off = (/** @type {string | null} */ why) => Promise.resolve({ available: false, reason: why });
-    const call = async (/** @type {string} */ method, /** @type {string} */ route, body) => {
+    const call = async (/** @type {string} */ method, /** @type {string} */ route, /** @type {object} */ body = {}) => {
       if (!ST || ST.off) return off("store off");
       if (!REAL) return off("sample mode: the CRM is not read");
       if (!CRM) return off(noCrmWhy());
@@ -1531,18 +1586,19 @@ export function start() {
         return { available: false, reason: "The CRM did not answer" };
       }
     };
-    const q = id => "?id=" + encodeURIComponent(String(id || ""));
-    const yr = v => {
+    const q = (/** @type {unknown} */ id) => "?id=" + encodeURIComponent(String(id || ""));
+    const yr = (/** @type {unknown} */ v) => {
       if (v == null || v === "") return null;
       if (typeof v === "number") return v;
       const m = String(v).match(/\d{4}/);
       return m ? +m[0] : null;
     };
-    const day = d => {
+    const day = (/** @type {string | number | Date | null | undefined} */ d) => {
       const t = d ? new Date(d) : null;
-      return t && !isNaN(t) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
+      return t && !isNaN(t.getTime()) ? t.toLocaleDateString("en-GB", { day: "numeric", month: "long" }) : null;
     };
     /* the contract's Person (or PersonLine) to the people shape the screens read; a missing value stays null or [] */
+    /** @param {CrmPerson} b */
     const toPerson = b => {
       b = b || {};
       const pos = (b.positions || []).filter(Boolean).map(x => ({
@@ -1609,7 +1665,7 @@ export function start() {
       }; /* overdue: the server's flag, the availability date is past (CRM may not be up to date) */
     };
     /* adds a CRM person to Moonshine, saved with the people ("data"); the same CRM id twice gives one person (updated in place) */
-    const add = b => {
+    const add = (/** @type {CrmPerson} */ b) => {
       const n = toPerson(b);
       if (!n.bo.id) return null;
       const had = K.P.find(p => p && p.bo && p.bo.id === n.bo.id);
@@ -1623,7 +1679,7 @@ export function start() {
       return p;
     };
     /* an open CRM request in the shape the screens list today ({ t, c, d, on }), plus its id and place */
-    const asRequest = l => {
+    const asRequest = (/** @type {CrmRequestLine | null | undefined} */ l) => {
       l = l || {};
       const d = day(l.received);
       return {
@@ -1639,12 +1695,14 @@ export function start() {
       available: CRM,
       mode: MODE.mode || "sample",
       reason: CRM ? null : noCrmWhy(),
-      needs: (a = {}) => call("POST", "needs", { state: a.state || "open", q: a.q || "", page: a.page || 1 }),
-      need: id => call("GET", "need" + q(id)),
-      people: (a = {}) => call("POST", "people", { kind: a.kind || "candidates", q: a.q || "", page: a.page || 1 }),
-      person: id => call("GET", "person" + q(id)),
-      history: id => call("GET", "history" + q(id)),
-      clients: (a = {}) => call("POST", "clients", { q: a.q || "", page: a.page || 1 }),
+      needs: (/** @type {CrmQuery} */ a = {}) =>
+        call("POST", "needs", { state: a.state || "open", q: a.q || "", page: a.page || 1 }),
+      need: (/** @type {unknown} */ id) => call("GET", "need" + q(id)),
+      people: (/** @type {CrmQuery} */ a = {}) =>
+        call("POST", "people", { kind: a.kind || "candidates", q: a.q || "", page: a.page || 1 }),
+      person: (/** @type {unknown} */ id) => call("GET", "person" + q(id)),
+      history: (/** @type {unknown} */ id) => call("GET", "history" + q(id)),
+      clients: (/** @type {CrmQuery} */ a = {}) => call("POST", "clients", { q: a.q || "", page: a.page || 1 }),
       toPerson,
       add,
       asRequest,
@@ -1661,10 +1719,12 @@ export function start() {
      and never written again. */
     const FOUND_DOC_CHARS = 400000,
       FOUND_PER_DOC = 40;
-    const FDOCS = [],
-      FOUND = REAL ? {} : null,
-      FWHERE = new Map(); /* FDOCS[k]: the map of document k; FWHERE: id -> k ("old" for x.found) */
-    if (REAL) {
+    const /** @type {{ [id: string]: FoundRecord }[]} */ FDOCS = [],
+      /** @type {{ [id: string]: FoundRecord } | null} */ FOUND = REAL ? {} : null,
+      /** @type {Map<string, "old" | number>} */ FWHERE =
+        new Map(); /* FDOCS[k]: the map of document k; FWHERE: id -> k ("old" for x.found) */
+    if (REAL && FOUND) {
+      /** @type {{ [id: string]: FoundRecord } | null} */
       const old = ST.get("x.found", null, XV);
       if (old && typeof old === "object")
         Object.keys(old).forEach(id => {
@@ -1672,6 +1732,7 @@ export function start() {
           FWHERE.set(id, "old");
         });
       for (let k = 0; k < 10000; k++) {
+        /** @type {{ [id: string]: FoundRecord } | null} */
         const d = ST.get("x.found." + k, null, XV);
         if (!d || typeof d !== "object") break;
         FDOCS.push(d);
@@ -1681,6 +1742,7 @@ export function start() {
         });
       }
     }
+    /** @type {(keyof Person)[]} */
     const FK = [
       "name",
       "short",
@@ -1711,7 +1773,7 @@ export function start() {
       "lite"
     ]; /* renidly-info (B5, B6): the source "renidly", the run that found the person (its "Get full info" asks that run), and lite (record not read) */
     /** @param {Partial<Person>} [marks] */
-    const mkFound = (/** @type {string} */ id, r, marks) => {
+    const mkFound = (/** @type {string} */ id, /** @type {FoundRecord} */ r, marks) => {
       const q = {
         ...JSON.parse(JSON.stringify(r.person || {})),
         id,
@@ -1750,14 +1812,14 @@ export function start() {
             to_check: []
           }; /* the empty shape the kit reads at its start, before this file adds the record */
           Object.keys(this).forEach(k => {
-            if (!own.has(k)) o[k] = this[k];
+            if (!own.has(k)) Object.assign(o, { [k]: this[k] });
           });
           return o;
         }
       });
       if (marks)
-        Object.keys(marks).forEach(k => {
-          if (k !== "id" && k !== "pdl" && k !== "xf" && !own.has(k)) q[k] = marks[k];
+        Object.entries(marks).forEach(([k, v]) => {
+          if (k !== "id" && k !== "pdl" && k !== "xf" && !own.has(k)) q[k] = v;
         });
       try {
         model.decide(q);
@@ -1768,13 +1830,13 @@ export function start() {
     };
     /* N1: a found person's line of "data" whose record is missing is kept aside, byte for byte as read, and written back at every save of "data"
      (the people list's toJSON adds them at its end); such a person is shown in no list and counted nowhere. A load never drops a stored line. */
-    const FASIDE = [],
-      FEXTRA = [];
-    const FKEEP =
-      []; /* a second line of one id whose marks differ from the first line's: written back as read, so no mark is lost */
+    const /** @type {Person[]} */ FASIDE = [],
+      /** @type {Person[]} */ FEXTRA = [];
+    const /** @type {Person[]} */ FKEEP =
+        []; /* a second line of one id whose marks differ from the first line's: written back as read, so no mark is lost */
     if (REAL && FOUND) {
       /* the j-th line of an id from the end takes the j-th text of that id from the end (each line its own text) */
-      const rawFrom = new Map(),
+      const /** @type {Map<string, number>} */ rawFrom = new Map(),
         rawOf = (/** @type {string} */ id) => {
           const L = O01FOUNDRAWS && O01FOUNDRAWS.get(id);
           const j = rawFrom.get(id) || 0;
@@ -1803,7 +1865,7 @@ export function start() {
       /* two or more lines of one id give ONE person: the first line, the others' marks laid over where it has none, a mark kept per need
        (a key per need) merged key by key; a line whose marks differ from the first's is also written back as read (FKEEP) */
       {
-        const nth = new Map(),
+        const /** @type {Map<string, number>} */ nth = new Map(),
           rawOfX = (/** @type {string} */ id) => {
             const L = O01FOUNDRAWS && O01FOUNDRAWS.get(id),
               j = nth.get(id) || 0;
@@ -1822,20 +1884,20 @@ export function start() {
             rawOfX(id);
             continue;
           }
-          const plain = v => v && typeof v === "object" && !Array.isArray(v),
-            clash = Object.keys(p).some(
-              k =>
+          const plain = (/** @type {unknown} */ v) => v && typeof v === "object" && !Array.isArray(v),
+            clash = Object.entries(p).some(
+              ([k, pk]) =>
                 k !== "id" &&
                 k in f &&
-                (plain(f[k]) && plain(p[k])
-                  ? Object.keys(p[k]).some(j => j in f[k] && JSON.stringify(f[k][j]) !== JSON.stringify(p[k][j]))
-                  : JSON.stringify(f[k]) !== JSON.stringify(p[k]))
+                (plain(f[k]) && plain(pk)
+                  ? Object.keys(pk).some(j => j in f[k] && JSON.stringify(f[k][j]) !== JSON.stringify(pk[j]))
+                  : JSON.stringify(f[k]) !== JSON.stringify(pk))
             );
-          Object.keys(p).forEach(k => {
-            if (!(k in f)) f[k] = p[k];
-            else if (plain(f[k]) && plain(p[k]))
-              Object.keys(p[k]).forEach(j => {
-                if (!(j in f[k])) f[k][j] = p[k][j];
+          Object.entries(p).forEach(([k, pk]) => {
+            if (!(k in f)) f[k] = pk;
+            else if (plain(f[k]) && plain(pk))
+              Object.keys(pk).forEach(j => {
+                if (!(j in f[k])) f[k][j] = pk[j];
               });
           });
           const raw = rawOfX(id);
@@ -1909,7 +1971,7 @@ export function start() {
           person: { ...r.person, contact: { ...(r.person.contact || {}), ...JSON.parse(JSON.stringify(c)) } }
         },
         len = JSON.stringify({ [id]: r2 }).length;
-      let k = FWHERE.get(id);
+      let /** @type {"old" | number | null | undefined} */ k = FWHERE.get(id);
       if (
         k !== "old" &&
         k != null &&
@@ -1955,8 +2017,8 @@ export function start() {
         for (let i = FASIDE.length - 1; i >= 0; i--) {
           const l = FASIDE[i];
           if (l && String(l.id) === id) {
-            Object.keys(l).forEach(k => {
-              if (!(k in marks)) marks[k] = l[k];
+            Object.entries(l).forEach(([k, v]) => {
+              if (!(k in marks)) Object.assign(marks, { [k]: v });
             });
             FASIDE.splice(i, 1);
           }
@@ -1966,8 +2028,8 @@ export function start() {
         const now =
           K.P.find(x => x && x.xf && String(x.id) === id) || K.P.find(x => x && !x.xf && x.pdl && String(x.id) === id);
         if (now) {
-          Object.keys(marks).forEach(k => {
-            if (k !== "xf" && !(k in now)) now[k] = marks[k];
+          Object.entries(marks).forEach(([k, v]) => {
+            if (k !== "xf" && !(k in now)) Object.assign(now, { [k]: v });
           });
           return now;
         }
@@ -1977,10 +2039,12 @@ export function start() {
       };
       if (FOUND[id]) return Promise.resolve(show());
       o = o || {};
+      /** @type {Partial<Person>} */
       const person = {};
       FK.forEach(k => {
-        if (p[k] !== undefined) person[k] = JSON.parse(JSON.stringify(p[k]));
+        if (p[k] !== undefined) Object.assign(person, { [k]: JSON.parse(JSON.stringify(p[k])) });
       });
+      /** @type {FoundRecord} */
       const r = {
         person,
         search: o.search || null,
@@ -2015,6 +2079,7 @@ export function start() {
      Read once, only when CRM can be read. Roles: the CRM's director is the lead role of the settings, every other role the recruiter role (ui/words.js, APPWORDS).
      The signed-in person is the line the server flagged with me: true (the answer holds no email); then O01ME gets the name, role and team. The event "app:team" fires. */
     const RW = (/** @type {string} */ k) => (APPWORDS ? APPWORDS.role(k) : ""),
+      /** @type {{ readonly [role: string]: string }} */
       ROLEL = {
         get director() {
           return RW("lead");
@@ -2051,7 +2116,8 @@ export function start() {
         return TM;
       }
     });
-    const teamSet = j => {
+    const teamSet = (/** @type {TeamAnswer} */ j) => {
+      /** @type {TeamPerson[]} */
       const ppl = (Array.isArray(j.people) ? j.people : [])
         .filter(p => p && p.id != null)
         .map(p => ({
@@ -2060,19 +2126,20 @@ export function start() {
           last: p.lastName || "",
           name: [p.firstName, p.lastName].filter(Boolean).join(" ") || "Not stated",
           role: p.role || null,
-          roleL: ROLEL[p.role] || RW("recruiter"),
+          roleL: ROLEL[p.role ?? ""] || RW("recruiter"),
           managerId: p.managerId == null ? null : p.managerId,
           team: p.team == null ? null : p.team,
           me: p.me === true
         }));
       const byId = new Map(ppl.map(p => [String(p.id), p]));
+      /** @type {TeamGroup[]} */
       const teams = (Array.isArray(j.teams) ? j.teams : [])
         .filter(t => t && t.id != null)
         .map(t => {
           const pt = byId.get(String(t.partnerId));
           return {
             id: t.id,
-            partnerId: t.partnerId,
+            partnerId: t.partnerId ?? null,
             name: (pt && pt.name) || t.name || "Not stated",
             members: (t.members || []).map(String)
           };
@@ -2149,13 +2216,13 @@ export function start() {
         .finally(() => {
           const M = O01ME;
           if (M)
-            document.querySelectorAll("[data-me-name]").forEach(e => {
+            qsa(document, "[data-me-name]").forEach(e => {
               e.textContent = M.name;
             }),
-              document.querySelectorAll("[data-me-ini]").forEach(e => {
+              qsa(document, "[data-me-ini]").forEach(e => {
                 e.textContent = (M.name || "?")[0];
               }),
-              document.querySelectorAll("[data-me-sub]").forEach(e => {
+              qsa(document, "[data-me-sub]").forEach(e => {
                 e.textContent = M.team
                   ? `${M.role || RW("recruiter")} · ${M.team} team`
                   : M.role
@@ -2241,7 +2308,7 @@ export function start() {
         s6: ["Grid operator, contact again after 90 days", "General screening"]
       },
       TITLES = new Set([...SN.pairs].map(p => p.split("|")[0]));
-    const sampleSeq = s =>
+    const sampleSeq = (/** @type {SeqRow} */ s) =>
       !!s &&
       typeof s.id === "string" &&
       (s.id === "s1"
@@ -2255,10 +2322,10 @@ export function start() {
     /* lane need-people B4: a sample sequence is hidden only while the person has not made it their own: its steps (JSON of the stored steps), its state and its count of people
      equal the sample's (O01SEQSAMPLE, screen-sequences.js: the steps build() writes, as JSON text, the state and the people count it sets). Edited steps, another state or other
      people: it shows (as a need the person changed shows). Without that reference (screen-sequences.js not loaded) the name rule above stands alone. Read only, nothing written. */
-    function sampleSame(s) {
-      const R = typeof O01SEQSAMPLE === "function" ? O01SEQSAMPLE(s.id) : null;
+    function sampleSame(/** @type {SeqRow} */ s) {
+      const R = typeof O01SEQSAMPLE === "function" ? O01SEQSAMPLE(String(s.id)) : null;
       if (!R) return true;
-      return s.state === R.state && (+s.people || 0) === R.people && JSON.stringify(s.steps || null) === R.steps;
+      return s.state === R.state && (Number(s.people) || 0) === R.people && JSON.stringify(s.steps || null) === R.steps;
     }
     X.hideSequences = L => (!REAL || !HIDE_SAMPLE || !Array.isArray(L) ? L : hideList(L, s => sampleSeq(s)));
     X.real = REAL;
@@ -2272,7 +2339,7 @@ export function start() {
     const qs = new URLSearchParams(location.search);
     const off = () =>
       !window.APP_ICON_TEST && (qs.get("nostore") === "1" || qs.get("nopdl") === "1" || !!(AppStore && AppStore.off));
-    const host = d => {
+    const host = (/** @type {unknown} */ d) => {
       const h = String(d || "")
         .trim()
         .toLowerCase();
@@ -2281,17 +2348,17 @@ export function start() {
         ? h
         : "";
     };
-    const src = d => {
+    const src = (/** @type {unknown} */ d) => {
       const h = host(d);
       return h && !off() ? "/api/v3/icon?domain=" + encodeURIComponent(h) : "";
     };
-    const img = (d, edge = 0) => {
+    const img = (/** @type {unknown} */ d, edge = 0) => {
       const s = src(d);
       return s
         ? `<img src="${s}" alt="" decoding="async" style="position:absolute;inset:-${edge}px;width:calc(100% + ${2 * edge}px);height:calc(100% + ${2 * edge}px);max-width:none;object-fit:contain;border-radius:inherit;background:#fff;opacity:0" onload="this.style.opacity=1" onerror="this.remove()">`
         : "";
     };
-    return { host, src, img, box: d => (src(d) ? ' style="position:relative"' : "") };
+    return { host, src, img, box: (/** @type {unknown} */ d) => (src(d) ? ' style="position:relative"' : "") };
   })();
   /* The tile of a company: its first letter, with the icon of its website over it when there is one. */
   O01CO = (/** @type {App} */ K, name, site) => {
@@ -2309,29 +2376,32 @@ export function start() {
     const MD = O01MODE || {},
       ST = AppStore,
       ON = MD.mode === "real" && !!ST && !ST.off;
-    const byId = new Map(),
-      byName = new Map(),
+    const /** @type {Map<string, KeptLogo>} */ byId = new Map(),
+      /** @type {Map<string, KeptLogo>} */ byName = new Map(),
       LOADED = new Set(),
       FAILED = new Set(),
       K = { state: ON ? "wait" : "off" };
-    const nk = s =>
+    const nk = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .trim()
         .toLowerCase();
-    const esc = s => String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-    const url = e => "/api/v3/copy/logo?client=" + encodeURIComponent(e.id) + "&v=" + encodeURIComponent(e.at);
-    const find = (id, name) => (K.state !== "ok" ? null : (id && byId.get(String(id))) || byName.get(nk(name)) || null);
-    const img = e => {
+    const esc = (/** @type {unknown} */ s) =>
+      String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    const url = (/** @type {KeptLogo} */ e) =>
+      "/api/v3/copy/logo?client=" + encodeURIComponent(e.id) + "&v=" + encodeURIComponent(e.at);
+    const find = (/** @type {unknown} */ id, /** @type {unknown} */ name) =>
+      K.state !== "ok" ? null : (id ? byId.get(String(id)) : undefined) || byName.get(nk(name)) || null;
+    const img = (/** @type {KeptLogo} */ e) => {
       const u = url(e);
       if (FAILED.has(u)) return "";
       const on = LOADED.has(u);
       return `<img class="o01lg-i${on ? " on" : ""}" ${on ? "src" : "data-o01lg-src"}="${esc(u)}" alt="" loading="lazy" decoding="async">`;
     };
     /* the tile's marks: the client's id and name, so the list arriving later finds the tile */
-    const attrs = (id, name) =>
+    const attrs = (/** @type {unknown} */ id, /** @type {unknown} */ name) =>
       K.state === "off" ? "" : ` data-o01lg="${esc(nk(name))}"${id ? ` data-o01lg-id="${esc(id)}"` : ""}`;
     let /** @type {IntersectionObserver | null} */ io = null;
-    const arm = el => {
+    const arm = (/** @type {HTMLElement} */ el) => {
       const u = el.getAttribute("data-o01lg-src");
       if (!u) return;
       el.removeAttribute("data-o01lg-src");
@@ -2339,7 +2409,7 @@ export function start() {
       if (io) io.observe(el);
       else load(el);
     };
-    const load = el => {
+    const load = (/** @type {HTMLElement} */ el) => {
       const u = el.dataset.o01lgU;
       if (!u || el.getAttribute("src")) return;
       el.addEventListener(
@@ -2354,21 +2424,21 @@ export function start() {
         "error",
         () => {
           FAILED.add(u);
-          const t = el.parentNode;
+          const t = el.parentElement;
           el.remove();
-          if (t && t.classList) t.classList.remove("o01lg");
+          if (t) t.classList.remove("o01lg");
         },
         { once: true }
       );
       el.setAttribute("src", u);
     };
-    const scan = (/** @type {Element | Node | HTMLElement} */ root) => {
-      if (root.matches && root.matches("img[data-o01lg-src]")) arm(root);
-      if (root.querySelectorAll) root.querySelectorAll("img[data-o01lg-src]").forEach(arm);
+    const scan = (/** @type {HTMLElement} */ root) => {
+      if (root.matches("img[data-o01lg-src]")) arm(root);
+      qsa(root, "img[data-o01lg-src]").forEach(arm);
     };
     /* tiles drawn before the list came: each gets its picture in place, no screen is drawn again */
     const upgrade = () =>
-      document.querySelectorAll("[data-o01lg]").forEach(t => {
+      qsa(document, "[data-o01lg]").forEach(t => {
         if (t.querySelector(".o01lg-i")) return;
         const e = find(t.getAttribute("data-o01lg-id"), t.getAttribute("data-o01lg"));
         const h = e ? img(e) : "";
@@ -2387,7 +2457,7 @@ export function start() {
             K.state = "none";
             return;
           }
-          L.forEach(x => {
+          L.forEach((/** @type {unknown} */ x) => {
             if (!Array.isArray(x) || x[0] == null || !x[1]) return;
             const e = { id: String(x[0]), at: String(x[1]), name: x[2] == null ? "" : String(x[2]) };
             byId.set(e.id, e);
@@ -2402,8 +2472,8 @@ export function start() {
                 es =>
                   es.forEach(x => {
                     if (x.isIntersecting) {
-                      io.unobserve(x.target);
-                      load(x.target);
+                      io?.unobserve(x.target);
+                      if (x.target instanceof HTMLElement) load(x.target);
                     }
                   }),
                 { ...o, scrollMargin: "160px" }
@@ -2413,8 +2483,8 @@ export function start() {
                 es =>
                   es.forEach(x => {
                     if (x.isIntersecting) {
-                      io.unobserve(x.target);
-                      load(x.target);
+                      io?.unobserve(x.target);
+                      if (x.target instanceof HTMLElement) load(x.target);
                     }
                   }),
                 o
@@ -2424,7 +2494,7 @@ export function start() {
           new MutationObserver(rs =>
             rs.forEach(r =>
               r.addedNodes.forEach(nd => {
-                if (nd.nodeType === 1) scan(nd);
+                if (nd instanceof HTMLElement) scan(nd);
               })
             )
           ).observe(document.documentElement, { childList: true, subtree: true });
@@ -2453,7 +2523,7 @@ export function start() {
       if (h)
         return `<span class="tile letter ${size} t-${n.tone || "ink"} o01lg"${L.attrs(id, n.client)}>${K.esc((String(n.client || "?")[0] || "?").toUpperCase())}${h}</span>`;
     }
-    const f = (O01LOGOS || {})[n.domain];
+    const f = n.domain ? (O01LOGOS || {})[n.domain] : undefined;
     return f
       ? `<span class="o01lgo ${size}"><img src="logos/${f}" alt=""></span>`
       : `<span class="tile letter ${size} t-${n.tone || "ink"}"${O01ICON.box(n.domain)}${L.attrs(id, n.client)}>${K.esc((String(n.client || "?")[0] || "?").toUpperCase())}${O01ICON.img(n.domain)}</span>`;
@@ -2469,7 +2539,7 @@ export function start() {
       const X = O(K);
       if (!X || X.__bsb4) return X;
       X.__bsb4 = true;
-      const jc = o => JSON.parse(JSON.stringify(o));
+      const jc = (/** @type {unknown} */ o) => JSON.parse(JSON.stringify(o));
       {
         const S = X.spec,
           MS = O01M;
@@ -2478,8 +2548,11 @@ export function start() {
           S._add.forEach(o => {
             if (!o || !o.id) return;
             const c = X.critPool(jc(o));
-            if (!X.real && !held.has(c.id) && !MS.ids.includes(c.id)) {
-              MS.ids.push(c.id);
+            if (!c) return;
+            const ids = MS.ids || [];
+            MS.ids = ids;
+            if (!X.real && !held.has(c.id) && !ids.includes(c.id)) {
+              ids.push(c.id);
               if (!c.must && MS.w[c.id] == null) MS.w[c.id] = 10;
             }
           });
@@ -2489,7 +2562,7 @@ export function start() {
       X.addCrit = list => {
         const m = X.model,
           S = X.spec,
-          out = [];
+          /** @type {Criterion[]} */ out = [];
         if (!m || !Array.isArray(list)) return out;
         list
           .filter(p => p && String(p.name || "").trim())
@@ -2502,6 +2575,7 @@ export function start() {
             const dr = !!p.drafted,
               what = dr ? String(p.what || "").trim() : "";
             const name = dr ? String(p.name).trim() : String(p.name).trim().slice(0, 120);
+            /** @type {Criterion} */
             const c = {
               id: nid || "n" + k,
               name,
@@ -2558,7 +2632,7 @@ export function start() {
           if (kind !== "soon" && kind !== "bench-soon") return base(a);
           if (!X.real || !X.crm.available || !AppStore || AppStore.off)
             return base(a); /* sample mode, CRM not connected or store off: the same "not read" answer as before */
-          const at = +new URLSearchParams(location.search).get("s"),
+          const at = Number(new URLSearchParams(location.search).get("s")),
             open =
               /o01-searches/.test(location.search) &&
               Number.isInteger(at) &&
@@ -2577,7 +2651,7 @@ export function start() {
             const j = await r.json().catch(() => null);
             return j && typeof j === "object" ? j : { available: false, reason: "The CRM answered " + r.status };
           } catch (e) {
-            return { available: false, reason: String((e && e.message) || e) };
+            return { available: false, reason: String((e instanceof Error && e.message) || e) };
           }
         };
       }

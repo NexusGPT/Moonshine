@@ -15,19 +15,19 @@ import { O01X } from "./data.js";
 import { O01SEQNEW } from "./screen-sequences.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { must, near, one, oneOf, qsa } from "./dom.js";
 
+/** @type {{ crm(from: HTMLElement | null): void, jd(from: HTMLElement | null): void, seq(from: HTMLElement | null, pick: string | null): void, close(): void, open(): HTMLElement | null | undefined }} */
 export let O01EP;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
     "use strict";
+    /** @type {{ [ch: string]: string }} */
+    const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
     const K = () => APP,
-      esc = (/** @type {unknown} */ s) =>
-        String(s == null ? "" : s).replace(
-          /[&<>"]/g,
-          c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]
-        );
+      esc = (/** @type {unknown} */ s) => String(s == null ? "" : s).replace(/[&<>"]/g, c => ENT[c] ?? c);
     /**
      * @param {string} n
      * @param {string} [c]
@@ -99,9 +99,9 @@ export function start() {
           return close();
         }
         if (e.key === "Tab") {
-          const f = [...el.querySelectorAll(FOC)].filter(x => x.offsetParent !== null);
+          const f = qsa(el, FOC).filter(x => x.offsetParent !== null);
           if (!f.length) return;
-          const i = f.indexOf(document.activeElement);
+          const i = f.findIndex(x => x === document.activeElement);
           if (e.shiftKey && i <= 0) {
             e.preventDefault();
             f[f.length - 1].focus();
@@ -117,7 +117,7 @@ export function start() {
         down = e.target === el;
       });
       el.addEventListener("click", e => {
-        if (e.target.closest("[data-ep-x]") || (e.target === el && down)) {
+        if (near(e, "[data-ep-x]") || (e.target === el && down)) {
           e.preventDefault();
           close();
         }
@@ -126,7 +126,7 @@ export function start() {
       return el;
     }
     const goOn = (/** @type {HTMLElement} */ el, /** @type {boolean} */ on) => {
-      const b = el.querySelector("[data-ep-go]");
+      const b = oneOf(el, "[data-ep-go]", HTMLButtonElement);
       if (b) b.disabled = !on;
     };
 
@@ -163,8 +163,8 @@ export function start() {
         mgr: l.manager && l.manager.id != null ? String(l.manager.id) : null
       });
       const draw = () => {
-        const box = el.querySelector("[data-ep-rows]"),
-          more = el.querySelector("[data-ep-more]");
+        const box = must(el, "[data-ep-rows]", HTMLElement),
+          more = must(el, "[data-ep-more]", HTMLElement);
         box.innerHTML = S.rows.length
           ? S.rows
               .map(
@@ -189,7 +189,7 @@ export function start() {
           if (tok !== S.tok) return;
           const q = S.q.toLowerCase(),
             m = me(),
-            L = S.all.filter(
+            L = (S.all ?? []).filter(
               r =>
                 m &&
                 r.mgr === m &&
@@ -199,6 +199,7 @@ export function start() {
           S.rows = L.slice(0, 5);
           S.total = L.length;
         } else {
+          /** @type {{ open: boolean, limit: number, offset: number, sort: string, dir: string, q?: string, client?: string }} */
           const b = { open: true, limit: 5, offset: 0, sort: "received", dir: "desc" };
           if (S.q) b.q = S.q;
           if (S.client) b.client = S.client;
@@ -207,7 +208,7 @@ export function start() {
           S.rows = a && Array.isArray(a.requests) ? a.requests.map(line) : [];
           S.total = a ? Number(a.total) || S.rows.length : 0;
           if (!S.q && !S.client && a)
-            el.querySelector("[data-ep-sub]").textContent =
+            must(el, "[data-ep-sub]", HTMLElement).textContent =
               `${S.total} open request${S.total === 1 ? "" : "s"}, copied from the CRM`;
         }
         if (!S.rows.some(r => r.id === S.pick)) S.pick = S.rows[0] ? S.rows[0].id : null;
@@ -217,28 +218,29 @@ export function start() {
       copy("requests", { open: true, limit: 200, offset: 0, sort: "received", dir: "desc" }).then(a => {
         if (!a || !Array.isArray(a.requests) || OPEN === null || OPEN.el !== el) return;
         S.all = a.requests.map(line);
-        const cs = [...new Map(S.all.filter(r => r.cid).map(r => [r.cid, r.c])).entries()].sort((x, y) =>
+        const cs = [...new Map((S.all ?? []).filter(r => r.cid).map(r => [r.cid, r.c])).entries()].sort((x, y) =>
             x[1].localeCompare(y[1])
           ),
-          sel = el.querySelector("[data-ep-client]");
+          sel = must(el, "[data-ep-client]", HTMLSelectElement);
         sel.insertAdjacentHTML(
           "beforeend",
           cs.map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join("")
         );
       });
+      /** @type {ReturnType<typeof setTimeout> | null} */
       let t = null;
-      const qi = el.querySelector("[data-ep-q]");
+      const qi = must(el, "[data-ep-q]", HTMLInputElement);
       qi.addEventListener("input", () => {
         const v = qi.value.trim();
         if (v === S.q) return;
         S.q = v;
-        clearTimeout(t);
+        if (t) clearTimeout(t);
         t = setTimeout(ask, 120);
       });
       qi.addEventListener("keydown", e => {
         if (e.key === "ArrowDown") {
           e.preventDefault();
-          const r = el.querySelector(".e29-rq");
+          const r = one(el, ".e29-rq");
           if (r) r.focus();
         }
         if (e.key === "Enter" && S.pick) {
@@ -246,22 +248,24 @@ export function start() {
           go();
         }
       });
-      el.querySelector("[data-ep-client]").addEventListener("change", e => {
-        S.client = e.target.value;
-        el.querySelector("[data-ep-cname]").textContent = e.target.selectedOptions[0]
-          ? e.target.selectedOptions[0].textContent
+      const clientSel = must(el, "[data-ep-client]", HTMLSelectElement);
+      clientSel.addEventListener("change", () => {
+        S.client = clientSel.value;
+        must(el, "[data-ep-cname]", HTMLElement).textContent = clientSel.selectedOptions[0]
+          ? clientSel.selectedOptions[0].textContent
           : "All clients";
         ask();
       });
-      el.querySelector("[data-ep-mine]").addEventListener("click", e => {
+      const mineBtn = must(el, "[data-ep-mine]", HTMLElement);
+      mineBtn.addEventListener("click", () => {
         S.mine = !S.mine;
-        e.currentTarget.setAttribute("aria-pressed", String(S.mine));
-        e.currentTarget.classList.toggle("on", S.mine);
+        mineBtn.setAttribute("aria-pressed", String(S.mine));
+        mineBtn.classList.toggle("on", S.mine);
         ask();
       });
       const pick = (/** @type {string | undefined} */ id) => {
         S.pick = id;
-        el.querySelectorAll(".e29-rq").forEach(r => {
+        qsa(el, ".e29-rq").forEach(r => {
           const on = r.dataset.epRow === id;
           r.classList.toggle("on", on);
           r.setAttribute("aria-checked", String(on));
@@ -269,20 +273,20 @@ export function start() {
         });
         goOn(el, true);
       };
-      el.querySelector("[data-ep-rows]").addEventListener("click", e => {
-        const r = e.target.closest("[data-ep-row]");
+      must(el, "[data-ep-rows]", HTMLElement).addEventListener("click", e => {
+        const r = near(e, "[data-ep-row]");
         if (r) pick(r.dataset.epRow);
       });
-      el.querySelector("[data-ep-rows]").addEventListener("dblclick", e => {
-        const r = e.target.closest("[data-ep-row]");
+      must(el, "[data-ep-rows]", HTMLElement).addEventListener("dblclick", e => {
+        const r = near(e, "[data-ep-row]");
         if (r) {
           pick(r.dataset.epRow);
           go();
         }
       });
-      el.querySelector("[data-ep-rows]").addEventListener("keydown", e => {
-        const rs = [...el.querySelectorAll(".e29-rq")],
-          i = rs.indexOf(document.activeElement);
+      must(el, "[data-ep-rows]", HTMLElement).addEventListener("keydown", e => {
+        const rs = [...qsa(el, ".e29-rq")],
+          i = rs.findIndex(x => x === document.activeElement);
         if (i < 0) return;
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
           e.preventDefault();
@@ -300,10 +304,10 @@ export function start() {
         const r = S.rows.find(x => x.id === S.pick);
         if (!r) return;
         close();
-        shared.O01NNPICK = { id: r.id, t: r.t, c: r.c, d: r.d ? "Received " + r.d : "", place: r.place };
+        shared.O01NNPICK = { id: r.id, t: r.t, c: r.c, d: r.d ? "Received " + r.d : "", place: r.place ?? undefined };
         K().go("o01-newneed");
       };
-      el.querySelector("[data-ep-go]").addEventListener("click", go);
+      must(el, "[data-ep-go]", HTMLButtonElement).addEventListener("click", go);
       qi.focus();
       ask();
     }
@@ -328,8 +332,8 @@ export function start() {
       /** @type {{ client: string | null, text: string, file: { name: string, size: number, text: boolean } | null, list: { name: string, id: string, town: string }[], tok: number, i: number, ftext?: string }} */
       const S = { client: null, text: "", file: null, list: [], tok: 0, i: -1 };
       const ok = () => goOn(el, !!S.client && (!!S.text.trim() || !!S.file));
-      const ci = el.querySelector("[data-ep-cl]"),
-        lb = el.querySelector("[data-ep-cll]");
+      const ci = must(el, "[data-ep-cl]", HTMLInputElement),
+        lb = must(el, "[data-ep-cll]", HTMLElement);
       const show = (/** @type {boolean} */ on) => {
         lb.hidden = !on;
         ci.setAttribute("aria-expanded", String(on));
@@ -363,11 +367,12 @@ export function start() {
         show(false);
         ok();
       };
+      /** @type {ReturnType<typeof setTimeout> | null} */
       let t = null;
       ci.addEventListener("input", () => {
         S.client = null;
         ok();
-        clearTimeout(t);
+        if (t) clearTimeout(t);
         t = setTimeout(find, 120);
       });
       ci.addEventListener("click", () => {
@@ -398,21 +403,21 @@ export function start() {
         }
       });
       lb.addEventListener("mousedown", e => {
-        const o = e.target.closest("[data-ep-opt]");
+        const o = near(e, "[data-ep-opt]");
         if (o) {
           e.preventDefault();
-          choose(+o.dataset.epOpt);
+          choose(Number(o.dataset.epOpt));
         }
       });
       ci.addEventListener("blur", () => setTimeout(() => show(false), 120));
-      const ta = el.querySelector("[data-ep-ta]");
+      const ta = must(el, "[data-ep-ta]", HTMLTextAreaElement);
       ta.addEventListener("input", () => {
         S.text = ta.value;
         ok();
       });
-      const fs = el.querySelector("[data-ep-fs]"),
-        drop = el.querySelector("[data-ep-drop]"),
-        inp = el.querySelector("[data-ep-inp]");
+      const fs = must(el, "[data-ep-fs]", HTMLElement),
+        drop = must(el, "[data-ep-drop]", HTMLElement),
+        inp = must(el, "[data-ep-inp]", HTMLInputElement);
       const take = (/** @type {File | null | undefined} */ f) => {
         if (!f) return;
         if (!KINDS.test(f.name) && !TEXTS.test(f.name)) {
@@ -444,7 +449,7 @@ export function start() {
             });
         ok();
       };
-      el.querySelector("[data-ep-file]").addEventListener("click", () => inp.click());
+      must(el, "[data-ep-file]", HTMLElement).addEventListener("click", () => inp.click());
       inp.addEventListener("change", () => take(inp.files && inp.files[0]));
       drop.addEventListener("dragover", e => {
         e.preventDefault();
@@ -456,7 +461,7 @@ export function start() {
         drop.classList.remove("over");
         take(e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]);
       });
-      el.querySelector("[data-ep-go]").addEventListener("click", () => {
+      must(el, "[data-ep-go]", HTMLButtonElement).addEventListener("click", () => {
         if (!S.client || !(S.text.trim() || S.file)) return;
         const text = S.text.trim() || (S.file && S.file.text ? S.ftext || "" : "");
         close();
@@ -492,7 +497,7 @@ export function start() {
       });
       /** @type {{ pick: string | null | undefined, named: boolean }} */
       const S = { pick: first, named: false },
-        ni = el.querySelector("[data-ep-name]");
+        ni = must(el, "[data-ep-name]", HTMLInputElement);
       const nameOf = (/** @type {string | null | undefined} */ id) => {
         const c = cards.find(x => x.id === id);
         return c && c.id !== "blank" ? c.name : "";
@@ -503,11 +508,11 @@ export function start() {
         S.named = true;
         ok();
       });
-      el.querySelector(".e29-cards").addEventListener("click", e => {
-        const b = e.target.closest("[data-ep-tpl]");
+      must(el, ".e29-cards", HTMLElement).addEventListener("click", e => {
+        const b = near(e, "[data-ep-tpl]");
         if (!b) return;
         S.pick = b.dataset.epTpl;
-        el.querySelectorAll("[data-ep-tpl]").forEach(x => {
+        qsa(el, "[data-ep-tpl]").forEach(x => {
           const on = x === b;
           x.classList.toggle("on", on);
           x.setAttribute("aria-checked", String(on));
@@ -515,7 +520,7 @@ export function start() {
         if (!S.named) ni.value = nameOf(S.pick) || "";
         ok();
       });
-      el.querySelector("[data-ep-go]").addEventListener("click", () => {
+      must(el, "[data-ep-go]", HTMLButtonElement).addEventListener("click", () => {
         const name = ni.value.trim();
         if (!S.pick || !name || !O01SEQNEW) return;
         close();
@@ -524,7 +529,7 @@ export function start() {
       ni.addEventListener("keydown", e => {
         if (e.key === "Enter" && ni.value.trim()) {
           e.preventDefault();
-          el.querySelector("[data-ep-go]").click();
+          must(el, "[data-ep-go]", HTMLButtonElement).click();
         }
       });
       ni.focus();
@@ -536,20 +541,18 @@ export function start() {
     document.addEventListener(
       "click",
       e => {
-        const t = e.target.closest ? e.target : null;
-        if (!t) return;
-        const b = t.closest("[data-e29-crm],[data-e29-all],[data-e29-dcrm]"),
-          j = t.closest("[data-e29-jd]");
+        const b = near(e, "[data-e29-crm],[data-e29-all],[data-e29-dcrm]"),
+          j = near(e, "[data-e29-jd]");
         const s =
-          t.closest("[data-sq-new]") && document.querySelector('#view [data-e29-empty="sequences"]')
-            ? t.closest("[data-sq-new]")
+          near(e, "[data-sq-new]") && document.querySelector('#view [data-e29-empty="sequences"]')
+            ? near(e, "[data-sq-new]")
             : null;
         if (!b && !j && !s) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (b) crm(b);
         else if (j) jd(j);
-        else seq(s, s.dataset.sqPick || null);
+        else if (s) seq(s, s.dataset.sqPick || null);
       },
       true
     );

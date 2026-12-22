@@ -15,6 +15,7 @@
    Stored through AppStore under "choices.<need>.<n>" (50 a document). With nostore=1 / sample mode: memory only, nothing written, no server call.
    A reason is valid with one token or three typed characters. A choice without a reason cannot be saved: save() refuses it. */
 /** @import { App, Criterion, Need, Needs, Person, ScoreModel } from "../../../src/screen-types.ts" */
+/** @import { NeedPageApi } from "./screen-need.js" */
 /** @typedef {{ good: string[], weak: string[], new: string[], text: string }} Reason */
 /** @typedef {{ id: string, name: string, kind: string, w: number | null, text: string }} SnapCrit */
 /** @typedef {{ crit: SnapCrit[], read: { [criterionId: string]: { v: number | string | null | undefined, status: string } }, score: number | null, person: Partial<Person> }} Snapshot */
@@ -23,9 +24,24 @@
 /** @typedef {{ name: string, text?: string, why?: string, from?: string[] }} AiAdded */
 /** @typedef {{ state: string, texts: AiText[], added: AiAdded[], sample?: boolean }} AiState */
 /** @typedef {Need | string} NeedRef */
-/** @typedef {{ sub?: string | ((k: number, need: Need) => string), one?: boolean, needs?: Need[], at?: number }} AskOpt */
+/** @typedef {Need & { name?: string, __in?: boolean }} PickNeed a need as the picker lists it: askNeed marks the ones the people are already in */
+/** @typedef {{ sub?: string | ((k: number, need: Need) => string), one?: boolean, needs?: PickNeed[], at?: number }} AskOpt */
 /** @typedef {{ person: Person, reason: Reason }[] | { repick: number } | null} AskResult */
 /** @typedef {{ K?: App, X?: Needs, need?: NeedRef, person?: Person | null, kind: string, up?: boolean, onChange?: (r: Reason) => void, onSave?: (r: Reason) => void }} LineCtx */
+/** @typedef {{ get(): Reason, set(r: Reason | null | undefined, quiet?: boolean): void, focus(): void, valid(): boolean, destroy(): void }} LineApi */
+/** @typedef {{ key: string, id: string, name: string, from: number, to: number, good: number, weak: number, why: string }} WeightLine */
+/** @typedef {{ key: string, id: string, name: string, level: string | undefined, add: string | undefined, why: string | undefined, from: string[] }} TextLine */
+/** @typedef {{ key: string, name: string, kind: string, text: string | undefined, why: string | undefined, from: string[] }} AddedLine */
+/** @typedef {{ n: number, reasons: number, state: string, sample: boolean, weights: WeightLine[], texts: TextLine[], added: AddedLine[] }} Proposals */
+/** @typedef {{ need: Need | null, res: { person: Person, reason: Reason }[] } | null} AskNeedResult */
+/** @typedef {{
+ *   line(el: HTMLElement, ctx: LineCtx): LineApi; ask(K: App, Xo: Needs, need: NeedRef, people: Person[], kind: string, opt?: AskOpt): Promise<AskResult>;
+ *   askNeed(K: App, Xo: Needs, people: Person[], opt?: { sub?: AskOpt["sub"] }): Promise<AskNeedResult>;
+ *   askSeq(K: App, Xo: Needs, people: Person[], nm: string, go: () => void, done?: () => void): boolean;
+ *   noYes(need: NeedRef, people: Person[]): Person[]; openNeeds(Xo: Needs, people: Person[]): { n: Need, in: boolean }[];
+ *   save(need: NeedRef, person: Person | string, kind: string, reason: Reason): Choice; choices(id: NeedRef): Choice[]; proposals(needId: NeedRef): Proposals;
+ *   decide(needId: NeedRef, key: string, accept: boolean): boolean; on(fn: (kind: string, needKey: string) => void): () => void; valid(r: Reason | null | undefined): boolean;
+ * }} ReasonApi what the other screens ask of the reasons */
 import { AppStore } from "./store.js";
 import { APPBRAND, APPWORDS } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
@@ -33,7 +49,9 @@ import { O01X } from "./data.js";
 import { O01NEED, O01NEEDPPL } from "./screen-need.js";
 import { O01TEAM } from "./screen-team.js";
 import { APP } from "../_kit/app.js";
+import { oneOf } from "./dom.js";
 
+/** @type {ReasonApi} */
 export let O01REASON;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -85,7 +103,7 @@ export function start() {
       icons = () => {};
     const still = () =>
       document.documentElement.classList.contains("still") ||
-      !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);
+      !!(typeof window.matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
     const nkey = (/** @type {NeedRef | null | undefined} */ need) =>
       need == null
         ? ""
@@ -171,6 +189,7 @@ export function start() {
       /** @type {Snapshot["read"]} */
       const read = {};
       m.crit.forEach(k => {
+        if (!p) return;
         try {
           const r = m.read(p, k);
           read[k.id] = { v: r.v, status: r.status };
@@ -210,7 +229,7 @@ export function start() {
         p = person && typeof person === "object" ? person : APP.P.find(x => x.id === person);
       const c = {
         id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        person: p ? (p.id != null ? p.id : APP.idx(p)) : person,
+        person: p ? (p.id != null ? p.id : APP.idx(p)) : typeof person === "object" ? "" : person,
         name: p ? p.short || p.name : "",
         kind,
         reason: {
@@ -388,11 +407,11 @@ export function start() {
         weights: weightLines(id, list).filter(w => !skip.has(w.key)),
         texts: (a.texts || [])
           .map((t, i) => {
-            const c = M().crit.find(x => x.id === t.id) || {};
+            const c = M().crit.find(x => x.id === t.id);
             return {
               key: key("t", t, i),
               id: t.id,
-              name: c.name || t.id,
+              name: (c && c.name) || t.id,
               level: t.level,
               add: t.add,
               why: t.why,
@@ -471,6 +490,7 @@ export function start() {
     }
 
     /* ---------- the reason line ---------- */
+    /** @type {{ [status: string]: string }} */
     const READ = { met: "Met", probable: "Likely", not_stated: "Not stated", not_met: "Not met" };
     const strength = (/** @type {{ status: string, v?: number | string | null } | null} */ r) =>
       !r
@@ -504,7 +524,7 @@ export function start() {
           id: c.id,
           name: c.name,
           good,
-          label: !p ? "" : c.must ? READ[r && r.status] || "" : `${Math.round(s)} of 10`,
+          label: !p ? "" : c.must ? (r && READ[r.status]) || "" : `${Math.round(s)} of 10`,
           hit: q && c.name.toLowerCase().includes(q) ? 1 : 0,
           s
         };
@@ -732,10 +752,12 @@ export function start() {
      */
     function ask(K, Xo, need, people, kind, opt) {
       return new Promise(resolve => {
+        /** @type {NeedPageApi & { stepOf?(p: Person): string }} */
+        const stepper = O01NEED;
         const yes = kind !== "no",
           ps = people.filter(Boolean),
           n = ps.length,
-          from = (/** @type {Person} */ p) => (O01NEED && O01NEED.stepOf ? O01NEED.stepOf(p) : APPWORDS.stage(0));
+          from = (/** @type {Person} */ p) => (stepper && stepper.stepOf ? stepper.stepOf(p) : APPWORDS.stage(0));
         const o = opt || {},
           one = n > 1 && (n > 50 || !!o.one),
           pk =
@@ -746,11 +768,10 @@ export function start() {
         root.className = "o01ov o01rs-ov";
         root.setAttribute("data-rs-pop", "");
         root.innerHTML = `<div class="o01sheet o01rs-dlg" role="dialog" aria-label="${yes ? `Why ${esc(APPWORDS.stage(1))}?` : "Why Skipped?"}"><header class="o01rs-dh"><span class="tile sm t-soft">${ic(yes ? "bookmark" : "minus")}</span><b>${yes ? `Why ${esc(APPWORDS.stage(1))}?` : "Why Skipped?"}</b><small data-rs-sub>${o.sub ? esc(o.sub) : n === 1 ? `1 person${yes ? ", from " + esc(from(ps[0])) + " to " + esc(APPWORDS.stage(1)) : ""}` : `${n} people, one line each`}</small><span class="sp"></span><button class="btn icon sm" data-rs-x aria-label="Cancel" data-tip="Cancel  Esc">${ic("x")}</button></header>
-        ${pk ? `<div class="o01rs-all o01rs-need"><span>For the need</span><select class="o01rs-sel" data-rs-need aria-label="For the need">${o.needs.map((x, i) => `<option value="${i}"${i === pk.at ? " selected" : ""}>${esc(x.need || x.name || "Need")}${x.__in ? " · in it" : ""}</option>`).join("")}</select></div>` : ""}
+        ${pk ? `<div class="o01rs-all o01rs-need"><span>For the need</span><select class="o01rs-sel" data-rs-need aria-label="For the need">${(o.needs || []).map((x, i) => `<option value="${i}"${i === pk.at ? " selected" : ""}>${esc(x.need || x.name || "Need")}${x.__in ? " · in it" : ""}</option>`).join("")}</select></div>` : ""}
         ${n > 1 ? `<div class="o01rs-all${one ? " one" : ""}"><span>Same reason for all${one ? `<small data-rs-one>${n} people: one reason for all</small>` : ""}</span><div data-rs-all></div></div>` : ""}
         <div class="o01rs-ls"${one ? " hidden" : ""}>${one ? "" : ps.map((p, i) => `<div class="o01rs-pr" data-rs-row="${i}"><div class="who">${K.av(p, 28)}<span class="t"><b>${esc(p.short)}</b><small>${esc(K.city(p))}${p.years_total != null ? " · " + p.years_total + " years" : ""}</small></span></div><div data-rs-ln="${i}"></div></div>`).join("")}</div>
         <footer class="o01rs-df"><small>${ic("sparkles")}${esc(APPBRAND.name)} then reviews the reasons and may propose changes to the criteria. Nothing changes before you accept.</small><button class="btn" data-rs-x>Cancel</button><button class="btn pri" data-rs-ok disabled>${one ? "Save" : `0 of ${n} reasons`}</button></footer></div>`;
-        K.icons && 0;
         document.body.appendChild(
           root
         ); /* on the body, not the screen: a redraw of the page must not take the window away */
@@ -831,7 +852,7 @@ export function start() {
           if (j < 0) for (let k = 0; k < n && j < 0; k++) if (!val(k)) j = k;
           if (j > -1) {
             mount(j);
-            lines[j].focus();
+            lines[j]?.focus();
             const r = root.querySelector(`[data-rs-row="${j}"]`);
             if (r && r.scrollIntoView) r.scrollIntoView({ block: "nearest" });
           } else if (!ok.disabled) saveAll();
@@ -887,8 +908,8 @@ export function start() {
           if (e.target === root || t?.closest("[data-rs-x]")) finish(null);
           else if (t?.closest("[data-rs-ok]") && !ok.disabled) saveAll();
         });
-        const sel = root.querySelector("[data-rs-need]");
-        if (sel instanceof HTMLSelectElement) {
+        const sel = oneOf(root, "[data-rs-need]", HTMLSelectElement);
+        if (sel) {
           sel.addEventListener("change", () => finish({ repick: +sel.value }));
           /* the arrows change the need on every system (a closed select on a Mac opens its menu on an arrow instead) */
           sel.addEventListener("keydown", e => {
@@ -929,6 +950,7 @@ export function start() {
       const inIt = (/** @type {Need} */ n) => {
         try {
           if (!P) return false;
+          /** @type {Set<string | null>} */
           const w = new Set(P.of(n).who || []);
           return people.some(p => w.has(P.who(p)));
         } catch (e) {
@@ -949,6 +971,7 @@ export function start() {
         L = openNeeds(Xo, people);
       if (!L.length) return Promise.resolve({ need: null, res: [] });
       const needs = L.map(x => Object.assign(Object.create(x.n), { __in: x.in, need: x.n.need }));
+      /** @returns {Promise<AskNeedResult>} */
       const go = (/** @type {number} */ at) => {
         const need = L[at].n,
           ps = noYes(need, people),
@@ -958,7 +981,7 @@ export function start() {
             ? o.sub(k, need)
             : `${k} ${k === 1 ? "person" : "people"}, for the need ${need.need || ""}`;
         return ask(K, Xo, need, ps, "yes", { sub, needs, at }).then(r =>
-          r && r.repick != null ? go(r.repick) : r ? { need, res: r } : null
+          r && "repick" in r ? go(r.repick) : r ? { need, res: r } : null
         );
       };
       return go(0);
@@ -982,7 +1005,8 @@ export function start() {
             ? `${k} ${k === 1 ? "person" : "people"}, into the sequence ${nm}, for the need ${n.need}`
             : `Every person has a reason on the need ${n.need}`
       }).then(r => {
-        if (r && r.need) r.res.forEach(x => save(r.need, x.person, "yes", x.reason));
+        const picked = r && r.need;
+        if (r && picked) r.res.forEach(x => save(picked, x.person, "yes", x.reason));
         if (r) go();
         if (done) done();
       });

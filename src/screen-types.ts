@@ -5,12 +5,15 @@ import type {
   CrmLine,
   Employer,
   KeywordOffer,
-  LeftOut,
-  NotSearched,
+  ListSource,
+  ListValue,
   Sched,
   SearchCrit,
   SearchFieldState,
+  SearchFit,
   SearchMiss,
+  SearchRun,
+  SimSeed,
   Widen
 } from "./screen-types-search.ts";
 import type {
@@ -27,8 +30,12 @@ import type {
   PersonNeedRecord,
   ReadNeedAnswer,
   ReadNeedBody,
+  ReadSearchAnswer,
   RequestSnapshot,
-  ScoreRead
+  ScoreRead,
+  WriteMessageAnswer,
+  WriteMessageBody,
+  WriteSearchAnswer
 } from "./screen-types-answers.ts";
 
 export type * from "./screen-types-answers.ts";
@@ -82,7 +89,7 @@ export interface Person {
   certifications: { name: string; by?: string }[];
   skills: string[];
   source: string;
-  years_total: number;
+  years_total: number | null;
   evaluation: Evaluation[];
   to_check: string[];
   score: number | null;
@@ -91,7 +98,7 @@ export interface Person {
   stage: string | null;
   kept: boolean;
   skipped?: boolean;
-  open_to_work?: boolean;
+  open_to_work?: boolean | null;
   /** false when a must-have is not met (data.js model.decide) */
   gate?: boolean;
   bo?: {
@@ -113,6 +120,8 @@ export interface Person {
   };
   /** 1 for a person kept from a search (data.js) */
   xf?: number;
+  /** the criteria signature a list line was saved under */
+  sig?: string;
   pdl?: boolean;
   src?: string;
   /** a found person whose full record is not read yet */
@@ -150,13 +159,18 @@ export interface Person {
   cm?: number;
   ct?: number;
   /** the people search's own reading of the fit with the criteria */
-  fit?: { [key: string]: unknown };
+  fit?: SearchFit;
+  /** left on a person by an older save; the page takes them off before it decides again */
+  scored?: unknown;
+  reasons?: unknown;
   /** the industry and seniority, for the widen actions and Find similar only */
   wdp?: { industry: string | null; seniority: string | null };
   /** what the full record misses, from the server */
   nomatch?: string[];
   /** the CRM record has been read in full */
   bfull?: boolean;
+  /** why the CRM could not give this person in full */
+  berr?: string;
   /** where the person stands in each need, by the need's key */
   o01st?: { [needKey: string]: number };
   o01skip?: { [needKey: string]: PersonMark };
@@ -197,6 +211,7 @@ export interface Member {
   int?: number;
   /** a name read from the CRM, not one of the team */
   real?: boolean;
+  email?: string;
 }
 
 export interface Counts {
@@ -221,6 +236,14 @@ export interface Need {
   clientTeam: string;
   /** the need's place in the list */
   i: number;
+  /** the counts of the need; a need made in the app holds none until it has people */
+  found?: number;
+  new?: number;
+  kept?: number;
+  contacted?: number;
+  replied?: number;
+  interview?: number;
+  submitted?: number;
   g?: number;
   domain?: string;
   week?: number;
@@ -247,6 +270,10 @@ export interface Need {
   reviewApplied?: number;
   /** the id the store gave the need (store.NID names the field) */
   uid?: string;
+  /** "sample" on a need the seed script made */
+  seed?: string;
+  /** the need's own copy of the manual search fields, by the field's id */
+  sg?: { [fieldId: string]: Partial<SearchField> };
   bq?: RequestSnapshot;
   filledAt?: string;
   briefAnswers?: NewNeedFollowUp[];
@@ -261,6 +288,8 @@ export interface Need {
   contact?: string;
   started?: boolean;
   critMade?: boolean;
+  /** set, not saved, on the stored need that a merge matched to one of this page's (screen-need.js) */
+  __claimed?: boolean;
 }
 
 export interface Criterion {
@@ -280,6 +309,8 @@ export interface Criterion {
   quote?: string;
   origin?: "stated" | "assumed";
   source?: string;
+  /** where a criterion typed by hand was written from */
+  src?: string;
   /** set once a person changed the name or words of a criterion of the need */
   edited?: boolean;
 }
@@ -421,6 +452,8 @@ export interface App {
   state(): string;
   setState(state: string): void;
   redraw(): void;
+  /** set while a need's Searches tab hosts the New search screen (screen-need-search.js): closes it */
+  nsxClose?(): void;
 }
 
 /** One screen of the registry shared.SCREENS. */
@@ -430,7 +463,7 @@ export interface Screen {
   nav?: string;
   states: string[][];
   html(K: App, state: string): string;
-  mount?(root: HTMLElement, K: App, state: string): void;
+  mount?(root: HTMLElement, K: App, state?: string): void;
   crumbs?(K: App, state: string): string;
   acts?(K: App, state: string): string;
   /** a key was pressed: true when the screen took it */
@@ -449,6 +482,8 @@ export interface Search {
   state: string;
   id?: string;
   at?: string;
+  /** the member's confirmation of the search */
+  ok?: Confirmation | null;
   need?: number | null;
   way?: string;
   draft?: boolean;
@@ -489,14 +524,19 @@ export interface Search {
   pdl?: { n: number; total: number };
   pdlMiss?: SearchMiss;
   pdlPeople?: Partial<Person>[];
-  pdlRaw?: { [personId: string]: PersonPrivate };
+  pdlRaw?: { [personId: string]: PersonPrivate } | null;
   pdlRawKey?: string;
   notSearched?: string[];
   loose?: string[];
   max?: number;
   noPlace?: boolean;
   readAt?: number;
-  sim?: { seeds: unknown[] };
+  sim?: {
+    seeds: { t: string; url?: string; id?: string | number; name?: string }[];
+    parts?: { [part: string]: { off?: boolean; inc?: string[] } };
+    depth?: number;
+    max?: number;
+  };
   bq?: string;
   btotal?: number;
   bpage?: number;
@@ -511,6 +551,11 @@ export interface Search {
   search?: NewNeedSearch | null;
   bool?: string;
   runCrit?: unknown;
+  /** a draft of Find similar kept with the need (screen.js spDraft): its seeds, depth, the parts left out */
+  seeds?: SimSeed[];
+  depth?: number;
+  off?: string[];
+  edited?: string;
 }
 
 /** One field of the manual search. */
@@ -537,23 +582,41 @@ export interface SearchField {
   expr?: string;
   opts?: (string | number)[][];
   one?: boolean;
+  /** the values of its list (ui/lists.js), the page it was read from, why it has none, its note, and whether the people search takes any value live */
+  list?: ListValue[];
+  src?: ListSource | null;
+  gap?: string;
+  lnote?: string;
+  live?: boolean;
+  /** how many values it held when first drawn, for the estimate of the count */
+  base?: number;
+  bexc?: number;
+  /** the place of the chosen word of `opt` */
+  oi?: number;
+  /** the level chosen on the languages field */
+  prof?: number;
+  /** the language levels, and the words the keywords field ignores (from lists.js) */
+  levels?: string[];
+  stop?: string[];
 }
 
 /** Who confirmed criteria, and when. */
 export interface Confirmation {
   at: string;
   by: string;
+  /** true on the one the sample data holds */
+  sample?: boolean;
 }
 
 export interface Needs {
   needs: Need[];
   open: Need;
-  ui: { open: number; openKey?: string };
-  funnel: [label: string, n: number][];
+  ui: { open: number; openKey?: string; sbOpen?: string[] | null; sbScroll?: number; sbCollapsed?: boolean };
+  funnel: [label: string, n: number, icon: string][];
   weeks: { labels: string[]; linkedin: number[]; app: number[]; recent: number };
   tasks: { t: string; s: string; due: string; tone: string; ic: string; go: string; done?: boolean }[];
   searches: Search[];
-  crm: { t: string; c: string; d: string; on?: boolean }[] & CrmApi;
+  crm: { t: string; c: string; d: string; on?: boolean; id?: string | number }[] & CrmApi;
   groups: SearchField[];
   groupsGen: SearchField[];
   groupsOf(n: Need): SearchField[];
@@ -579,7 +642,7 @@ export interface Needs {
   confirmCrit(n?: Need): void;
   searchOK(s: Search): Confirmation | null;
   confirmSearch(s: Search, n?: Need): void;
-  okDate(ok: Confirmation): string;
+  okDate(ok: Confirmation | null): string;
   noScore(size?: number): string;
   scoreOf(p: Person, n?: Need): number | null;
   ringOf(p: Person, size?: number, n?: Need): string;
@@ -588,9 +651,9 @@ export interface Needs {
   /** the entries the person sees: hidden sample ones left out */
   count(list: unknown[] | null | undefined): number;
   isHidden(list: unknown[], i: number): boolean;
-  needOpen(n: Need): boolean;
+  needOpen(n: Need | null | undefined): boolean;
   needClosed(
-    n: Need
+    n: Need | null | undefined
   ): { outcome: string; label: string; short: string; tone: string; day: string; text: string } | null;
   openNeeds(): { n: Need; i: number }[];
   canContact(p: Person | null | undefined): boolean;
@@ -599,7 +662,7 @@ export interface Needs {
   foundOf(id: string | number | null | undefined): FoundRecord | null;
   foundContact(
     id: string | number,
-    contact: { [field: string]: string | number | boolean | null | (string | number)[] }
+    contact: PersonContact | { [field: string]: string | number | boolean | null | (string | number)[] }
   ): Promise<boolean>;
   foundDocs(): { key: string; n: number; chars: number }[];
   foundLimits: { FOUND_DOC_CHARS: number; FOUND_PER_DOC: number };
@@ -621,15 +684,18 @@ export interface Store {
   /** draws the line that says what could not be read or saved */
   showLine(): void;
   /** the live document of a key; the seed is used when the database holds none, or another version */
-  get<T>(key: string, seed: () => T, version?: number): T;
-  get<T>(key: string, seed: T, version?: number): T;
+  get<T>(key: string, seed: () => T, version?: number | string): T;
+  get<T>(key: string, seed: T, version?: number | string): T;
   get<T>(key: string): T | undefined;
-  set<T>(key: string, value: T, version?: number): T;
+  set<T>(key: string, value: T, version?: number | string): T;
   save(key: string): void;
-  load(key: string, version?: number): Promise<unknown>;
+  load(key: string, version?: number | string): Promise<unknown>;
   flush(): Promise<void>;
   /** the JSON answer of POST /api/v3/ai/<name> */
   ai(name: "read-need", body: ReadNeedBody): Promise<ReadNeedAnswer | null>;
+  ai(name: "read-search", body: { sentence: string }): Promise<ReadSearchAnswer | null>;
+  ai(name: "write-search", body: { sentence: string }): Promise<WriteSearchAnswer | null>;
+  ai(name: "write-message", body: WriteMessageBody): Promise<WriteMessageAnswer | null>;
   ai(name: string, body: object): Promise<unknown>;
   me(): { userId: string; email: string; name?: string; team?: string; role?: string } | null;
   online(): boolean;
@@ -658,6 +724,14 @@ export interface Store {
   ): { merged: T[]; map: Map<number, number | null>; added: Set<number> };
   /** the hook a screen has on a merge of a key: fn(base, mine, theirs) may return a function called once the merge is in place */
   rule<T>(key: string, fn?: (base: T, mine: T, theirs: T) => (() => void) | null | undefined): void;
+  /** the three-way merge of the documents: what this page had read, what it holds now, what the database holds */
+  merge(base: unknown, mine: unknown, theirs: unknown): unknown;
+  /** the generation of this code, sent with every save */
+  readonly gen: number;
+  /** saves a given body { v, d } of a key in place of the page's document */
+  saveBody(key: string, value: unknown): void;
+  /** the document of a key as read at load, or null */
+  readCopy(key: string): { v: number; d: unknown } | null;
 }
 
 /* ---------- what one screen leaves for another (ui/shared.js) ---------- */
@@ -673,9 +747,13 @@ export interface Shared {
     d?: string;
     place?: string;
     client?: string;
-    team?: string;
+    team?: string | null;
     pool?: boolean;
     sample?: number;
+    /** the popup "From a job description" of the empty Needs screen: a client, a text and a file's name */
+    from?: string;
+    jd?: string;
+    file?: { name: string; text: boolean } | null;
   } | null;
   /** when the person pressed the button that leads to calibration */
   O01CRGO?: number;
@@ -710,6 +788,8 @@ export interface FoundRecord {
   person: Person;
   search?: string | null;
   at?: string | null;
+  gender?: string | null;
+  birthYear?: number | null;
 }
 
 /** One person of the team read from the CRM (data.js X.team). */
@@ -757,6 +837,8 @@ export interface NeedAdded {
   by: string | null;
   run?: string;
   sx?: number;
+  /** the score a sample person was added with */
+  sc?: number | null;
 }
 
 /** What is kept apart from a found person: the whole record and what the rule engine never reads. */
@@ -765,29 +847,6 @@ export interface PersonPrivate {
   gender: string | null;
   birthYear: number | null;
   birthDate: string | null;
-}
-
-/** A run of a search as the server and the page keep it. */
-export interface SearchRun {
-  id?: string;
-  status?: string;
-  taken?: number | string | null;
-  total?: number | null;
-  found?: number | null;
-  max?: number | null;
-  running?: boolean;
-  line?: string;
-  src?: string;
-  filtered?: number;
-  ns?: NotSearched[];
-  lb?: LeftOut[];
-  prev?: string[];
-  by?: string;
-  kind?: string;
-  at?: string;
-  people?: ServicePerson[];
-  error?: string;
-  done?: boolean;
 }
 
 /** A person as the people search of the server gives them (POST /api/v3/people-search, the run routes). */
@@ -821,13 +880,18 @@ export interface ServicePerson {
   openToWork?: boolean;
   open_to_work?: boolean;
   picture?: string;
-  fit?: { [key: string]: unknown };
+  fit?: SearchFit;
   source?: string;
   lite?: boolean;
   industry?: string;
   seniority?: string;
   mismatch?: { rule?: string; language?: string; words?: string[] }[];
   contactKept?: { askedAt?: string; email?: string; phone?: string };
+  emailConfidence?: string | number | null;
+  emailCatchAll?: boolean | null;
+  phones?: { number?: string; type?: string; lineType?: string; country?: string; shared?: boolean }[];
+  contactAsked?: { email?: string; phone?: string } | null;
+  contactAskedAt?: string | null;
   workEmail?: string;
   personalEmails?: string[];
   recommendedPersonalEmail?: string;

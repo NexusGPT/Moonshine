@@ -80,7 +80,7 @@ export function start() {
     function confirm(/** @type {Needs} */ X) {
       const W = cw(),
         st = W ? W.CW[WHERE] : null;
-      if (st && st.props.length) return W.confirm(X, WHERE);
+      if (W && st && st.props.length) return W.confirm(X, WHERE);
       if (!(X.model.crit || []).length) return 0;
       X.confirmCrit();
       return X.model.crit.length;

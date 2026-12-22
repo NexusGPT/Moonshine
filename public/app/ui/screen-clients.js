@@ -7,7 +7,29 @@
    JOINED IN THE BROWSER (PLAN 1.7): the needs of Moonshine of a client, by the name of the client with no accent and in lower case.
    NOT IN THE LINES: the time to answer of a proposal (the copy keeps one date per proposal), who decides at the client, CRM's answer dates:
    the panel shows the last contact in the place of the first; "answers due" counts the closing dates of the needs of Moonshine. */
-/** @import { App } from "../../../src/screen-types.ts" */
+/** @import { App, Need, Needs, Screen } from "../../../src/screen-types.ts" */
+/** @import { CopyStatus } from "./screen-people.js" */
+/** @import { TCol } from "./screen-table.js" */
+/** @import { ClientDoc, ClientFound } from "./screen-client.js" */
+/** @typedef {ClientFound["proposals"]["rows"][number]} PropRow */
+/** One line of the latest activity of a client in the panel: an action of the CRM, or the people proposed to a need on one day. */
+/** @typedef {{ prop?: undefined, at: string | null, by: string | null, label: string | null, text: string | null }} ActItem */
+/** @typedef {{ prop: true, at: string | null, n: number, need: string, names: string[] }} PropItem */
+/** What the copy answers for one client: the record, or why it has none. */
+/** @typedef {Omit<Partial<ClientFound>, "available" | "reason"> & { available?: boolean, reason?: string }} ClientAnswerRec */
+/** How well a client is placed in the last 12 months. */
+/** @typedef {{ level: string, points?: number, requests12: number, filled12: number, place: number, of: number }} Rel */
+/** One line of the list of clients, as the copy answers it. */
+/** @typedef {{ id: string, name: string, sector?: string | null, town?: string | null, owner?: { name?: string } | null, lastContact?: string | null, lastContactType?: string | { label?: string } | null, removedAt?: string | null, sent?: number, accepted?: number, placedNow?: number, contacts?: number, proposals?: number, openNeeds?: number, relationship?: Rel | null, logo?: boolean, domain?: string }} ClientLine */
+/** One row of the table: a line with the values made once. */
+/** @typedef {{ id: string, l: ClientLine, name: string, nn: string, sector: string, town: string, owner: string, no: string, days: number | null, lvl: string | null, word: string, pts: number, hay: string, _v: number, _n: string[] | null }} ClientRow */
+/** @typedef {{ available?: true, stale?: boolean, reason?: undefined, empty?: undefined, clients: ClientLine[], total: number, limit: number }} ClientsOk */
+/** @typedef {{ available: false, stale?: boolean, reason?: string, empty?: boolean, clients?: undefined }} ClientsOff */
+/** @typedef {ClientsOk | ClientsOff} ClientsAnswer */
+/** @typedef {{ available?: boolean, reason?: string, running?: boolean }} LogosAnswer */
+/** What the page remembers while it is open. */
+/** @typedef {{ last: string, rows: ClientRow[], total: number, phase: string, reason: string, status: ClientsStatus | null | undefined, openKey: string | null, rec: Map<string, ClientAnswerRec | null>, gen: number, top: number, keep: boolean, quiet: boolean, forceEmpty: boolean, findF: boolean, st: { k: ClientRow[], v: number, lv: { [level: string]: number }, rel: boolean, open: number, openC: number, only: number, placed: number } | null, firstMs: number, short: boolean, logoAsked?: boolean, logoLast: number, logoStill: number, running?: boolean, reveal?: string | null, slide?: boolean, clh?: number, pendingOpen?: string | null }} ClientsMemory */
+/** @typedef {CopyStatus & { logos?: { found: number, none: number, unknown: number } }} ClientsStatus */
 import { AppStore } from "./store.js";
 import { APPBRAND } from "./words.js";
 import { TEAM } from "../_kit/alts.js";
@@ -18,35 +40,50 @@ import { O01NEED } from "./screen-need.js";
 import { O01INBOX } from "./screen-inbox.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { hit, near, one, oneOf, qsa } from "./dom.js";
 
-export let O01CLIENTS, O01CLSDOC, O01CLSRZ;
+/** @type {{ T: import("./screen-table.js").Table<ClientRow>, Q: ClientsMemory } | undefined} */
+export let O01CLIENTS;
+/** @type {number | undefined} */
+export let O01CLSDOC;
+/** @type {number | undefined} */
+export let O01CLSRZ;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
   (function () {
-    const reg = (/** @type {string} */ id, def) => {
-      (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
+    const reg = (/** @type {string} */ id, /** @type {Omit<Screen, "states"> & { states?: string[][] }} */ def) => {
+      shared.SCREENS = shared.SCREENS || {};
+      shared.SCREENS[id] = { states: [["loaded", "Loaded"]], ...def };
     };
+    /** @type {Needs | undefined} */
     let XX;
-    const data = (/** @type {App} */ K) => XX || (XX = shared.O01(K));
+    const data = (/** @type {App} */ K) => {
+      if (XX) return XX;
+      if (!shared.O01) throw new Error("the needs document is not built yet");
+      return (XX = shared.O01(K));
+    };
     const C = () => O01COPY;
-    const norm = s =>
+    const norm = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s)
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase();
-    const fmt = n => (+n || 0).toLocaleString("en-US");
-    /** @param {string} [ws] */
-    const plural = (n, /** @type {string} */ w, ws) => `${fmt(n)} ${n === 1 ? w : ws || w + "s"}`;
+    const fmt = (/** @type {number | string | null | undefined} */ n) => (Number(n) || 0).toLocaleString("en-US");
+    const plural = /** @param {number} n @param {string} w @param {string} [ws] */ (n, w, ws) =>
+      `${fmt(n)} ${n === 1 ? w : ws || w + "s"}`;
     const LV = ["top", "strong", "average", "low", "none"];
+    /** @type {{ [level: string]: string }} */
     const WORD = { top: "Top", strong: "Strong", average: "Average", low: "Low", none: "No request in 12 months" };
     const WORDS = LV.map(
       k => WORD[k]
     ).reverse(); /* weakest first: the sort of this column then reads the same way as every other (the largest, the strongest comes first on arrow down); the menu lists strongest first (see order()) */
+    /** @type {{ [level: string]: number }} */
     const BARS = { top: 4, strong: 3, average: 2, low: 1, none: 0 };
+    /** @type {{ [level: string]: string }} */
     const SEG = { top: "#111827", strong: "#4b5563", average: "#9ca3af", low: "#d1d5db", none: "#eceef2" };
     const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    const dayTxt = iso => {
+    const dayTxt = (/** @type {unknown} */ iso) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
       return m ? `${+m[3]} ${MON[+m[2] - 1]}` : "";
     };
@@ -54,11 +91,11 @@ export function start() {
       const t = new Date();
       return Date.UTC(t.getFullYear(), t.getMonth(), t.getDate());
     };
-    const dayN = iso => {
+    const dayN = (/** @type {unknown} */ iso) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
       return m ? Math.round((TODAY() - Date.UTC(+m[1], +m[2] - 1, +m[3])) / 864e5) : null;
     };
-    const ago = d =>
+    const ago = (/** @type {number | null} */ d) =>
       d == null
         ? "Never"
         : d <= 0
@@ -70,7 +107,7 @@ export function start() {
               : d < 70
                 ? `${Math.floor(d / 7)} weeks ago`
                 : `${Math.floor(d / 30)} months ago`;
-    const agoIso = iso => {
+    const agoIso = (/** @type {string | null | undefined} */ iso) => {
       const t = Date.parse(iso || "");
       if (isNaN(t)) return "";
       const m = Math.max(0, Math.round((Date.now() - t) / 6e4));
@@ -82,9 +119,11 @@ export function start() {
             ? `${Math.round(m / 60)} h ago`
             : `${Math.round(m / 1440)} days ago`;
     };
-    const has = (l, /** @type {string} */ k) => l && l[k] !== undefined && l[k] !== null;
+    const has = (/** @type {ClientLine} */ l, /** @type {keyof ClientLine} */ k) =>
+      l && l[k] !== undefined && l[k] !== null;
 
     /* ---------------- the memory of this page ---------------- */
+    /** @type {ClientsMemory} */
     const Q = {
       last: "",
       rows: [],
@@ -99,17 +138,23 @@ export function start() {
       keep: false,
       quiet: false,
       forceEmpty: false,
+      logoLast: 0,
+      logoStill: 0,
       findF: false,
       st: null,
       firstMs: 0,
       short: false
     };
+    /** @type {string[]} */
     let ME = [],
+      /** @type {Map<string, Need[]>} */
       AT = new Map(),
       ATV = 0,
       ATSIG = "",
+      /** @type {string[]} */
       ATN = [];
     const meNames = () => {
+      /** @type {string[]} */
       const o = [];
       try {
         if (O01ME && O01ME.name) o.push(O01ME.name);
@@ -136,13 +181,14 @@ export function start() {
        of this list as before (its searches do not run) */
       const X = data(K),
         ON = X.openNeeds().map(o => o.n),
-        live = n => !/^(paused|filled|archived)/.test(String(n.state || "")),
+        live = (/** @type {Need} */ n) => !/^(paused|filled|archived)/.test(String(n.state || "")),
+        /** @type {Map<string, Need[]>} */
         m = new Map();
       ON.forEach(n => {
         if (!live(n)) return;
         const k = norm(n.client);
         if (!m.has(k)) m.set(k, []);
-        m.get(k).push(n);
+        m.get(k)?.push(n);
       });
       const sig = [...m.entries()].map(([k, v]) => k + ":" + v.map(n => n.need).join(",")).join(";");
       if (sig !== ATSIG) {
@@ -152,7 +198,7 @@ export function start() {
       AT = m;
       ATN = [...new Set(ON.map(n => n.need))];
     }
-    const people = n => {
+    const people = (/** @type {Need} */ n) => {
       try {
         return O01NEED && O01NEED.count ? O01NEED.count(n) : null;
       } catch (e) {
@@ -160,7 +206,7 @@ export function start() {
       }
     };
     /* one row of the table per client line; derived values are made once (the lines are shared answers: read, never changed) */
-    function mk(l) {
+    function mk(/** @type {ClientLine} */ l) {
       const rl = l.relationship,
         o = (l.owner && l.owner.name) || "";
       return {
@@ -175,34 +221,35 @@ export function start() {
         days: dayN(l.lastContact),
         lvl: rl ? rl.level : null,
         word: rl ? WORD[rl.level] || "" : "",
-        pts: rl ? +rl.points || 0 : 0,
+        pts: rl ? Number(rl.points) || 0 : 0,
         hay: l.name + " " + (l.sector || "") + " " + (l.town || ""),
         _v: -1,
         _n: null
       };
     }
     /* the mark of a client: its letter, with its logo over it when the line says a logo was found (the app's own route, through O01ICON; a logo that fails is removed and the letter stays) */
-    const markOf = (/** @type {App} */ K, r, /** @type {string} */ size) =>
+    const markOf = (/** @type {App} */ K, /** @type {ClientRow} */ r, /** @type {string} */ size) =>
       O01LOGO(
         K,
         { client: r.name, clientId: r.id, domain: r.l.logo === true ? r.l.domain : "", tone: "ink" },
         size
       ); /* the one drawer of a client's logo (data.js): the kept picture, else the letter with the domain's icon */
-    const nameList = r => {
+    const nameList = (/** @type {ClientRow} */ r) => {
       if (r._v !== ATV) {
         const a = AT.get(r.nn);
-        r._n = a && a.length ? a.map(n => n.need) : [r.l.openNeeds > 0 ? "CRM only" : "No open need"];
+        r._n = a && a.length ? a.map(n => n.need) : [(r.l.openNeeds ?? 0) > 0 ? "CRM only" : "No open need"];
         r._v = ATV;
       }
-      return r._n;
+      return r._n || [];
     };
-    const share = r => (has(r.l, "sent") && r.l.sent > 0 ? Math.round((100 * (r.l.accepted || 0)) / r.l.sent) : 0);
-    const isMine = r => !!r.no && ME.includes(r.no);
-    const byId = id => Q.rows.find(r => r.id === id) || null;
+    const share = (/** @type {ClientRow} */ r) =>
+      has(r.l, "sent") && (r.l.sent ?? 0) > 0 ? Math.round((100 * (r.l.accepted || 0)) / (r.l.sent ?? 1)) : 0;
+    const isMine = (/** @type {ClientRow} */ r) => !!r.no && ME.includes(r.no);
+    const byId = (/** @type {string} */ id) => Q.rows.find(r => r.id === id) || null;
 
     /* ---------------- the loading of the lines ---------------- */
     const redraw = (/** @type {App} */ K) => {
-      if (document.querySelector(".o01cls-page")) again(K);
+      if (one(document, ".o01cls-page")) again(K);
     };
     function load(/** @type {App} */ K) {
       if (Q.phase !== "idle") return;
@@ -219,7 +266,7 @@ export function start() {
         Z = { limit: 200, sort: "lastContact", dir: "desc" };
       C()
         .status()
-        .then(s => {
+        .then((/** @type {ClientsStatus | null | undefined} */ s) => {
           if (gen === Q.gen) {
             Q.status = s;
             patchCrm();
@@ -228,7 +275,7 @@ export function start() {
         });
       C()
         .clients(Z, "o01cls")
-        .then(a => {
+        .then((/** @type {ClientsAnswer | null | undefined} */ a) => {
           if (gen !== Q.gen || (a && a.stale)) return;
           if (!a || a.available === false) {
             Q.phase = a && a.empty ? "empty" : "off";
@@ -250,7 +297,7 @@ export function start() {
           /* the other lines in ONE request (rest: true, lane perf-start); a provider that answers fewer (the sample, an older server) is paged as before */
           C()
             .clients({ ...Z, offset: a.clients.length, rest: true })
-            .then(r => {
+            .then((/** @type {ClientsAnswer | null | undefined} */ r) => {
               if (gen !== Q.gen) return;
               const got = r && r.available !== false && Array.isArray(r.clients) ? r.clients : [],
                 offs = [];
@@ -269,7 +316,8 @@ export function start() {
         });
     }
     /* the reading of the logos starts by itself, once per opening of the page, when some are still to read and no import runs (real mode only: the sample answers none) */
-    let LT = 0;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let LT;
     function logosStart(/** @type {App} */ K) {
       const s = Q.status,
         g = s && s.logos;
@@ -283,7 +331,7 @@ export function start() {
           body: "{}"
         })
         .then(r => r.json())
-        .then(a => {
+        .then((/** @type {LogosAnswer | null} */ a) => {
           if (a && a.available !== false && a.running) {
             Q.logoLast = g.unknown;
             Q.logoStill = 0;
@@ -297,11 +345,11 @@ export function start() {
     function pollLogos(/** @type {App} */ K) {
       clearTimeout(LT);
       LT = setTimeout(() => {
-        if (!document.querySelector(".o01cls-page")) return;
+        if (!one(document, ".o01cls-page")) return;
         C().forget();
         C()
           .status()
-          .then(s => {
+          .then((/** @type {ClientsStatus | null | undefined} */ s) => {
             if (!s || s.available === false) return;
             Q.status = s;
             patchCrm();
@@ -327,6 +375,7 @@ export function start() {
     /* ---------------- numbers of the tiles ---------------- */
     function stats() {
       if (Q.st && Q.st.k === Q.rows && Q.st.v === ATV) return Q.st;
+      /** @type {NonNullable<ClientsMemory["st"]>} */
       const s = {
         k: Q.rows,
         v: ATV,
@@ -367,14 +416,14 @@ export function start() {
       }
       return n;
     };
-    const pct = s => {
+    const pct = (/** @type {ClientsStatus | null | undefined} */ s) => {
       const o = s && s.run && s.run.progress && s.run.progress.objects;
       if (!o) return null;
       let t = 0,
         r = 0;
-      Object.keys(o).forEach(k => {
-        t += o[k].total || 0;
-        r += o[k].read || 0;
+      Object.values(o).forEach(c => {
+        t += (c && c.total) || 0;
+        r += (c && c.read) || 0;
       });
       return t ? Math.round((100 * r) / t) : null;
     };
@@ -418,7 +467,7 @@ export function start() {
     }
     const patchCrm = () => {
       const K = APP,
-        t = document.querySelector('[data-cls-tile="crm"]');
+        t = one(document, '[data-cls-tile="crm"]');
       if (t && K) {
         t.innerHTML = crmTile(K);
         K.icons();
@@ -450,8 +499,8 @@ export function start() {
     }
 
     /* ---------------- the cells ---------------- */
-    const mark = (t, q) => {
-      t = String(t == null ? "" : t);
+    const mark = (/** @type {string | null | undefined} */ t0, /** @type {string} */ q) => {
+      const t = String(t0 == null ? "" : t0);
       const K = APP;
       if (!q) return K.esc(t);
       const lo = t.toLowerCase(),
@@ -466,21 +515,21 @@ export function start() {
       return o + K.esc(t.slice(i));
     };
     const none = (/** @type {string} */ t) => `<span class="o01cls-none">${t}</span>`;
-    const meter = k =>
+    const meter = (/** @type {string} */ k) =>
       `<span class="o01cls-meter">${[0, 1, 2, 3].map(i => `<i class="${i < BARS[k] ? "on" : ""}"></i>`).join("")}</span>`;
-    const relTip = (r, rl) =>
+    const relTip = (/** @type {ClientRow} */ r, /** @type {Rel} */ rl) =>
       rl.level === "none"
         ? "No request in the last 12 months"
         : `${rl.requests12} requests in 12 months, ${rl.filled12} filled. Place ${rl.place} of ${rl.of} active clients.`;
-    const relHtml = r =>
-      r.lvl
+    const relHtml = (/** @type {ClientRow} */ r) =>
+      r.lvl && r.l.relationship
         ? `<span class="o01cls-rel ${r.lvl === "none" ? "q" : ""}" data-tip="${APP.esc(relTip(r, r.l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>`
         : "";
-    const ndChip = (/** @type {App} */ K, n) => {
+    const ndChip = (/** @type {App} */ K, /** @type {Need} */ n) => {
       const p = people(n);
       return `<span class="o01pp-nd">${O01LOGO ? O01LOGO(K, n, "xs") : ""}<span class="e">${K.esc(n.need)}</span>${p == null ? "" : `<b class="num">${p}</b>`}</span>`;
     };
-    const ndHtml = (/** @type {App} */ K, r) => {
+    const ndHtml = (/** @type {App} */ K, /** @type {ClientRow} */ r) => {
       const a = AT.get(r.nn) || [],
         o = r.l.openNeeds || 0,
         only = Math.max(0, o - a.length),
@@ -501,17 +550,17 @@ export function start() {
         ? `<span class="o01cls-nds"><span class="o01cls-req" data-tip="A request in the CRM that is not a need in ${K.esc(APPBRAND.name)} yet">${K.ic("database")}${o} in the CRM only</span></span>`
         : none("No open need");
     };
-    const typeOf = l => {
+    const typeOf = (/** @type {ClientLine} */ l) => {
       const t = l.lastContactType;
       return t ? (typeof t === "object" ? t.label || "" : String(t)) : "";
     };
-    const lastHtml = (/** @type {App} */ K, r, q) => {
+    const lastHtml = (/** @type {App} */ K, /** @type {ClientRow} */ r, /** @type {string} */ q) => {
       const t = typeOf(r.l);
       return r.days == null
         ? `<span class="o01cls-last late"><b>Never</b><small>No action in the CRM</small></span>`
         : `<span class="o01cls-last ${r.days >= 28 ? "late" : ""}"><b>${ago(r.days)}</b><small>${t ? `<span class="k">${K.esc(t)}</span><span class="s"> · </span>` : ""}<span class="d">${dayTxt(r.l.lastContact)}</span></small></span>`;
     };
-    const ownHtml = (/** @type {App} */ K, r, q) =>
+    const ownHtml = (/** @type {App} */ K, /** @type {ClientRow} */ r, /** @type {string} */ q) =>
       r.owner
         ? `<span class="o01pp-own"><span class="faces"><span class="av bd" style="--s:22px">${K.esc(r.owner[0].toUpperCase())}</span></span><span class="e" data-tip="${K.esc(r.owner)}">${mark(r.owner, q)}</span></span>`
         : none("Not assigned");
@@ -519,17 +568,19 @@ export function start() {
     const SEC = () => [...new Set(Q.rows.map(r => r.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const TWN = () => [...new Set(Q.rows.map(r => r.town).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const HIDE = ["sector", "town", "contacts", "lastdays", "proposals", "req12", "fil12", "needs", "mine"];
+    /** @returns {TCol<ClientRow>[]} */
     function columns(/** @type {App} */ K) {
       const q = () => T.state.q,
-        num = (
-          /** @type {string} */ id,
-          /** @type {string} */ g,
-          /** @type {string} */ l,
-          /** @type {number} */ w,
-          f,
-          td,
-          x
-        ) => ({
+        num = /**
+         * @param {string} id
+         * @param {string} g
+         * @param {string} l
+         * @param {number} w
+         * @param {(r: ClientRow) => string | number | null | undefined} f
+         * @param {(r: ClientRow) => string} td
+         * @param {Partial<TCol<ClientRow>>} [x]
+         * @returns {TCol<ClientRow>}
+         */ (id, g, l, w, f, td, x) => ({
           id,
           g,
           l,
@@ -542,7 +593,8 @@ export function start() {
           td,
           ...x
         });
-      return [
+      /** @type {TCol<ClientRow>[]} */
+      const all = [
         {
           id: "sector",
           g: "Client",
@@ -604,7 +656,7 @@ export function start() {
           "Requests in 12 months",
           150,
           r => r.l.relationship && r.l.relationship.requests12,
-          r => (r.lvl ? `<span class="num">${r.l.relationship.requests12}</span>` : "")
+          r => (r.lvl && r.l.relationship ? `<span class="num">${r.l.relationship.requests12}</span>` : "")
         ),
         num(
           "fil12",
@@ -612,7 +664,7 @@ export function start() {
           "Filled in 12 months",
           144,
           r => r.l.relationship && r.l.relationship.filled12,
-          r => (r.lvl ? `<span class="num">${r.l.relationship.filled12}</span>` : "")
+          r => (r.lvl && r.l.relationship ? `<span class="num">${r.l.relationship.filled12}</span>` : "")
         ),
         num(
           "openreq",
@@ -651,7 +703,7 @@ export function start() {
           r =>
             !has(r.l, "sent")
               ? ""
-              : r.l.sent > 0
+              : (r.l.sent ?? 0) > 0
                 ? `<span class="o01cls-acc"><b class="num">${share(r)}%</b><small class="num">${r.l.accepted || 0} of ${r.l.sent}</small></span>`
                 : none("No proposal yet"),
           { u: "%" }
@@ -696,18 +748,20 @@ export function start() {
           v: r => (isMine(r) ? "Mine" : "Not mine"),
           td: r => (isMine(r) ? `<span class="o01cls-mine">Mine</span>` : none("No"))
         }
-      ].map(c => (c.id === "needs" ? { ...c, opts: ATN.concat(["CRM only", "No open need"]) } : c));
+      ];
+      return all.map(c => (c.id === "needs" ? { ...c, opts: ATN.concat(["CRM only", "No open need"]) } : c));
     }
 
     /* ---------------- the table ---------------- */
     const again = (/** @type {App} */ K) => {
-      const r = document.querySelector("#view .scr");
+      const r = one(document, "#view .scr");
       Q.top = r ? r.scrollTop : 0;
       T.keep();
       Q.keep = true;
       Q.quiet = true;
       K.redraw();
     };
+    /** @type {import("./screen-table.js").Table<ClientRow>} */
     const T = O01TABLE({
       id: "clients",
       title: "Clients",
@@ -735,7 +789,7 @@ export function start() {
       sel: () => Q.openKey,
       open: id => {
         Q.slide = Q.openKey == null;
-        Q.openKey = Q.openKey === id ? null : id;
+        Q.openKey = Q.openKey === id ? null : String(id);
         if (Q.openKey != null) loadRec(APP, Q.openKey);
         again(APP);
       },
@@ -776,12 +830,12 @@ export function start() {
     });
 
     /* ---------------- the client beside the list ---------------- */
-    function loadRec(/** @type {App} */ K, id) {
+    function loadRec(/** @type {App} */ K, /** @type {string} */ id) {
       if (Q.rec.has(id)) return;
       Q.rec.set(id, null);
       C()
         .client({ id })
-        .then(a => {
+        .then((/** @type {ClientAnswerRec | null | undefined} */ a) => {
           Q.rec.set(id, a || { available: false, reason: "The copy gave no answer" });
           if (Q.openKey === id) patchPanel(K);
         });
@@ -792,7 +846,7 @@ export function start() {
         () =>
           `<div class="o01cls-row"><span class="o01cls-sk r"></span><span class="t"><span class="o01cls-sk"></span><span class="o01cls-sk s"></span></span></div>`
       ).join("");
-    const initials = n =>
+    const initials = (/** @type {string | null | undefined} */ n) =>
       String(n || "")
         .split(/\s+/)
         .filter(Boolean)
@@ -805,8 +859,8 @@ export function start() {
      exports that count, so this mirrors events() on the same record (O01COPY.client): the CRM actions, the proposals (one line per need and day),
      the answers to proposals, the needs opened and closed, the answers due from today, and the Inbox's conversations waiting for the client's
      owner. Not mirrored: the lines a person adds on the page during the session (client-tabs.js:19 ST, kept in that file's memory only). */
-    const actCount = (/** @type {App} */ K, rec) => {
-      const uniq = xs => {
+    const actCount = (/** @type {App} */ K, /** @type {ClientAnswerRec} */ rec) => {
+      const uniq = /** @template {{ id: string }} T @param {T[] | null | undefined} xs */ xs => {
         const s = new Set();
         return (xs || []).filter(x => !s.has(x.id) && s.add(x.id));
       };
@@ -815,13 +869,13 @@ export function start() {
         needs = rec.needs || [];
       const t = new Date(),
         t0 = new Date(t.getFullYear(), t.getMonth(), t.getDate()),
-        day = v => {
+        day = (/** @type {unknown} */ v) => {
           const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
           return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
         };
-      const daysTo = v => {
+      const daysTo = (/** @type {unknown} */ v) => {
         const d = day(v);
-        return d ? Math.round((d - t0) / 864e5) : null;
+        return d ? Math.round((d.getTime() - t0.getTime()) / 864e5) : null;
       };
       let n =
         acts.length +
@@ -831,14 +885,14 @@ export function start() {
         if (x.received) n++;
         if (!x.open && x.closed) n++;
       });
-      n += needs.filter(x => x.open && x.answerDue && daysTo(x.answerDue) >= 0).length;
+      n += needs.filter(x => x.open && x.answerDue && (daysTo(x.answerDue) ?? 0) >= 0).length;
       try {
         const I = O01INBOX;
         if (I && I.waitingIds) I.waitingIds(K);
         const D = AppStore.get("x.inbox", () => ({ c: {} }), 1);
         if (D && D.c) {
           const X = data(K),
-            nm = s =>
+            nm = (/** @type {unknown} */ s) =>
               String(s || "")
                 .normalize("NFD")
                 .replace(/[̀-ͯ]/g, "")
@@ -880,7 +934,7 @@ export function start() {
      words; the first words of the text under it, cut with an ellipsis; no text, no second line. The proposals of the record are grouped as the
      client page groups them (one line per need and day, client-tabs.js events()): the send icon and "N people proposed to <need>", the names under it.
      Newest first, the first three. Nothing is invented: no author, no face; no type, the word "Action"; no names, no second line. */
-    const KINDOF = l =>
+    const KINDOF = (/** @type {string} */ l) =>
       /note/i.test(l)
         ? "note"
         : /mail|call|answer|prospection|message/i.test(l)
@@ -888,9 +942,11 @@ export function start() {
           : /qm|interview|meeting|follow/i.test(l)
             ? "meeting"
             : "other";
+    /** @type {{ [kind: string]: string }} */
     const KIC = { note: "sticky-note", message: "mail", meeting: "users", other: "list-checks" };
-    const actIcon = l => (/call/i.test(l || "") ? "phone" : KIC[KINDOF(l || "")]);
-    const lead = (t, max = 90) => {
+    const actIcon = (/** @type {string | null | undefined} */ l) =>
+      /call/i.test(l || "") ? "phone" : KIC[KINDOF(l || "")];
+    const lead = (/** @type {string | null | undefined} */ t, max = 90) => {
       t = String(t || "")
         .replace(/\s+/g, " ")
         .trim();
@@ -899,22 +955,24 @@ export function start() {
         sp = c.lastIndexOf(" ");
       return (sp > max * 0.6 ? c.slice(0, sp) : c).replace(/[\s,;:.-]+$/, "") + "…";
     };
-    const latest = rec => {
-      const u = xs => {
+    const latest = (/** @type {ClientAnswerRec} */ rec) => {
+      const u = /** @template {{ id: string }} T @param {T[] | null | undefined} xs */ xs => {
         const s = new Set();
         return (xs || []).filter(x => x && !s.has(x.id) && s.add(x.id));
       };
+      /** @type {(ActItem | PropItem)[]} */
       const items = u(rec.activity && rec.activity.rows).map(a => ({
         at: a.at,
         by: a.by && a.by.name ? a.by.name : null,
         label: (a.type && a.type.label) || null,
         text: a.text
       }));
+      /** @type {Map<string, PropRow[]>} */
       const g = new Map();
       u(rec.proposals && rec.proposals.rows).forEach(r => {
         const k = r.need.id + "|" + String(r.at).slice(0, 10);
         if (!g.has(k)) g.set(k, []);
-        g.get(k).push(r);
+        g.get(k)?.push(r);
       });
       g.forEach(rs =>
         items.push({
@@ -922,10 +980,10 @@ export function start() {
           at: rs[0].at,
           n: rs.length,
           need: rs[0].need.title,
-          names: rs.map(r => r.person && r.person.name).filter(Boolean)
+          names: rs.flatMap(r => (r.person && r.person.name ? [r.person.name] : []))
         })
       );
-      const t = x => {
+      const t = (/** @type {ActItem | PropItem} */ x) => {
         const v = Date.parse(x.at || "");
         return isNaN(v) ? -Infinity : v;
       };
@@ -935,7 +993,13 @@ export function start() {
         .map(o => o.x)
         .slice(0, 3);
     };
-    const actRow = (/** @type {App} */ K, /** @type {string} */ face, title, line, at) =>
+    const actRow = (
+      /** @type {App} */ K,
+      /** @type {string} */ face,
+      /** @type {string} */ title,
+      /** @type {string} */ line,
+      /** @type {string | null | undefined} */ at
+    ) =>
       `<div class="o01cls-row" data-cls-act>${face}<span class="t"><b>${K.esc(title)}</b>${line ? `<small>${K.esc(line)}</small>` : ""}</span><span class="w">${K.esc(dayTxt(String(at || "").slice(0, 10)))}</span></div>`;
     const sec = (
       /** @type {App} */ K,
@@ -944,17 +1008,18 @@ export function start() {
       /** @type {string} */ title,
       /** @type {string} */ cnt,
       /** @type {string} */ link,
-      rows,
+      /** @type {string} */ rows,
       /** @type {string} */ arg
     ) =>
       `<div class="o01cls-sec" data-cls-sec="${key}">${K.ic(ic)}${title}<span class="cnt">${cnt}</span>${link ? `<a data-go="o01-client" data-arg="${arg}">${link}</a>` : ""}</div><div data-cls-list="${key}">${rows}</div>`;
-    function needsRows(/** @type {App} */ K, r, rec) {
+    function needsRows(/** @type {App} */ K, /** @type {ClientRow} */ r, /** @type {ClientAnswerRec} */ rec) {
       const a = AT.get(r.nn) || [],
-        bo = n => {
+        bo = (/** @type {Need} */ n) => {
           const b = n.bo && typeof n.bo === "object" ? n.bo : n.crmId ? { id: n.crmId } : null;
           return b && b.id ? String(b.id).split(":").pop() : "";
         };
       const open = (rec.needs || []).filter(n => n.open),
+        /** @type {Set<string>} */
         used = new Set();
       const appRows = a.map(n => {
         const m = open.find(x => (bo(n) && bo(n) === String(x.id).split(":").pop()) || norm(x.title) === norm(n.need));
@@ -966,7 +1031,7 @@ export function start() {
       /* open-rule (NOW): a request of CRM that a closed need of Moonshine holds is not an open need of the client here (closing in Moonshine leaves CRM as it is) */
       const X = data(K),
         gone = X.needs.filter((n, j) => X.needClosed(n) && !X.isHidden(X.needs, j) && norm(n.client) === r.nn),
-        held = x =>
+        held = (/** @type {{ id: string, title: string }} */ x) =>
           gone.some(n => (bo(n) && bo(n) === String(x.id).split(":").pop()) || norm(n.need) === norm(x.title));
       const boRows = open
         .filter(x => !used.has(x.id) && !a.some(n => norm(n.need) === norm(x.title)) && !held(x))
@@ -981,7 +1046,7 @@ export function start() {
         more: all.length > 4
       };
     }
-    function body(/** @type {App} */ K, r) {
+    function body(/** @type {App} */ K, /** @type {ClientRow} */ r) {
       const rec = Q.rec.get(r.id);
       /* no record and none asked for (a reading of the lines again cleared it): the panel asks for its record again and fills when it comes */
       if (rec === undefined) loadRec(K, r.id);
@@ -1003,6 +1068,7 @@ export function start() {
           .slice(0, 60);
       const dec = (() => {
         try {
+          /** @type {ClientDoc} */
           const d = AppStore.get(dk, () => ({ decides: {}, notes: [], files: [] }), 1);
           return (d && d.decides) || {};
         } catch (e) {
@@ -1080,21 +1146,21 @@ export function start() {
         )
       );
     }
-    function panel(/** @type {App} */ K, r) {
+    function panel(/** @type {App} */ K, /** @type {ClientRow} */ r) {
       const l = r.l,
         arg = "client=" + encodeURIComponent(r.name),
-        acc = has(l, "sent") ? (l.sent > 0 ? share(r) + "%" : "No proposal yet") : "";
-      const fig = (/** @type {string} */ t, v) =>
+        acc = has(l, "sent") ? ((l.sent ?? 0) > 0 ? share(r) + "%" : "No proposal yet") : "";
+      const fig = (/** @type {string} */ t, /** @type {string | number} */ v) =>
         `<div class="o01cls-fig"><small>${t}</small><b class="num">${v}</b></div>`;
       return `<aside class="o01pn o01cls-pn ${Q.slide ? "o01cls-in" : ""}"><header>${markOf(K, r, "")}<div class="tt"><b>${K.esc(r.name)}</b><small>${K.esc([r.sector, r.town].filter(Boolean).join(" · "))}</small></div><button class="btn icon sm" data-cls-expand data-go="o01-client" data-arg="${arg}" data-tip="Open the page">${K.ic("maximize-2")}</button><button class="btn icon sm" data-cls-close data-tip="Close  Esc">${K.ic("x")}</button></header>
       <div class="o01cls-pa"><button class="btn pri sm" data-cls-newneed="${K.esc(r.name)}">${K.ic("plus")}New need</button><button class="btn sm" data-cls-page data-go="o01-client" data-arg="${arg}">${K.ic("arrow-up-right")}Open the page</button></div>
-      <div class="o01cls-four">${fig("Relationship", r.lvl ? `<span class="o01cls-rel${r.lvl === "none" ? " long" : ""}" data-tip="${K.esc(relTip(r, l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>` : "")}${fig("Accepted", acc)}${fig("Last contact", ago(r.days))}${fig("Placed now", has(l, "placedNow") ? l.placedNow : "")}</div>
+      <div class="o01cls-four">${fig("Relationship", r.lvl && l.relationship ? `<span class="o01cls-rel${r.lvl === "none" ? " long" : ""}" data-tip="${K.esc(relTip(r, l.relationship))}">${meter(r.lvl)}${WORD[r.lvl]}</span>` : "")}${fig("Accepted", acc)}${fig("Last contact", ago(r.days))}${fig("Placed now", l.placedNow ?? "")}</div>
       <div class="o01pb o01cls-pb" data-cls-body>${body(K, r)}</div>
       <footer><span class="muted">${K.ic("database")}<span data-cls-sy>${Q.status && Q.status.syncedAt ? "Synced with the CRM " + agoIso(Q.status.syncedAt) : "CRM"}</span></span></footer></aside>`;
     }
     function patchPanel(/** @type {App} */ K) {
       const r = Q.openKey != null && byId(Q.openKey),
-        b = document.querySelector("aside.o01cls-pn [data-cls-body]");
+        b = one(document, "aside.o01cls-pn [data-cls-body]");
       if (!r || !b) return;
       b.innerHTML = body(K, r);
       K.icons();
@@ -1105,6 +1171,7 @@ export function start() {
       Q.phase === "off"
         ? `<div class="o01cls-empty" data-cls-off><span class="tile t-soft">${K.ic("cloud-off")}</span><b>The copy did not answer</b><p>${K.esc(Q.reason || `${APPBRAND.name} could not read its CRM copy.`)}</p><button class="btn sm" data-cls-retry>${K.ic("rotate-cw")}Try again</button></div>`
         : `<div class="o01cls-empty"><span class="tile t-soft">${K.ic("building-2")}</span><b>No client yet</b><p>Clients, their contacts and their requests arrive with the first import from the CRM. Nothing is typed by hand.</p><button class="btn pri sm" data-cls-import ${Q.status && Q.status.run ? "disabled" : ""}>${K.ic("database")}${Q.status && Q.status.run ? "Importing" : "Start the import"}</button></div>`;
+    /** @type {{ [column: string]: string }} */
     const SORTL = {
       name: "name",
       rel: "relationship",
@@ -1116,7 +1183,7 @@ export function start() {
       sector: "sector",
       town: "town"
     };
-    const foot = (/** @type {App} */ K, shown) => {
+    const foot = (/** @type {App} */ K, /** @type {number} */ shown) => {
       const s = T.state,
         q = s.q;
       if (Q.phase === "part")
@@ -1127,6 +1194,7 @@ export function start() {
         ? `<b data-cls-found>${fmt(shown)} found</b> in ${(t / 1000).toFixed(2)} s · in names, sectors, towns, owners and needs`
         : `<b>${plural(shown, "client")}</b>${srt ? " · sorted by " + srt : ""}${Q.short ? " · some clients could not be read; reload to try again" : ""}`;
     };
+    /** @type {[RegExp, string | ((m: string, n: string) => string)][]} */
     const SAY = [
       [/^No one matches$/, "No client matches"],
       [/ in the (\d[\d,]*) people of this list/, " in the $1 clients of this list"],
@@ -1137,53 +1205,52 @@ export function start() {
       [/^CSV of the ticked people$/, "CSV of the ticked clients"],
       [/^Tick people first$/, "Tick clients first"]
     ];
-    function words(root) {
-      root
-        .querySelectorAll(
-          ".o01nt-empty b,.o01nt-empty small,.o01nt-menu small.h,.o01nt-menu small,.o01nt-menu b,.o01nt-gn,.o01ck[data-tip]"
-        )
-        .forEach(e => {
-          if (e.children.length && !e.matches(".o01ck")) return;
-          if (e.matches(".o01ck")) {
-            const v = e.getAttribute("data-tip");
-            if (v === "Tick every person shown") e.setAttribute("data-tip", "Tick every client shown");
-            return;
-          }
-          let t = e.textContent;
-          SAY.forEach(([re, to]) => {
-            t = t.replace(re, to);
-          });
-          t = t.replace(/\d{4,}/g, m => (+m).toLocaleString("en-US"));
-          if (t !== e.textContent) e.textContent = t;
+    function words(/** @type {Element} */ root) {
+      qsa(
+        root,
+        ".o01nt-empty b,.o01nt-empty small,.o01nt-menu small.h,.o01nt-menu small,.o01nt-menu b,.o01nt-gn,.o01ck[data-tip]"
+      ).forEach(e => {
+        if (e.children.length && !e.matches(".o01ck")) return;
+        if (e.matches(".o01ck")) {
+          const v = e.getAttribute("data-tip");
+          if (v === "Tick every person shown") e.setAttribute("data-tip", "Tick every client shown");
+          return;
+        }
+        let t = e.textContent;
+        SAY.forEach(([re, to]) => {
+          t = typeof to === "string" ? t.replace(re, to) : t.replace(re, to);
         });
+        t = t.replace(/\d{4,}/g, m => (+m).toLocaleString("en-US"));
+        if (t !== e.textContent) e.textContent = t;
+      });
       mineEmpty(root);
       qx(root);
       revRel(root);
-      root.querySelectorAll(".o01tr.th.grp .bsx").forEach(e => {
+      qsa(root, ".o01tr.th.grp .bsx").forEach(e => {
         if (e.textContent.trim() === "Person") e.textContent = "Client";
       });
       /* the table writes a count of four digits or more with no separator: the page writes 1,624 (the tab of a view, the count, "of N") */
-      root.querySelectorAll("[data-t-count],[data-t-of],[data-t-view] em").forEach(e => {
+      qsa(root, "[data-t-count],[data-t-of],[data-t-view] em").forEach(e => {
         const t = e.textContent,
           u = t.replace(/\d{4,}/g, m => (+m).toLocaleString("en-US"));
         if (u !== t) e.textContent = u;
       });
     }
-    function mineEmpty(root) {
+    function mineEmpty(/** @type {Element} */ root) {
       const S = T.state;
       if (S.view !== "mine" || S.q || S.f.length !== 1 || Q.rows.some(isMine)) return;
-      const e = root.querySelector(".o01nt-empty:not([data-cls-mine])"),
+      const e = one(root, ".o01nt-empty:not([data-cls-mine])"),
         K = APP;
       if (!e || !K) return;
       e.outerHTML = `<div class="o01nt-empty" data-cls-mine><span class="tile t-soft">${K.ic("user-round")}</span><b>No client is yours yet</b><small>A client shows here when you are its manager in the CRM.</small></div>`;
       K.icons();
     }
-    function qx(root) {
-      const lab = root.querySelector("label.o01nt-q"),
-        qi = lab && lab.querySelector("[data-t-q]"),
+    function qx(/** @type {Element} */ root) {
+      const lab = one(root, "label.o01nt-q"),
+        qi = lab && oneOf(lab, "[data-t-q]", HTMLInputElement),
         K = APP;
       if (!qi || !K) return;
-      if (!lab.querySelector("[data-cls-qx]")) {
+      if (!one(lab, "[data-cls-qx]")) {
         lab.insertAdjacentHTML(
           "beforeend",
           `<button type="button" class="btn icon xs o01cls-qx" data-cls-qx data-tip="Clear the find" aria-label="Clear the find">${K.ic("x")}</button>`
@@ -1194,26 +1261,26 @@ export function start() {
     }
     const QORDER = ["sector", "town", "owner", "rel", "needs"];
     /* the Relationship menu lists the strongest first, whatever the order of the column's values */
-    function revRel(root) {
-      const b = [...root.querySelectorAll('.o01nt-menu > [data-t-qv="rel"]')];
-      if (!b.length || b[0].parentNode.dataset.rev) return;
-      const p = b[0].parentNode,
-        after = b[b.length - 1].nextSibling;
+    function revRel(/** @type {Element} */ root) {
+      const b = [...qsa(root, '.o01nt-menu > [data-t-qv="rel"]')];
+      const p = b.length ? b[0].parentElement : null;
+      if (!b.length || !p || p.dataset.rev) return;
+      const after = b[b.length - 1].nextSibling;
       p.dataset.rev = "1";
       b.reverse().forEach(x => p.insertBefore(x, after));
     }
-    function order(root) {
-      const w = root.querySelector(".o01nt-qfs");
+    function order(/** @type {Element} */ root) {
+      const w = one(root, ".o01nt-qfs");
       if (!w) return;
-      const k = b => {
-        const m = (b.querySelector("[data-t-menu]") || {}).dataset;
+      const k = (/** @type {Element} */ b) => {
+        const m = one(b, "[data-t-menu]")?.dataset;
         return m ? QORDER.indexOf(String(m.tMenu).slice(3)) : 9;
       };
       [...w.children].sort((a, b) => k(a) - k(b)).forEach(x => w.appendChild(x));
     }
 
     /* ---------------- the states ---------------- */
-    function setState(/** @type {App} */ K, st) {
+    function setState(/** @type {App} */ K, /** @type {string} */ st) {
       Object.assign(Q, {
         openKey: null,
         top: 0,
@@ -1272,14 +1339,14 @@ export function start() {
           Q.last = st;
           setState(K, st);
         }
-        const fresh = !document.querySelector(".o01cls-page");
+        const fresh = !one(document, ".o01cls-page");
         if (fresh) Q.logoAsked = false;
         ME = meNames();
         app(K);
         if (fresh && Q.phase !== "idle" && !Q.forceEmpty)
           C()
             .status()
-            .then(s => {
+            .then((/** @type {ClientsStatus | null | undefined} */ s) => {
               if (s && s.available !== false) {
                 Q.status = s;
                 patchCrm();
@@ -1313,8 +1380,8 @@ export function start() {
           words(root);
           phoneFilter(root, K);
           {
-            const sg = root.querySelector("[data-t-sugg]"),
-              qi = root.querySelector("[data-t-q]");
+            const sg = one(root, "[data-t-sugg]"),
+              qi = one(root, "[data-t-q]");
             if (sg && qi && document.activeElement !== qi) sg.remove();
           } /* a find that is set by a state shows no pop-up */
           if (Q.reveal) {
@@ -1338,7 +1405,7 @@ export function start() {
             }
           } /* the open line is scrolled into view, as the keys J and K do */
           if (Q.phase === "empty" || Q.phase === "off") {
-            const e = root.querySelector(".o01nt-empty");
+            const e = one(root, ".o01nt-empty");
             if (e) e.outerHTML = emptyBody(K);
           }
           K.icons();
@@ -1348,13 +1415,14 @@ export function start() {
         Q.keep = false;
         Q.quiet = false;
         /* the find box says what it finds; a shorter form when the room is short (the table writes its own words: these replace them) */
-        const qi = root.querySelector("[data-t-q]");
+        const qi = oneOf(root, "[data-t-q]", HTMLInputElement);
         if (qi) {
           const PH = ["Find a client, a sector, a town", "Find a client", "Find"],
             fitPh = () => {
               if (!qi.getClientRects().length) return;
               const cs = getComputedStyle(qi),
                 cx = (PHCX = PHCX || document.createElement("canvas").getContext("2d"));
+              if (!cx) return;
               cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
               const room = qi.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2,
                 w = PH.find(t => cx.measureText(t).width <= room) || PH[2];
@@ -1365,7 +1433,7 @@ export function start() {
           if (window.ResizeObserver) new ResizeObserver(fitPh).observe(qi);
           if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitPh);
         }
-        const card = root.querySelector("[data-t-card]");
+        const card = one(root, "[data-t-card]");
         if (card) {
           let t0 = 0;
           card.addEventListener(
@@ -1376,9 +1444,9 @@ export function start() {
             true
           );
           card.addEventListener("input", e => {
-            if (!e.target.matches("[data-t-q]")) return;
+            if (!hit(e, "[data-t-q]")) return;
             T.state._ms = performance.now() - t0;
-            const f = root.querySelector("[data-cls-ft]");
+            const f = one(root, "[data-cls-ft]");
             if (f) f.innerHTML = foot(K, (T.state._vis || []).length);
             words(root);
           });
@@ -1387,15 +1455,15 @@ export function start() {
         root.addEventListener(
           "click",
           e => {
-            if (e.target.closest(".o01nt-chips [data-t-fclr]")) T.state.q = "";
+            if (near(e, ".o01nt-chips [data-t-fclr]")) T.state.q = "";
           },
           true
         );
         root.addEventListener("click", e => {
-          const qb = e.target.closest("[data-cls-qx]");
+          const qb = near(e, "[data-cls-qx]");
           if (qb) {
             e.stopPropagation();
-            const qi = root.querySelector("[data-t-q]");
+            const qi = oneOf(root, "[data-t-q]", HTMLInputElement);
             if (qi) {
               qi.value = "";
               qi.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1403,7 +1471,7 @@ export function start() {
             }
             return;
           }
-          const pg = e.target.closest("[data-cls-page],[data-cls-expand]");
+          const pg = near(e, "[data-cls-page],[data-cls-expand]");
           if (pg) {
             e.stopPropagation();
             K.go("o01-client", null, pg.dataset.arg);
@@ -1414,7 +1482,8 @@ export function start() {
             }
             return;
           } /* the client page opens at an address with no chrome=0 */
-          const z = e.target.closest(
+          const z = near(
+            e,
             "[data-cls-close],[data-cls-sync],[data-cls-stop],[data-cls-import],[data-cls-retry],[data-cls-need],[data-cls-recretry]"
           );
           if (!z) return;
@@ -1423,30 +1492,30 @@ export function start() {
             Q.openKey = null;
             again(K);
           } else if (z.hasAttribute("data-cls-sync")) {
-            z.disabled = true;
+            if (z instanceof HTMLButtonElement) z.disabled = true;
             C()
               .sync.start("manual")
               .then(() => C().status())
-              .then(s => {
+              .then((/** @type {ClientsStatus | null | undefined} */ s) => {
                 Q.status = s;
                 patchCrm();
                 poll(K);
               });
           } else if (z.hasAttribute("data-cls-stop")) {
-            z.disabled = true;
+            if (z instanceof HTMLButtonElement) z.disabled = true;
             C()
               .sync.stop()
               .then(() => C().status())
-              .then(s => {
+              .then((/** @type {ClientsStatus | null | undefined} */ s) => {
                 Q.status = s;
                 patchCrm();
               });
           } else if (z.hasAttribute("data-cls-import")) {
-            z.disabled = true;
+            if (z instanceof HTMLButtonElement) z.disabled = true;
             C()
               .sync.start("first")
               .then(() => C().status())
-              .then(s => {
+              .then((/** @type {ClientsStatus | null | undefined} */ s) => {
                 Q.status = s;
                 Q.forceEmpty = false;
                 Q.phase = "idle";
@@ -1480,8 +1549,10 @@ export function start() {
       }
     });
     /* while a sync runs the tile follows it (real mode: the server moves on; sample: it stays until it is stopped) */
-    let PT = 0,
-      PHCX = null;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let PT;
+    /** @type {CanvasRenderingContext2D | null} */
+    let PHCX = null;
     function poll(/** @type {App} */ K) {
       clearTimeout(PT);
       const run = Q.status && Q.status.run;
@@ -1495,11 +1566,11 @@ export function start() {
       } /* the sync ended: the lines are read again */
       Q.running = true;
       PT = setTimeout(() => {
-        if (!document.querySelector(".o01cls-page")) return;
+        if (!one(document, ".o01cls-page")) return;
         C().forget();
         C()
           .status()
-          .then(s => {
+          .then((/** @type {ClientsStatus | null | undefined} */ s) => {
             Q.status = s;
             patchCrm();
             poll(K);
@@ -1512,8 +1583,8 @@ export function start() {
       document.addEventListener(
         "click",
         e => {
-          const b = e.target.closest("[data-cls-export],[data-cls-newneed]");
-          if (!b || !document.querySelector(".o01cls-page")) return;
+          const b = near(e, "[data-cls-export],[data-cls-newneed]");
+          if (!b || !one(document, ".o01cls-page")) return;
           const K = APP;
           if (b.hasAttribute("data-cls-export")) {
             e.stopPropagation();
@@ -1529,8 +1600,8 @@ export function start() {
         true
       );
     }
-    function size(root) {
-      const pg = root && root.querySelector(".o01cls-page");
+    function size(/** @type {Element | null} */ root) {
+      const pg = root && one(root, ".o01cls-page");
       if (!pg || !root.clientHeight) return;
       const h = Math.max(320, root.clientHeight);
       if (h !== Q.clh || pg.style.getPropertyValue("--clh") !== h + "px") {
@@ -1539,14 +1610,14 @@ export function start() {
       }
     }
     /* on a phone the one Filter sheet also leads to each quick filter and to Sort (their own buttons are not shown there) */
-    function phoneFilter(root, /** @type {App} */ K) {
+    function phoneFilter(/** @type {Element} */ root, /** @type {App} */ K) {
       if (!matchMedia("(max-width:760px)").matches) return;
-      const f = root.querySelector(".o01nt-bar .o01nt-pw>.o01nt-pop.o01nt-fp:not(.s)>footer");
-      if (!f || f.querySelector("[data-cls-phf]")) return;
-      const qs = [...root.querySelectorAll('.o01nt-bar .o01nt-qfs [data-t-menu^="qf:"]')]
+      const f = one(root, ".o01nt-bar .o01nt-pw>.o01nt-pop.o01nt-fp:not(.s)>footer");
+      if (!f || one(f, "[data-cls-phf]")) return;
+      const qs = [...qsa(root, '.o01nt-bar .o01nt-qfs [data-t-menu^="qf:"]')]
         .map(
           b =>
-            `<button class="btn sm" data-t-menu="${K.esc(b.dataset.tMenu)}" data-cls-phf>${K.ic("plus")}${K.esc((b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent).trim())}</button>`
+            `<button class="btn sm" data-t-menu="${K.esc(b.dataset.tMenu)}" data-cls-phf>${K.ic("plus")}${K.esc(((b.firstChild && b.firstChild.nodeType === 3 ? b.firstChild.textContent : b.textContent) ?? "").trim())}</button>`
         )
         .join("");
       f.insertAdjacentHTML("afterbegin", qs);
@@ -1557,9 +1628,9 @@ export function start() {
       K.icons();
     }
     /* the window crosses 760 px: the page and its top bar are drawn again for that width */
-    if (window.matchMedia)
+    if (typeof window.matchMedia === "function")
       matchMedia("(max-width:760px)").addEventListener("change", () => {
-        if (document.querySelector("#view .scr.v-o01-clients") && APP) APP.redraw();
+        if (one(document, "#view .scr.v-o01-clients") && APP) APP.redraw();
       });
     if (!O01CLSRZ) {
       O01CLSRZ = 1;
@@ -1570,7 +1641,7 @@ export function start() {
           if (rq) return;
           rq = requestAnimationFrame(() => {
             rq = 0;
-            const pg = document.querySelector(".o01cls-page");
+            const pg = one(document, ".o01cls-page");
             if (pg) size(pg.parentElement);
           });
         },

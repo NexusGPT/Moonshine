@@ -5,7 +5,12 @@
    Files: kept in Moonshine, up to 5 MB each, the bytes cut into pieces under "clientdoc-f.<client>.<file>.<n>" (as need-doc.js does for a need); a click on a file opens the viewer of need-doc.js (O01NEEDDOC.openFiles, ONE viewer) beside the tab: the right column gives way, previous and next walk the files, Escape steps back.
    A tab switch makes no call: everything is read from the one answer of the client. Listeners sit on the tab's root, never on the document. */
 /** @import { Need } from "../../../src/screen-types.ts" */
-/** @import { ClientDoc, Ctx, OkCtx } from "./screen-client.js" */
+/** @import { ClientDoc, ClientFound, Ctx, OkCtx } from "./screen-client.js" */
+/** @import { SnapCrit } from "./reason.js" */
+/** @typedef {ClientFound["teams"][number]} Team */
+/** @typedef {ClientFound["contacts"][number]} Contact */
+/** @typedef {ClientDoc["files"][number]} DocFileRec */
+/** @typedef {{ n: Need, i: number }} Found */
 import { AppStore } from "./store.js";
 import { APPBRAND, plural } from "./words.js";
 import { O01NEEDDOC } from "./need-doc.js";
@@ -13,6 +18,7 @@ import { O01REASON } from "./reason.js";
 import { O01NEED } from "./screen-need.js";
 import { O01CLIENT } from "./screen-client.js";
 import { shared } from "./shared.js";
+import { near, one, oneOf, qsa } from "./dom.js";
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
@@ -38,12 +44,14 @@ export function start() {
       fnote: "",
       focus: ""
     };
+    /** @type {Map<string, Uint8Array<ArrayBuffer>>} */
     const bytes = new Map(),
+      /** @type {Map<string, Promise<Uint8Array<ArrayBuffer>>>} */
       reading = new Map();
     const esc = (/** @type {unknown} */ s) =>
       String(s == null ? "" : s).replace(
         /[&<>"']/g,
-        ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]
+        ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch] ?? ch
       );
     const norm = (/** @type {unknown} */ s) =>
       String(s || "")
@@ -64,8 +72,8 @@ export function start() {
         : "";
     };
     const when = (/** @type {string | null | undefined} */ iso) => {
-      const d = new Date(iso);
-      if (isNaN(d)) return "";
+      const d = new Date(iso ?? NaN);
+      if (isNaN(d.getTime())) return "";
       const n = new Date(),
         p = (/** @type {number} */ x) => String(x).padStart(2, "0"),
         day = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(),
@@ -134,12 +142,13 @@ export function start() {
       root.querySelectorAll(`[${attr}]`).forEach(b => {
         const x = b.getAttribute(attr) === on;
         b.classList.toggle("pri", x);
-        b.setAttribute("aria-pressed", x);
+        b.setAttribute("aria-pressed", String(x));
       });
 
     /* ================= Teams ================= */
     /* the needs of Moonshine by the team they were made for: the team of the CRM request when it is matched, else the team named in Moonshine; the newest = the last one made in Moonshine */
     function needsByTeam(/** @type {OkCtx} */ c) {
+      /** @type {Map<string, Found>} */
       const out = new Map();
       c.needs.forEach(n => {
         const bid = String(n.boId || (n.bo && n.bo.id) || n.crmId || ""),
@@ -157,6 +166,7 @@ export function start() {
       return out;
     }
     /* the criteria of a need: the live weights when it is the open need of the app, else those kept with its latest choice; null when neither exists */
+    /** @returns {{ list: { name: string, must: boolean, w: number }[] } | null} */
     function criteriaOf(/** @type {OkCtx} */ c, /** @type {Need} */ n) {
       try {
         const m = c.X.model;
@@ -168,14 +178,20 @@ export function start() {
         for (let i = ch.length - 1; i >= 0; i--) {
           const w = ch[i].was;
           if (w && Array.isArray(w.crit) && w.crit.length)
-            return { list: w.crit.map(x => ({ name: x.name, must: x.kind === "must", w: +x.w || 0 })) };
+            return {
+              list: w.crit.map((/** @type {SnapCrit} */ x) => ({
+                name: x.name,
+                must: x.kind === "must",
+                w: Number(x.w) || 0
+              }))
+            };
         }
       } catch (e) {
         /* the criteria are not readable: the card says so */
       }
       return null;
     }
-    function weightsHtml(/** @type {OkCtx} */ c, found) {
+    function weightsHtml(/** @type {OkCtx} */ c, /** @type {Found | undefined} */ found) {
       const sec = (/** @type {string} */ body) =>
         `<div class="o01cl2r-sec"><h4>What this team values</h4>${body}</div>`;
       if (!found)
@@ -207,11 +223,16 @@ export function start() {
         `<div class="o01cl2r-from">From ${nm}, the newest need of this team in ${esc(APPBRAND.name)}</div>${bars}${mu.length ? `<div class="o01cl2r-must">Must-have ${mu.map(x => `<span class="pill t-ink">${esc(x.name)}</span>`).join("")}</div>` : ""}${!sc.length && !mu.length ? `<div class="o01cl2r-none">No criteria are kept for this need yet.</div>` : ""}`
       );
     }
-    function teamCard(/** @type {OkCtx} */ c, t, found, noWhen) {
+    function teamCard(
+      /** @type {OkCtx} */ c,
+      /** @type {Team} */ t,
+      /** @type {Found | undefined} */ found,
+      /** @type {Map<string, Map<string, number>>} */ noWhen
+    ) {
       const cs = live(c).filter(x => teamOf(x) === t.name),
         d = c.doc().decides,
         go = (t.byOutcome && t.byOutcome.go) || 0;
-      const rowOf = x =>
+      const rowOf = (/** @type {Contact} */ x) =>
         P.row(
           P.av(x.name),
           esc(x.name) + (d[x.id] ? `<span class="o01cl2-dec">decides</span>` : ""),
@@ -235,6 +256,7 @@ export function start() {
     function teamsHtml(/** @type {OkCtx} */ c) {
       sync(c);
       const by = needsByTeam(c),
+        /** @type {Map<string, Map<string, number>>} */
         noWhen = new Map(),
         rows = c.rec.proposals.rows;
       rows.forEach(p => {
@@ -262,7 +284,7 @@ export function start() {
     /* ================= Contacts ================= */
     const COLS =
       "minmax(170px,1.3fr) minmax(80px,1fr) minmax(80px,1fr) 78px 82px"; /* the columns share the full width; Role and Team wrap at a word, never cut; the e-mail has its own line under the name (.o01cl2r-emc) */
-    function contactRow(/** @type {OkCtx} */ c, x, d) {
+    function contactRow(/** @type {OkCtx} */ c, /** @type {Contact} */ x, /** @type {ClientDoc["decides"]} */ d) {
       const dec = !!d[x.id],
         tag = dec ? `<span class="o01cl2-dec">decides</span>` : "",
         lead = x.lastContact ? shortDay(x.lastContact) : "never",
@@ -298,23 +320,24 @@ export function start() {
     function applyContacts(/** @type {Element} */ root) {
       const t = norm(S.cq);
       let k = 0;
-      root.querySelectorAll("[data-cl2r-crow]").forEach(r => {
+      qsa(root, "[data-cl2r-crow]").forEach(r => {
         const ok =
           (S.cchip === "all" ||
             (S.cchip === "decides" && r.dataset.dec === "1") ||
             (S.cchip.startsWith("team:") && r.dataset.team === S.cchip.slice(5))) &&
-          (!t || r.dataset.find.includes(t));
+          (!t || (r.dataset.find ?? "").includes(t));
         r.hidden = !ok;
         if (ok) k++;
       });
       setChips(root, "data-cl2r-cchip", S.cchip);
-      const e = root.querySelector("[data-cl2r-cnone]");
+      const e = one(root, "[data-cl2r-cnone]");
       if (e) {
         e.hidden = k > 0;
-        e.firstElementChild.textContent =
-          S.cchip === "decides" && !t
-            ? "Nobody is marked as the one who decides yet. Use the button on a line."
-            : "No contact matches.";
+        if (e.firstElementChild)
+          e.firstElementChild.textContent =
+            S.cchip === "decides" && !t
+              ? "Nobody is marked as the one who decides yet. Use the button on a line."
+              : "No contact matches.";
       }
     }
 
@@ -345,7 +368,11 @@ export function start() {
             text: n.text || ""
           }))
         );
-    function noteCard(/** @type {OkCtx} */ c, n, /** @type {boolean} */ fresh) {
+    function noteCard(
+      /** @type {OkCtx} */ c,
+      /** @type {ReturnType<typeof allNotes>[number]} */ n,
+      /** @type {boolean} */ fresh
+    ) {
       return `<article class="card o01nt-cd o01cl2r-note ${n.src}${fresh ? " o01cl2r-rise" : ""}" data-cl2r-note="${n.src}" data-id="${esc(n.id)}"><header><b>${esc(n.title)}</b>${n.src === "app" ? `<button class="o01cl2-db" data-cl2r-nrm="${esc(n.id)}" data-tip="Remove this note" aria-label="Remove this note">${ic(c, "trash-2")}</button>` : ""}</header>
       <p class="o01cl2r-nbody">${esc(n.text)}</p>${n.text.length > 260 ? `<button class="o01cl2r-nmore" data-cl2r-nmore aria-expanded="false">Show more</button>` : ""}
       <footer>${P.av(n.who, 18)}<span class="who">${esc(n.who)}</span><span class="o01cl2r-src">${n.src === "crm" ? "CRM" : `Kept in ${esc(APPBRAND.name)}`}</span><span class="sp"></span><time>${esc(when(n.at))}</time></footer></article>`;
@@ -379,29 +406,32 @@ export function start() {
     }
     function applyNotes(/** @type {Element} */ root) {
       let k = 0;
-      root.querySelectorAll("[data-cl2r-note]").forEach(r => {
+      qsa(root, "[data-cl2r-note]").forEach(r => {
         const ok = S.nchip === "all" || r.dataset.cl2rNote === S.nchip;
         r.hidden = !ok;
         if (ok) k++;
       });
       setChips(root, "data-cl2r-nchip", S.nchip);
-      const e = root.querySelector("[data-cl2r-nnone]");
+      const e = one(root, "[data-cl2r-nnone]");
       if (e) e.hidden = k > 0 || !root.querySelector("[data-cl2r-note]");
     }
     function openComposer(/** @type {Element} */ root, /** @type {boolean} */ on) {
-      const box = root.querySelector("[data-cl2r-comp]");
+      const box = one(root, "[data-cl2r-comp]");
       if (!box) return;
       S.compose = on;
       box.hidden = !on;
       if (on) {
-        const ta = box.querySelector("[data-cl2r-ntext]");
-        ta.focus({ preventScroll: false });
+        const ta = one(box, "[data-cl2r-ntext]");
+        if (ta) ta.focus({ preventScroll: false });
       } else {
         S.ntext = "";
         S.ntitle = "";
-        box.querySelector("[data-cl2r-ntext]").value = "";
-        box.querySelector("[data-cl2r-ntitle]").value = "";
-        box.querySelector("[data-cl2r-nsave]").disabled = true;
+        const tx = oneOf(box, "[data-cl2r-ntext]", HTMLTextAreaElement),
+          ti = oneOf(box, "[data-cl2r-ntitle]", HTMLInputElement),
+          sv = oneOf(box, "[data-cl2r-nsave]", HTMLButtonElement);
+        if (tx) tx.value = "";
+        if (ti) ti.value = "";
+        if (sv) sv.disabled = true;
       }
     }
     function saveNote(/** @type {OkCtx} */ c, /** @type {Element} */ root) {
@@ -426,7 +456,7 @@ export function start() {
     /* ================= Files ================= */
     const b64 = (/** @type {Uint8Array} */ u) => {
       let s = "";
-      for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+      for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768));
       return btoa(s);
     };
     const unb64 = (/** @type {string} */ s) => {
@@ -435,16 +465,19 @@ export function start() {
       for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
       return u;
     };
-    function bytesOf(/** @type {OkCtx} */ c, f) {
-      if (bytes.has(f.id)) return Promise.resolve(bytes.get(f.id));
-      if (reading.has(f.id)) return reading.get(f.id);
+    function bytesOf(/** @type {OkCtx} */ c, /** @type {DocFileRec} */ f) {
+      const got = bytes.get(f.id),
+        pending = reading.get(f.id);
+      if (got) return Promise.resolve(got);
+      if (pending) return pending;
       const ST = AppStore;
       if (!ST || !f.n || typeof ST.load !== "function") return Promise.reject(new Error("no pieces"));
       const p = Promise.all(Array.from({ length: f.n }, (_, k) => ST.load(pkey(c, f.id, k), 1)))
         .then(cs => {
           const parts = cs.map(x => {
-              if (!x || typeof x.d !== "string") throw new Error("a piece is missing");
-              return unb64(x.d);
+              const d = x && typeof x === "object" && "d" in x ? x.d : null;
+              if (typeof d !== "string") throw new Error("a piece is missing");
+              return unb64(d);
             }),
             out = new Uint8Array(parts.reduce((a, u) => a + u.length, 0));
           let o = 0;
@@ -459,12 +492,13 @@ export function start() {
       reading.set(f.id, p);
       return p;
     }
-    const setFileNote = (root, /** @type {string} */ text) => {
+    const setFileNote = (/** @type {Element} */ root, /** @type {string} */ text) => {
       S.fnote = text;
-      const e = root.querySelector("[data-cl2r-fnotice]");
+      const e = one(root, "[data-cl2r-fnotice]");
       if (!e) return;
       e.hidden = !text;
-      e.querySelector("span").textContent = text;
+      const sp = e.querySelector("span");
+      if (sp) sp.textContent = text;
     };
     async function addFiles(
       /** @type {OkCtx} */ c,
@@ -473,6 +507,7 @@ export function start() {
     ) {
       const ST = AppStore,
         d = c.doc(),
+        /** @type {string[]} */
         msgs = [];
       let added = 0;
       for (const file of files) {
@@ -536,15 +571,16 @@ export function start() {
         ST = AppStore;
       d.files.splice(i, 1);
       bytes.delete(f.id);
-      if (ST && !ST.off) for (let k = 0; k < f.n; k++) ST.set(pkey(c, f.id, k), null, 1);
+      if (ST && !ST.off) for (let k = 0; k < (f.n ?? 0); k++) ST.set(pkey(c, f.id, k), null, 1);
       c.saveDoc();
       c.redraw();
     }
     /* the viewer: need-doc.js draws it for this client's files (the bytes are read from the store only when a file is opened) */
+    /** @type {{ h: { open(key: string): void, close(): void, mode(): string, destroy(): void } | null, cid: string | null, key: string | null, mo: MutationObserver | null }} */
     const VW = { h: null, cid: null, key: null, mo: null };
-    const markFile = (/** @type {string} */ key) => {
+    const markFile = (/** @type {string | null} */ key) => {
       VW.key = key;
-      document.querySelectorAll("[data-cl2r-file]").forEach(r => {
+      qsa(document, "[data-cl2r-file]").forEach(r => {
         const on = r.dataset.cl2rFile === key;
         r.classList.toggle("on", on);
         if (on) r.setAttribute("aria-current", "true");
@@ -570,12 +606,13 @@ export function start() {
       }
       if (h) h.destroy();
     }
-    function openView(
-      /** @type {OkCtx} */ c,
-      /** @type {Element} */ root,
-      /** @type {string} */ id,
-      /** @type {boolean} */ quiet
-    ) {
+    /**
+     * @param {OkCtx} c
+     * @param {Element} root
+     * @param {string} id
+     * @param {boolean} [quiet]
+     */
+    function openView(c, root, id, quiet) {
       const OD = O01NEEDDOC,
         grid = root.closest(".o01cl2-grid");
       if (!OD || typeof OD.openFiles !== "function" || !grid) {
@@ -587,7 +624,8 @@ export function start() {
         return;
       }
       if (VW.h) endView();
-      let slot = grid.querySelector(".o01cl2r-vslot");
+      /** @type {HTMLElement | null} */
+      let slot = one(grid, ".o01cl2r-vslot");
       if (!slot) {
         slot = document.createElement("div");
         slot.className = "o01cl2r-vslot";
@@ -607,7 +645,7 @@ export function start() {
         slot,
         K: c.K,
         onChange: (kind, det) => {
-          if (kind === "viewer-open" && det && det.key) markFile(det.key);
+          if (kind === "viewer-open" && det && typeof det.key === "string" && det.key) markFile(det.key);
           else if (kind === "viewer-close" && VW.h) endView();
         }
       });
@@ -651,7 +689,7 @@ export function start() {
     }
 
     /* ================= the mount: every listener sits on the tab's root ================= */
-    function mount(/** @type {HTMLElement} */ root, /** @type {OkCtx} */ c0) {
+    function mount(/** @type {HTMLElement & { __cl2r?: number }} */ root, /** @type {OkCtx} */ c0) {
       if (root.__cl2r) return;
       root.__cl2r = 1;
       const cur = () => O.ctx(),
@@ -660,12 +698,8 @@ export function start() {
         /* the page was drawn again (an upload, a removal): the viewer is drawn again in the new page, on the same file */
         const key = VW.key,
           h = VW.h,
-          same = VW.cid === idp(cur()),
-          has =
-            same &&
-            cur()
-              .doc()
-              .files.some(f => f.id === key);
+          same = VW.cid === idp(c0),
+          has = same && c0.doc().files.some(f => f.id === key);
         VW.h = null;
         if (VW.mo) {
           VW.mo.disconnect();
@@ -673,10 +707,10 @@ export function start() {
         }
         h.destroy();
         VW.key = null;
-        if (has) openView(cur(), root, key);
+        if (has && key) openView(c0, root, key);
       }
       if (S.focus) {
-        const f = root.querySelector(S.focus);
+        const f = one(root, S.focus);
         S.focus = "";
         if (f) f.focus({ preventScroll: true });
       }
@@ -685,42 +719,43 @@ export function start() {
       root.addEventListener("click", e => {
         const t = e.target;
         if (!(t instanceof Element)) return;
+        /** @type {HTMLElement | null} */
         let el;
         const c = cur();
         if (!c.rec) return;
-        if ((el = t.closest("[data-cl2r-teamneed]"))) {
+        if ((el = near(e, "[data-cl2r-teamneed]"))) {
           const team = el.dataset.cl2rTeamneed;
           shared.O01NNPICK = team ? { client: c.name, team } : { client: c.name };
           return c.K.go("o01-newneed");
         }
-        if ((el = t.closest("[data-cl2r-more]"))) {
+        if ((el = near(e, "[data-cl2r-more]"))) {
           const x = el.previousElementSibling,
-            on = !x.classList.contains("open");
-          x.classList.toggle("open", on);
-          el.setAttribute("aria-expanded", on);
-          el.textContent = on ? "Show less" : el.dataset.more;
+            on = !x?.classList.contains("open");
+          x?.classList.toggle("open", on);
+          el.setAttribute("aria-expanded", String(on));
+          el.textContent = on ? "Show less" : (el.dataset.more ?? null);
           return;
         }
-        if ((el = t.closest("[data-cl2r-cchip]"))) {
-          S.cchip = el.dataset.cl2rCchip;
+        if ((el = near(e, "[data-cl2r-cchip]"))) {
+          S.cchip = el.dataset.cl2rCchip ?? "";
           return applyContacts(root);
         }
         if (t.closest("[data-cl2r-cfind]")) {
           S.cfind = !S.cfind;
-          const lab = root.querySelector(".o01cl2r-fi"),
-            inp = root.querySelector("[data-cl2r-cq]");
-          lab.hidden = !S.cfind;
-          if (S.cfind) inp.focus();
+          const lab = one(root, ".o01cl2r-fi"),
+            inp = oneOf(root, "[data-cl2r-cq]", HTMLInputElement);
+          if (lab) lab.hidden = !S.cfind;
+          if (S.cfind) inp?.focus();
           else {
             S.cq = "";
-            inp.value = "";
+            if (inp) inp.value = "";
             applyContacts(root);
           }
           return;
         }
-        if ((el = t.closest("[data-cl2r-decide]"))) {
+        if ((el = near(e, "[data-cl2r-decide]"))) {
           const d = c.doc(),
-            id = el.dataset.cl2rDecide;
+            id = el.dataset.cl2rDecide ?? "";
           if (d.decides[id]) delete d.decides[id];
           else d.decides[id] = true;
           S.focus = `[data-cl2r-decide="${CSS.escape(id)}"]`;
@@ -728,31 +763,33 @@ export function start() {
           return c.redraw();
         }
         if (t.closest("[data-cl2r-add]")) {
-          const n = root.querySelector("[data-cl2r-addnote]");
+          const n = one(root, "[data-cl2r-addnote]");
+          if (!n) return;
           n.hidden = false;
           n.innerHTML = `${ic(c, "circle-alert")}<span>Writing to the CRM is not on yet. Nothing was written: the CRM stays as it is.</span>`;
           c.K.icons();
           if (typeof c.K.toast === "function") c.K.toast("Writing to the CRM is not on yet");
           return;
         }
-        if ((el = t.closest("[data-cl2r-nchip]"))) {
-          S.nchip = el.dataset.cl2rNchip;
+        if ((el = near(e, "[data-cl2r-nchip]"))) {
+          S.nchip = el.dataset.cl2rNchip ?? "";
           return applyNotes(root);
         }
         if (t.closest("[data-cl2r-newnote]")) return openComposer(root, true);
         if (t.closest("[data-cl2r-ncancel]")) return openComposer(root, false);
         if (t.closest("[data-cl2r-nsave]")) return saveNote(c, root);
-        if ((el = t.closest("[data-cl2r-nmore]"))) {
+        if ((el = near(e, "[data-cl2r-nmore]"))) {
           const card = el.closest(".o01cl2r-note"),
-            on = !card.classList.contains("open");
-          card.classList.toggle("open", on);
-          el.setAttribute("aria-expanded", on);
+            on = !card?.classList.contains("open");
+          card?.classList.toggle("open", on);
+          el.setAttribute("aria-expanded", String(on));
           el.textContent = on ? "Show less" : "Show more";
           return;
         }
-        if ((el = t.closest("[data-cl2r-nrm]"))) {
+        if ((el = near(e, "[data-cl2r-nrm]"))) {
           const d = c.doc(),
-            i = d.notes.findIndex(x => x.id === el.dataset.cl2rNrm);
+            nid = el.dataset.cl2rNrm,
+            i = d.notes.findIndex(x => x.id === nid);
           if (i > -1) {
             d.notes.splice(i, 1);
             c.saveDoc();
@@ -761,15 +798,15 @@ export function start() {
           return;
         }
         if (t.closest("[data-cl2r-upload]") || t.closest("[data-cl2r-drop]")) {
-          const i = root.querySelector("[data-cl2r-input]");
+          const i = one(root, "[data-cl2r-input]");
           return i && i.click();
         }
-        if ((el = t.closest("[data-cl2r-dl]"))) return download(c, root, el.dataset.cl2rDl);
-        if ((el = t.closest("[data-cl2r-file]")) && !t.closest("[data-cl2r-rm]"))
-          return openView(c, root, el.dataset.cl2rFile);
-        if ((el = t.closest("[data-cl2r-rm]"))) {
+        if ((el = near(e, "[data-cl2r-dl]"))) return download(c, root, el.dataset.cl2rDl ?? "");
+        if ((el = near(e, "[data-cl2r-file]")) && !t.closest("[data-cl2r-rm]"))
+          return openView(c, root, el.dataset.cl2rFile ?? "");
+        if ((el = near(e, "[data-cl2r-rm]"))) {
           if (VW.h && VW.key === el.dataset.cl2rRm) endView();
-          return removeFile(c, el.dataset.cl2rRm);
+          return removeFile(c, el.dataset.cl2rRm ?? "");
         }
       });
       root.addEventListener("input", e => {
@@ -780,7 +817,7 @@ export function start() {
           applyContacts(root);
         } else if (t.matches("[data-cl2r-ntext]")) {
           S.ntext = t.value;
-          const b = root.querySelector("[data-cl2r-nsave]");
+          const b = oneOf(root, "[data-cl2r-nsave]", HTMLButtonElement);
           if (b) b.disabled = !t.value.trim();
         } else if (t.matches("[data-cl2r-ntitle]")) S.ntitle = t.value;
       });
@@ -798,16 +835,19 @@ export function start() {
           S.cfind = false;
           S.cq = "";
           if (t instanceof HTMLInputElement) t.value = "";
-          root.querySelector(".o01cl2r-fi").hidden = true;
+          const fi = one(root, ".o01cl2r-fi");
+          if (fi) fi.hidden = true;
           return applyContacts(root);
         }
         if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && t.matches("[data-cl2r-ntext]")) {
           e.preventDefault();
-          return saveNote(cur(), root);
+          const c = cur();
+          if (c.rec) return saveNote(c, root);
+          return;
         }
         if ((e.key === "Enter" || e.key === " ") && t.matches("[data-cl2r-drop]")) {
           e.preventDefault();
-          const i = root.querySelector("[data-cl2r-input]");
+          const i = one(root, "[data-cl2r-input]");
           if (i) i.click();
         }
       });
@@ -816,24 +856,27 @@ export function start() {
         if (t instanceof HTMLInputElement && t.matches("[data-cl2r-input]")) {
           const fl = [...(t.files ?? [])];
           t.value = "";
-          if (fl.length) addFiles(cur(), root, fl);
+          const c = cur();
+          if (fl.length && c.rec) addFiles(c, root, fl);
         }
       });
-      const dz = () => root.querySelector("[data-cl2r-drop]"),
-        isFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
+      const dz = () => one(root, "[data-cl2r-drop]"),
+        isFiles = (/** @type {DragEvent} */ e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files");
       root.addEventListener("dragover", e => {
         if (!dz() || !isFiles(e)) return;
         e.preventDefault();
-        dz().classList.add("drag");
+        dz()?.classList.add("drag");
       });
       root.addEventListener("dragleave", e => {
-        if (dz() && !root.contains(e.relatedTarget)) dz().classList.remove("drag");
+        if (dz() && !(e.relatedTarget instanceof Node && root.contains(e.relatedTarget)))
+          dz()?.classList.remove("drag");
       });
       root.addEventListener("drop", e => {
         if (!dz() || !isFiles(e)) return;
         e.preventDefault();
-        dz().classList.remove("drag");
-        addFiles(cur(), root, [...e.dataTransfer.files]);
+        dz()?.classList.remove("drag");
+        const c = cur();
+        if (c.rec) addFiles(c, root, [...(e.dataTransfer?.files ?? [])]);
       });
       void box;
       void c0;

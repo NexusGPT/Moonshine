@@ -90,14 +90,14 @@ export function start() {
             : { name: key }
           : key && key.id
             ? { id: key.id }
-            : { name: key && key.name };
+            : { name: key ? key.name : undefined };
 
       /* one call: cache hit, else the provider; a slot makes an older call stale once a newer one is made */
       /**
        * @param {string} kind
        * @param {unknown} key
        * @param {string | null | undefined} slot
-       * @param {() => CopyAnswer | Promise<CopyAnswer>} produce
+       * @param {() => CopyAnswer | Promise<CopyAnswer> | undefined} produce
        * @returns {Promise<CopyAnswer>}
        */
       async function call(kind, key, slot, produce) {
@@ -128,7 +128,7 @@ export function start() {
       const api = {
         mode,
         status() {
-          return call("status", null, null, mode === "sample" ? () => S.status() : () => http("GET", BASE));
+          return call("status", null, null, mode === "sample" ? () => S?.status() : () => http("GET", BASE));
         },
         /**
          * @param {CopyQuery | null | undefined} query
@@ -140,7 +140,7 @@ export function start() {
             "people",
             qq,
             slot || "people",
-            mode === "sample" ? () => S.people(qq) : () => http("POST", BASE + "/people", qq)
+            mode === "sample" ? () => S?.people(qq) : () => http("POST", BASE + "/people", qq)
           );
         },
         /** @param {string} id */
@@ -149,7 +149,7 @@ export function start() {
             "person",
             id,
             null,
-            mode === "sample" ? () => S.person(id) : () => http("GET", BASE + "/person?" + q({ id }))
+            mode === "sample" ? () => S?.person(id) : () => http("GET", BASE + "/person?" + q({ id }))
           );
         },
         /**
@@ -162,7 +162,7 @@ export function start() {
             "clients",
             qq,
             slot || null,
-            mode === "sample" ? () => S.clients(qq) : () => http("POST", BASE + "/clients", qq)
+            mode === "sample" ? () => S?.clients(qq) : () => http("POST", BASE + "/clients", qq)
           );
         },
         /** @param {CopyKey} key */
@@ -173,7 +173,7 @@ export function start() {
             kk,
             null,
             mode === "sample"
-              ? () => S.client(kk)
+              ? () => S?.client(kk)
               : () => http("GET", BASE + "/client?" + q(kk.id ? { id: kk.id } : { name: kk.name }))
           );
         },
@@ -188,7 +188,7 @@ export function start() {
             [id, o],
             null,
             mode === "sample"
-              ? () => S.proposals(id, o)
+              ? () => S?.proposals(id, o)
               : () => http("GET", BASE + "/client/proposals?" + q({ id, offset: o }))
           );
         },
@@ -203,7 +203,7 @@ export function start() {
             [id, o],
             null,
             mode === "sample"
-              ? () => S.activity(id, o)
+              ? () => S?.activity(id, o)
               : () => http("GET", BASE + "/client/activity?" + q({ id, offset: o }))
           );
         },
@@ -212,8 +212,8 @@ export function start() {
           async start(kind) {
             cache.clear();
             if (mode === "sample") {
-              if (S.start) S.start();
-              else S.set("importing");
+              if (S?.start) S.start();
+              else S?.set("importing");
               return { started: true, id: "sample-run" };
             }
             return http("POST", "/api/v3/crm-sync/start", { kind: kind === "first" ? "first" : "manual" });
@@ -221,7 +221,7 @@ export function start() {
           async stop() {
             cache.clear();
             if (mode === "sample") {
-              S.set("synced");
+              S?.set("synced");
               return { stopped: true };
             }
             return http("POST", "/api/v3/crm-sync/stop", {});

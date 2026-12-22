@@ -23,6 +23,7 @@ export interface RunAnswerProgress {
   leftOutBy?: LeftOut[];
   filteredBy?: { keywords?: number; languages?: number; words?: number };
   read?: number;
+  pages?: number;
   excluded?: number;
   budgetStop?: boolean;
   calls?: number;
@@ -32,11 +33,12 @@ export interface RunAnswerProgress {
 /** The answer of a run route of the people search. */
 export interface RunAnswer {
   people?: ServicePerson[];
+  busy?: string[];
   status?: string;
   progress?: RunAnswerProgress;
   total?: number | null;
   runId?: string;
-  error?: { message?: string };
+  error?: string | { message?: string };
   source?: string;
   notSearched?: NotSearchedField[];
   line?: string;
@@ -231,7 +233,7 @@ export interface NewNeedPick {
   skipped?: boolean;
   wby0?: string | null;
   /** the person's reviews, kept as the calibration panel gives them */
-  reviews?: unknown[];
+  reviews?: CalibReview[];
   applied?: number;
 }
 
@@ -279,7 +281,8 @@ export interface NewNeedState {
   teams: { [client: string]: string[] };
   tab: string;
   jd: string;
-  file: boolean;
+  /** the file the person chose: false when none */
+  file: false | { name: string; text: boolean };
   tpl: string | null;
   title: string;
   titled: boolean;
@@ -476,6 +479,62 @@ export interface ReadNeedAnswer {
   searchSample?: boolean;
 }
 
+/* ---------- the reading of a search sentence (screen.js) ---------- */
+/** One value the AI read in a sentence, with the words it comes from. */
+export interface AiValue {
+  value?: string;
+  words?: string;
+  sure?: boolean;
+  origin?: string;
+}
+
+export interface AiCriterion {
+  field: string;
+  include?: AiValue[];
+  exclude?: AiValue[];
+  range?: { min?: number | null; max?: number | null; words?: string } | null;
+  when?: string;
+  employer?: { concept?: string; label?: string; why?: string } | null;
+}
+
+/** Something the sentence says that no field holds. */
+export interface AiAside {
+  kind: string;
+  label?: string;
+  words?: string;
+  why?: string;
+}
+
+/** The answer of POST /api/v3/ai/read-search. */
+export interface ReadSearchAnswer {
+  available?: boolean;
+  sample?: boolean;
+  criteria?: AiCriterion[];
+  set_aside?: AiAside[];
+  reasons?: { use?: string; why?: string; words?: string }[];
+  research?: { term?: string; question?: string }[];
+  shares?: { [field: string]: number };
+  evaluate?: { label?: string; words?: string; why?: string }[];
+  ms?: number | null;
+}
+
+/** The answer of POST /api/v3/ai/write-search. */
+export interface WriteSearchAnswer {
+  available?: boolean;
+  sample?: boolean;
+  fields?: {
+    [fieldId: string]: {
+      range?: { min?: number | null; max?: number | null } | null;
+      inc?: (string | number | null)[];
+      groups?: (string | number | null)[][];
+      labels?: (string | null)[];
+      more?: unknown;
+    } | null;
+  };
+  notes?: (string | { why?: string; text?: string; note?: string })[];
+  ms?: number | null;
+}
+
 /** The values of one field of the people search. */
 export interface NewNeedFieldValue {
   inc: string[];
@@ -511,13 +570,27 @@ export interface PersonBo {
 }
 
 export interface PersonContact {
-  workEmail?: string;
+  workEmail?: string | null;
   personalEmails?: string[];
-  recommendedPersonalEmail?: string;
-  emails?: { address?: string }[];
-  mobilePhone?: string;
+  recommendedPersonalEmail?: string | null;
+  emails?: { address?: string; type?: string | null }[];
+  mobilePhone?: string | null;
   phones?: string[];
-  profiles?: { url: string; network?: string }[];
+  profiles?: { url: string; network?: string | null }[];
+  emailConfidence?: string | null;
+  emailCatchAll?: boolean | null;
+  phoneNumbers?: string[];
+  /** the phone list of the server, kept whole */
+  phoneDetails?: {
+    number: string;
+    type: string | null;
+    lineType: string | null;
+    country: string | null;
+    shared: boolean | null;
+  }[];
+  contactAsked?: { email?: string; phone?: string };
+  contactAskedAt?: string | null;
+  askedAt?: string;
 }
 
 export interface CrmApi {
@@ -528,15 +601,145 @@ export interface CrmApi {
     kind?: string;
     q?: string;
     page?: number;
-  }): Promise<{ available?: boolean; reason?: string; people?: CrmLine[] } | null>;
+    withinDays?: number;
+  }): Promise<{ available?: boolean; reason?: string; people?: CrmLine[]; total?: number } | null>;
+  /** the open requests (or the given state) of the CRM */
+  needs(a?: { state?: string; q?: string; page?: number }): Promise<{
+    available?: boolean;
+    reason?: string;
+    needs?: CrmRequestLine[];
+  } | null>;
+  /** one request, with the text of its job description */
+  need(id: string | number | null): Promise<{ available?: boolean; reason?: string; need?: { text?: string } } | null>;
+  /** a request of the CRM in the shape the screens list */
+  asRequest(l?: CrmRequestLine | null): CrmRequestRow;
   /** a line of the CRM as a person of Moonshine */
   toPerson(b: CrmLine): Person & { bo: PersonBo };
   /** adds the person to Moonshine, saved with the people; the same CRM id twice gives one person */
   add(b: CrmLine): Person | null;
+  /** one CRM person in full */
+  person(id: string | number): Promise<{ available?: boolean; reason?: string; person?: CrmLine } | null>;
   /** the actions and messages of one CRM person, newest first */
-  history(id: string): Promise<{
+  history(id: string | number): Promise<{
     available?: boolean;
     reason?: string;
     history?: { type?: { label?: string }; text?: string; date?: string; at?: string }[];
   } | null>;
+  /** the people and the teams of the CRM */
+  team(): Promise<{
+    available?: boolean;
+    reason?: string;
+    people?: CrmTeamLine[];
+    teams?: CrmTeamGroupLine[];
+    at?: string;
+  } | null>;
+}
+
+/** A person of the CRM's team read. */
+export interface CrmTeamLine {
+  id: string | number;
+  firstName?: string | null;
+  lastName?: string | null;
+  role?: string | null;
+  managerId?: string | number | null;
+  team?: string | number | null;
+  me?: boolean;
+}
+
+/** A team of the CRM's team read. */
+export interface CrmTeamGroupLine {
+  id: string | number;
+  partnerId?: string | number | null;
+  name?: string | null;
+  members?: (string | number)[];
+}
+
+/** An open request as the CRM gives it. */
+export interface CrmRequestLine {
+  id?: string | number;
+  title?: string;
+  client?: { name?: string } | null;
+  received?: string;
+  place?: string;
+}
+
+/** An open request as the screens list it. */
+export interface CrmRequestRow {
+  t: string;
+  c: string;
+  d: string;
+  on: boolean;
+  id: string | number | null;
+  place: string | null;
+}
+
+/* ---------- the saved Inbox document (x.inbox) ---------- */
+/** One conversation of the Inbox's saved document, by its id in `c` (screen-inbox.js writes it). */
+export interface InboxConv {
+  unread?: boolean;
+  /** a place in K.T.members */
+  own?: number | null;
+  status?: string;
+  snooze?: string | null;
+  archived?: boolean;
+  /** a place in X.needs */
+  need?: number | null;
+  added?: boolean;
+  /** a place in K.D.people */
+  person?: number;
+  replies: { from?: string; text?: string; at?: string }[];
+  seq?: { name?: string; done?: number; stoppedOnReply?: boolean };
+  dry?: (string | { t: string; at?: string })[];
+  draft?: string | null;
+  /** who a conversation started on the page is with ("bo:<CRM id>" or "id:<person id>") */
+  who?: string;
+}
+
+/** The Inbox's saved document: its conversations by id. */
+export interface InboxDoc {
+  c: { [id: string]: InboxConv };
+}
+
+/** What a screen sends to POST /api/v3/ai/write-message. */
+export interface WriteMessageBody {
+  person: {
+    name?: string;
+    first: string;
+    current?: string;
+    title?: string;
+    company?: string;
+    city?: string;
+    headline?: string;
+    location?: string;
+    positions?: { title: string; company: string; from: number | string | null; to: number | string | null }[];
+    lastMessage?: string;
+  };
+  need: { title: string; client: string };
+  step: { channel: string; intent: string };
+  tone: string;
+  language: string;
+}
+
+export interface WriteMessageAnswer {
+  text?: string;
+  subject?: string;
+  /** true when the text is a sample, not one the AI wrote */
+  sample?: boolean;
+}
+
+/** What screen-table.js keeps on the elements it draws and on the window (read back at the next pass, never by another file). */
+declare global {
+  interface Element {
+    /** the columns the table hides at its edge, by place */
+    __hide?: number[];
+    __next?: number | null;
+    __pad?: number;
+    __go?: boolean;
+    __edge?: boolean;
+    __ro?: ResizeObserver;
+  }
+  interface Window {
+    /** a test sets it to [] to read the cost of each slide of a table */
+    __slideMs?: number[];
+  }
 }

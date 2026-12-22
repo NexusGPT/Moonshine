@@ -12,20 +12,79 @@
      views: [{ id, name, ic, st: { f, sort, group, hide } }],  head(K) -> html,  roll(rows) -> html,
      bulk(K, n) -> html,  act(name, ids),  edit(ids, colId, value),  editable: [colId] });
    T.html(K), T.mount(root, K), T.set(partial), T.keep(), T.esc1(), T.esc2(), T.key(k, e, K), T.state */
-/** @import { App, Person } from "../../../src/screen-types.ts" */
+/** @import { App } from "../../../src/screen-types.ts" */
 /**
+ * @typedef {string | number | string[] | null | undefined} TCell the value of a column for one line
  * @typedef {{ c: string, op: string, v: string | string[] }} TFilter
  * @typedef {{ k: string, d: number }} TSort
  * @typedef {{ f: TFilter[], sort: TSort[], group: string | null, hide: string[] }} TView
  * @typedef {{ id: string, name: string, ic?: string, mine?: boolean, st: TView }} TSaved
- * @typedef {{ id: string, g?: string, l: string, w?: number, t: string, u?: string, qo?: number, dir?: string[],
- *   quick?: boolean, group?: boolean, opts?: string[], gl?: (v: string) => string,
- *   v: (p: Person) => string | number | string[] | null, td?: (p: Person, rank?: number) => string }} TCol
+ * @typedef {{ stale?: boolean, note?: string, menuNote?: boolean, items: { v: string, n: number }[] }} TFacet the values of a quick filter, asked from the answer
+ * @typedef {{ q: string, f: TFilter[], sort: TSort[], view: string }} TRemoteAsk
+ * @typedef {{ k: string, id: string | number, f: () => string, g?: boolean }} TItem one drawn line of the table
+ * @typedef {{ f: TFilter[], sort: TSort[], group: string | null, hide: string[], order: string[], wd: { [colId: string]: number }, view: string, coll: string[], gone: (string | number)[], mine: TSaved[] }} TStored what the database keeps for one table
+ */
+/**
+ * @template R
+ * @typedef {{ id: string, g?: string, l: string, w?: number, t: string, u?: string, qo?: number, dir?: string[], cl?: string,
+ *   quick?: boolean, group?: boolean, opts?: string[], gl?: (v: string) => string, fl?: string, ql?: string, th?: string,
+ *   v: (r: R) => TCell, td?: (r: R, rank?: number) => string }} TCol
+ */
+/**
+ * @template R
+ * @typedef {{ l: string, g?: string, w?: number, v: (r: R) => string, q?: (r: R) => string, td: (r: R, rank?: number) => string }} TName
+ */
+/**
+ * The lines are not in the page: the table asks the answer for the ones on screen.
+ * @template R
+ * @typedef {{ version(): number, total(): number, line(i: number): (R & { __gh?: undefined }) | { __gh: string } | undefined, gh(h: { __gh: string }, i: number): string,
+ *   need(a: number, b: number): void, query(st: TRemoteAsk): void, every?(): Promise<R[]>, can: { filter?: string[], find?: string[], sort?: string[] },
+ *   count(): number | string, of(): string, emptyTitle(): string, emptyText(): string, foot(first: number): string,
+ *   viewCount(id: string): number | string, facet(id: string, text: string, st: TRemoteAsk): Promise<TFacet | null | undefined>,
+ *   menuNote?(id: string, fx: TFacet): string }} TRemote
+ */
+/**
+ * What a page gives the table.
+ * @template R
+ * @typedef {{ id: string, title?: string, file?: string, oneLabel?: boolean, store?: string, cols(K: App): TCol<R>[], name: TName<R>,
+ *   rows(K: App): R[], key(r: R): string | number, tie?(a: R, b: R): number, last?: { col: string, is(r: R): boolean | number },
+ *   sel?(): string | number | null, open(id: string | number): void, redraw(): void, views?: TSaved[], bulk?(K: App, n: number): string,
+ *   remote?: TRemote<R>, remove?(ids: (string | number)[]): void, editable?: string[],
+ *   edit?(ids: (string | number)[], field: string, value: string, how?: string): unknown,
+ *   beforeEdit?(o: { ids: (string | number)[], field: string, value: string }): boolean | Promise<boolean>,
+ *   afterSlide?(): void, afterFill?(): void, banner?(K: App): string, head?(K: App): string, roll?(ps: R[]): string, rowCls?(r: R): string | undefined, hidden?(r: R, f: TFilter[]): boolean,
+ *   always?(r: R): boolean, keepTicks?: boolean }} TableSpec
+ */
+/**
+ * @template R
+ * @typedef {{
+ *   q: string, f: TFilter[], sort: TSort[], group: string | null, coll: Set<string>, hide: Set<string>,
+ *   order: string[], wd: { [colId: string]: number }, tick: Set<string | number>, gone: Set<string | number>,
+ *   view: string, menu: string | null, foc: string | number | null, sl: number, drag: null, vh: string[], qh: string[],
+ *   saved: TSaved[], name: string, _scr?: typeof window | Element, _vis?: (string | number)[], _card?: HTMLElement,
+ *   _win?: { list: TItem[], off: Float64Array, i0: number, i1: number, all?: number }, _C?: TCol<R>[],
+ *   wy?: number, wvh?: number, st?: number, _onsc?: () => void, _fq0?: number, _fq?: string, _rzd?: number,
+ *   _pq?: number, _pn?: number, _ft?: number, _qk?: string, _vmPick?: string | null, _tkt?: ReturnType<typeof setTimeout>,
+ *   _ms?: number, _fx?: { [col: string]: TFacet }, _rl?: { n: number, v: number, list: TItem[] },
+ *   _rc?: { K: App, vis: TCol<R>[], first: Set<number> }
+ * }} TableState
+ */
+/**
+ * @template R
+ * @typedef {{ html(K: App): string, mount(root: Element, K: App): void, key(k: string, e: Pick<KeyboardEvent, "preventDefault">, K: App): boolean | undefined, keep(): void,
+ *   state: TableState<R>, fill(): void, patch(): void, shown(): (string | number)[], set(p: Partial<TableState<R>>): void,
+ *   restore(): boolean, persist(): void, menuOpen(): boolean, esc1(): boolean, esc2(): boolean }} Table
+ */
+/**
+ * @typedef {{ <R>(spec: TableSpec<R>): Table<R>, edge?(bw: Element | null): void, attach?(bw: Element | null): void,
+ *   last?: { name: string, csv: string, rows: number }, lastPdf?: { rows: number, html: string } }} TableFactory
  */
 import { AppStore } from "./store.js";
 import { O01X } from "./data.js";
 import { APP } from "../_kit/app.js";
+import { hit, near, one, oneOf, qsa } from "./dom.js";
 
+/** @type {TableFactory} */
 export let O01TABLE;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -54,13 +113,19 @@ export function start() {
         ]
       };
     const OPL = Object.fromEntries(Object.values(OPS).flat());
-    const low = v => String(v == null ? "" : v).toLowerCase();
-    const has = (v, /** @type {string | string[]} */ q) =>
+    const low = (/** @type {unknown} */ v) => String(v == null ? "" : v).toLowerCase();
+    const has = (/** @type {TCell} */ v, /** @type {string | string[]} */ q) =>
       Array.isArray(v) ? v.some(x => low(x).includes(low(q))) : low(v).includes(low(q));
-    const empty = v => (Array.isArray(v) ? !v.length : v == null || v === "");
-    function test(c, /** @type {TFilter} */ f, p) {
+    const empty = (/** @type {TCell} */ v) => (Array.isArray(v) ? !v.length : v == null || v === "");
+    /**
+     * @template R
+     * @param {TCol<R>} c
+     * @param {TFilter} f
+     * @param {R} p
+     */
+    function test(c, f, p) {
       const v = c.v(p),
-        vs = [].concat(f.v);
+        vs = [f.v].flat();
       /* 4 Dec, confirm: a number held back (a score while the criteria are not confirmed: null) leaves a number filter off */
       if (v === null && (f.op === "gte" || f.op === "lte" || f.op === "eq")) return true;
       switch (f.op) {
@@ -77,29 +142,23 @@ export function start() {
         case "full":
           return !empty(v);
         case "gte":
-          return f.v === "" || +v >= +f.v;
+          return f.v === "" || Number(v) >= +f.v;
         case "lte":
-          return f.v === "" || +v <= +f.v;
+          return f.v === "" || Number(v) <= +f.v;
         case "eq":
-          return f.v === "" || +v === +f.v;
+          return f.v === "" || Number(v) === +f.v;
       }
       return true;
     }
-    const clone = x => JSON.parse(JSON.stringify(x));
+    const clone = /** @template T @param {T} x @returns {T} */ x => JSON.parse(JSON.stringify(x));
 
+    /**
+     * @template R
+     * @param {TableSpec<R>} spec
+     * @returns {Table<R>}
+     */
     O01TABLE = function (spec) {
-      /**
-       * @typedef {{
-       *   q: string, f: TFilter[], sort: TSort[], group: string | null, coll: Set<string>, hide: Set<string>,
-       *   order: string[], wd: { [colId: string]: number }, tick: Set<string | number>, gone: Set<string | number>,
-       *   view: string, menu: string | null, foc: string | number | null, sl: number, drag: null, vh: string[], qh: string[],
-       *   saved: TSaved[], name: string, _scr?: typeof window | Element, _vis?: (string | number)[], _card?: HTMLElement,
-       *   _win?: { list: Person[], off: number, i0: number, i1: number, all?: number }, _C?: TCol[],
-       *   wy?: number, wvh?: number, st?: number, _onsc?: () => void, _fq0?: number, _fq?: string, _rzd?: number,
-       *   _pq?: number, _pn?: number, _ft?: number, _qk?: string, _vmPick?: string | null, _tkt?: ReturnType<typeof setTimeout>
-       * }} TableState
-       */
-      /** @type {TableState} */
+      /** @type {TableState<R>} */
       const S = {
         q: "",
         f: [],
@@ -124,7 +183,7 @@ export function start() {
       const first = S.saved[0];
       const stOf = (/** @type {TSaved | undefined} */ v) => (v && v.st) || { f: [], sort: [], group: null, hide: [] };
       const snap = () => ({ f: clone(S.f), sort: clone(S.sort), group: S.group, hide: [...S.hide].sort() });
-      const same = (a, /** @type {TView} */ b) =>
+      const same = (/** @type {TView} */ a, /** @type {TView} */ b) =>
         JSON.stringify({ ...a, hide: [...(a.hide || [])].sort() }) ===
         JSON.stringify({ ...b, hide: [...(b.hide || [])].sort() });
       function apply(/** @type {TSaved | undefined} */ v) {
@@ -140,7 +199,8 @@ export function start() {
       /* 4 Dec, v3-need: each table keeps its columns, order, widths, sort, groups, filters and saved views in the database,
        one entry per table id in AppStore "ui.table". Off with ?nostore=1: the drawings and the click tests stay as they were. */
       const STO = AppStore,
-        pdb = () => (STO && !STO.off && spec.id ? STO.get("ui.table", {}, 1) : null);
+        pdb = /** @returns {{ [tableId: string]: TStored } | null} */ () =>
+          STO && !STO.off && spec.id ? STO.get("ui.table", {}, 1) : null;
       const noPlaces = () => !!spec.remove && !!(O01X && O01X.real) && !!STO && !STO.off;
       function persist() {
         const db = pdb();
@@ -161,6 +221,7 @@ export function start() {
         STO.save("ui.table");
         /* a table whose spec names its own store key (spec.store, e.g. "ui.people") also keeps its view and filters there, for the person */
         if (spec.store) {
+          /** @type {{ view?: string, f?: TFilter[] }} */
           const own = STO.get(spec.store, {}, 1);
           if (own && typeof own === "object") {
             own.view = S.view;
@@ -190,20 +251,25 @@ export function start() {
       restore();
 
       /* the columns in their order: the order is kept inside each category, so the categories stay together */
-      /** @returns {TCol[]} */
+      /** @returns {TCol<R>[]} */
       function cols(/** @type {App} */ K) {
         const all = spec.cols(K),
           gs = [...new Set(all.map(c => c.g))];
-        const rk = c => {
+        const rk = (/** @type {TCol<R>} */ c) => {
           const i = S.order.indexOf(c.id);
           return i < 0 ? 1000 + all.indexOf(c) : i;
         };
         return gs.flatMap(g => all.filter(c => c.g === g).sort((a, b) => rk(a) - rk(b)));
       }
-      const colById = (/** @type {TCol[] | undefined} */ C, id) =>
+      const colById = (/** @type {TCol<R>[]} */ C, /** @type {string} */ id) =>
         id === "name" ? { id: "name", l: spec.name.l, v: spec.name.v, t: "text" } : C.find(c => c.id === id);
-      const W = (/** @type {TCol | undefined} */ c) => S.wd[c.id] || c.w;
-      const gtOf = (/** @type {TCol[]} */ vis) =>
+      const colMust = (/** @type {TCol<R>[]} */ C, /** @type {string} */ id) => {
+        const c = colById(C, id);
+        if (!c) throw new Error("no column " + id);
+        return c;
+      };
+      const W = (/** @type {TCol<R>} */ c) => S.wd[c.id] || c.w;
+      const gtOf = (/** @type {TCol<R>[]} */ vis) =>
         ["38px", (S.wd.name || spec.name.w || 224) + "px", ...vis.map(c => W(c) + "px")].join(" ");
       /* spec.remote (lane people-copy): the lines are not in the page. total() places, line(i) when loaded, need(i0, i1) asks, query(st) on a change; without it nothing below changes */
       const rm = () => spec.remote || null;
@@ -212,12 +278,12 @@ export function start() {
         const k = JSON.stringify(stNow());
         if (k !== S._qk) {
           S._qk = k;
-          rm().query(stNow());
+          rm()?.query(stNow());
         }
       }
       const base = (/** @type {App} */ K) =>
         rm() ? [] : noPlaces() ? spec.rows(K) : spec.rows(K).filter(p => !S.gone.has(spec.key(p)));
-      const qhit = (/** @type {TCol[]} */ C, p) =>
+      const qhit = (/** @type {TCol<R>[]} */ C, /** @type {R} */ p) =>
         !S.q ||
         [
           spec.name.q ? spec.name.q(p) : spec.name.v(p),
@@ -237,8 +303,13 @@ export function start() {
       /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
       /** @param {boolean} [q] */
       /** @param {{ f: TFilter[]; count: number; sort: TSort[]; group: string | null; hide: string[]; }} [st] */
-      /** @param {boolean} [q] */
-      function rowsOf(/** @type {App} */ K, /** @type {TCol[]} */ C, st, q) {
+      /**
+       * @param {App} K
+       * @param {TCol<R>[]} C
+       * @param {{ f: TFilter[]; count?: number; sort: TSort[]; group?: string | null; hide?: string[]; }} [st]
+       * @param {boolean} [q]
+       */
+      function rowsOf(K, C, st, q) {
         const f = st ? st.f : S.f,
           srt = st ? st.sort : S.sort,
           B = base(K);
@@ -285,7 +356,7 @@ export function start() {
         });
         return r;
       }
-      const opts = (/** @type {App} */ K, c) =>
+      const opts = (/** @type {App} */ K, /** @type {TCol<R>} */ c) =>
         c.opts
           ? [
               ...c.opts
@@ -293,16 +364,16 @@ export function start() {
           : [
               ...new Set(
                 base(K)
-                  .flatMap(p => [].concat(c.v(p)))
+                  .flatMap(p => [c.v(p)].flat())
                   .map(String)
               )
             ]
               .filter(Boolean)
               .sort();
-      const fLabel = (/** @type {TCol[]} */ C, /** @type {TFilter} */ f) => {
+      const fLabel = (/** @type {TCol<R>[]} */ C, /** @type {TFilter} */ f) => {
         const c = colById(C, f.c);
         if (!c) return "";
-        const v = [].concat(f.v);
+        const v = [f.v].flat();
         return `<b>${c.l}</b> ${OPL[f.op] || f.op}${f.op === "empty" || f.op === "full" ? "" : ` <em>${v.length > 2 ? v.slice(0, 2).join(" or ") + ` or ${v.length - 2} more` : v.join(" or ")}${c.u ? " " + c.u : ""}</em>`}`;
       };
 
@@ -313,17 +384,18 @@ export function start() {
         /** @type {string} */ btn,
         /** @type {(() => string)} */ pop
       ) => `<span class="o01nt-pw">${btn}${S.menu === id ? pop() : ""}</span>`;
-      const ck = (/** @type {App} */ K, on) => `<i class="o01nt-ck ${on ? "on" : ""}">${K.ic("check")}</i>`;
+      const ck = (/** @type {App} */ K, /** @type {boolean} */ on) =>
+        `<i class="o01nt-ck ${on ? "on" : ""}">${K.ic("check")}</i>`;
       const ok1 = (/** @type {App} */ K, /** @type {boolean} */ on) =>
         `<i class="o01nt-ok ${on ? "on" : ""}" aria-hidden="true">${K.ic("check")}</i>`;
-      const vmShow = id =>
+      const vmShow = (/** @type {string} */ id) =>
         S.vh.includes(id) ||
         (S._vmPick === id && S.view === id); /* the view picked from "More views" stays in the menu, ticked */
-      function viewTabs(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function viewTabs(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         return `<div class="o01nt-vt" data-xwide>${S.saved
           .map(v => {
             const n = rm()
-              ? rm().viewCount(v.id)
+              ? rm()?.viewCount(v.id)
               : rowsOf(K, C, { ...stOf(v), f: stOf(v).f || [], count: 1 }, false).length;
             return `<button class="${S.view === v.id ? "on" : ""}" data-t-view="${v.id}" ${S.vh.includes(v.id) ? "hidden" : ""}>${K.ic(v.ic || "bookmark")}<span>${K.esc(v.name)}</span><em class="num">${n}</em>${v.mine ? `<i class="x" data-t-vdel="${v.id}" data-tip="Delete this view">${K.ic("x")}</i>` : ""}</button>`;
           })
@@ -331,12 +403,17 @@ export function start() {
       }
       /* 4 Dec, fix-table: a narrow table never cuts a view tab in a word. The tabs that do not fit whole move into "More views";
        mount() measures which, so the row of tabs is the same idea at every width */
-      function vMore(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function vMore(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         const n = S.vh.length;
-        return `<span class="o01nt-pw o01nt-vmw" ${n ? "" : "hidden"}><button class="btn sm o01nt-vm ${S.menu === "vmore" ? "on" : ""}" data-t-menu="vmore" ${S.menu === "vmore" ? "" : `data-tip="The views that do not fit here"`}>More<em class="num" data-t-vmn>${n}</em>${K.ic("chevron-down")}</button>${S.menu === "vmore" ? `<div class="o01nt-pop o01nt-menu r"><small class="h">More views</small>${S.saved.map(v => `<button class="${S.view === v.id ? "on" : ""}" role="menuitemradio" aria-checked="${S.view === v.id}" data-t-view="${v.id}" data-t-vmi="${v.id}" ${vmShow(v.id) ? "" : "hidden"}>${ok1(K, S.view === v.id)}<span>${K.esc(v.name)}</span><em class="num">${rm() ? rm().viewCount(v.id) : rowsOf(K, C, { ...stOf(v), f: stOf(v).f || [], count: 1 }, false).length}</em></button>`).join("")}</div>` : ""}</span>`;
+        return `<span class="o01nt-pw o01nt-vmw" ${n ? "" : "hidden"}><button class="btn sm o01nt-vm ${S.menu === "vmore" ? "on" : ""}" data-t-menu="vmore" ${S.menu === "vmore" ? "" : `data-tip="The views that do not fit here"`}>More<em class="num" data-t-vmn>${n}</em>${K.ic("chevron-down")}</button>${S.menu === "vmore" ? `<div class="o01nt-pop o01nt-menu r"><small class="h">More views</small>${S.saved.map(v => `<button class="${S.view === v.id ? "on" : ""}" role="menuitemradio" aria-checked="${S.view === v.id}" data-t-view="${v.id}" data-t-vmi="${v.id}" ${vmShow(v.id) ? "" : "hidden"}>${ok1(K, S.view === v.id)}<span>${K.esc(v.name)}</span><em class="num">${rm() ? rm()?.viewCount(v.id) : rowsOf(K, C, { ...stOf(v), f: stOf(v).f || [], count: 1 }, false).length}</em></button>`).join("")}</div>` : ""}</span>`;
       }
       /* 4 Dec, fix-table: a quick filter the page hides for room stays reachable under "More filters" */
-      function qMore(/** @type {App} */ K, /** @type {TCol[]} */ C, /** @type {TCol[]} */ qc, qn) {
+      function qMore(
+        /** @type {App} */ K,
+        /** @type {TCol<R>[]} */ C,
+        /** @type {TCol<R>[]} */ qc,
+        /** @type {(id: string) => number} */ qn
+      ) {
         const hid = qc.filter(c => S.qh.includes(c.id)),
           on = hid.some(c => qn(c.id)),
           m = S.menu || "";
@@ -344,7 +421,7 @@ export function start() {
           m === "qmore"
             ? `<div class="o01nt-pop o01nt-menu"><small class="h">More quick filters</small>${qc.map(c => `<button data-t-menu="qfm:${c.id}" data-t-qmi="${c.id}" ${S.qh.includes(c.id) ? "" : "hidden"}>${K.ic("list-filter")}<span>${K.esc(c.l)}</span>${qn(c.id) ? `<em class="num">${qn(c.id)}</em>` : ""}</button>`).join("")}</div>`
             : m.startsWith("qfm:") && colById(C, m.slice(4))
-              ? quickPop(K, C, colById(C, m.slice(4)))
+              ? quickPop(K, C, colMust(C, m.slice(4)))
               : "";
         return `<span class="o01nt-pw o01nt-qmw" ${hid.length ? "" : "hidden"}><button class="btn sm o01nt-qm ${on ? "act" : ""} ${m === "qmore" || m.startsWith("qfm:") ? "on" : ""}" data-t-menu="qmore" ${S.menu === "qmore" || (S.menu || "").startsWith("qfm:") ? "" : `data-tip="The quick filters that do not fit here"`}>More<em class="num" data-t-qmn>${hid.length}</em>${K.ic("chevron-down")}</button>${pop}</span>`;
       }
@@ -353,27 +430,27 @@ export function start() {
         <small>${K.ic("users")}Saved with its filters, sort, groups and columns. Your team sees it.</small>
         <footer><button class="btn sm" data-t-menu="save">Cancel</button><button class="btn sm pri" data-t-vsave>Save view</button></footer></div>`;
       }
-      function exportPop(/** @type {App} */ K, fil) {
+      function exportPop(/** @type {App} */ K, /** @type {R[]} */ fil) {
         const n = S.tick.size;
         return `<div class="o01nt-pop o01nt-menu r x2"><button data-t-csv="view">${K.ic("file-spreadsheet")}<span><b>CSV of this view</b><small>${fil.length} people, the columns shown</small></span></button>
         <button data-t-csv="ticked" ${n ? "" : "disabled"}>${K.ic("list-checks")}<span><b>CSV of the ticked people</b><small>${n ? n + " people" : "Tick people first"}</small></span></button>
         <button data-t-pdf>${K.ic("file-text")}<span><b>PDF of this view</b><small>To send to the client, with your logo</small></span></button></div>`;
       }
-      function quickPop(/** @type {App} */ K, /** @type {TCol[]} */ C, c) {
+      function quickPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C, /** @type {TCol<R>} */ c) {
         if (rm()) return rquick(K, c);
         const cur = S.f.find(f => f.c === c.id && f.op === "in"),
-          on = cur ? [].concat(cur.v) : [],
+          on = cur ? [cur.v].flat() : [],
           B = base(K);
         return `<div class="o01nt-pop o01nt-menu">${opts(K, c)
           .map(o => {
-            const n = B.filter(p => [].concat(c.v(p)).map(String).includes(o)).length;
+            const n = B.filter(p => [c.v(p)].flat().map(String).includes(o)).length;
             return `<button class="${on.includes(o) ? "on" : ""}" data-t-qv="${c.id}" data-v="${K.esc(o)}">${ck(K, on.includes(o))}<span>${c.gl ? c.gl(o) : K.esc(o)}</span><em class="num">${n}</em></button>`;
           })
           .join("")}
         ${on.length ? `<footer><button class="btn xs" data-t-qclr="${c.id}">Clear</button></footer>` : ""}</div>`;
       }
       /* remote: the menu of one quick filter, its values and counts asked from the answer (facets), a find box for the long ones */
-      const fitems = (/** @type {App} */ K, c, on) => {
+      const fitems = (/** @type {App} */ K, /** @type {TCol<R>} */ c, /** @type {string[]} */ on) => {
         const fx = S._fx && S._fx[c.id];
         return fx
           ? fx.items.length
@@ -386,32 +463,39 @@ export function start() {
             : `<p class="o01nt-none">Nothing to pick</p>`
           : `<p class="o01nt-none">Loading</p>`;
       };
-      const note = (id, fx) => (rm().menuNote ? rm().menuNote(id, fx) : fx.note || "");
-      function rquick(/** @type {App} */ K, c) {
+      const note = (/** @type {string} */ id, /** @type {TFacet} */ fx) =>
+        rm()?.menuNote ? (rm()?.menuNote?.(id, fx) ?? "") : fx.note || "";
+      function rquick(/** @type {App} */ K, /** @type {TCol<R>} */ c) {
         const cur = S.f.find(f => f.c === c.id && f.op === "in"),
-          on = cur ? [].concat(cur.v) : [],
+          on = cur ? [cur.v].flat() : [],
           fx = S._fx && S._fx[c.id];
-        return `<div class="o01nt-pop o01nt-menu o01pp-fm">${(rm().can.find || []).includes(c.id) ? `<label class="o01in o01pp-ff">${K.ic("search")}<input data-t-qfind="${c.id}" placeholder="Find a ${K.esc((c.fl || c.l).toLowerCase())}" value="${K.esc(S._fq || "")}" autocomplete="off"></label>` : ""}<small class="h" data-t-fnote>${fx ? K.esc(note(c.id, fx)) : "Asking the copy"}</small><div data-t-fl>${fitems(K, c, on)}</div>${on.length ? `<footer><button class="btn xs" data-t-qclr="${c.id}">Clear</button></footer>` : ""}</div>`;
+        return `<div class="o01nt-pop o01nt-menu o01pp-fm">${(rm()?.can.find || []).includes(c.id) ? `<label class="o01in o01pp-ff">${K.ic("search")}<input data-t-qfind="${c.id}" placeholder="Find a ${K.esc((c.fl || c.l).toLowerCase())}" value="${K.esc(S._fq || "")}" autocomplete="off"></label>` : ""}<small class="h" data-t-fnote>${fx ? K.esc(note(c.id, fx)) : "Asking the copy"}</small><div data-t-fl>${fitems(K, c, on)}</div>${on.length ? `<footer><button class="btn xs" data-t-qclr="${c.id}">Clear</button></footer>` : ""}</div>`;
       }
       const qid = (/** @type {string} */ m) =>
         /^qfm?:/.test(m)
           ? m.slice(m.indexOf(":") + 1)
           : null; /* the column of an open quick-filter menu, "qf:<id>" or, under More, "qfm:<id>" */
-      function rfacet(card, /** @type {App} */ K, id, text) {
+      function rfacet(
+        /** @type {HTMLElement} */ card,
+        /** @type {App} */ K,
+        /** @type {string} */ id,
+        /** @type {string} */ text
+      ) {
         const c = (S._C || []).find(x => x.id === id);
         if (!c) return;
         const tk = (S._ft = (S._ft || 0) + 1);
         rm()
-          .facet(id, text || "", stNow())
+          ?.facet(id, text || "", stNow())
           .then(fx => {
             if (tk !== S._ft || !fx || fx.stale) return;
-            (S._fx = S._fx || {})[id] = fx;
+            S._fx = S._fx || {};
+            S._fx[id] = fx;
             if (S._card && S._card.isConnected) card = S._card;
             if (!card.isConnected || qid(S.menu || "") !== id) return;
             const cur = S.f.find(f => f.c === id && f.op === "in"),
-              on = cur ? [].concat(cur.v) : [],
-              l = card.querySelector("[data-t-fl]"),
-              nt = card.querySelector("[data-t-fnote]");
+              on = cur ? [cur.v].flat() : [],
+              l = one(card, "[data-t-fl]"),
+              nt = one(card, "[data-t-fnote]");
             if (l) l.innerHTML = fitems(K, c, on);
             if (nt) nt.textContent = note(id, fx);
             K.icons && K.icons();
@@ -419,9 +503,9 @@ export function start() {
       }
       /* remote: the number columns the answer can filter (spec.remote.can.filter), each by a lower or an upper bound */
       const RNUM = OPS.num.filter(([o]) => o !== "eq");
-      const rnum = (/** @type {TCol[]} */ C) =>
-        C.filter(c => c.t === "num" && !c.quick && (rm().can.filter || []).includes(c.id));
-      function filterPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      const rnum = (/** @type {TCol<R>[]} */ C) =>
+        C.filter(c => c.t === "num" && !c.quick && (rm()?.can.filter || []).includes(c.id));
+      function filterPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         if (rm()) {
           const nc = rnum(C),
             ed = (/** @type {TFilter} */ f) => nc.find(c => c.id === f.c);
@@ -430,7 +514,7 @@ export function start() {
             return c
               ? `<select data-t-fc="${i}">${nc.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${K.esc(x.l)}</option>`).join("")}</select>
           <select data-t-fo="${i}">${RNUM.map(([o, l]) => `<option value="${o}" ${o === f.op ? "selected" : ""}>${l}</option>`).join("")}</select>
-          <input data-t-fv="${i}" type="number" min="0" value="${K.esc([].concat(f.v)[0] || "")}" placeholder="${K.esc(c.u || "Number")}">`
+          <input data-t-fv="${i}" type="number" min="0" value="${K.esc([f.v].flat()[0] || "")}" placeholder="${K.esc(c.u || "Number")}">`
               : `<span class="o01nt-nv e">${fLabel(C, f)}</span>`;
           };
           return `<div class="o01nt-pop o01nt-fp r"><header><b>Filters</b><span class="sp"></span>${S.f.length ? `<button class="lnk" data-t-fclr>Clear all</button>` : ""}</header>${S.f.length ? S.f.map((f, i) => `<div class="o01nt-fr"><span class="w">${i ? "and" : "Where"}</span>${row(f, i)}<button class="btn icon xs" data-t-fx="${i}" data-tip="Remove this filter">${K.ic("x")}</button></div>`).join("") : `<p class="o01nt-none">No filter yet. Pick a column below.</p>`}<footer>${C.filter(
@@ -441,15 +525,15 @@ export function start() {
               ""
             )}${nc.length ? `<button class="btn sm" data-t-fadd>${K.ic("plus")}Add a filter</button>` : ""}</footer></div>`;
         }
-        const fc = [colById(C, "name"), ...C.filter(c => c.t)];
-        const val = (/** @type {TFilter} */ f, /** @type {number} */ i, c) =>
+        const fc = [colMust(C, "name"), ...C.filter(c => c.t)];
+        const val = (/** @type {TFilter} */ f, /** @type {number} */ i, /** @type {TCol<R>} */ c) =>
           f.op === "empty" || f.op === "full"
             ? `<span class="o01nt-nv"></span>`
             : c.t === "enum"
               ? `<select data-t-fv="${i}">${opts(K, c)
-                  .map(o => `<option ${[].concat(f.v)[0] === o ? "selected" : ""}>${K.esc(o)}</option>`)
+                  .map(o => `<option ${[f.v].flat()[0] === o ? "selected" : ""}>${K.esc(o)}</option>`)
                   .join("")}</select>`
-              : `<input data-t-fv="${i}" ${c.t === "num" ? `type="number"` : ""} value="${K.esc([].concat(f.v)[0] || "")}" placeholder="${c.t === "num" ? "Number" : "Text"}">`;
+              : `<input data-t-fv="${i}" ${c.t === "num" ? `type="number"` : ""} value="${K.esc([f.v].flat()[0] || "")}" placeholder="${c.t === "num" ? "Number" : "Text"}">`;
         return `<div class="o01nt-pop o01nt-fp r"><header><b>Filters</b><span class="sp"></span>${S.f.length ? `<button class="lnk" data-t-fclr>Clear all</button>` : ""}</header>
         ${
           S.f.length
@@ -459,7 +543,7 @@ export function start() {
                   return `<div class="o01nt-fr"><span class="w">${i ? "and" : "Where"}</span>
           <select data-t-fc="${i}">${fc.map(x => `<option value="${x.id}" ${x.id === c.id ? "selected" : ""}>${K.esc(x.l)}</option>`).join("")}</select>
           <select data-t-fo="${i}">${OPS[c.t].map(([o, l]) => `<option value="${o}" ${o === f.op ? "selected" : ""}>${l}</option>`).join("")}</select>
-          ${f.op === "in" && [].concat(f.v).length > 1 ? `<span class="o01nt-nv e">${K.esc([].concat(f.v).join(", "))}</span>` : val(f, i, c)}
+          ${f.op === "in" && [f.v].flat().length > 1 ? `<span class="o01nt-nv e">${K.esc([f.v].flat().join(", "))}</span>` : val(f, i, c)}
           <button class="btn icon xs" data-t-fx="${i}" data-tip="Remove this filter">${K.ic("x")}</button></div>`;
                 })
                 .join("")
@@ -467,12 +551,12 @@ export function start() {
         }
         <footer><button class="btn sm" data-t-fadd>${K.ic("plus")}Add a filter</button></footer></div>`;
       }
-      function sortPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function sortPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         if (rm())
           return `<div class="o01nt-pop o01nt-menu r"><small class="h">Sort the people by</small>${C.filter(
-            c => c.t && (rm().can.sort || []).includes(c.id)
+            c => c.t && (rm()?.can.sort || []).includes(c.id)
           )
-            .concat([colById(C, "name")])
+            .concat([colMust(C, "name")])
             .map(c => {
               const s = S.sort.find(x => x.k === c.id);
               return `<button class="${s ? "on" : ""}" role="menuitemradio" aria-checked="${!!s}" data-t-sort="${c.id}">${ok1(K, !!s)}<span>${K.esc(c.l)}</span>${s ? K.ic(s.d < 0 ? "arrow-down" : "arrow-up") : ""}</button>`;
@@ -480,7 +564,7 @@ export function start() {
             .join(
               ""
             )}${S.sort.length ? `<footer><button class="btn xs" data-t-sx="0">Back to the default order</button></footer>` : ""}</div>`;
-        const sc = [colById(C, "name"), ...C.filter(c => c.t && c.t !== "list")];
+        const sc = [colMust(C, "name"), ...C.filter(c => c.t && c.t !== "list")];
         return `<div class="o01nt-pop o01nt-fp s r"><header><b>Sort</b><span class="sp"></span><small class="muted">Shift and click a header adds a level</small></header>
         ${S.sort
           .map((s, i) => {
@@ -492,7 +576,7 @@ export function start() {
           .join("")}
         <footer><button class="btn sm" data-t-sadd ${S.sort.length >= 3 ? "disabled" : ""}>${K.ic("plus")}Add a level</button></footer></div>`;
       }
-      function groupPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function groupPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         const gc = C.filter(c => c.group);
         return `<div class="o01nt-pop o01nt-menu r"><small class="h">Group the people by</small>
         <button class="${S.group ? "" : "on"}" data-t-grp="">${ck(K, !S.group)}<span>No groups</span></button>
@@ -500,7 +584,7 @@ export function start() {
           const L = rowsOf(K, C, {
             f: S.f,
             sort: [],
-            count: true
+            count: 1
           }); /* lane need-people B1: the number of groups that SHOW for a column (the distinct values of the people listed now, as body() draws them), never the number of possible values */
           return gc
             .map(c => {
@@ -511,7 +595,7 @@ export function start() {
         })()}
         ${S.group ? `<footer><button class="btn xs" data-t-gall="1">Collapse all</button><button class="btn xs" data-t-gall="0">Expand all</button></footer>` : ""}</div>`;
       }
-      function colsPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function colsPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         /* spec.name.g: the group of the pinned name column; drawn first, the name ticked and locked (it always stays) */
         const ng = spec.name.g
           ? `<div class="g" data-t-cg="${K.esc(spec.name.g)}"><small>${K.esc(spec.name.g)}</small><div class="o01nt-ci on lock" data-t-ci="name"><button disabled aria-disabled="true" data-tip="The name always stays"><i class="ck">${K.ic("check")}</i><span>${K.esc(spec.name.l)}</span></button><i class="o01nt-lk">${K.ic("lock")}</i></div></div>`
@@ -529,8 +613,8 @@ export function start() {
           .join("")}</div>
         <footer><span class="muted">${K.ic("pin")}The name always stays</span><span class="sp"></span><button class="btn xs" data-t-wreset ${Object.keys(S.wd).length || S.order.length ? "" : "disabled"}>Reset order and widths</button><button class="btn xs" data-t-colall ${S.hide.size ? "" : "disabled"}>Show all</button></footer></div>`;
       }
-      function editPop(/** @type {App} */ K, /** @type {TCol[]} */ C) {
-        const ec = (spec.editable || []).map(id => colById(C, id)).filter(Boolean);
+      function editPop(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
+        const ec = (spec.editable || []).map(id => colById(C, id)).filter(c => !!c);
         return `<div class="o01nt-pop o01nt-menu">${ec
           .map(
             c =>
@@ -549,17 +633,18 @@ export function start() {
         <small>${K.ic("info")}They stay in People and in the CRM. Their messages are kept.</small>
         <footer><button class="btn sm" data-t-menu="rm">Cancel</button><button class="btn sm o01nt-bad" data-t-rmok>Remove ${ps.length}</button></footer></div>`;
       }
-      function suggest(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function suggest(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         if (!S.q || rm()) return "";
         const B = base(K),
+          /** @type {{ c: TCol<R>, op: string, v: string, n: number }[]} */
           out = [];
         C.filter(c => c.t === "enum").forEach(c =>
           opts(K, c).forEach(o => {
             if (low(o).includes(low(S.q)))
-              out.push({ c, op: "in", v: o, n: B.filter(p => [].concat(c.v(p)).map(String).includes(o)).length });
+              out.push({ c, op: "in", v: o, n: B.filter(p => [c.v(p)].flat().map(String).includes(o)).length });
           })
         );
-        [colById(C, "name"), ...C]
+        [colMust(C, "name"), ...C]
           .filter(c => c.t === "text" || c.t === "list")
           .forEach(c => {
             const n = B.filter(p =>
@@ -581,7 +666,7 @@ export function start() {
             : ""
         }</div>`;
       }
-      function bar(/** @type {App} */ K, /** @type {TCol[]} */ C, fil) {
+      function bar(/** @type {App} */ K, /** @type {TCol<R>[]} */ C, /** @type {{ length: number }} */ fil) {
         const n = S.tick.size;
         if (n)
           return `<div class="o01nt-bar sel"><span class="o01nt-n"><b class="num">${n}</b>ticked</span>${spec.bulk ? spec.bulk(K, n) : ""}
@@ -590,11 +675,11 @@ export function start() {
         ${pw(K, "rm", `<button class="btn sm" data-t-menu="rm">${K.ic("user-minus")}Remove</button>`, () => rmPop(K))}
         <span class="sp"></span>${rm() ? "" : `<button class="btn sm" data-t-tickv>Tick all ${fil.length}</button>`}<button class="btn sm" data-t-untick data-tip="Clear the ticks  Esc">${K.ic("x")}Clear</button></div>`;
         const qc = C.filter(c => c.quick).sort((x, y) => (x.qo || 0) - (y.qo || 0));
-        const qn = id => {
+        const qn = (/** @type {string} */ id) => {
           const f = S.f.find(x => x.c === id && x.op === "in");
-          return f ? [].concat(f.v).length : 0;
+          return f ? [f.v].flat().length : 0;
         };
-        const gl = S.group ? colById(C, S.group).l : "";
+        const gl = S.group ? colMust(C, S.group).l : "";
         return `<div class="o01nt-bar"><span class="o01nt-qw"><label class="o01in o01nt-q">${K.ic("search")}<input data-t-q placeholder="${rm() ? "Find a name, a title, a skill" : "Search, or type a value to filter"}" value="${K.esc(S.q)}" autocomplete="off">${K.kbd("/")}</label>${suggest(K, C)}</span>
         <span class="o01nt-qfs">${qc.map(c => pw(K, "qf:" + c.id, `<button class="btn sm o01nt-qf ${qn(c.id) ? "act" : ""} ${S.menu === "qf:" + c.id ? "on" : ""}" data-t-menu="qf:${c.id}">${K.esc(c.ql || c.l)}${qn(c.id) ? `<em class="num">${qn(c.id)}</em>` : ""}${K.ic("chevron-down")}</button>`, () => quickPop(K, C, c))).join("")}</span>${qc.length ? qMore(K, C, qc, qn) : ""}
         <span class="sp"></span>
@@ -603,21 +688,23 @@ export function start() {
         ${rm() ? "" : pw(K, "group", `<button class="btn sm ${S.group ? "act" : ""} ${S.menu === "group" ? "on" : ""}" data-t-menu="group">${K.ic("rows-3")}${S.group ? `Group: ${K.esc(gl)}` : "Group"}</button>`, () => groupPop(K, C))}
         ${pw(K, "cols", `<button class="btn sm ${S.menu === "cols" ? "on" : ""}" data-t-menu="cols">${K.ic("columns-3")}Columns<em class="num">${C.length - S.hide.size} of ${C.length}</em></button>`, () => colsPop(K, C))}</div>`;
       }
-      function chips(/** @type {App} */ K, /** @type {TCol[]} */ C) {
+      function chips(/** @type {App} */ K, /** @type {TCol<R>[]} */ C) {
         if (!S.f.length && !S.group) return "";
         return `<div class="o01nt-chips">${S.f.map((f, i) => `<span class="o01nt-fc">${K.ic("list-filter")}<span>${fLabel(C, f)}</span><button data-t-fx="${i}" data-tip="Remove">${K.ic("x")}</button></span>`).join("")}
-        ${S.group ? `<span class="o01nt-fc g">${K.ic("rows-3")}<span>Grouped by <b>${K.esc(colById(C, S.group).l)}</b></span><button data-t-grp="" data-tip="No groups">${K.ic("x")}</button></span>` : ""}
+        ${S.group ? `<span class="o01nt-fc g">${K.ic("rows-3")}<span>Grouped by <b>${K.esc(colMust(C, S.group).l)}</b></span><button data-t-grp="" data-tip="No groups">${K.ic("x")}</button></span>` : ""}
         ${S.f.length ? `<button class="lnk" data-t-fclr>Clear all filters</button>` : ""}</div>`;
       }
       /*
        Counted on the shown columns. Opt-in per table: the Clients list sets it; a table without it is drawn as before. */
-      function head(/** @type {App} */ K, /** @type {TCol[]} */ C, /** @type {TCol[]} */ vis) {
+      function head(/** @type {App} */ K, /** @type {TCol<R>[]} */ C, /** @type {TCol<R>[]} */ vis) {
+        /** @type {{ l: string | undefined, n: number }[]} */
         const gs = [];
         vis.forEach(c => {
           const g = gs[gs.length - 1];
           if (g && g.l === c.g) g.n++;
           else gs.push({ l: c.g, n: 1 });
         });
+        /** @type {Set<number>} */
         const first = new Set();
         let at = 0;
         gs.forEach(g => {
@@ -632,7 +719,7 @@ export function start() {
             : K.ic(S.sort[i].d < 0 ? "arrow-down" : "arrow-up") +
                 (S.sort.length > 1 ? `<sup class="num">${i + 1}</sup>` : "");
         };
-        const sh = (/** @type {string} */ k, inner) =>
+        const sh = (/** @type {string} */ k, /** @type {string} */ inner) =>
           `<button class="o01sh ${lev(k) === 0 ? "on" : lev(k) > 0 ? "on2" : ""}" data-t-sort="${k}" data-tip="Sort by this column. Shift and click: a second level">${inner}${arrow(k)}</button>`;
         const allT = S._vis && S._vis.length > 0 && S._vis.every(id => S.tick.has(id));
         return {
@@ -641,30 +728,39 @@ export function start() {
         <div class="o01tr th"><span class="bc bs0"><label class="o01ck" data-tip="Tick every person shown"><input type="checkbox" data-t-tickall ${allT ? "checked" : ""}></label></span><span class="bc bs1">${sh("name", K.esc(spec.name.l))}</span>${vis.map((c, j) => `<span class="bc ${first.has(j) ? "g0" : ""} ${c.cl || ""}">${c.t && c.t !== "list" ? sh(c.id, c.th || K.esc(c.l)) : c.th || K.esc(c.l)}<i class="o01nt-rz" data-t-rz="${c.id}" data-tip="Drag to size. Double click: back to normal"></i></span>`).join("")}</div>`
         };
       }
-      function row(/** @type {App} */ K, p, rank, vis, first) {
+      function row(
+        /** @type {App} */ K,
+        /** @type {R} */ p,
+        /** @type {number} */ rank,
+        /** @type {TCol<R>[]} */ vis,
+        /** @type {Set<number>} */ first
+      ) {
         const id = spec.key(p),
           tk = S.tick.has(id),
           sel = spec.sel && spec.sel() === id;
         return `<div class="o01tr ${sel ? "on" : ""} ${tk ? "tk" : ""} ${S.foc === id ? "fc" : ""} ${spec.rowCls ? spec.rowCls(p) || "" : ""}" data-t-row="${id}"${rm() ? ` data-t-i="${rank - 1}"` : ""}><span class="bc bs0"><label class="o01ck"><input type="checkbox" data-t-tick="${id}" ${tk ? "checked" : ""}></label></span>
-        <span class="bc bs1 who">${spec.name.td(p, rank)}</span>${vis.map((c, j) => `<span class="bc ${first.has(j) ? "g0" : ""} ${c.cl || ""}">${c.td(p)}</span>`).join("")}</div>`;
+        <span class="bc bs1 who">${spec.name.td(p, rank)}</span>${vis.map((c, j) => `<span class="bc ${first.has(j) ? "g0" : ""} ${c.cl || ""}">${c.td ? c.td(p) : ""}</span>`).join("")}</div>`;
       }
       /* remote: one place per line found; a place not loaded yet is a grey line of the height of a plain row */
-      const skel = (/** @type {number} */ i, vis) =>
+      const skel = (/** @type {number} */ i, /** @type {TCol<R>[]} */ vis) =>
         `<div class="o01tr o01pp-sk" data-t-i="${i}" style="height:${Math.round(EST.r)}px"><span class="bc bs0"></span><span class="bc bs1 who"><i class="o01pp-skb w1"></i></span>${vis.map(() => `<span class="bc"><i class="o01pp-skb"></i></span>`).join("")}</div>`;
       function rlist() {
-        const R = rm(),
-          n = R.total(),
+        const R = rm();
+        if (!R) return [];
+        const n = R.total(),
           v = R.version();
         if (S._rl && S._rl.n === n && S._rl.v === v) return S._rl.list;
+        /** @type {TItem[]} */
         const list = new Array(n);
         for (let i = 0; i < n; i++)
           list[i] = {
             k: "p" + i,
             id: i,
             f: () => {
-              const p = rm().line(i),
+              const p = R.line(i),
                 rc = S._rc;
-              return p ? (p.__gh ? rm().gh(p, i) : row(rc.K, p, i + 1, rc.vis, rc.first)) : skel(i, rc.vis);
+              if (!rc) return "";
+              return p ? (p.__gh !== undefined ? R.gh(p, i) : row(rc.K, p, i + 1, rc.vis, rc.first)) : skel(i, rc.vis);
             }
           };
         S._rl = { n, v, list };
@@ -672,27 +768,27 @@ export function start() {
       }
       function body(
         /** @type {App} */ K,
-        /** @type {TCol[] | undefined} */ C,
-        /** @type {TCol[]} */ vis,
-        first,
-        fil,
-        ranks
+        /** @type {TCol<R>[]} */ C,
+        /** @type {TCol<R>[]} */ vis,
+        /** @type {Set<number>} */ first,
+        /** @type {R[]} */ fil,
+        /** @type {Map<string | number, number> | null} */ ranks
       ) {
         if (rm()) {
           S._rc = { K, vis, first };
-          return rm().total()
+          return rm()?.total()
             ? win(rlist())
-            : `<div class="o01nt-empty"><span class="tile t-soft">${K.ic("search-x")}</span><b>${K.esc(rm().emptyTitle())}</b><small>${K.esc(rm().emptyText())}</small>${S.q || S.f.length ? `<button class="btn sm" data-t-reset>${K.ic("rotate-ccw")}Clear the search and filters</button>` : ""}</div>`;
+            : `<div class="o01nt-empty"><span class="tile t-soft">${K.ic("search-x")}</span><b>${K.esc(rm()?.emptyTitle())}</b><small>${K.esc(rm()?.emptyText())}</small>${S.q || S.f.length ? `<button class="btn sm" data-t-reset>${K.ic("rotate-ccw")}Clear the search and filters</button>` : ""}</div>`;
         }
         if (!fil.length)
           return `<div class="o01nt-empty"><span class="tile t-soft">${K.ic("search-x")}</span><b>No one matches</b><small>${S.q ? `Nothing for “${K.esc(S.q)}”` : `${S.f.length > 1 ? S.f.length + " filters leave" : "The filter leaves"} no one`} in the ${base(K).length} people of this list</small><button class="btn sm" data-t-reset>${K.ic("rotate-ccw")}Clear the search and filters</button></div>`;
-        const R = p => ({
+        const R = (/** @type {R} */ p) => ({
           k: "r" + spec.key(p),
           id: spec.key(p),
-          f: () => row(K, p, ranks.get(spec.key(p)), vis, first)
+          f: () => row(K, p, ranks?.get(spec.key(p)) ?? 0, vis, first)
         });
         if (!S.group) return win(fil.map(R));
-        const gc = colById(C, S.group),
+        const gc = colMust(C, S.group),
           order = opts(K, gc),
           m = new Map();
         fil.forEach(p => {
@@ -726,24 +822,26 @@ export function start() {
         OVER = 800,
         HT = new Map(),
         EST = { r: 49, g: 41 };
-      const hOf = it => HT.get(it.k) || (it.g ? EST.g : EST.r);
-      function remoteVis(list, /** @type {number} */ a, b) {
+      const hOf = (/** @type {TItem} */ it) => HT.get(it.k) || (it.g ? EST.g : EST.r);
+      function remoteVis(/** @type {TItem[]} */ list, /** @type {number} */ a, /** @type {number} */ b) {
         const R = rm(),
+          /** @type {(string | number)[]} */
           k = [];
+        if (!R) return;
         for (let i = a; i < b; i++) {
           const p = R.line(i);
-          if (p && !p.__gh) k.push(spec.key(p));
+          if (p && p.__gh === undefined) k.push(spec.key(p));
         }
         S._vis = k;
       }
-      function span(list) {
+      function span(/** @type {TItem[]} */ list) {
         const n = list.length,
           off = new Float64Array(n + 1);
         const rr = !!rm();
         for (let i = 0; i < n; i++) off[i + 1] = off[i] + (rr ? EST.r : hOf(list[i]));
         if (n <= WMIN) {
           if (rm()) {
-            rm().need(0, n);
+            rm()?.need(0, n);
             remoteVis(list, 0, n);
           }
           return (S._win = { list, off, i0: 0, i1: n, all: 1 });
@@ -761,17 +859,17 @@ export function start() {
         let i1 = i0;
         while (i1 < n && off[i1] < y1 + OVER) i1++;
         if (rm()) {
-          rm().need(i0, i1);
+          rm()?.need(i0, i1);
           remoteVis(list, i0, i1);
         }
         return (S._win = { list, off, i0, i1 });
       }
-      const rows2 = (list, /** @type {number} */ a, b) =>
+      const rows2 = (/** @type {TItem[]} */ list, /** @type {number} */ a, /** @type {number} */ b) =>
         list
           .slice(a, b)
           .map(it => it.f())
           .join("");
-      function win(list) {
+      function win(/** @type {TItem[]} */ list) {
         const w = span(list);
         if (w.all) return rows2(list, 0, list.length);
         const sp = (/** @type {string} */ k, /** @type {number} */ h) =>
@@ -779,29 +877,29 @@ export function start() {
         return sp("t", w.off[w.i0]) + rows2(list, w.i0, w.i1) + sp("b", w.off[list.length] - w.off[w.i1]);
       }
       /* where the screen is, in the coordinates of the list: from the top spacer (the body itself has no box) */
-      const scroller = el => {
+      const scroller = (/** @type {Element | null} */ el) => {
         for (let e = el && el.parentElement; e; e = e.parentElement) {
           const o = getComputedStyle(e).overflowY;
           if ((o === "auto" || o === "scroll") && e.clientHeight) return e;
         }
         return window;
       };
-      function view(card) {
-        const sp = card.querySelector('[data-t-sp="t"]'),
+      function view(/** @type {HTMLElement} */ card) {
+        const sp = one(card, '[data-t-sp="t"]'),
           sc = S._scr;
         if (!sp || !sc) return null;
-        const top = sc === window ? 0 : sc.getBoundingClientRect().top,
-          h = sc === window ? innerHeight : sc.clientHeight;
+        const top = sc instanceof Element ? sc.getBoundingClientRect().top : 0,
+          h = sc instanceof Element ? sc.clientHeight : innerHeight;
         return {
           y0: top - sp.getBoundingClientRect().top,
           h: rm() ? Math.min(h, 2 * innerHeight) : h
         }; /* a box that is as tall as its content never draws every line */
       }
-      function measure(card) {
-        const b = card.querySelector("[data-t-body]");
+      function measure(/** @type {HTMLElement} */ card) {
+        const b = one(card, "[data-t-body]");
         if (!b) return;
         let plain = 0;
-        b.querySelectorAll(":scope > [data-t-row], :scope > [data-t-gh]").forEach(e => {
+        qsa(b, ":scope > [data-t-row], :scope > [data-t-gh]").forEach(e => {
           const h = e.offsetHeight;
           if (!h) return;
           if (e.dataset.tGh != null) {
@@ -818,16 +916,22 @@ export function start() {
         });
         if (plain) EST.r = plain;
       }
-      /** @param {boolean} [force] */
+      /**
+       * @param {HTMLElement} card
+       * @param {boolean} [force]
+       */
       function slide(card, force) {
         const t0 = window.__slideMs ? performance.now() : 0;
         try {
           return slide1(card, force);
         } finally {
-          if (t0) window.__slideMs.push(performance.now() - t0);
+          if (t0) window.__slideMs?.push(performance.now() - t0);
         }
       } /* a test sets window.__slideMs = [] to read the cost of each slide */
-      /** @param {boolean} [force] */
+      /**
+       * @param {HTMLElement} card
+       * @param {boolean} [force]
+       */
       function slide1(card, force) {
         const W0 = S._win;
         if (!W0 || W0.all || !card.isConnected) return;
@@ -842,16 +946,16 @@ export function start() {
           (i1 >= list.length || off[i1] >= v.y0 + v.h + OVER / 3)
         )
           return;
-        const b = card.querySelector("[data-t-body]");
+        const b = one(card, "[data-t-body]");
         if (!b) return;
         /* the row at the top of the screen stays where it is: a spacer whose height changes with a new measure never moves the rows seen */
-        const top0 = S._scr === window ? 0 : S._scr.getBoundingClientRect().top,
-          an = [...b.querySelectorAll(":scope > [data-t-row]")].find(r => r.getBoundingClientRect().bottom > top0),
+        const top0 = S._scr instanceof Element ? S._scr.getBoundingClientRect().top : 0,
+          an = [...qsa(b, ":scope > [data-t-row]")].find(r => r.getBoundingClientRect().bottom > top0),
           ay = an && an.getBoundingClientRect().top,
           aid = an && an.dataset.tRow;
         /* only the rows that come into the window are drawn, only the rows that leave it are removed; the rows that stay are kept */
-        const tsp = b.querySelector(':scope > [data-t-sp="t"]'),
-          bsp = b.querySelector(':scope > [data-t-sp="b"]'),
+        const tsp = one(b, ':scope > [data-t-sp="t"]'),
+          bsp = one(b, ':scope > [data-t-sp="b"]'),
           kids = [...b.children];
         const w = span(list);
         let fresh = null;
@@ -869,18 +973,18 @@ export function start() {
           bsp.style.height = Math.round(w.off[list.length] - w.off[w.i1]) + "px";
         } else b.innerHTML = win(list);
         measure(card);
-        const a2 = aid != null && b.querySelector(`:scope > [data-t-row="${CSS.escape(aid)}"]`);
+        const a2 = aid != null && one(b, `:scope > [data-t-row="${CSS.escape(aid)}"]`);
         if (a2) {
-          const d = a2.getBoundingClientRect().top - ay;
+          const d = a2.getBoundingClientRect().top - (ay ?? 0);
           if (Math.abs(d) >= 1) {
-            if (S._scr === window) window.scrollBy(0, d);
-            else S._scr.scrollTop += d;
+            if (S._scr instanceof Element) S._scr.scrollTop += d;
+            else window.scrollBy(0, d);
           }
         }
         const K = APP;
         if (K && K.icons) K.icons();
-        const bw = card.querySelector(".o01bw"),
-          tbx = bw && bw.querySelector(".o01tb.big");
+        const bw = one(card, ".o01bw"),
+          tbx = bw && one(bw, ".o01tb.big");
         /* a wheel step changes no column: the new lines take the hidden columns of the last full pass (their cells get the same class), and the pass itself (it measures every head cell) waits for a sideways move or a resize */
         if (fresh && tbx && tbx.__hide) {
           const hd = tbx.__hide;
@@ -891,12 +995,12 @@ export function start() {
                 if (c) c.classList.add("o01nt-xh");
               })
             );
-        } else if (bw) O01TABLE.edge(bw);
+        } else if (bw) O01TABLE.edge?.(bw);
         foot(card);
         if (spec.afterSlide) spec.afterSlide();
       }
       /* the keys J and K: a focused row that is not drawn yet is scrolled to and drawn first */
-      function reveal(/** @type {HTMLElement} */ card, /** @type {null} */ id) {
+      function reveal(/** @type {HTMLElement} */ card, /** @type {string | number | null} */ id) {
         const W0 = S._win;
         if (!W0 || W0.all) return;
         const j = W0.list.findIndex(it => it.k === "r" + id);
@@ -905,8 +1009,8 @@ export function start() {
         if (!v) return;
         const y = W0.off[j],
           dy = y < v.y0 ? y - v.y0 - 8 : W0.off[j + 1] - (v.y0 + v.h) + 8;
-        if (S._scr === window) window.scrollBy(0, dy);
-        else S._scr.scrollTop += dy;
+        if (S._scr instanceof Element) S._scr.scrollTop += dy;
+        else window.scrollBy(0, dy);
         slide(card, true);
       }
 
@@ -923,16 +1027,16 @@ export function start() {
         S._C = C;
         const dirty = !same(snap(), stOf(S.saved.find(v => v.id === S.view)));
         const h = head(K, C, vis);
-        return `<section class="card o01ptw big o01nt-card" data-t-card><div class="mh o01nt-mh"><h3>${K.esc(spec.title || "People")}</h3><span class="cntb"><b data-t-count>${rm() ? rm().count() : fil.length}</b><span data-t-of>${rm() ? rm().of() : fil.length < B.length ? ` of ${B.length}` : ""}</span></span>${spec.head ? spec.head(K) : ""}
+        return `<section class="card o01ptw big o01nt-card" data-t-card><div class="mh o01nt-mh"><h3>${K.esc(spec.title || "People")}</h3><span class="cntb"><b data-t-count>${rm() ? rm()?.count() : fil.length}</b><span data-t-of>${rm() ? rm()?.of() : fil.length < B.length ? ` of ${B.length}` : ""}</span></span>${spec.head ? spec.head(K) : ""}
           ${viewTabs(K, C)}${dirty ? pw(K, "save", `<button class="btn sm o01nt-save ${S.menu === "save" ? "on" : ""}" data-t-menu="save">${K.ic("bookmark-plus")}Save view</button>`, () => savePop(K)) : ""}
           ${pw(K, "export", `<button class="btn sm ${S.menu === "export" ? "on" : ""}" data-t-menu="export">${K.ic("download")}Export${K.ic("chevron-down")}</button>`, () => exportPop(K, fil))}</div>
         ${spec.banner ? spec.banner(K) : ""}${bar(K, C, fil)}${chips(K, C)}
         <div class="o01bw" data-xwide><div class="o01tb ppl big o01nt-tb" style="--gt:${gtOf(vis)}">${h.html}<div class="o01nt-body" data-t-body>${body(K, C, vis, h.first, fil, ranks)}</div></div></div>
-        ${rm() ? `<div class="o01pp-ft" data-t-foot>${rm().foot(0)}</div>` : ""}<i class="o01nt-rf" hidden></i><button class="o01nt-mc" data-t-mc hidden data-tip="Scroll the table sideways  Shift and wheel"><span data-t-mcn></span>${K.ic("chevron-right")}</button>
+        ${rm() ? `<div class="o01pp-ft" data-t-foot>${rm()?.foot(0)}</div>` : ""}<i class="o01nt-rf" hidden></i><button class="o01nt-mc" data-t-mc hidden data-tip="Scroll the table sideways  Shift and wheel"><span data-t-mcn></span>${K.ic("chevron-right")}</button>
         ${
           S.menu && S.menu.startsWith("st:")
             ? `<div class="o01nt-pop o01nt-menu o01nt-cellpop" data-t-cellpop>${(() => {
-                const c = colById(C, "status"),
+                const c = colMust(C, "status"),
                   id = S.menu.slice(3),
                   p = B.find(x => String(spec.key(x)) === id),
                   cur = p ? String(c.v(p)) : "";
@@ -947,7 +1051,7 @@ export function start() {
         }</section>`;
       }
       function keep() {
-        const w = document.querySelector("#view .o01nt-card .o01bw");
+        const w = one(document, "#view .o01nt-card .o01bw");
         if (w) {
           S.sl = w.scrollLeft;
           S.st = w.scrollTop;
@@ -977,19 +1081,19 @@ export function start() {
             R = rm(),
             rc = S._rc;
           if (!R || !card || !card.isConnected || !rc) return;
-          const b = card.querySelector("[data-t-body]");
+          const b = one(card, "[data-t-body]");
           if (!b) return;
-          const sk = b.querySelectorAll(":scope > .o01pp-sk[data-t-i]");
+          const sk = qsa(b, ":scope > .o01pp-sk[data-t-i]");
           if (!sk.length) return;
-          const tbx = card.querySelector(".o01tb.big"),
+          const tbx = one(card, ".o01tb.big"),
             hd = (tbx && tbx.__hide) || [],
             t = document.createElement("template");
           let n = 0;
           sk.forEach(e => {
-            const i = +e.dataset.tI,
+            const i = Number(e.dataset.tI),
               p = R.line(i);
             if (!p) return;
-            t.innerHTML = p.__gh ? R.gh(p, i) : row(rc.K, p, i + 1, rc.vis, rc.first);
+            t.innerHTML = p.__gh !== undefined ? R.gh(p, i) : row(rc.K, p, i + 1, rc.vis, rc.first);
             const r = t.content.firstElementChild;
             if (!r) return;
             hd.forEach(j => {
@@ -1009,42 +1113,49 @@ export function start() {
       function fill1() {
         const card = S._card,
           R = rm();
-        if (!R || !card || !card.isConnected) return;
-        const b = card.querySelector("[data-t-body]");
+        if (!R || !card || !card.isConnected || !S._C) return;
+        const b = one(card, "[data-t-body]");
         if (!b) return;
         b.innerHTML = body(
           APP,
           S._C,
           S._C.filter(c => !S.hide.has(c.id)),
-          S._rc && S._rc.first,
+          S._rc ? S._rc.first : new Set(),
           [],
           null
         );
         measure(card);
-        const c = card.querySelector("[data-t-count]"),
-          o = card.querySelector("[data-t-of]");
-        if (c) c.textContent = R.count();
+        const c = one(card, "[data-t-count]"),
+          o = one(card, "[data-t-of]");
+        if (c) c.textContent = String(R.count());
         if (o) o.textContent = R.of();
         foot(card);
-        card.querySelectorAll("[data-t-view] em.num").forEach(e => {
-          e.textContent = R.viewCount(e.closest("[data-t-view]").dataset.tView);
+        qsa(card, "[data-t-view] em.num").forEach(e => {
+          const vw = e.closest("[data-t-view]");
+          if (vw instanceof HTMLElement) e.textContent = String(R.viewCount(vw.dataset.tView ?? ""));
         });
         APP.icons && APP.icons();
-        const mn = card.querySelector("[data-t-fnote]");
-        if (mn && S.menu && S._fx && S._fx[qid(S.menu)]) mn.textContent = note(qid(S.menu), S._fx[qid(S.menu)]);
+        const mn = one(card, "[data-t-fnote]"),
+          qm = S.menu ? qid(S.menu) : null;
+        if (mn && qm && S._fx && S._fx[qm]) mn.textContent = note(qm, S._fx[qm]);
         if (spec.afterFill) spec.afterFill();
       }
-      function foot(card) {
-        const f = card && card.querySelector("[data-t-foot]");
-        if (f && rm()) f.innerHTML = rm().foot(Math.max(0, Math.floor((S.wy || 0) / EST.r)));
+      function foot(/** @type {HTMLElement | null} */ card) {
+        const f = card && one(card, "[data-t-foot]");
+        if (f && rm()) f.innerHTML = rm()?.foot(Math.max(0, Math.floor((S.wy || 0) / EST.r))) ?? "";
       }
       /* spec.beforeEdit({ ids, field, value }) is asked before a status edit: false, or a promise that resolves to false, cancels it */
-      const ask = (ids, field, value, go) => {
+      const ask = (
+        /** @type {(string | number)[]} */ ids,
+        /** @type {string} */ field,
+        /** @type {string} */ value,
+        /** @type {() => void} */ go
+      ) => {
         const r = spec.beforeEdit ? spec.beforeEdit({ ids, field, value }) : true;
         if (r === false) return;
-        if (r && typeof r.then === "function")
+        if (r instanceof Promise)
           return void r.then(
-            a => {
+            (/** @type {boolean} */ a) => {
               if (a !== false) {
                 go();
                 redraw();
@@ -1054,7 +1165,7 @@ export function start() {
           );
         go();
       };
-      function paintBody(root, /** @type {App} */ K) {
+      function paintBody(/** @type {HTMLElement} */ root, /** @type {App} */ K) {
         if (rm()) {
           qsync();
           return;
@@ -1066,35 +1177,36 @@ export function start() {
           h = head(K, C, vis);
         const ranks = new Map([...B].sort(spec.tie || (() => 0)).map((p, i) => [spec.key(p), i + 1]));
         S._vis = fil.map(spec.key);
-        const b = root.querySelector("[data-t-body]");
+        const b = one(root, "[data-t-body]");
         if (b) {
           b.innerHTML = body(K, C, vis, h.first, fil, ranks);
           if (S._card) measure(S._card);
         }
-        const c = root.querySelector("[data-t-count]");
-        if (c) c.textContent = fil.length;
-        const o = root.querySelector("[data-t-of]");
+        const c = one(root, "[data-t-count]");
+        if (c) c.textContent = String(fil.length);
+        const o = one(root, "[data-t-of]");
         if (o) o.textContent = fil.length < B.length ? ` of ${B.length}` : "";
-        const w = root.querySelector(".o01nt-qw"),
-          old = w && w.querySelector("[data-t-sugg]");
+        const w = one(root, ".o01nt-qw"),
+          old = w && one(w, "[data-t-sugg]");
         if (old) old.remove();
         if (w && S.q) w.insertAdjacentHTML("beforeend", suggest(K, C));
         K.icons && K.icons();
       }
       /* remote: every line of the view is asked from the answer (spec.remote.every) before the file is made */
-      function download(/** @type {App} */ K, which) {
+      function download(/** @type {App} */ K, /** @type {string} */ which) {
         const C = cols(K),
           vis = C.filter(c => !S.hide.has(c.id));
-        if (rm() && rm().every) {
+        if (rm() && rm()?.every) {
           rm()
-            .every()
+            ?.every?.()
             .then(all => write(K, vis, which === "ticked" ? all.filter(p => S.tick.has(spec.key(p))) : all));
           return;
         }
         write(K, vis, which === "ticked" ? base(K).filter(p => S.tick.has(spec.key(p))) : rowsOf(K, C));
       }
-      function write(/** @type {App} */ K, /** @type {TCol[]} */ vis, ps) {
-        const q = v => `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`;
+      function write(/** @type {App} */ K, /** @type {TCol<R>[]} */ vis, /** @type {R[]} */ ps) {
+        const q = (/** @type {TCell} */ v) =>
+          `"${String(Array.isArray(v) ? v.join("; ") : v == null ? "" : v).replaceAll('"', '""')}"`;
         const csv = [
           [spec.name.l, ...vis.map(c => c.l)].map(q).join(","),
           ...ps.map(p => [spec.name.v(p), ...vis.map(c => (c.v ? c.v(p) : ""))].map(q).join(","))
@@ -1119,20 +1231,20 @@ export function start() {
         const C = cols(K),
           vis = C.filter(c => !S.hide.has(c.id)),
           ps = rowsOf(K, C),
-          e = v => K.esc(String(Array.isArray(v) ? v.join(", ") : v == null ? "" : v));
+          e = (/** @type {TCell} */ v) => K.esc(String(Array.isArray(v) ? v.join(", ") : v == null ? "" : v));
         const doc = `<!doctype html><html><head><meta charset="utf-8"><title>${e(spec.title || "People")}</title><style>body{font:11px Inter,system-ui,sans-serif;margin:24px;color:#111827}h1{font-size:16px;margin:0 0 4px}small{color:#6b7280}table{border-collapse:collapse;width:100%;margin-top:12px}th,td{border-bottom:1px solid #e5e7eb;padding:4px 6px;text-align:left;vertical-align:top}th{font-weight:600;background:#f9fafb}</style></head><body><h1>${e(spec.title || "People")}</h1><small>${ps.length} people, 4 December 2026</small><table><tr><th>${e(spec.name.l)}</th>${vis.map(c => `<th>${e(c.l)}</th>`).join("")}</tr>${ps.map(p => `<tr><td>${e(spec.name.v(p))}</td>${vis.map(c => `<td>${e(c.v ? c.v(p) : "")}</td>`).join("")}</tr>`).join("")}</table></body></html>`;
         O01TABLE.lastPdf = { rows: ps.length, html: doc };
         try {
           const f = document.createElement("iframe");
           f.style.cssText = "position:fixed;width:0;height:0;border:0;right:0;bottom:0";
           document.body.appendChild(f);
-          f.contentDocument.open();
-          f.contentDocument.write(doc);
-          f.contentDocument.close();
+          f.contentDocument?.open();
+          f.contentDocument?.write(doc);
+          f.contentDocument?.close();
           setTimeout(() => {
             try {
-              f.contentWindow.focus();
-              f.contentWindow.print();
+              f.contentWindow?.focus();
+              f.contentWindow?.print();
             } catch (x) {
               /* no print view in this browser */
             }
@@ -1143,11 +1255,11 @@ export function start() {
         }
         K.toast(`PDF of ${ps.length} people: choose Save as PDF in the print view`);
       }
-      function setF(/** @type {number} */ i, patch, /** @type {App} */ K) {
+      function setF(/** @type {number} */ i, /** @type {Partial<TFilter>} */ patch, /** @type {App} */ K) {
         const C = S._C || cols(K),
           f = { ...S.f[i], ...patch },
           c = colById(C, f.c);
-        if (patch.c) {
+        if (patch.c && c) {
           f.op = OPS[c.t][0][0];
           f.v = c.t === "enum" ? opts(K, c)[0] || "" : "";
         }
@@ -1157,42 +1269,45 @@ export function start() {
 
       /* 4 Dec, fix-table: measure the head of the table. View tabs that do not fit whole go under "More views" (the open view stays);
        quick filters the page hides for room are counted under "More filters" */
-      function fit(card) {
-        const vt = card.querySelector(".o01nt-vt"),
-          vm = card.querySelector(".o01nt-vmw");
+      /** @type {CanvasRenderingContext2D | null} */
+      let fitCx = null;
+      function fit(/** @type {HTMLElement} */ card) {
+        const vt = one(card, ".o01nt-vt"),
+          vm = one(card, ".o01nt-vmw");
         if (vt && vm) {
-          const bs = [...vt.querySelectorAll("[data-t-view]")],
+          const bs = [...qsa(vt, "[data-t-view]")],
             over = () =>
               vt.scrollWidth > vt.clientWidth + 6; /* 6px: less than the inner padding of a tab, so no letter is cut */
           bs.forEach(b => {
             b.hidden = false;
           });
           vm.hidden = true;
+          /** @type {string[]} */
           const hid = [];
           if (vt.getClientRects().length && over()) {
             vm.hidden = false;
             for (let i = bs.length - 1; i >= 0 && over(); i--) {
               if (bs[i].classList.contains("on")) continue;
               bs[i].hidden = true;
-              hid.unshift(bs[i].dataset.tView);
+              hid.unshift(bs[i].dataset.tView ?? "");
             }
           }
           S.vh = hid;
           vm.hidden = !hid.length;
-          const n = vm.querySelector("[data-t-vmn]");
-          if (n) n.textContent = hid.length;
-          vm.querySelectorAll("[data-t-vmi]").forEach(b => {
-            b.hidden = !vmShow(b.dataset.tVmi);
+          const n = one(vm, "[data-t-vmn]");
+          if (n) n.textContent = String(hid.length);
+          qsa(vm, "[data-t-vmi]").forEach(b => {
+            b.hidden = !vmShow(b.dataset.tVmi ?? "");
           });
-          const on = vt.querySelector("button.on");
+          const on = one(vt, "button.on");
           if (on && over()) vt.scrollLeft = Math.max(0, on.offsetLeft - 4);
         }
         /* 4 Dec, fix2-table: the search box never shows half a word of its placeholder */
-        const qi = card.querySelector("[data-t-q]");
+        const qi = oneOf(card, "[data-t-q]", HTMLInputElement);
         if (qi && qi.getClientRects().length) {
           const full = rm() ? "Find a name, a title, a skill" : "Search, or type a value to filter",
             cs = getComputedStyle(qi),
-            cx = (fit.cx = fit.cx || document.createElement("canvas").getContext("2d"));
+            cx = (fitCx = fitCx || document.createElement("canvas").getContext("2d"));
           cx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
           const room = qi.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
           qi.placeholder =
@@ -1206,31 +1321,31 @@ export function start() {
                   ? "Find a person"
                   : "Search";
         }
-        const qm = card.querySelector(".o01nt-qmw");
+        const qm = one(card, ".o01nt-qmw");
         if (qm) {
-          const qh = [...card.querySelectorAll('.o01nt-qfs [data-t-menu^="qf:"]')]
+          const qh = [...qsa(card, '.o01nt-qfs [data-t-menu^="qf:"]')]
             .filter(b => !b.getClientRects().length)
-            .map(b => b.dataset.tMenu.slice(3));
+            .map(b => (b.dataset.tMenu ?? "").slice(3));
           S.qh = qh;
           qm.hidden = !qh.length;
-          const n = qm.querySelector("[data-t-qmn]");
-          if (n) n.textContent = qh.length;
-          qm.querySelectorAll("[data-t-qmi]").forEach(b => {
-            b.hidden = !qh.includes(b.dataset.tQmi);
+          const n = one(qm, "[data-t-qmn]");
+          if (n) n.textContent = String(qh.length);
+          qsa(qm, "[data-t-qmi]").forEach(b => {
+            b.hidden = !qh.includes(b.dataset.tQmi ?? "");
           });
         }
       }
-      const cue = (card, bw) => O01TABLE.edge(bw);
-      function mount(root, /** @type {App} */ K) {
-        const card = root.querySelector("[data-t-card]");
+      const cue = (/** @type {HTMLElement} */ card, /** @type {HTMLElement | null} */ bw) => O01TABLE.edge?.(bw);
+      function mount(/** @type {HTMLElement} */ root, /** @type {App} */ K) {
+        const card = one(root, "[data-t-card]");
         if (!card) return;
-        const bw = card.querySelector(".o01bw"),
-          tb = card.querySelector(".o01nt-tb");
+        const bw = one(card, ".o01bw"),
+          tb = one(card, ".o01nt-tb");
         {
           const sc =
-            S._scr && (S._scr === window || (S._scr.isConnected && S._scr.contains(card)))
+            S._scr && (S._scr === window || (S._scr instanceof Element && S._scr.isConnected && S._scr.contains(card)))
               ? S._scr
-              : scroller(card.querySelector(".o01tb") || card);
+              : scroller(one(card, ".o01tb") || card);
           if (S._scr !== sc) {
             if (S._scr && S._onsc) S._scr.removeEventListener("scroll", S._onsc);
             S._scr = sc;
@@ -1244,7 +1359,7 @@ export function start() {
             };
             sc.addEventListener("scroll", S._onsc, { passive: true });
           }
-          if (sc !== window && sc.classList && sc.classList.contains("o01bw") && S.st) {
+          if (sc instanceof Element && sc.classList.contains("o01bw") && S.st) {
             sc.scrollTop = S.st;
             S.wy = Math.max(0, S.st - 72);
           }
@@ -1264,11 +1379,12 @@ export function start() {
         if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(refit);
         setTimeout(refit, 250);
         if (bw) {
-          O01TABLE.attach(bw);
+          O01TABLE.attach?.(bw);
           bw.scrollLeft = Math.min(S.sl, bw.scrollWidth);
           if (window.ResizeObserver && !card.__ro) {
+            /** @type {Map<Element, number>} */
             const sz = new Map();
-            card.__ro = new ResizeObserver(es => {
+            const ro = (card.__ro = new ResizeObserver(es => {
               let ch = false;
               es.forEach(x => {
                 const w = Math.round(x.contentRect.width);
@@ -1281,56 +1397,57 @@ export function start() {
                 fit(card);
                 cue(card, bw);
               }
-            });
-            [card, card.querySelector(".o01nt-mh"), card.querySelector(".o01nt-vt"), card.querySelector(".o01nt-bar")]
-              .filter(Boolean)
-              .forEach(x => card.__ro.observe(x));
+            }));
+            [card, one(card, ".o01nt-mh"), one(card, ".o01nt-vt"), one(card, ".o01nt-bar")]
+              .filter(x => !!x)
+              .forEach(x => ro.observe(x));
           }
         }
-        const cp = card.querySelector("[data-t-cellpop]"),
-          an = S.menu && S.menu.startsWith("st:") && card.querySelector(`[data-t-menu="${S.menu}"]`);
+        const cp = one(card, "[data-t-cellpop]"),
+          an = S.menu && S.menu.startsWith("st:") && one(card, `[data-t-menu="${S.menu}"]`);
         if (cp && an) {
           const a = an.getBoundingClientRect(),
             r = card.getBoundingClientRect();
           cp.style.top = a.bottom - r.top + 6 + "px";
           cp.style.left = Math.max(8, Math.min(r.width - 230, a.left - r.left)) + "px";
         } else if (cp) cp.remove();
-        const tv = card.querySelector(".o01nt-vt .on");
-        if (tv && tv.parentNode.scrollWidth > tv.parentNode.clientWidth)
+        const tv = one(card, ".o01nt-vt .on");
+        if (tv && tv.parentElement && tv.parentElement.scrollWidth > tv.parentElement.clientWidth)
           tv.scrollIntoView({ block: "nearest", inline: "nearest" });
         {
-          const pops = card.querySelectorAll(".o01nt-pop");
+          const pops = qsa(card, ".o01nt-pop");
           if (S._pn) {
             pops.forEach(p => p.classList.add("o01pp-popin"));
             S._pn = 0;
           }
-          const ch = card.querySelector(".o01nt-chips"),
-            pp = card.querySelector(".o01nt-qfs .o01nt-pop");
+          const ch = one(card, ".o01nt-chips"),
+            pp = one(card, ".o01nt-qfs .o01nt-pop");
           if (ch && pp)
             pp.style.marginTop = ch.offsetHeight + 2 + "px"; /* a menu never covers the chips and Clear all filters */
         }
-        const qf = card.querySelector("[data-t-qfind]");
+        const qf = oneOf(card, "[data-t-qfind]", HTMLInputElement);
         if (qf && !qf.value) setTimeout(() => qf.focus(), 30);
-        const vn = card.querySelector("[data-t-vname]");
+        const vn = one(card, "[data-t-vname]");
         if (vn && document.documentElement.classList.contains("still") === false) setTimeout(() => vn.focus(), 30);
         card.addEventListener("mousedown", e => {
-          if (e.target.closest("[data-t-sugg]")) e.preventDefault();
+          if (near(e, "[data-t-sugg]")) e.preventDefault();
         });
         card.addEventListener("click", e => {
-          if (e.target.closest(".o01ck,a[href]")) return;
-          if (S._rzd && e.target.closest("[data-t-rz]")) return;
+          if (near(e, ".o01ck,a[href]")) return;
+          if (S._rzd && near(e, "[data-t-rz]")) return;
           {
-            const hc = !e.target.closest("[data-t-sort]") && e.target.closest(".o01tr.th:not(.grp) .bc"),
-              sb = hc && hc.querySelector("[data-t-sort]");
+            const hc = !near(e, "[data-t-sort]") && near(e, ".o01tr.th:not(.grp) .bc"),
+              sb = hc && one(hc, "[data-t-sort]");
             if (sb) {
               sb.click();
               return;
             }
           } /* the whole head cell of a sortable column is the button, its edge of 8 px included (a click with no drag) */
-          const t = e.target.closest(
+          const t = near(
+            e,
             "[data-t-menu],[data-t-view],[data-t-vdel],[data-t-vsave],[data-t-csv],[data-t-pdf],[data-t-qv],[data-t-qclr],[data-t-fadd],[data-t-fx],[data-t-fclr],[data-t-sadd],[data-t-sd],[data-t-sx],[data-t-grp],[data-t-gall],[data-t-col],[data-t-colall],[data-t-wreset],[data-t-bedit],[data-t-cedit],[data-t-rmok],[data-t-untick],[data-t-tickv],[data-t-sort],[data-t-gh],[data-t-sug],[data-t-sugq],[data-t-reset],[data-t-pick],[data-t-row]"
           );
-          const inPop = e.target.closest(".o01nt-pop,.o01nt-cm,.o01nt-pw");
+          const inPop = near(e, ".o01nt-pop,.o01nt-cm,.o01nt-pw");
           if (!t) {
             if (S.menu && !inPop) {
               S.menu = null;
@@ -1340,7 +1457,7 @@ export function start() {
           }
           const d = t.dataset;
           if (d.tRow != null) {
-            if (e.target.closest("button,[data-act],input,select")) return;
+            if (near(e, "button,[data-act],input,select")) return;
             if (S.menu) {
               S.menu = null;
             }
@@ -1361,7 +1478,8 @@ export function start() {
             S._vmPick = d.tVmi != null ? d.tVmi : null;
             apply(S.saved.find(v => v.id === d.tView));
           } else if (d.tVsave != null) {
-            const nm = (card.querySelector("[data-t-vname]") || {}).value || "";
+            const vne = oneOf(card, "[data-t-vname]", HTMLInputElement),
+              nm = (vne ? vne.value : "") || "";
             if (!nm.trim()) {
               K.toast("Give the view a name");
               return;
@@ -1380,11 +1498,11 @@ export function start() {
             S.menu = null;
             pdf(K);
           } else if (d.tQv) {
-            const v = d.v,
+            const v = d.v ?? "",
               f = S.f.find(x => x.c === d.tQv && x.op === "in");
             if (!f) S.f.push({ c: d.tQv, op: "in", v: [v] });
             else {
-              const a = [].concat(f.v),
+              const a = [f.v].flat(),
                 i = a.indexOf(v);
               if (i < 0) a.push(v);
               else a.splice(i, 1);
@@ -1416,12 +1534,12 @@ export function start() {
             S.menu = null;
           } else if (d.tGall != null) {
             const C = cols(K),
-              gc = colById(C, S.group);
+              gc = colMust(C, S.group ?? "");
             S.coll = d.tGall === "1" ? new Set(rowsOf(K, C).map(p => String(gc.v(p)))) : new Set();
           } else if (d.tGh != null) {
             if (!S.coll.delete(d.tGh)) S.coll.add(d.tGh);
           } else if (d.tCol) {
-            if (e.target.closest("[data-t-grip]")) return;
+            if (near(e, "[data-t-grip]")) return;
             if (!S.hide.delete(d.tCol)) S.hide.add(d.tCol);
           } else if (d.tColall != null) S.hide = new Set();
           else if (d.tWreset != null) {
@@ -1430,20 +1548,21 @@ export function start() {
           } else if (d.tBedit) {
             const ids = [...S.tick],
               f = d.tBedit,
-              v = d.v,
+              v = d.v ?? "",
               keepT = spec.keepTicks && t.hasAttribute("data-s-keep");
             S.menu = null;
             ask(ids, f, v, () => {
-              const said = spec.edit(ids, f, v, "bulk");
+              const said = spec.edit?.(ids, f, v, "bulk");
               if (!keepT) S.tick = new Set(); /* a page button marked data-s-keep keeps the ticks */
               K.toast(typeof said === "string" ? said : `${ids.length} people moved to ${v}`);
             });
           } else if (d.tCedit) {
             const f = d.tCedit,
-              v = d.v;
+              v = d.v ?? "",
+              eid = isNaN(+(d.id ?? "")) ? (d.id ?? "") : +(d.id ?? "");
             S.menu = null;
-            ask([isNaN(+d.id) ? d.id : +d.id], f, v, () => {
-              spec.edit([isNaN(+d.id) ? d.id : +d.id], f, v);
+            ask([eid], f, v, () => {
+              spec.edit?.([eid], f, v);
               K.toast(`Moved to ${v}`);
             });
           } else if (d.tRmok != null) {
@@ -1468,11 +1587,11 @@ export function start() {
               else S.sort[0].d *= -1;
             } else S.sort = [{ k, d: i === 0 && S.sort.length === 1 ? -S.sort[0].d : dd }];
           } else if (d.tSug) {
-            S.f.push({ c: d.tSug, op: d.op, v: d.op === "in" ? [d.v] : d.v });
+            S.f.push({ c: d.tSug, op: d.op ?? "", v: d.op === "in" ? [d.v ?? ""] : (d.v ?? "") });
             S.q = "";
           } else if (d.tSugq != null) {
             S.menu = null;
-            const s = card.querySelector("[data-t-sugg]");
+            const s = one(card, "[data-t-sugg]");
             if (s) s.remove();
             return;
           } else if (d.tReset != null) {
@@ -1480,12 +1599,12 @@ export function start() {
             S.f = [];
           } else if (d.tPick) {
             S.f = S.f.filter(x => x.c !== d.tPick);
-            S.f.push({ c: d.tPick, op: "in", v: [d.v] });
+            S.f.push({ c: d.tPick, op: "in", v: [d.v ?? ""] });
             K.toast(`Filtered to ${d.v}`);
           }
           if (rm() && S.menu && /^qfm?:/.test(S.menu)) {
             if (d.tMenu != null) S._fq = "";
-            rfacet(card, K, qid(S.menu), S._fq);
+            rfacet(card, K, qid(S.menu) ?? "", S._fq ?? "");
           }
           const stay =
             d.tMenu != null ||
@@ -1504,29 +1623,30 @@ export function start() {
           redraw();
         });
         card.addEventListener("change", e => {
-          const t = e.target,
-            d = t.dataset;
+          const t = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement ? e.target : null;
+          if (!t) return;
+          const d = t.dataset;
           if (d.tTick != null) {
             const id = isNaN(+d.tTick) ? d.tTick : +d.tTick;
             if (!S.tick.delete(id)) S.tick.add(id);
             S.menu = null;
             /* Part C: the tick shows at once (the row, the bar, the head's box); the page's own redraw follows after that frame */
             const row = t.closest("[data-t-row]"),
-              b0 = card.querySelector(".o01nt-bar"),
+              b0 = one(card, ".o01nt-bar"),
               C = S._C || cols(K);
             if (row) row.classList.toggle("tk", S.tick.has(id));
             if (b0) {
               b0.outerHTML = bar(K, C, S._vis || []);
               K.icons && K.icons();
             }
-            const ta = card.querySelector("[data-t-tickall]");
+            const ta = oneOf(card, "[data-t-tickall]", HTMLInputElement);
             if (ta) ta.checked = !!(S._vis && S._vis.length && S._vis.every(x => S.tick.has(x)));
             clearTimeout(S._tkt);
             S._tkt = setTimeout(() => requestAnimationFrame(() => setTimeout(redraw, 0)), 0);
             return;
           }
           if (d.tTickall != null) {
-            S.tick = new Set(t.checked ? S._vis : []);
+            S.tick = new Set(t instanceof HTMLInputElement && t.checked ? S._vis : []);
             return redraw();
           }
           if (d.tFc != null) {
@@ -1550,20 +1670,22 @@ export function start() {
           }
         });
         card.addEventListener("input", e => {
-          const t = e.target;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t) return;
           if (t.matches("[data-t-q]")) {
             S.q = t.value.trim();
             paintBody(card, K);
           } else if (t.matches("[data-t-vname]")) S.name = t.value;
           else if (t.matches("[data-t-qfind]")) {
             S._fq = t.value;
-            rfacet(card, K, t.dataset.tQfind, t.value);
+            rfacet(card, K, t.dataset.tQfind ?? "", t.value);
           }
         });
         card.addEventListener("keydown", e => {
-          const t = e.target;
+          const t = e.target instanceof HTMLInputElement ? e.target : null;
+          if (!t) return;
           if (t.matches("[data-t-q]") && e.key === "Enter") {
-            const s = card.querySelector("[data-t-sugg]");
+            const s = one(card, "[data-t-sugg]");
             if (s) s.remove();
             t.blur();
           }
@@ -1580,28 +1702,28 @@ export function start() {
             return;
           }
           if (t.matches("[data-t-vname]") && e.key === "Enter") {
-            const b = card.querySelector("[data-t-vsave]");
+            const b = one(card, "[data-t-vsave]");
             if (b) b.click();
           }
         });
         card.addEventListener("focusout", e => {
-          if (e.target.matches("[data-t-q]"))
+          if (hit(e, "[data-t-q]"))
             setTimeout(() => {
-              const s = card.querySelector("[data-t-sugg]");
+              const s = one(card, "[data-t-sugg]");
               if (s && document.activeElement !== e.target) s.remove();
             }, 120);
         });
         /* a column is made wider or narrower by the edge of its header; a column moves inside its category by its grip */
         card.addEventListener("mousedown", e => {
-          const rz = e.target.closest("[data-t-rz]");
+          const rz = near(e, "[data-t-rz]");
           if (rz && tb) {
             e.preventDefault();
             e.stopPropagation();
-            const id = rz.dataset.tRz,
+            const id = rz.dataset.tRz ?? "",
               C = cols(K),
-              c = C.find(x => x.id === id),
+              c = colMust(C, id),
               x0 = e.clientX,
-              w0 = W(c);
+              w0 = W(c) ?? NaN;
             let on = false;
             const mv = (/** @type {MouseEvent} */ ev) => {
               if (!on) {
@@ -1627,15 +1749,16 @@ export function start() {
             addEventListener("mouseup", up);
             return;
           }
-          const gp = e.target.closest("[data-t-grip]");
+          const gp = near(e, "[data-t-grip]");
           if (gp) {
             e.preventDefault();
-            const id = gp.dataset.tGrip,
+            const id = gp.dataset.tGrip ?? "",
               item = gp.closest("[data-t-ci]"),
               grp = gp.closest("[data-t-cg]");
+            if (!item || !grp) return;
             item.classList.add("drag");
             const mv = (/** @type {MouseEvent} */ ev) => {
-              const its = [...grp.querySelectorAll("[data-t-ci]")].filter(x => x !== item),
+              const its = qsa(grp, "[data-t-ci]").filter(x => x !== item),
                 at = its.find(x => {
                   const r = x.getBoundingClientRect();
                   return ev.clientY < r.top + r.height / 2;
@@ -1647,10 +1770,10 @@ export function start() {
               removeEventListener("mouseup", up);
               item.classList.remove("drag");
               const C = cols(K),
-                mine = [...grp.querySelectorAll("[data-t-ci]")].map(x => x.dataset.tCi),
-                g = C.find(c => c.id === id).g;
+                mine = qsa(grp, "[data-t-ci]").map(x => x.dataset.tCi),
+                g = colMust(C, id).g;
               let j = 0;
-              S.order = C.map(c => (c.g === g ? mine[j++] : c.id));
+              S.order = C.map(c => (c.g === g ? (mine[j++] ?? "") : c.id));
               redraw();
             };
             addEventListener("mousemove", mv);
@@ -1658,21 +1781,25 @@ export function start() {
           }
         });
         card.addEventListener("dblclick", e => {
-          const rz = e.target.closest("[data-t-rz]");
+          const rz = near(e, "[data-t-rz]");
           if (rz) {
-            delete S.wd[rz.dataset.tRz];
+            delete S.wd[rz.dataset.tRz ?? ""];
             redraw();
           }
         });
       }
 
-      function key(k, e, /** @type {App} */ K) {
+      function key(
+        /** @type {string} */ k,
+        /** @type {Pick<KeyboardEvent, "preventDefault">} */ e,
+        /** @type {App} */ K
+      ) {
         const ids = S._vis || [],
-          i = ids.indexOf(S.foc);
+          i = ids.indexOf(S.foc ?? "");
         const mark = () => {
           if (S._card && S._card.isConnected) reveal(S._card, S.foc);
-          document.querySelectorAll("#view .o01nt-card [data-t-row].fc").forEach(r => r.classList.remove("fc"));
-          const r = document.querySelector(`#view .o01nt-card [data-t-row="${S.foc}"]`);
+          qsa(document, "#view .o01nt-card [data-t-row].fc").forEach(r => r.classList.remove("fc"));
+          const r = one(document, `#view .o01nt-card [data-t-row="${S.foc}"]`);
           if (r) {
             r.classList.add("fc");
             r.scrollIntoView({ block: "nearest" });
@@ -1680,7 +1807,7 @@ export function start() {
         };
         if (k === "/") {
           e.preventDefault();
-          const q = document.querySelector("#view .o01nt-card [data-t-q]");
+          const q = one(document, "#view .o01nt-card [data-t-q]");
           if (q) q.focus();
           return true;
         }
@@ -1733,7 +1860,7 @@ export function start() {
                 .map(it => it.id)
             : [];
         },
-        set(p) {
+        set(/** @type {Partial<TableState<R>>} */ p) {
           S.saved = S.saved.filter(v => !v.mine).concat(p.saved || []);
           apply(p.view ? S.saved.find(v => v.id === p.view) : first);
           Object.assign(S, {
@@ -1774,7 +1901,7 @@ export function start() {
           }
           if (S.foc != null) {
             S.foc = null;
-            document.querySelectorAll("#view .o01nt-card .fc").forEach(r => r.classList.remove("fc"));
+            qsa(document, "#view .o01nt-card .fc").forEach(r => r.classList.remove("fc"));
             return true;
           }
           return false;
@@ -1790,14 +1917,14 @@ export function start() {
     const SOFT = 12;
     O01TABLE.edge = function (bw) {
       const host = bw && bw.parentElement,
-        tb = bw && bw.querySelector(".o01tb.big");
+        tb = bw && one(bw, ".o01tb.big");
       if (!host || !tb || !bw.isConnected) return;
       bw.classList.toggle("o01scd", bw.scrollLeft > 2);
-      const hr = tb.querySelector(".o01tr.th:not(.grp)"),
-        gr = tb.querySelector(".o01tr.th.grp");
+      const hr = one(tb, ".o01tr.th:not(.grp)"),
+        gr = one(tb, ".o01tr.th.grp");
       if (!hr) return;
-      let rf = host.querySelector(":scope > .o01nt-rf"),
-        mc = host.querySelector(":scope > .o01nt-mc");
+      let rf = one(host, ":scope > .o01nt-rf"),
+        mc = one(host, ":scope > .o01nt-mc");
       if (!rf) {
         rf = document.createElement("i");
         rf.className = "o01nt-rf";
@@ -1810,9 +1937,10 @@ export function start() {
           "beforeend",
           `<button class="o01nt-mc" data-t-mc hidden data-tip="Show the next columns  Shift and wheel"><span data-t-mcn></span>${A && A.ic ? A.ic("chevron-right") : "›"}</button>`
         );
-        mc = host.querySelector(":scope > .o01nt-mc");
+        mc = one(host, ":scope > .o01nt-mc");
         if (A && A.icons) A.icons();
       }
+      if (!mc) return;
       if (!mc.__go) {
         mc.__go = true;
         mc.addEventListener("click", e => {
@@ -1821,13 +1949,13 @@ export function start() {
           bw.scrollBy({ left: n != null ? n : Math.max(160, bw.clientWidth / 2), behavior: "smooth" });
         });
       }
-      tb.querySelectorAll(".o01nt-xh,.o01nt-xg").forEach(x => x.classList.remove("o01nt-xh", "o01nt-xg"));
+      qsa(tb, ".o01nt-xh,.o01nt-xg").forEach(x => x.classList.remove("o01nt-xh", "o01nt-xg"));
       const H = host.getBoundingClientRect(),
         R = bw.getBoundingClientRect(),
         right = R.left + bw.clientWidth;
       const hc = [...hr.children],
         rc = hc.map(c => c.getBoundingClientRect()),
-        pin = hr.querySelector(".bs1"),
+        pin = one(hr, ".bs1"),
         pinR = pin ? pin.getBoundingClientRect().right : R.left;
       const idx = hc.map((c, i) => i).filter(i => !hc[i].classList.contains("bs0") && !hc[i].classList.contains("bs1"));
       tb.style.setProperty(
@@ -1855,7 +1983,7 @@ export function start() {
       const hide = whole.length ? [lcut].filter(i => i != null) : [];
       tb.__hide = hide.slice();
       if (hide.length)
-        tb.querySelectorAll(".o01tr:not(.grp)").forEach(row =>
+        qsa(tb, ".o01tr:not(.grp)").forEach(row =>
           hide.forEach(i => {
             const c = row.children[i];
             if (c) c.classList.add("o01nt-xh");
@@ -1867,7 +1995,7 @@ export function start() {
         [...gr.children].forEach(g => {
           if (g.classList.contains("bs0")) return;
           const r = g.getBoundingClientRect(),
-            em = g.querySelector("em");
+            em = one(g, "em");
           if (r.left >= rl - 1) {
             if (r.left < right - 1) g.classList.add("o01nt-xg");
           } else if (em) {
@@ -1891,13 +2019,14 @@ export function start() {
       mc.hidden = !n;
       if (!n) return;
       const gh = gr ? gr.getBoundingClientRect() : R;
-      mc.querySelector("[data-t-mcn]").textContent = n + (n > 1 ? " more columns" : " more column");
+      const mcn = one(mc, "[data-t-mcn]");
+      if (mcn) mcn.textContent = n + (n > 1 ? " more columns" : " more column");
       mc.style.top = gh.top - H.top + Math.max(0, (gh.height - 22) / 2) + "px";
       mc.style.right = Math.max(4, H.right - right + 6) + "px";
       /* T4: the pill sits in free space of the group header row; a label it would touch yields in full */
       const m = mc.getBoundingClientRect();
       if (gr)
-        gr.querySelectorAll(".bc em").forEach(em => {
+        qsa(gr, ".bc em").forEach(em => {
           if (em.classList.contains("o01nt-xg")) return;
           const a = em.getBoundingClientRect();
           if (a.width && a.left < m.right + 4 && a.right > m.left - 6) em.classList.add("o01nt-xg");
@@ -1905,14 +2034,14 @@ export function start() {
     };
     O01TABLE.attach = function (bw) {
       if (!bw || bw.__edge) {
-        if (bw) O01TABLE.edge(bw);
+        if (bw) O01TABLE.edge?.(bw);
         return;
       }
       bw.__edge = true;
       const host = bw.parentElement;
       if (host && getComputedStyle(host).position === "static") host.style.position = "relative";
       const go = () => {
-        if (bw.isConnected) O01TABLE.edge(bw);
+        if (bw.isConnected) O01TABLE.edge?.(bw);
       };
       bw.addEventListener("scroll", go, { passive: true });
       if (window.ResizeObserver) {
@@ -1933,8 +2062,8 @@ export function start() {
     let scan = 0;
     const look = () => {
       scan = 0;
-      document.querySelectorAll("#view .o01bw").forEach(bw => {
-        if (!bw.__edge && bw.querySelector(".o01tb.big")) O01TABLE.attach(bw);
+      qsa(document, "#view .o01bw").forEach(bw => {
+        if (!bw.__edge && one(bw, ".o01tb.big")) O01TABLE.attach?.(bw);
       });
     };
     new MutationObserver(() => {

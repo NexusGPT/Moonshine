@@ -7,7 +7,9 @@
    copy/people: id and what X.crm.toPerson reads; rank, hasCv, reasons). Nothing else is read. No vendor call, no AI call, no paid read.
    Kind: the switch "Candidates | On the bench" sends kind "candidate" | "consultant" (the route keeps people whose id starts "candidate:" or
    "resource:", match.mjs line 9 and index.mjs line 28: the bench is the firm's consultants, CRM's resources). */
-/** @import { App, Person, Search, SearchCol, SearchRec } from "../../../src/screen-types.ts" */
+/** @import { App, CrmLine, Need, Person, Search, SearchCol, SearchRec } from "../../../src/screen-types.ts" */
+/** @typedef {CrmLine & { rank?: number, hasCv?: boolean, reasons?: string[] }} MatchLine */
+/** @typedef {{ available?: boolean, building?: boolean, retryAfterMs?: number, reason?: string, total?: number, indexed?: { people?: number, withCv?: number }, people?: MatchLine[], _st?: number, _err?: unknown }} MatchAnswer */
 /** @typedef {{ put: (K: App, S: SearchRec, keys: string[]) => void, redraw: (K: App) => void, clock: () => string, read: (K: App, S: SearchRec) => void, cur: () => SearchRec | null, words?: (K: App, S: SearchRec) => unknown }} OwnSeam */
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
@@ -31,6 +33,7 @@ export function start() {
       EXCEPT_MAX = 500,
       WAIT_MAX = 30000;
     /* the reasons the model can give (server/app/match/model.mjs CODES) -> what a recruiter reads; a code with no phrase is not shown */
+    /** @type {{ [code: string]: string }} */
     const REASONS = {
       title_match: "Same job title words",
       skills_match: "Skills and experience match",
@@ -44,12 +47,13 @@ export function start() {
     /** @type {OwnSeam | null} */
     let H = null; /* the seam of screen-searches.js: { put(K, S, keys), redraw(K), clock(), read(K, S), cur() } */
     const ST = new Map(); /* per search item place (S.at): { k: "ask" | "building" | "fail" | "off", msg, t0 } */
-    const X = (/** @type {App} */ K) => shared.O01(K);
-    const esc = (/** @type {unknown} */ s) =>
-      String(s == null ? "" : s).replace(
-        /[&<>"']/g,
-        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]
-      );
+    const X = (/** @type {App} */ K) => {
+      if (!shared.O01) throw new Error("the needs document is not built yet");
+      return shared.O01(K);
+    };
+    /** @type {{ [ch: string]: string }} */
+    const ENT = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+    const esc = (/** @type {unknown} */ s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ENT[c]);
     const fmt = (/** @type {unknown} */ n) => Number(n).toLocaleString("en-GB");
     const on = (/** @type {App} */ K, /** @type {SearchRec} */ S) => {
       const x = X(K);
@@ -57,7 +61,7 @@ export function start() {
     };
     /* "Any time" is bkind "candidates" (screen.js avKind). omode keeps its meaning. */
     const avail = (/** @type {SearchRec} */ S) =>
-      !!S && (["bench", "soon", "bench-soon"].includes(S.bkind) || !!S.bdays);
+      !!S && (["bench", "soon", "bench-soon"].includes(S.bkind ?? "") || !!S.bdays);
     const best = (/** @type {App} */ K, /** @type {SearchRec} */ S) => on(K, S) && S.omode === "best" && !avail(S);
     /* M7: the fields kept with the search's item; a search stored before this change (no omode, with its list) opens as Words */
     function load(/** @type {SearchRec} */ S, /** @type {Partial<Search>} */ it) {
@@ -100,10 +104,12 @@ export function start() {
       return out;
     }
     const kindOf = (/** @type {SearchRec} */ S) => (S.bkind === "bench" ? "consultant" : "candidate");
-    function body(/** @type {App} */ K, /** @type {SearchRec} */ S, except) {
+    function body(/** @type {App} */ K, /** @type {SearchRec} */ S, /** @type {string[]} */ except) {
       const x = X(K),
+        /** @type {Need & { text?: string }} */
         n = x.open || {},
-        t = v => (typeof v === "string" ? v.trim() : "");
+        t = (/** @type {unknown} */ v) => (typeof v === "string" ? v.trim() : "");
+      /** @type {{ title: string, text: string, spec: { [key: string]: never }, date: string, withCv: boolean, kind: string, limit: number, companyId?: string, needId?: string, exceptIds?: string[] }} */
       const b = {
         title: (t(n.need) || "Need").slice(0, 300),
         text: (t(n.jobText) || t(n.text)).slice(0, 20000),
@@ -118,7 +124,7 @@ export function start() {
       if (except.length) b.exceptIds = except;
       return b;
     }
-    const lineOf = (/** @type {Person} */ p) => {
+    const lineOf = (/** @type {MatchLine} */ p) => {
       const l = { ...p };
       delete l.rank;
       delete l.hasCv;
@@ -135,6 +141,7 @@ export function start() {
       ST.set(at, { k: "ask", t0 });
       H && H.redraw(K);
       for (;;) {
+        /** @type {MatchAnswer | null} */
         let a = null;
         try {
           const r = await fetch(API, {
@@ -155,7 +162,7 @@ export function start() {
           }
           ST.set(at, { k: "building", t0 });
           H && H.redraw(K);
-          await new Promise(ok => setTimeout(ok, Math.min(Math.max(+a.retryAfterMs || 2000, 250), 5000)));
+          await new Promise(ok => setTimeout(ok, Math.min(Math.max(Number(a.retryAfterMs) || 2000, 250), 5000)));
           continue;
         }
         if (a && a.available === false) {
@@ -171,24 +178,28 @@ export function start() {
         const x = X(K),
           seen = new Set(except),
           add = a.people.filter(p => p && p.id && !seen.has(p.id));
+        /** @type {NonNullable<SearchRec["omatch"]>} */
         const om = more && S.omatch ? { ...S.omatch } : {};
         add.forEach(p => {
           om[p.id] = {
-            r: Number.isInteger(p.rank) ? p.rank + except.length : null,
+            r: typeof p.rank === "number" && Number.isInteger(p.rank) ? p.rank + except.length : null,
             k: Array.isArray(p.reasons) ? p.reasons.filter(c => typeof c === "string").slice(0, 3) : [],
             cv: p.hasCv === true
           };
         });
         S.blines = [...had, ...add.map(lineOf)];
         S.omatch = om;
-        S.btotal = Number.isFinite(+a.total) ? +a.total + (more ? 0 : 0) : S.blines.length;
+        S.btotal = Number.isFinite(Number(a.total)) ? Number(a.total) + (more ? 0 : 0) : S.blines.length;
         S.bpage = 1;
         S.oidx =
-          a.indexed && Number.isFinite(+a.indexed.people)
-            ? { people: +a.indexed.people, withCv: Number.isFinite(+a.indexed.withCv) ? +a.indexed.withCv : null }
+          a.indexed && Number.isFinite(Number(a.indexed.people))
+            ? {
+                people: Number(a.indexed.people),
+                withCv: Number.isFinite(Number(a.indexed.withCv)) ? Number(a.indexed.withCv) : null
+              }
             : null;
-        if (more && Number.isFinite(+a.total))
-          S.btotal = +a.total + except.length; /* the route counts the people left after exceptIds */
+        if (more && Number.isFinite(Number(a.total)))
+          S.btotal = Number(a.total) + except.length; /* the route counts the people left after exceptIds */
         S.last = H && H.clock ? H.clock() : S.last; /* the page's own clock line */
         S.people = S.blines.map(l => K.P.find(p => p && p.bo && p.bo.id === l.id) || x.crm.toPerson(l));
         S.found = S.people.length;
@@ -239,26 +250,27 @@ export function start() {
           )
         );
       const foot =
-        n >= EXCEPT_MAX && S.btotal > n
+        n >= EXCEPT_MAX && (S.btotal ?? 0) > n
           ? ln(
               "info",
               `${fmt(n)} of ${fmt(S.btotal)} best matches · the first ${fmt(EXCEPT_MAX)} are the most that can be shown`,
               "",
               "data-so-max"
             )
-          : `<div class="o01sr-berr o01so-ln" data-so-foot><span>${fmt(n)} of ${fmt(S.btotal)} best matches</span>${S.btotal > n ? `<button class="btn sm" data-so-more>${K.ic("chevron-down")}Show more</button>` : ""}</div>`;
+          : `<div class="o01sr-berr o01so-ln" data-so-foot><span>${fmt(n)} of ${fmt(S.btotal)} best matches</span>${(S.btotal ?? 0) > n ? `<button class="btn sm" data-so-more>${K.ic("chevron-down")}Show more</button>` : ""}</div>`;
       return fail + foot;
     }
     /* M4: the Match cell: the rank and up to three reasons in words, a CV chip */
     function cols(/** @type {App} */ K, /** @type {SearchRec} */ S) {
-      if (!best(K, S) || !S.omatch) return [];
+      const om = S.omatch;
+      if (!best(K, S) || !om) return [];
       return [
         {
           id: "match",
           l: "Match",
           w: "196px",
           td: (/** @type {Person} */ p) => {
-            const m = p && p.bo && S.omatch[p.bo.id];
+            const m = p && p.bo && om[String(p.bo.id)];
             if (!m) return `<span class="o01na">Not ranked</span>`;
             const rs = (m.k || []).map(c => REASONS[c]).filter(Boolean);
             return `<span class="o01so-m" data-so-match><span class="o01so-mh"><span class="o01so-rk num" data-so-rank data-tip="Rank among the best matches">${m.r != null ? m.r : ""}</span>${m.cv ? `<span class="chip sm o01so-cvc" data-so-cvchip>${K.ic("file-text")}CV</span>` : ""}</span>${rs.length ? `<span class="o01so-rs" data-so-reasons>${rs.map(t => `<small data-so-reason>${esc(t)}</small>`).join("")}</span>` : ""}</span>`;
@@ -271,10 +283,10 @@ export function start() {
       const om = S.omatch;
       if (!best(K, S) || !om) return null;
       const r = (/** @type {Person} */ p) => {
-        const m = p && p.bo && om[p.bo.id];
-        return m && Number.isFinite(m.r) ? m.r : 1e9;
+        const m = p && p.bo && om[String(p.bo.id)];
+        return m && typeof m.r === "number" && Number.isFinite(m.r) ? m.r : 1e9;
       };
-      return (a, b) => r(a) - r(b);
+      return (/** @type {Person} */ a, /** @type {Person} */ b) => r(a) - r(b);
     }
     /* With room the box shows as before. No new key. */
     /** @type {HTMLElement | null} */

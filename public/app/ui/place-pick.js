@@ -33,7 +33,10 @@ export function start() {
         .replace(/\s+/g, " ")
         .trim();
     const esc = (/** @type {unknown} */ s) =>
-      String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      String(s).replace(
+        /[&<>"']/g,
+        c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c
+      );
     const rx = (/** @type {string} */ s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const data = () => O01PLACES || { country: { code: "BE", name: "Belgium" }, places: [] };
     const kindOf = (/** @type {string} */ name) =>

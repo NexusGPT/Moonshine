@@ -60,7 +60,9 @@ export function start() {
         p.headline,
         p.current,
         p.summary,
-        ...(p.skills || []).map(s => (typeof s === "string" ? s : s && s.name)),
+        ...(p.skills || []).map((/** @type {string | { name?: string }} */ s) =>
+          typeof s === "string" ? s : s && s.name
+        ),
         ...pos(p).map(x => [x.title, x.company, x.description].join(" "))
       ]
         .map(low)
@@ -106,12 +108,13 @@ export function start() {
     const lastEdu = (/** @type {Person} */ p) => {
       const L = ((p && p.education) || []).filter(x => x && (x.school || x.degree));
       if (!L.length) return null;
-      const yr = v => {
+      const yr = (/** @type {unknown} */ v) => {
         const m = str(v).match(/\d{4}/);
         return m ? +m[0] : 0;
       };
       return L.slice().sort((a, b) => (yr(b.to) || yr(b.from)) - (yr(a.to) || yr(a.from)))[0];
     };
+    /** @type {{ [name: string]: string }} */
     const LC = {
       french: "FR",
       dutch: "NL",
@@ -144,11 +147,11 @@ export function start() {
       frans: "FR",
       duits: "DE"
     };
-    const code = n => LC[low(n).split(/[\s(-]/)[0]] || (n.length <= 3 ? n.toUpperCase() : n);
+    const code = (/** @type {string} */ n) => LC[low(n).split(/[\s(-]/)[0]] || (n.length <= 3 ? n.toUpperCase() : n);
     const inRole = (/** @type {Person} */ p) => {
       const f = pos(p)[0] && pos(p)[0].from;
       if (!f) return "";
-      const n = yearNow() - (+String(f).match(/\d{4}/) || +f);
+      const n = yearNow() - (Number(String(f).match(/\d{4}/)?.[0]) || +f);
       return !Number.isFinite(n) ? "" : n < 1 ? "new in the role" : n === 1 ? "1 year" : n + " years";
     };
     function cols(
@@ -158,8 +161,12 @@ export function start() {
     ) {
       const na = `<span class="o01na">Not stated</span>`,
         E = K.esc;
-      /** @param {string} [cls] */
-      const chips = (xs, /** @type {number} */ k, cls) =>
+      /**
+       * @param {string[]} xs
+       * @param {number} k
+       * @param {string} [cls]
+       */
+      const chips = (xs, k, cls) =>
         xs.length
           ? `<span class="o01sr-chs" data-n="${xs.length}">${xs
               .slice(0, k)
@@ -230,7 +237,14 @@ export function start() {
           l: "Skills",
           w: "minmax(114px,.85fr)",
           /* part H: 16 px to Search words found, so the table still fits 1280 */ td: (/** @type {Person} */ p) =>
-            chips((p.skills || []).map(s => str(typeof s === "string" ? s : s && (s.name || s.v))).filter(Boolean), 2)
+            chips(
+              (p.skills || [])
+                .map((/** @type {string | { name?: string, v?: string }} */ s) =>
+                  str(typeof s === "string" ? s : s && (s.name || s.v))
+                )
+                .filter(Boolean),
+              2
+            )
         },
         {
           id: "edu",
@@ -290,9 +304,9 @@ export function start() {
     function bar(/** @type {App} */ K, /** @type {ListPick} */ R, /** @type {ListCounts} */ n) {
       const seg = R.seg || "all",
         tg = R.tg || new Set();
-      const sb = (/** @type {string} */ id, /** @type {string} */ l) =>
+      const sb = (/** @type {keyof ListCounts} */ id, /** @type {string} */ l) =>
         `<button class="${seg === id ? "on" : ""}" data-sr-seg="${id}" aria-pressed="${seg === id}">${l} <small class="num">${n[id]}</small></button>`;
-      const tb = (/** @type {string} */ id, /** @type {string} */ l, /** @type {string} */ ic) =>
+      const tb = (/** @type {keyof ListCounts} */ id, /** @type {string} */ l, /** @type {string} */ ic) =>
         `<button class="o01sr-tg ${tg.has(id) ? "on" : ""}" data-sr-tg="${id}" aria-pressed="${tg.has(id)}">${ic === "dot" ? `<i class="dot"></i>` : K.ic(ic)}${l} <small class="num">${n[id]}</small></button>`;
       return `<span class="o01sr-seg" role="group" aria-label="Which people">${sb("all", "All")}${sb("new", "New")}${sb("need", "In the need")}</span>${n.otw ? tb("otw", "Open to work", "dot") : ""}${n.av ? tb("av", "Available", "calendar") : ""}${tb("mail", "Email", "mail")}${tb("tel", "Phone", "phone")}`;
     }
@@ -301,7 +315,7 @@ export function start() {
       root.querySelectorAll(".o01sr-v2 .o01sr-chs[data-n]").forEach(c => {
         if (!(c instanceof HTMLElement)) return;
         const ch = [...c.querySelectorAll(".o01sr-ch:not(.more)")].filter(x => x instanceof HTMLElement),
-          n = +c.dataset.n;
+          n = Number(c.dataset.n);
         ch.forEach(x => {
           x.hidden = false;
         });

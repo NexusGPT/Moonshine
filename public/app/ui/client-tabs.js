@@ -1,6 +1,17 @@
 /* They plug into O01CLIENT (screen-client.js). consistent with the rest of UI"; "the flow is not as good as our funnel. You need to do better and consistent with the rest".
    A tab is built once per drawing of the page; a chip, a page of lines or a fold redraws only the part of the tab it changes, from the answer already in the page (no network call).
    The only calls: "Load older" (Activity) and "Show more" past the loaded proposals (Candidates), each on a click. New classes carry the prefix o01cl2t-. Listeners sit on the root of the tab. */
+/** @import { BoNeed, ClientFound, Ctx, OkCtx, TabDef, Thread } from "./screen-client.js" */
+/** @import { Reason, Snapshot } from "./reason.js" */
+/** @import { Need } from "../../../src/screen-types.ts" */
+/** @typedef {ClientFound["activity"]["rows"][number]} ActRow */
+/** @typedef {ClientFound["proposals"]["rows"][number]} PropRow */
+/** One line of the timeline of the Activity tab. */
+/** @typedef {{ k: string, at: string | null | undefined, act: boolean, up: boolean, find: string, row: string, conv?: boolean }} Ev */
+/** @typedef {{ af: string, cf: string, pf: string, pn: number, act: ActRow[], prop: PropRow[], q: string, cq: string, fo: Set<string> }} TabState */
+/** @typedef {{ name: string, kind: string, text: string, at: string, reason: Reason, was: Snapshot }} ChoiceRow */
+/** @typedef {{ [outcome: string]: number }} OutCount */
+/** @typedef {{ html(c: OkCtx): string, mount(root: HTMLElement, c: OkCtx): void, count?(c: Ctx): number | null, split?: TabDef["split"] }} Tab */
 import { APPBRAND } from "./words.js";
 import { O01LOGO, O01NEEDSHUT } from "./data.js";
 import { O01COPY } from "./copy.js";
@@ -11,7 +22,9 @@ import { O01PEOPLE } from "./screen-people.js";
 import { O01CLIENT } from "./screen-client.js";
 import { APP } from "../_kit/app.js";
 import { shared } from "./shared.js";
+import { near, oneOf, must, qsa } from "./dom.js";
 
+/** @type {{ choices: ((c: OkCtx) => ChoiceRow[] | null) | null, html(t: string, c: OkCtx): string, mount(t: string, root: HTMLElement, c: OkCtx): void }} */
 export let O01CLIENTTABS;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
@@ -21,16 +34,17 @@ export function start() {
     if (!CL) return;
     const P = CL.parts,
       K0 = () => APP,
-      esc = s => K0().esc(s == null ? "" : String(s)),
+      esc = (/** @type {unknown} */ s) => K0().esc(s == null ? "" : String(s)),
       ic = (/** @type {string} */ n) => K0().ic(n);
-    const norm = s =>
+    const norm = (/** @type {unknown} */ s) =>
       String(s || "")
         .normalize("NFD")
         .replace(/[̀-ͯ]/g, "")
         .toLowerCase()
         .trim();
-    const num = v => (+v || 0).toLocaleString("en-US"),
-      plural = (n, /** @type {string} */ w, ws) => `${num(n)} ${n === 1 ? w : ws || w + "s"}`;
+    const num = (/** @type {number | string | null | undefined} */ v) => (Number(v) || 0).toLocaleString("en-US"),
+      plural = /** @param {number | null | undefined} n @param {string} w @param {string} [ws] */ (n, w, ws) =>
+        `${num(n)} ${n === 1 ? w : ws || w + "s"}`;
     const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
       MONL = [
         "January",
@@ -47,7 +61,7 @@ export function start() {
         "December"
       ],
       DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const dayOf = v => {
+    const dayOf = (/** @type {unknown} */ v) => {
       const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ""));
       return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
     };
@@ -55,52 +69,63 @@ export function start() {
       const t = new Date();
       return new Date(t.getFullYear(), t.getMonth(), t.getDate());
     };
-    const daysTo = v => {
+    const daysTo = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
-      return d ? Math.round((d - today()) / 864e5) : null;
+      return d ? Math.round((d.getTime() - today().getTime()) / 864e5) : null;
     };
-    const short = v => {
+    const short = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
       return d
         ? `${d.getDate()} ${MONS[d.getMonth()]}${d.getFullYear() === today().getFullYear() ? "" : " " + d.getFullYear()}`
         : "";
     };
-    const long = v => {
+    const long = (/** @type {unknown} */ v) => {
       const d = dayOf(v);
       return d ? `${DAYS[d.getDay()]} ${d.getDate()} ${MONS[d.getMonth()]}` : "";
     };
-    const monthName = k => {
+    const monthName = (/** @type {string} */ k) => {
       const m = /^(\d{4})-(\d{2})/.exec(k);
       return m ? `${MONL[+m[2] - 1]} ${m[1]}` : k;
     };
-    const T = (O01CLIENTTABS = {
+    O01CLIENTTABS = {
       choices: null,
       html: (t, c) => TAB[t].html(c),
       mount: (t, root, c) => TAB[t].mount(root, c)
-    });
+    };
+    const T = O01CLIENTTABS;
+    /** @type {{ [id: string]: TabState }} */
     const ST = {},
-      st = c => {
+      st = (/** @type {Ctx} */ c) => {
         const id = c.rec ? c.rec.client.id : "none";
         return (
           ST[id] ||
           (ST[id] = { af: "all", cf: "all", pf: "all", pn: 50, act: [], prop: [], q: "", cq: "", fo: new Set() })
         );
       };
-    const redo = (root, /** @type {string} */ sel, /** @type {string} */ html, c) => {
+    const redo = (
+      /** @type {Element} */ root,
+      /** @type {string} */ sel,
+      /** @type {string} */ html,
+      /** @type {Ctx} */ c
+    ) => {
       const h = root.querySelector(sel);
       if (h) {
         h.innerHTML = html;
         c.K.icons();
       }
     };
-    const chipsOf = (list, on, attr) =>
+    const chipsOf = (
+      /** @type {{ id: string, label: string, n: number }[]} */ list,
+      /** @type {string} */ on,
+      /** @type {string} */ attr
+    ) =>
       `<div ${attr}>${P.chips(
         list.filter((x, i) => !i || x.n > 0),
         on
       )}</div>`;
 
     /* ============================ Activity: the whole timeline of the client ============================ */
-    const KIND = l =>
+    const KIND = (/** @type {string} */ l) =>
       /note/i.test(l)
         ? "note"
         : /mail|call|answer|prospection|message/i.test(l)
@@ -108,14 +133,16 @@ export function start() {
           : /qm|interview|meeting|follow/i.test(l)
             ? "meeting"
             : "other";
+    /** @type {{ [k: string]: [string, string] }} */
     const AI = {
       note: ["sticky-note", ""],
       message: ["mail", "blue"],
       meeting: ["users", "blue"],
       other: ["list-checks", ""]
     };
-    const acts = c => {
+    const acts = (/** @type {OkCtx} */ c) => {
       const seen = new Set(),
+        /** @type {ActRow[]} */
         out = [];
       c.rec.activity.rows.concat(st(c).act).forEach(a => {
         if (!seen.has(a.id)) {
@@ -123,10 +150,10 @@ export function start() {
           out.push(a);
         }
       });
-      return out.sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+      return out.sort((x, y) => Date.parse(y.at ?? "") - Date.parse(x.at ?? ""));
     };
-    const typeOf = a => (a.type && a.type.label) || "Activity";
-    const when = d => {
+    const typeOf = (/** @type {ActRow} */ a) => (a.type && a.type.label) || "Activity";
+    const when = (/** @type {unknown} */ d) => {
       const n = daysTo(d);
       return `${long(d)} · ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`}`;
     };
@@ -135,16 +162,17 @@ export function start() {
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ");
     /* one line of the timeline: k = the kind (the chip), act = a CRM action (counted by "Load older") */
-    const mk = (
-      /** @type {string} */ k,
-      /** @type {string} */ ico,
-      /** @type {string} */ tone,
-      /** @type {string} */ title,
-      /** @type {string} */ sub,
-      /** @type {string} */ right,
-      at,
-      o
-    ) => ({
+    const mk = /**
+     * @param {string} k
+     * @param {string} ico
+     * @param {string} tone
+     * @param {string} title
+     * @param {string} sub
+     * @param {string} right
+     * @param {string | null | undefined} at
+     * @param {{ act?: boolean, up?: boolean, due?: boolean, inb?: number }} [o]
+     * @returns {Ev}
+     */ (k, ico, tone, title, sub, right, at, o) => ({
       k,
       at,
       act: !!(o && o.act),
@@ -158,9 +186,10 @@ export function start() {
         `data-o01cl2t-line ${o && o.act ? "data-o01cl2t-act" : ""} ${o && o.due ? "data-o01cl2t-due" : ""} ${o && o.inb != null ? `data-o01cl2t-inb="${o.inb}" tabindex="0" role="link"` : ""} data-at="${esc(at || "")}" data-k="${k}"`
       )
     });
-    function events(c) {
+    function events(/** @type {OkCtx} */ c) {
+      /** @type {Ev[]} */
       const ev = [],
-        W = d => `<span class="o01cl2-when">${short(d)}</span>`,
+        W = (/** @type {unknown} */ d) => `<span class="o01cl2-when">${short(d)}</span>`,
         now = Date.now(),
         rec = c.rec;
       acts(c).forEach(a => {
@@ -176,14 +205,15 @@ export function start() {
             esc(`${a.by && a.by.name ? a.by.name + ": " : ""}${String(a.text || "")}`),
             W(a.at),
             a.at,
-            { act: true, up: Date.parse(a.at) > now }
+            { act: true, up: Date.parse(a.at ?? "") > now }
           )
         );
       });
+      /** @type {Map<string, PropRow[]>} */
       const g = new Map();
       props(c).forEach(r => {
         const k = r.need.id + "|" + String(r.at).slice(0, 10);
-        (g.get(k) || g.set(k, []).get(k)).push(r);
+        (g.get(k) || g.set(k, []).get(k))?.push(r);
       });
       g.forEach(rs => {
         const n = rs.length,
@@ -210,7 +240,7 @@ export function start() {
       props(c)
         .filter(r => /^declined|^go$/.test((r.outcome && r.outcome.class) || ""))
         .forEach(r => {
-          const cl = r.outcome.class,
+          const cl = r.outcome?.class,
             nm0 = esc(r.person.name),
             at = r.updatedAt || r.at;
           const t =
@@ -262,7 +292,7 @@ export function start() {
         }
       });
       rec.needs
-        .filter(n => n.open && n.answerDue && daysTo(n.answerDue) >= 0)
+        .filter(n => n.open && n.answerDue && (daysTo(n.answerDue) ?? 0) >= 0)
         .forEach(n =>
           ev.push(
             Object.assign(
@@ -272,7 +302,7 @@ export function start() {
                 "amber",
                 "Answer due from the client",
                 esc(`${n.title}${n.team ? " · " + n.team : ""} · ${plural(n.proposals, "person", "people")} proposed`),
-                `<span class="o01cl2-when ${daysTo(n.answerDue) <= 6 ? "due" : ""}">${when(n.answerDue)}</span>`,
+                `<span class="o01cl2-when ${(daysTo(n.answerDue) ?? 0) <= 6 ? "due" : ""}">${when(n.answerDue)}</span>`,
                 n.answerDue,
                 { due: true }
               ),
@@ -293,7 +323,7 @@ export function start() {
                 t.last ? `<span class="o01cl2t-q">${esc(t.last)}</span>` : "waits for your answer",
                 `<span class="pill t-info">Your turn</span>${t.time ? `<span class="o01cl2-when">${esc(t.time)}</span>` : ""}`,
                 "",
-                { inb: c.X.needs.indexOf(t.need) }
+                { inb: t.need ? c.X.needs.indexOf(t.need) : -1 }
               ),
               { up: true, conv: true }
             )
@@ -306,11 +336,12 @@ export function start() {
       }); /* a line of any kind dated after today is Upcoming, never among the past lines of a month */
       return ev;
     }
-    const evTime = e => (e.at ? Date.parse(e.at.length === 10 ? e.at + "T00:00:00" : e.at) : 0);
-    function actStream(c, f, q) {
+    const evTime = (/** @type {Ev} */ e) => (e.at ? Date.parse(e.at.length === 10 ? e.at + "T00:00:00" : e.at) : 0);
+    function actStream(/** @type {OkCtx} */ c, /** @type {string} */ f, /** @type {string} */ q) {
       const all = events(c),
         t = norm(q),
         rows = all.filter(e => (f === "all" || e.k === f) && (!t || e.find.includes(t))),
+        /** @type {string[]} */
         out = [];
       const up = rows.filter(e => e.up).sort((a, b) => (a.conv ? 1 : 0) - (b.conv ? 1 : 0) || evTime(a) - evTime(b)),
         past = rows.filter(e => !e.up);
@@ -331,10 +362,11 @@ export function start() {
           )
         );
       }
+      /** @type {Map<string, Ev[]>} */
       const g = new Map();
       past.forEach(e => {
         const k = String(e.at).slice(0, 7);
-        (g.get(k) || g.set(k, []).get(k)).push(e);
+        (g.get(k) || g.set(k, []).get(k))?.push(e);
       });
       [...g.keys()]
         .sort()
@@ -342,9 +374,8 @@ export function start() {
         .forEach(k =>
           out.push(
             P.card(
-              P.head("calendar-days", monthName(k), g.get(k).length),
-              `<div class="o01cl2-rows">${g
-                .get(k)
+              P.head("calendar-days", monthName(k), (g.get(k) ?? []).length),
+              `<div class="o01cl2-rows">${(g.get(k) ?? [])
                 .sort((a, b) => evTime(b) - evTime(a))
                 .map(e => e.row)
                 .join("")}</div>`,
@@ -366,6 +397,7 @@ export function start() {
       );
       return { html: out.join(""), n: rows.length, total: all.length };
     }
+    /** @type {[string, string][]} */
     const CHIPS = [
       ["all", "All"],
       ["prop", "Proposals"],
@@ -378,12 +410,17 @@ export function start() {
     ];
     const findBox = (/** @type {string} */ attr) =>
       `<label class="o01in o01cl2t-find">${ic("search")}<input ${attr} autocomplete="off" spellcheck="false" placeholder="Find" aria-label="Find in this tab"></label><small class="o01cl2t-found" data-o01cl2t-found></small>`;
-    const chipBar = (c, list, on, /** @type {string} */ attr) =>
+    const chipBar = (
+      /** @type {Ctx} */ c,
+      /** @type {{ id: string, label: string, n: number }[]} */ list,
+      /** @type {string} */ on,
+      /** @type {string} */ attr
+    ) =>
       `<div class="o01cl2t-bar"><div ${attr}>${P.chips(
         list.filter((x, i) => !i || x.n > 0),
         on
       )}</div>${findBox("data-o01cl2t-find")}</div>`;
-    const actChips = (c, on) => {
+    const actChips = (/** @type {OkCtx} */ c) => {
       const ev = events(c);
       return CHIPS.map(([id, label]) => ({
         id,
@@ -391,28 +428,28 @@ export function start() {
         n: id === "all" ? ev.length : ev.filter(e => e.k === id).length
       }));
     };
-    const found = (root, q, /** @type {number} */ n) => {
+    const found = (/** @type {Element} */ root, /** @type {string} */ q, /** @type {number} */ n) => {
       const e = root.querySelector("[data-o01cl2t-found]");
       if (e) e.textContent = q ? `${n} found` : "";
     };
-    const actHtml = c => {
+    const actHtml = (/** @type {OkCtx} */ c) => {
       const s = st(c),
         r = actStream(c, s.af, s.q);
       return `${chipBar(c, actChips(c), s.af, 'data-o01cl2t-chipbar="act"')}<div class="o01cl2t-stack" data-o01cl2t-stream>${r.html}</div>`;
     };
-    function paintAct(root, c, /** @type {boolean} */ chips) {
+    function paintAct(/** @type {Element} */ root, /** @type {OkCtx} */ c, /** @type {boolean} */ chips) {
       const s = st(c),
         r = actStream(c, s.af, s.q);
       if (chips)
-        root.querySelector('[data-o01cl2t-chipbar="act"]').innerHTML = P.chips(
+        must(root, '[data-o01cl2t-chipbar="act"]', HTMLElement).innerHTML = P.chips(
           actChips(c).filter((x, i) => !i || x.n > 0),
           s.af
         );
       redo(root, "[data-o01cl2t-stream]", r.html, c);
       found(root, s.q, r.n);
     }
-    function actMount(root, c) {
-      const fi = root.querySelector("[data-o01cl2t-find]");
+    function actMount(/** @type {HTMLElement} */ root, /** @type {OkCtx} */ c) {
+      const fi = must(root, "[data-o01cl2t-find]", HTMLInputElement);
       fi.addEventListener("input", () => {
         st(c).q = fi.value;
         paintAct(root, c, false);
@@ -428,28 +465,28 @@ export function start() {
       });
       root.addEventListener("click", e => {
         const s = st(c),
-          ch = e.target.closest("[data-cl2-chip]");
+          ch = near(e, "[data-cl2-chip]");
         if (ch && ch.closest('[data-o01cl2t-chipbar="act"]')) {
-          s.af = ch.dataset.cl2Chip;
+          s.af = ch.dataset.cl2Chip ?? "";
           paintAct(root, c, true);
           return;
         }
-        const fb = e.target.closest("[data-o01cl2t-fold]");
+        const fb = near(e, "[data-o01cl2t-fold]");
         if (fb) {
           const card = fb.closest("[data-o01cl2t-card]"),
-            x = card.querySelector(".o01cl2-xtra"),
-            on = !x.classList.contains("open");
-          x.classList.toggle("open", on);
+            x = card && card.querySelector(".o01cl2-xtra"),
+            on = !x?.classList.contains("open");
+          x?.classList.toggle("open", on);
           on ? s.fo.add("upcoming") : s.fo.delete("upcoming");
-          fb.setAttribute("aria-expanded", on);
-          fb.textContent = on ? "Show less" : fb.dataset.more;
+          fb.setAttribute("aria-expanded", String(on));
+          fb.textContent = on ? "Show less" : (fb.dataset.more ?? null);
           return;
         }
-        const ib = e.target.closest("[data-o01cl2t-inb]");
-        if (ib) return openInbox(CL.ctx(), +ib.dataset.o01cl2tInb);
-        const b = e.target.closest("[data-o01cl2t-older]");
+        const ib = near(e, "[data-o01cl2t-inb]");
+        if (ib) return openInbox(CL.ctx(), Number(ib.dataset.o01cl2tInb));
+        const b = near(e, "[data-o01cl2t-older]");
         if (b) {
-          b.disabled = true;
+          if (b instanceof HTMLButtonElement) b.disabled = true;
           Promise.resolve(O01COPY.activity(c.rec.client.id, acts(c).length)).then(a => {
             if (a && a.rows) s.act.push(...a.rows);
             paintAct(root, c, true);
@@ -457,18 +494,18 @@ export function start() {
         }
       });
       root.addEventListener("keydown", e => {
-        const ib = e.target.closest && e.target.closest("[data-o01cl2t-inb]");
+        const ib = near(e, "[data-o01cl2t-inb]");
         if (ib && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
-          openInbox(CL.ctx(), +ib.dataset.o01cl2tInb);
+          openInbox(CL.ctx(), Number(ib.dataset.o01cl2tInb));
         }
       });
     }
 
     /* ============================ Conversations ============================ */
-    const cls = t => (t.closed ? "closed" : t.wait && t.mine ? "turn" : "wait");
-    const THREADS = c => c.threads({ closed: true });
-    function convLine(t, idx) {
+    const cls = (/** @type {Thread} */ t) => (t.closed ? "closed" : t.wait && t.mine ? "turn" : "wait");
+    const THREADS = (/** @type {Ctx} */ c) => c.threads({ closed: true });
+    function convLine(/** @type {Thread} */ t, /** @type {number} */ idx) {
       const pill = t.closed
           ? `<span class="pill t-mute">Closed</span>`
           : cls(t) === "turn"
@@ -488,10 +525,11 @@ export function start() {
         `data-o01cl2t-thread="${esc(t.id)}" data-o01cl2t-ni="${idx}" data-find="${esc(norm([t.name, t.channel, t.last].join(" ")))}" tabindex="0" role="link"`
       );
     }
-    function convBody(c, f, q) {
+    function convBody(/** @type {OkCtx} */ c, /** @type {string} */ f, /** @type {string} */ q) {
       const th = THREADS(c),
         s = st(c),
         t = norm(q),
+        /** @type {string[]} */
         out = [];
       let n = 0;
       c.needs.forEach(nd => {
@@ -524,7 +562,7 @@ export function start() {
       });
       return { html: out.join(""), n };
     }
-    const convList = c => {
+    const convList = (/** @type {Ctx} */ c) => {
       const th = THREADS(c),
         n = (/** @type {string} */ k) => th.filter(x => cls(x) === k).length;
       return [
@@ -534,7 +572,7 @@ export function start() {
         { id: "closed", label: "Closed", n: n("closed") }
       ];
     };
-    function convHtml(c) {
+    function convHtml(/** @type {OkCtx} */ c) {
       if (!c.needs.length)
         return P.card(
           P.head("messages-square", "Conversations", ""),
@@ -543,26 +581,27 @@ export function start() {
       const s = st(c);
       return `${THREADS(c).length ? chipBar(c, convList(c), s.cf, 'data-o01cl2t-chipbar="conv"') : ""}<div class="o01cl2t-stack" data-o01cl2t-stream>${convBody(c, s.cf, s.cq).html}</div>`;
     }
-    const openInbox = (c, /** @type {number} */ idx) => {
+    const openInbox = (/** @type {Ctx} */ c, /** @type {number} */ idx) => {
       if (idx >= 0) shared.O01INBOXNEED = idx;
       c.K.go("o01-inbox");
     };
-    function convMount(root, c) {
+    function convMount(/** @type {HTMLElement} */ root) {
       const paint = (/** @type {boolean} */ chips) => {
-        const c2 = CL.ctx(),
-          s = st(c2),
+        const c2 = CL.ctx();
+        if (!c2.rec) return;
+        const s = st(c2),
           r = convBody(c2, s.cf, s.cq);
         if (chips)
-          root.querySelector('[data-o01cl2t-chipbar="conv"]').innerHTML = P.chips(
+          must(root, '[data-o01cl2t-chipbar="conv"]', HTMLElement).innerHTML = P.chips(
             convList(c2).filter((x, i) => !i || x.n > 0),
             s.cf
           );
         redo(root, "[data-o01cl2t-stream]", r.html, c2);
         found(root, s.cq, r.n);
       };
-      const go = el =>
-        openInbox(CL.ctx(), +(el.dataset.o01cl2tNi != null ? el.dataset.o01cl2tNi : el.dataset.o01cl2tInbox));
-      const fi = root.querySelector("[data-o01cl2t-find]");
+      const go = (/** @type {HTMLElement} */ el) =>
+        openInbox(CL.ctx(), Number(el.dataset.o01cl2tNi != null ? el.dataset.o01cl2tNi : el.dataset.o01cl2tInbox));
+      const fi = oneOf(root, "[data-o01cl2t-find]", HTMLInputElement);
       if (fi) {
         fi.addEventListener("input", () => {
           st(CL.ctx()).cq = fi.value;
@@ -579,29 +618,29 @@ export function start() {
         });
       }
       root.addEventListener("click", e => {
-        const ch = e.target.closest("[data-cl2-chip]");
+        const ch = near(e, "[data-cl2-chip]");
         if (ch && ch.closest('[data-o01cl2t-chipbar="conv"]')) {
-          st(CL.ctx()).cf = ch.dataset.cl2Chip;
+          st(CL.ctx()).cf = ch.dataset.cl2Chip ?? "";
           paint(true);
           return;
         }
-        const fb = e.target.closest("[data-o01cl2t-fold]");
+        const fb = near(e, "[data-o01cl2t-fold]");
         if (fb) {
           const s = st(CL.ctx()),
             card = fb.closest("[data-o01cl2t-need]"),
-            x = card.querySelector(".o01cl2-xtra"),
-            on = !x.classList.contains("open");
-          x.classList.toggle("open", on);
-          on ? s.fo.add(fb.dataset.o01cl2tFold) : s.fo.delete(fb.dataset.o01cl2tFold);
-          fb.setAttribute("aria-expanded", on);
-          fb.textContent = on ? "Show less" : fb.dataset.more;
+            x = card && card.querySelector(".o01cl2-xtra"),
+            on = !x?.classList.contains("open");
+          x?.classList.toggle("open", on);
+          on ? s.fo.add(fb.dataset.o01cl2tFold ?? "") : s.fo.delete(fb.dataset.o01cl2tFold ?? "");
+          fb.setAttribute("aria-expanded", String(on));
+          fb.textContent = on ? "Show less" : (fb.dataset.more ?? null);
           return;
         }
-        const el = e.target.closest("[data-o01cl2t-thread],[data-o01cl2t-inbox]");
+        const el = near(e, "[data-o01cl2t-thread],[data-o01cl2t-inbox]");
         if (el) go(el);
       });
       root.addEventListener("keydown", e => {
-        const el = e.target.closest && e.target.closest("[data-o01cl2t-thread]");
+        const el = near(e, "[data-o01cl2t-thread]");
         if (el && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           go(el);
@@ -617,8 +656,10 @@ export function start() {
         ["GO", "badge-check"]
       ],
       COLS = ["#0078d7", "#374151", "#8b929e", "#7fb7e8"],
+      /** @type {OutCount} */
       ZERO = {};
     const FULL = "Declined by candidate / resource",
+      /** @type {{ [outcome: string]: [string | null, string] }} */
       OUT = {
         idea: ["Idea", "mute"],
         sent: ["CF Sent", "info"],
@@ -628,7 +669,7 @@ export function start() {
         "declined-person": ["Declined by candidate", "mute"],
         unknown: [null, "mute"]
       };
-    const reach = o => {
+    const reach = (/** @type {OutCount | null | undefined} */ o) => {
       o = o || ZERO;
       const g = (/** @type {string} */ k) => o[k] || 0;
       return [
@@ -638,10 +679,16 @@ export function start() {
         g("go")
       ];
     };
-    const add = (a, b) => a.map((v, i) => v + b[i]);
-    const sumOut = (needs, /** @type {string} */ k) => needs.reduce((a, n) => a + ((n.byOutcome || ZERO)[k] || 0), 0);
-    function funnel(c) {
+    const add = (/** @type {number[]} */ a, /** @type {number[]} */ b) => a.map((v, i) => v + b[i]);
+    const sumOut = (/** @type {BoNeed[]} */ needs, /** @type {string} */ k) =>
+      needs.reduce((a, n) => {
+        /** @type {OutCount} */
+        const o = n.byOutcome || ZERO;
+        return a + (o[k] || 0);
+      }, 0);
+    function funnel(/** @type {OkCtx} */ c) {
       const needs = c.rec.needs.filter(n => n.proposals),
+        /** @type {Map<string, number[]>} */
         by = new Map();
       needs.forEach(n => {
         const t = n.team || "No team stated";
@@ -666,7 +713,7 @@ export function start() {
         { h: 130, glow: true }
       )}<div class="o01fleg">${teams.map((e, i) => `<span data-tip="${esc(e[0])}"><i style="background:${F.paint(COLS[i])}"></i>${esc(e[0])}<b class="num">${e[1][0]}</b></span>`).join("")}</div><div class="o01fcs">${STEPS.map((s, i) => F.col(K, s[0], s[1], tot[i], i ? tot[i - 1] : 0, "")).join("")}</div></section>`;
     }
-    function tiles(c) {
+    function tiles(/** @type {OkCtx} */ c) {
       const rec = c.rec,
         cl = rec.client,
         sent =
@@ -681,8 +728,9 @@ export function start() {
         dp = sumOut(rec.needs, "declined-person");
       return `<div class="o01cl2-stats">${P.stat("Accepted", "badge-check", sent ? `${Math.round((100 * acc) / sent)}%` : "–", sent ? `${acc} of ${sent} sent to the client` : "nothing sent to the client yet", `data-o01cl2t-share data-tip="Proposals the client accepted (GO), over proposals sent to the client"`)}${P.stat("Declined by client", "thumbs-down", num(dc), sent ? `${Math.round((100 * dc) / sent)}% of the ${sent} sent` : "none sent yet", `data-o01cl2t-decl="client"`)}${P.stat("Declined by candidate", "user-x", num(dp), "the person said no first", `data-o01cl2t-decl="person" data-tip="${FULL}"`)}</div>`;
     }
-    const props = c => {
+    const props = (/** @type {OkCtx} */ c) => {
       const seen = new Set(),
+        /** @type {PropRow[]} */
         out = [];
       c.rec.proposals.rows.concat(st(c).prop).forEach(r => {
         if (!seen.has(r.id)) {
@@ -690,23 +738,26 @@ export function start() {
           out.push(r);
         }
       });
-      return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+      return out.sort((a, b) => Date.parse(b.at ?? "") - Date.parse(a.at ?? ""));
     };
-    const reasonText = ch => {
+    const reasonText = (/** @type {Pick<ChoiceRow, "reason" | "was">} */ ch) => {
       const r = ch.reason || {},
-        names = [].concat(r.good || [], r.weak || []).map(id => ((ch.was && ch.was.crit) || []).find(k => k.id === id)),
-        list = names.map((k, i) => (k ? k.name : [].concat(r.good || [], r.weak || [])[i])).concat(r.new || []);
+        names = [...(r.good || []), ...(r.weak || [])].map(id =>
+          ((ch.was && ch.was.crit) || []).find(k => k.id === id)
+        ),
+        list = names.map((k, i) => (k ? k.name : [...(r.good || []), ...(r.weak || [])][i])).concat(r.new || []);
       return String(r.text || "").trim() || list.join(", ");
     };
-    const choices = c => {
+    const choices = (/** @type {OkCtx} */ c) => {
       if (typeof T.choices === "function") return T.choices(c) || [];
       const R = O01REASON,
         N = O01NEED,
+        /** @type {ChoiceRow[]} */
         out = [];
       if (!R || !R.choices) return out;
       c.needs.forEach(n => {
         try {
-          R.choices(N && N.key ? N.key(n) : n).forEach(ch =>
+          R.choices(N && N.key ? N.key(n) : n).forEach((/** @type {import("./reason.js").Choice} */ ch) =>
             out.push({ name: ch.name, kind: ch.kind, text: reasonText(ch), at: ch.at, reason: ch.reason, was: ch.was })
           );
         } catch (e) {
@@ -715,14 +766,15 @@ export function start() {
       });
       return out;
     };
-    const nm = s => {
+    const nm = (/** @type {unknown} */ s) => {
       const w = norm(s).replace(/[.]/g, "").split(/\s+/).filter(Boolean);
       return w.length > 1 ? `${w[0]} ${w[w.length - 1][0]}` : w[0] || "";
     };
-    const reasons = (rows, /** @type {string} */ cls) => {
+    const reasons = (/** @type {PropRow[]} */ rows, /** @type {string} */ cls) => {
+      /** @type {Map<string, number>} */
       const m = new Map();
       rows
-        .filter(r => r.outcome.class === cls)
+        .filter(r => r.outcome?.class === cls)
         .forEach(r => {
           const k = r.reason || "No reason written";
           m.set(k, (m.get(k) || 0) + 1);
@@ -733,7 +785,7 @@ export function start() {
       /** @type {string} */ id,
       /** @type {string} */ icon,
       /** @type {string} */ title,
-      list,
+      /** @type {[string, number][]} */ list,
       /** @type {string} */ tone,
       /** @type {string} */ empty
     ) => {
@@ -747,17 +799,15 @@ export function start() {
         `data-o01cl2t-card="${id}"`
       );
     };
-    function why(c) {
+    function why(/** @type {OkCtx} */ c) {
       const rows = props(c),
         ch = choices(c).filter(x => x.kind === "yes"),
+        /** @type {Map<string, number>} */
         cnt = new Map();
       ch.forEach(x => {
         const r = x.reason || {},
-          toks = []
-            .concat(
-              (r.good || []).map(id => ((x.was && x.was.crit) || []).find(k => k.id === id)),
-              []
-            )
+          toks = (r.good || [])
+            .map(id => ((x.was && x.was.crit) || []).find(k => k.id === id))
             .map((k, i) => (k ? k.name : (r.good || [])[i]))
             .concat(r.new || [])
             .filter(Boolean);
@@ -768,12 +818,12 @@ export function start() {
     }
     const GRID =
       "minmax(196px,1.5fr) 144px minmax(0,1.3fr)"; /* the person and need column takes the room a 25-letter need title needs (196 px with the avatar); Outcome keeps its longest sample pill ("Declined by candidate", 142 px); Reason takes the rest and wraps at a word, never cut; the column gap is 10 px (lane-client-tabs.css) */
-    const goDay = r =>
+    const goDay = (/** @type {PropRow} */ r) =>
       (r.outcome && r.outcome.class) === "go" && (r.end || r.start)
         ? `<b>placed ${r.end ? "until " + short(r.end) : "since " + short(r.start)}</b>`
         : "<small>–</small>";
-    function propLine(r, mine) {
-      const o = OUT[r.outcome && r.outcome.class] || OUT.unknown,
+    function propLine(/** @type {PropRow} */ r, /** @type {Map<string, ChoiceRow>} */ mine) {
+      const o = OUT[(r.outcome && r.outcome.class) ?? "unknown"] || OUT.unknown,
         label = ((r.outcome && r.outcome.label) || o[0] || `State ${r.outcome ? r.outcome.code : "?"}`).replace(
           FULL,
           "Declined by candidate"
@@ -795,9 +845,10 @@ export function start() {
           .join("")
       )}</small></span></span><span><span class="pill t-${o[1]} o01cl2t-pill"${label !== ((r.outcome && r.outcome.label) || o[0]) && (r.outcome && r.outcome.class) === "declined-person" ? ` data-tip="${FULL}"` : ""}>${esc(label)}</span></span><span class="o01cl2t-rs">${crm}${atl}${crm || atl ? "" : dec ? "<small>No reason written</small>" : goDay(r)}</span></div>`;
     }
-    function propBody(c) {
+    function propBody(/** @type {OkCtx} */ c) {
       const s = st(c),
         rows = props(c),
+        /** @type {Map<string, ChoiceRow>} */
         mine = new Map();
       choices(c).forEach(x => mine.set(nm(x.name), x));
       const list = rows.filter(r => s.pf === "all" || (r.outcome && r.outcome.class) === s.pf),
@@ -811,7 +862,7 @@ export function start() {
             : "";
       return `<div class="o01cl2-th o01cl2t-th" style="grid-template-columns:${GRID}"><span>Person and need</span><span>Outcome</span><span>Reason</span></div>${shown.length ? shown.map(r => propLine(r, mine)).join("") : `<div class="o01nt-none sm"><small>No proposal of this kind.</small></div>`}<div class="o01cl2t-foot"><span>${shown.length ? `1 to ${shown.length} of ${num(s.pf === "all" ? Math.max(tot, list.length) : list.length)}` : "0"} · from the CRM's proposals and from your choices in ${esc(APPBRAND.name)}</span>${more ? `<button class="btn xs" data-o01cl2t-more>${more}</button>` : ""}</div>`;
     }
-    const propChips = c => {
+    const propChips = (/** @type {OkCtx} */ c) => {
       const rows = props(c),
         s = st(c),
         n = (/** @type {string} */ k) => rows.filter(r => (r.outcome && r.outcome.class) === k).length;
@@ -827,7 +878,7 @@ export function start() {
         s.pf
       ).replace('data-cl2-chip="declined-person"', `data-cl2-chip="declined-person" data-tip="${FULL}"`)}</div>`;
     };
-    function candHtml(c) {
+    function candHtml(/** @type {OkCtx} */ c) {
       const tot = c.rec.proposals.total;
       if (!tot)
         return P.card(
@@ -836,55 +887,55 @@ export function start() {
         );
       return `${funnel(c)}${tiles(c)}<div data-o01cl2t-why>${why(c)}</div>${P.card(P.head("users", "Everyone proposed", tot), `<div data-o01cl2t-propbar>${propChips(c)}</div><div data-o01cl2t-props>${propBody(c)}</div>`, `data-o01cl2t-card="everyone"`)}`;
     }
-    function candMount(root, c) {
-      const open = el => {
+    function candMount(/** @type {HTMLElement} */ root, /** @type {OkCtx} */ c) {
+      const open = (/** @type {HTMLElement | null} */ el) => {
         if (!el) return;
         const c0 = CL.ctx(),
           id =
-            el.dataset
-              .o01cl2tPerson; /* review-fix-c (C6): the person docks beside this list; the People page only when the panel cannot be called */
+            el.dataset.o01cl2tPerson ??
+            ""; /* review-fix-c (C6): the person docks beside this list; the People page only when the panel cannot be called */
         if (
           !(
             c0.dockPerson &&
             c0.dockPerson(
               id,
-              [...root.querySelectorAll("[data-o01cl2t-person]")].map(x => x.dataset.o01cl2tPerson)
+              qsa(root, "[data-o01cl2t-person]").map(x => x.dataset.o01cl2tPerson ?? "")
             )
           )
         )
           c0.openPerson(id);
       };
       root.addEventListener("keydown", e => {
-        const el = e.target.closest && e.target.closest("[data-o01cl2t-person]");
+        const el = near(e, "[data-o01cl2t-person]");
         if (el && (e.key === "Enter" || e.key === " ")) {
           e.preventDefault();
           open(el);
         }
       });
       root.addEventListener("click", e => {
-        const pe = e.target.closest("[data-o01cl2t-person]");
-        if (pe && !e.target.closest("button")) return open(pe);
+        const pe = near(e, "[data-o01cl2t-person]");
+        if (pe && !near(e, "button")) return open(pe);
         const c2 = c,
           s = st(c2),
-          ch = e.target.closest("[data-cl2-chip]");
+          ch = near(e, "[data-cl2-chip]");
         if (ch && ch.closest("[data-o01cl2t-prop-chips]")) {
-          s.pf = ch.dataset.cl2Chip;
+          s.pf = ch.dataset.cl2Chip ?? "";
           s.pn = 50;
           redo(root, "[data-o01cl2t-propbar]", propChips(c2), c2);
           redo(root, "[data-o01cl2t-props]", propBody(c2), c2);
           return;
         }
-        const mb = e.target.closest("[data-o01cl2t-more]");
+        const mb = near(e, "[data-o01cl2t-more]");
         if (!mb) return;
         const rows = props(c2),
           shown = Math.min(s.pn, rows.length);
-        if (s.pf !== "all" || rows.filter(r => s.pf === "all" || r.outcome.class === s.pf).length > s.pn) {
+        if (s.pf !== "all" || rows.filter(r => s.pf === "all" || r.outcome?.class === s.pf).length > s.pn) {
           s.pn += 50;
           redo(root, "[data-o01cl2t-propbar]", propChips(c2), c2);
           redo(root, "[data-o01cl2t-props]", propBody(c2), c2);
           return;
         }
-        mb.disabled = true;
+        if (mb instanceof HTMLButtonElement) mb.disabled = true;
         Promise.resolve(O01COPY.proposals(c2.rec.client.id, rows.length)).then(a => {
           if (a && a.rows) s.prop.push(...a.rows);
           s.pn += 50;
@@ -897,15 +948,15 @@ export function start() {
     }
 
     /* ============================ Needs ============================ */
-    const appOnly = c => c.needs.filter(a => !c.rec.needs.some(bn => c.appNeedOf(bn) === a));
-    const tile = c =>
+    const appOnly = (/** @type {OkCtx} */ c) => c.needs.filter(a => !c.rec.needs.some(bn => c.appNeedOf(bn) === a));
+    const tile = (/** @type {OkCtx} */ c) =>
       O01LOGO(c.K, { client: c.name, clientId: c.rec && c.rec.client ? c.rec.client.id : null, tone: "ink" }, "sm");
-    const mini = o => {
+    const mini = (/** @type {OutCount | null | undefined} */ o) => {
       const v = reach(o),
         F = O01FLOW;
       return `<span class="o01cl2t-mini" data-tip="${v[0]} proposed, ${v[1]} CF Sent, ${v[2]} QM, ${v[3]} GO">${F.svg([{ col: "#0078d7", v }], { h: 28, min: 3, pad: 0.09, solid: true, cls: "mini", align: "left" })}</span>`;
     };
-    const review = n => {
+    const review = (/** @type {Need} */ n) => {
       try {
         const w = O01NEED && O01NEED.review ? O01NEED.review(n) : 0;
         return w > 0 ? `<b class="o01cl2t-rv">${w} to review</b>` : "";
@@ -913,7 +964,7 @@ export function start() {
         return "";
       }
     };
-    function needRow(c, bn) {
+    function needRow(/** @type {OkCtx} */ c, /** @type {BoNeed} */ bn) {
       const a = c.appNeedOf(bn),
         [pl, tone] = bn.state && bn.state.label === "Lead" ? ["Lead", "sky"] : ["Open", "info"],
         idx = a ? c.X.needs.indexOf(a) : -1;
@@ -930,7 +981,7 @@ export function start() {
         : `<button class="btn xs" data-o01cl2t-create="${esc(bn.id)}">Create the need</button>`;
       return `<div class="o01cl2-r o01cl2t-need" data-o01cl2t-need="${esc(bn.title)}">${tile(c)}<span class="o01cl2-t"><b>${esc(bn.title)}</b><small>${esc(sub)}</small></span>${mini(bn.byOutcome)}<span class="pill t-${tone}">${pl}</span><span class="o01cl2t-end">${right}</span></div>`;
     }
-    function pastRow(c, bn) {
+    function pastRow(/** @type {OkCtx} */ c, /** @type {BoNeed} */ bn) {
       const won = bn.state && bn.state.code === 1,
         g = (bn.byOutcome || ZERO).go || 0,
         sub = [
@@ -943,14 +994,14 @@ export function start() {
     /* closed-everywhere r1 (K3, K4): a need closed in Moonshine reads the Needs page's words ("Filled by us · 7 Dec", "Lost · 7 Dec", "Cancelled · 7 Dec",
      "Closed · 7 Dec"; O01NEEDSHUT of screen-dash.js) and counts among the past needs of the client, never among the open ones */
     const SH = () => O01NEEDSHUT,
-      shut = a => !!a && !!SH() && !SH().open(a);
-    const shutPill = a => `<span class="pill t-${SH().tone(a)}">${esc(SH().label(a))}</span>`;
-    const appRow = (c, a) =>
+      shut = (/** @type {Need | null | undefined} */ a) => !!a && !!SH() && !SH().open(a);
+    const shutPill = (/** @type {Need} */ a) => `<span class="pill t-${SH().tone(a)}">${esc(SH().label(a))}</span>`;
+    const appRow = (/** @type {OkCtx} */ c, /** @type {Need} */ a) =>
       `<div class="o01cl2-r o01cl2t-need" data-o01cl2t-need="${esc(a.need)}" data-o01cl2t-apponly>${tile(c)}<span class="o01cl2-t"><b>${esc(a.need)}</b><small>${esc([a.clientTeam || "No team stated", `made in ${APPBRAND.name}`].join(" · "))}</small></span>${shut(a) ? shutPill(a) : `<span class="pill t-${a.state === "filled" ? "mute" : "info"}">${esc(a.state === "filled" ? "Filled" : "Searching")}</span>`}<span class="o01cl2t-end">${review(a)}<button class="btn xs" data-o01cl2t-openneed="${c.X.needs.indexOf(a)}">Open in ${esc(APPBRAND.name)}</button></span></div>`;
     /* a CRM need still open in CRM whose need in Moonshine is closed: a past need, with the words of Moonshine */
-    const shutRow = (c, bn, a) =>
+    const shutRow = (/** @type {OkCtx} */ c, /** @type {BoNeed} */ bn, /** @type {Need} */ a) =>
       `<div class="o01cl2-r o01cl2t-need" data-o01cl2t-need="${esc(bn.title)}">${tile(c)}<span class="o01cl2-t"><b>${esc(bn.title)}</b><small>${esc([bn.team || "No team stated", `closed in ${APPBRAND.name}`, "open in the CRM"].join(" · "))}</small></span>${mini(bn.byOutcome)}${shutPill(a)}<span class="o01cl2t-end"><button class="btn xs" data-o01cl2t-openneed="${c.X.needs.indexOf(a)}">Open in ${esc(APPBRAND.name)}</button></span></div>`;
-    function needsHtml(c) {
+    function needsHtml(/** @type {OkCtx} */ c) {
       const bOpen = c.rec.needs.filter(n => n.open),
         open = bOpen.filter(n => !shut(c.appNeedOf(n))),
         shutB = bOpen.filter(n => shut(c.appNeedOf(n))),
@@ -988,23 +1039,29 @@ export function start() {
         (nPast
           ? P.card(
               P.head("archive", "Past needs", nPast, `<span class="o01cl2-when">${esc(when)}</span>`),
-              `<div class="o01cl2-rows">${shutB.map(n => shutRow(c, n, c.appNeedOf(n))).join("")}${onlyShut.map(a => appRow(c, a)).join("")}${past.map(n => pastRow(c, n)).join("")}</div>`,
+              `<div class="o01cl2-rows">${shutB
+                .map(n => {
+                  const a = c.appNeedOf(n);
+                  return a ? shutRow(c, n, a) : "";
+                })
+                .join("")}${onlyShut.map(a => appRow(c, a)).join("")}${past.map(n => pastRow(c, n)).join("")}</div>`,
               `data-o01cl2t-card="past"`
             )
           : "")
       );
     }
-    function needsMount(root) {
+    function needsMount(/** @type {HTMLElement} */ root) {
       root.addEventListener("click", e => {
         const c = CL.ctx(),
-          o = e.target.closest("[data-o01cl2t-openneed]"),
-          cr = e.target.closest("[data-o01cl2t-create]");
+          o = near(e, "[data-o01cl2t-openneed]"),
+          cr = near(e, "[data-o01cl2t-create]");
         if (o) {
-          if (O01NEED) O01NEED.open(+o.dataset.o01cl2tOpenneed);
+          if (O01NEED) O01NEED.open(Number(o.dataset.o01cl2tOpenneed));
           return;
         }
         if (cr && c.rec) {
-          const bn = c.rec.needs.find(n => n.id === cr.dataset.o01cl2tCreate);
+          const cid = cr.dataset.o01cl2tCreate,
+            bn = c.rec.needs.find(n => n.id === cid);
           if (!bn) return;
           shared.O01NNPICK = c.pickOf(bn);
           c.K.go("o01-newneed");
@@ -1012,6 +1069,7 @@ export function start() {
       });
     }
 
+    /** @type {{ [tab: string]: Tab }} */
     const TAB = {
       activity: { html: actHtml, mount: actMount, count: c => (c.rec ? events(c).length : null) },
       conversations: { html: convHtml, mount: convMount, count: c => (c.rec ? THREADS(c).length : null) },
@@ -1021,7 +1079,7 @@ export function start() {
         mount: needsMount,
         count: c => (c.rec ? c.rec.needs.length + appOnly(c).length : null),
         /* review-fix-c (C10): the split of the Needs tab itself (open, past: CRM's closed ones won or lost, and the ones closed in Moonshine), for the Overview's card */
-        split: c => {
+        split: (/** @type {Ctx} */ c) => {
           if (!c.rec) return null;
           const bOpen = c.rec.needs.filter(n => n.open),
             past = c.rec.needs.filter(n => !n.open),
