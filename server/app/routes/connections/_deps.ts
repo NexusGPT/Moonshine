@@ -1,7 +1,7 @@
 /* The ports of the connections routes, in one object a test may swap (a helper file: not loaded as
    a route). Production: the Unipile adapter, the stream's publish, the messaging connector, the process environment. */
 
-import * as unipile from "../../../../connectors/messaging/unipile/lib/index.mjs";
+import * as unipile from "../../../../connectors/messaging/unipile/lib/index.ts";
 import { publish } from "../../stream/index.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";

@@ -1585,7 +1585,7 @@ if (PART === 2) {
     await P.pg.close();
   }
   /* F7n: a 504 on the first answer, then Run now, makes ONE paid run, counted where it is paid: at the people search's own door, the Prism
-   connector against its stand-in (recorded/stand-in.mjs on PRISM_STANDIN_PORT; the app runs with people-search: prism, APP_PRISM_LIVE=1,
+   connector against its stand-in (recorded/stand-in.ts on PRISM_STANDIN_PORT; the app runs with people-search: prism, APP_PRISM_LIVE=1,
    an invented key and APP_PRISM_BASE=http://127.0.0.1:<port>/api/v1). Every ask reaches the app's run route; a gateway answers 504 to the
    page until it says the run may still be running; Run now then asks with the same press. One run: one paid first page, each paid call
    with its own Idempotency-Key, one run id answered, one click key */
@@ -1595,7 +1595,7 @@ if (PART === 2) {
       "NOT RUN F7n: set PRISM_STANDIN_PORT and run the app with the Prism connector on that stand-in (see the comment above F7n)"
     );
   else {
-    const { startStandIn } = await import("../../connectors/people-search/prism/recorded/stand-in.mjs");
+    const { startStandIn } = await import("../../connectors/people-search/prism/recorded/stand-in.ts");
     const SI = await startStandIn({ port: SPORT });
     const P = await f7page("n", "e504");
     try {

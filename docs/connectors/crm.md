@@ -6,7 +6,7 @@ The core reaches the CRM only through this contract. A CRM that offers saved vie
 
 ## The folder
 
-- `index.mjs`: its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 
@@ -78,7 +78,7 @@ The app reads them, for a signed-in person, at two addresses (reads only):
 - `GET /api/v3/crm/views` answers `{ views: [{ id, label }] }`: the views of the installation's CRM connector, `[]` when it offers none.
 - `GET /api/v3/crm/view?id=<view id>[&after=<cursor>]` answers `{ view: { id, label }, people: [{ id, name, headline, location, skills, positions }], next: cursor or null }`: one page of the people of that view (a list line holds no mail and no history); pass `next` back as `after` for the next page. An id the connector does not offer is a 404.
 
-The contract test runs `viewPeople()` on the first view `views()` answers, then on the id `no-such-view` (it must throw `not-found`). Examples: the sample connector `connectors/crm/sample/` (five views, `views.mjs`) and the fixture `server/connectors/fixtures/crm/` (two invented views); `connectors/crm/folio/` offers none.
+The contract test runs `viewPeople()` on the first view `views()` answers, then on the id `no-such-view` (it must throw `not-found`). Examples: the sample connector `connectors/crm/sample/` (five views, `views.ts`) and the fixture `server/connectors/fixtures/crm/` (two invented views); `connectors/crm/folio/` offers none.
 
 ## The copy
 

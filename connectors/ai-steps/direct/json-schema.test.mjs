@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { schemaIssues } from "./lib/json-schema.mjs";
+import { schemaIssues } from "./lib/json-schema.ts";
 
 const keywords = {
   type: "object",

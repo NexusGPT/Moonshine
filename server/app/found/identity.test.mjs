@@ -2,7 +2,7 @@
 import { it } from "node:test";
 import assert from "node:assert/strict";
 import { identityOf, handleOf, handleOfValue, vendorIdOf } from "./identity.ts";
-import { excludeKeys } from "../../../connectors/people-search/renidly/lib/run.mjs";
+import { excludeKeys } from "../../../connectors/people-search/renidly/lib/run.ts";
 
 it("I1 an address is brought to its handle by the exclude rule: lower case, decoded, no slash, query or fragment", () => {
   const cases = [

@@ -328,8 +328,8 @@ test("A7 one source: the statement asks the types of TEAM_TYPES, and team.ts hol
     .readdirSync(path.join(APP, "../../connectors/crm"))
     .find(n => n !== "sample" && !n.startsWith("."));
   assert.ok(crmFolder);
-  const adapter = fs.readFileSync(path.join(APP, "../../connectors/crm", crmFolder, "lib/v3/team.mjs"), "utf8");
-  assert.match(adapter, /export function partnerOf\(person, byId\)/, "the live read's walk is the one exported");
+  const adapter = fs.readFileSync(path.join(APP, "../../connectors/crm", crmFolder, "lib/v3/team.ts"), "utf8");
+  assert.match(adapter, /export function partnerOf\(/, "the live read's walk is the one exported");
 });
 
 test("A8 the shapes file of the copy routes holds the route's answer, person and team, and the answer has exactly those keys", async () => {

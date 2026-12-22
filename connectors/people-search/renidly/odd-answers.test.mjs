@@ -4,9 +4,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import create from "./index.mjs";
-import { profile } from "./lib/client.mjs";
-import { mapSearchRow } from "./lib/map.mjs";
+import create from "./index.ts";
+import { profile } from "./lib/client.ts";
+import { mapSearchRow } from "./lib/map.ts";
 
 /** @type {(url: URL) => unknown} */
 let answer = () => ({});

@@ -6,7 +6,7 @@ What a connector may keep of a raw record is the shape below and nothing else: n
 
 ## The folder
 
-- `index.mjs`: its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
+- `index.ts` (or `index.mjs`): its default export is the connector object, or a function `create({ settings, env, db })` that answers it. The object has `label` (the words the screens show), `connect.test({ key? })` (answers `{ state: "connected" }` or `{ state: "failed", reason }`) and the functions below.
 - `connect-window.js`: the Connect window this connector draws (docs/connectors/connect-window.md).
 - A key is never in the folder or in the settings file: it comes from the environment or the Connections screen.
 
@@ -94,7 +94,7 @@ A run (`server/app/routes/v3/people-run.ts`) reads pages until next is null, its
 
 ## renidly
 
-`connectors/people-search/renidly/` offers searchCriteria(): the plan of `lib/plan.mjs` (one query per job title, the current job only, the country, a context word in the summary; the companies, industries, skills and years it cannot ask are in notSearched) read by the rules of `lib/run.mjs`: the queries in order by cursor, a person once, the after-checks (a row is kept only with a word of each other keyword group and each other language; the rows left out are filtered), and a budget of calls counted as for a run whose max is the people asked so far (page x 50). A page ends with the first call that keeps somebody. The reading state of a search is kept in memory for its next page. Same paid switch (`APP_RENIDLY_LIVE`) and key as its search().
+`connectors/people-search/renidly/` offers searchCriteria(): the plan of `lib/plan.ts` (one query per job title, the current job only, the country, a context word in the summary; the companies, industries, skills and years it cannot ask are in notSearched) read by the rules of `lib/run.ts`: the queries in order by cursor, a person once, the after-checks (a row is kept only with a word of each other keyword group and each other language; the rows left out are filtered), and a budget of calls counted as for a run whose max is the people asked so far (page x 50). A page ends with the first call that keeps somebody. The reading state of a search is kept in memory for its next page. Same paid switch (`APP_RENIDLY_LIVE`) and key as its search().
 
 ## Prove it
 

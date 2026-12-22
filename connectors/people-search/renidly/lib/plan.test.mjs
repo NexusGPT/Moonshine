@@ -12,7 +12,7 @@ import {
   afterCheck,
   holdsWord,
   sizeFilter
-} from "./plan.mjs";
+} from "./plan.ts";
 
 const plan = (/** @type {object} */ criteria) => renidlyPlan(criteriaOf({ criteria }).c);
 
@@ -221,7 +221,7 @@ test("S5 after-checks: a word of each other group, word-bounded and accents fold
 });
 
 test('L3 a name of LinkedIn\'s place list is searched whole, with the country BE (any case, without accents, with or without ", Belgium")', async () => {
-  const { placeOf: pl } = await import("./plan.mjs");
+  const { placeOf: pl } = await import("./plan.ts");
   assert.deepEqual(
     pl("Brussels, Brussels Region"),
     { geo_city: "Brussels, Brussels Region", geo_country_code: "BE" },
@@ -236,7 +236,7 @@ test('L3 a name of LinkedIn\'s place list is searched whole, with the country BE
   assert.deepEqual(pl("Brussels Region"), { geo_city: "Brussels Region", geo_country_code: "BE" });
 });
 test("L3 every other value as before: a town, a town with its country, a country, a name not in the list", async () => {
-  const { placeOf: pl } = await import("./plan.mjs");
+  const { placeOf: pl } = await import("./plan.ts");
   assert.deepEqual(pl("Ghent"), { geo_city: "Ghent" });
   assert.deepEqual(pl("Ghent, Belgium"), { geo_city: "Ghent", geo_country_code: "BE" });
   assert.deepEqual(pl("Belgium"), { geo_country_code: "BE" });

@@ -1,10 +1,10 @@
-/* The set-up's rewriting of a step's output format (setup.mjs writeOut, fieldMap, simplify): references written out, prefixItems,
+/* The set-up's rewriting of a step's output format (setup.ts writeOut, fieldMap, simplify): references written out, prefixItems,
    a circle refused, a long group of forms simplified. Invented schemas only; no call leaves this machine.
    Run: node --test connectors/ai-steps/nexus/setup-format.test.mjs */
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { writeOut, fieldMap, simplify } from "./setup.mjs";
+import { writeOut, fieldMap, simplify } from "./setup.ts";
 
 /** A value known to be an object of fields (not null, not a list). @param {import("../../../server/connectors/contracts/_shapes.ts").Json | undefined} v @returns {import("../../../server/connectors/contracts/_shapes.ts").JsonObject} */
 const mapOf = v => {

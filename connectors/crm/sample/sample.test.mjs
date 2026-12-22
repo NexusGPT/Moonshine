@@ -13,7 +13,7 @@ import { JSDOM } from "jsdom";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import { protectedPaths } from "../../../server/connectors/protected.ts";
 import crmContract from "../../../server/connectors/contracts/crm.ts";
-import create, { createSample } from "./index.mjs";
+import create, { createSample } from "./index.ts";
 import { el } from "../../../server/page-of.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));

@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { runMessagingEvents, CURSOR_KEY, READ_TRIES, UNREAD } from "../messaging-events.ts";
 import { fakeDatabase } from "../../db/fake-database.ts";
-import prism from "../../../../connectors/messaging/prism/index.mjs";
+import prism from "../../../../connectors/messaging/prism/index.ts";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const ADDRESS = "https://www.linkedin.com/in/ines-vandaal-invented";

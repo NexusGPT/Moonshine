@@ -3,7 +3,7 @@
 // invented token only; nothing reaches a network but the loopback.
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import * as FP from "./index.mjs";
+import * as FP from "./index.ts";
 import { startFakeParser, deadAddress, FAKE_TOKEN, SERVICE_ERRORS, resultOf } from "./tests/fake-parser.mjs";
 
 let fake;

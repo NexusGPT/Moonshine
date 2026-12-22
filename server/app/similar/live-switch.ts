@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-/* The names of the firm relay's settings, as the Nexus client's config.mjs names them (only the names: this file reads whether each is
+/* The names of the firm relay's settings, as the Nexus client's config.ts names them (only the names: this file reads whether each is
    set, never calls the client). */
 const BASE_URL_VAR = "NEXUS_BASE_URL",
   FIRM_BASE_URL_VAR = "CRM_RELAY_BASE_URL",

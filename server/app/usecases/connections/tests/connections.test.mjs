@@ -11,7 +11,7 @@ import {
   connectionHistoryReadSchema
 } from "../../../../../src/contracts/screens/api-connections.ts";
 import { actionResultSchema } from "../../../../../src/contracts/index.ts";
-import { MAILS_READ_ROUTE } from "../../../../../connectors/messaging/unipile/lib/constants.mjs";
+import { MAILS_READ_ROUTE } from "../../../../../connectors/messaging/unipile/lib/constants.ts";
 import { deps } from "../../../routes/connections/_deps.ts";
 import { signToken, startHourlyTest, hourlyTestJob, CONNECTIONS } from "../index.ts";
 import { startHarness, CONFIGURED, KEY, SECRET } from "./_harness.mjs";

@@ -1,16 +1,16 @@
 /* Invented criteria, people, places and counts only. searchCriteria() of the prism connector: a need's criteria go to the service's own
-   requirements, exclusions and preferences (lib/query.mjs criteriaBody), neither more nor less than the recruiter set; what it has no
+   requirements, exclusions and preferences (lib/query.ts criteriaBody), neither more nor less than the recruiter set; what it has no
    field for, or asks only near, is named in notSearched; what the checks left out comes back as filtered and leftOutBy. On the stand-in
-   on 127.0.0.1 (recorded/stand-in.mjs), which here and there answers as the service's checks would (its requirements.ts, rewritten below
+   on 127.0.0.1 (recorded/stand-in.ts), which here and there answers as the service's checks would (its requirements.ts, rewritten below
    for the fields used); nothing leaves this machine: any other address throws.
    Run: node --test connectors/people-search/prism/criteria.test.mjs */
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import contract from "../../../server/connectors/contracts/people-search.ts";
-import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
-import { criteriaBody, bodyOf, placesOf, sizesOf, FIELD_MAX, QUERY_MAX } from "./lib/query.mjs";
+import create, { KEY_VAR, BASE_VAR, LIVE_VAR, KEY_FILE_VAR } from "./index.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
+import { criteriaBody, bodyOf, placesOf, sizesOf, FIELD_MAX, QUERY_MAX } from "./lib/query.ts";
 
 /** The value, once it is known to be there. @template T @param {T | undefined} v @returns {T} */
 const must = v => {

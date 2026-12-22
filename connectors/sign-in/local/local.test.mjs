@@ -21,7 +21,7 @@ const ROOT = path.resolve(HERE, "../../..");
 const MIGRATE = path.join(ROOT, "server/app/migrations/run.ts");
 const UNDER_TEST = process.env.SIGN_IN_UNDER_TEST
   ? path.resolve(process.env.SIGN_IN_UNDER_TEST)
-  : path.join(HERE, "index.mjs");
+  : path.join(HERE, "index.ts");
 const SECRET_KEY = "@server/sign-in-secret";
 const PASSWORD = "Invented-pass-4821!";
 

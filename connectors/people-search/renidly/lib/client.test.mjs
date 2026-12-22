@@ -1,8 +1,8 @@
 // node --test server/app/adapters/renidly/client.test.mjs : the vendor setting, the wait of a 429 and the vendor's short message (contract S1,
-// Pure parts of client.mjs: no network.
+// Pure parts of client.ts: no network.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { peopleVendor, retryWaitMs, shortMessage, RETRY_WAIT_MAX_MS, RENIDLY_PAGE } from "./client.mjs";
+import { peopleVendor, retryWaitMs, shortMessage, RETRY_WAIT_MAX_MS, RENIDLY_PAGE } from "./client.ts";
 /* The key files named here do not
    exist (a test that needs a key names its own invented one); any address outside 127.0.0.1 throws. */
 process.env.APP_PDL_KEY_FILE = new URL("./no-such-pdl-key-file", import.meta.url).pathname;

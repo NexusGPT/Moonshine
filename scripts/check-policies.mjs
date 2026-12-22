@@ -179,8 +179,7 @@ function serviceNames() {
       for (const n of readdirSync(kd)) {
         if (!statSync(path.join(kd, n)).isDirectory()) continue;
         for (const part of [n, ...n.split("-")]) if (part.length > 2 && !SERVICE_PLAIN.has(part)) names.add(part);
-        const idx = path.join(kd, n, "index.mjs");
-        if (existsSync(idx))
+        for (const idx of ["index.ts", "index.mjs"].map(f => path.join(kd, n, f)).filter(f => existsSync(f)))
           for (const m of readFileSync(idx, "utf8").matchAll(/\blabel:\s*"([^"]{3,})"/g)) names.add(m[1]);
       }
     }

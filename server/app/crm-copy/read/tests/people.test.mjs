@@ -62,7 +62,7 @@ test("2 a page has the keys of the shapes file; a line holds no mail, no phone, 
   assert.equal(c.short, `${c.name.split(" ")[0]} ${c.name.split(" ")[1][0]}.`);
 });
 
-test("2 the labels come from codes.mjs: state by kind, availability of a consultant is a day", async () => {
+test("2 the labels come from codes.ts: state by kind, availability of a consultant is a day", async () => {
   const cand = (await people({ kind: "candidate", limit: 200 })).people,
     res = (await people({ kind: "consultant", limit: 200 })).people;
   for (const p of cand) assert.equal(p.state.label, CANDIDATE_STATE[p.state.code] ?? null);

@@ -17,7 +17,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.ts";
 import { createAppRouter } from "../../../router.ts";
 import { loadState } from "../../../seed/index.ts";
-import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.mjs";
+import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.ts";
 import { startWriteMessageDouble } from "../../outreach/tests/_write-message-double.mjs";
 import { enrolOnSend, stopOnReply, DEFAULT_SEQUENCE } from "../index.ts";
 import {

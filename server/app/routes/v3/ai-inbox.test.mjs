@@ -4,7 +4,7 @@
 
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.mjs";
+import { cannedAnswer } from "../../../../connectors/ai-steps/canned/index.ts";
 import { startFake, loadRoutes, call, callsOf, envelope } from "./_ai-fake-runner.ts";
 
 const fake = await startFake();

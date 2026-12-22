@@ -15,7 +15,7 @@ import { call, BASE, SHAPES, assertShape, allKeys, refused, timed, checkSpeed } 
 import { crmConnectorUrl } from "../../../../../src/contracts/crm-connector.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
+const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.ts"));
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;
@@ -290,7 +290,7 @@ test("R2 no call outside the database: a wired CRM is never called, every statem
       [
         "./common.ts",
         "./open-requests.ts",
-        "../../adapters/crm/v3/map-common.mjs",
+        "../../adapters/crm/v3/map-common.ts",
         "../common.ts",
         "../../../../src/contracts/crm-connector.ts"
       ].includes(f)

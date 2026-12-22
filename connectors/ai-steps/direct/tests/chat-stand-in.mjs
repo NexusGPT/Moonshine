@@ -17,7 +17,7 @@ import { pathToFileURL } from "node:url";
 import { createChatStub } from "../../../../server/ai/fixtures/chat-stub.mjs";
 
 /** @typedef {{ method?: string, path: string, body: unknown }} StandInRequest */
-/** @param {{ port?: number, chat?: import("../lib/chat-http.mjs").Chat }} [given] */
+/** @param {{ port?: number, chat?: import("../lib/chat-http.ts").Chat }} [given] */
 export async function startChatStandIn({ port = 0, chat = createChatStub() } = {}) {
   /** @type {{ method: string | undefined, path: string, auth: boolean, last4: string | null, body: unknown }[]} */
   const calls = [];

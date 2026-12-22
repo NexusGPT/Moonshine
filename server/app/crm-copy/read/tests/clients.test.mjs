@@ -517,7 +517,7 @@ test("R the rule's numbers in the code are the numbers of the shapes file", asyn
 
 test("R every client line and client record holds sent, accepted, placedNow and lastContactType (lines) equal to the direct counts", async () => {
   const states = list => `(${list.join(", ")})`;
-  const { POSITIONING_SENT } = await import(crmConnectorUrl("lib/v3/codes.mjs"));
+  const { POSITIONING_SENT } = await import(crmConnectorUrl("lib/v3/codes.ts"));
   const today = new Date().toISOString().slice(0, 10);
   /** @type {import("../../../db/database.ts").Rows<{ id: string, sent: number, accepted: number, placedNow: number }>} */
   const { rows: direct } = await db.query(

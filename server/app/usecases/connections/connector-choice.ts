@@ -9,10 +9,10 @@
    lock everybody out.
    shortcut: another server on the same database takes a pick at its next start; tell it when an installation runs two. */
 
-import { existsSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import path from "node:path";
 import { KINDS, NAME, OPTIONAL_KINDS } from "../../../connectors/kinds.ts";
-import { useConnector, tryConnector } from "../../../connectors/registry.ts";
+import { entryOf, useConnector, tryConnector } from "../../../connectors/registry.ts";
 import { ROOT } from "../../../settings/load.ts";
 import { keepDefault, PEOPLE } from "../../adapters/providers/store.ts";
 import { ConnectionRefusal } from "./connector-keys.ts";
@@ -59,9 +59,7 @@ function nameOn(settings: Settings, kind: string, name: string) {
 /** The connectors of a kind this installation has, by folder. */
 const foldersOf = (kind: string) =>
   readdirSync(path.join(ROOT, "connectors", kind), { withFileTypes: true })
-    .filter(
-      d => d.isDirectory() && NAME.test(d.name) && existsSync(path.join(ROOT, "connectors", kind, d.name, "index.mjs"))
-    )
+    .filter(d => d.isDirectory() && NAME.test(d.name) && entryOf(path.join(ROOT, "connectors", kind, d.name)))
     .map(d => d.name)
     .sort();
 

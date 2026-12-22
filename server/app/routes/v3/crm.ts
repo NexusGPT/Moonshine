@@ -37,7 +37,7 @@ import { faultOf } from "../../db/database.ts";
 import { resolveCaller } from "../../identity/caller.ts";
 import { bodyOf } from "../_body.ts";
 import { crmMode, wiredCrmExecute } from "../../../../src/contracts/crm-connector.ts";
-import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/errors.mjs";
+import { CrmAdapterError } from "../../../../connectors/crm/sample/lib/errors.ts";
 import { MAX_PAGE, SOON_DAYS } from "../../../../src/contracts/crm-connector.ts";
 import {
   readNeeds,

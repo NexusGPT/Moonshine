@@ -1,5 +1,5 @@
 /* The invitation by e-mail: with the e-mail connector smtp pointed at the stand-in mail server of this machine
-   (connectors/email/smtp/stand-in.mjs), the team lead's add-member sends the invited address one e-mail with the code and
+   (connectors/email/smtp/stand-in.ts), the team lead's add-member sends the invited address one e-mail with the code and
    the app's own address, and the Team screen's list (public/app/ui/screen-team.js, window.O01TLIST, drawn in jsdom
    against this server) says the code was sent; with the stand-in stopped, the invitation is made and the screen says
    the e-mail could not be sent. No log line holds the code or the address.
@@ -25,8 +25,8 @@ import { createRequestHandler } from "../../identity/gate.ts";
 import { invitationCheck, hashCode, INVITE_PREFIX } from "../../identity/invitations.ts";
 import { currentConnectors, forgetConnectors } from "../../../connectors/registry.ts";
 import { loadSettings } from "../../../settings/load.ts";
-import createLocal from "../../../../connectors/sign-in/local/index.mjs";
-import { startStandIn } from "../../../../connectors/email/smtp/stand-in.mjs";
+import createLocal from "../../../../connectors/sign-in/local/index.ts";
+import { startStandIn } from "../../../../connectors/email/smtp/stand-in.ts";
 import { scriptOf } from "../../../../scripts/lib/module-as-script.mjs";
 
 const pg = createRequire(import.meta.url)("pg");

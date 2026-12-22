@@ -11,8 +11,8 @@ import path from "node:path";
 import { z } from "zod";
 
 import { startMockNexus, MOCK_FACTORS } from "../../../../journeys/fixtures/mock-nexus.mjs";
-import { NexusAdapterError } from "../errors.mjs";
-import { runTask, executeTool, ALL_VARS, configReport } from "../index.mjs";
+import { NexusAdapterError } from "../errors.ts";
+import { runTask, executeTool, ALL_VARS, configReport } from "../index.ts";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADAPTER = path.resolve(HERE, "..");
@@ -121,7 +121,7 @@ test("T1 runTask read-need returns the parsed output in the ruled shape, with th
   ]);
   const deadline = out.conditions.find(c => c.kind === "deadline");
   assert.equal(deadline?.date, "2026-12-11");
-  for (const q of [...out.criteria.map(c => c.quote).filter(Boolean), ...out.conditions.map(c => c.quote)])
+  for (const q of [...out.criteria.map(c => c.quote).filter(q => q !== null), ...out.conditions.map(c => c.quote)])
     assert.ok(NEED_TEXT.includes(q), `quote not word for word: ${q}`);
   const last = mock.calls.at(-1);
   assert.equal(last.path, "/api/public/v1/skills/tasks/task-read-need-test/execute");
@@ -258,16 +258,16 @@ test("T6 executeTool posts the action and returns result index 0; a nested or st
 });
 
 test("T7 no id of a task, agent, deployment, tool or credential is a constant in the adapter code", () => {
-  const files = readdirSync(ADAPTER).filter(f => f.endsWith(".mjs"));
+  const files = readdirSync(ADAPTER).filter(f => f.endsWith(".ts"));
   assert.ok(files.length >= 5);
   const src = files.map(f => readFileSync(path.join(ADAPTER, f), "utf8")).join("\n");
   assert.doesNotMatch(src, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, "a UUID literal");
   assert.doesNotMatch(src, /nxs_[A-Za-z0-9]/, "a key literal");
   for (const name of ALL_VARS) assert.ok(src.includes(`"${name}"`), `${name} is not read`);
   // each call builds its path from the environment value: different values, different paths
-  assert.match(readFileSync(path.join(ADAPTER, "run-task.mjs"), "utf8"), /requireEnv\(taskEnvVar\(name\)/);
+  assert.match(readFileSync(path.join(ADAPTER, "run-task.ts"), "utf8"), /requireEnv\(taskEnvVar\(name\)/);
   assert.match(
-    readFileSync(path.join(ADAPTER, "execute-tool.mjs"), "utf8"),
+    readFileSync(path.join(ADAPTER, "execute-tool.ts"), "utf8"),
     /requireEnv\(toolVar[\s\S]*requireEnv\(credentialVar/
   );
 });
@@ -326,7 +326,7 @@ test("T9 the adapter loads with no setting at all (boot never needs Nexus)", () 
     [
       "--input-type=module",
       "-e",
-      `const m = await import(${JSON.stringify(path.join(ADAPTER, "index.mjs"))}); const r = m.configReport(); console.log(JSON.stringify(r));`
+      `const m = await import(${JSON.stringify(path.join(ADAPTER, "index.ts"))}); const r = m.configReport(); console.log(JSON.stringify(r));`
     ],
     {
       env: { PATH: process.env.PATH },

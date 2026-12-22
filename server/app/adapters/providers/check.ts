@@ -11,12 +11,12 @@
    The answer is { ok: true, note? } or { ok: false, reason } in plain words. The key is in the header only: never in a reason or a log line. */
 
 import { faultOf } from "../../db/database.ts";
-import { baseUrl } from "../../../../connectors/messaging/unipile/lib/config.mjs";
-import { switchedOn } from "../../../../connectors/people-search/renidly/lib/client.mjs";
+import { baseUrl } from "../../../../connectors/messaging/unipile/lib/config.ts";
+import { switchedOn } from "../../../../connectors/people-search/renidly/lib/client.ts";
 import {
   BASE_VAR as UNIPILE_BASE_VAR,
   DEFAULT_BASE as UNIPILE_DEFAULT_BASE
-} from "../../../../connectors/messaging/unipile/lib/routes/unipile.mjs";
+} from "../../../../connectors/messaging/unipile/lib/routes/unipile.ts";
 
 export const RENIDLY_BASE = "https://renidly.com/api/data/v1";
 export const PDL_BASE = "https://api.peopledatalabs.com/v5";

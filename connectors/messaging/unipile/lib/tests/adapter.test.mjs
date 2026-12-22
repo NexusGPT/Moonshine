@@ -23,7 +23,7 @@ import {
   configReport,
   UnipileAdapterError,
   NO_RECRUITER_SEAT
-} from "../index.mjs";
+} from "../index.ts";
 import { startDouble } from "./double.mjs";
 
 const KEY = "unipile_test_KEYCANARY_5d1e";

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { afterPage, afterFull } from "./hooks.ts";
 import { scratch, pdlRecord, renidlyRow, renidlyFull } from "./_harness.ts";
 import { mapPerson } from "../routes/v3/people-search.ts";
-import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.mjs";
+import { mapSearchRow, mapFullRecord } from "../../../connectors/people-search/renidly/lib/map.ts";
 import { mapRenidly } from "../similar/map-renidly.ts";
 
 let S, bare;

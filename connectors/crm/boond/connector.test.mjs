@@ -8,11 +8,11 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import create from "./index.mjs";
+import create from "./index.ts";
 import contract from "../../../server/connectors/contracts/crm.ts";
-import { guardExecute } from "./lib/connector/guard.mjs";
-import { recordedExecute } from "./lib/connector/recorded.mjs";
-import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.mjs";
+import { guardExecute } from "./lib/connector/guard.ts";
+import { recordedExecute } from "./lib/connector/recorded.ts";
+import { LIST_CALLS, DETAIL_CALLS } from "./lib/connector/copy-calls.ts";
 import { LISTS } from "../../../server/app/crm-copy/lists.ts";
 import { portOf } from "../../../server/port-of.ts";
 

@@ -6,8 +6,8 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import create from "./index.mjs";
-import { cleanName, queriesOf, strictMatch, typeOfBytes, findLogo, ACTIONS, MAX_BYTES } from "./lib/lookup.mjs";
+import create from "./index.ts";
+import { cleanName, queriesOf, strictMatch, typeOfBytes, findLogo, ACTIONS, MAX_BYTES } from "./lib/lookup.ts";
 import { ConnectorError } from "../../../server/connectors/errors.ts";
 
 const PNG = Buffer.from(

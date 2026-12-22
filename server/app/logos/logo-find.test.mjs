@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import { makeScratch, captureConsole } from "../files/scratch-db.ts";
 import { ensureCrmCopy, STATE_SQL } from "../crm-copy/schema.ts";
 import * as LF from "./logo-find.ts";
-import { makeSite } from "../../../connectors/company-logos/site/index.mjs";
-import createLookup from "../../../connectors/company-logos/people-search-lookup/index.mjs";
+import { makeSite } from "../../../connectors/company-logos/site/index.ts";
+import createLookup from "../../../connectors/company-logos/people-search-lookup/index.ts";
 
 {
   const real = globalThis.fetch;

@@ -1,6 +1,6 @@
 // The icon of a company (K1 to K3: the site reader; L1 to L5: the company-logos connector). node --test server/app/routes/v3/icon.test.mjs
 // The route asks the company-logos connector of the settings. K1 to K3 give it the site connector (connectors/company-logos/site,
-// makeSite: its reader lib/reader.mjs) on a fake transport: a fake `get` (one request) and a fake `lookup` (the name service); a fresh
+// makeSite: its reader lib/reader.ts) on a fake transport: a fake `get` (one request) and a fake `lookup` (the name service); a fresh
 // connector for each ask, so only the route's own memory keeps an answer. The core holds no copy of that reader (K0). L1 to L5 use the contracts' fixture connector (server/connectors/fixtures/company-logos, invented data).
 // No outside request is made. The route is reached through the real router, as the app reaches it.
 import { test, before, after, beforeEach } from "node:test";
@@ -18,10 +18,10 @@ try {
   icon = { importError: String(e?.message ?? e) };
 }
 const { makeSite } = await import(
-  pathToFileURL(path.join(here, "../../../../connectors/company-logos/site/index.mjs")).href
+  pathToFileURL(path.join(here, "../../../../connectors/company-logos/site/index.ts")).href
 );
 const { checkedLookup } = await import(
-  pathToFileURL(path.join(here, "../../../../connectors/company-logos/site/lib/reader.mjs")).href
+  pathToFileURL(path.join(here, "../../../../connectors/company-logos/site/lib/reader.ts")).href
 );
 const fixtureLogos = (
   await import(pathToFileURL(path.join(here, "../../../connectors/fixtures/company-logos/index.mjs")).href)

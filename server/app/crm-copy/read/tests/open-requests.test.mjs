@@ -27,7 +27,7 @@ process.env.APP_PDL_KEY_FILE = "/nonexistent/pdl";
     return realFetch(u, ...r);
   };
 }
-const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.mjs"));
+const { wireCrmExecute } = await import(crmConnectorUrl("lib/select.ts"));
 const cap = captureConsole();
 /** @type {Awaited<ReturnType<typeof enterWorld>>} */
 let world;

@@ -7,7 +7,7 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 - `createCrmAdapter({ execute, now, writes, units, findNeed })`, from `index.mjs`.
   - `execute(action, input)` runs one action of the CRM tool and resolves to the tool's `result` (JSON:API: `{ meta: { totals: { rows } }, data, included }`). If `execute` is missing, every function answers `unavailable` and makes no call.
   - `writes: true` is needed before `createAction` or `deleteAction` can run. Without it, `writeInterviewRecord` and `undoRecord` answer `unavailable` and make no call.
-- The server chooses the adapter with `createCrmPort({ db })` from `select.mjs`. It reads three settings:
+- The server chooses the adapter with `createCrmPort({ db })` from `select.ts`. It reads three settings:
   - `CRM_MODE`: `sample` is the default. `real` selects this adapter.
   - `CRM_WRITES`: `1` turns writes on.
   - `CRM_UNITS`: optional JSON, for example `{"<unit>": {"perimeterPoles": <id>}}`.
@@ -16,7 +16,7 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 
 ## Limits on every call
 
-- Each search asks for one page only: `page: 1` and `maxResults` of at most 50 (`MAX_ROWS`). `call.mjs` enforces this whatever the caller passes. Moonshine never lists a whole table: today there are 536 resources and 23,016 candidates.
+- Each search asks for one page only: `page: 1` and `maxResults` of at most 50 (`MAX_ROWS`). `call.ts` enforces this whatever the caller passes. Moonshine never lists a whole table: today there are 536 resources and 23,016 candidates.
 - An answer with an `errors` list, or with no `data`, gives a `CrmAdapterError`, never part of a row:
   - status 404 gives `not-found`; a get answers null instead;
   - 401, 403 or 5xx gives `unavailable`;
@@ -45,11 +45,11 @@ The five functions of `docs/CONTRACT.md` "CRM adapter", on the firm's CRM tool. 
 
 ## The not-set-up message
 
-When the firm's tool client says a setting is missing, it throws `unavailable` with a message that starts "The firm's CRM tool is not set up" or "The firm's Nexus is not set up". That message names variables only, so `call.mjs` passes it on as it is, cut to 300 characters. The v3 routes show it as the `reason`, so a screen can say which setting is missing. Any other failure keeps the fixed words.
+When the firm's tool client says a setting is missing, it throws `unavailable` with a message that starts "The firm's CRM tool is not set up" or "The firm's Nexus is not set up". That message names variables only, so `call.ts` passes it on as it is, cut to 300 characters. The v3 routes show it as the `reason`, so a screen can say which setting is missing. Any other failure keeps the fixed words.
 
 ## Search by name only
 
-`listPastCandidates` sends `text` as a FULL NAME (`keywordsType: "fullName"`). It is meant for a name. Live, 4 Dec 17:13, a job phrase as `text` gave 0 rows, as expected. A search by job or skill words is the v3 read `people` (`../crm/v3/people.mjs`), which sends `q` as CRM `keywords` with no name filter.
+`listPastCandidates` sends `text` as a FULL NAME (`keywordsType: "fullName"`). It is meant for a name. Live, 4 Dec 17:13, a job phrase as `text` gave 0 rows, as expected. A search by job or skill words is the v3 read `people` (`../crm/v3/people.ts`), which sends `q` as CRM `keywords` with no name filter.
 
 ## Assumptions: what each one rests on and what would confirm it
 
@@ -61,7 +61,7 @@ When the firm's tool client says a setting is missing, it throws `unavailable` w
 | A4 | An action has `attributes.typeOf`, `startDate` and `text`, and `relationships.dependsOn`. Same for `createAction` input and output. There is no action shape file. | One `getCandidateActions` answer and the `getActionsDefault` answer. |
 | A5 | CRM keeps the `startDate` we send, to the second, so `getRecord().recordedAt` equals the write's `recordedAt`. | A write on a test person, then a read. |
 | A6 | A resource interview is written as type 4 "Note". The resource action list has no interview type. | The installation says which resource action type means an interview. |
-| A7 | **Corrected by the live read, 4 Dec 17:13:** for an id that does not exist, the Nexus route answers an ERROR, not a `result` with errors (code EXTERNAL_TOOL_EXECUTION_FAILED, "Tool endpoint responded with HTTP 404"). The firm's tool client throws that as code `not-found`, and a 401 or 403 of the tool endpoint as `refused`. `call.mjs` maps `not-found` to the adapter's `not-found` (a get answers null), and `refused` and every other failure to `unavailable` with the fixed words. A `result` with `errors[0].status: "404"` is still read as not-found. | Confirmed for the error form; the fake tool throws it by default (`state.notFoundAs`). |
+| A7 | **Corrected by the live read, 4 Dec 17:13:** for an id that does not exist, the Nexus route answers an ERROR, not a `result` with errors (code EXTERNAL_TOOL_EXECUTION_FAILED, "Tool endpoint responded with HTTP 404"). The firm's tool client throws that as code `not-found`, and a 401 or 403 of the tool endpoint as `refused`. `call.ts` maps `not-found` to the adapter's `not-found` (a get answers null), and `refused` and every other failure to `unavailable` with the fixed words. A `result` with `errors[0].status: "404"` is still read as not-found. | Confirmed for the error form; the fake tool throws it by default (`state.notFoundAs`). |
 | A8 | "Past candidates" are every candidate matched by name, with no state filter. | Owner choice: filter on the candidate states 1st, 2nd or 3rd Interview, On Project, and others? |
 | A9 | The adapter does not create a CRM candidate for a person CRM does not hold (only `createAction` is allowed). |
 

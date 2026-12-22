@@ -1,7 +1,7 @@
 // Invented values only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { positionsOf } from "../map-person.mjs";
+import { positionsOf } from "../map-person.ts";
 
 const edges = r => {
   const [p] = positionsOf({ references: [{ title: "t", ...r }] });

@@ -2,8 +2,8 @@
    database `ms_scratch_mig_*` that this file creates and drops. Run:
      DATABASE_URL="postgres://<role>@127.0.0.1:<port>/<a database of yours>" node --test server/app/migrations/migrations.test.mjs
    DATABASE_URL only names the server: nothing is written to that database itself.
-   records.mjs may still hold the seed's record names until the rename lane has run; then CRM_WORD and ROLE_WORD
-   (docs/RENAME-MAP.md) name the two old words, and this file maps them to part B. Once records.mjs is neutral they are not needed.
+   records.ts may still hold the seed's record names until the rename lane has run; then CRM_WORD and ROLE_WORD
+   (docs/RENAME-MAP.md) name the two old words, and this file maps them to part B. Once records.ts is neutral they are not needed.
    With no DATABASE_URL the tests fail on purpose (docs/DIGEST.md "Server base"). */
 
 import { describe, it, before, after } from "node:test";
@@ -70,7 +70,7 @@ const EXPECTED = {
   ],
   "0008_sign_in_accounts": ["user", "session", "account", "verification"]
 };
-// Tables of the stored documents, the CRM copy and the sign-in library: no record of records.mjs. Records left out with the chat assistant.
+// Tables of the stored documents, the CRM copy and the sign-in library: no record of records.ts. Records left out with the chat assistant.
 const NOT_RECORDS = new Set([...EXPECTED["0007_documents_crm_copy"], ...EXPECTED["0008_sign_in_accounts"]]);
 const LEFT_OUT = new Set(["chat_conversation", "chat_message", "chat_share", "screen_change"]);
 const SCRIPTS = Object.keys(EXPECTED).length;
@@ -79,7 +79,7 @@ const ALL_TABLES = Object.values(EXPECTED).flat();
 
 // A record name of the map -> its table. Two records are names of another table (CONTRACT.md).
 const TABLE_OF = { "conversation-message": "message", "connection-test": "connection_event" };
-// Part B applied to a name of records.mjs: the old words (environment, never written here) and the provider ids.
+// Part B applied to a name of records.ts: the old words (environment, never written here) and the provider ids.
 /** @type {[string | undefined, string][]} */
 const OLD_WORDS = [
   [process.env.CRM_WORD, "crm"],
@@ -389,7 +389,7 @@ describe("Migrations", () => {
     );
   });
 
-  it("every record of records.mjs has its table, with exactly one column per field", async () => {
+  it("every record of records.ts has its table, with exactly one column per field", async () => {
     const schemas = { ...RECORD_SCHEMAS, ...TECHNICAL_SCHEMAS };
     assert.equal(Object.keys(RECORD_SCHEMAS).length, 49);
     const covered = new Set();

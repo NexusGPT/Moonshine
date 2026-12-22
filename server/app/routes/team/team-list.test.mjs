@@ -18,7 +18,7 @@ import { createDatabase } from "../../db/index.ts";
 import { useSignIn } from "../../identity/signin.ts";
 import { createRequestHandler } from "../../identity/gate.ts";
 import { invitationCheck } from "../../identity/invitations.ts";
-import createLocal from "../../../../connectors/sign-in/local/index.mjs";
+import createLocal from "../../../../connectors/sign-in/local/index.ts";
 import { portOf } from "../../../port-of.ts";
 
 const pg = createRequire(import.meta.url)("pg");

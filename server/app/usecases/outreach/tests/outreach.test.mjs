@@ -18,7 +18,7 @@ import pg from "pg";
 import { createDatabase } from "../../../db/index.ts";
 import { createAppRouter } from "../../../router.ts";
 import { loadState } from "../../../seed/index.ts";
-import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.mjs";
+import { outboundSendCount } from "../../../../../connectors/messaging/unipile/lib/index.ts";
 import { startWriteMessageDouble } from "./_write-message-double.mjs";
 import { StepError, promptText } from "../../../../ai/step.ts";
 import { useStepRunner } from "../write-step.ts";

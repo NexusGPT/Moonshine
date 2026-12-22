@@ -56,7 +56,7 @@ const err = console.error;
 before(async () => {
   const roots = path.join(dir, "routes");
   mkdirSync(roots);
-  symlinkSync(ROUTE, path.join(roots, "autocomplete.mjs"));
+  symlinkSync(ROUTE, path.join(roots, "autocomplete.ts"));
   const router = await createAppRouter({ db: fakeDatabase(), twin: false, roots: [roots] });
   app = http.createServer((req, res) => router.handle(req, res, new URL(req.url ?? "", "http://127.0.0.1")));
   await new Promise(ok => app.listen(0, "127.0.0.1", () => ok(undefined)));

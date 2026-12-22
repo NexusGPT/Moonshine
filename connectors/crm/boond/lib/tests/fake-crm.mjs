@@ -1,7 +1,7 @@
 /* Every name, unit and date here is INVENTED.
    It records every call ({ action, input }) so tests can count them. No network. */
 
-import { fold, matchesAllWords } from "../../../sample/lib/fold.mjs";
+import { fold, matchesAllWords } from "../../../sample/lib/fold.ts";
 
 const POLES = [
   { id: "31", type: "pole", attributes: { name: "Unit North" } },

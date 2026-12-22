@@ -14,7 +14,7 @@
    start (this machine only) asks none.
 
    invitationCheck(db, { env, print, now }) -> mayJoin, the function the sign-in connector asks (connectors/sign-in/local,
-   lib/auth.mjs), ONCE per sign-up, in its "before" hook, never while it holds a connection of its own:
+   lib/auth.ts), ONCE per sign-up, in its "before" hook, never while it holds a connection of its own:
      mayJoin(email, { code })   -> true when a free, unexpired, open invitation of that e-mail holds that code; it is then
                                    taken (u=1) in the same statement, so two sign-ups with the right code make one account.
                                    Otherwise false, and the invitation's wrong tries go up by one.
@@ -31,7 +31,7 @@ import { IDENTITY_KIND } from "../db/index.ts";
 import { listenPlan } from "./listen.ts";
 
 export const PENDING_KIND = "local-pending";
-/** The one sentence of every refused sign-up (H3); the same words as INVITE_REASON of connectors/sign-in/local/lib/auth.mjs. */
+/** The one sentence of every refused sign-up (H3); the same words as INVITE_REASON of connectors/sign-in/local/lib/auth.ts. */
 export const SIGN_UP_CLOSED = "This sign-up is not open. Ask your team lead for an invitation code.";
 /** A member removed by a team lead: the row stays (its name on old records), no session matches it (person-query.ts). */
 export const REMOVED_KIND = "local-removed";

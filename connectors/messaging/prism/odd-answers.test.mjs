@@ -4,8 +4,8 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prismCall } from "../../_lib/prism-client/call.mjs";
-import create, { LIVE_VAR } from "./index.mjs";
+import { prismCall } from "../../_lib/prism-client/call.ts";
+import create, { LIVE_VAR } from "./index.ts";
 
 const TO = "https://www.linkedin.com/in/ines-vandaal-invented";
 /** @type {Record<string, unknown>} */

@@ -20,7 +20,7 @@ const ROOT = path.resolve(HERE, "../../..");
 const KIT = path.join(ROOT, "public/app/_kit/connect-kit.js");
 const WIN = path.join(HERE, "connect-window.js");
 const ROSTER = JSON.parse(readFileSync(path.join(ROOT, "sample/roster.json"), "utf8")).people;
-const load = async () => (await import(pathToFileURL(path.join(HERE, "index.mjs")).href)).default;
+const load = async () => (await import(pathToFileURL(path.join(HERE, "index.ts")).href)).default;
 const listsOf = () => {
   const ctx = { window: {} };
   vm.runInNewContext(readFileSync(path.join(ROOT, "public/app/ui/lists.js"), "utf8"), ctx);

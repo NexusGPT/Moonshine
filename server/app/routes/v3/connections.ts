@@ -34,9 +34,9 @@ import {
   PEOPLE
 } from "../../adapters/providers/store.ts";
 import { checkKey } from "../../adapters/providers/check.ts";
-import { renidlySettingKey } from "../../../../connectors/people-search/renidly/lib/client.mjs";
+import { renidlySettingKey } from "../../../../connectors/people-search/renidly/lib/client.ts";
 import { pdlSettingKey } from "./people-search.ts";
-import { unipileSettingKey, unipileSettingDsn } from "../../../../connectors/messaging/unipile/lib/client.mjs";
+import { unipileSettingKey, unipileSettingDsn } from "../../../../connectors/messaging/unipile/lib/client.ts";
 import { loadSettings, productName } from "../../../settings/load.ts";
 import { currentConnectors } from "../../../connectors/registry.ts";
 import { KINDS } from "../../../connectors/kinds.ts";

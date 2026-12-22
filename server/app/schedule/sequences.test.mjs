@@ -9,8 +9,8 @@ import { runSequences } from "./sequences.ts";
 import { routes as stateRoutes, MIN_GEN, SENDS } from "../routes/v3/state.ts";
 import { readFileSync } from "node:fs";
 import { ConnectorError } from "../../connectors/errors.ts";
-import dryRun from "../../../connectors/messaging/dry-run/index.mjs";
-import unipile from "../../../connectors/messaging/unipile/index.mjs";
+import dryRun from "../../../connectors/messaging/dry-run/index.ts";
+import unipile from "../../../connectors/messaging/unipile/index.ts";
 import { startDouble } from "../../../connectors/messaging/unipile/lib/tests/double.mjs";
 
 /** @import { Hours } from "./when.ts" */

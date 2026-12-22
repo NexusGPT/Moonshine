@@ -6,7 +6,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
-import { mountWindow } from "../window-harness.mjs";
+import { mountWindow } from "../window-harness.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -24,7 +24,7 @@ test("off: every contract test of the kind passes, connect-window and window-cal
 });
 
 test("off: suggests nothing, reads no sentence, calls nothing", async () => {
-  const c = (await import(pathToFileURL(path.join(here, "index.mjs")).href)).default;
+  const c = (await import(pathToFileURL(path.join(here, "index.ts")).href)).default;
   const real = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => {

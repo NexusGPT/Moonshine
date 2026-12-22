@@ -7,7 +7,7 @@ import { afterPage } from "./hooks.ts";
 import { linkCrm } from "./link.ts";
 import { backfill } from "./backfill.ts";
 import { scratch, storeSnapshot } from "./_harness.ts";
-import { mapFullRecord, mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
+import { mapFullRecord, mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.ts";
 import { ALLOWED_SQL } from "../routes/v3/similar.ts";
 import { matchLinkSql } from "../crm-copy/person-linkedin.ts";
 

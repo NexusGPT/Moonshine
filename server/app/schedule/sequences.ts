@@ -147,7 +147,7 @@ export const KEY = "x.sequences";
 /** Why a person removed on the People screen gets nothing more: held, and taken out of a campaign. */
 export const REMOVED = "removed on the People screen";
 const LOG = "[app:schedule] sequences:";
-/* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.mjs CHANNELS). */
+/* The screen's channels (screen-sequences.js CH) as the messaging connectors name them (dry-run/index.ts CHANNELS). */
 const CHANNEL_OF: { [step: string]: string[] | undefined; msg: string[] } = {
   out: ["email"],
   inv: ["invitation"],

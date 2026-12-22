@@ -6,7 +6,7 @@ import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/messaging.ts";
-import create, { LIVE_VAR } from "./index.mjs";
+import create, { LIVE_VAR } from "./index.ts";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
 
 /* an invented key, made here so no key-shaped text sits in a file */
@@ -168,18 +168,18 @@ test("live: an address that is not a LinkedIn profile, or another channel, is re
 
 test("one Prism client for both connectors, in connectors/_lib: neither imports the other's folder, and the client names the service it is told", async () => {
   const { readFileSync } = await import("node:fs");
-  for (const f of ["./index.mjs", "../../people-search/prism/index.mjs"]) {
+  for (const f of ["./index.ts", "../../people-search/prism/index.ts"]) {
     const imports = [...readFileSync(new URL(f, import.meta.url), "utf8").matchAll(/\bfrom\s+"([^"]+)"/g)].map(
       m => m[1]
     );
-    assert.ok(imports.includes("../../_lib/prism-client/call.mjs"), `${f} calls through the shared client`);
+    assert.ok(imports.includes("../../_lib/prism-client/call.ts"), `${f} calls through the shared client`);
     assert.deepEqual(
       imports.filter(x => /\/(people-search|messaging)\//.test(x)),
       [],
       `${f} imports nothing of another connector's folder`
     );
   }
-  const { prismCall } = await import("../../_lib/prism-client/call.mjs");
+  const { prismCall } = await import("../../_lib/prism-client/call.ts");
   const refuse = async () =>
     new Response(JSON.stringify({ error: { code: "unauthorized", message: "bad key" } }), { status: 401 });
   await assert.rejects(

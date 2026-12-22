@@ -28,9 +28,9 @@ delete process.env.APP_PEOPLE_VENDOR;
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../router.ts")).href);
 const PS = await import(pathToFileURL(path.join(here, "../../routes/v3/people-search.ts")).href);
 const UR = await import(
-  pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/routes/unipile.mjs")).href
+  pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/routes/unipile.ts")).href
 );
-const UC = await import(pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/client.mjs")).href);
+const UC = await import(pathToFileURL(path.join(here, "../../../../connectors/messaging/unipile/lib/client.ts")).href);
 const STORE_KEY = "@server/provider-keys";
 
 let P;
@@ -253,7 +253,7 @@ test("round 2 F1: a provider call that carries a key does not follow a redirect"
   await assert.rejects(
     call(PS.routes, "POST", "/api/v3/people-search", fakeDb(), CRIT),
     e => e instanceof Error && "code" in e && e.code === "refused" && !/elsewhere/.test(e.message)
-  ); /* the renidly connector refuses a redirect (lib/connector/call.mjs) */
+  ); /* the renidly connector refuses a redirect (lib/connector/call.ts) */
   assert.equal(followed(), 0, "renidly: the redirect was not followed to the other address");
   process.env.APP_UNIPILE_DSN = P.unipileDsn;
   process.env.APP_UNIPILE_API_KEY = INVENTED.unipileRedirect;

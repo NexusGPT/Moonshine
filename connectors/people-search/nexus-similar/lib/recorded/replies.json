@@ -1,5 +1,5 @@
 {
-  "_about": "Invented replies, written by hand in the shape the similar-people tool answers ({ success, statusCode, message, errors, data }). Nothing here was recorded from a live call: every person, handle and id is invented, the names come from sample/invented-names.json. An entry answers a call whose action is `action` and whose input holds every field of `match` (the first entry that fits wins); a call no entry fits gets the tool's own not-found refusal (lib/recorded.mjs).",
+  "_about": "Invented replies, written by hand in the shape the similar-people tool answers ({ success, statusCode, message, errors, data }). Nothing here was recorded from a live call: every person, handle and id is invented, the names come from sample/invented-names.json. An entry answers a call whose action is `action` and whose input holds every field of `match` (the first entry that fits wins); a call no entry fits gets the tool's own not-found refusal (lib/recorded.ts).",
   "replies": [
     {
       "action": "Search_People",

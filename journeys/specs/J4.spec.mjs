@@ -190,7 +190,7 @@ test("J4: change a prompt and test it", async ({ page, app, repoCopy }) => {
       `$1direct, model: ${standInOf().model} }`
     );
     writeFileSync(settingsFile, after);
-    // the address is the part before /chat/completions (connectors/ai-steps/direct/index.mjs); the stand-in answers POST /v1/chat/completions
+    // the address is the part before /chat/completions (connectors/ai-steps/direct/index.ts); the stand-in answers POST /v1/chat/completions
     writeFileSync(path.join(copy, ".env"), `${st.keyVar}=${KEY}\n${st.urlVar}=${standInOf().url}/v1\n`);
     const now = readFileSync(settingsFile, "utf8");
     expect(/write-keywords:\s*\{\s*runner:\s*direct/.test(now), msg).toBe(true);

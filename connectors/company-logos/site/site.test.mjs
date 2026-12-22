@@ -13,13 +13,13 @@ import { portOf } from "../../../server/port-of.ts";
 
 let site = {};
 try {
-  site = await import("./index.mjs");
+  site = await import("./index.ts");
 } catch (e) {
   site = { importError: String(e?.message ?? e) };
 }
 let reader = {};
 try {
-  reader = await import("./lib/reader.mjs");
+  reader = await import("./lib/reader.ts");
 } catch (e) {
   reader = { importError: String(e?.message ?? e) };
 }
@@ -99,7 +99,7 @@ beforeEach(() => {
   pages = {};
   asked = [];
   dns = {};
-  assert.equal(typeof site.makeSite, "function", `index.mjs exports makeSite: ${site.importError ?? "missing"}`);
+  assert.equal(typeof site.makeSite, "function", `index.ts exports makeSite: ${site.importError ?? "missing"}`);
   c = site.makeSite({ get: stubGet, lookup: fakeLookup });
 });
 

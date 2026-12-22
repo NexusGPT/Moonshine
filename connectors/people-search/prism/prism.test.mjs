@@ -1,5 +1,5 @@
 /* The prism people-search connector on its recorded replies (recorded/, invented data written by hand in the service's shape)
-   and on a stand-in on 127.0.0.1 (recorded/stand-in.mjs, port 0). Nothing leaves this machine: any other address throws.
+   and on a stand-in on 127.0.0.1 (recorded/stand-in.ts, port 0). Nothing leaves this machine: any other address throws.
    Run: node --test connectors/people-search/prism/prism.test.mjs */
 
 import { test, after } from "node:test";
@@ -16,9 +16,9 @@ import create, {
   EXCLUDE_MAX,
   BASE,
   SEARCH_TIMEOUT_MS
-} from "./index.mjs";
-import { photoOf } from "./lib/person.mjs";
-import { startStandIn } from "./recorded/stand-in.mjs";
+} from "./index.ts";
+import { photoOf } from "./lib/person.ts";
+import { startStandIn } from "./recorded/stand-in.ts";
 import { cardOf, STATE_WORDS } from "../../../server/app/usecases/connections/connector-keys.ts";
 
 {

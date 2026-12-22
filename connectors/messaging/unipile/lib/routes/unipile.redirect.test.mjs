@@ -11,7 +11,7 @@ import { portOf } from "../../../../../server/port-of.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const { ApiError } = await import(pathToFileURL(path.join(here, "../../../../../server/app/router.ts")).href);
-const U = await import(pathToFileURL(path.join(here, "unipile.mjs")).href);
+const U = await import(pathToFileURL(path.join(here, "unipile.ts")).href);
 const ENV = [U.BASE_VAR, U.KEY_FILE_VAR, U.KEY_VAR, U.REDIRECT_VAR];
 const saved = {},
   bodies = [];

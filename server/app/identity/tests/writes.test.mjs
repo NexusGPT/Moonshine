@@ -19,7 +19,7 @@ import { createDatabase } from "../../db/index.ts";
 import { useSignIn } from "../signin.ts";
 import { createRequestHandler } from "../gate.ts";
 import { invitationCheck } from "../invitations.ts";
-import createLocal from "../../../../connectors/sign-in/local/index.mjs";
+import createLocal from "../../../../connectors/sign-in/local/index.ts";
 import { portOf } from "../../../port-of.ts";
 const pg = createRequire(import.meta.url)("pg");
 const HERE = path.dirname(fileURLToPath(import.meta.url));

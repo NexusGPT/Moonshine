@@ -84,7 +84,7 @@ export async function requestSignIn(
     unipile: Pick<UnipilePort, never> & {
       requestSignInLink: (
         input: Parameters<
-          typeof import("../../../../connectors/messaging/unipile/lib/hosted-link.mjs").requestSignInLink
+          typeof import("../../../../connectors/messaging/unipile/lib/hosted-link.ts").requestSignInLink
         >[0],
         env: NodeJS.Dict<string>
       ) => Promise<{ url: string; expiresAt: string; product: string; kind: "create" | "reconnect" }>;

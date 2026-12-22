@@ -218,7 +218,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     const form = /`([A-Z][A-Z0-9_]*)<NAME>`/.exec(st.guide);
     st.keyVar = form ? `${form[1]}TALMEREI` : "";
     expect(st.keyVar !== "", msg).toBe(true);
-    writeFileSync(path.join(folder, "index.mjs"), connectorSource(standInOf().url, false, st.keyVar));
+    writeFileSync(path.join(folder, "index.ts"), connectorSource(standInOf().url, false, st.keyVar));
     // the recorded replies, in the CRM's own shape and keyed by request, that the connector answers from when it has no key
     mkdirSync(path.join(folder, "recorded"), { recursive: true });
     writeFileSync(
@@ -230,7 +230,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       "const m=(await import(process.argv[1])).default; const c=typeof m==='function'?m({settings:{},env:process.env,db:null}):m; console.log(JSON.stringify(await c.listPeople({})))";
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== st.keyVar));
     const callsBefore = standInOf().calls().length;
-    const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.mjs")], {
+    const r = await runAsync("node", ["--input-type=module", "-e", script, path.join(folder, "index.ts")], {
       cwd: copy,
       env: { ...env, [st.keyVar]: KEY }
     });
@@ -281,7 +281,7 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
     // a second copy of the folder whose list function answers a wrong shape
     const wrong = path.join(copy, "connectors", "crm", "talmerei-wrong");
     cpSync(folder, wrong, { recursive: true });
-    writeFileSync(path.join(wrong, "index.mjs"), connectorSource(standInOf().url, true, st.keyVar));
+    writeFileSync(path.join(wrong, "index.ts"), connectorSource(standInOf().url, true, st.keyVar));
     const bad = await run(copy, command.replace(/talmerei/g, "talmerei-wrong"), { [st.keyVar]: KEY });
     expect(bad.out, msg).toMatch(/FAIL[^\n]*listPeople/);
     expect(bad.code, msg).not.toBe(0);

@@ -5,7 +5,7 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { scratch, runNode, BACKFILL, pdlRecord, renidlyRow } from "./_harness.ts";
 import { mapPerson } from "../routes/v3/people-search.ts";
-import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.mjs";
+import { mapSearchRow } from "../../../connectors/people-search/renidly/lib/map.ts";
 
 let S;
 const RUNS = 20,

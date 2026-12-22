@@ -1,4 +1,4 @@
-/* The "smtp" e-mail connector against the stand-in mail server of this machine (stand-in.mjs): every connection the tests
+/* The "smtp" e-mail connector against the stand-in mail server of this machine (stand-in.ts): every connection the tests
    open goes through a guard that refuses any host but 127.0.0.1, so a test pointed at another host fails.
    Run: node --test connectors/email/smtp/smtp.test.mjs */
 import { test, before, after } from "node:test";
@@ -7,11 +7,11 @@ import net from "node:net";
 import tls from "node:tls";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import create from "./index.mjs";
-import { startStandIn } from "./stand-in.mjs";
+import create from "./index.ts";
+import { startStandIn } from "./stand-in.ts";
 import { runContract } from "../../../server/connectors/contract-tests/run.ts";
 import contract from "../../../server/connectors/contracts/email.ts";
-import { mountWindow } from "../../typing-suggestions/window-harness.mjs";
+import { mountWindow } from "../../typing-suggestions/window-harness.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PASSWORD = "invented-mail-password";
