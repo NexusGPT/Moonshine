@@ -121,7 +121,7 @@ test("boots with DATABASE_URL unset and reports the database not configured", as
 test("with DATABASE_URL set, GET /api/health runs one statement and answers the database time", async () => {
   assert.ok(process.env.DATABASE_URL, "DATABASE_URL is not set: this check needs the test database (no URL = red)");
   const since = Date.now();
-  const s = boot({ DATABASE_URL: process.env.DATABASE_URL, MOONSHINE_LISTEN: undefined });
+  const s = boot({ DATABASE_URL: process.env.DATABASE_URL, MOONSHINE_LISTEN: undefined, MOONSHINE_SQL_LOG: "1" });
   try {
     await s.ready;
     assert.equal((await (await fetch(`${BASE}/api/healthz`)).json()).database, "configured");
