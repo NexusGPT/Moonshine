@@ -25,6 +25,7 @@ import { wireCrmAtBoot, crmMode } from "../src/contracts/crm-connector.mjs";
 import { prepareTables } from "./app/crm-copy/schema.mjs";
 import { loadSettings, settingsFile, SettingsError } from "./settings/load.mjs";
 import { currentConnectors, connectWindowFile } from "./connectors/registry.mjs";
+import { applyChoices } from "./app/usecases/connections/connector-choice.mjs";
 import { ConnectorLoadError } from "./connectors/errors.mjs";
 import { up as applyDatabaseSteps, MigrationError } from "./app/migrations/runner.mjs";
 import { useSignIn } from "./app/identity/signin.mjs";
@@ -62,6 +63,8 @@ let settings, connectors;
 const MAY_JOIN = invitationCheck(appDb, { announce: false });
 try {
   settings = loadSettings();
+  // The services picked on Connections win over the file's; --check speaks of the file alone.
+  if (!CHECK_ONLY) await applyChoices(settings, appDb.configured ? appDb : null);
   // The invitation check of the local sign-in (server/app/identity/invitations.mjs): a pending member row of the e-mail.
   // The connectors share the app's pool (the timer keeps its lease in app_state through it).
   connectors = await currentConnectors(settings, { mayJoin: MAY_JOIN, db: appDb.configured ? appDb : null });

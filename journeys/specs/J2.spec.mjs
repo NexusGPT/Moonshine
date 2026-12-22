@@ -364,8 +364,10 @@ test("J2: run it on my agency's CRM", async ({ page, app, ids, repoCopy }) => {
       (await Promise.all(bodies)).some(b => b.includes(KEY)),
       msg
     ).toBe(false);
-    for (const word of st.productWords)
-      expect(((await card.textContent()) ?? "").toLowerCase(), msg).not.toContain(word);
+    // the card's own words; its list of services (select) names every connector of the installation, the example one too
+    const list = (await card.locator("select").textContent()) ?? "",
+      own = ((await card.textContent()) ?? "").replace(list, "").toLowerCase();
+    for (const word of st.productWords) expect(own, msg).not.toContain(word);
     await page.reload();
     await expect(row, msg).toContainText(/connected/i);
     // each read of what the clicks saved is repeated until it holds (expect.poll): the write may land a moment after the page moves on

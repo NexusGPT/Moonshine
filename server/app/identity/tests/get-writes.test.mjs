@@ -22,6 +22,7 @@ export const REVIEWED = new Map([
   ["GET /api/v3/boot", READ],
   ["GET /api/v3/boot/app", READ],
   ["GET /api/v3/connections", READ],
+  ["GET /api/v3/connections/choices", READ],
   // two booleans per member (network, e-mail connected), for a signed-in person; no key, no e-mail, no log; its only
   // statement that is no read makes the state table when it is absent
   ["GET /api/v3/connections/team-accounts", HOUSEKEEPING_DDL],

@@ -36,6 +36,7 @@ export const KEY_MAX = 512;
 export const FN = /^[a-z0-9-]{1,40}$/;
 
 export class ConnectionRefusal extends Error {
+  /** @param {string} code @param {string} message @param {string | null} [field] */
   constructor(code, message, field = null) {
     super(message);
     this.code = code;

@@ -20,7 +20,7 @@ const LOC = {
   },
   connectorsLine: {
     sel: ".o01cx-head:has(h3) p",
-    src: "public/app/ui/screen-connections.js:1171 (the head: N connectors, as named in the settings file)",
+    src: "public/app/ui/screen-connections.js:1171 (the head: N connectors)",
     screen: "o01-connections",
     pre: []
   },
@@ -239,7 +239,7 @@ test("J17: Connect my accounts and repair one that stopped", async ({ page, app,
     await expect(at(page, "tiles"), MSG).not.toHaveCount(0);
     // the head counts the connectors of the settings file, and the strip has one tile for each
     const line = (await at(page, "connectorsLine").textContent()) ?? "";
-    expect(line, `${MSG} (the head counts the connectors)`).toMatch(/^\d+ connectors?, as named in the settings file/);
+    expect(line, `${MSG} (the head counts the connectors)`).toMatch(/^\d+ connectors?/);
     await expect(at(page, "tiles"), `${MSG} (one tile per connector)`).toHaveCount(Number.parseInt(line, 10));
     await expect(
       saysConnected("messaging"),

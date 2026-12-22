@@ -27,7 +27,7 @@ import { connectorDir } from "../settings/load.mjs";
 import { journaled } from "../app/test-hooks/hooks.mjs";
 import { typedKeyOf, envName } from "../app/usecases/connections/connector-keys.mjs";
 
-export const contractOf = async kind => (await import(`./contracts/${kind}.mjs`)).default;
+export const contractOf = async (/** @type {string} */ kind) => (await import(`./contracts/${kind}.mjs`)).default;
 
 export async function loadConnector(kind, name, deps = {}) {
   if (!KINDS.includes(kind))
@@ -105,6 +105,7 @@ export function connectWindowFile(connectors, urlPath) {
   return existsSync(file) ? file : null;
 }
 
+/** @typedef {{ kind: string, name: string, dir: string, label: string, connector: unknown }} Loaded */
 let loaded = null,
   loadedWith = null;
 /** The connectors of the settings of this process, loaded once. */
@@ -118,6 +119,29 @@ export async function currentConnectors(settings, deps = {}) {
   }
   return loaded;
 }
+/** A connector loaded beside the ones in use: { loaded, label } or, when it does not load, { problem } in one line. It
+    gets what the connectors of this process got (the invitation check, the environment), with the deps given on top.
+    @param {string} kind @param {string} name @param {Record<string, unknown>} [deps]
+    @returns {Promise<{ loaded?: Loaded, label?: string, problem?: string }>} */
+export async function tryConnector(kind, name, deps = {}) {
+  try {
+    const c = await loadConnector(kind, name, { ...(loadedWith || {}), ...deps });
+    return { loaded: c, label: c.label };
+  } catch (e) {
+    return { problem: String(e instanceof Error ? e.message : e).split("\n")[0] };
+  }
+}
+/** Puts a loaded connector in the place of its kind, for every caller of this process from its next call on. @param {Loaded} c */
+export async function useConnector(c) {
+  const map = loaded ? await loaded : null;
+  if (map) map[c.kind] = c;
+}
+/** The connector in use of a kind when it is the one named (it holds the key typed on Connections), else null.
+    @param {string} kind @param {string} name */
+export async function inUse(kind, name) {
+  const c = loaded ? (await loaded)[kind] : null;
+  return c?.name === name ? c : null;
+}
 /** Tests only. */
 export const forgetConnectors = () => {
   loaded = null;
@@ -126,7 +150,8 @@ export const forgetConnectors = () => {
 
 /** A key typed on Connections and accepted by the connector's Test: the connector of that kind is made again with it, and put in
     place in the map given (or the map of this process), so every function sees the key from the next call on. A connector that
-    does not load again stays as it was (one line in the log, never the key). */
+    does not load again stays as it was (one line in the log, never the key).
+    @param {string} kind @param {string} name @param {{ key?: string | null, connectors?: Record<string, Loaded> | null }} [with_] */
 export async function reloadConnector(kind, name, { key, connectors = null } = {}) {
   const map = connectors || (loaded ? await loaded : null);
   if (!map || !map[kind] || map[kind].name !== name) return null;
