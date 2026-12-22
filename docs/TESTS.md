@@ -3,12 +3,12 @@ _vendor-live/drive-renidly-full.mjs | dropped: needs a vendor key and the vendor
 _vendor-live/drive-renidly-info.mjs | dropped: needs a vendor key and the vendor's live service; the lane people-search-renidly carries it as a live check
 _vendor-live/drive-renidly-run.mjs | dropped: needs a vendor key and the vendor's live service; the lane people-search-renidly carries it as a live check
 check-copy-client.mjs | green
-check-decide-level.mjs | dropped: moved to public/app/ui/decide-level.test.mjs, which the checks run
-check-decide-page.mjs | green
-check-decide-r2.mjs | dropped: moved to public/app/ui/decide-r2.test.mjs, which the checks run
-check-decide-short.mjs | dropped: moved to public/app/ui/decide-short.test.mjs, which the checks run
-check-decide-year.mjs | dropped: moved to public/app/ui/decide-year.test.mjs, which the checks run
-check-decide.mjs | dropped: moved to public/app/ui/decide.test.mjs, which the checks run
+check-decide-level.mjs | dropped: the word rules are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+check-decide-page.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+check-decide-r2.mjs | dropped: the word rules are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+check-decide-short.mjs | dropped: the word rules are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+check-decide-year.mjs | dropped: the word rules are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+check-decide.mjs | dropped: the word rules are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 check-full-through.mjs | green
 check-gate-note.mjs | dropped: the gate note of the full profile is not in Moonshine (no data-sr-gate in public/app/ui; a person who fails a must-have shows the ring tip "Out of the list: fails a must-have" in the table), and the script feeds the answer of a named outside people search
 check-open-rule.mjs | green
@@ -34,8 +34,8 @@ drive-cost-line.mjs | dropped: it checks the credit lines of two named outside p
 drive-crit-add.mjs | green
 drive-crit-clear.mjs | green
 drive-crit-redraft.mjs | green
-drive-criteria-check.mjs | green
-drive-criteria.mjs | green
+drive-criteria-check.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
+drive-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-crm-write.mjs | green
 drive-dash-names.mjs | green
 drive-dash.mjs | dropped: checked by J19 step 1 (tiles and the Selected panel), J19 step 2 (split per need, expand), J19 step 3 (Escape), J19 step 4 (member row), J19 step 5 (week and source split), J19 step 6 (edit mode, resize, remove) and J19 step 7 (add Reply rate, kept after reload)
@@ -65,7 +65,7 @@ drive-need-6a.mjs | dropped: checked by J21 step 1 (the four tabs, an empty need
 drive-need-added-person.mjs | green
 drive-need-card.mjs | green
 drive-need-close.mjs | green
-drive-need-criteria.mjs | green
+drive-need-criteria.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-need-crm-fold.mjs | todo: drive-need-crm-fold
 drive-need-doc.mjs | dropped: checked by J21 step 2, J21 step 8, J21 step 9 and J21 step 10 (journeys/specs/J21.spec.mjs: the need document, its criteria with weights that total 100, signed notes, a file added and opened in the viewer, a recording block from the slash menu)
 drive-need-found.mjs | green
@@ -81,7 +81,7 @@ drive-need.mjs | dropped: checked by J7 step 4 (columns), J7 step 5 (funnel filt
 drive-needs-empty.mjs | green
 drive-needs-late-card.mjs | green
 drive-needs-requests.mjs | green
-drive-newneed-addwin.mjs | green
+drive-newneed-addwin.mjs | dropped: the word rules and their formula editor are gone; the AI reads each person (public/app/ui/verdicts.test.mjs, J12)
 drive-newneed-autoread.mjs | green
 drive-newneed-calib.mjs | dropped: checked by J6 step 5 (the choices at the end of a new need, Calibrate later), J1 step 6 (Calibrate later), and J13 step 1 to J13 step 3 (journeys/specs/J13.spec.mjs: two profiles side by side, the current assessment behind its switch, the pick and its reasons, the weights that move with no AI, What Moonshine learned and Use these weights, the choices kept in the need); its other steps measure a dock layout of the seed (640 px, rows under the dock) and ban the word CRM that the screens now say
 drive-newneed-jdbox.mjs | green

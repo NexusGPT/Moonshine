@@ -26,8 +26,7 @@ export let O01REASON;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
-    "use strict";
+  (() => {
     const ST = () => AppStore,
       OFF = () => !ST() || ST().off,
       PER = 50;
@@ -222,7 +221,7 @@ export function start() {
                   name: c.name,
                   kind: c.must ? "must" : "nice",
                   text: c.def || "",
-                  levels: (c.scale || []).map(l => ({ s: l[0], t: String(l[1] || "") }))
+                  levels: []
                 }))
               },
               reasons: list.map(c => ({
@@ -416,37 +415,13 @@ export function start() {
         } else if (t) {
           const c = m.crit.find(k => k.id === t.id);
           if (c) {
-            const lv =
-              Number.isInteger(+t.level) &&
-              t.level !== null &&
-              +t.level >= 1 &&
-              +t.level <= 10 &&
-              Array.isArray(c.scale)
-                ? +t.level
-                : null;
-            /* the levels of a criterion are model.crit[i].scale = [[n, text, example], ...]; a text for level n joins that level's text (a new level is inserted in order); no level: the description */
-            if (lv != null) {
-              const row = c.scale.find(l => +l[0] === lv);
-              if (row) row[1] = `${row[1] || ""} ${t.add || ""}`.trim();
-              else {
-                c.scale.push([lv, String(t.add || ""), ""]);
-                c.scale.sort((a, b) => a[0] - b[0]);
-              }
-              if (Array.isArray(c.lv)) {
-                const r2 = c.lv.find(l => l.n === lv);
-                if (r2) r2.t = `${r2.t || ""} ${t.add || ""}`.trim();
-                else {
-                  c.lv.push({ n: lv, t: String(t.add || "") });
-                  c.lv.sort((a, b) => a.n - b.n);
-                }
-              }
-            } else c.def = `${c.def || ""} ${t.add || ""}`.trim();
+            c.def = `${c.def || ""} ${t.add || ""}`.trim();
             x.save("model");
             if (!OFF()) x.save("data");
           }
         } else if (a && typeof x.addCrit === "function") {
           x.addCrit([
-            { name: a.name, source: String(a.text || "").trim() || a.name, must: false, parts: [] }
+            { name: a.name, source: String(a.text || "").trim() || a.name, must: false }
           ]); /* addCrit keeps `source` as the description of the new criterion: it starts with the proposal's text */
         }
         any = true;

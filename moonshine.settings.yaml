@@ -59,11 +59,8 @@ ai_steps:
   check-keywords: { runner: canned }
   judge-profile: { runner: canned }
   write-message: { runner: canned }
-  judge-criterion: { runner: canned }
   read-search: { runner: canned }
   write-reasons: { runner: canned }
-  write-rule: { runner: canned }
-  check-rule: { runner: canned }
   read-reply: { runner: canned }
   fit-application: { runner: canned }
 

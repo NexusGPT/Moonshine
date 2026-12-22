@@ -213,14 +213,14 @@ export function start() {
             !(spec.hidden && spec.hidden(p, f))
         );
         if (st && st.count) return r; /* a view's count needs the people, not their order */
-        /* 4 Dec 14:45: spec.last = { col, is(p) }: when the first sort level is that column, the rows where is(p) go after the others */
+        /* 4 Dec 14:45: spec.last = { col, is(p) }: when the first sort level is that column, the rows where is(p) go after the others (a number: the higher, the later) */
         r.sort((a, b) => {
           if (spec.always) {
             const y = (spec.always(a) ? 1 : 0) - (spec.always(b) ? 1 : 0);
             if (y) return y;
           }
           if (spec.last && srt.length && srt[0].k === spec.last.col) {
-            const x = (spec.last.is(a) ? 1 : 0) - (spec.last.is(b) ? 1 : 0);
+            const x = Number(spec.last.is(a)) - Number(spec.last.is(b));
             if (x) return x;
           }
           for (const s of srt) {

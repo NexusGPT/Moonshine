@@ -152,7 +152,7 @@ Every kind also has an invented test connector, `fixture`, in `server/connectors
 
 ### The AI steps
 
-Twelve folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`, its two formats `ai-steps/<step>/input.schema.json` and `ai-steps/<step>/output.schema.json`, and its cases in `ai-steps/<step>/cases/`.
+Nine folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`, its two formats `ai-steps/<step>/input.schema.json` and `ai-steps/<step>/output.schema.json`, and its cases in `ai-steps/<step>/cases/`.
 
 | Step | What goes in | What comes out |
 |---|---|---|
@@ -160,12 +160,9 @@ Twelve folders in `ai-steps/`. Each holds its prompt `ai-steps/<step>/prompt.md`
 | `write-keywords` | a job title and text | the first people search: place, languages, keyword groups, companies, schools, years |
 | `check-keywords` | a job text and the terms of a search | keep or drop for each term, with one reason |
 | `judge-profile` | one profile, as lines, and the criteria of a need | a status for each criterion with the line behind it, traits, factor marks, a reason line |
-| `judge-criterion` | one profile and one question | yes or no, and a level from 1 to 10 |
 | `write-message` | a base text, the person's public facts, the channel, the language | the message and, for a mail, its subject |
 | `read-search` | a search sentence as typed | the search criteria, what is set aside, what to evaluate |
 | `write-reasons` | the reasons recruiters gave on their choices for one need | at most three additions to criteria and three new criteria |
-| `write-rule` | a recruiter's criterion text | proposed rules in the rule engine's grammar, and what no rule can show |
-| `check-rule` | a recruiter's criterion text | invented test profiles a correct rule must pass and must reject |
 | `read-reply` | a reply to a message, its thread, the open needs | the kind of reply, the need it concerns, the next step, the language |
 | `fit-application` | an applicant's CV lines and the open needs | the one need it fits, with a mark on each criterion |
 

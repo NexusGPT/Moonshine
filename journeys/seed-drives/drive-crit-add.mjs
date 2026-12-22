@@ -277,10 +277,10 @@ const ADDS = [
   ["A scored criterion", "found", "Invented rail experience"]
 ];
 const LIBS = ["Stakeholder management", "Analytical", "Rigour"];
-const winAdd = async (p, kind, name) => {
+const winAdd = async (p, name) => {
   await clk(p, "#view [data-s-addwin] >> nth=0");
   await p.waitForTimeout(400);
-  await clk(p, `#view [data-cr-win] [data-tpl="${kind}"]`);
+  await clk(p, `#view [data-cr-win] [data-owntop]`);
   await p.waitForTimeout(400);
   await p.fill('#view [data-cr-win] [data-in="name"]', name);
   await clk(p, '#view [data-cr-win] [data-a="save"]');
@@ -418,7 +418,7 @@ for (const mode of MODES)
         await p.focus("#view [data-s-addwin] >> nth=0");
         await p.keyboard.press("Enter");
         await p.waitForTimeout(500);
-        await p.focus('#view [data-cr-win] [data-tpl="flag"]');
+        await p.focus("#view [data-cr-win] [data-owntop]");
         await p.keyboard.press("Enter");
         await p.waitForTimeout(500);
         await p.keyboard.press("ControlOrMeta+A");
@@ -440,7 +440,7 @@ for (const mode of MODES)
         await p.focus("#view [data-s-addwin] >> nth=0");
         await p.keyboard.press("Space");
         await p.waitForTimeout(500);
-        await p.focus('#view [data-cr-win] [data-tpl="found"]');
+        await p.focus("#view [data-cr-win] [data-owntop]");
         await p.keyboard.press("Space");
         await p.waitForTimeout(500);
         await p.focus('#view [data-cr-win] [data-a="save"]');
@@ -471,7 +471,7 @@ for (const mode of MODES)
         { held: st.hold.length, adds: z.adds }
       );
       if (W === 1440) await shot(p, `real-09-draft-running`);
-      await winAdd(p, "flag", "Invented added while drafting");
+      await winAdd(p, "Invented added while drafting");
       const a = await blk(p);
       say(
         a.rows.length === 1,
@@ -501,7 +501,7 @@ for (const mode of MODES)
         },
         p = await open(mode, sz, st);
       await toCrit(p, mode, "request");
-      await winAdd(p, "found", "Invented hand criterion");
+      await winAdd(p, "Invented hand criterion");
       st.hold.splice(0).forEach(f => f());
       await p.waitForTimeout(1800);
       const e = await blk(p),
@@ -565,7 +565,7 @@ for (const mode of MODES)
         `F2 ${tag}: "Draft from the text" asks again; refused again, still 0`,
         { calls: st.ai.length, rows: r.rows.length }
       );
-      await winAdd(p, "found", "Invented after refusal");
+      await winAdd(p, "Invented after refusal");
       const a = await blk(p);
       say(
         a.rows.length === 1 && a.rows[0].name === "Invented after refusal" && a.rows[0].inView,

@@ -6,7 +6,6 @@
 import { AppStore } from "./store.js";
 import { APPBRAND, APPSERVICE } from "./words.js";
 import { AiSampleLine } from "./ai-sample-line.js";
-import { AppDecide } from "./decide.js";
 import { O01LOGO, O01ME, O01X } from "./data.js";
 import { O01WW } from "./writer-wait.js";
 import { O01READOF, O01SHEET } from "./screen.js";
@@ -23,7 +22,7 @@ export let O01NNADDKEY, O01NNASK, O01NNCAL, O01NNCALGO, O01NNREQTEXT;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     const reg = (id, def) => {
       (shared.SCREENS = shared.SCREENS || {})[id] = { states: [["loaded", "Loaded"]], ...def };
     };
@@ -511,10 +510,6 @@ export function start() {
               importance: c.priority,
               source: c.def || c.name,
               must: !!c.must,
-              parts: c.rule && Array.isArray(c.rule.parts) ? JSON.parse(JSON.stringify(c.rule.parts)) : [],
-              ...(c.rule
-                ? { gate: c.rule.gate, mix: c.rule.mix, rules: JSON.parse(JSON.stringify(c.rule.rules || [])) }
-                : {}),
               ...(c.drafted ? { drafted: true, what: c.what || "", quote: c.quote || "", origin: c.origin } : {})
             }))
           ),
@@ -522,13 +517,7 @@ export function start() {
         added.forEach((c, j) => {
           const o = S.ac[j];
           if (o && !o.must && S.w[o.id] != null) M.S.w[c.id] = S.w[o.id];
-          if (o && Array.isArray(o.lv) && o.lv.length) {
-            c.lv = o.lv.map(l => ({ n: l.n, t: l.t }));
-            const sa = X.spec && Array.isArray(X.spec._add) ? X.spec._add.find(x => x.id === c.id) : null;
-            if (sa) sa.lv = c.lv.map(l => ({ ...l }));
-          }
         });
-        if (X.spec && S.ac.some(c => Array.isArray(c.lv))) X.save("spec");
         M.S.from = "hand";
         X.save("model");
         M.apply();
@@ -1137,8 +1126,8 @@ export function start() {
       });
       norm();
     }
-    /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js O01CRPOP), shared. A criterion it adds
-     carries its rule (how Moonshine checks it, its scale from 0 to 10, or the least to pass), which create() hands to X.addCrit: the created need has it. */
+    /* addwin (design 02 "The add window"): the need page's add window (screen-criteria.js O01CRPOP), shared; create()
+     hands what it adds to X.addCrit. */
     function winHost(K) {
       return {
         redraw: () => again(K),
@@ -1156,9 +1145,7 @@ export function start() {
             type: must ? "Must-have" : "Scored",
             ic: must ? "shield-check" : "gauge",
             def: o.desc || nm,
-            isNew: true,
-            rule: { parts: o.parts, gate: o.gate, mix: o.mix, rules: o.rules },
-            lv: Array.isArray(o.lv) ? o.lv : undefined
+            isNew: true
           });
           if (!must) {
             S.w[id] = 0;
@@ -1395,7 +1382,7 @@ export function start() {
         real = !XR && S.jd === reqText(K, 0);
       S.sc = SCIDS.map(id => {
         const g = X.groups.find(x => x.id === id) || { l: id, ic: "circle", inc: [], exc: [], sug: [] };
-        let inc = real || id === "rules" ? [...g.inc] : [],
+        const inc = real || id === "rules" ? [...g.inc] : [],
           exc = real || id === "rules" ? [...g.exc] : [];
         return {
           id,
@@ -1413,7 +1400,7 @@ export function start() {
     const count = () => {
       let f = 1;
       (S.sc || []).forEach(g => {
-        f *= Math.pow(1.08, g.inc.length - g.b) * Math.pow(0.93, g.exc.length - g.be);
+        f *= 1.08 ** (g.inc.length - g.b) * 0.93 ** (g.exc.length - g.be);
       });
       return Math.max(40, Math.round((1240 * f) / 10) * 10);
     };
@@ -3144,33 +3131,19 @@ export function start() {
           ? `<small data-tip="${K.esc(c.def)}">${K.esc(c.def)}</small>`
           : `${c.what ? `<small class="o01cc-what" data-o01cc-what data-tip="${K.esc(c.what)}">${K.esc(c.what)}</small>` : ""}${c.origin === "assumed" ? `<span class="o01cc-src" data-o01cc-src>Suggested by ${K.esc(APPBRAND.name)}, not in the text</span>` : c.quote ? `<span class="o01cc-src" data-o01cc-src data-tip="${K.esc(c.quote)}">From the job text: "${K.esc(c.quote)}"</span>` : `<span class="o01cc-src" data-o01cc-src>From the job text</span>`}`;
       const mrow = c =>
-        `<div class="o01nn-ar must" data-s-row="${c.id}"><span class="tile sm t-ink">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span><span class="pill t-ink">${K.ic("shield-check")}Yes or no</span><button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a scored criterion">${K.ic("gauge")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what " + K.esc(APPBRAND.name) + " checks, kind, scale"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
+        `<div class="o01nn-ar must" data-s-row="${c.id}"><span class="tile sm t-ink">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span><span class="pill t-ink">${K.ic("shield-check")}Yes or no</span><button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a scored criterion">${K.ic("gauge")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
       const lib = c =>
         S.libNote === c.id
           ? `<span class="o01nn-lib" data-s-libnote>Added as scored.<button class="btn xs" data-s-libmust="${c.id}">Make it a must-have</button></span>`
           : "";
       const body = c => {
         if (S.rowOpen !== c.id || !O01CRPOP) return "";
-        const CP = O01CRPOP;
-        if (!c.rule) c.rule = CP.rule(c.must);
-        const r = c.rule,
-          how = CP.how(r),
-          pt = r.parts[0];
-        if (!c.must && !Array.isArray(c.lv)) c.lv = CP.lv0(r);
-        const cl = pt ? CP.counts(pt) : "";
-        const scale = !pt
-          ? ""
-          : c.must
-            ? `<div class="o01nn-rs3" data-s-least><b>The least to pass</b><span>${K.esc(CP.least(pt))}</span></div>`
-            : `<div class="o01nn-rs3" data-s-rscale><b data-s-rscale-t>Scale from 0 to 10</b>${CP.levels(K, c)}${cl ? `<p class="o01nn-rpl" data-s-rplain>${K.esc(cl)}</p>` : ""}</div>`;
-        return `<div class="o01nn-rb" data-s-rbody="${c.id}"><label class="o01nn-rf"><span>Name</span><input data-s-rname value="${K.esc(c.name)}"></label><label class="o01nn-rf"><span>What ${K.esc(APPBRAND.name)} checks</span><textarea data-s-rdef rows="2">${K.esc(c.def || "")}</textarea></label>
-        <div class="o01nn-rf"><span>How ${K.esc(APPBRAND.name)} checks it</span><span class="pill t-soft" data-s-rhow>${K.ic(how[0])}${how[1]}</span></div>
-        <div class="o01nn-rf"><span>Kind</span><span class="o01seg"><button class="${c.must ? "on" : ""}" data-s-rkind="must">Must-have</button><button class="${c.must ? "" : "on"}" data-s-rkind="nice">Scored</button></span></div>
-        ${scale}</div>`;
+        return `<div class="o01nn-rb" data-s-rbody="${c.id}"><label class="o01nn-rf"><span>Name</span><input data-s-rname value="${K.esc(c.name)}"></label><label class="o01nn-rf"><span>What it means</span><textarea data-s-rdef rows="3">${K.esc(c.what || c.def || "")}</textarea></label>
+        <div class="o01nn-rf"><span>Kind</span><span class="o01seg"><button class="${c.must ? "on" : ""}" data-s-rkind="must">Must-have</button><button class="${c.must ? "" : "on"}" data-s-rkind="nice">Scored</button></span></div></div>`;
       };
       const srow =
         c => `<div class="o01nn-ar" data-s-row="${c.id}"><span class="tile sm ${c.type === "Intrinsic" ? "t-blue" : "t-soft"}">${K.ic(c.ic)}</span><span class="t"><b><span class="o01nn-ed" contenteditable="true" spellcheck="false" data-s-cname="${c.id}">${K.esc(c.name)}</span>${c.type === "Intrinsic" ? `<span class="pill t-info">Intrinsic</span>` : ""}${c.isNew ? `<span class="pill t-sky">New</span>` : ""}</b>${ccLines(c)}</span>
-      <label class="o01nn-wr" data-tip="Weight in the score"><input type="range" min="0" max="100" step="1" value="${S.w[c.id]}" data-s-w="${c.id}"><b class="num" data-s-wv="${c.id}">${S.w[c.id]}%</b></label>${lib(c)}<button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a must-have">${K.ic("shield-check")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what " + K.esc(APPBRAND.name) + " checks, kind, scale"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
+      <label class="o01nn-wr" data-tip="Weight in the score"><input type="range" min="0" max="100" step="1" value="${S.w[c.id]}" data-s-w="${c.id}"><b class="num" data-s-wv="${c.id}">${S.w[c.id]}%</b></label>${lib(c)}<button class="o01nn-x" data-s-ctype="${c.id}" data-tip="Make it a must-have">${K.ic("shield-check")}</button><button class="o01nn-x" data-s-crm="${c.id}" data-tip="Remove">${K.ic("x")}</button><button class="o01nn-x" data-s-ropen="${c.id}" data-tip="${S.rowOpen === c.id ? "Fold" : "Open: name, what it means, kind"}" aria-expanded="${S.rowOpen === c.id}">${K.ic(S.rowOpen === c.id ? "chevron-up" : "chevron-down")}</button></div>${body(c)}`;
       const have = new Set(S.ac.map(c => c.name));
       return `${window.NeedClarification.card(K, S)}${useNew ? searchCard(K, X, `<div class="mh"><h3>Search criteria</h3><span class="chip sm">No weight</span><span class="chip sm">${K.ic("search")}${APPSERVICE.searchHead} filters</span><span class="sp"></span>${cntHtml(K, X)}</div>`) : ""}<div class="o01nn-body">
       <div class="o01nn-col">
@@ -3200,9 +3173,9 @@ export function start() {
           ${S.wline ? `<p class="o01nn-none muted" data-s-wline>${K.ic("scale")}${K.esc(S.wline)}</p>` : ""}
           ${S.ac.length ? "" : `<p class="o01nn-none muted" data-s-nocrit>${K.ic(S.ai === "busy" ? "loader" : "list-plus")}${S.ai === "busy" ? K.esc(APPBRAND.name) + " reads the text of the request" : S.ai === "fail" ? ("No criterion drafted yet: " + K.esc(APPBRAND.name) + " could not read the text now. Add criteria, or draft them again from the job text.") : (K.esc(APPBRAND.name) + " scores every person on these. Must-haves are a yes or a no; scored criteria count with a weight. Add criteria, or draft them from the job text.")}${S.ai !== "busy" ? `<span class="o01nn-emb"><button class="btn pri" data-s-addwin>${K.ic("plus")}Add criteria</button>${S.jd.trim() ? `<button class="btn" data-s-read>${K.ic("sparkles")}Draft from the job text</button>` : ""}</span>` : ""}</p>`}
           ${staleTxt(X) ? `<p class="o01nn-none muted" data-s-txchg>${K.ic("file-diff")}The job text changed since ${K.esc(APPBRAND.name)} drafted these criteria.<button class="btn xs" data-s-redraft>${K.ic("sparkles")}Draft again from the text</button></p>` : ""}
-          <div class="o01nn-al"><div class="o01nn-ah"><span>Must-have, yes or no</span><span class="chip sm">${K.ic("shield")}A person leaves the results only on a sure no.</span></div>${musts.map(mrow).join("")}
-            <div class="o01nn-ah"><span>Scored from 0 to 10, with a weight</span><span class="sp"></span><b class="num ${wsum() === 100 ? "" : "bad"}" data-s-wsum>${wsum()}%</b></div>${sc.map(srow).join("")}</div>
-          <p class="o01nn-lgd" data-s-legend>${K.ic("info")}<span><b>Counted from the profile</b>: ${K.esc(APPBRAND.name)} counts it on the profile (years, words, a place), no AI. <b>Judged from the CV text</b>: the decision model reads the CV and answers your question. You set the weight; a new scored criterion comes in at 15 and the others shrink so the sum stays 100.</span></p></section>
+          <div class="o01nn-al"><div class="o01nn-ah"><span>Must-have, yes or no</span><span class="chip sm">${K.ic("shield")}A person who fails one is ranked below everyone who passes.</span></div>${musts.map(mrow).join("")}
+            <div class="o01nn-ah"><span>Scored, with a weight</span><span class="sp"></span><b class="num ${wsum() === 100 ? "" : "bad"}" data-s-wsum>${wsum()}%</b></div>${sc.map(srow).join("")}</div>
+          <p class="o01nn-lgd" data-s-legend>${K.ic("info")}<span>The AI reads each person against these words and quotes the line of the profile it relies on. You set the weight; a new scored criterion comes in at 15 and the others shrink so the sum stays 100.</span></p></section>
       </div>
       <aside class="o01nn-col">
         <section class="card o01nn-c o01nn-in" style="--i:2"><div class="o01nn-src ${src.k}"><span class="tile sm ${src.k === "none" ? "t-soft" : "t-sky"}">${K.ic(src.ic)}</span><span class="t"><b>${K.esc(src.t)}</b><small>${K.esc(src.s)}</small></span></div>
@@ -3211,9 +3184,9 @@ export function start() {
           ${src.k === "hand" ? `<button class="btn sm o01nn-rs" data-s-wreset>${K.ic("rotate-ccw")}Back to the weights of ${S.team && TW[S.team] ? "the team" : S.client || "the start"}</button>` : ""}
           <div class="o01nn-next">${K.ic("scale")}<span>${src.k === "none" ? "No weights to start from. Set them in Calibration." : "Check them in Calibration."}</span></div></section>
         <section class="card o01nn-c o01nn-in o01nn-how" style="--i:3"><div class="o01lab">How a person is scored</div>
-          <div class="o01nn-hw"><span class="tile sm t-ink">${K.ic("shield-check")}</span><span>Each must-have: yes or no, with how sure ${K.esc(APPBRAND.name)} is</span></div>
-          <div class="o01nn-hw"><span class="tile sm t-soft">${K.ic("gauge")}</span><span>Each scored criterion: a value from 0 to 10, times how sure, times its weight</span></div>
-          <div class="o01nn-hw"><span class="tile sm t-sky">${K.ic("sigma")}</span><span>The sum gives a score out of 100</span></div></section>
+          <div class="o01nn-hw"><span class="tile sm t-ink">${K.ic("shield-check")}</span><span>The AI reads each person on each criterion: met, likely, not stated or not met</span></div>
+          <div class="o01nn-hw"><span class="tile sm t-soft">${K.ic("gauge")}</span><span>Each scored criterion counts with its weight</span></div>
+          <div class="o01nn-hw"><span class="tile sm t-sky">${K.ic("sigma")}</span><span>The sum gives a score out of 100. A failed must-have ranks a person last</span></div></section>
       </aside></div>`;
     }
 
@@ -3221,9 +3194,8 @@ export function start() {
      K1/K10 entering the step asks the firm's own database for the best matches of THIS need (POST /api/v3/copy/match, frozen contract; building:
      asked again after retryAfterMs, at most 30 times), then each person's record and CV together (GET copy/person, copy/person/cv). Sample mode: the
      page's sample people, as the round of screen-criteria.js uses them, no call.
-     K8 the pairs and the weights are the engine's (calib-engine.js through calib-dock.js). A person is scored by the page's decision model
-     (decide.js, each criterion's rule as data.js gives it: model.ruleOf) on the profile fields only: never a birth date, an age, a gender or a picture.
-     A part that needs an AI reading is not judged (no call).
+     K8 the pairs and the weights are the engine's (calib-engine.js through calib-dock.js). No AI reads a person before
+     the need exists, so the profiles carry no score here: the answers teach the weights.
      K9 the picks (pair ids and pick) are S.pick and the weights S.w: both are in the form's draft (KEEP), so Back, a reload and the stepper keep them. */
     const CL = {
       key: null,
@@ -3234,7 +3206,6 @@ export function start() {
       total: 0,
       tries: 0,
       wide: false,
-      rd: new Map(),
       prev: null,
       dl: 0,
       slide: false,
@@ -3360,30 +3331,6 @@ export function start() {
         }
       };
     }
-    /* a criterion of the form read on one person: the rule the page's model gives it (data.js model.ruleOf), run by decide.js with no AI reading */
-    function calRead(X, p, c) {
-      const k = p.cid + "|" + c.id + "|" + c.name + "|" + (c.must ? 1 : 0);
-      if (CL.rd.has(k)) return CL.rd.get(k);
-      const D = AppDecide,
-        m = X.model,
-        cc = { id: "nn-" + c.id, name: c.name, must: !!c.must };
-      let v = 0,
-        w = [];
-      try {
-        const rule = m && typeof m.ruleOf === "function" ? m.ruleOf(cc) : null;
-        if (D && rule) {
-          if (!p.P) p.P = D.profile(p.prof);
-          const r = D.crit({ ...rule, id: cc.id, type: c.must ? "must" : "nice" }, p.P, { readings: {} });
-          v = c.must ? (r.pass ? 10 : 1) : Math.max(0, Math.min(10, Math.round(r.score) || 0));
-          w = [...new Set((r.parts || []).filter(Boolean).flatMap(x => x.found || []))];
-        }
-      } catch (e) {
-        v = 0;
-      }
-      const o = { v, w };
-      CL.rd.set(k, o);
-      return o;
-    }
     function calPeople(K) {
       if (!XR) return [...K.P].sort((a, b) => b.score - a.score || K.idx(a) - K.idx(b)).map(p => calSample(K, p));
       return CL.wide ? CL.list : CL.list.filter(p => p.cv);
@@ -3405,7 +3352,6 @@ export function start() {
         list: [],
         total: 0,
         tries: 0,
-        rd: new Map(),
         pop: false,
         cv: null
       });
@@ -3569,25 +3515,9 @@ export function start() {
       return `${side}<section class="card o01nn-c o01nn-in o01cal-db" style="--i:3" data-cal-db><div class="o01lab">${XR ? "From your database" : "From the sample"}</div><div class="o01cal-dbl">${K.ic(XR ? "database" : "users")}<span>${db}</span><button class="lnk" data-cal-see aria-expanded="${CL.pop}">See them</button></div>${pop}</section>`;
     }
     /* The people are the step's people with
-     the readings of calRead (0 to 10 per scored criterion, yes or no per must-have, the words found); the save is the same: S.pick.list
-     ({ a, b, k }, k "A", "B", "same", or "cannot" which teaches nothing) and S.w (the engine's weights). */
-    function calPersons(X, ppl) {
-      const sc = calSc(),
-        mu = (S.ac || []).filter(c => c.must);
+     no reading (no AI reads a person before the need exists); the save is S.pick.list ({ a, b, k }, k "A", "B", "same", or "cannot" which teaches nothing) and S.w (the engine's weights). */
+    function calPersons(ppl) {
       return ppl.map(p => {
-        const proof = {},
-          scores = {},
-          musts = {};
-        sc.forEach(c => {
-          const r = calRead(X, p, c);
-          scores[c.id] = r.v;
-          proof[c.id] = r.w || [];
-        });
-        mu.forEach(c => {
-          const r = calRead(X, p, c);
-          musts[c.id] = r.v === 10;
-          proof[c.id] = r.w || [];
-        });
         return {
           id: p.cid,
           name: p.name,
@@ -3599,13 +3529,12 @@ export function start() {
           edu: p.edu,
           langs: p.langs,
           skills: p.skills,
-          scores,
-          musts,
-          proof
+          scores: {},
+          unread: true
         };
       });
     }
-    function calDock(K, X) {
+    function calDock(K) {
       const sc = calSc(),
         ppl = calPeople(K),
         R = calR(),
@@ -3622,7 +3551,7 @@ export function start() {
       CL.dockKey = key;
       CL.reviewState = R;
       CL.dock = O01CALDOCK.review({
-        people: calPersons(X, ppl),
+        people: calPersons(ppl),
         criteria: sc.map(c => ({ id: c.id, name: c.name, w0: tot > 0 ? +w0[c.id] || 0 : 1 })),
         musts: (S.ac || []).filter(c => c.must).map(c => ({ id: c.id, name: c.name })),
         reviews: R.reviews,
@@ -3720,7 +3649,7 @@ export function start() {
       CL.go = go;
       if (XR && S.ac.length && CL.key !== calKey() && !CL.busy) calStart(K, X);
       const h = root.querySelector("[data-cal-dock]");
-      if (h) calDock(K, X).mount(h);
+      if (h) calDock(K).mount(h);
       if (root.__cal) return;
       root.__cal = 1;
       root.addEventListener("click", e => {
@@ -4374,30 +4303,10 @@ export function start() {
                 openWin(K, X);
                 return;
               }
-              const lvb = e.target.closest("[data-s-rbody] [data-s-lvn], [data-s-rbody] [data-s-rmlv]");
-              if (lvb) {
-                e.stopPropagation();
-                const c = S.ac.find(x => x.id === lvb.closest("[data-s-rbody]").dataset.sRbody);
-                if (!c || !Array.isArray(c.lv)) return;
-                if (lvb.dataset.sLvn != null) {
-                  const n = +lvb.dataset.sLvn;
-                  if (!c.lv.some(l => l.n === n)) {
-                    c.lv.push({ n, t: "" });
-                    c.lv.sort((a, b) => a.n - b.n);
-                  }
-                } else {
-                  const k = +lvb.dataset.sRmlv,
-                    l = c.lv[k];
-                  if (l && l.n !== 0 && l.n !== 10) c.lv.splice(k, 1);
-                }
-                persist();
-                return again(K);
-              }
               const ro = e.target.closest("[data-s-ropen]");
               if (ro) {
                 e.stopPropagation();
                 S.rowOpen = S.rowOpen === ro.dataset.sRopen ? null : ro.dataset.sRopen;
-                S.rorder = "";
                 again(K);
                 const f = document.querySelector("#view [data-s-rname]");
                 if (f) f.focus();
@@ -4462,43 +4371,16 @@ export function start() {
               if (!rb) return;
               const c = S.ac.find(x => x.id === rb.dataset.sRbody);
               if (!c) return;
-              const t = e.target,
-                pt = c.rule && c.rule.parts[0];
+              const t = e.target;
               e.stopPropagation();
               if (c.drafted) S.dtouch = true;
-              if (t.dataset.sEd === "lv" && Array.isArray(c.lv)) {
-                const l = c.lv[+t.dataset.i];
-                if (l) l.t = t.textContent;
-                persist();
-                return;
-              }
               if (t.matches("[data-s-rname]")) {
                 c.name = t.value.trim() || c.name;
                 const nm = root.querySelector(`[data-s-cname="${c.id}"]`);
                 if (nm) nm.textContent = c.name;
-              } else if (t.matches("[data-s-rdef]")) c.def = t.value;
-              else if (t.matches("[data-s-rmin]") && pt) pt.min = Math.max(0, +t.value || 0);
-              else if (t.matches("[data-s-rlv]") && pt) {
-                const l = pt.levels.find(x => x.s === +t.dataset.sRlv);
-                if (l) l.t = t.value;
-              } else if (t.matches("[data-s-rstep]") && pt) {
-                const st = pt.steps[+t.dataset.sRstep],
-                  old = st.s;
-                st.s = Math.max(0, Math.min(10, Math.round(+t.value || 0)));
-                if (!CP.orderOk(pt)) {
-                  st.s = old;
-                  t.value = old;
-                  S.rorder = `Refused: the points go down as the ${pt.measure === "found" ? "count" : "years"} go down, so a lower step cannot give more points than a higher one.`;
-                } else S.rorder = "";
-              }
-              const pl = rb.querySelector("[data-s-rplain]"),
-                od = rb.querySelector("[data-s-rorder]"),
-                fx = rb.querySelector("[data-s-rfx]");
-              if (pl && pt) pl.innerHTML = CP.plain(pt);
-              if (od) od.textContent = S.rorder || "";
-              if (fx) {
-                fx.innerHTML = CP.fx(K, X, c.rule, c.must);
-                K.icons();
+              } else if (t.matches("[data-s-rdef]")) {
+                c.def = t.value;
+                if (c.drafted) c.what = t.value; /* the drafted sentence is what the need keeps */
               }
               persist();
             },

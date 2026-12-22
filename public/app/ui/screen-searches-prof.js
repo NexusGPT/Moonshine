@@ -12,7 +12,7 @@ export let O01RNPOP, O01SRP;
 
 /** What this file did when the page loaded: main.js calls it once, in the page's order. */
 export function start() {
-  (function () {
+  (() => {
     const str = v => (v == null ? "" : String(v).trim());
     const MONTHS = [
       "January",
@@ -220,7 +220,7 @@ export function start() {
         )
       ].join("");
       const match = h.scored
-        ? `<div class="o01sr-fsc">${h.ring(p, 46)}<span><small>out of 100${p.pdl ? " · computed, no AI" : ""}</small></span></div>${h.parts(p)}`
+        ? `<div class="o01sr-fsc">${h.ring(p, 46)}<span><small>out of 100</small></span></div>${h.parts(p)}`
         : `<div class="o01sr-mn"><span class="o01sr-ring0 lg" aria-hidden="true">${K.ic("scale")}</span><div><b>Not scored yet</b><small>The need has no confirmed assessment criteria.</small></div></div><button class="btn pri sm" data-sr-setcrit>${K.ic("sparkles")}Set the criteria</button>`;
       const fst = h.fs || S.fullState,
         rnp = p.vendor === "renidly",

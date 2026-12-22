@@ -10,8 +10,6 @@ import { bodyOf, objectOf } from "./_body.mjs";
 import { parseWith, Invalid } from "../crm-copy/read/common.mjs";
 import { readSearchBodySchema } from "./v3/ai-read-search.mjs";
 import { writeSearchBodySchema } from "./v3/ai-write-search.mjs";
-import { writeFormulaBodySchema } from "./v3/ai-write-formula.mjs";
-import { judgeBodySchema } from "./v3/ai-judge.mjs";
 import { reasonsBodySchema } from "./v3/_ai-reasons-body.mjs";
 import { inboxBodySchema } from "./v3/ai-inbox.mjs";
 import { readNeedBodySchema, scorePersonBodySchema, writeMessageBodySchema } from "./v3/ai.mjs";
@@ -105,9 +103,6 @@ const groups = {
     [readSearchBodySchema, { sentence: " " }, SENTENCE, "sentence"],
     [readSearchBodySchema, { sentence: "x".repeat(1001) }, "sentence is at most 1000 characters", "sentence"],
     [writeSearchBodySchema, { sentence: "x".repeat(12001) }, "sentence is at most 12000 characters", "sentence"],
-    [writeFormulaBodySchema, {}, "text is required", "text"],
-    [writeFormulaBodySchema, { text: "a", kind: "x" }, 'kind is "must", "nice" or null', "kind"],
-    [judgeBodySchema, null, "the body is an object", null],
     [reasonsBodySchema, null, "the body is an object { need, reasons }", null],
     [reasonsBodySchema, {}, "need is an object { title, criteria }", "need"],
     [inboxBodySchema, { kind: "x" }, 'kind is "reply" or "application"', "kind"],

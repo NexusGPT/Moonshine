@@ -215,10 +215,10 @@ const toJd = async p => {
   await next(p);
 };
 /* addwin: a criterion added by hand through the add window: "Add criteria", a kind, its name, "Add to the need" */
-const addByWin = async (p, kind, name) => {
+const addByWin = async (p, name) => {
   await p.click("#view [data-s-addwin] >> nth=0");
   await p.waitForTimeout(400);
-  await p.click(`#view [data-tpl="${kind}"]`);
+  await p.click(`#view [data-owntop]`);
   await p.waitForTimeout(400);
   await p.fill('#view [data-cr-win] [data-in="name"]', name);
   await p.click('#view [data-cr-win] [data-a="save"]');
@@ -257,11 +257,7 @@ for (const mode of MODES)
         await back(p);
         await next(p);
         say(st.calls.length === 2, `a2 ${tag}: Back then Next with the text unchanged: no new call`, st.calls.length);
-        await addByWin(
-          p,
-          "flag",
-          "Hand licence"
-        ); /* addwin: the chips are gone; a hand must-have comes from the add window */
+        await addByWin(p, "Hand licence"); /* addwin: the chips are gone; a hand must-have comes from the add window */
         await back(p);
         await setText(p, T19B);
         await next(p);
@@ -302,7 +298,7 @@ for (const mode of MODES)
         await toJd(p);
         await setText(p, T19);
         await next(p);
-        await addByWin(p, "found", "Hand scored"); /* addwin: a hand scored criterion from the add window */
+        await addByWin(p, "Hand scored"); /* addwin: a hand scored criterion from the add window */
         const nm = p.locator(".o01nn-ar [data-s-cname]", { hasText: "Alpha planning" }).first();
         await nm.click();
         await p.keyboard.type(" plus "); /* typed where the click put the caret (End does not move it on this Mac) */

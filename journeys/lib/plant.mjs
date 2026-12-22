@@ -369,14 +369,23 @@ export function plantFor(databaseUrl) {
       await api.state(rowKey, { v: pv.get(key), d: value }, updatedBy);
       return { key: rowKey, version: pv.get(key), kind: sh.kind, completed };
     },
+    /* What the AI found for a person, as the sample's own people carry it (the field evaluation of a person in "data"): per criterion id a
+       status "met", "probable", "not_stated" or "not_met", with the line it quotes. The page scores the person from it and asks no AI. */
+    /** @param {Record<string, string>} of @param {Record<string, string>} [quotes] */
+    found(of, quotes = {}) {
+      return Object.entries(of).map(([criterion, status]) => ({
+        criterion,
+        status,
+        evidence: quotes[criterion] ?? "Invented line."
+      }));
+    },
     /* The criteria of needs, as the page's own writer stores them: each criterion whole in x.spec._add (screen-criteria.js:84,
-       the flag isNew it keeps, :108), its rule in x.rules by id (data.js:237, :715), and on the need its state n.cr = { ids, so,
+       the flag isNew it keeps, :108), and on the need its state n.cr = { ids, so,
        S: { w, neutral, from } } (data.js:216-219, :225-227). A criterion id is used once across all needs (data.js:216): an id
        a former need already used is given the suffix "-<need's place>". Each need's "spec" part (for example _mine) joins
        x.spec. Returns the needs with cr set (the given crit list kept), to plant with plant.doc("x.needs", ...). */
     async criteria(needs, updatedBy = "journey-plant") {
       const add = [],
-        rules = {},
         spec = {},
         used = new Set();
       const out = needs.map((n, place) => {
@@ -386,9 +395,8 @@ export function plantFor(databaseUrl) {
         list.forEach(c => used.add(c.id));
         const w = {};
         for (const c of list) {
-          const { rule, w: cw, ...def } = c;
+          const { w: cw, ...def } = c;
           add.push({ ...def, isNew: true });
-          if (rule) rules[c.id] = rule;
           if (!c.must) w[c.id] = cw ?? 10;
         }
         const { spec: _s, ...rest } = n;
@@ -403,7 +411,6 @@ export function plantFor(databaseUrl) {
         };
       });
       await api.doc("x.spec", { ...spec, _add: add }, updatedBy);
-      await api.doc("x.rules", rules, updatedBy);
       return out;
     },
     async state(key, value, updatedBy = "journey-plant") {

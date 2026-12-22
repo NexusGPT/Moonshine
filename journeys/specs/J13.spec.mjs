@@ -58,38 +58,15 @@ const M = t => `J13: expected: ${t}`;
 const NEED = "Data engineer",
   CLIENT = "Brivane Group";
 const WEIGHTS = { "Data pipelines": 50, "Cloud platforms": 30, "Mentoring": 20 };
-// The planted Mentoring of P01 to P10: P02 has 10, P01 has 1. Round 3: it no longer falls with the two other criteria, because the
-// calibration's engine (calib-engine.js) splits the weight of criteria that move together ("cannot separate them") and Mentoring then stays.
-const MENTORING = [1, 10, 2, 9, 3, 8, 4, 7, 5, 6];
-// The planted values of the two other criteria: with 50/30/20, P01 is first (8.4) and P02 second (8.1).
-const PIPELINES = [9, 8, 7, 7, 6, 6, 5, 5, 4, 3],
-  CLOUD = [9, 7, 7, 6, 6, 5, 5, 4, 4, 3];
-/* Each criterion is computed by the decision model (decide.js calc, measure "found"): the number of its ten skill words
-   found in the person's skills is its value, 0 to 10. A person with value v lists the first v words. */
-const WORDS = {
-  c1: ["airflow", "dbt", "spark", "kafka", "flink", "beam", "dagster", "luigi", "nifi", "prefect"],
-  c2: ["aws", "azure", "gcp", "terraform", "kubernetes", "docker", "lambda", "bigquery", "redshift", "snowflake"],
-  c3: ["coach", "mentor", "tutor", "guide", "trainer", "buddy", "sponsor", "advisor", "teacher", "counsel"]
-};
-const ruleOf = id => ({
-  parts: [
-    {
-      kind: "calc",
-      measure: "found",
-      secs: ["skills"],
-      groups: WORDS[id].map(w => ({ words: [w] })),
-      steps: Array.from({ length: 11 }, (_, s) => ({ at: s, s }))
-    }
-  ],
-  gate: "all",
-  mix: "avg",
-  rules: []
-});
-const skillsOf = i => [
-  ...WORDS.c1.slice(0, PIPELINES[i]),
-  ...WORDS.c2.slice(0, CLOUD[i]),
-  ...WORDS.c3.slice(0, MENTORING[i])
-];
+// What the AI found for P01 to P10, planted with each person: met counts as 10, probable as 7, not met as 0. With 50/30/20, P01 is
+// first (80) and P02 second (76). Mentoring does not fall with the two other criteria: the calibration's engine (calib-engine.js) splits
+// the weight of criteria that move together ("cannot separate them").
+const PIPELINES = [10, 7, 7, 7, 7, 7, 7, 0, 0, 0],
+  CLOUD = [10, 7, 7, 7, 7, 0, 0, 7, 0, 0],
+  MENTORING = [0, 10, 0, 7, 0, 10, 0, 7, 0, 10];
+const STATUS = { 10: "met", 7: "probable", 0: "not_met" };
+/* The mentoring words a person lists as skills say the planted value on the profile, so the test picks by what it can read there. */
+const WORDS = ["coach", "mentor", "tutor", "guide", "trainer", "buddy", "sponsor", "advisor", "teacher", "counsel"];
 
 /* N1 with its criteria confirmed by R1 (critOK) and R1 on the need (n.own, the signed-in one marked me: data.js:55, :463):
    "Calibrate" opens the 10 choices only on a confirmed need (screen-need.js:440) */
@@ -101,10 +78,7 @@ async function plantHead({ plant, ids }) {
     name,
     must: false,
     w,
-    def: `${name} (invented definition)`,
-    assess: [`Read ${name} (invented rule)`],
-    keys: [],
-    rule: ruleOf(id)
+    def: `${name} (invented definition)`
   });
   const need = {
     id: n1,
@@ -129,11 +103,11 @@ async function plantHead({ plant, ids }) {
         name: p.name,
         headline: p.headline,
         email: p.email,
-        skills: skillsOf(i),
+        skills: WORDS.slice(0, MENTORING[i]),
         score: [91, 87, 84, 80, 76, 71, 65, 65, 52, 47][i],
         stage: "Sourced",
         full: true,
-        judged: { [n1]: { c3: { v: MENTORING[i] } } }
+        evaluation: plant.found({ c1: STATUS[PIPELINES[i]], c2: STATUS[CLOUD[i]], c3: STATUS[MENTORING[i]] })
       }))
     ]
   });
