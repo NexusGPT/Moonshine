@@ -1,0 +1,40 @@
+/* The tag that says which parts of the app are stand-ins (sample-tag.js), in the top bar of every screen.
+   This file holds no test data, nothing invented or real; "sample" in its name is the sample data the tag tells of. */
+.sample-tag {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px 11px;
+  border: 1px solid var(--warn-line);
+  border-radius: 999px;
+  background: var(--warn-soft);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sample-tag b {
+  flex: none;
+  font-weight: 600;
+}
+.sample-tag span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sample-tag:hover {
+  border-color: currentColor;
+}
+.sample-tag:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+/* no room for the parts beside a screen's own buttons: the name of the tag alone (its title has them, and Connections) */
+@media (max-width: 1360px) {
+  .sample-tag span {
+    display: none;
+  }
+}

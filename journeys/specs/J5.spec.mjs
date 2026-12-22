@@ -236,7 +236,7 @@ test("J5: make my agency's own copy by settings", async ({ page, app, ids, repoC
     // one tile per connector of the settings, [data-cx-tile="<kind>/<name>"] with aria-label "<kind words>: <state>"; a connector that waits
     // for its key, failed or is not connected is a card [data-cx-card] with its key box [data-cx-key] and Test [data-cx-test]; a connected
     // one is a line [data-cx-row] that opens its card. Test keeps a typed key on the server (no separate save).
-    await page.locator('a[data-go="o01-connections"]').click();
+    await page.locator('.side a[data-go="o01-connections"]').click();
     await expect(page.locator("[data-cx-tile]").first(), msg).toBeVisible();
     const bodies = [];
     page.on("response", r => {

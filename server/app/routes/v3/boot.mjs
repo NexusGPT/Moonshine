@@ -165,7 +165,12 @@ export async function appPart({ withSession = false } = {}) {
   ]);
   return {
     ...bare,
-    connectors: Object.fromEntries(KINDS.map(k => [k, { name: connectors[k].name, label: connectors[k].label }])),
+    connectors: Object.fromEntries(
+      KINDS.map(k => {
+        const { name, label, connector } = connectors[k];
+        return [k, { name, label, ...(connector.sample === true ? { sample: true } : {}) }];
+      })
+    ) /* sample: a stand-in (invented data, nothing sent, no AI); the page says so in its top bar */,
     crm: { views: views.list, ...(views.error ? { error: views.error } : {}) },
     messaging: {
       channels: channels.list,
