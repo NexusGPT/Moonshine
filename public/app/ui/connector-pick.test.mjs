@@ -18,7 +18,6 @@ const CHOICES = {
     }
   }
 };
-const tick = () => new Promise(r => setTimeout(r, 5));
 
 test("the pick shows the services, sends the one chosen on Use it, and reads the page again; a refusal says so and stays", async t => {
   /** @type {Array<{ url: string, body?: string }>} */
@@ -30,9 +29,12 @@ test("the pick shows the services, sends the one chosen on Use it, and reads the
   });
   let reloads = 0;
   const P = connectorPick({ redraw() {}, reload: () => reloads++, say: m => String(m) });
-  assert.equal(P.html(K, "crm"), "", "nothing before the choices are there");
-  P.html(K, "crm");
-  await tick();
+  await P.with(Promise.resolve({ me: { admin: false } }));
+  assert.equal(P.html(K, "crm"), "", "a member picks nothing");
+  assert.equal(sent.length, 0, "and the choices are not asked for");
+  const me = { me: { admin: true } };
+  assert.equal(await P.with(Promise.resolve(me)), me);
+  await P.with(Promise.resolve(me));
   assert.equal(P.html(K, "sign-in"), "", "a part with no choices shows no pick");
   assert.match(P.html(K, "crm"), /value="sample" selected[^>]*>Sample CRM \(settings file\)</);
   assert.match(P.html(K, "crm"), /Folio &lt;CRM>/);

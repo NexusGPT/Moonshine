@@ -392,7 +392,7 @@ export function start() {
         N.me = { admin: true };
         return Promise.resolve();
       }
-      return getJson(API)
+      return PICK.with(getJson(API))
         .then(j => {
           N.cards = Array.isArray(j.cards) ? j.cards : [];
           N.me = j.me || null;

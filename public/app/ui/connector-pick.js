@@ -1,5 +1,5 @@
 /* The service of one part of the app, picked by an administrator inside its card on Connections (screen-connections.js).
-   The choices come from GET /api/v3/connections/choices, asked once, when a card first shows its pick; "Use it" sends
+   The choices come from GET /api/v3/connections/choices, read once, before the cards are first drawn; "Use it" sends
    PUT /api/v3/connections/choice, and the page is read again: the names, the sample line and the people shown all follow
    the service. Sign-in and scheduled jobs answer no choices: they are set in the settings file. */
 
@@ -13,34 +13,32 @@ const API = "/api/v3/connections";
 export function connectorPick({ redraw, reload, say }) {
   /** @type {Record<string, Choices> | null} */
   let kinds = null;
-  let asked = false;
   /** @type {Record<string, string>} */
   const picked = {};
   /** @type {Record<string, string>} */
   const failed = {};
   let busy = "";
 
-  async function load() {
-    try {
-      const r = await fetch(`${API}/choices`);
-      if (r.ok) kinds = (await r.json()).kinds;
-    } catch (e) {
-      console.info(`[app connections] choices: ${e}`);
-    }
-    if (kinds) redraw();
-  }
-
   /** The words of one option. @param {Choices} c @param {Option} o */
   const words = (c, o) =>
     `${o.label}${o.name === c.file ? " (settings file)" : ""}${o.loads ? "" : ": needs setting up on the server"}`;
 
   const pick = {
-    /** The pick of a card, "" until the choices are there or when there is nothing to pick. @param {Kit} K @param {string} kind */
+    /** The answer of the page's own read, once an administrator's choices are read too: a list that came after the cards were
+        drawn would draw them again under a key being typed. @template {{ me?: { admin?: boolean } | null }} T @param {Promise<T>} answer */
+    async with(answer) {
+      const j = await answer;
+      if (j.me?.admin && !kinds)
+        try {
+          const r = await fetch(`${API}/choices`);
+          if (r.ok) kinds = (await r.json()).kinds;
+        } catch (e) {
+          console.info(`[app connections] choices: ${e}`);
+        }
+      return j;
+    },
+    /** The pick of a card, "" for a member or when there is nothing to pick. @param {Kit} K @param {string} kind */
     html(K, kind) {
-      if (!asked) {
-        asked = true;
-        setTimeout(load, 0);
-      }
       const c = kinds?.[kind];
       if (!c || c.options.length < 2) return "";
       const now = picked[kind] ?? c.current;
