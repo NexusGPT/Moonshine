@@ -28,24 +28,52 @@
 
 import { randomUUID } from "node:crypto";
 import { person as personShape, client as clientShape, need as needShape } from "../../connectors/contracts/crm.mjs";
-import { ensureCrmCopy } from "./schema.mjs";
+import { faultOf } from "../db/database.mjs";
+import { loadRun } from "./run-state.mjs";
+import { ensureCrmCopy, countsOf } from "./schema.mjs";
 import { makeLog, consoleLog } from "./log.mjs";
-import { plain } from "./common.mjs";
+import { isObject, plain } from "./common.mjs";
 import { searchSql } from "./upsert.mjs";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
 export const OPEN_STATE = 5;
+/** @type {CopyObject[]} */
 export const OBJECTS = ["people", "clients", "needs"];
 export const SAMPLE_CONNECTOR = "sample"; /* the sample CRM connector's name in the settings (connectors/crm/sample) */
 
-/** Each object: the connector's function, its input, the table, its key and the raw column that names the connector. */
+/** Each object: the connector's function, its input, the table, its key and the raw column that names the connector.
+    @type {Record<CopyObject, { fn: keyof CrmLists, args: { state?: string }, table: string, key: string, raw: string }>} */
 export const LISTS = {
   people: { fn: "listPeople", args: {}, table: "crm_person", key: "id", raw: "raw_list" },
   clients: { fn: "listClients", args: {}, table: "crm_company", key: "crm_id", raw: "raw" },
   needs: { fn: "listNeeds", args: { state: "open" }, table: "crm_opportunity", key: "crm_id", raw: "raw" }
 };
 
+/** @import { ZodType, output } from "zod" */
+/** @import { CopyRow } from "./upsert.mjs" */
+/** @import { Rows } from "../db/database.mjs" */
+/** @import { Database, Queryable, SyncRunRow } from "./schema.mjs" */
+/** @import { LoopEnd, StepEnd } from "./run-state.mjs" */
+/** @typedef {"people" | "clients" | "needs"} CopyObject */
+/**
+ * What the copy asks of a CRM connector (server/connectors/contracts/crm.mjs): the three lists, a page at a time. A
+ * connector is outside code: each page and each line is checked where it is read.
+ * @typedef {(input: { state?: string, after?: string }) => Promise<{ items: unknown[], next?: unknown }>} ReadList
+ * @typedef {{ listPeople: ReadList, listClients: ReadList, listNeeds: ReadList }} CrmLists
+ */
+/**
+ * Where a run is and its counters, as it saves them.
+ * @typedef {{ object: CopyObject | "end", after: string | null, pages: number }} Cursor
+ * @typedef {{ read: number, written: number, failed: number, pagesFailed: number, removed: number }} Counts
+ * @typedef {{
+ *   engine: "connector", connector: string, objects: Record<CopyObject, Counts>, lastCode?: string,
+ *   error?: string, reason?: string
+ * }} Progress
+ */
+
+/** @param {unknown} v */
 const text = v => (typeof v === "string" && v.trim() ? v.trim() : null);
+/** @param {string | null} site */
 const hostOf = site => {
   try {
     return site ? new URL(/^[a-z]+:\/\//i.test(site) ? site : `https://${site}`).hostname : null;
@@ -54,7 +82,8 @@ const hostOf = site => {
   }
 };
 
-/** A person of the contract as a row of crm_person: only the contract's fields. */
+/** A person of the contract as a row of crm_person: only the contract's fields.
+    @param {output<typeof personShape>} p @param {string} connector */
 export function personRow(p, connector) {
   const words = p.name.trim().split(/\s+/);
   const first = words.length > 1 ? words.slice(0, -1).join(" ") : words[0],
@@ -74,7 +103,8 @@ export function personRow(p, connector) {
     name_search: plain(p.name)
   };
 }
-/** A client of the contract as a row of crm_company (state 1: a client). */
+/** A client of the contract as a row of crm_company (state 1: a client).
+    @param {output<typeof clientShape>} c @param {string} connector */
 export function clientRow(c, connector) {
   const domain = hostOf(text(c.site));
   return {
@@ -88,7 +118,8 @@ export function clientRow(c, connector) {
     name_search: plain(c.name)
   };
 }
-/** An open need of the contract as a row of crm_opportunity. */
+/** An open need of the contract as a row of crm_opportunity.
+    @param {output<typeof needShape>} n @param {string} connector */
 export function needRow(n, connector) {
   return {
     crm_id: n.id,
@@ -100,21 +131,39 @@ export function needRow(n, connector) {
     raw: { connector, owner: n.owner, client: n.client ? n.client.name : null }
   };
 }
-const ROW = { people: personRow, clients: clientRow, needs: needRow };
+/**
+ * The row of one line of a list, or null for a line outside the shape.
+ * @template {ZodType} S
+ * @param {S} shape
+ * @param {(line: output<S>, connector: string) => CopyRow} row
+ * @returns {(item: unknown, connector: string) => CopyRow | null}
+ */
+const reader = (shape, row) => (item, connector) => {
+  const line = shape.safeParse(item);
+  return line.success ? row(line.data, connector) : null;
+};
 /* a field outside the shape (a gender, a birth date, an age) is dropped, never stored */
-const LINE = { people: personShape.strip(), clients: clientShape.strip(), needs: needShape.strip() };
+const ROW = {
+  people: reader(personShape.strip(), personRow),
+  clients: reader(clientShape.strip(), clientRow),
+  needs: reader(needShape.strip(), needRow)
+};
 
 /** Every line of one object of a connector, read page after page and checked as a run checks them: the rows a run writes.
-    A page that throws ends the read with that error; a line outside the shape is left out. */
+    A page that throws ends the read with that error; a line outside the shape is left out.
+    @param {CrmLists} c @param {CopyObject} object @param {string} name */
 export async function linesOf(c, object, name) {
-  const L = LISTS[object],
-    rows = [];
+  const L = LISTS[object];
+  /** @type {CopyRow[]} */
+  const rows = [];
+  /** @type {string | null} */
   let after = null;
   do {
+    /** @type {Awaited<ReturnType<ReadList>>} */
     const page = await c[L.fn]({ ...L.args, ...(after ? { after } : {}) });
     for (const item of page.items) {
-      const ok = LINE[object].safeParse(item);
-      if (ok.success) rows.push(ROW[object](ok.data, name));
+      const row = ROW[object](item, name);
+      if (row) rows.push(row);
     }
     after = typeof page.next === "string" && page.next ? page.next : null;
   } while (after);
@@ -133,7 +182,9 @@ const COLS = {
   },
   needs: { insertOnly: ["crm_id"], cols: ["title", "state", "company_id", "description", "crm_created_at", "raw"] }
 };
+/** @param {string} c */
 const q = c => `"${c}"`;
+/** @param {string} s */
 const personSearch = s =>
   searchSql({
     first: `${s}.first_name`,
@@ -145,7 +196,7 @@ const personSearch = s =>
     summary: "null"
   });
 
-/** insert ... on conflict (key) do update: one statement a page; the rows travel as one json parameter. */
+/** insert ... on conflict (key) do update: one statement a page; the rows travel as one json parameter. @param {CopyObject} object */
 export function upsertSql(object) {
   const L = LISTS[object],
     { insertOnly, cols } = COLS[object],
@@ -162,14 +213,26 @@ export function upsertSql(object) {
   return `insert into ${L.table} (${ins}) select ${sel} from jsonb_populate_recordset(null::${L.table}, $1::jsonb) x on conflict (${q(L.key)}) do update set ${upd}`;
 }
 
+/** @returns {Cursor} */
 const firstCursor = () => ({ object: OBJECTS[0], after: null, pages: 0 });
+/** @returns {Counts} */
+const noCounts = () => ({ read: 0, written: 0, failed: 0, pagesFailed: 0, removed: 0 });
+/** @param {string} connector @returns {Progress} */
 const firstProgress = connector => ({
   engine: "connector",
   connector,
-  objects: Object.fromEntries(OBJECTS.map(o => [o, { read: 0, written: 0, failed: 0, pagesFailed: 0, removed: 0 }]))
+  objects: { people: noCounts(), clients: noCounts(), needs: noCounts() }
 });
-const codeOfError = e => (e && typeof e.code === "string" && /^[a-z-]{2,30}$/.test(e.code) ? e.code : "internal");
-/** The plain reason of a run that read nothing. */
+/** The cursor a run saved, or null when it saved none of this engine's. @param {unknown} v @returns {v is Cursor} */
+const isCursor = v => isObject(v) && (v.object === "end" || OBJECTS.some(o => o === v.object));
+/** @param {unknown} v @returns {v is Progress} */
+const isProgress = v => isObject(v) && v.engine === "connector";
+/** @param {unknown} e */
+const codeOfError = e => {
+  const { code } = faultOf(e);
+  return typeof code === "string" && /^[a-z-]{2,30}$/.test(code) ? code : "internal";
+};
+/** The plain reason of a run that read nothing. @type {Record<string, string>} */
 const REASON = {
   "not-found": "the CRM answered that a list is not there",
   refused: "the CRM refused the key",
@@ -179,18 +242,14 @@ const REASON = {
   "not-wired": "no CRM connector is loaded"
 };
 
-export function createContractCopy({ db, connector, name, log: sink = consoleLog } = {}) {
+/** @param {{ db: Database, connector: Partial<CrmLists> | null | (() => Partial<CrmLists> | null | Promise<Partial<CrmLists> | null>), name: string, log?: import("./log.mjs").Sink }} deps */
+export function createContractCopy({ db, connector, name, log: sink = consoleLog }) {
   const lg = makeLog(sink);
   const getConnector = typeof connector === "function" ? connector : async () => connector;
+  /** @type {Map<string, { stop: boolean, done: Promise<void> }>} */
   const active = new Map(); /* run id -> { stop, done } of a loop of THIS process */
 
-  async function loadRun(id) {
-    const { rows } = await db.query(
-      "select id, kind, state, started_at, cursor, progress from crm_sync_run where id = $1",
-      [id]
-    );
-    return rows[0] ?? null;
-  }
+  /** @param {Queryable} tx @param {string} id @param {Cursor} cursor @param {Progress} progress */
   async function save(tx, id, cursor, progress) {
     const r = await tx.query(
       "update crm_sync_run set cursor = $2::jsonb, progress = $3::jsonb, heartbeat_at = now() where id = $1 and state = 'running'",
@@ -198,6 +257,7 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     );
     return r.rowCount > 0;
   }
+  /** @param {string} id @param {SyncRunRow["state"]} state @param {Progress} progress */
   async function finish(id, state, progress) {
     const r = await db.query(
       "update crm_sync_run set state = $2, ended_at = now(), heartbeat_at = now(), progress = $3::jsonb where id = $1 and state = 'running'",
@@ -211,11 +271,12 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
       );
   }
 
-  /** Reads one page of the cursor's object. Answers { items } or { code }. */
-  async function readPage(c, object, after) {
-    const L = LISTS[object];
+  /** Reads one page of the cursor's object. Answers { items } or { code }.
+      @param {ReadList} read @param {CopyObject} object @param {string | null} after
+      @returns {Promise<{ items: unknown[], next: string | null, code?: undefined } | { code: string }>} */
+  async function readPage(read, object, after) {
     try {
-      const answer = await c[L.fn]({ ...L.args, ...(after ? { after } : {}) });
+      const answer = await read({ ...LISTS[object].args, ...(after ? { after } : {}) });
       const page = answer && typeof answer === "object" && Array.isArray(answer.items) ? answer : null;
       if (!page) return { code: "invalid" };
       return { items: page.items, next: typeof page.next === "string" && page.next ? page.next : null };
@@ -224,7 +285,8 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     }
   }
 
-  /** Marks removed the lines of this connector the list no longer holds (its whole list was read in this run). */
+  /** Marks removed the lines of this connector the list no longer holds (its whole list was read in this run).
+      @param {Queryable} tx @param {CopyObject} object @param {string} runId */
   async function markRemoved(tx, object, runId) {
     const L = LISTS[object];
     const r = await tx.query(
@@ -237,7 +299,7 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
 
   /** Marks removed the invented lines of the sample connector the start seeded (raw.connector "sample") once another CRM's whole
       list of the object was read: the lists then show that CRM's lines only. With the clients go the sample contacts of those
-      clients. Nothing is deleted: a later copy over the sample connector brings its lines back. */
+      clients. Nothing is deleted: a later copy over the sample connector brings its lines back. @param {Queryable} tx @param {CopyObject} object */
   async function hideSample(tx, object) {
     const L = LISTS[object];
     if (object === "clients")
@@ -251,18 +313,13 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     );
   }
 
-  /** One step: one page of the cursor's object, or the end. Answers { ended, state }. */
+  /** One step: one page of the cursor's object, or the end. Answers { ended, state }. @param {string} id @returns {Promise<StepEnd>} */
   async function step(id) {
-    const run = await loadRun(id);
+    const run = await loadRun(db, id);
     if (!run) throw new Error("no such run");
     if (run.state !== "running") return { ended: true, state: run.state };
-    const cursor =
-      run.cursor && OBJECTS.includes(run.cursor.object)
-        ? run.cursor
-        : run.cursor && run.cursor.object === "end"
-          ? run.cursor
-          : firstCursor();
-    const progress = run.progress && run.progress.engine === "connector" ? run.progress : firstProgress(name);
+    const cursor = isCursor(run.cursor) ? run.cursor : firstCursor();
+    const progress = isProgress(run.progress) ? run.progress : firstProgress(name);
     if (cursor.object === "end") {
       const read = OBJECTS.reduce((n, o) => n + progress.objects[o].read, 0),
         failedPages = OBJECTS.reduce((n, o) => n + progress.objects[o].pagesFailed, 0);
@@ -276,16 +333,21 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     }
     const object = cursor.object,
       p = progress.objects[object];
+    /** @returns {Cursor} */
     const nextObject = () => ({ object: OBJECTS[OBJECTS.indexOf(object) + 1] ?? "end", after: null, pages: 0 });
+    /** @type {Partial<CrmLists> | null} */
     let c;
     try {
       c = await getConnector();
     } catch (e) {
       c = null;
     }
+    const read = c?.[LISTS[object].fn];
     const got =
-      c && typeof c[LISTS[object].fn] === "function" ? await readPage(c, object, cursor.after) : { code: "not-wired" };
-    if (got.code) {
+      typeof read === "function"
+        ? await readPage(input => read.call(c, input), object, cursor.after)
+        : { code: "not-wired" };
+    if (got.code !== undefined) {
       p.failed += 1;
       p.pagesFailed += 1;
       progress.lastCode = got.code;
@@ -294,15 +356,16 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
       await db.transaction(tx => save(tx, id, nextObject(), progress));
       return { ended: false, state: "running" };
     }
+    /** @type {CopyRow[]} */
     const rows = [];
     for (const item of got.items) {
-      const ok = LINE[object].safeParse(item);
-      if (!ok.success) {
+      const row = ROW[object](item, name);
+      if (!row) {
         p.failed += 1;
         lg(object, "row-refused", {});
         continue;
       }
-      rows.push(ROW[object](ok.data, name));
+      rows.push(row);
     }
     p.read += got.items.length;
     const listDone = !got.next;
@@ -335,19 +398,23 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     return { ended: false, state: "running" };
   }
 
-  /** Calls the next step until the run ends or is stopped; `maxSteps` leaves a run half-way (a test's way). */
+  /** Calls the next step until the run ends or is stopped; `maxSteps` leaves a run half-way (a test's way).
+      @param {string} id @param {{ maxSteps?: number }} [options] @returns {Promise<LoopEnd>} */
   async function runLoop(id, { maxSteps = Infinity } = {}) {
-    if (active.has(id)) return active.get(id).done.then(() => ({ ended: false, state: "running", steps: 0 }));
-    const rec = { stop: false };
-    rec.done = new Promise(res => {
-      rec.finish = res;
+    const running = active.get(id);
+    if (running) return running.done.then(() => ({ ended: false, state: "running", steps: 0 }));
+    let loopDone = () => {};
+    /** @type {Promise<void>} */
+    const done = new Promise(res => {
+      loopDone = res;
     });
+    const rec = { stop: false, done };
     active.set(id, rec);
     let steps = 0;
     try {
       for (;;) {
         if (rec.stop) {
-          const run = await loadRun(id);
+          const run = await loadRun(db, id);
           await db.query(
             "update crm_sync_run set state = 'stopped', ended_at = now(), heartbeat_at = now() where id = $1 and state = 'running'",
             [id]
@@ -361,9 +428,8 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
           r = await step(id);
         } catch (e) {
           lg("run", "step-failed", {});
-          const run = await loadRun(id).catch(() => null);
-          const progress =
-            run && run.progress && run.progress.engine === "connector" ? run.progress : firstProgress(name);
+          const run = await loadRun(db, id).catch(() => null);
+          const progress = isProgress(run?.progress) ? run.progress : firstProgress(name);
           await finish(id, "failed", {
             ...progress,
             error: "internal",
@@ -376,32 +442,33 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
       }
     } finally {
       active.delete(id);
-      rec.finish();
+      loopDone();
     }
   }
 
+  /** @type {Promise<LoopEnd | void>} */
   let lastLaunch = Promise.resolve();
+  /** @param {string} id */
   const launch = id => runLoop(id).catch(() => {});
 
+  /** @param {{ kind?: string, by?: string | null, autorun?: boolean }} [options]
+      @returns {Promise<{ started: true, id: string } | { started: false, reason: string }>} */
   async function start({ kind = "manual", by = null, autorun = true } = {}) {
     if (!["first", "manual", "nightly"].includes(kind)) return { started: false, reason: "invalid" };
     await ensureCrmCopy(db);
+    /** @type {string | null} */
     let id = null;
     try {
+      /** @type {Rows<{ id: string }>} */
       const {
         rows: [live]
       } = await db.query("select id from crm_sync_run where state = 'running' limit 1");
       if (live) return { started: false, reason: "already-running" };
+      /** @type {Rows<Pick<SyncRunRow, "id" | "state" | "progress">>} */
       const {
         rows: [last]
       } = await db.query("select id, state, progress from crm_sync_run order by started_at desc limit 1");
-      if (
-        last &&
-        last.state === "stopped" &&
-        last.progress &&
-        last.progress.engine === "connector" &&
-        last.progress.connector === name
-      ) {
+      if (last && last.state === "stopped" && isProgress(last.progress) && last.progress.connector === name) {
         const r = await db.query(
           "update crm_sync_run set state = 'running', ended_at = null, heartbeat_at = now() where id = $1 and state = 'stopped'",
           [last.id]
@@ -420,7 +487,7 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
         lg("run", "run-started");
       }
     } catch (e) {
-      if (e && e.pgCode === "23505") return { started: false, reason: "already-running" };
+      if (faultOf(e).pgCode === "23505") return { started: false, reason: "already-running" };
       throw e;
     }
     if (autorun) lastLaunch = launch(id);
@@ -429,6 +496,7 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
 
   async function stop() {
     await ensureCrmCopy(db);
+    /** @type {Rows<{ id: string }>} */
     const {
       rows: [run]
     } = await db.query("select id from crm_sync_run where state = 'running' limit 1");
@@ -447,8 +515,10 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
     return { stopped: true };
   }
 
+  /** @param {{ autorun?: boolean }} [options] */
   async function tick({ autorun = true } = {}) {
     await ensureCrmCopy(db);
+    /** @type {Rows<{ id: string, stale: boolean }>} */
     const {
       rows: [run]
     } = await db.query(
@@ -465,6 +535,12 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
   /** The running run, the last run that ended, and the lines of the copy not marked removed, per object. */
   async function status() {
     const cols = "id, kind, state, started_at, ended_at, heartbeat_at, progress";
+    /** @type {Promise<Rows<SyncRunRow>>} */
+    const running = db.query(`select ${cols} from crm_sync_run where state = 'running' limit 1`);
+    /** @type {Promise<Rows<SyncRunRow>>} */
+    const before = db.query(
+      `select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`
+    );
     const [
       {
         rows: [run]
@@ -472,16 +548,18 @@ export function createContractCopy({ db, connector, name, log: sink = consoleLog
       {
         rows: [last]
       },
-      { rows: counted }
+      counts
     ] = await Promise.all([
-      db.query(`select ${cols} from crm_sync_run where state = 'running' limit 1`),
-      db.query(`select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`),
-      db.query(`select 'people' as object, count(*) as n from crm_person where removed_at is null
+      running,
+      before,
+      countsOf(
+        db,
+        OBJECTS,
+        `select 'people' as object, count(*) as n from crm_person where removed_at is null
         union all select 'clients', count(*) from crm_company where removed_at is null
-        union all select 'needs', count(*) from crm_opportunity where removed_at is null and state = ${OPEN_STATE}`)
+        union all select 'needs', count(*) from crm_opportunity where removed_at is null and state = ${OPEN_STATE}`
+      )
     ]);
-    const counts = Object.fromEntries(OBJECTS.map(o => [o, 0]));
-    for (const r of counted) counts[r.object] = Number(r.n);
     return { run: run ?? null, last: last ?? null, counts };
   }
 

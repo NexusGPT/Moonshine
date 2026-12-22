@@ -16,7 +16,10 @@ const logos = await import(
 ); /* part A moved logos.mjs to server/app/logos/ */
 const here = path.dirname(fileURLToPath(import.meta.url));
 const cap = captureConsole();
-let scratch, db;
+/** @type {import("./scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../schema.mjs").Database} */
+let db;
 
 before(async () => {
   scratch = await makeScratch();

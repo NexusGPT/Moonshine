@@ -6,6 +6,7 @@
    A list page holds up to 500 lines; the actions list answers 30 a page whatever is asked. The page count comes from the first
    page (meta.totals.rows and the lines it returned), so a server that answers fewer lines than asked is still read to its end. */
 
+import { at } from "./common.mjs";
 import { strip } from "./strip.mjs";
 import { CopyError } from "./call.mjs";
 import { PaceHalt } from "./pace.mjs";
@@ -19,6 +20,21 @@ import { mapActionList } from "./map-action.mjs";
 export const RETRIES = 3;
 
 /** The lists, in the order of a run: clients, contacts, needs, consultants, candidates, positionings, actions. */
+/**
+ * A list of the CRM: its action, the lines a page asks for, and where and how its lines are written.
+ * @typedef {"company" | "contact" | "opportunity" | "resource" | "candidate" | "positioning" | "action"} ListObject
+ * @typedef {{
+ *   object: ListObject,
+ *   action: string,
+ *   size: number,
+ *   spec: keyof typeof import("./upsert.mjs").SPECS,
+ *   map: (row: unknown) => import("./upsert.mjs").CopyRow,
+ *   table: string,
+ *   key: string,
+ *   kind?: import("./schema.mjs").PersonKind
+ * }} ListDef
+ */
+/** @type {readonly ListDef[]} */
 export const LISTS = Object.freeze([
   {
     object: "company",
@@ -86,9 +102,25 @@ export const LISTS = Object.freeze([
     key: "crm_id"
   }
 ]);
+/** @type {Readonly<Record<string, ListDef>>} */
 export const LIST_BY_OBJECT = Object.freeze(Object.fromEntries(LISTS.map(l => [l.object, l])));
 
 /** Runs `fn(attempt)` until it answers, waiting between tries; a `not-found` is final, a PaceHalt is thrown at once. Throws the last CopyError. */
+/**
+ * How a failed call is asked again: the wait before a try, in ms, and what is told of it.
+ * @typedef {{
+ *   retries?: number,
+ *   wait?: (attempt: number) => number,
+ *   sleep?: (ms: number) => Promise<unknown>,
+ *   onRetry?: (attempt: number) => void
+ * }} RetryOptions
+ */
+/**
+ * @template T
+ * @param {(attempt: number) => Promise<T>} fn
+ * @param {RetryOptions} [options]
+ * @returns {Promise<T>}
+ */
 export async function retrying(
   fn,
   { retries = RETRIES, wait = () => 0, sleep = ms => new Promise(r => setTimeout(r, ms)), onRetry = () => {} } = {}
@@ -111,6 +143,13 @@ export async function retrying(
 }
 
 /** Applies fn to every item with at most `n` running at once; results in the order of the items. */
+/**
+ * @template T, R
+ * @param {T[]} items
+ * @param {number} n
+ * @param {(item: T, i: number) => Promise<R>} fn
+ * @returns {Promise<R[]>}
+ */
 export async function pool(items, n, fn) {
   const out = new Array(items.length);
   let next = 0;
@@ -125,15 +164,17 @@ export async function pool(items, n, fn) {
   return out;
 }
 
-/** One page of a list, read with its retries: { rows, total } with every line already stripped of the three fields. */
+/** One page of a list, read with its retries: { rows, total } with every line already stripped of the three fields.
+    @param {import("./call.mjs").CopyCaller} caller @param {ListDef} def @param {number} page @param {RetryOptions} [retryOptions] */
 export async function readPage(caller, def, page, retryOptions) {
   const { data, meta } = await retrying(() => caller.call(def.action, { page, maxResults: def.size }), retryOptions);
   if (!Array.isArray(data)) throw new CopyError("internal");
-  const total = Number(meta?.totals?.rows);
+  const total = Number(at(meta, "totals", "rows"));
   return { rows: data.map(strip), total: Number.isFinite(total) ? total : data.length };
 }
 
-/** Maps lines to rows. A line the mapper refuses is counted and named by its CRM number (never by its content). */
+/** Maps lines to rows. A line the mapper refuses is counted and named by its CRM number (never by its content).
+    @param {ListDef} def @param {unknown[]} rows */
 export function mapRows(def, rows) {
   const ok = [],
     refused = [];
@@ -141,14 +182,13 @@ export function mapRows(def, rows) {
     try {
       ok.push(def.map(row));
     } catch {
-      refused.push(
-        String(row && row.id !== undefined && row.id !== null && String(row.id) !== "" ? row.id : "unknown")
-      );
+      const id = at(row, "id");
+      refused.push(String(id !== undefined && id !== null && String(id) !== "" ? id : "unknown"));
     }
   }
   return { ok, refused };
 }
 
-/** The number of pages of a list from its first page: the total over the lines that page returned. */
+/** The number of pages of a list from its first page: the total over the lines that page returned. @param {number} total @param {number} firstPageRows */
 export const pagesOf = (total, firstPageRows) =>
   total <= 0 ? 0 : firstPageRows <= 0 ? 1 : Math.max(1, Math.ceil(total / firstPageRows));

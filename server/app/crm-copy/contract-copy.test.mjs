@@ -61,7 +61,9 @@ const PEOPLE = [
     history: []
   }
 ];
+/** @type {string[]} */
 const lines = [];
+/** @type {import("./schema.mjs").Database} */
 let db;
 
 before(async () => {

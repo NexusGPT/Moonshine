@@ -7,7 +7,14 @@ import { copyCounts, engineOf, fullRun, OBJECTS } from "./_helpers.mjs";
 
 const { createSyncEngine } = await loadEngine("run.mjs");
 const cap = captureConsole();
-let scratch, db, fake, engine;
+/** @type {import("./scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../schema.mjs").Database} */
+let db;
+/** @type {import("./fake-crm.mjs").FakeCrm} */
+let fake;
+/** @type {ReturnType<typeof createSyncEngine>} */
+let engine;
 const t0 = {};
 
 before(async () => {

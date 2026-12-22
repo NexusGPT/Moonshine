@@ -433,7 +433,7 @@ export const routes = [
   {
     method: "GET",
     path: `${BASE}/person/photo` /* a person's kept picture: its bytes, ONE statement (person-photos.mjs) */,
-    handler: async ctx => {
+    handler: async (/** @type {import("../../router.mjs").Ctx} */ ctx) => {
       await caller(ctx);
       const person = parsePhotoPerson(ctx.query.get("person"));
       if (!person) {

@@ -1,12 +1,21 @@
 /* Small shared pieces of the mappers. A value CRM does not give is null, never an invented value. */
 
-/** A text, trimmed, or null when empty or not a text (numbers are written as text). */
+/** A value of nested JSON that can be read by key.
+    @param {unknown} v @returns {v is Record<string, unknown>} */
+export const isObject = v => v !== null && typeof v === "object";
+
+/** The value at a path of nested JSON, undefined when a step is not there. A record of the CRM is outside data: every
+    value read from it stays unknown until one of the readers below takes it.
+    @param {unknown} v @param {string[]} path */
+export const at = (v, ...path) => path.reduce((o, key) => (isObject(o) ? o[key] : undefined), v);
+
+/** A text, trimmed, or null when empty or not a text (numbers are written as text). @param {unknown} v */
 export const text = v => {
   if (typeof v === "number" && Number.isFinite(v)) return String(v);
   return typeof v === "string" && v.trim() ? v.trim() : null;
 };
 
-/** A whole number inside the database's integer range, or null. */
+/** A whole number inside the database's integer range, or null. @param {unknown} v */
 export const int = v => {
   if (v === null || v === undefined || v === "" || typeof v === "boolean") return null;
   const n = Number(v);
@@ -14,7 +23,8 @@ export const int = v => {
 };
 
 const TS = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}(?::?\d{2})?)?$/;
-/** An ISO time ("2026-03-02T09:00:00.000Z") from a CRM time text ("2026-03-02T10:00:00+0100"), or null. */
+/** An ISO time ("2026-03-02T09:00:00.000Z") from a CRM time text ("2026-03-02T10:00:00+0100"), or null.
+    @param {unknown} v */
 export const isoTs = v => {
   if (typeof v !== "string") return null;
   const m = TS.exec(v.trim());
@@ -28,30 +38,33 @@ export const isoTs = v => {
   return Number.isFinite(t) ? new Date(t).toISOString() : null;
 };
 
-/** "YYYY-MM-DD" from a CRM day or time text, or null when it is not a real day. */
+/** "YYYY-MM-DD" from a CRM day or time text, or null when it is not a real day. @param {unknown} v */
 export const isoDay = v => {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(v)) return null;
   const d = v.slice(0, 10);
   return Number.isNaN(Date.parse(d)) || new Date(Date.parse(d)).toISOString().slice(0, 10) !== d ? null : d;
 };
 
-/** The CRM number of a row, or an error (a row with no id is refused, never stored). */
+/** The CRM number of a row, or an error (a row with no id is refused, never stored). @param {unknown} row */
 export function idOf(row) {
-  const id = row && typeof row === "object" ? text(row.id) : null;
+  const id = text(at(row, "id"));
   if (!id) throw new Error("no-id");
   return id;
 }
 
-/** The attributes of a row (an object), or {}. */
-export const attrsOf = row => (row && typeof row.attributes === "object" && row.attributes ? row.attributes : {});
+/** The attributes of a row (an object), or {}. @param {unknown} row @returns {Record<string, unknown>} */
+export const attrsOf = row => {
+  const a = at(row, "attributes");
+  return isObject(a) ? a : {};
+};
 
-/** The id a relationship points to (as text), or null. */
-export const relId = (row, rel) => text(row?.relationships?.[rel]?.data?.id);
+/** The id a relationship points to (as text), or null. @param {unknown} row @param {string} rel */
+export const relId = (row, rel) => text(at(row, "relationships", rel, "data", "id"));
 
-/** The type a relationship points to, or null. */
-export const relType = (row, rel) => text(row?.relationships?.[rel]?.data?.type);
+/** The type a relationship points to, or null. @param {unknown} row @param {string} rel */
+export const relType = (row, rel) => text(at(row, "relationships", rel, "data", "type"));
 
-/** Lower case, no accents, single spaces: "Élodie  Çelik" -> "elodie celik". */
+/** Lower case, no accents, single spaces: "Élodie  Çelik" -> "elodie celik". @param {unknown} s */
 export const plain = s =>
   String(s ?? "")
     .normalize("NFD")
@@ -60,8 +73,14 @@ export const plain = s =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** A list kept as a list (an array of anything), else []. */
+/** A list kept as a list (an array of anything), else []. @param {unknown} v @returns {unknown[]} */
 export const arr = v => (Array.isArray(v) ? v : []);
 
-/** The texts of a list, trimmed, with no empty and no repeat. */
-export const texts = v => [...new Set(arr(v).map(text).filter(Boolean))];
+/** The texts of a list, trimmed, with no empty and no repeat. @param {unknown} v */
+export const texts = v => [
+  ...new Set(
+    arr(v)
+      .map(text)
+      .filter(t => t !== null)
+  )
+];

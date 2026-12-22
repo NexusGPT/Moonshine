@@ -17,21 +17,33 @@
 export const VERSION_SQL = "(select max(heartbeat_at)::text from crm_sync_run)";
 export const RUNNING_SQL = "exists (select 1 from crm_sync_run where state = 'running')";
 
-/** { version, running } of the copy: one statement. */
+/** The copy's version: the text of VERSION_SQL, and whether a run is running. @typedef {{ version: string | null, running: boolean }} Version */
+/** { version, running } of the copy: one statement. @param {import("../schema.mjs").Queryable} db @returns {Promise<Version>} */
 export async function copyVersion(db) {
+  /** @type {import("../../db/database.mjs").Rows<{ copyVersion: string | null, running: boolean }>} */
   const {
     rows: [r]
   } = await db.query(`select ${VERSION_SQL} as copy_version, ${RUNNING_SQL} as running`);
   return { version: r.copyVersion ?? null, running: r.running === true };
 }
 
+/** The kept answers of one version. @typedef {{ version: string | null, values: Map<string, Promise<unknown>> }} Box */
+/** @type {WeakMap<object, Box>} */
 const boxes = new WeakMap(); /* db -> { version, values: Map(key -> Promise) } */
 const MAX_KEYS = 64; /* the start asks differ by view, removed and the list of ids to leave out: a handful of keys; past this the box is emptied */
 
 /**
  * The value under `key` for this version of the copy, computed by `compute()` when absent. `v` comes from copyVersion (or the same two
  * columns of another statement). A running run, or a version that cannot be read, computes without keeping, and so does a copy with no run at all. A failed compute is not kept.
+ * @template T
+ * @overload
+ * @param {object} db
+ * @param {Version | null} v
+ * @param {string} key one key, one `compute`: the kept answer is read back with the type that compute gives
+ * @param {() => Promise<T>} compute
+ * @returns {Promise<T>}
  */
+/** @param {object} db @param {Version | null} v @param {string} key @param {() => Promise<unknown>} compute @returns {Promise<unknown>} */
 export function keptValue(db, v, key, compute) {
   if (!v || v.running || v.version === null) return compute();
   let box = boxes.get(db);
@@ -52,7 +64,7 @@ export function keptValue(db, v, key, compute) {
   return p;
 }
 
-/** Forgets every kept value of this database object (a test, or a writer outside the import engine). */
+/** Forgets every kept value of this database object (a test, or a writer outside the import engine). @param {object} db */
 export function forgetKept(db) {
   boxes.delete(db);
 }

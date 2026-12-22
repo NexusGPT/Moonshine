@@ -9,10 +9,14 @@ import { ensureCrmCopy } from "../schema.mjs";
 import { nameSearchOf } from "../map-person.mjs";
 import { savePersonLinkedin } from "../person-linkedin.mjs";
 import { TEST_HOST } from "../../db/test-server.mjs";
+import { found, links, resultOf } from "./_doubles.mjs";
 
 const D = await loadEngine("doubles.mjs");
 const cap = captureConsole();
-let scratch, db;
+/** @type {import("./scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../schema.mjs").Database} */
+let db;
 after(async () => {
   cap.restore();
   if (scratch) await scratch.drop();
@@ -25,7 +29,9 @@ const rowCount = async () =>
 const tables = async () =>
   (await db.query("select tablename from pg_tables where schemaname = 'public' order by 1")).rows.map(r => r.tablename);
 
-/** Plants one person of the copy. `jobs`: [{ company, end }] (end null or absent = still there). */
+/** Plants one person of the copy. `jobs`: [{ company, end }] (end null or absent = still there).
+    @param {string} id @param {string} first @param {string} last
+    @param {{ linkedin?: string | null, mails?: string[], jobs?: { company: string, end?: string | null }[], removed?: boolean, updated?: string }} [more] */
 async function plant(
   id,
   first,
@@ -58,18 +64,8 @@ async function plant(
     ]
   );
 }
-/** A searched person as the page sends it. */
-const found = (ref, { name = null, linkedin = null, mails = [], employer = null, ...more } = {}) => ({
-  ref,
-  name,
-  linkedin,
-  mails,
-  employer,
-  ...more
-});
+/** @param {import("./_doubles.mjs").Searched[]} people */
 const check = people => D.checkPeople(db, people, BY);
-const resultOf = (answer, ref) => answer.results.find(r => r.ref === ref);
-const links = (answer, ref) => resultOf(answer, ref).links;
 
 /* The planted copy. */
 before(async () => {
@@ -819,7 +815,9 @@ const keptCleanup = async ids => {
   await db.query("delete from app_state where left(key, 24) = $1", [KEPT]);
 };
 /* every statement a check sends, whole (the log line is cut at 200 characters) */
+/** @type {string[]} */
 const seen = [];
+/** @type {unknown[][]} */
 const params = [];
 const spy = {
   query: (t, p) => {

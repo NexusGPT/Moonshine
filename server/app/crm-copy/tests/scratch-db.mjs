@@ -5,15 +5,17 @@
    The server: the one DATABASE_URL names (server/app/db/test-server.mjs). */
 
 import pg from "pg";
-import { createDatabase } from "../../db/index.mjs";
+import { createDatabase, faultOf } from "../../db/index.mjs";
 import { TEST_HOST } from "../../db/test-server.mjs";
 
 const HOST = TEST_HOST;
 
 /** Console lines of a run, kept in memory. The statement lines of the database layer ("[sql] ...") are kept but not printed. */
 export function captureConsole() {
+  /** @type {string[]} */
   const lines = [];
   const orig = { log: console.log, error: console.error, warn: console.warn, info: console.info };
+  /** @type {(kind: keyof typeof orig) => (...args: unknown[]) => void} */
   const grab =
     kind =>
     (...args) => {
@@ -33,9 +35,11 @@ export function captureConsole() {
   };
 }
 
+/** @typedef {Awaited<ReturnType<typeof makeScratch>>} Scratch */
 export async function makeScratch() {
   const name = `app_crm_scratch_${process.pid}`;
   if (!/^app_crm_scratch_[0-9]+$/.test(name)) throw new Error("bad scratch name");
+  /** @type {import("../../db/database.mjs").PgClient} */
   const admin = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
   await admin.connect();
   try {
@@ -50,6 +54,7 @@ export async function makeScratch() {
     db,
     async drop() {
       await db.close();
+      /** @type {import("../../db/database.mjs").PgClient} */
       const a = new pg.Client({ connectionString: `postgres://${HOST}/postgres` });
       await a.connect();
       try {
@@ -69,12 +74,12 @@ export async function makeScratch() {
   };
 }
 
-/** The module `rel` of the engine (relative to server/app/crm-copy/), or a stand-in that fails each use with the missing file's name. */
+/** The module `rel` of the engine (relative to server/app/crm-copy/), or a stand-in that fails each use with the missing file's name. @param {string} rel */
 export async function loadEngine(rel) {
   try {
     return await import(new URL(`../${rel}`, import.meta.url).href);
   } catch (e) {
-    if (e && e.code === "ERR_MODULE_NOT_FOUND" && String(e.message).includes(rel)) {
+    if (faultOf(e).code === "ERR_MODULE_NOT_FOUND" && String(faultOf(e).message).includes(rel)) {
       const boom = () => {
         throw new Error(`crm-copy/${rel} is missing (the code does not exist yet)`);
       };

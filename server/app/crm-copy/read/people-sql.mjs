@@ -10,24 +10,29 @@ const AVAIL = "coalesce(p.real_availability, p.availability)";
 const SKILL_KEYS = `(select lower(unaccent(btrim(x))) as k from regexp_split_to_table(coalesce(p.skills, ''), '[,;\\r\\n]+') x
   union all select lower(unaccent(btrim(case jsonb_typeof(t) when 'string' then t #>> '{}' when 'object' then t ->> 'tool' end))) from jsonb_array_elements(p.tools) t)`;
 
+/** @import { Params } from "./common.mjs" */
+/** @import { PeopleBody } from "./requests.mjs" */
+
 /** The CRM's experience codes whose band starts within [min, max] years of work (the connector's own bands, read through the contract);
     a person with no stated experience is in none of them. */
 const BAND_FLOORS = Array.from({ length: 21 }, (_, code) => [
   code,
   yearsTotal([], experienceOf(code), new Date())
 ]).filter(([, y]) => Number.isInteger(y));
+/** @param {number | null} min @param {number | null} max */
 export function bandsWithin(min, max) {
   return BAND_FLOORS.filter(([, y]) => (min == null || y >= min) && (max == null || y <= max)).map(([code]) => code);
 }
 
-/** The condition "this consultant is free from today to today + days". */
+/** The condition "this consultant is free from today to today + days". @param {Params} P @param {number} days */
 function freeWithin(P, days) {
   const from = P.add(todayIso()),
     to = P.add(plusDays(todayIso(), days));
   return `(p.kind = 'resource' and ${AVAIL} ~ ${ISO_DAY} and ${AVAIL} between ${from}::text and ${to}::text)`;
 }
 
-/** The WHERE of a request. `skip`: parts left out ({ view, removed }) for the counts of the views. Returns { sql, list, P }. */
+/** The WHERE of a request. `skip`: parts left out ({ view, removed }) for the counts of the views. Returns { sql, list, P }.
+    @param {PeopleBody} req @param {{ skipView?: boolean, forceLive?: boolean }} [skip] */
 export function whereOf(req, { skipView = false, forceLive = false } = {}) {
   const P = params(),
     c = [];
@@ -62,7 +67,8 @@ export function whereOf(req, { skipView = false, forceLive = false } = {}) {
   return { sql: c.length ? c.join(" and ") : "true", P };
 }
 
-/** The ORDER BY of a request (with the parameters it needs added to `P`). The id always ends it, so two pages never repeat a line. */
+/** The ORDER BY of a request (with the parameters it needs added to `P`). The id always ends it, so two pages never repeat a line.
+    @param {PeopleBody} req @param {Params} P */
 export function orderOf(req, P) {
   const d = req.dir === "desc" ? "desc" : "asc";
   switch (req.sort) {
@@ -88,7 +94,8 @@ export function orderOf(req, P) {
   }
 }
 
-/** The condition of each view, for `views`: counted in one pass over the lines the other filters keep. */
+/** The condition of each view, for `views`: counted in one pass over the lines the other filters keep.
+    @param {PeopleBody} req @param {Params} P */
 export function viewFilters(req, P) {
   const except = req.exceptIds.length ? `p.id <> all(${P.add(req.exceptIds)}::text[])` : "true";
   return {

@@ -3,16 +3,30 @@
 import { coded, ACTION_TYPE } from "../../../../src/contracts/crm-connector.mjs";
 import { positionsOf, languageLevel } from "../../../../src/contracts/crm-connector.mjs";
 import { text } from "../../../../src/contracts/crm-connector.mjs";
+import { at } from "../common.mjs";
 import { namesOf, personRef, outcomeOf, reasonOf, syncedAtOf } from "./common.mjs";
 import { personLine, LINE_COLUMNS } from "./person-line.mjs";
 import { withFileLink } from "../person-linkedin.mjs"; /* lane person-linkedin: the link read from the person's files, by its key */
 import { stateIsMade } from "../schema.mjs";
+
+/** @import { Rows } from "../../db/database.mjs" */
+/** @import { PersonRow, Queryable } from "../schema.mjs" */
+/**
+ * One line of the history as the statement answers it: an action (its type and body) or a proposal (its need and state).
+ * @typedef {{
+ *   kind: "action" | "proposal", id: string, at: string | null, typeOf: number | null, body: string | null,
+ *   createdBy: string | null, needId: string | null, needTitle: string | null, clientId: string | null,
+ *   clientName: string | null, state: number | null, stateReason: string | null
+ * }} HistoryRow
+ * @typedef {{ kind: string, at: string | null, h: HistoryRow | null }} HistoryItem `h` is null for the day the person entered the CRM
+ */
 
 const MAX_HISTORY = 100,
   MAX_TEXT = 2000;
 /** The raw characters of a history body read from the copy: room for the markup around 2,000 characters of text. */
 const MAX_BODY = 10000;
 
+/** @type {Record<string, string>} */
 const ENTITIES = {
   amp: "&",
   lt: "<",
@@ -65,6 +79,7 @@ const BREAK = new RegExp(
   "gi"
 );
 const CELL_END = /<\/(?:td|th)\s*>/gi;
+/** @param {string} m @param {string} name */
 const entity = (m, name) => {
   if (name[0] !== "#") return ENTITIES[name] ?? m;
   const code = name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
@@ -74,7 +89,7 @@ const entity = (m, name) => {
 };
 
 /** The plain text of a history body (CRM keeps HTML): no tag, no script or style text, entities decoded, a block or a line break as one new line,
-    runs of spaces as one, at most 2,000 characters; null when nothing is left. It runs no script and fetches nothing: it only rewrites a text. */
+    runs of spaces as one, at most 2,000 characters; null when nothing is left. It runs no script and fetches nothing: it only rewrites a text. @param {unknown} v */
 export function plainText(v) {
   if (typeof v !== "string" || !v) return null;
   let s = v;
@@ -100,7 +115,7 @@ export function plainText(v) {
   return s || null;
 }
 
-/** The CV files CRM counts on the list line, a whole number; 0 when absent or not a number. */
+/** The CV files CRM counts on the list line, a whole number; 0 when absent or not a number. @param {unknown} v */
 const cvsOf = v =>
   typeof v === "number" && Number.isInteger(v) && v >= 0
     ? v
@@ -108,13 +123,17 @@ const cvsOf = v =>
       ? Number(v)
       : 0;
 
-/** The texts of a stored list of texts or of records with a name-like field. */
+/** The texts of a stored list of texts or of records with a name-like field. @param {unknown} v */
 const textsOf = v =>
   (Array.isArray(v) ? v : [])
-    .map(x => (typeof x === "string" ? text(x) : (text(x?.name) ?? text(x?.diploma) ?? text(x?.title))))
+    .map(x =>
+      typeof x === "string" ? text(x) : (text(at(x, "name")) ?? text(at(x, "diploma")) ?? text(at(x, "title")))
+    )
     .filter(Boolean);
 
+/** @param {Queryable} db @param {Pick<PersonRow, "id" | "kind" | "crmId" | "crmCreatedAt">} r */
 async function historyOf(db, r) {
+  /** @type {Rows<HistoryRow>} */
   const { rows } = await db.query(
     `
     (select 'action' as kind, a.crm_id as id, coalesce(a.action_date, a.crm_created_at) as at, a.type_of, left(a.body, ${MAX_BODY}) as body, a.created_by,
@@ -126,21 +145,24 @@ async function historyOf(db, r) {
      where p.person_id = $3 and p.removed_at is null order by 3 desc nulls last, p.crm_id desc limit ${MAX_HISTORY})`,
     [r.kind, r.crmId, r.id]
   );
+  /** @type {HistoryItem[]} */
   const items = rows.map(h => ({ kind: h.kind, at: h.at, h }));
   items.push({ kind: "entered", at: r.crmCreatedAt, h: null });
   items.sort((a, b) => (a.at === b.at ? 0 : a.at === null ? 1 : b.at === null ? -1 : a.at < b.at ? 1 : -1));
   return items.slice(0, MAX_HISTORY);
 }
 
+/** @param {HistoryItem} it @param {import("./common.mjs").Names} names @param {PersonRow["kind"]} kindOfPerson */
 const historyItem = (it, names, kindOfPerson) => {
   const base = { kind: it.kind, at: it.at, type: null, text: null, by: null, need: null, outcome: null, reason: null };
-  if (it.kind === "entered") return base;
   const h = it.h;
-  base.by = personRef(names, h.createdBy);
+  if (!h) return base;
+  const by = personRef(names, h.createdBy);
   if (it.kind === "action")
-    return { ...base, type: coded(ACTION_TYPE[kindOfPerson] ?? {}, h.typeOf), text: plainText(h.body) };
+    return { ...base, by, type: coded(ACTION_TYPE[kindOfPerson] ?? {}, h.typeOf), text: plainText(h.body) };
   return {
     ...base,
+    by,
     need: h.needId
       ? {
           id: `opportunity:${h.needId}`,
@@ -153,8 +175,10 @@ const historyItem = (it, names, kindOfPerson) => {
   };
 };
 
-/** { person, history, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it. */
+/** { person, history, syncedAt, detailSyncedAt } of a person id, or null when the copy does not hold it.
+    @param {Queryable} db @param {string} id */
 export async function readPerson(db, id) {
+  /** @type {Rows<import("./person-line.mjs").LineRow & Pick<PersonRow, "crmId" | "emails" | "phones" | "summary" | "training" | "diplomas" | "expertiseAreas" | "mobilityAreas" | "source" | "hrManagerId" | "detailSyncedAt"> & Record<"fullReferences" | "listReferences" | "numberOfResumes", unknown>>} */
   const {
     rows: [r]
   } = await db.query(
@@ -179,8 +203,8 @@ export async function readPerson(db, id) {
     training: text(r.training),
     diplomas: textsOf(r.diplomas),
     languageLevels: (Array.isArray(r.languages) ? r.languages : [])
-      .filter(l => text(l?.language))
-      .map(l => ({ name: text(l.language), level: languageLevel(l.level) })),
+      .filter(l => text(at(l, "language")))
+      .map(l => ({ name: text(at(l, "language")), level: languageLevel(at(l, "level")) })),
     /* the full record's past jobs when it holds one, else the list line's (CRM gives them there for many more people) */
     positions: positionsOf({
       references: Array.isArray(r.fullReferences) && r.fullReferences.length ? r.fullReferences : r.listReferences
@@ -188,7 +212,7 @@ export async function readPerson(db, id) {
     cvs: cvsOf(r.numberOfResumes),
     sectors: textsOf(r.expertiseAreas),
     mobility: textsOf(r.mobilityAreas),
-    source: text(r.source?.detail),
+    source: text(at(r.source, "detail")),
     hrManager: personRef(names, r.hrManagerId)
   };
   return { person, history: items.map(i => historyItem(i, names, r.kind)), syncedAt, detailSyncedAt: r.detailSyncedAt };

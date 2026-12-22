@@ -38,48 +38,49 @@
    Nothing here runs at boot. A server that does not call start or tick never touches CRM or the tables. */
 
 import { randomUUID } from "node:crypto";
-import { ensureCrmCopy } from "./schema.mjs";
+import { faultOf } from "../db/database.mjs";
+import { ensureCrmCopy, countOf, countsOf } from "./schema.mjs";
 import { createCopyCaller, CopyError } from "./call.mjs";
 import { makeLog, consoleLog } from "./log.mjs";
 import { LISTS, LIST_BY_OBJECT, readPage, mapRows, pagesOf } from "./lists.mjs";
 import { readDetails, parallelOf } from "./details.mjs";
 import { createPace, paceSettings, PaceHalt, createCallGuard, budgetSettings } from "./pace.mjs";
 import { upsertList, updateDetail, SPECS, DETAIL } from "./upsert.mjs";
+import {
+  DETAIL_OBJECTS,
+  OBJECTS,
+  RETRYABLE_CODES,
+  afterList,
+  callsOfOthers,
+  dueOf,
+  firstCursor,
+  firstProgress,
+  isCursor,
+  isProgress,
+  isPartProgress,
+  loadRun
+} from "./run-state.mjs";
 import { pickDomain } from "./domain.mjs";
 import { startLogoFind } from "../logos/logo-find.mjs";
 
 export const STALE_HEARTBEAT_SECONDS = 60;
 export const NIGHTLY_GAP_HOURS = 20;
 const KINDS = ["first", "manual", "nightly"];
-const DETAIL_OBJECTS = ["opportunity", "company", "person"];
 const CHUNK_FACTOR = 5;
 const LIST_GROUP_MAX = 4;
 const SPEED_AFTER = 500;
 const DOMAIN_CHUNK = 500;
 const DATA_TABLES = ["crm_company", "crm_contact", "crm_opportunity", "crm_person", "crm_positioning", "crm_action"];
-const OBJECTS = ["company", "contact", "opportunity", "candidate", "resource", "positioning", "action"];
-/** The codes of an error line a later run reads again (R8). */
-export const RETRYABLE_CODES = Object.freeze(["unavailable", "rate-limited", "internal"]);
 /** A wait for a slot or a pause is cut in pieces of at most BEAT_MS; the heartbeat is written when BEAT_MS passed since the last one. */
 export const BEAT_MS = 15000;
 
 class Superseded extends Error {}
 
-const firstCursor = () => ({
-  phase: "list",
-  object: LISTS[0].object,
-  page: 1,
-  pages: null,
-  rowsPerPage: null,
-  total: null,
-  ok: true
-});
-const firstProgress = () => ({
-  objects: Object.fromEntries(OBJECTS.map(o => [o, { total: null, read: 0, written: 0, failed: 0, pagesFailed: 0 }])),
-  details: Object.fromEntries(DETAIL_OBJECTS.map(o => [o, { due: 0, read: 0, failed: 0, workMs: 0 }])),
-  domains: { read: 0, set: 0 }
-});
+/** @import { Rows } from "../db/database.mjs" */
+/** @import { Queryable, SyncRunRow } from "./schema.mjs" */
+/** @import { Cursor, DetailCursor, DomainCursor, ErrorLine, ListCursor, LoopEnd, Progress, Run, RunCtx, StepEnd } from "./run-state.mjs" */
 
+/** @param {{ db: import("./schema.mjs").Database, execute?: import("./call.mjs").Execute | null, env?: Partial<NodeJS.ProcessEnv>, log?: import("./log.mjs").Sink, retryWaitMs?: number | ((attempt: number) => number), sleep?: (ms: number) => Promise<unknown>, now?: () => number }} deps */
 export function createSyncEngine({
   db,
   execute,
@@ -88,28 +89,26 @@ export function createSyncEngine({
   retryWaitMs,
   sleep = ms => new Promise(r => setTimeout(r, ms)),
   now = Date.now
-} = {}) {
+}) {
   const lg = makeLog(sink);
+  /** @type {(attempt: number) => number} */
   const wait =
     typeof retryWaitMs === "function" ? retryWaitMs : a => (typeof retryWaitMs === "number" ? retryWaitMs : 1000 * a);
+  /** @type {Map<string, { stop: boolean, done: Promise<void>, ctx: RunCtx }>} */
   const active = new Map(); /* run id -> { stop, done, ctx } for a loop of THIS process */
+  /** @type {Map<string, RunCtx>} */
   const ctxs = new Map(); /* run id -> { pace, caller, ... } of the loop of THIS process */
   const parallel = () => parallelOf(env);
 
   /* ---------------- the pace of a run ---------------- */
-  /** The pace, the caller and the wait of one loop of a run. The settings are read here, when the loop starts. */
+  /** The pace, the caller and the wait of one loop of a run. The settings are read here, when the loop starts. @param {string} id */
   function makeCtx(id) {
-    const ctx = { id, stopped: false, lastBeat: now() };
-    let wake;
+    let wake = () => {};
+    /** @type {Promise<void>} */
     const stopSignal = new Promise(r => {
       wake = r;
     });
-    ctx.signalStop = () => {
-      ctx.stopped = true;
-      ctx.pace.halt("stop");
-      wake();
-    };
-    /* The wait of the pace: pieces of at most BEAT_MS, the heartbeat between them, cut short by a stop. */
+    /** The wait of the pace: pieces of at most BEAT_MS, the heartbeat between them, cut short by a stop. @type {(ms: number) => Promise<void>} */
     const pacedSleep = async ms => {
       let left = ms;
       while (left > 0) {
@@ -120,41 +119,45 @@ export function createSyncEngine({
         await beat(ctx);
       }
     };
-    ctx.pace = createPace({
-      ...paceSettings(env),
-      now,
-      sleep: pacedSleep,
-      log: (code, counts) => lg("pace", code, counts)
-    });
-    ctx.streakRows = []; /* the error lines written while failures are in a row: { row, streakId } */
+    /** @type {RunCtx} */
+    const ctx = {
+      id,
+      stopped: false,
+      lastBeat: now(),
+      signalStop: () => {
+        ctx.stopped = true;
+        ctx.pace.halt("stop");
+        wake();
+      },
+      pace: createPace({
+        ...paceSettings(env),
+        now,
+        sleep: pacedSleep,
+        log: (code, counts) => lg("pace", code, counts)
+      }),
+      guard: null,
+      caller: null,
+      streakRows: [] /* the error lines written while failures are in a row: { row, streakId } */
+    };
     return ctx;
   }
 
-  /** The calls of all OTHER runs on the UTC day `day` (for the day budget). */
-  const dayBase = async (id, day) =>
-    Number(
-      (
-        await db.query(
-          "select coalesce(sum((progress->'callsByDay'->>$1)::bigint), 0) as n from crm_sync_run where id <> $2",
-          [day, id]
-        )
-      ).rows[0].n
-    );
-
-  /** The guard and the caller of a loop, made at its first step from what the run saved (its calls so far). */
+  /** The caller of a loop, made with its guard at its first step from what the run saved (its calls so far).
+      @param {RunCtx} ctx @param {unknown} progress */
   function ready(ctx, progress) {
-    if (ctx.caller) return ctx;
+    if (ctx.caller) return ctx.caller;
+    const saved = isPartProgress(progress) ? progress : {};
     ctx.guard = createCallGuard({
       ...budgetSettings(env),
       now,
-      dayBase: day => dayBase(ctx.id, day),
-      start: { calls: progress?.calls, byDay: progress?.callsByDay }
+      dayBase: day => callsOfOthers(db, ctx.id, day),
+      start: { calls: saved.calls, byDay: saved.callsByDay }
     });
     ctx.caller = createCopyCaller({ execute, log: sink, pace: ctx.pace, guard: ctx.guard });
-    return ctx;
+    return ctx.caller;
   }
 
-  /** Writes the heartbeat when BEAT_MS passed since the last one. A run no longer running halts the pace (the step is dropped). */
+  /** Writes the heartbeat when BEAT_MS passed since the last one. A run no longer running halts the pace (the step is dropped). @param {RunCtx} ctx */
   async function beat(ctx) {
     if (ctx.stopped) throw new PaceHalt("stop");
     if (now() - ctx.lastBeat < BEAT_MS) return;
@@ -172,6 +175,7 @@ export function createSyncEngine({
     }
   }
 
+  /** @param {string} id */
   const ctxOf = id => {
     let c = ctxs.get(id);
     if (!c) {
@@ -182,15 +186,8 @@ export function createSyncEngine({
   };
 
   /* ---------------- reading the run ---------------- */
-  async function loadRun(id) {
-    const { rows } = await db.query(
-      "select id, kind, state, started_at, cursor, progress from crm_sync_run where id = $1",
-      [id]
-    );
-    return rows[0] ?? null;
-  }
-
-  /** Saves where the run is, in the step's transaction. A run that is no longer running supersedes the step: it is rolled back. */
+  /** Saves where the run is, in the step's transaction. A run that is no longer running supersedes the step: it is rolled back.
+      @param {Queryable} tx @param {string} id @param {Cursor} cursor @param {Progress} progress */
   async function save(tx, id, cursor, progress) {
     const c = ctxs.get(id);
     if (c) {
@@ -209,6 +206,7 @@ export function createSyncEngine({
     if (r.rowCount === 0) throw new Superseded();
   }
 
+  /** @param {Queryable} tx @param {string} id @param {ErrorLine[]} errors */
   async function recordErrors(tx, id, errors) {
     if (!errors.length) return;
     const c = ctxs.get(id),
@@ -221,10 +219,13 @@ export function createSyncEngine({
     );
   }
 
+  /** @param {string} what @returns {import("./lists.mjs").RetryOptions} */
   const retryOptions = what => ({ wait, sleep, onRetry: attempt => lg(what, "retry", { attempt }) });
-  const callerOf = run => ready(ctxOf(run.id), run.progress).caller;
+  /** @param {Run} run */
+  const callerOf = run => ready(ctxOf(run.id), run.progress);
 
   /* ---------------- phase: lists ---------------- */
+  /** @param {Run} run @param {ListCursor} cursor @param {Progress} progress */
   async function stepList(run, cursor, progress) {
     const def = LIST_BY_OBJECT[cursor.object];
     const p = progress.objects[def.object];
@@ -247,14 +248,16 @@ export function createSyncEngine({
         }
       })
     );
-    const errors = [],
-      rows = [];
+    /** @type {ErrorLine[]} */
+    const errors = [];
+    /** @type {import("./upsert.mjs").CopyRow[]} */
+    const rows = [];
     let total = cursor.total,
       rowsPerPage = cursor.rowsPerPage,
       pages = cursor.pages,
       ok = cursor.ok;
     for (const r of results) {
-      if (r.code) {
+      if (r.code !== undefined) {
         ok = false;
         p.pagesFailed += 1;
         errors.push({ object: `list:${def.object}`, crm_id: `page:${r.n}`, code: r.code });
@@ -291,22 +294,16 @@ export function createSyncEngine({
     return false;
   }
 
-  /** Marks removed the lines this run did not see, when the list was read to its end. Returns how many. */
+  /** Marks removed the lines this run did not see, when the list was read to its end. Returns how many.
+      @param {Queryable} tx @param {import("./lists.mjs").ListDef} def @param {Run} run @param {number | null} total */
   async function markRemoved(tx, def, run, total) {
     const kindIs = def.kind ? "kind = $2 and " : "";
     const args = def.kind ? [run.id, def.kind] : [run.id];
     const thisRun = "(select started_at from crm_sync_run where id = $1)";
-    const seen = Number(
-      (await tx.query(`select count(*) as n from ${def.table} where ${kindIs}synced_at >= ${thisRun}`, args)).rows[0].n
-    );
-    const held = Number(
-      (
-        await tx.query(
-          `select count(*) as n from ${def.table} where ${def.kind ? "kind = $1 and " : ""}removed_at is null`,
-          def.kind ? [def.kind] : []
-        )
-      ).rows[0].n
-    );
+    const lines = `select count(*) as n from ${def.table} where`;
+    const seen = await countOf(tx, `${lines} ${kindIs}synced_at >= ${thisRun}`, args);
+    const heldSql = `${lines} ${def.kind ? "kind = $1 and " : ""}removed_at is null`;
+    const held = await countOf(tx, heldSql, def.kind ? [def.kind] : []);
     if (total === 0 && held > 0) {
       lg(def.object, "list-empty", { held });
       return 0;
@@ -322,33 +319,8 @@ export function createSyncEngine({
     return r.rowCount;
   }
 
-  function afterList(object) {
-    const i = LISTS.findIndex(l => l.object === object);
-    if (i + 1 < LISTS.length)
-      return {
-        phase: "list",
-        object: LISTS[i + 1].object,
-        page: 1,
-        pages: null,
-        rowsPerPage: null,
-        total: null,
-        ok: true
-      };
-    return { phase: "detail", object: DETAIL_OBJECTS[0], after: "", entered: false };
-  }
-
   /* ---------------- phase: full records ---------------- */
-  /** The lines due for a full record, as { where, args }. A first or manual run reads every line not removed (the lines an earlier run
-      left failed included); a nightly run reads the new and changed lines AND the lines an earlier run left in crm_sync_error with a
-      code that can be retried (R8). */
-  const dueOf = (kind, object, key, runId) =>
-    kind === "nightly"
-      ? {
-          where: `removed_at is null and (detail_synced_at is null or crm_updated_at > detail_synced_at or ${key} in (select e.crm_id from crm_sync_error e where e.object = $1 and e.run_id <> $2 and e.code = any($3::text[])))`,
-          args: [object, runId, RETRYABLE_CODES]
-        }
-      : { where: "removed_at is null", args: [] };
-
+  /** @param {Run} run @param {DetailCursor} cursor @param {Progress} progress */
   async function stepDetail(run, cursor, progress) {
     const object = cursor.object,
       spec = DETAIL[object],
@@ -357,18 +329,18 @@ export function createSyncEngine({
     const t0 = now();
     const dueNow = dueOf(kind, object, spec.key, run.id);
     if (!cursor.entered) {
-      d.due = Number(
-        (await db.query(`select count(*) as n from ${spec.table} where ${dueNow.where}`, dueNow.args)).rows[0].n
-      );
+      d.due = await countOf(db, `select count(*) as n from ${spec.table} where ${dueNow.where}`, dueNow.args);
       cursor = { ...cursor, entered: true };
     }
     const size = parallel() * CHUNK_FACTOR;
+    /** @type {Rows<{ k: string }>} */
     const { rows: due } = await db.query(
       `select ${spec.key} as k from ${spec.table} where ${dueNow.where} and ${spec.key} > $${dueNow.args.length + 1} order by ${spec.key} limit ${size}`,
       [...dueNow.args, cursor.after]
     );
     if (!due.length) {
       const i = DETAIL_OBJECTS.indexOf(object);
+      /** @type {Cursor} */
       const nextCursor =
         i + 1 < DETAIL_OBJECTS.length
           ? { phase: "detail", object: DETAIL_OBJECTS[i + 1], after: "", entered: false }
@@ -419,7 +391,9 @@ export function createSyncEngine({
   }
 
   /* ---------------- phase: web domains, links ---------------- */
+  /** @param {Run} run @param {DomainCursor} cursor @param {Progress} progress */
   async function stepDomain(run, cursor, progress) {
+    /** @type {Rows<Pick<import("./schema.mjs").CompanyRow, "crmId" | "website">>} */
     const { rows: cos } = await db.query(
       `select crm_id, website from crm_company where removed_at is null and crm_id > $1 order by crm_id limit ${DOMAIN_CHUNK}`,
       [cursor.after]
@@ -430,10 +404,12 @@ export function createSyncEngine({
       return false;
     }
     const ids = cos.map(c => c.crmId);
+    /** @type {Rows<{ companyId: string, email: string }>} */
     const { rows: mails } = await db.query(
       "select company_id, email from crm_contact where removed_at is null and company_id = any($1::text[]) and email is not null",
       [ids]
     );
+    /** @type {Map<string, string[]>} */
     const byCompany = new Map();
     for (const m of mails) {
       const l = byCompany.get(m.companyId) ?? [];
@@ -457,7 +433,8 @@ export function createSyncEngine({
     return false;
   }
 
-  async function stepLink(run, cursor, progress) {
+  /** @param {Run} run @param {Progress} progress */
+  async function stepLink(run, progress) {
     await db.transaction(async tx => {
       await tx.query(
         "update crm_action a set company_id = c.company_id from crm_contact c where a.about_kind = 'contact' and a.about_id = c.crm_id and a.company_id is null and c.company_id is not null"
@@ -471,6 +448,7 @@ export function createSyncEngine({
   }
 
   /* ---------------- end ---------------- */
+  /** @param {Run} run @param {Progress} progress */
   async function stepEnd(run, progress) {
     for (const t of DATA_TABLES) await db.query(`analyze ${t}`);
     const read = OBJECTS.reduce((n, o) => n + progress.objects[o].read, 0);
@@ -490,6 +468,7 @@ export function createSyncEngine({
     return "done";
   }
 
+  /** @param {string} id @param {Run["state"]} state @param {string | null} [code] @param {Progress | null} [progress] */
   async function finish(id, state, code = null, progress = null) {
     const c = ctxs.get(id);
     if (progress && c) progress.pace = c.pace.state();
@@ -508,19 +487,21 @@ export function createSyncEngine({
    * saved cursor is kept (the step that was cut writes nothing), so start resumes it. For a refusal of everything ("refused-all"),
    * the error lines written during that same row of failures are removed, their counts taken back, and the cursor of the full
    * records goes back before the first of their lines, so that they are read again.
+   * @param {string} id @param {string} reason @param {string | null} code
    */
   async function finishHalted(id, reason, code) {
     const c = ctxs.get(id);
     let ended = false;
     await db.transaction(async tx => {
+      /** @type {Rows<Pick<Run, "progress" | "cursor">>} */
       const {
         rows: [run]
       } = await tx.query("select progress, cursor from crm_sync_run where id = $1 and state = 'running' for update", [
         id
       ]);
       if (!run) return;
-      const progress = run.progress && typeof run.progress === "object" ? run.progress : {};
-      let cursor = run.cursor;
+      const progress = isPartProgress(run.progress) ? run.progress : {};
+      let cursor = isCursor(run.cursor) ? run.cursor : null;
       if (reason === "refused-all" && c) cursor = await undoRow(tx, id, c, progress, cursor);
       if (code) progress.error = code;
       if (c) {
@@ -533,7 +514,7 @@ export function createSyncEngine({
       }
       await tx.query(
         "update crm_sync_run set state = 'stopped', ended_at = now(), heartbeat_at = now(), progress = $2::jsonb, cursor = $3::jsonb where id = $1",
-        [id, JSON.stringify(progress), JSON.stringify(cursor)]
+        [id, JSON.stringify(progress), JSON.stringify(cursor ?? run.cursor)]
       );
       ended = true;
     });
@@ -543,7 +524,8 @@ export function createSyncEngine({
     }
   }
 
-  /** Takes back the failed lines and pages of the last row of failures (see finishHalted). Returns the cursor to save. */
+  /** Takes back the failed lines and pages of the last row of failures (see finishHalted). Returns the cursor to save.
+      @param {Queryable} tx @param {string} id @param {RunCtx} c @param {Partial<Progress>} progress @param {Cursor | null} cursor @returns {Promise<Cursor | null>} */
   async function undoRow(tx, id, c, progress, cursor) {
     const st = c.guard?.streak();
     const rows = st ? c.streakRows.filter(x => x.streakId === st.id).map(x => x.row) : [];
@@ -554,8 +536,10 @@ export function createSyncEngine({
       [id, JSON.stringify(rows)]
     );
     /* Every call since the first of these failures failed: nothing read well after it is lost by going back to it. */
-    let firstList = null,
-      first = null;
+    /** @type {number | null} */
+    let firstList = null;
+    /** @type {{ at: number, object: import("./details.mjs").DetailObject, key: string } | null} */
+    let first = null;
     for (const r of rows) {
       if (r.object.startsWith("list:")) {
         const object = r.object.slice(5),
@@ -567,9 +551,9 @@ export function createSyncEngine({
       }
       const d = progress.details?.[r.object];
       if (d) d.failed = Math.max(0, d.failed - 1);
-      const at = DETAIL_OBJECTS.indexOf(r.object);
+      const at = DETAIL_OBJECTS.findIndex(o => o === r.object);
       if (at >= 0 && (!first || at < first.at || (at === first.at && r.crm_id < first.key)))
-        first = { at, object: r.object, key: r.crm_id };
+        first = { at, object: DETAIL_OBJECTS[at], key: r.crm_id };
     }
     if (firstList !== null) {
       /* the list is read again from its first page, and its counts with it */
@@ -583,6 +567,7 @@ export function createSyncEngine({
     const now_ = DETAIL_OBJECTS.indexOf(cursor.object);
     if (first.at > now_ || (first.at === now_ && first.key > cursor.after)) return cursor;
     const spec = DETAIL[first.object];
+    /** @type {Rows<{ k: string | null }>} */
     const {
       rows: [b]
     } = await tx.query(`select max(${spec.key}) as k from ${spec.table} where ${spec.key} < $1`, [first.key]);
@@ -591,13 +576,13 @@ export function createSyncEngine({
   }
 
   /* ---------------- one step ---------------- */
-  /** Does the next step of a run. Answers { ended, state }. */
+  /** Does the next step of a run. Answers { ended, state }. @param {string} id @returns {Promise<StepEnd>} */
   async function step(id) {
-    const run = await loadRun(id);
+    const run = await loadRun(db, id);
     if (!run) throw new Error("no such run");
     if (run.state !== "running") return { ended: true, state: run.state };
-    const cursor = run.cursor && run.cursor.phase ? run.cursor : firstCursor();
-    const progress = run.progress && run.progress.objects ? run.progress : firstProgress();
+    const cursor = isCursor(run.cursor) ? run.cursor : firstCursor();
+    const progress = isProgress(run.progress) ? run.progress : firstProgress();
     switch (cursor.phase) {
       case "list":
         await stepList(run, cursor, progress);
@@ -609,7 +594,7 @@ export function createSyncEngine({
         await stepDomain(run, cursor, progress);
         break;
       case "link":
-        await stepLink(run, cursor, progress);
+        await stepLink(run, progress);
         break;
       default:
         return { ended: true, state: await stepEnd(run, progress) };
@@ -618,14 +603,17 @@ export function createSyncEngine({
   }
 
   /* ---------------- the loop ---------------- */
-  /** Calls the next step until the run ends, is stopped, or `maxSteps` steps are done (a test's way to leave a run half-way). */
+  /** Calls the next step until the run ends, is stopped, or `maxSteps` steps are done (a test's way to leave a run half-way).
+      @param {string} id @param {{ maxSteps?: number }} [options] @returns {Promise<LoopEnd>} */
   async function runLoop(id, { maxSteps = Infinity } = {}) {
-    if (active.has(id)) return active.get(id).done.then(() => ({ ended: false, state: "running", steps: 0 }));
-    const rec = { stop: false };
-    rec.done = new Promise(res => {
-      rec.finish = res;
+    const running = active.get(id);
+    if (running) return running.done.then(() => ({ ended: false, state: "running", steps: 0 }));
+    let loopDone = () => {};
+    /** @type {Promise<void>} */
+    const done = new Promise(res => {
+      loopDone = res;
     });
-    rec.ctx = makeCtx(id);
+    const rec = { stop: false, done, ctx: makeCtx(id) };
     ctxs.set(id, rec.ctx);
     active.set(id, rec);
     let steps = 0;
@@ -649,7 +637,8 @@ export function createSyncEngine({
               ? { ended: true, state: "stopped", steps, error: h.code }
               : { ended: true, state: "stopped", steps };
           }
-          const down = e?.name === "DatabaseError" && (e.code === "unavailable" || e.code === "not-configured");
+          const { name, code } = faultOf(e);
+          const down = name === "DatabaseError" && (code === "unavailable" || code === "not-configured");
           lg("run", "step-failed", {});
           if (down)
             return {
@@ -667,24 +656,31 @@ export function createSyncEngine({
     } finally {
       active.delete(id);
       if (ctxs.get(id) === rec.ctx) ctxs.delete(id);
-      rec.finish();
+      loopDone();
     }
   }
 
+  /** @type {Promise<LoopEnd | void>} */
   let lastLaunch = Promise.resolve();
+  /** @param {string} id */
   const launch = id => runLoop(id).catch(() => {});
 
   /* ---------------- start, stop, tick, status ---------------- */
+  /** @param {{ kind?: string, by?: string | null, autorun?: boolean }} [options]
+      @returns {Promise<{ started: true, id: string } | { started: false, reason: string }>} */
   async function start({ kind = "manual", by = null, autorun = true } = {}) {
     if (!KINDS.includes(kind)) return { started: false, reason: "invalid" };
     if (typeof execute !== "function") return { started: false, reason: "not-wired" };
     await ensureCrmCopy(db);
+    /** @type {string | null} */
     let id = null;
     try {
+      /** @type {Rows<{ id: string }>} */
       const {
         rows: [live]
       } = await db.query("select id from crm_sync_run where state = 'running' limit 1");
       if (live) return { started: false, reason: "already-running" };
+      /** @type {Rows<Pick<Run, "id" | "state">>} */
       const {
         rows: [last]
       } = await db.query("select id, state from crm_sync_run order by started_at desc limit 1");
@@ -707,7 +703,7 @@ export function createSyncEngine({
         lg("run", "run-started");
       }
     } catch (e) {
-      if (e && e.pgCode === "23505") return { started: false, reason: "already-running" };
+      if (faultOf(e).pgCode === "23505") return { started: false, reason: "already-running" };
       throw e;
     }
     if (autorun) lastLaunch = launch(id);
@@ -716,6 +712,7 @@ export function createSyncEngine({
 
   async function stop() {
     await ensureCrmCopy(db);
+    /** @type {Rows<{ id: string }>} */
     const {
       rows: [run]
     } = await db.query("select id from crm_sync_run where state = 'running' limit 1");
@@ -729,9 +726,11 @@ export function createSyncEngine({
     return { stopped: true };
   }
 
+  /** @param {{ nightly?: boolean, autorun?: boolean }} [options] */
   async function tick({ nightly = false, autorun = true } = {}) {
     if (typeof execute !== "function") return { resumed: null, started: null };
     await ensureCrmCopy(db);
+    /** @type {Rows<{ id: string, stale: boolean }>} */
     const {
       rows: [run]
     } = await db.query(
@@ -762,6 +761,12 @@ export function createSyncEngine({
   /** The run now, the last run that ended, and the lines of the copy not marked removed, per object. */
   async function status() {
     const cols = "id, kind, state, started_at, ended_at, heartbeat_at, progress";
+    /** @type {Promise<Rows<SyncRunRow>>} */
+    const running = db.query(`select ${cols} from crm_sync_run where state = 'running' limit 1`);
+    /** @type {Promise<Rows<SyncRunRow>>} */
+    const before = db.query(
+      `select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`
+    );
     const [
       {
         rows: [run]
@@ -769,19 +774,21 @@ export function createSyncEngine({
       {
         rows: [last]
       },
-      { rows: counted }
+      counts
     ] = await Promise.all([
-      db.query(`select ${cols} from crm_sync_run where state = 'running' limit 1`),
-      db.query(`select ${cols} from crm_sync_run where state <> 'running' order by ended_at desc nulls last limit 1`),
-      db.query(`select 'company' as object, count(*) as n from crm_company where removed_at is null
+      running,
+      before,
+      countsOf(
+        db,
+        OBJECTS,
+        `select 'company' as object, count(*) as n from crm_company where removed_at is null
         union all select 'contact', count(*) from crm_contact where removed_at is null
         union all select 'opportunity', count(*) from crm_opportunity where removed_at is null
         union all select kind, count(*) from crm_person where removed_at is null group by kind
         union all select 'positioning', count(*) from crm_positioning where removed_at is null
-        union all select 'action', count(*) from crm_action where removed_at is null`)
+        union all select 'action', count(*) from crm_action where removed_at is null`
+      )
     ]);
-    const counts = Object.fromEntries(OBJECTS.map(o => [o, 0]));
-    for (const r of counted) counts[r.object] = Number(r.n);
     return { run: run ?? null, last: last ?? null, counts };
   }
 

@@ -3,6 +3,75 @@
    server/server.mjs in the background, never holding the start); a request that comes before that work ended waits for it once, and
    after it no request runs a create statement. The same holds for the app's key-value table app_state (ensureState). */
 
+import { faultOf } from "../db/database.mjs";
+
+/**
+ * The rows of the copy's tables as a statement answers them (wire names; a moment is an ISO text, a jsonb value is
+ * unknown until its reader takes it). A read picks the columns its statement selects.
+ * @typedef {"candidate" | "resource"} PersonKind
+ * @typedef {{
+ *   crmId: string, name: string, state: number | null, town: string | null, country: string | null,
+ *   website: string | null, domain: string | null, domainSource: "website" | "contacts" | null,
+ *   expertiseArea: string | null, phone: string | null, staff: string | null, mainManagerId: string | null,
+ *   agencyId: string | null, parentCompanyId: string | null, crmCreatedAt: string | null, crmUpdatedAt: string | null,
+ *   raw: unknown, nameSearch: string, syncedAt: string, detailSyncedAt: string | null, removedAt: string | null
+ * }} CompanyRow
+ * @typedef {{
+ *   crmId: string, companyId: string | null, firstName: string | null, lastName: string | null, role: string | null,
+ *   department: string | null, email: string | null, phone: string | null, state: number | null, town: string | null,
+ *   country: string | null, mainManagerId: string | null, crmCreatedAt: string | null, crmUpdatedAt: string | null,
+ *   raw: unknown, syncedAt: string, removedAt: string | null
+ * }} ContactRow
+ * @typedef {{
+ *   crmId: string, reference: string | null, title: string, state: number | null, typeOf: number | null,
+ *   companyId: string | null, contactId: string | null, mainManagerId: string | null, place: string | null,
+ *   startDate: string | null, endDate: string | null, duration: string | null, answerDate: string | null,
+ *   closingDate: string | null, expertiseArea: string | null, activityAreas: unknown, tools: unknown,
+ *   description: string | null, activePositionings: number | null, crmCreatedAt: string | null,
+ *   crmUpdatedAt: string | null, raw: unknown, syncedAt: string, detailSyncedAt: string | null, removedAt: string | null
+ * }} OpportunityRow
+ * @typedef {{
+ *   id: string, kind: PersonKind, crmId: string, firstName: string | null, lastName: string | null,
+ *   title: string | null, town: string | null, country: string | null, state: number | null, typeOf: number | null,
+ *   emails: unknown, phones: unknown, linkedinUrl: string | null, availability: string | null,
+ *   realAvailability: string | null, experience: number | null, skills: string | null, tools: unknown,
+ *   languages: unknown, diplomas: unknown, expertiseAreas: unknown, activityAreas: unknown, mobilityAreas: unknown,
+ *   source: unknown, evaluations: unknown, doNotContact: boolean, mainManagerId: string | null,
+ *   hrManagerId: string | null, agencyId: string | null, summary: string | null, description: string | null,
+ *   training: string | null, comments: string | null, crmCreatedAt: string | null, crmUpdatedAt: string | null,
+ *   rawList: unknown, rawInformation: unknown, rawTechnical: unknown, nameSearch: string, syncedAt: string,
+ *   detailSyncedAt: string | null, removedAt: string | null
+ * }} PersonRow
+ * @typedef {{
+ *   crmId: string, personId: string | null, opportunityId: string | null, state: number | null,
+ *   stateReason: string | null, startDate: string | null, endDate: string | null, comments: string | null,
+ *   createdBy: string | null, crmCreatedAt: string | null, crmUpdatedAt: string | null, raw: unknown,
+ *   syncedAt: string, removedAt: string | null
+ * }} PositioningRow
+ * @typedef {{
+ *   crmId: string, typeOf: number | null,
+ *   aboutKind: PersonKind | "company" | "contact" | "opportunity" | "other" | null, aboutId: string | null,
+ *   companyId: string | null, body: string | null, actionDate: string | null, createdBy: string | null,
+ *   mainManagerId: string | null, crmCreatedAt: string | null, crmUpdatedAt: string | null, raw: unknown,
+ *   syncedAt: string, removedAt: string | null
+ * }} ActionRow
+ * @typedef {{
+ *   id: string, kind: "first" | "nightly" | "manual", startedBy: string | null, startedAt: string,
+ *   endedAt: string | null, state: "running" | "done" | "failed" | "stopped", progress: unknown, cursor: unknown,
+ *   heartbeatAt: string
+ * }} SyncRunRow
+ */
+/** The answer of a count: `select count(*) as n`.
+    @typedef {{ n: number }} CountRow */
+/** What the save of a person's kept link or picture answers: what became of it, or why it was refused.
+    @typedef {{ ok: true, stored?: true, already?: true, replaced?: true } | { ok: false, reason: string }} Saved */
+/** The person checked and what was kept before: `old` is the url or the sha kept.
+    @typedef {{ held: boolean | number, old: string | null }} HeldRow */
+/** The database, or what runs a statement in it (server/app/db/database.mjs).
+ * @typedef {import("../db/database.mjs").Database} Database
+ * @typedef {import("../db/database.mjs").Queryable} Queryable
+ */
+
 export const CRM_COPY_SQL = `-- The CRM copy: eight new tables. Nothing existing is changed or dropped.
 -- NOT run on any database before the installation approves it. See TABLES.md.
 -- Never stored: date of birth, civility, picture (the import removes them before \`raw\` is written).
@@ -208,6 +277,24 @@ create table if not exists crm_sync_error (
 );
 `;
 
+/** The number of a statement `select count(*) as n`. @param {Queryable} db @param {string} sql @param {unknown[]} [args] */
+export async function countOf(db, sql, args = []) {
+  /** @type {import("../db/database.mjs").Rows<{ n: number | string }>} */
+  const { rows } = await db.query(sql, args);
+  return Number(rows[0].n);
+}
+
+/** The counts of a statement answering lines (object, n), by object; an object with no line counts 0.
+    @param {Queryable} db @param {readonly string[]} objects @param {string} sql */
+export async function countsOf(db, objects, sql) {
+  /** @type {import("../db/database.mjs").Rows<{ object: string, n: number }>} */
+  const { rows } = await db.query(sql);
+  /** @type {Record<string, number>} */
+  const counts = Object.fromEntries(objects.map(o => [o, 0]));
+  for (const r of rows) counts[r.object] = Number(r.n);
+  return counts;
+}
+
 /** The eight tables of the copy, in the order of their creation. */
 export const COPY_TABLES = [
   "crm_company",
@@ -220,7 +307,7 @@ export const COPY_TABLES = [
   "crm_sync_error"
 ];
 
-/** The statements of the SQL, one by one: the database layer runs one statement a call. (The file holds no `;` or `--` inside a text.) */
+/** The statements of the SQL, one by one: the database layer runs one statement a call. (The file holds no `;` or `--` inside a text.) @param {string} sql */
 export const statementsOf = sql =>
   sql
     .split("\n")
@@ -231,9 +318,11 @@ export const statementsOf = sql =>
     .filter(Boolean);
 
 const LOCK_KEY = 726650041; /* one advisory lock: two processes never create the tables at the same time */
+/** @type {WeakMap<object, Promise<void>>} */
 const ready = new WeakMap();
 
-/** Makes the tables and the two add-ons when absent. Once per database object; a failure is not remembered, so the next call tries again. */
+/** Makes the tables and the two add-ons when absent. Once per database object; a failure is not remembered, so the next call tries again.
+    @param {Pick<Database, "transaction">} db */
 export function ensureCrmCopy(db) {
   let p = ready.get(db);
   if (!p) {
@@ -258,12 +347,14 @@ export const STATE_SQL = `create table if not exists app_state (
   updated_at timestamptz not null default now(),
   updated_by text
 )`;
+/** @type {WeakMap<object, Promise<void>>} */
 const stateReady = new WeakMap();
 const stateMade = new WeakSet();
-/** True once ensureState succeeded for this database object (no statement). */
+/** True once ensureState succeeded for this database object (no statement). @param {object} db */
 export const stateIsMade = db => stateMade.has(db);
 
-/** Makes app_state when absent. Once per database object; a failure is not remembered, so the next call tries again. */
+/** Makes app_state when absent. Once per database object; a failure is not remembered, so the next call tries again.
+    @param {{ query: (text: string) => Promise<unknown> }} db */
 export function ensureState(db) {
   let p = stateReady.get(db);
   if (!p) {
@@ -285,6 +376,8 @@ export function ensureState(db) {
  * The server's start: app_state always, the CRM copy's tables when `copy` (real CRM mode: the only mode whose routes read or fill
  * the copy). Runs in the background and never throws: a database that is not configured is skipped, one that does not answer is logged
  * (code only) and the first request that needs the tables tries again. Returns a promise of { state, copy } ("ok" | "failed" | "skipped").
+ * @param {Database | null | undefined} db
+ * @param {{ copy?: boolean }} [options]
  */
 export function prepareTables(db, { copy = false } = {}) {
   if (!db || db.configured === false) {
@@ -292,11 +385,12 @@ export function prepareTables(db, { copy = false } = {}) {
     return Promise.resolve({ state: "skipped", copy: "skipped" });
   }
   const started = performance.now();
+  /** @param {Promise<void>} p */
   const outcome = p =>
     p.then(
       () => "ok",
       e => {
-        console.error(`[tables] start: failed ${e?.code ?? "error"}`);
+        console.error(`[tables] start: failed ${faultOf(e).code ?? "error"}`);
         return "failed";
       }
     );

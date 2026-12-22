@@ -4,12 +4,15 @@ import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { createFakeCrm } from "./fake-crm.mjs";
 import { makeScratch, loadEngine, captureConsole } from "./scratch-db.mjs";
-import { copyCounts, engineOf, fullRun, virtualClock, OBJECTS } from "./_helpers.mjs";
+import { copyCounts, engineOf, fullRun, virtualClock, OBJECTS, startRun } from "./_helpers.mjs";
 
 const { createSyncEngine, BEAT_MS } = await loadEngine("run.mjs");
 const { createPace, paceSettings, PaceHalt } = await loadEngine("pace.mjs");
 const cap = captureConsole();
-let scratch, db;
+/** @type {import("./scratch-db.mjs").Scratch} */
+let scratch;
+/** @type {import("../schema.mjs").Database} */
+let db;
 
 before(async () => {
   scratch = await makeScratch();
@@ -29,15 +32,20 @@ const stepClock = (t0 = 1_000_000) => {
   let t = t0;
   return {
     now: () => t,
-    sleep: async ms => {
+    sleep: async (/** @type {number} */ ms) => {
       t += ms;
     }
   };
 };
-const runRow = async id =>
-  (await db.query("select state, progress, cursor from crm_sync_run where id = $1", [id])).rows[0];
+/** @param {string} id */
+const runRow = async id => {
+  /** @type {import("../../db/database.mjs").Rows<{ state: string, progress: import("../run-state.mjs").Progress, cursor: { phase: string, object: string, page: number, after: string } }>} */
+  const { rows } = await db.query("select state, progress, cursor from crm_sync_run where id = $1", [id]);
+  return rows[0];
+};
 const errorLines = async () =>
   (await db.query("select object, crm_id, code from crm_sync_error order by object, crm_id")).rows;
+/** @template T @param {T[]} list @param {T} x */
 const count = (list, x) => list.filter(y => y === x).length;
 
 /* ---------------- the pace alone ---------------- */
@@ -252,7 +260,7 @@ test("R7 progress.pace { perMinute, ceiling, pausedUntil, refused } is saved wit
     actions: 3
   });
   const engine = engineOf(createSyncEngine, db, fake);
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   assert.equal((await runRow(s.id)).progress.pace, undefined, "no pace before the first step");
   await engine.runLoop(s.id, { maxSteps: 1 });
   assert.deepEqual((await runRow(s.id)).progress.pace, { perMinute: 60, ceiling: 120, pausedUntil: null, refused: 0 });
@@ -341,7 +349,7 @@ test("T-pace-6 the cap: CRM refuses everything, the run ends stopped with rate-l
     "the log names the code"
   );
   fake.setQuota(null);
-  const again = await engine.start({ kind: "first", by: "test", autorun: false });
+  const again = await startRun(engine);
   assert.deepEqual([again.started, again.id], [true, end.id], "start resumes the stopped run");
   const fin = await engine.runLoop(end.id);
   assert.equal(fin.state, "done");
@@ -373,7 +381,7 @@ test("a stop during a pause ends the wait at once (the clock does not move): the
   };
   const engine = engineOf(createSyncEngine, db, fake, {}, held);
   fake.refuseNext(1);
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   const loop = engine.runLoop(s.id);
   for (let i = 0; i < 2000 && fake.refusals.length === 0; i++) await new Promise(r => setTimeout(r, 2));
   assert.equal(fake.refusals.length, 1, "the first call was refused: the run waits its pause");
@@ -385,7 +393,7 @@ test("a stop during a pause ends the wait at once (the clock does not move): the
   assert.deepEqual(await errorLines(), []);
   assert.equal(fake.asked.length, 1, "no call after the stop");
   const engine2 = engineOf(createSyncEngine, db, fake, {}, virtualClock());
-  assert.equal((await engine2.start({ kind: "first", by: "test", autorun: false })).id, s.id);
+  assert.equal((await startRun(engine2)).id, s.id);
   assert.equal((await engine2.runLoop(s.id)).state, "done");
   assert.deepEqual(await copyCounts(db), fake.totals());
 });
@@ -404,7 +412,7 @@ test("T-pace-7 under the pace, a not-found is still not retried; another failure
   fake.setQuota(60);
   fake.failPersonAlways("candidate:7");
   const engine = engineOf(createSyncEngine, db, fake);
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   for (let i = 0; i < 50 && (await runRow(s.id)).cursor.phase === "list"; i++)
     await engine.runLoop(s.id, { maxSteps: 1 });
   assert.equal((await runRow(s.id)).cursor.phase, "detail");
@@ -504,7 +512,7 @@ test("T-pace-10 CRM answers 422 to everything from the middle of a chunk: the ru
   const engine = engineOf(createSyncEngine, db, fake, {
     CRM_SYNC_PARALLEL: undefined
   }); /* 3 at once: chunks of 15 needs */
-  const s = await engine.start({ kind: "first", by: "test", autorun: false });
+  const s = await startRun(engine);
   await toDetails(engine, s.id);
   fake.failAllWith(422, {
     after: 8
@@ -532,7 +540,7 @@ test("T-pace-10 CRM answers 422 to everything from the middle of a chunk: the ru
     "the 7 needs a step had marked failed are taken back"
   );
   fake.failAllWith(null);
-  const again = await engine.start({ kind: "first", by: "test", autorun: false });
+  const again = await startRun(engine);
   assert.deepEqual([again.started, again.id], [true, s.id]);
   assert.equal((await engine.runLoop(s.id)).state, "done");
   const {
@@ -571,7 +579,7 @@ test("T-pace-10 CRM answers 503 (code unavailable) from the first call of a firs
     "back to the first list"
   );
   fake.failAllWith(null);
-  assert.equal((await engine.start({ kind: "first", by: "test", autorun: false })).id, end.id);
+  assert.equal((await startRun(engine)).id, end.id);
   assert.equal((await engine.runLoop(end.id)).state, "done");
   assert.deepEqual(await copyCounts(db), fake.totals());
   assert.deepEqual(await errorLines(), []);
@@ -622,13 +630,13 @@ test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_RUN: the run stops with code budget after
     ["stopped", "budget", 50, 2]
   );
   assert.deepEqual(await errorLines(), []);
-  assert.equal((await engine.start({ kind: "first", by: "test", autorun: false })).id, end.id);
+  assert.equal((await startRun(engine)).id, end.id);
   assert.equal((await engine.runLoop(end.id)).error, "budget");
   assert.equal(fake.asked.length, 100);
   row = await runRow(end.id);
   assert.equal(row.progress.calls.made, 100, "the run's count goes on over its loops");
   const free = engineOf(createSyncEngine, db, fake, {});
-  assert.equal((await free.start({ kind: "first", by: "test", autorun: false })).id, end.id);
+  assert.equal((await startRun(free)).id, end.id);
   assert.equal((await free.runLoop(end.id)).state, "done");
   assert.deepEqual(await copyCounts(db), fake.totals());
   assert.equal((await runRow(end.id)).progress.calls.made, fake.asked.length);
@@ -653,11 +661,11 @@ test("T-pace-11 CRM_SYNC_MAX_CALLS_PER_DAY: counts every run of the day; a run s
   const second = await fullRun(day, "manual");
   assert.deepEqual([second.state, second.error], ["stopped", "budget"]);
   assert.equal(fake.asked.length, used + 20, "the first run's calls count for the day");
-  assert.equal((await day.start({ kind: "manual", by: "test", autorun: false })).id, second.id);
+  assert.equal((await startRun(day, "manual")).id, second.id);
   assert.equal((await day.runLoop(second.id)).error, "budget", "the same day: stopped again");
   assert.equal(fake.asked.length, used + 20, "with no call");
   clock.advance(24 * 3600000);
-  assert.equal((await day.start({ kind: "manual", by: "test", autorun: false })).id, second.id);
+  assert.equal((await startRun(day, "manual")).id, second.id);
   assert.equal((await day.runLoop(second.id)).state, "done", "the next day the run goes on to its end");
   const { progress } = await runRow(second.id);
   assert.deepEqual(Object.keys(progress.callsByDay).sort(), ["2026-12-06", "2026-12-07"]);

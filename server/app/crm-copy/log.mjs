@@ -38,12 +38,15 @@ export const CODES = Object.freeze([
 ]);
 const SET = new Set(CODES);
 
+/** @param {string} code */
 export const codeOf = code => (SET.has(code) ? code : "other");
 
-/** The default sink: one console line. Tests pass their own. */
+/** The default sink: one console line. Tests pass their own. @param {string} line */
 export const consoleLog = line => console.log(line);
 
-/** A logger writing "[crm-copy] <what>: <code> k=v k=v" with counts only. */
+/** @typedef {(line: string) => void} Sink */
+/** @typedef {(what: string, code: string, counts?: Record<string, unknown>) => void} Log */
+/** A logger writing "[crm-copy] <what>: <code> k=v k=v" with counts only. @param {Sink} [sink] @returns {Log} */
 export function makeLog(sink = consoleLog) {
   return (what, code, counts = {}) => {
     const extra = Object.entries(counts)

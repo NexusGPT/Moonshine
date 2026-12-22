@@ -18,12 +18,13 @@ import { mapPersonDetail } from "./map-person.mjs";
 export const PARALLEL_VAR = "CRM_SYNC_PARALLEL";
 export const PARALLEL_DEFAULT = 3;
 
-/** How many lines are read at once: the setting when it is a whole number from 1 to 12, else 3. */
+/** How many lines are read at once: the setting when it is a whole number from 1 to 12, else 3. @param {Partial<NodeJS.ProcessEnv>} [env] */
 export function parallelOf(env = process.env) {
   const n = Number(env?.[PARALLEL_VAR]);
   return Number.isInteger(n) && n >= 1 && n <= 12 ? n : PARALLEL_DEFAULT;
 }
 
+/** @param {import("./call.mjs").CallAnswer} r */
 const one = r => {
   const d = Array.isArray(r.data) ? r.data[0] : r.data;
   if (!d || typeof d !== "object") throw new CopyError("internal");
@@ -31,12 +32,15 @@ const one = r => {
 };
 
 /** The reader of each kind: key -> mapped row (the key of the line in its table is `row.<keyColumn>`). */
+/** @typedef {"opportunity" | "company" | "person"} DetailObject */
+/** @type {Record<DetailObject, (caller: import("./call.mjs").CopyCaller, key: string) => Promise<import("./upsert.mjs").CopyRow>>} */
 export const READERS = {
   opportunity: async (caller, key) =>
     mapOpportunityDetail(one(await caller.call("getOpportunityInformation", { id: key }))),
   company: async (caller, key) => mapCompanyDetail(one(await caller.call("getCompanyInformation", { id: key }))),
   person: async (caller, key) => {
-    const [kind, id] = key.split(":");
+    const [prefix, id] = key.split(":");
+    const kind = prefix === "resource" ? "resource" : "candidate";
     const Kind = kind === "resource" ? "Resource" : "Candidate";
     const [info, tech] = await Promise.all([
       caller.call(`get${Kind}Information`, { id }),
@@ -47,10 +51,11 @@ export const READERS = {
 };
 
 /**
- * @param {{ call: Function }} caller
- * @param {"opportunity"|"company"|"person"} object
+ * @param {import("./call.mjs").CopyCaller} caller
+ * @param {DetailObject} object
  * @param {string[]} keys the lines to read (keys of their table)
- * @returns {Promise<{ ok: object[], failed: { key: string, code: string }[] }>}
+ * @param {{ parallel?: number } & Omit<import("./lists.mjs").RetryOptions, "retries" | "onRetry"> & { onRetry?: (attempt: number, lines: number) => void }} [options]
+ * @returns {Promise<{ ok: import("./upsert.mjs").CopyRow[], failed: { key: string, code: string }[] }>}
  */
 export async function readDetails(
   caller,
@@ -64,7 +69,9 @@ export async function readDetails(
   } = {}
 ) {
   const read = READERS[object];
+  /** @type {Map<string, import("./upsert.mjs").CopyRow>} */
   const ok = new Map();
+  /** @type {Map<string, string>} */
   const final = new Map();
   let pending = keys;
   for (let attempt = 0; attempt <= RETRIES && pending.length; attempt++) {
@@ -76,10 +83,10 @@ export async function readDetails(
     const conc = attempt === 0 ? parallel : Math.max(1, Math.floor(parallel / 2));
     const out = await pool(pending, conc, async key => {
       try {
-        return { key, row: await read(caller, key) };
+        return { key, row: await read(caller, key), code: null };
       } catch (e) {
         if (e instanceof PaceHalt) throw e;
-        return { key, code: e instanceof CopyError ? e.code : "internal" };
+        return { key, row: null, code: e instanceof CopyError ? e.code : "internal" };
       }
     });
     pending = [];
@@ -94,7 +101,10 @@ export async function readDetails(
     for (const k of ok.keys()) final.delete(k);
   }
   return {
-    ok: keys.filter(k => ok.has(k)).map(k => ok.get(k)),
-    failed: keys.filter(k => final.has(k) && !ok.has(k)).map(k => ({ key: k, code: final.get(k) }))
+    ok: keys.map(k => ok.get(k)).filter(row => row !== undefined),
+    failed: keys.flatMap(key => {
+      const code = final.get(key);
+      return code !== undefined && !ok.has(key) ? [{ key, code }] : [];
+    })
   };
 }
