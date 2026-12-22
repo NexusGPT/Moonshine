@@ -8,10 +8,12 @@ import { SID_RE } from "./constants.mjs";
 const DIGITS = /^\d{1,16}$/;
 
 /**
- * @param {{ hub: ReturnType<typeof import('./hub.mjs').createStreamHub>, resolvePerson: (ctx: any) => string | null | Promise<string | null> }} deps
+ * What the route reads of a request.
+ * @typedef {{ req: import('node:http').IncomingMessage, res: import('node:http').ServerResponse, query: URLSearchParams, requestId: string, twin?: boolean, fail: (code: string, message: string, field?: string | null) => never }} StreamCtx
+ * @param {{ hub: ReturnType<typeof import('./hub.mjs').createStreamHub>, resolvePerson: (ctx: StreamCtx) => string | null | Promise<string | null> }} deps
  */
 export function createStreamRoutes({ hub, resolvePerson }) {
-  async function handler(ctx) {
+  async function handler(/** @type {StreamCtx} */ ctx) {
     const personId = await resolvePerson(ctx);
     if (!personId) ctx.fail("unauthenticated", "sign in to open the live stream");
 
@@ -22,7 +24,7 @@ export function createStreamRoutes({ hub, resolvePerson }) {
     const raw = ctx.req.headers["last-event-id"] ?? ctx.query.get("lastEventId");
     let lastEventId = null;
     if (raw !== undefined && raw !== null && raw !== "") {
-      if (!DIGITS.test(raw)) ctx.fail("invalid", "Last-Event-ID must be a whole number", "lastEventId");
+      if (!DIGITS.test(String(raw))) ctx.fail("invalid", "Last-Event-ID must be a whole number", "lastEventId");
       lastEventId = Number(raw);
     }
 

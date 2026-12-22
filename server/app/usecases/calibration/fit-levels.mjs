@@ -11,21 +11,21 @@ export const domainPeople = (/** @type {import('./read-need-data.mjs').PersonRow
  * Computation: fitWeights on every answer of the need, then mapLevels with the current rows
  * (a row set by the member stays; an uninformed factor keeps its row).
  * Out: `{ fit, mapped, answersSaid }`; `answersSaid[factor]` = the level the answers give that factor
- * (null when there is no fit or the factor is uninformed), whatever the member set by hand.
+ * (no key when there is no fit or the factor is uninformed), whatever the member set by hand.
  * @param {{ people: import('./read-need-data.mjs').PersonRow[], answers: import('./read-need-data.mjs').AnswerRow[], levels: import('./read-need-data.mjs').LevelRow[] }} data
  */
 export function fitLevels({ people, answers, levels }) {
   const fit = fitWeights({ people: domainPeople(people), answers });
   const current = levels.map(({ factor, importance, weight, setBy }) => ({ factor, importance, weight, setBy }));
-  const mapped = mapLevels({ fit: /** @type {any} */ (fit), currentLevels: /** @type {any} */ (current) });
-  /** @type {Record<string, string | null>} */
-  const answersSaid = Object.fromEntries(FACTORS.map(f => [f, null]));
-  if (fit.status === "fitted" && fit.weights) {
-    const largest = Math.max(...fit.weights);
+  const mapped = mapLevels({ fit, currentLevels: current });
+  /** @type {{ [F in import('./read-need-data.mjs').Level['factor']]?: import('./read-need-data.mjs').Level['importance'] }} */
+  const answersSaid = {};
+  if (fit.status === "fitted") {
+    const { weights, informedFactors } = fit;
+    const largest = Math.max(...weights);
     if (largest > 0) {
       FACTORS.forEach((f, i) => {
-        if (fit.informedFactors.includes(f))
-          answersSaid[f] = levelForWeight(/** @type {number[]} */ (fit.weights)[i] / largest);
+        if (informedFactors.includes(f)) answersSaid[f] = levelForWeight(weights[i] / largest);
       });
     }
   }
@@ -45,17 +45,15 @@ export function readDifferently({ people, answers, weights }) {
   return [...latestAnswers(answers).entries()]
     .sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
     .map(([, a]) => a)
-    .filter(a => a.pick !== "unsure" && marks.has(a.personAId) && marks.has(a.personBId))
-    .filter(a => {
-      const ma = /** @type {(number | null)[]} */ (marks.get(a.personAId));
-      const mb = /** @type {(number | null)[]} */ (marks.get(a.personBId));
-      const z = weights.reduce(
-        (s, w, i) =>
-          s +
-          (ma[i] === null || mb[i] === null ? 0 : w * /** @type {number} */ (ma[i] - /** @type {number} */ (mb[i]))),
-        0
-      );
-      return !((a.pick === "a" && z > 0) || (a.pick === "b" && z < 0));
-    })
-    .map(({ personAId, personBId, pick }) => ({ personAId, personBId, pick }));
+    .flatMap(({ personAId, personBId, pick }) => {
+      const ma = marks.get(personAId);
+      const mb = marks.get(personBId);
+      if (pick === "unsure" || !ma || !mb) return [];
+      const z = weights.reduce((s, w, i) => {
+        const a = ma[i];
+        const b = mb[i];
+        return a === null || b === null ? s : s + w * (a - b);
+      }, 0);
+      return (pick === "a" && z > 0) || (pick === "b" && z < 0) ? [] : [{ personAId, personBId, pick }];
+    });
 }

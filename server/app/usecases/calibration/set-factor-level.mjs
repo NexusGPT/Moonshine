@@ -16,14 +16,15 @@ const LOCK_SQL = "select pg_advisory_xact_lock(hashtext($1)) as locked";
  *    (the weight the ranking gives a hand level), even when the importance is the same (it becomes "set by you").
  * 3. recompute every score of the need with the new rows.
  * Out: `{ changes }`.
- * @param {{ transaction: Function }} db
- * @param {{ scope: { memberId: string, role: string, teamId: string | null }, input: { needId: string, factor: string, importance: 'Critical' | 'Important' | 'Minor' | 'Ignored' }, now: Date }} args
+ * @param {import('./read-need-data.mjs').AppDb} db
+ * @param {{ scope: { memberId: string, role: string, teamId: string | null }, input: import('../../../../src/contracts/types.ts').ActionInput<'set-factor-level'>, now: Date }} args
  */
 export async function setFactorLevel(db, { scope, input, now }) {
-  return db.transaction(async (/** @type {{ query: Function }} */ tx) => {
+  return db.transaction(async tx => {
     await tx.query(LOCK_SQL, [`calibration:${input.needId}`]);
     const data = await readNeedData(tx, { ...scope, needId: input.needId });
     if (!data) throw new CalibrationRefusal("not-found", CAL_WORDS.noNeed, "needId");
+    /** @type {import('./read-need-data.mjs').Level} */
     const wanted = {
       factor: input.factor,
       importance: input.importance,

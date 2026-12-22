@@ -88,13 +88,7 @@ export const poolRowSchema = z
   })
   .strict();
 
-const sourceCountsSchema = z
-  .object(
-    /** @type {Record<typeof SOURCE_KINDS[number], z.ZodNumber>} */ (
-      Object.fromEntries(SOURCE_KINDS.map(k => [k, z.number().int().nonnegative()]))
-    )
-  )
-  .strict();
+const sourceCountsSchema = z.record(z.enum(SOURCE_KINDS), z.number().int().nonnegative());
 
 /** A campaign the caller is a member of, for the box "Add to a campaign". */
 const poolCampaignSchema = z

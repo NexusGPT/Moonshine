@@ -659,7 +659,7 @@ export const connectionSchema: z.ZodObject<{
     inmailCreditsLeft: z.ZodNullable<z.ZodNumber>;
     sample: z.ZodBoolean;
 }, z.core.$strict>;
-export function readStoredConnection(doc: any): {
+export function readStoredConnection(doc: unknown): {
     id: string;
     memberId: string;
     provider: "linkedin" | "microsoft";

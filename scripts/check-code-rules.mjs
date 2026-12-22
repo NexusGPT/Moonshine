@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* node scripts/check-code-rules.mjs [--update]
-   The code rules of AGENTS.md that a text scan can check. Each rule counts its findings per file. A file may hold no
+   The code rules of AGENTS.md that a scan can check. Each rule counts its findings per file. A file may hold no
    more findings than scripts/code-rules-baseline.json allows: the counts of the files as they were when the rule came
    in. A file the baseline does not name allows 0, so new code meets every rule from its first line
    (scripts/lib/ratchet.mjs: a count under its allowance fails until --update lowers it).
@@ -11,18 +11,16 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ratchet } from "./lib/ratchet.mjs";
+import { typeEscapesOf } from "./lib/source-text.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BASELINE = path.join(ROOT, "scripts/code-rules-baseline.json");
 const MAX_LINES = 800;
 
 const isCode = f => /\.(mjs|js|ts|mts)$/.test(f);
-const isTs = f => /\.(ts|mts)$/.test(f);
 const isScreen = f => f.startsWith("public/") && f.endsWith(".js");
 const isRoute = f => f.startsWith("server/app/routes/") && f.endsWith(".mjs") && !f.endsWith(".test.mjs");
 const count = (text, re) => (text.match(re) || []).length;
-/* Import and export lists use "as" to rename; that is not a cast. */
-const withoutRenames = text => text.replace(/\b(?:import|export)\s*(?:type\s*)?\{[^}]*\}/g, "");
 /* The comments of a file: block comments and line comments (a "//" inside a string can be read as one; it only adds). */
 const commentsOf = text => (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g) || []).join("\n");
 
@@ -43,18 +41,21 @@ function unparsedReads(t) {
 export const RULES = [
   {
     id: "no-casts",
-    says: "no type cast: not `as X` (`as const` is fine), not a JSDoc cast /** @type {X} */ (value); fix the type where it comes from",
+    says: "no type cast: not `as X` (`as const` is fine), not a JSDoc cast /** @type {X} */ (value) (/** @type {const} */ is fine); fix the type where it comes from",
     applies: isCode,
-    count: (t, f) =>
-      isTs(f)
-        ? count(withoutRenames(t), /\bas\s+(?!const\b)[A-Za-z_$[{(]/g)
-        : count(t, /\/\*\*\s*@type\s*\{[^}]*\}\s*\*\/\s*\(/g)
+    count: (t, f) => typeEscapesOf(t, f).casts
   },
   {
     id: "no-any",
     says: "no any: not `: any`, `<any>`, `as any`, nor {any} or {*} in a JSDoc type",
     applies: isCode,
-    count: t => count(t, /:\s*any\b|<any>|\bas\s+any\b|\bany\[\]|\{\s*(?:any|\*)\s*\}/g)
+    // the word also stands in comments and strings: only a match that holds `any` read as a type counts
+    count: (t, f) => {
+      const found = [...t.matchAll(/:\s*any\b|<any>|\bas\s+any\b|\bany\[\]|\{\s*(?:any|\*)\s*\}/g)];
+      if (!found.length) return 0;
+      const { anys } = typeEscapesOf(t, f);
+      return found.filter(m => anys.some(at => at >= m.index && at < m.index + m[0].length)).length;
+    }
   },
   {
     id: "no-ts-ignore",

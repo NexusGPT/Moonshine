@@ -10,7 +10,7 @@ import { withPractice } from "./practice.mjs";
  * In: the database, the caller's scope ({ memberId, role, teamId }) and the need id (or null).
  * Computation: ONE statement (readNeedData); the round (roundOf); when the round is done, the fit gives the agreement.
  * Out: the payload of calibrationPayloadSchema, or null when no need is visible to the caller.
- * @param {{ query: Function }} db
+ * @param {import('./read-need-data.mjs').Db} db
  * @param {{ memberId: string, role: string, teamId: string | null, needId: string | null }} scope
  */
 export async function readCalibration(db, scope) {

@@ -237,6 +237,7 @@ if (appDb.configured) {
 
 // The type of a static file lives in static-mime.mjs (with ".mjs": the PDF reader's script modules), checked by server/app/static/static-mime.test.mjs.
 import { typeOf as staticTypeOf } from "./static-mime.mjs";
+import { answerStatic } from "./static-answer.mjs";
 
 /* Which files may be cached FOREVER — read from the build, never guessed from the name.
 
@@ -275,7 +276,7 @@ const isHashedAsset = fp => HASHED_ASSETS.has(path.relative(DIST, fp).split(path
 const staticVersion = await import("./static-version.mjs");
 const versionOfFile = staticVersion.createVersioner({ statSync: (await import("node:fs")).statSync, readFileSync });
 
-function send(res, code, body, type = "application/json", filePath = null) {
+async function send(res, code, body, type = "application/json", filePath = null) {
   const data = type === "application/json" ? JSON.stringify(body) : body;
   // API JSON is NEVER browser-cacheable: a max-age here serves stale lists/timelines
   // for 60s after every write — the "moved card still in the old column" class
@@ -289,6 +290,8 @@ function send(res, code, body, type = "application/json", filePath = null) {
         : filePath && isHashedAsset(filePath)
           ? "public, max-age=31536000, immutable"
           : "public, max-age=60";
+  if (type !== "application/json")
+    return answerStatic(res.req, res, code, data, { "content-type": type, "cache-control": cache });
   res.writeHead(code, { "content-type": type, "cache-control": cache });
   res.end(data);
 }
@@ -318,7 +321,7 @@ async function handler(req, res) {
     const file = connectWindowFile(connectors, url.pathname);
     if (!file) return send(res, 404, { error: "not found" });
     try {
-      return send(res, 200, await readFile(file), "text/javascript");
+      return await send(res, 200, await readFile(file), "text/javascript");
     } catch {
       return send(res, 404, { error: "not found" });
     }
@@ -330,7 +333,7 @@ async function handler(req, res) {
   if (brand && !brand[1].includes("..")) {
     const fp = path.join(BRAND, brand[1]);
     try {
-      return send(res, 200, await readFile(fp), staticTypeOf(fp), fp);
+      return await send(res, 200, await readFile(fp), staticTypeOf(fp), fp);
     } catch {
       return send(res, 404, { error: "not found" });
     }
@@ -381,9 +384,9 @@ async function handler(req, res) {
     }
     // the RESOLVED path decides the cache policy, never the request URL: a missing
     // hashed asset falls back to index.html above and must not inherit `immutable`
-    send(res, 200, data, staticTypeOf(fp), fp);
+    await send(res, 200, data, staticTypeOf(fp), fp);
   } catch {
-    send(res, 404, { error: "not found" });
+    return send(res, 404, { error: "not found" });
   }
 }
 

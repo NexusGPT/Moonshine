@@ -11,14 +11,14 @@ import { withPractice } from "./practice.mjs";
  * The rank of each person for a set of level rows: scorePerson, then the ranking's order
  * (score, must-haves met, likely, id). Out: Map personId → { rank, score }.
  * @param {ReturnType<typeof withPractice>} data  (who moves: the real people only, never the practice round's)
- * @param {any[]} levels
+ * @param {import('./read-need-data.mjs').Level[]} levels
  */
 function ranksWith(data, levels) {
-  const marks = new Map(data.realPeople.map(p => [p.person.id, p.marks]));
-  const rows = scoresFor({ people: data.realPeople, levels }).map(s => ({
+  // one score per person, in the order of the people
+  const rows = scoresFor({ people: data.realPeople, levels }).map((s, i) => ({
     personId: s.personId,
     score: s.value,
-    ...markCounts({ criteria: data.criteria, marks: /** @type {any[]} */ (marks.get(s.personId)) })
+    ...markCounts({ criteria: data.criteria, marks: data.realPeople[i].marks })
   }));
   return new Map(orderPeople(rows).map(r => [r.personId, { rank: r.rank, score: r.score }]));
 }
@@ -29,7 +29,7 @@ function ranksWith(data, levels) {
  * other way, the level the answers give each factor, and each factor's share = round(100 × weight / sum of weights).
  * Who moves: rank with the stored levels against rank with no level row (the order before any calibration).
  * Out: the payload of calibrationResultsPayloadSchema, or null when no need is visible to the caller.
- * @param {{ query: Function }} db
+ * @param {import('./read-need-data.mjs').Db} db
  * @param {{ memberId: string, role: string, teamId: string | null, needId: string | null }} scope
  */
 export async function readCalibrationResults(db, scope) {
@@ -37,12 +37,12 @@ export async function readCalibrationResults(db, scope) {
   if (!raw) return null;
   const data = withPractice(raw, new Date());
   const { fit, mapped, answersSaid } = fitLevels(data);
-  const weights = fit.status === "fitted" ? /** @type {number[]} */ (fit.weights) : null;
+  const weights = fit.status === "fitted" ? fit.weights : null;
   const sum = weights ? weights.reduce((s, w) => s + w, 0) : 0;
   const now = levelsNow(data.levels);
   const factors = FACTORS.map((factor, i) => ({
     ...now[i],
-    answersSaid: /** @type {any} */ (answersSaid[factor]),
+    answersSaid: answersSaid[factor] ?? null,
     share: weights && sum > 0 ? Math.round((100 * weights[i]) / sum) : 0,
     informed: fit.status === "fitted" ? fit.informedFactors.includes(factor) : false,
     criteria: data.criteria.filter(c => c.factor === factor)
@@ -51,12 +51,14 @@ export async function readCalibrationResults(db, scope) {
   const after = ranksWith(data, data.levels);
   const moves = data.realPeople
     .map(p => {
-      const a = /** @type {{ rank: number, score: number | null }} */ (after.get(p.person.id));
+      const a = after.get(p.person.id);
+      const b = before.get(p.person.id);
+      if (!a || !b) throw new Error(`no rank for person ${p.person.id}`);
       const { id, firstName, lastName, headline } = p.person;
       return {
         person: { id, firstName, lastName, headline },
         rank: a.rank,
-        was: /** @type {any} */ (before.get(p.person.id)).rank,
+        was: b.rank,
         score: a.score,
         marks: p.marks
       };
@@ -72,7 +74,7 @@ export async function readCalibrationResults(db, scope) {
     need: { id: data.needId, ownerMemberId: data.ownerMemberId, clientName: data.clientName },
     fit: mapped.status,
     agreement: agreementOf(fit),
-    readDifferently: /** @type {any[]} */ (readDifferently({ people: data.people, answers: data.answers, weights })),
+    readDifferently: readDifferently({ people: data.people, answers: data.answers, weights }),
     factors,
     moves,
     movedCount: moves.filter(m => m.rank !== m.was).length,

@@ -71,6 +71,14 @@ ai_steps:
 timer:
   every_minutes: 5
 
+# When sequences send: from start to end, on the clock of time_zone (a name of the IANA list, for example America/New_York).
+# The "day" of the daily limits, of "Weekdays only" and of the Sequences screen is that zone's day, for the whole team.
+# A campaign a messaging service already runs keeps the hours it started with.
+sending_hours:
+  start: "09:00"
+  end: "17:00"
+  time_zone: Europe/Brussels
+
 # The people searches. defaultPlace: where a search looks when neither the search nor its need names a place, read as a place
 # typed in a search is (a value of the people search's place list; one it does not hold is not used). Empty: everywhere.
 search:
